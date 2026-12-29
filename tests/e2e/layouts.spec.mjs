@@ -251,7 +251,7 @@ test('People: who is waiting, one line each, roles from the searchable dropdown'
   await treasurer();
   await shot(page, 'm6-users-roles');
   await panel.locator('[data-save]').click();
-  await expect(aisha.locator('.os-people-roles')).toContainText('Treasurer');
+  await expect(aisha.locator('.ppl-does')).toContainText('Treasurer');
   await expect(page.locator('.os-toast')).toContainText('Aisha Khan is now: Member + Treasurer');
   // Cancel asks first when something changed, and changes nothing
   await aisha.locator('[data-edit]').click();
@@ -259,7 +259,7 @@ test('People: who is waiting, one line each, roles from the searchable dropdown'
   await panel.locator('.ppl-foot [data-cancel]').click();
   await answer(page);
   await expect(panel).toHaveCount(0);
-  await expect(aisha.locator('.os-people-roles')).toContainText('Treasurer');
+  await expect(aisha.locator('.ppl-does')).toContainText('Treasurer');
   await page.fill('#people-q', 'grace@');
   await expect(page.locator('[data-user]')).toHaveCount(1);
   await page.locator('[data-user] [data-edit]').click();

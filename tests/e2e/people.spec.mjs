@@ -40,10 +40,14 @@ test('People: one list, what each kind of person can do on it, and Edit saves ev
   // a Member: the list, who leads, nothing to change; and no guests, no former members
   await viewAs('member');
   await expect(row('Lou Lead')).toBeVisible();
-  await expect(page.locator('.ppl-div').first()).toContainText('Chief Engineer: Cam Chief');
+  await expect(page.locator('.ppl-top').first()).toContainText(/Mechanical\s+3 people\s+Chief Engineer\s+CC\s+Cam Chief/);
   const chassis = page.locator('.os-people-sub', { hasText: 'Chassis' }).locator('+ ul [data-user]');
   await expect(chassis.first()).toContainText('Lou Lead');   // the lead first, though A comes before L
-  await expect(chassis.first()).toContainText('also Aero');
+  await expect(chassis.first()).toContainText(/Lead, also Aero/);
+  await expect(chassis).toHaveCount(1);   // everyone else is in a list of their own
+  const block = page.locator('.ppl-block', { hasText: 'Mechanical' });
+  await expect(block.locator('.ppl-rest .ppl-one')).toHaveText([/Ann Early/, /Cam Chief\s+Chief Engineer/]);
+  await expect(block).toHaveAttribute('data-division', /^[0-9a-f-]{36}$/);   // its color is the division's own, from the kit
   await expect(row('Lou Lead')).toHaveCount(1);
   await expect(row('Ann Early')).not.toContainText('Member');
   for (const s of ['[data-edit]', '.ppl-need', '#people-filter', '.page-header .head-more']) await expect(page.locator(s)).toHaveCount(0);
