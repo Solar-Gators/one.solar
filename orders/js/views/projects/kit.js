@@ -18,6 +18,7 @@ import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLa
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
+import { factInner } from './itemTop.js';
 import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
@@ -218,9 +219,12 @@ export const mayMoveItem = (b, i) => !!i && !i.archived_at && can(b, i.project_i
 const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E' };
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
-export function ieInner(b, cfg, i, field, look = '') {
+export function ieInner(b, cfg, i, field, look = '', more = {}) {
+  if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
-    case 'status': return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
+    case 'status': if (look === 'arrow') return '<span class="pm-caret" aria-hidden="true">▾</span>';
+      if (look === 'moves') return 'Change status <span class="pm-caret" aria-hidden="true">▾</span>';
+      return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
@@ -232,15 +236,16 @@ export function ieInner(b, cfg, i, field, look = '') {
   }
 }
 /** A field you can click to change (or just its value, when I can't change it). */
-export function ie(b, cfg, i, field, look = '') {
-  const inner = ieInner(b, cfg, i, field, look);
+export function ie(b, cfg, i, field, look = '', more = {}) {
+  const inner = ieInner(b, cfg, i, field, look, more);
+  const said = (label) => (look === 'fact' ? '' : ` aria-label="${esc(label)}"`);   // a fact says its value; the title, what a click does
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
   if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
-    ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask." aria-label="${esc(`${i.key}: ask to change ${IE_LABELS[field]}`)}">${inner}</button>`
+    ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask."${said(`${i.key}: ask to change ${IE_LABELS[field]}`)}>${inner}</button>`
     : `<span class="pm-ie-ro">${inner}</span>`;
   const key = IE_KEYS[field];
-  return `<button type="button" class="pm-ie" data-ie="${esc(field)}" data-ie-id="${esc(i.id)}"${look ? ` data-ie-look="${esc(look)}"` : ''} aria-haspopup="listbox" title="Change ${IE_LABELS[field]}${key ? ` (${key})` : ''}" aria-label="${esc(`${i.key}: change ${IE_LABELS[field]}`)}">${inner}</button>`;
+  return `<button type="button" class="pm-ie" data-ie="${esc(field)}" data-ie-id="${esc(i.id)}"${look ? ` data-ie-look="${esc(look)}"` : ''} aria-haspopup="listbox" title="Change ${IE_LABELS[field]}${key ? ` (${key})` : ''}"${more.ownerWord ? ` data-ie-word="${esc(more.ownerWord)}"` : ''}${said(`${i.key}: change ${IE_LABELS[field]}`)}>${inner}</button>`;
 }
 
 /** A one.solar dialog with a form. onSubmit(form) does the work; its errors show in the dialog. Resolves with its result, or null. */

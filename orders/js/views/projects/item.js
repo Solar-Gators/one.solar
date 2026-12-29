@@ -9,13 +9,15 @@ import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads, pla
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
-import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
+import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, moveTo, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
-import { bindInline, saveField, redrawItem } from './inline.js';
+import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
+import { itemTop, whereItStands, around, stepsFact } from './itemTop.js';
+import { kindTile, workKind } from '../../../../shared/look.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem, openCommandBar } from './command.js';
 import { itemFiles, addBox } from './itemFiles.js';
@@ -110,7 +112,6 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   // 113: a linked order that was rejected or cancelled, while the item still needs the part; its owner is told in the Inbox too
   const lost = item.category === 'done' || item.archived_at ? [] : x.refs.filter((r) => r.kind === 'order').map((r) => live.get('order')?.get(r.ref_id)).filter((d) => ['Rejected', 'Cancelled'].includes(d?.status));
-  const waitingOn = x.depsIn.filter((d) => otherById.get(d.from_item)?.category !== 'done');
 
   const read = (key) => {
     if (key.startsWith('cf.')) {
@@ -170,9 +171,10 @@ export async function renderItem(el, { config, params, rerender }) {
   const prefs = itemPrefs();
   const sections = viewLayout.map((s) => ({ title: s.title, rows: s.fields.map((f) => [f.key, INLINE[f.key] && !item.archived_at ? ie(b, cfg, item, INLINE[f.key], f.key === 'owner' ? 'name' : '') : read(f.key)]).filter(([, v]) => v !== null) }));
   const allRows = sections.flatMap((s) => s.rows);
-  // 139: on a phone the side panel is at the very bottom, so who, when and how urgent come right under the title instead
-  const facts = matchMedia('(max-width: 900px)').matches ? ['owner', 'due_date', 'priority'].map((k) => allRows.find(([q]) => q === k)).filter(Boolean) : [];
-  if (facts.length) sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
+  // who, when and how urgent are in the card under the title (itemTop.js), so not here too; nor a progress of 0% beside a checklist's own count
+  const facts = ['owner', 'due_date', ...(item.priority === 'medium' ? [] : ['priority'])].map((k) => allRows.find(([q]) => q === k)).filter(Boolean);
+  if (checks.steps().length && !Number(item.progress)) sections.forEach((s) => (s.rows = s.rows.filter(([k]) => k !== 'progress')));
+  sections.forEach((s) => (s.rows = s.rows.filter((q) => !facts.includes(q))));
   const pinned = prefs.pinned.map((k) => allRows.find(([r]) => r === k)).filter((q) => q && !facts.includes(q));
   // C2: empty fields are folded away (unless you choose to see them), except ones you can fill in right here
   const foldable = (k) => !prefs.pinned.includes(k) && isEmpty(k) && !(INLINE[k] && mayEdit);
@@ -274,15 +276,14 @@ export async function renderItem(el, { config, params, rerender }) {
         : 'Only people who work in this Space change its work.'} <button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button></div>`;
 
   el.innerHTML = `${takeFlash()}${load.note()}<a class="back-link" href="${esc(lastAt(projectHref(project.key)))}" data-up>‹ ${esc(project.name)}</a>
-    ${header(`${typeBadge(type)} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
+    ${header(`${type ? kindTile(workKind(type), { name: type.name }) : ''} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,
-      `<span class="pm-status-btn">${ie(b, cfg, item, 'status', 'button')}</span>
-       ${mayEdit && !item.blocked && item.category !== 'done' ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
+      `${mayEdit && !item.blocked && item.category !== 'done' ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
        <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
-    ${facts.length ? `<dl class="pm-facts">${facts.map(([k, v]) => `<div><dt>${esc({ due_date: 'Due' }[k] || labelOf(k))}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`).join('')}</dl>` : ''}
+    ${itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
     ${readOnly}
     ${pending ? `<div class="alert alert-info pm-approval"><strong>Waiting for approval:</strong> ${esc(personName(b, pending.requested_by))} asked for "${esc(cfg.transitions.find((t) => t.id === pending.transition_id)?.name || 'a move')}" ${esc(relDay(pending.requested_at))}.
         ${may('approve') ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-approve="${esc(pending.id)}">Approve</button><button type="button" class="btn btn-sm" data-reject="${esc(pending.id)}">Send back</button></span>` : ''}</div>` : ''}
@@ -290,7 +291,6 @@ export async function renderItem(el, { config, params, rerender }) {
     ${item.blocked ? `<div class="alert alert-error"><strong>⛔ Blocked.</strong> ${esc(item.blocked_reason ? waitWords(item) : 'No reason given.')}${mayEdit ? ` <span class="pm-wait-acts"><button type="button" class="btn btn-sm btn-ghost" data-block="1">${item.blocked_reason ? 'Change' : 'Say why'}</button><button type="button" class="btn btn-sm btn-ghost" data-block="0">Not blocked any more</button></span>` : ''}</div>` : ''}
     ${lost.map((d) => `<div class="alert alert-error"><strong>This part isn't coming:</strong> <a href="${esc(appUrl(d.path))}">${esc(d.code)}</a>${d.title ? ` (${esc(d.title)})` : ''} was ${esc(d.status.toLowerCase())}. ${esc(d.detail || '')}
         ${mayEdit ? '<div class="small">Order it again and link the new order, then remove the old one under Files &amp; links.</div>' : ''}</div>`).join('')}
-    ${waitingOn.length && item.category !== 'done' ? `<div class="alert alert-info">⏳ Waiting on ${waitingOn.map((d) => (otherById.get(d.from_item) ? `<a href="${itemHref(otherById.get(d.from_item).key)}">${esc(otherById.get(d.from_item).key)}</a>` : 'an item')).join(', ')} to finish.</div>` : ''}
     ${item.category === 'done' ? `<div class="alert ${item.accepted_at ? 'alert-success' : 'alert-info'} pm-accept">${item.accepted_at
       ? `<strong>Finished and accepted.</strong> Reviewed by ${esc(personName(b, item.accepted_by))} on ${esc(fmtDate(item.accepted_at))}.${may('approve') ? ' <button type="button" class="btn btn-sm btn-ghost" data-accept="0">Withdraw</button>' : ''}`
       : `<strong>Finished${item.completed_at ? ` on ${esc(fmtDate(item.completed_at))}` : ''}.</strong> Not formally reviewed yet.${may('approve') ? ' <button type="button" class="btn btn-sm btn-primary" data-accept="1">Review and accept</button>' : ''}`}</div>` : ''}
@@ -441,6 +441,9 @@ export async function renderItem(el, { config, params, rerender }) {
       if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
     });
     el.querySelector('[data-check-count]').innerHTML = checkCount(list);
+    const top = el.querySelector('[data-top-steps]');
+    top.innerHTML = stepsFact(list);
+    top.hidden = !list.length;
   };
   let shown = false;
   checks.watch(() => {
@@ -451,6 +454,19 @@ export async function renderItem(el, { config, params, rerender }) {
   drawChecks();
   // change in place; then the page refreshes quietly (history, warnings) behind the new value
   bindInline(el, { b, itemOf: (id) => (id === item.id ? item : null), cfgOf: () => cfg, after: () => again() });
+  // the path at the top: drawn again when the status changes here, and a step or the orange button moves the item
+  const drawPath = () => {
+    const [row, list] = [el.querySelector('[data-top-path]'), el.querySelector('[data-top-path] [data-ie="status"]')];
+    row.innerHTML = whereItStands(b, cfg, item, { ready: !item.blocked && !around(x, otherById).before.length, pending: !!pending });
+    const now = row.querySelector('[data-ie="status"]');   // the same button stays: its list may be open
+    if (list && now?.dataset.ieLook === list.dataset.ieLook) now.replaceWith(list);
+  };
+  let shownAt = item.status_id;
+  el.addEventListener('item-shown', () => item.status_id !== shownAt && ((shownAt = item.status_id), drawPath()));
+  el.addEventListener('click', (e) => {
+    const to = e.target.closest('[data-top-path] [data-step], [data-move-to]');
+    if (to) makeMove(to, { b, item, cfg, root: el, after: () => again() }, moveTo(cfg, item, to.dataset.step || to.dataset.moveTo, cfg.who));
+  });
   bindQuickAdd(el, { b, done: again });
   // The boxes' names for keepTyping.js: what's in them moves over when the page is drawn again.
   const [titleBox, descBox, fieldBox] = [`~item:${item.id}:title`, `item:${item.id}:description`, (key, tag) => `${tag === 'TEXTAREA' ? '' : '~'}item:${item.id}:f:${key}`];
@@ -620,7 +636,7 @@ export async function renderItem(el, { config, params, rerender }) {
       const area = el.querySelector('[data-comment] textarea');
       area.scrollIntoView({ block: 'center' });
       area.focus();
-    } else if (k === 's') { const s = el.querySelector('.pm-status-btn [data-ie="status"]'); if (s) (e.preventDefault(), s.click()); }
+    } else if (k === 's') { const s = el.querySelector('[data-top-path] [data-ie="status"]'); if (s) (e.preventDefault(), s.click()); }
     else if (k === 'e') { const t = el.querySelector('[data-rename-title]'); if (t) (e.preventDefault(), renameTitle(t)); }
     else if (e.key === '.') (e.preventDefault(), openCommandBar());
   };
@@ -836,7 +852,8 @@ function placeOf(node) {
 function backTo(place) {
   if (!place || document.activeElement !== document.body || document.querySelector('dialog[open], .pm-pick')) return;
   if (place.startsWith('[data-comment]') && !matchMedia('(pointer: fine)').matches) return;   // don't bring up a phone's keyboard
-  [...itemRoot().querySelectorAll(place)].find((n) => n.offsetParent !== null)?.focus({ preventScroll: true });
+  const seen = (where) => [...itemRoot().querySelectorAll(where)].find((n) => n.offsetParent !== null);
+  (seen(place) || (/data-(move-to|step)=/.test(place) && seen('.pm-top-do button')))?.focus?.({ preventScroll: true });   // moved: on to the next move
 }
 
 /** Find another item (any project I can see) and say which way the dependency goes. */

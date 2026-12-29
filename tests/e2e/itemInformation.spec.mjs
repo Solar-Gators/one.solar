@@ -129,10 +129,11 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(page.locator('dialog[open] [name="f:title"], dialog[open] [name="title"]').first()).toBeFocused();
   await page.keyboard.press('Escape');
 
-  // ---- a phone: owner, due date and priority right under the title, once
+  // ---- a phone: owner and due date right under the title, once
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate((k) => { location.hash = `#/projects/item/${k}`; }, it.key);
-  await expect(page.locator('.pm-facts dt')).toHaveText(['Owner', 'Due', 'Priority']);
+  await expect(page.locator('.pm-top')).toContainText('Owner');
+  await expect(page.locator('.pm-top')).toContainText('Due');
   await expect(page.locator('[data-ie="owner"]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await expect(toast.filter({ hasText: 'Couldn\'t' })).toHaveCount(0);

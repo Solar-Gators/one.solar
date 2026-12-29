@@ -23,9 +23,9 @@ const dialog = (page) => page.locator('dialog[open]');
 /** On an item's page: open the status dropdown and pick a move (by the move's name, shown beside the status). */
 const move = async (page, name) => {
   await page.reload();   // the page refreshes itself after a change; start from the fresh one
-  await expect(page.locator('.pm-status-btn [data-ie="status"]')).toBeVisible();
+  await expect(page.locator('.pm-top [data-ie="status"]')).toBeVisible();
   await still(page, () => document.querySelector('#app').innerHTML.length);   // drawing the page again would close the list
-  await page.locator('.pm-status-btn [data-ie="status"]').click();
+  await page.locator('.pm-top [data-ie="status"]').click();
   await page.locator('.pm-pick-opt', { hasText: name }).click();
 };
 const moves = (page) => page.locator('.pm-pick-opt');
@@ -353,7 +353,7 @@ test.describe('projects', () => {
     // straight to "Release" from Draft: the database says no, whoever asks and however
     let res = await rpc(page, 'pm_transition', { p_id: id, p_transition: tr.Release, p: { comment: 'ship it' } });
     expect(res.error).toMatch(/is now "Draft", so "Release" doesn't apply/);
-    await page.locator('.pm-status-btn [data-ie="status"]').click();
+    await page.locator('.pm-top [data-ie="status"]').click();
     await expect(moves(page)).toHaveCount(1); // only what the workflow offers from Draft
     // "View workflow" under the list: the drawing with this item's status marked, and where it can go from here
     await page.locator('[data-view-workflow]').click();
@@ -362,12 +362,12 @@ test.describe('projects', () => {
     await expect(dialog(page)).toContainText('whoever runs this Space');   // who can change it (070)
     await shot(page, 'view-workflow');
     await dialog(page).locator('[data-cancel]').click();
-    await page.locator('.pm-status-btn [data-ie="status"]').click();
+    await page.locator('.pm-top [data-ie="status"]').click();
     await moves(page).filter({ hasText: 'Start design' }).click();
     await expect(toast(page)).toContainText('is now "In Design"');
     // "Send for review" needs an owner: the move asks for it (new items start with their creator as owner, so take it off first)
     await sql(page, `update pm_items set owner_id = null where id = $1`, [id]);
-    await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-status-btn');
+    await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-top');
     await move(page, 'Send for review');
     await expect(dialog(page).locator('[data-field="owner"]')).toContainText('*');
     await dialog(page).locator('[data-field="owner"] .pm-person-add').click();   // the same "Find a person" picker as everywhere
@@ -398,7 +398,7 @@ test.describe('projects', () => {
     // "Release" is for whoever runs the Space: the member is refused by the database, the one who runs it isn't
     await signIn(page, MEMBER);
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
-    await page.locator('.pm-status-btn [data-ie="status"]').click();
+    await page.locator('.pm-top [data-ie="status"]').click();
     await expect(moves(page).filter({ hasText: 'Release' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     res = await rpc(page, 'pm_transition', { p_id: id, p_transition: tr.Release, p: { comment: 'ship it' } });
@@ -769,7 +769,7 @@ test.describe('projects', () => {
 
     const key = (await one(page, `select key from pm_items where title = 'Module design'`)).key;
     await sql(page, `update pm_items set owner_id = (select id from profiles where email = $1) where key = $2`, [MEMBER.email, key]);
-    await open(page, `/projects/#/projects/item/${key}`, '.pm-status-btn');
+    await open(page, `/projects/#/projects/item/${key}`, '.pm-top');
     await move(page, 'Send for review');
     await expect(toast(page)).toContainText('is now "In Review"');
     await expect(page.locator('.pm-item-side')).toContainText('in-review');
@@ -1115,7 +1115,7 @@ test.describe('projects', () => {
     await shot(page, 'car-cycles');
     // the item says its car, and it can move to the other car right there
     const k8 = (await one(page, `select key from pm_items where title = 'Pack for Car 8'`)).key;
-    await open(page, `/projects/#/projects/item/${k8}`, '.pm-status-btn');
+    await open(page, `/projects/#/projects/item/${k8}`, '.pm-top');
     await expect(page.locator('.pm-item-car')).toHaveText('Car 8');
     await page.locator('[data-edit-field="car"]').click();
     await page.locator('[name="f:car"]').selectOption({ label: 'Car 7' });
@@ -1217,7 +1217,7 @@ test.describe('projects', () => {
     const sub = await one(page, `select id from pm_types where project_id = $1 and level > (select level from pm_types where id = $2) order by level, sort limit 1`, [type.project_id, type.id]);
     const under = await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: type.project_id, type_id: sub.id, title: 'Under it', parent_id: top.id } });
     expect(under.error).toBeFalsy();
-    await open(page, `/projects/#/projects/item/${top.key}`, '.pm-status-btn');
+    await open(page, `/projects/#/projects/item/${top.key}`, '.pm-top');
     await page.locator('.pm-more > summary').click();
     await page.locator('[data-delete-item]').click();
     await expect(dialog(page)).toContainText('the 1 item under it');

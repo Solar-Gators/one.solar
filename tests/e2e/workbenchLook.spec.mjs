@@ -101,3 +101,57 @@ test('a Space with nothing in it: one button, for whoever may add; the controls 
   await expect(page.locator('.os-empty')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('an item\'s top card: the workflow as a path, one orange move, who, when, steps; only moves that are mine can be pressed', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  const { item, person } = await packSpace(page);
+  const at = async (title) => { await page.goto('about:blank'); await open(page, `/projects/#/projects/item/${item[title].key}`, '[data-feed]'); };
+  const top = page.locator('.pm-top');
+  const now = top.locator('.os-step.is-now');
+  await at('Busbar drawing');
+  await expect(now).toContainText('In Progress');
+  await expect(top).toContainText('Owner, that\'s you');
+  await expect(top).toContainText('2 days late');
+  await expect(top).toContainText('2 of 4 steps');
+  await expect(top).toContainText('Next: Add the bolt sizes');
+  await expect(top.getByRole('button', { name: /High/ })).toBeVisible();
+  await expect(top.locator('.pm-top-hold')).toContainText('Assemble module 5 can\'t start until this is done.');
+  // one orange button on the page, and it's the next move
+  const orange = await page.locator('.btn-primary:visible').evaluateAll((all) => all.filter((n) => getComputedStyle(n).color === 'rgb(255, 255, 255)').map((n) => n.textContent.trim()));
+  expect(orange).toHaveLength(1);
+  await expect(top.locator('[data-move-to]')).toHaveText(orange[0]);
+  await shots(page, 'wb-02');
+
+  // a tick counts up here too, at once
+  await page.locator('.pm-checklist [data-check]').nth(2).check();
+  await expect(top).toContainText('3 of 4 steps');
+  await expect(top).toContainText('Next: Ask Sam to check it');
+  // who and when still change right there
+  await top.getByRole('button', { name: /2 days late/ }).click();
+  await page.locator('.pm-pick').getByRole('button', { name: /No due date/ }).or(page.locator('.pm-pick-opt', { hasText: 'No due date' })).first().click();
+  await expect(top).toContainText('No date');
+  // the orange button moves it; the path follows
+  await top.locator('[data-move-to]').click();
+  await expect(now).toContainText('In Review');
+  await expect.poll(async () => (await sql(page, 'select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1', [item['Busbar drawing'].id]))[0].name).toBe('In Review');
+  // S still lists every move, with the workflow under it
+  await page.locator('h2').first().click();
+  await page.keyboard.press('s');
+  await expect(page.locator('.pm-pick')).toContainText(/workflow/i);
+  await page.keyboard.press('Escape');
+
+  // one that waits says for what, and its next move isn't the orange one
+  await at('Assemble module 6');
+  await expect(top.locator('.pm-top-hold')).toContainText('Can\'t start until Assemble module 5 is done.');
+  await expect(top.locator('.btn-primary')).toHaveCount(0);
+  await expect(top).toContainText('Nobody yet');
+
+  // someone who may only look sees where it stands and has nothing to press
+  await sql(page, `update pm_projects set team_role_id = pmx_level(id, 'viewer') where key = 'PACK'`);
+  await lookAs(page, person.sam);
+  await at('Weld test strips');
+  await expect(now).toContainText('In Review');
+  await expect(top.locator('[data-step], [data-move-to], [data-ie]')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
