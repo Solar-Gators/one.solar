@@ -11,7 +11,7 @@ import { projectHref, itemHref, personName, avatar, can, rich, dueChip, attempt,
 import { progressBar } from './projects.js';
 import { updateCard, bindUpdateCard } from './updates.js';
 import { quickCounts } from './quickFilters.js';
-import { alumniShareCard, bindAlumniShare } from './alumni.js';
+import { spaceAlumniCard, bindSpaceAlumni } from './alumni.js';
 import { from } from '../../wayBack.js';
 
 const COMING = 5;
@@ -23,7 +23,7 @@ export async function renderOverview(el, scope) {
   const [{ items: all }, counts, updates, people, events, alumniCard, spend, late, whole] = await Promise.all([
     pm.searchAll({ project: project.id, cars: only, sort: 'rank' }, 3000), quickCounts(scope),
     load(pm.spaceUpdates(project.id), [], 'its updates'), project.subsystem_id ? load(pm.subsystemPeople(project.subsystem_id), [], 'who is in the subsystem') : [], pm.events({ projectIds: [project.id], limit: 15 }),
-    project.archived_at ? '' : alumniShareCard({ projectId: project.id, mayEdit: can(b, project.id, 'edit'), what: 'this Space', heading: 'h2', compact: true }),
+    project.archived_at ? '' : spaceAlumniCard(project.id),
     load(pm.projectSpend(project.id), null, 'what it spent'),   // 060
     load(pm.orderWarnings(project.id), [], 'late orders'),   // 061
     project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
@@ -52,7 +52,7 @@ export async function renderOverview(el, scope) {
       ${latest.length ? `<ul class="pm-activity">${latest.join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}</details></div>`;
 
   bindUpdateCard(el, project, updates, rerender);
-  bindAlumniShare(el, { projectId: project.id, done: () => rerender() });
+  bindSpaceAlumni(el, project.id, () => rerender());
   bindMoney(el, project, rerender);
 }
 

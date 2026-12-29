@@ -1,8 +1,8 @@
 /**
  * SGAA: the Solar Gators Alumni Association hub (sgaa/). What the team needs, how alumni can help, updates and
- * events, for everyone (signed in or not); contacting the team and RSVPs for alumni and the team; Manage for
- * people with "Edit the alumni hub". The database (052_sgaa.sql) decides who may do what; this page only
- * hides what someone can't use.
+ * events, for everyone (signed in or not); "I can help", without an account (offers.js); contacting the team and RSVPs for alumni
+ * and the team; Manage for people with "Edit the alumni hub"; "Show alumni" for leads (show.js). The database (052, 156) decides who
+ * may do what; this page only hides what someone can't use.
  *
  * Local testing: http://localhost:5190/sgaa/?fake runs every migration in an in-browser Postgres. Under
  * `npm run dev:fake` it's fake without ?fake too: the client is Orders' (orders/js/supabase.js), which that
@@ -22,8 +22,12 @@ import { closeAsking, topDialog } from '../shared/half-filled.js';
 import { guardLeaving, changedSince, releaseGuard, unsaved, askLeave } from '../orders/js/leaveGuard.js';
 import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
-import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, fileSlug, isSchoolEmail, joinProblems,
+import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
+import { ideaHtml, helpAction, endTag, dayText, flagsIn, nameRule } from './idea.js';
+import { cleanPicture } from './picture.js';
+import { showPage } from './show.js';
+import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
 
 const FAKE = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('fake');
 const sb = (await import(FAKE ? '../tools/fake-supabase.js' : '../orders/js/supabase.js')).supabase;
@@ -41,6 +45,8 @@ let user = null;      // the signed-in Supabase user, or null
 let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
 let flash = null;     // { kind, text } shown once at the top of the next page
+let after = null;     // what a page still does once it is on screen: (main) => { changed() } for the leave question
+const touched = new Set();   // photos this page uploaded or showed in a form: the ones nothing uses in the end are deleted
 
 /** A database call; throws a readable message. */
 async function rpc(fn, args = {}) {
@@ -103,6 +109,10 @@ const ROUTES = {
   '': renderHome,
   needs: renderNeeds,
   need: renderNeed,
+  offer: renderOffer,
+  confirm: renderConfirm,
+  offers: renderOffers,
+  show: renderShow,
   help: renderHelp,
   updates: renderUpdates,
   events: renderEvents,
@@ -119,8 +129,11 @@ async function route() {
   const [section = '', ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   const page = ROUTES[section] || renderNotFound;
-  setActiveNav(section === 'need' ? 'needs' : section === 'profile' ? 'directory' : section);
+  setActiveNav(['need', 'offer'].includes(section) ? 'needs' : section === 'profile' ? 'directory' : section);
   directoryRows = [];
+  after = null;
+  const before = [...touched];
+  touched.clear();
   // the same page after an RSVP, an approval or a save: it stays where it is
   const same = location.hash === shownHash;
   const y = window.scrollY;
@@ -128,10 +141,11 @@ async function route() {
     const html = await page(rest, params);
     if (html !== undefined) main.innerHTML = flashHTML() + emailBanner() + html;
     if (section === 'directory') filterDirectory();
-    guardForm();
+    guardForm(after?.(main));
   } catch (err) {
     main.innerHTML = `<div class="alert alert-error">${esc(err.message)}</div>`;
   }
+  if (before.length) sweep(before);
   shownHash = location.hash;
   window.scrollTo(0, same ? y : 0);
   // its message is at the top of the page: said where they are too, when that's out of view
@@ -140,9 +154,11 @@ async function route() {
 }
 
 /** Leaving a form with something new in it asks first. Joining isn't one: nothing there is lost by signing in instead. */
-function guardForm() {
+function guardForm(page) {
   const form = main.querySelector('form[data-form]:not([data-form^="join"])');
-  if (form) guardLeaving(form, changedSince(form));
+  if (form) guardLeaving(form, page?.changed || changedSince(form));
+  if (form?.matches('[data-form="offer"]')) offerKind(form);
+  if (form?.matches('[data-form="need"]')) needPreview(form);
 }
 
 function flashHTML() {
@@ -171,13 +187,15 @@ function needCard(n) {
     ${photo ? `<img class="need-photo" src="${esc(photo)}" alt="" loading="lazy">` : `<div class="need-photo placeholder" aria-hidden="true">${{ parts: '🔧', money: '💵', expertise: '🧠', other: '☀️' }[n.kind] || '☀️'}</div>`}
     <div class="need-body">
       <div class="need-tags">
-        ${n.status === 'met' ? '<span class="tag tag-met">Met, thank you!</span>' : ''}
+        ${endTag(n)}
         ${n.status !== 'met' && URGENCY[n.urgency] ? `<span class="tag tag-${n.urgency}">${URGENCY[n.urgency]}</span>` : ''}
       </div>
       <h3>${esc(n.title)}</h3>
       ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
+      ${n.missing && n.status !== 'met' ? `<p class="idea-miss"><span>What's missing:</span> <b>${esc(n.missing)}</b></p>` : ''}
       <div class="need-meta">
         ${n.cost != null ? `<span class="need-cost">${esc(money(n.cost))}</span>` : ''}
+        ${n.neededBy && n.status !== 'met' ? `<span>by ${esc(dayText(n.neededBy))}</span>` : ''}
         ${n.quantity ? `<span>${esc(n.quantity)}</span>` : ''}
         ${meta.length ? `<span class="muted">${meta.map(esc).join(' · ')}</span>` : ''}
       </div>
@@ -251,7 +269,7 @@ function contactButton(href, label = 'Contact') {
 
 function viewerNote() {
   if (!hub) return '';
-  if (hub.viewer === 'pending') return '<div class="alert alert-info">Your alumni account is waiting for approval (<a href="#/join">your request</a>). Once someone on the team approves it, you can contact the team, RSVP to events and see the alumni directory.</div>';
+  if (hub.viewer === 'pending') return '<div class="alert alert-info">Your alumni account is waiting for approval (<a href="#/join">your request</a>). You don\'t have to wait to help: open <a href="#/needs">what we need</a> and press “I can help”. Once someone on the team approves your account, you can also message the team, RSVP to events and see the alumni directory.</div>';
   if (hub.viewer === 'former') return '<div class="alert alert-info">Your one.solar access has ended. If you graduated, ask someone on the team to mark you as an alum so you can use this page.</div>';
   if (hub.viewer === 'guest') return '<div class="alert alert-info">Are you a Solar Gators alum? <a href="#/join">Join as an alum</a> to contact the team, RSVP to events and see the alumni directory.</div>';
   return '';
@@ -277,100 +295,102 @@ function giveButton(cls = 'btn-primary') {
 async function renderHome() {
   const s = settings();
   const open = hub.needs.filter((n) => n.status === 'open');
+  const helped = hub.needs.filter((n) => n.status === 'met' && n.outcome === 'helped');
   const { upcoming } = splitEvents(hub.events.filter((e) => !e.cancelled));
+  const first = featured(open);
+  const more = open.filter((n) => n !== first);
+  const block = (title, link, html) => `<section class="block"><div class="block-head"><h2>${title}</h2>${link}</div>${html}</section>`;
+  // the work first; a box with nothing in it isn't shown
+  const main_ = hub.updates.length ? block('Latest from the team', '<a href="#/updates">All updates →</a>', hub.updates.slice(0, 3).map((u) => updateCard(u)).join('')) : '';
+  const side = [
+    upcoming.length ? block('Come and see it', '<a href="#/events">Events →</a>', upcoming.slice(0, 3).map((e) => `<a class="mini-event" href="#/events">
+      <b>${esc(e.title)}</b><span class="muted small">${esc(when(e.startsAt, e.endsAt))}</span></a>`).join('')) : '',
+    hub.contacts.length ? block('Talk to the team', '<a href="#/help">How to help →</a>', `<div class="card contacts">${hub.contacts.slice(0, 4).map((c) => contactCard(c)).join('')}</div>`) : '',
+  ].join('');
   return `${viewerNote()}
   <section class="hero">
-    <div>
-      <div class="eyebrow">Solar Gators Alumni Association</div>
-      <h1>${esc(s.title || 'Solar Gators Alumni')}</h1>
-      <p class="lead">${esc(s.intro || '')}</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="#/needs">See what we need</a>
-        <a class="btn" href="#/help">How to help</a>
-        ${couldJoin() ? '<a class="btn" href="#/join">Join as an alum</a>' : ''}
-        ${giveButton('')}
-      </div>
-    </div>
-    <div class="hero-stats">
-      <div><b>${open.length}</b><span>open need${open.length === 1 ? '' : 's'}</span></div>
-      <div><b>${hub.needs.filter((n) => n.status === 'met').length}</b><span>met this year</span></div>
-      <div><b>${upcoming.length}</b><span>upcoming event${upcoming.length === 1 ? '' : 's'}</span></div>
-    </div>
+    <div class="eyebrow">${esc(s.title || 'Solar Gators Alumni')}</div>
+    <h1>What we're building this year</h1>
+    ${s.intro ? `<p class="lead">${esc(s.intro)}</p>` : ''}
   </section>
-
-  <section class="block">
-    <div class="block-head"><h2>What we need</h2><a href="#/needs">All needs →</a></div>
-    ${open.length ? `<div class="need-grid">${open.slice(0, 6).map(needCard).join('')}</div>`
-      : '<div class="empty">Nothing on the list right now. Check back soon, or see how else you can help.</div>'}
-  </section>
-
-  <div class="two-col">
-    <section class="block">
-      <div class="block-head"><h2>Latest from the team</h2><a href="#/updates">All updates →</a></div>
-      ${hub.updates.length ? hub.updates.slice(0, 3).map((u) => updateCard(u)).join('') : '<div class="empty">No updates yet.</div>'}
-    </section>
-    <aside>
-      <section class="block">
-        <div class="block-head"><h2>Coming up</h2><a href="#/events">Events →</a></div>
-        ${upcoming.length ? upcoming.slice(0, 3).map((e) => `<a class="mini-event" href="#/events">
-          <b>${esc(e.title)}</b><span class="muted small">${esc(when(e.startsAt, e.endsAt))}</span></a>`).join('')
-          : '<div class="empty small">No events planned yet.</div>'}
-      </section>
-      <section class="block">
-        <div class="block-head"><h2>Talk to the team</h2><a href="#/help">How to help →</a></div>
-        <div class="card contacts">${hub.contacts.length ? hub.contacts.slice(0, 4).map((c) => contactCard(c)).join('') : '<p class="muted">Contacts are coming soon.</p>'}</div>
-      </section>
-    </aside>
-  </div>`;
+  ${first ? featureCard(first) : '<p class="lead">There is nothing we need right now. <a href="#/help">Other ways to help</a></p>'}
+  ${more.length ? block('More ideas', '<a href="#/needs">All of them →</a>', `<div class="need-grid">${more.slice(0, 6).map(needCard).join('')}</div>`) : ''}
+  ${helped.length ? block('Thanks to you', '', `<div class="need-grid">${helped.slice(0, 3).map(needCard).join('')}</div>`) : ''}
+  ${main_ && side ? `<div class="two-col">${main_}<aside>${side}</aside></div>` : main_ || side}
+  <div class="hero-actions"><a class="btn" href="#/help">Other ways to help</a>${couldJoin() ? '<a class="btn" href="#/join">Join as an alum</a>' : ''}${giveButton('')}</div>`;
 }
 
 async function renderNeeds(_, params) {
   const kind = params.get('kind') || '';
   const open = hub.needs.filter((n) => n.status === 'open' && (!kind || n.kind === kind));
-  const met = hub.needs.filter((n) => n.status === 'met');
+  const helped = hub.needs.filter((n) => n.status === 'met' && n.outcome === 'helped');
+  const sorted = hub.needs.filter((n) => n.status === 'met' && n.outcome !== 'helped');
   const kinds = Object.entries(KINDS).filter(([k]) => hub.needs.some((n) => n.status === 'open' && n.kind === k));
   return `${viewerNote()}
-  <div class="page-head"><div><h1>What we need</h1><p class="muted">Parts, materials, funding and know-how the team is looking for right now. See something you can help with? Get in touch.</p></div>${giveButton()}</div>
+  <div class="page-head"><div><h1>What we need</h1><p class="muted">Parts, materials, funding and know-how the team is looking for right now. See something you can help with? Say so: you don't need an account.</p></div>${giveButton()}</div>
   ${kinds.length > 1 ? `<div class="filter-chips" role="group" aria-label="Show">
     <a class="chip${kind ? '' : ' on'}" href="#/needs">All</a>
     ${kinds.map(([k, label]) => `<a class="chip${kind === k ? ' on' : ''}" href="#/needs?kind=${k}">${esc(label)}</a>`).join('')}
   </div>` : ''}
   ${open.length ? `<div class="need-grid">${open.map(needCard).join('')}</div>` : '<div class="empty">Nothing here right now.</div>'}
-  ${met.length ? `<section class="block"><div class="block-head"><h2>Recently met, thanks to you</h2></div><div class="need-grid">${met.map(needCard).join('')}</div></section>` : ''}`;
+  ${helped.length ? `<section class="block"><div class="block-head"><h2>Thanks to you</h2></div><div class="need-grid">${helped.map(needCard).join('')}</div></section>` : ''}
+  ${sorted.length ? `<section class="block"><div class="block-head"><h2>Sorted</h2></div><div class="need-grid">${sorted.map(needCard).join('')}</div></section>` : ''}`;
 }
 
 async function renderNeed([id]) {
   const n = hub.needs.find((x) => x.id === id);
-  if (!n) return `<a class="back-link" href="#/needs">← What we need</a><div class="empty">This need isn't listed anymore. It may have been met or taken down.</div>`;
+  if (!n) return `<a class="back-link" href="#/needs">← What we need</a><div class="empty">This isn't on the page anymore. It may be sorted, or taken down. <a href="#/needs">See what we need now</a>.</div>`;
   const contact = hub.contacts.find((c) => c.id === n.contactId);
-  const photo = photoUrl(n.photo);
   const related = hub.updates.filter((u) => u.needId === n.id);
+  const href = `#/offer/${n.id}`;
+  const action = n.status !== 'open' ? '' : `${helpAction(n, { href, signedIn: !!user })}
+    ${contactButton(`#/contact?need=${n.id}${contact ? `&to=${contact.id}` : ''}`, 'Contact the team')}
+    ${giveButton('btn-sm')}`;
   return `<a class="back-link" href="#/needs">← What we need</a>
-  <div class="need-detail">
-    <div class="card">
-      <div class="need-tags">
-        ${n.status === 'met' ? '<span class="tag tag-met">Met, thank you!</span>' : ''}
-        ${n.status !== 'met' && URGENCY[n.urgency] ? `<span class="tag tag-${n.urgency}">${URGENCY[n.urgency]}</span>` : ''}
-        <span class="tag">${esc(KINDS[n.kind] || 'Other')}</span>
-      </div>
-      <h1>${esc(n.title)}</h1>
-      ${n.summary ? `<p class="lead">${esc(n.summary)}</p>` : ''}
-      ${photo ? `<img class="need-hero" src="${esc(photo)}" alt="">` : ''}
-      <div class="prose">${formatText(n.body)}</div>
-      ${n.status === 'met' && n.metNote ? `<div class="alert alert-success">${esc(n.metNote)}</div>` : ''}
-    </div>
-    <aside class="card need-side">
-      ${n.cost != null ? `<div><span class="muted small">Rough cost</span><b class="big">${esc(money(n.cost))}</b></div>` : ''}
-      ${n.quantity ? `<div><span class="muted small">How much</span><b>${esc(n.quantity)}</b></div>` : ''}
-      ${n.subsystem ? `<div><span class="muted small">Subsystem</span><b>${esc(n.subsystem)}</b></div>` : ''}
-      ${n.project ? `<div><span class="muted small">Project</span><b>${esc(n.project)}</b></div>` : ''}
-      ${n.status === 'open' ? `<hr>
-        <p class="small">${contact ? `Questions, or able to help? ${esc(contact.name || contact.title)} can tell you more.` : 'Able to help? Get in touch with the team.'}</p>
-        ${contactButton(`#/contact?need=${n.id}${contact ? `&to=${contact.id}` : ''}`, 'Contact the team') || ''}
-        ${giveButton('btn-block')}` : ''}
-    </aside>
-  </div>
-  ${related.length ? `<section class="block"><div class="block-head"><h2>Updates</h2></div>${related.map((u) => updateCard(u, { full: true })).join('')}</section>` : ''}`;
+  ${ideaHtml(n, { photo: photoUrl(n.photo), action, more: related.map((u) => updateCard(u, { full: true })).join('') })}
+  ${n.status === 'open' ? `<div class="help-bar"><a class="btn btn-primary btn-block" href="${href}">I can help</a></div>` : ''}`;
+}
+
+/** The first need the page opens with: one with a photo if there is one. */
+const featured = (open) => open.find((n) => n.photo) || open[0];
+
+function featureCard(n) {
+  const photo = photoUrl(n.photo);
+  return `<a class="card idea-feature${photo ? '' : ' plain'}" href="#/need/${n.id}">${photo ? `<img src="${esc(photo)}" alt="">` : ''}
+    <div class="idea-feature-words"><div class="eyebrow">${esc(n.subsystem || KINDS[n.kind] || '')}</div><h2>${esc(n.title)}</h2>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
+      ${n.missing ? `<p class="idea-miss"><span>What's missing:</span> <b>${esc(n.missing)}</b></p>` : ''}
+      <span class="btn">See how it works</span></div></a>`;
+}
+
+// ---- "I can help" (offers.js) -----------------------------------------------------------------------------------------
+const offerCtx = () => ({ rpc, user, name: myName, hub, signIn: signInUrl(location.pathname + location.hash) });
+
+async function renderOffer([id]) {
+  const n = hub.needs.find((x) => x.id === id && x.status === 'open');
+  return n ? offerPage(offerCtx(), n) : '<a class="back-link" href="#/needs">← What we need</a><div class="empty">This isn\'t looking for help anymore. <a href="#/needs">See what we need now</a>.</div>';
+}
+const renderConfirm = ([token]) => confirmPage(offerCtx(), token);
+
+/** The offers on one need: its leads, and people who see alumni messages. */
+async function renderOffers([id]) {
+  if (!user) {
+    location.href = signInUrl(location.pathname + location.hash);
+    return '';
+  }
+  const d = /^[0-9a-f-]{36}$/.test(id || '') ? await rpc('sgaa_offers_of', { p_need: id }) : null;
+  return d ? offersPage(d) : '<div class="empty">Offers are for the leads of that Space and the people who see alumni messages. If you think that\'s you, ask an Admin.</div>';
+}
+
+/** "Show alumni" for one work item (show.js). */
+async function renderShow([id]) {
+  if (!user) {
+    location.href = signInUrl(location.pathname + location.hash);
+    return '';
+  }
+  const page = await showPage({ sb, rows, rpc, photoUrl, upload, touched, say, showError, releaseGuard, sweep, reload: loadHub,
+    go: (hash) => { if (location.hash === hash) route(); else location.hash = hash; } }, id);
+  after = page.after || null;
+  return page.html;
 }
 
 async function renderHelp() {
@@ -412,7 +432,7 @@ async function renderContact(_, params) {
     return '';
   }
   if (!insider()) {
-    return `${viewerNote() || '<div class="alert alert-info">Contacting the team is for Solar Gators alumni and the team.</div>'}<a href="#/">← Back</a>`;
+    return `${viewerNote() || '<div class="alert alert-info">Contacting the team is for Solar Gators alumni and the team.</div>'}<p>You can still offer to help with something the team needs: that works right away.</p><p><a class="btn" href="#/needs">See what we need</a></p>`;
   }
   const need = hub.needs.find((n) => n.id === params.get('need'));
   const to = params.get('to') || need?.contactId || hub.contacts[0]?.id || '';
@@ -677,8 +697,8 @@ async function renderJoin() {
   if (v === 'pending' && me.gradYear != null) {
     return `${back}<div class="narrow"><div class="card stack">
       <h1>Thanks! You're on the list</h1>
-      <p>Someone on the team will check your request soon. Once you're approved you can contact the team, RSVP to events and
-        see the alumni directory. Until then, have a look around.</p>
+      <p>Someone on the team will check your request soon. Once you're approved you can message the team, RSVP to events and
+        see the alumni directory. You don't have to wait to help: open something the team needs and press “I can help”.</p>
       <dl class="join-summary"><dt>Class of</dt><dd>${esc(me.gradYear ?? '')}</dd>${me.teamRoles ? `<dt>On the team</dt><dd>${esc(me.teamRoles)}</dd>` : ''}</dl>
       <div class="form-actions"><a class="btn btn-primary" href="#/needs">See what the team needs</a></div>
     </div></div>`;
@@ -802,8 +822,10 @@ const MANAGE_TABS = [
 ];
 const mayTab = (who) => (who === 'edit' ? hub.canEdit : hub.canAlumni);
 
+let swept = false;
 async function renderManage([tab, id]) {
   if (!canManage()) return '<div class="empty">Managing the Alumni page needs "Edit the Alumni page" or "Approve alumni" (Admin → Roles &amp; permissions).</div>';
+  if (hub.canEdit && !swept) (swept = true, sweep([]));   // files left behind earlier
   const mine = MANAGE_TABS.filter(([, , who]) => mayTab(who));
   if (!mine.some(([k]) => k === tab)) tab = mine[0][0];
   const tabs = `<div class="tabs">${mine.map(([k, l]) => `<a href="#/manage/${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</div>`;
@@ -843,11 +865,12 @@ async function manageNeeds(id) {
     // Suggest the same subsystem names as the Orders request form (Admin → Request form → Dropdowns).
     const form = await rows(sb.from('app_settings').select('value').eq('key', 'form')).catch(() => []);
     const need = id === 'new' ? null : all.find((n) => n.id === id);
+    teamNames = nameRule((await rows(sb.from('profiles').select('full_name')).catch(() => [])).map((p) => p.full_name));
     return needForm(need, form[0]?.value?.subsystems || [], await projectsLink(need));
   }
   const list = all.filter((n) => n.status !== 'archived');
   return `<div class="toolbar"><a class="btn btn-primary" href="#/manage/needs/new">+ New need</a>
-    <span class="muted small">Tip: in Workbench, "Share with alumni" on a Space or item adds it here too.</span></div>
+    <span class="muted small">Tip: a lead can also start one from a Workbench item, under ⋯.</span></div>
   ${list.length ? `<div class="table-wrap"><table class="table">
     <thead><tr><th>Need</th><th>Status</th><th>Rough cost</th><th>Updated</th></tr></thead>
     <tbody>${list.map((n) => `<tr><td><a href="#/manage/needs/${n.id}">${esc(n.title)}</a>${n.pm_item_id || n.pm_project_id ? ' <span class="tag">From Workbench</span>' : ''}</td>
@@ -869,7 +892,28 @@ async function projectsLink(n) {
     ${n.pm_item_id ? 'When that work item is finished, this need is marked met.' : ''}</div>`;
 }
 
+/** The preview beside the form: the same code as the public page. */
+function needPreview(form) {
+  const box = main.querySelector('[data-need-preview]');
+  const draw = () => {
+    const f = Object.fromEntries(new FormData(form));
+    const cost = String(f.cost || '').replace(/[$,\s]/g, '');
+    const idea = { ...f, cost: Number.isFinite(Number(cost)) ? cost : '', status: f.status === 'met' ? 'met' : 'open' };
+    box.innerHTML = `<div inert>${ideaHtml(idea, { photo: photoUrl(f.photo), h: 'h3', action: idea.status === 'open' ? helpAction(idea) : '' })}</div>`;
+    const flags = flagsIn({ Title: f.title, 'One-line summary': f.summary, 'Why it matters': f.why, 'What\'s in the way': f.blocker, Details: f.body, 'The one missing part': f.missing, 'If nobody can help by then': f.fallback, 'Thank-you note': f.metNote }, teamNames);
+    const warn = main.querySelector('[data-need-flags]');
+    warn.hidden = !flags.length;
+    warn.innerHTML = `<strong>Look at these before it's public:</strong><ul>${flags.map((x) => `<li>“${esc(x.word)}” in <em>${esc(x.field)}</em> ${x.why}.</li>`).join('')}</ul>`;
+  };
+  form.addEventListener('input', draw);
+  form.addEventListener('change', draw);
+  form.addEventListener('photo', draw);
+  draw();
+}
+let teamNames = null;   // for the flags beside a need
+
 function needForm(n, subsystems = [], fromProjects = '') {
+  if (n?.photo_path) touched.add(n.photo_path);
   const v = n || { status: 'draft', kind: 'parts', urgency: 'normal' };
   const contacts = hub.contacts;
   return `<a class="back-link" href="#/manage/needs">← Needs</a>
@@ -883,6 +927,11 @@ function needForm(n, subsystems = [], fromProjects = '') {
       <div class="field span-2"><label for="n-summary">One-line summary</label><input id="n-summary" name="summary" maxlength="300" value="${esc(v.summary)}" placeholder="Shown on the card"></div>
       <div class="field"><label for="n-cost">Rough cost ($)</label><input id="n-cost" name="cost" inputmode="decimal" value="${esc(v.cost_estimate ?? '')}" placeholder="Optional"></div>
       <div class="field"><label for="n-qty">How much</label><input id="n-qty" name="quantity" maxlength="80" value="${esc(v.quantity)}" placeholder="About 400 cells"></div>
+      <div class="field span-2"><label for="n-missing">The one missing part</label><input id="n-missing" name="missing" maxlength="160" value="${esc(v.missing)}" placeholder="One titanium bar, or a shop that can cut it"></div>
+      <div class="field"><label for="n-by">Needed by</label><input id="n-by" name="neededBy" type="date" value="${esc(v.needed_by || '')}"></div>
+      <div class="field span-2"><label for="n-why">Why it matters</label><textarea id="n-why" name="why" rows="2" maxlength="2000">${esc(v.why)}</textarea></div>
+      <div class="field span-2"><label for="n-blocker">What's in the way</label><textarea id="n-blocker" name="blocker" rows="2" maxlength="1000">${esc(v.blocker)}</textarea></div>
+      <div class="field span-2"><label for="n-fallback">If nobody can help by then</label><input id="n-fallback" name="fallback" maxlength="300" value="${esc(v.fallback)}"></div>
       <div class="field span-2"><label for="n-body">Details</label><textarea id="n-body" data-rich name="body" rows="8" maxlength="10000" placeholder="What it's for, specs, part numbers, what kind of help works best">${esc(v.body)}</textarea></div>
       <div class="field span-2">
         <label>Photo</label>
@@ -899,15 +948,20 @@ function needForm(n, subsystems = [], fromProjects = '') {
         ${contacts.map((c) => `<option value="${c.id}"${v.contact_id === c.id ? ' selected' : ''}>${esc(c.title)}${c.name ? ` (${esc(c.name)})` : ''}</option>`).join('')}</select></div>
       <div class="field"><label for="n-status">Status</label><select id="n-status" name="status">${['draft', 'open', 'met', 'archived'].map((k) => `<option value="${k}"${v.status === k ? ' selected' : ''}>${STATUS[k]}</option>`).join('')}</select>
         <div class="hint">Drafts are only visible here.</div></div>
+      <div class="field"><label for="n-outcome">How it ended (when met)</label><select id="n-outcome" name="outcome">${[['', 'Not said: "Sorted"'], ['helped', 'An alum helped'], ['bought', 'The team bought it itself'], ['dropped', 'Not needed anymore']].map(([k, l]) => `<option value="${k}"${(v.outcome || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <div class="hint">Only "An alum helped" says thank you.</div></div>
       <div class="field"><label for="n-metnote">Thank-you note (when met)</label><input id="n-metnote" name="metNote" maxlength="300" value="${esc(v.met_note)}" placeholder="Thanks to a 2019 alum at …"></div>
     </div>
     <div class="alert alert-error form-error" hidden></div>
     <div class="form-actions">
       ${n ? '<button type="button" class="btn btn-danger" data-act="delete-need" data-id="' + n.id + '">' + (n.published_at ? 'Archive' : 'Delete') + '</button>' : ''}
       ${n && ['open', 'met'].includes(n.status) ? `<a class="btn" href="#/need/${n.id}" target="_blank">View</a>` : ''}
+      ${n ? `<a class="btn" href="#/offers/${n.id}">Offers to help</a>` : ''}
       <button class="btn btn-primary" type="submit">Save</button>
     </div>
-  </form>`;
+  </form>
+  <section class="block"><div class="block-head"><h2>Exactly what a stranger sees when it's public</h2></div>
+    <div class="alert alert-warning" data-need-flags role="status" hidden></div><div class="show-preview" data-need-preview></div></section>`;
 }
 
 async function manageUpdates(id) {
@@ -927,6 +981,7 @@ async function manageUpdates(id) {
 function updateForm(u, imgs) {
   const v = u || {};
   const needs = hub.needs;
+  for (const i of imgs) touched.add(i.path);
   return `<a class="back-link" href="#/manage/updates">← Updates</a>
   <form class="card stack" data-form="update" data-id="${u?.id || ''}">
     <h2>${u ? 'Edit update' : 'New update'}</h2>
@@ -1044,32 +1099,24 @@ async function managePages() {
 }
 
 // ---- photos ------------------------------------------------------------------------------------------
-/** Shrink big photos before uploading (longest side 1600 px, JPEG). GIFs are kept as they are. */
-async function shrink(file) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    if (scale === 1 && file.size < 1.5e6) return file;
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale);
-    c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, '.jpg'), { type: 'image/jpeg' }) : file;
-  } catch {
-    return file;
-  }
+/** Upload a picture. It is always drawn again first (picture.js), so nothing hidden in the file goes along. */
+async function upload(folder, file) {
+  const path = `${folder}/${crypto.randomUUID()}/photo.jpg`;
+  const clean = await cleanPicture(file);
+  const { error } = await sb.storage.from('sgaa').upload(path, clean, { contentType: clean.type, upsert: false });
+  if (error) throw new Error(`The photo didn't upload: ${error.message}`);
+  touched.add(path);
+  return path;
 }
 
-async function upload(folder, file) {
-  if (!file.type.startsWith('image/')) throw new Error('Choose an image (JPEG, PNG, GIF or WebP).');
-  const small = await shrink(file);
-  if (small.size > 8 * 1024 * 1024) throw new Error('That photo is too large (8 MB at most).');
-  const path = `${folder}/${crypto.randomUUID()}/${fileSlug(small.name)}`;
-  const { error } = await sb.storage.from('sgaa').upload(path, small, { contentType: small.type, upsert: false });
-  if (error) throw new Error(`The photo didn't upload: ${error.message}`);
-  return path;
+/** Delete the files of photos nothing uses anymore. The database says which; if it goes wrong, they are found again next time. */
+async function sweep(paths) {
+  try {
+    const gone = await rpc('sgaa_photos_unused', { p_paths: paths.filter(Boolean) });
+    if (gone.length) await sb.storage.from('sgaa').remove(gone);
+  } catch (err) {
+    console.warn('Unused photos were not cleared:', err.message);
+  }
 }
 
 // ---- events (clicks, forms) --------------------------------------------------------------------------
@@ -1085,6 +1132,20 @@ async function onSubmit(form) {
       case 'contact':
         await sendContact(form);   // goes to another page
         return;
+      case 'offer': {
+        const html = await sendOffer(offerCtx(), form);
+        releaseGuard();
+        main.innerHTML = html;
+        window.scrollTo(0, 0);
+        return;
+      }
+      case 'tell': {
+        if (!(await ask({ title: 'Send it to them?', text: 'It goes out once, by email.', ok: 'Send it' }))) return;
+        const n = await rpc('sgaa_tell_helpers', { p_need: id, p_text: f.get('text') || '' });
+        releaseGuard();
+        say('success', `Sent to ${n === 1 ? 'one person' : `${n} people`}.`);
+        break;
+      }
       case 'join-signup':
         await signUpAsAlum(form);
         return;
@@ -1105,6 +1166,8 @@ async function onSubmit(form) {
         const saved = await rpc('sgaa_save_need', { p_id: id, p: {
           title: f.get('title'), summary: f.get('summary'), body: f.get('body'), photo: f.get('photo'), cost: f.get('cost'),
           quantity: f.get('quantity'), subsystem: f.get('subsystem'), kind: f.get('kind'), urgency: f.get('urgency'),
+          missing: f.get('missing'), neededBy: f.get('neededBy'), why: f.get('why'), blocker: f.get('blocker'), fallback: f.get('fallback'),
+          ...(f.get('status') === 'met' ? { outcome: f.get('outcome') } : {}),
           contactId: f.get('contactId'), status: f.get('status'), metNote: f.get('metNote') } });
         releaseGuard();
         say('success', 'Saved.');
@@ -1165,6 +1228,21 @@ async function onAct(el) {
   const id = el.dataset.id;
   try {
     switch (el.dataset.act) {
+      case 'offer-link':
+        await rpc('sgaa_offer_link', { p_token: id, p_do: el.dataset.do });
+        history.replaceState(null, '', '#/');   // the link is used: it needn't stay in the address
+        shownHash = null;
+        main.innerHTML = confirmed(el.dataset.do === 'yes');
+        return;
+      case 'offer-yes': case 'offer-no': case 'offer-question': case 'offer-arrived': case 'offer-card': case 'need-end': {
+        if (unsaved() && !(await askLeave())) return;
+        const said = await offerAct({ rpc }, el);
+        if (!said) return;
+        releaseGuard();
+        say('success', said);
+        await loadHub();
+        return route();
+      }
       case 'rsvp':
         return openRsvp(id);
       case 'close':
@@ -1219,6 +1297,7 @@ async function onAct(el) {
         pick.querySelector('input[name=photo]').value = '';
         pick.querySelector('img').hidden = true;
         el.hidden = true;
+        pick.closest('form').dispatchEvent(new Event('photo'));
         return;
       }
       case 'photo-remove':
@@ -1243,6 +1322,7 @@ async function onFile(input) {
       img.src = photoUrl(path);
       img.hidden = false;
       pick.querySelector('[data-act=photo-clear]').hidden = false;
+      form.dispatchEvent(new Event('photo'));
     } else {
       const list = form.querySelector('[data-photo-list]');
       if (list.children.length + files.length > 12) throw new Error('Up to 12 photos per update.');
@@ -1271,6 +1351,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('change', (e) => {
   if (e.target.id === 'd-mentors') filterDirectory();
+  if (e.target.matches('form[data-form="offer"] [name=kind]')) offerKind(e.target.form);
   if (e.target.matches('input[type=file][data-upload]')) onFile(e.target);
 });
 let staying = null;   // the address is being put back: what to do once it is

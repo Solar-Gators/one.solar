@@ -38,10 +38,6 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
   border-radius: 14px; background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%); border: 1px solid var(--border); box-shadow: var(--shadow); }
 .hero h1 { font-size: 32px; margin: 2px 0 8px; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
-.hero-stats { display: grid; gap: 10px; }
-.hero-stats div { display: flex; align-items: baseline; gap: 8px; padding: 10px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); min-width: 180px; }
-.hero-stats b { font-size: 26px; color: var(--orange); line-height: 1; }
-.hero-stats span { color: var(--muted); font-weight: 600; }
 
 /* Needs */
 .need-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
@@ -134,15 +130,12 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
   .two-col, .need-detail { grid-template-columns: 1fr; }
   .need-side { position: static; }
   .hero { grid-template-columns: 1fr; padding: 20px; }
-  .hero-stats { grid-template-columns: repeat(3, 1fr); }
-  .hero-stats div { min-width: 0; flex-direction: column; gap: 2px; padding: 10px; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .form-grid .span-2 { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
   main.container { padding: 16px 16px 32px; }
   .hero h1 { font-size: 26px; }
-  .hero-stats b { font-size: 22px; }
   .form-grid { grid-template-columns: 1fr; }
   .contact { grid-template-columns: 40px minmax(0, 1fr); }
   .contact > .btn { grid-column: 2; justify-self: start; }
@@ -190,3 +183,69 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
   .profile-row { grid-template-columns: 1fr; }
   .profile-row + .profile-row { border-top: 1px solid var(--border); padding-top: 12px; }
 }
+
+/* ---- An idea (156): the public page, and the preview of it beside a form ---- */
+.idea-story .prose { max-width: 68ch; }
+.idea-story h2, .idea-story h4 { margin: 22px 0 6px; font-size: 18px; }
+.idea-story h3 { margin: 6px 0 8px; font-size: 24px; }
+.idea .lead { font-size: 18px; }
+.idea .need-side b.big { font-size: 20px; line-height: 1.25; }
+.idea .need-side b { display: block; }
+.idea-help .btn { justify-content: center; min-height: 44px; }
+.tag-end { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+.idea-miss { margin: 6px 0; }
+.idea-miss span { color: var(--muted); }
+.idea-feature { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0; padding: 0; overflow: hidden; color: inherit; text-decoration: none; margin: 18px 0; }
+.idea-feature.plain { grid-template-columns: 1fr; }
+.idea-feature img { width: 100%; height: 100%; max-height: 380px; min-height: 240px; object-fit: cover; }
+.idea-feature-words { padding: 22px; align-self: center; }
+.idea-feature-words h2 { font-size: 24px; margin: 2px 0 8px; }
+.help-bar { display: none; }
+
+/* "Show alumni": the form and the preview side by side */
+.show-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 14px; }
+.show-cols fieldset, .offer-form fieldset { border: 0; padding: 0; min-width: 0; }
+.show-cols legend, .offer-form legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.show-side > h2 { margin-top: 0; font-size: 18px; }
+.show-preview { border: 2px dashed var(--border); border-radius: 12px; padding: 16px; background: var(--bg); }
+.show-side .need-detail { grid-template-columns: 1fr; }
+.show-preview .need-side { position: static; }
+.stay-inside { margin-top: 14px; }
+.stay-inside h2 { font-size: 16px; margin: 0 0 6px; }
+.stay-inside ul { margin: 0; padding-left: 18px; }
+.stay-inside li { overflow-wrap: anywhere; }
+.show-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pic-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pic { width: 84px; height: 64px; padding: 0; border: 2px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); cursor: pointer; }
+.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic[aria-pressed="true"] { border-color: var(--orange); }
+.pic-add { display: grid; place-items: center; text-align: center; font-size: 12px; font-weight: 600; border-style: dashed; margin: 0; }
+.ask-kinds { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.flag { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; padding: 6px 0; overflow-wrap: anywhere; }
+
+/* "I can help", and the team's page with the offers */
+label.offer-kind { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; margin: 0 0 6px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-weight: 400; }
+label.offer-kind:has(:checked) { border-color: var(--orange); background: var(--surface-2); }
+label.offer-kind input { width: auto; margin-top: 3px; }
+label.offer-kind b, label.offer-kind .small { display: block; }
+.offer-extra { position: absolute; left: -9999px; }
+.offer-form [hidden], .offer [hidden] { display: none; }
+.offer-list { list-style: none; padding: 0; }
+.offer-list li { padding: 10px 0; border-top: 1px solid var(--border); }
+.offer { margin: 10px 0; }
+.offer-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; }
+.offer-head > div { flex: 1; min-width: 0; }
+.offer h3 { margin: 0; }
+.offer-note { white-space: pre-line; overflow-wrap: anywhere; }
+.offer-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.offer-do .is-on { border-color: var(--orange); font-weight: 700; }
+
+@media (max-width: 860px) {
+  .show-cols, .idea-feature { grid-template-columns: 1fr; }
+  .idea-feature img { min-height: 0; max-height: 240px; }
+  .help-bar { display: block; position: sticky; bottom: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); padding: 10px 0; background: var(--bg); z-index: 5; }
+  .help-bar .btn { min-height: 46px; justify-content: center; }
+  .need-detail:has(+ .help-bar) .idea-help { display: none; }
+}
+@media (max-width: 420px) { .show-two { grid-template-columns: 1fr; } }
+@media print { .help-bar { display: none; } }

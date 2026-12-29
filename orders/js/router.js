@@ -143,7 +143,7 @@ async function waitingPage() {
     return `<section class="card no-access">
     <h1>Your alumni account is waiting for approval</h1>
     <p>Someone on the team will check it soon. If you haven't yet, tell them when you graduated and what you did on the
-      team on the Alumni page. Until then you can look around there.</p>
+      team on the Alumni page. You don't have to wait to help: open something the team needs there and press “I can help”.</p>
     <div class="form-actions">
       <a class="btn btn-primary" href="${sgaa}#/join">Go to the Alumni page</a>
     </div>

@@ -260,8 +260,12 @@ export const pm = {
   deleteView: (id) => call('pm_delete_view', { p_id: id }),
   savePrefs: (p) => call('pm_save_prefs', { p }),
 
-  // ---- the alumni hub (SGAA, migration 052) ----
-  /** { id, status } of the need this project / item is shared as, or null. */
-  sharedWithAlumni: (projectId, itemId = null) => call('sgaa_shared_from_projects', { p_project: projectId, p_item: itemId }),
-  shareWithAlumni: (projectId, itemId, on) => call('sgaa_share_from_projects', { p_project: projectId, p_item: itemId, p_on: on }),
+  // ---- the Alumni page (SGAA, migrations 052 and 156) ----
+  /** What this item shows alumni, for people who may: { may, need }; null for everyone else. */
+  alumniAsk: (itemId) => call('sgaa_ask_of', { p_item: itemId }),
+  /** The offers to help with it, for the people who may read them; else null. */
+  alumniOffers: (needId) => call('sgaa_offers_of', { p_need: needId }),
+  /** { id, status } of the need this Space is shared as, or null. */
+  sharedWithAlumni: (projectId) => call('sgaa_shared_from_projects', { p_project: projectId, p_item: null }),
+  stopSharingWithAlumni: (projectId) => call('sgaa_share_from_projects', { p_project: projectId, p_item: null, p_on: false }),
 };

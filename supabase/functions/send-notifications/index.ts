@@ -88,6 +88,13 @@ const FALLBACK: Record<string, Template> = {
     subject: 'Alumni: {what}',
     body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the Alumni page.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
   },
+  // "I can help" on the Alumni page (156). These three go to the person who offered, who may have no account.
+  sgaa_confirm: {
+    subject: 'Is this offer from you?',
+    body: 'Someone, hopefully you, offered to help the Solar Gators with "{what}".\nOpen the link to send it to the team. It works for three days.\nWasn\'t you? Ignore this, and the offer is deleted.',
+  },
+  sgaa_answer: { subject: 'About your offer: {what}', body: 'Hi {first_name},\n{details}\nReply to this email to write to {from_name}.' },
+  sgaa_became: { subject: 'What your help became: {what}', body: 'Hi {first_name}, you helped the Solar Gators with "{what}". Here is what it became.\n{details}\nThank you,\n{from_name}' },
   test: {
     subject: 'Test message from one.solar',
     body: 'Hi {first_name}, notifications are working. You will get messages like this when requests need you or change status.',
@@ -173,8 +180,11 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   const evals = row.event.startsWith('eval_');
   const projects = row.event.startsWith('project_');
   const sgaa = row.event.startsWith('sgaa_');
+  const helper = { sgaa_confirm: 'Yes, that\'s from me', sgaa_answer: 'See it on the Alumni page', sgaa_became: 'See it on the Alumni page' }[row.event];   // to someone who offered help
   const events = row.event.startsWith('event_');
-  const all: [string, string][] = sgaa
+  const all: [string, string][] = helper
+    ? []
+    : sgaa
     ? [['From', values.from_name], ['Reply to', values.reply_to]]
     : projects || events
     ? []
@@ -195,7 +205,7 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     subject: fill(t.subject || '{request_number}', values).split('\n')[0] || 'one.solar',
     lines: fill(t.body || '', values).split('\n').filter(Boolean),
     link: values.link,
-    linkLabel: sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open one.solar',
+    linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
     facts: row.event === 'test' ? [] : facts,
     logo: logoUrl(settings?.siteUrl || ''),
     ...(events && teamsLink(row.payload?.join_link) ? { join: teamsLink(row.payload.join_link) } : {}),
@@ -203,7 +213,8 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
       replyTo: values.reply_to || undefined,
       // "Alex Alum via one.solar": recognizable in the inbox; the address is still the team's sender.
       fromName: values.from_name ? `${values.from_name.replace(/["<>\r\n]/g, '').slice(0, 60)} via one.solar` : undefined,
-      footer: 'You get these because you\'re a contact on the Solar Gators Alumni page. Your email address isn\'t shown there; it\'s only revealed if you reply.',
+      footer: helper ? 'You get this because this address was typed into "I can help" on the Solar Gators Alumni page. We don\'t add you to any list.'
+        : 'You get these because you\'re a contact on the Solar Gators Alumni page. Your email address isn\'t shown there; it\'s only revealed if you reply.',
     } : {}),
   };
 }

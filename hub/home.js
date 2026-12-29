@@ -601,7 +601,7 @@ function draw() {
   $('#lede').innerHTML = me.alum === 'alum' && me.former
     ? `Welcome back! As a Solar Gators alum, your place is the <a href="${esc(appUrl('sgaa/'))}">Alumni page</a>: what the team needs, how to help, updates and events.`
     : me.alum === 'pending'
-    ? `Your alumni account is waiting for approval. Until then, look around the <a href="${esc(appUrl('sgaa/#/join'))}">Alumni page</a>.`
+    ? `Your alumni account is waiting for approval. You don't have to wait to help: the <a href="${esc(appUrl('sgaa/'))}">Alumni page</a> shows what the team needs.`
     : esc(me.former
     ? "Your one.solar access has ended: you're listed as a former member. If that's a mistake, ask an Admin. The public tools are below."
     : me.guest
