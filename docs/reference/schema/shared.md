@@ -77,7 +77,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (54)
+## Functions the website calls (55)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
@@ -125,7 +125,8 @@ Read: only through functions
 - `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 142:647 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
-- `search_everything(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
+- `search_everything(q text, limit int)` → jsonb · 167:151 · Orders (the first block) are also found by a number they had.
+- `search_everything_143(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.

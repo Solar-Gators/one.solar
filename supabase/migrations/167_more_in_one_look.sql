@@ -140,4 +140,45 @@ $$;
 revoke execute on function public.my_updates(), public.my_updates_116() from public, anon;
 grant execute on function public.my_updates(), public.my_updates_116() to authenticated;
 
+-- ---- 3. Search: how each thing is doing --------------------------------------------------------------------------------
+
+-- 143's search_everything with one more field on a line, now: work { status, category, owner }, a request { status, paid }, a part
+-- { left, unit, keep }, an event { at }, a Space { subsystem, icon, division, division_name }. It finds the same things, and every
+-- record is read as the person. For someone's AI nothing is added: what it may know hasn't changed.
+do $$ begin
+  if to_regprocedure('public.search_everything_143(text, integer)') is null then alter function public.search_everything(text, integer) rename to search_everything_143; end if;
+end $$;
+create or replace function public.search_everything(p_q text, p_limit integer default 5)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare
+  v_found jsonb := search_everything_143(p_q, p_limit);
+  v_out   jsonb;
+begin
+  if ai_client() is not null or v_found = '[]' then return v_found; end if;
+  begin
+    select jsonb_agg(l.x || case when m.now is null then '{}' else jsonb_build_object('now', jsonb_strip_nulls(m.now)) end order by l.o) into v_out
+    from jsonb_array_elements(v_found) with ordinality l(x, o)
+    left join lateral (
+      select jsonb_build_object('status', s.name, 'category', i.category, 'owner', nullif(p.full_name, '')) as now
+        from pm_items i left join pm_statuses s on s.id = i.status_id left join profiles p on p.id = i.owner_id where l.x ->> 'kind' = 'item' and i.key = l.x ->> 'id'
+      union all
+      select jsonb_build_object('status', r.status, 'paid', r.already_paid) from requests r where l.x ->> 'kind' = 'request' and r.request_number = l.x ->> 'id'
+      union all
+      select jsonb_build_object('left', coalesce((select sum(t.qty) from inventory_stock t where t.item_id = n.id and t.status = 'available'), 0), 'unit', n.unit, 'keep', n.reorder_point)
+        from inventory_items n where n.id = case when l.x ->> 'kind' = 'part' then (l.x ->> 'id')::uuid end
+      union all
+      select jsonb_build_object('at', e.starts_at) from ev_events e where e.id = case when l.x ->> 'kind' = 'event' then (l.x ->> 'id')::uuid end
+      union all
+      select jsonb_build_object('subsystem', b.name, 'icon', b.icon, 'division', v.id, 'division_name', v.name)
+        from pm_projects j join org_subsystems b on b.id = j.subsystem_id join org_divisions v on v.id = b.division_id where l.x ->> 'kind' = 'project' and j.key = l.x ->> 'id'
+    ) m on true;
+  exception when insufficient_privilege or undefined_table or undefined_column then return v_found;
+  end;
+  return v_out;
+end;
+$$;
+revoke execute on function public.search_everything(text, integer), public.search_everything_143(text, integer) from public, anon;
+grant execute on function public.search_everything(text, integer), public.search_everything_143(text, integer) to authenticated;
+
 select public.migration_done(167, '167_more_in_one_look.sql');

@@ -2229,6 +2229,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "search_everything_143": {
+  "args": "p_q text, p_limit integer",
+  "returns": "jsonb",
+  "anon": false
+ },
  "season_inbox": {
   "args": "",
   "returns": "jsonb",
