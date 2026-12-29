@@ -379,6 +379,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_ask_again": {
+  "args": "p_event uuid",
+  "returns": "integer",
+  "anon": false
+ },
  "ev_assign": {
   "args": "p_role uuid, p_user uuid, p_proposed boolean",
   "returns": "jsonb",
@@ -559,6 +564,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_repeat": {
+  "args": "p jsonb, p_times jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_save_roles": {
   "args": "p_event uuid, p_roles jsonb",
   "returns": "jsonb",
@@ -617,6 +627,11 @@
  "ev_set_excused": {
   "args": "p_event uuid, p_user uuid, p_excused boolean, p_note text",
   "returns": "void",
+  "anon": false
+ },
+ "ev_set_excused_many": {
+  "args": "p_event uuid, p_users uuid[], p_excused boolean, p_note text",
+  "returns": "uuid[]",
   "anon": false
  },
  "ev_set_late": {
@@ -822,6 +837,11 @@
  "eval_visible_to_me": {
   "args": "s jsonb, p_status text, p_subject uuid, p_member uuid, p_inputs uuid[]",
   "returns": "boolean",
+  "anon": false
+ },
+ "evx_when_where": {
+  "args": "e ev_events",
+  "returns": "text",
   "anon": false
  },
  "finance_refunds": {
@@ -1250,6 +1270,11 @@
   "anon": false
  },
  "my_notice_updates_149": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_150": {
   "args": "",
   "returns": "jsonb",
   "anon": false
