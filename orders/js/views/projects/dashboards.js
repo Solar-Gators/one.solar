@@ -80,7 +80,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
     const most = Math.max(1, ...bySub.values());
-    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this uses the estimates on open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${squaresHtml(b, { items, ownerOf, org, to, today })}
+    el.innerHTML = `${header('Dashboards', 'How the work is spread across people. Nobody has to track time: this counts open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${squaresHtml(b, { items, ownerOf, org, to, today })}
       ${estimated ? `<details class="card pm-hours"><summary>Hours by person and week, from the estimates</summary><h2>Open work by person and week due</h2>
         <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td>${to({ owner: r.id || 'none' }, r.items)}${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
