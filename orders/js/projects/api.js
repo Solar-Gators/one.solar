@@ -7,7 +7,6 @@ import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
 import { postOnce } from '../once.js';
 import { spaceWords } from './core.js';
-import { shownSpaceRole } from '../../../shared/shown-words.js';
 
 function toError(e) {
   const err = new Error(spaceWords(e.message) || 'Something went wrong.');
@@ -23,6 +22,8 @@ function toError(e) {
     }
   }
   err.details = [];
+  const [, space, level] = /^access:([0-9a-f-]{36}):(works|runs)$/.exec(e.hint || '') || [];
+  err.access = space ? `${level}:${space}` : null;   // 156: they could ask for this (views/projects/access.js)
   return err;
 }
 function unwrap({ data, error }) {
@@ -41,8 +42,6 @@ export const pm = {
   projects: () => rows(() => supabase.from('pm_projects').select('*').order('name').order('id')),
   programs: () => rows(() => supabase.from('pm_programs').select('*').order('sort').order('name').order('id')),
   myCaps: () => call('pm_my_caps'),
-  /** My project role in each project I've been added to. */
-  myRoles: async (userId) => (userId ? unwrap(await supabase.from('pm_members').select('project_id, role_id').eq('user_id', userId).order('project_id')) : []),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
   /** Who leads a subsystem (118): user ids. */
   subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
@@ -65,14 +64,14 @@ export const pm = {
       of('pm_fields', projectId, 'sort'), of('pm_layouts', projectId), of('pm_sprints', projectId, 'created_at'), of('pm_views', projectId, 'name'),
       of('pm_automations', projectId, 'created_at'), rows(() => supabase.from('pm_builders').select('*').eq('project_id', projectId).order('added_at').order('user_id')),
     ]);
-    return { roles: roles.map((r) => ({ ...r, name: shownSpaceRole(r.name), keptName: r.name })), members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders };
+    return { roles, members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders };
   },
   /** Statuses and types of several projects at once (cross-project boards and timelines). */
   async shapes(projectIds) {
     if (!projectIds.length) return { statuses: [], types: [], transitions: [], fields: [], layouts: [], roles: [], builders: [] };
     const get = (t) => rows(() => supabase.from(t).select('*').in('project_id', projectIds).order('id'));
     const [statuses, types, transitions, fields, layouts, roles, builders] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts'),
-      rows(() => supabase.from('pm_roles').select('*').in('project_id', projectIds).eq('key', 'builder').order('id')),   // 148: only the making Spaces have one
+      rows(() => supabase.from('pm_roles').select('*').in('project_id', projectIds).in('key', ['contributor', 'manager', 'builder']).order('id')),   // the levels a move can be limited to
       rows(() => supabase.from('pm_builders').select('*').in('project_id', projectIds).order('type_id').order('user_id'))]);
     return { statuses, types, transitions, fields, layouts, roles, builders };
   },
@@ -168,8 +167,12 @@ export const pm = {
   kindUsage: () => call('pm_kind_usage', {}),
   saveKind: (id, p) => call('pm_save_kind', { p_id: id, p }),
   saveProject: (id, p) => call('pm_save_project', { p_id: id, p }),
-  saveRole: (projectId, id, p) => call('pm_save_role', { p_project: projectId, p_id: id, p }),
-  deleteRole: (id) => call('pm_delete_role', { p_id: id }),
+  /** 156: { people: [{ id, level: runs|works|sees, why: [lead|subsystem_lead|ce|subsystem|added], role_id }], waiting: [{ id, user, level, note, at }] } */
+  spacePeople: (projectId) => call('pm_space_people', { p_project: projectId }),
+  /** Who is asked for access here, and whether I'm already waiting. */
+  myAccess: (projectId) => call('pm_my_access', { p_project: projectId }),
+  askAccess: (space, level, note) => call('pm_ask_access', { p_space: space, p_level: level, p_note: note }),
+  answerAccess: (id, yes) => call('pm_answer_access', { p_id: id, p_yes: yes }),
   setMember: (projectId, userId, roleId) => call('pm_set_member', { p_project: projectId, p_user: userId, p_role: roleId }),
   /** 148: a making Space: who builds a process, and one more process ({ name, icon, color, copy_from }). */
   setBuilder: (typeId, userId, on) => call('pm_set_builder', { p_type: typeId, p_user: userId, p_on: on }),
@@ -201,7 +204,6 @@ export const pm = {
   archived: (p) => call('pm_archived', { p }),
   /** 073; 083 keeps a copy for 90 days (Recently deleted). dryRun only counts what would go (the item and everything under it). */
   deleteItem: (id, dryRun = false) => call('pm_delete_item', { p_id: id, p_dry_run: dryRun }),
-  deleteProject: (id, key) => call('pm_delete_project', { p_id: id, p_key: key }),
   moveItem: (id, p) => call('pm_move_item', { p_id: id, p }),
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { appCommands, typedCommands } from '../shared/commands-list.js';
 import { APPS } from '../hub/apps.js';
-import { shownMessage, shownPermission, shownSpaceRole, shownStatus } from '../shared/shown-words.js';
+import { shownMessage, shownPermission, shownStatus } from '../shared/shown-words.js';
 import { statusLabel, setAppearance } from '../orders/js/ui.js';
 import { needsText } from '../orders/js/messages.js';
 
@@ -65,7 +65,6 @@ test('what the database keeps stays; the pages show the words people use', () =>
   assert.equal(shownMessage('Only someone with "Create projects" can.'), 'Only someone with "Create Spaces" can.');
   assert.equal(shownMessage('Another item already has the SKU BOLT-1.'), 'Another item already has the code BOLT-1.');
   assert.equal(shownMessage('Your item "See projects later" is fine.'), 'Your item "See projects later" is fine.');
-  assert.deepEqual(['Project Manager', 'Reviewer'].map(shownSpaceRole), ['Space manager', 'Reviewer']);
   assert.equal(shownStatus('Changes Requested'), 'Changes requested');
   assert.deepEqual(['Changes Requested', 'Ordered'].map(statusLabel), ['Changes requested', 'Ordered']);
   setAppearance({ statuses: { 'Changes Requested': { label: 'Fix it' } } });

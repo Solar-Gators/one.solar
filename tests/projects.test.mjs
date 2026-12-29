@@ -1004,10 +1004,11 @@ await test('archiving a project hides nothing from history but stops new work; c
   await rejects(by(member, 'pm_save_project', aero.id, { name: 'Not mine' }), /Only whoever runs this Space/, '42501');
   await rejects(by(ce, 'pm_save_project', aero.id, { settings: { working_days: [] } }), /at least one working day/);
   await rejects(by(ce, 'pm_save_project', aero.id, { settings: { holidays: ['someday'] } }), /isn't a date/);
-  const saved = await by(ce, 'pm_save_project', aero.id, { settings: { working_days: [1, 2, 3, 4, 5, 6], holidays: ['2027-01-18'] }, archived: true, version: p.version });
-  assert.ok(saved.archived_at);
+  const saved = await by(ce, 'pm_save_project', aero.id, { settings: { working_days: [1, 2, 3, 4, 5, 6], holidays: ['2027-01-18'] }, version: p.version });
+  assert.equal(saved.version, p.version + 1);
+  await by(admin, 'pm_save_project', aero.id, { archived: true });
   await rejects(create(ce, aero.id, await typeId(aero.id, 'Manufacturing Job'), 'After archive'), /archived/);
-  await by(ce, 'pm_save_project', aero.id, { archived: false });
+  await by(admin, 'pm_save_project', aero.id, { archived: false });
 });
 
 console.log(`\n${passed} projects tests passed${process.exitCode ? ', some failed' : ''}`);
