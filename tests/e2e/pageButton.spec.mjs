@@ -49,6 +49,7 @@ test('the page\'s main button is in the top bar, and follows the page and the pe
     await expect(page.locator('main [data-main]')).toHaveCount(0);
   }
   await open(page, '/orders/', 'main [data-main]:not([hidden]), .home-block, h1');
-  await expect(btn).toHaveText('New request');
+  await expect(btn).toHaveText('Create');   // a first visit: New request is in the middle of the page, and it is the orange one
+  await expect.poll(orange).toEqual(['+ New request']);
   expect(problems).toEqual([]);
 });

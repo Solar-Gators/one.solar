@@ -81,7 +81,7 @@ test('Today\'s request numbers are the lists they open: this season, on "All ope
 
   await open(page, '/', '#inbox .inbox-row');
   await wait.click();
-  await expect(page.locator('.page-header .subtitle')).toContainText('8 on the way ($0.00), 5 from earlier seasons');
+  await expect(page.locator('#awaiting')).toContainText('On the way 8, $0.00 · 5 from earlier seasons');
   await expect(page.getByRole('heading', { name: 'On the way' })).toBeInViewport();
   await expect(page.locator('h1')).not.toBeInViewport();
   await expect(page).toHaveURL(/#\/treasurer$/);   // a reload starts at the top again
