@@ -7,10 +7,11 @@ import { newItem } from './command.js';
 
 /**
  * Draws it when the Space really has nothing (→ true): no item of any car, finished or archived. Call it only when the page found
- * nothing, so a Space with work never pays for the question.
+ * nothing, so a Space with work never pays for the question. setUp: draws the board after all, for whoever sets one up before there is work.
  */
-export async function emptySpace(el, { b, project, cfg }) {
-  if (!project || project.archived_at) return false;
+const settingUp = new Set();   // Spaces whose empty board someone asked for
+export async function emptySpace(el, { b, project, cfg }, { setUp = null } = {}) {
+  if (!project || project.archived_at || (setUp && settingUp.has(project.id))) return false;
   const { total } = await pm.search({ project: project.id, archived: true, limit: 1 }).catch(() => ({ total: 1 }));
   if (total) return false;
   const may = can(b, project.id, 'create');
@@ -22,7 +23,9 @@ export async function emptySpace(el, { b, project, cfg }) {
   el.innerHTML = emptyPage({ drawing: 'board',
     title: asks ? `Nothing asked for in ${project.name} yet` : `${project.name}: what needs doing first?`,
     text: `${may ? asks ? 'Send the first request.' : 'Add the first job.' : 'Nobody has added anything yet.'} ${way}`.trim(),
-    actionHtml: may ? `<button type="button" class="btn btn-primary" data-first-item>${asks ? '+ Send the first request' : '+ Add the first item'}</button>` : '' });
+    actionHtml: may ? `<button type="button" class="btn btn-primary" data-first-item>${asks ? '+ Send the first request' : '+ Add the first item'}</button>` : '',
+    moreHtml: setUp && can(b, project.id, 'boards') ? '<div class="pm-empty-more"><button type="button" class="btn btn-sm btn-ghost" data-set-up-board>Set up the board first</button></div>' : '' });
+  el.querySelector('[data-set-up-board]')?.addEventListener('click', () => { settingUp.add(project.id); setUp(); });
   el.querySelector('[data-first-item]')?.addEventListener('click', newItem);
   return true;
 }

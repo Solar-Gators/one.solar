@@ -1121,9 +1121,9 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-card-menu { padding: 0 6px; line-height: 1.4; }
 /* With a mouse its buttons come up over its top edge, so nothing moves */
 @media (hover: hover) {
-  .pm-card-tools { position: absolute; z-index: 2; top: -10px; right: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; opacity: 0; transition: opacity .1s; }
-  .pm-card:hover .pm-card-tools, .pm-card:focus-within .pm-card-tools, .has-picked .pm-card-tools { opacity: 1; }
-  .pm-kanban .kanban-cards { margin-top: -8px; padding-top: 12px; }
+  .pm-card-tools { position: absolute; z-index: 2; top: -17px; right: 6px; display: flex; align-items: center; gap: 4px; height: 30px; box-sizing: border-box; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .1s; }   /* over the gap and the padding, so a title can still be pressed */
+  .pm-card:hover .pm-card-tools, .pm-card:focus-within .pm-card-tools, .has-picked .pm-card-tools { opacity: 1; pointer-events: auto; }
+  .pm-kanban .kanban-cards { margin-top: -14px; padding-top: 18px; }
 }
 @media (hover: none) {
   .pm-card-tools { display: inline-flex; align-items: center; gap: 6px; }
@@ -1369,6 +1369,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
   .pm-top-do > :first-child { flex: 1; justify-content: center; min-height: 40px; }
   .pm-top-do.is-split .pm-ie { min-width: 44px; }
 }
+.pm-empty-more { margin-top: 10px; }
 /* What it depends on (itemTop.js): first → this one → then; under each other where it's narrow */
 .pm-related { container-type: inline-size; }
 .pm-deps { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; align-items: start; }

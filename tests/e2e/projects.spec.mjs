@@ -256,7 +256,8 @@ test.describe('projects', () => {
       await expect(page.locator('.pm-settings table').first()).toContainText(who.name);
     }
     await signIn(page, MANAGER);
-    await open(page, '/projects/#/projects/p/BAT/board', '.kanban-col');
+    await open(page, '/projects/#/projects/p/BAT/board', '.os-empty');
+    await page.getByRole('button', { name: 'Set up the board first' }).click();   // nothing in it yet
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'In Design', 'In Review', 'Approved', 'Released']);
     // whoever runs a Space can share a board
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
@@ -282,7 +283,6 @@ test.describe('projects', () => {
   test('a member creates an item with the configured form, and updates it', async () => {
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/p/BAT/board', '.os-create-btn:has-text("New item")');
-    await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board opens first
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toHaveCount(0);
     await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
@@ -297,6 +297,7 @@ test.describe('projects', () => {
     await dialog(page).locator('[name="f:cf.cell_count"]').fill('416');
     await save(page, 'Create');
     await expect(page.locator('.kcard', { hasText: 'Pack layout' })).toBeVisible();
+    await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board opens first
     itemKey = (await one(page, `select key from pm_items where title = 'Pack layout'`)).key;
     expect(itemKey).toMatch(/^BAT-\d+$/);
     // the database insists too, whatever the page shows
@@ -314,9 +315,9 @@ test.describe('projects', () => {
     await page.locator('[data-desc] textarea').press('Control+Enter');
     await expect(page.locator('[data-desc] .pm-rich strong').first()).toHaveText('16 modules');
     // the due date: click it, type a day
-    await page.locator('[data-row="due_date"] [data-ie="due"]').click();
+    await page.locator('.pm-top [data-ie="due"]').click();
     await page.locator('.pm-pick-date input').fill('2030-03-01');   // picking a day saves it
-    await expect(page.locator('[data-row="due_date"]')).toContainText('2030');
+    await expect(page.locator('.pm-top')).toContainText('2030');
     // a custom field: click its value, type, Enter
     await page.locator('[data-edit-field="cf.cell_count"]').click();
     await page.locator('.pm-ief [name="f:cf.cell_count"]').fill('0');
@@ -794,7 +795,8 @@ test.describe('projects', () => {
     await dialog(page).locator('#np-key').fill('BAT2');
     await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Battery v2');
-    await open(page, '/projects/#/projects/p/BAT2/board', '.kanban-col');
+    await open(page, '/projects/#/projects/p/BAT2/board', '.os-empty');
+    await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board came too, on its own statuses
     await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
@@ -809,7 +811,8 @@ test.describe('projects', () => {
     await dialog(page).locator('#np-template').selectOption({ label: 'Manufacturing' });
     await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Aerobody Manufacturing');
-    await open(page, '/projects/#/projects/p/AERO/board', '.kanban-col');
+    await open(page, '/projects/#/projects/p/AERO/board', '.os-empty');
+    await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Planned', 'Material Ready', 'In Manufacturing', 'Inspection', 'Complete']);
     await tap(page, '.os-create-btn:has-text("New item")');
     await dialog(page).locator('#pm-new-type').selectOption({ label: '⚙ Manufacturing Job' });

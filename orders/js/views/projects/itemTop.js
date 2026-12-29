@@ -57,7 +57,7 @@ export function factInner(b, item, field, { ownerWord = 'Owner' } = {}) {
     const done = item.category === 'done';
     const { text, tone } = dateWords(item.due_date, { done });
     const n = daysTo(item.due_date);
-    return two(tile('events', { late: 'red', soon: 'amber' }[tone] || 'gray'), esc(text), `${tone === 'late' ? 'Was due' : 'Due'} ${esc(day(item.due_date))}${!done && n > 7 ? `, in ${n} days` : ''}`, tone && ` is-due-${tone}`);
+    return two(tile('events', { late: 'red', soon: 'amber' }[tone] || 'gray'), esc(text), `${tone === 'late' ? 'Was due' : 'Due'} ${esc(day(item.due_date))}${!done && n > 7 && n < 60 ? `, in ${n} days` : ''}`, tone && ` is-due-${tone}`);
   }
   const [name, tone] = { urgent: ['Urgent', 'red'], high: ['High', 'orange'], low: ['Low', 'gray'] }[item.priority] || ['Medium', 'gray'];
   return two(tile('up', tone).replace('is-fact', `is-fact${item.priority === 'low' ? ' is-down' : ''}`), name, 'Priority');

@@ -243,8 +243,8 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
     }).toPass({ timeout: 60_000 });
   };
   await open(page, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
-  await standup();
-  await expect(page.locator('.os-toast')).toContainText('Stand-up done.');
+  const said = expect(page.locator('.os-toast', { hasText: 'Stand-up done.' })).toBeVisible({ timeout: 90_000 });   // it may be gone by the time a slow board is back
+  await Promise.all([standup(), said]);
   await expect(page.locator('dialog')).toHaveCount(0);
   await become(LEE, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
   await standup();

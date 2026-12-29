@@ -28,7 +28,8 @@ test('board cards say what matters: late, waiting, steps, a picture; asked for o
   await expect(card('Sort the cells by capacity')).not.toContainText('late');
   await shots(page, 'wb-01');
 
-  // its buttons are there for the mouse and for the keyboard
+  // its buttons are there for the mouse and for the keyboard, and never over a title
+  for (const name of await page.locator('.kcard-name').all()) { await page.mouse.move(2, 2); await name.click({ trial: true }); }
   await bar.hover();
   await expect(bar.locator('.pm-card-tools')).toHaveCSS('opacity', '1');
   await expect(bar.locator('.pm-keylink')).toHaveText(item['Busbar drawing'].key);
@@ -87,6 +88,11 @@ test('a Space with nothing in it: one button, for whoever may add; the controls 
   await expect(page.locator('.pm-tabs')).toBeVisible();
   await expect(page.locator('.pm-quick, .pm-tbar, .kanban')).toHaveCount(0);
   await shots(page, 'wb-10');
+  // whoever sets up boards can do that before there is work
+  await page.getByRole('button', { name: 'Set up the board first' }).click();
+  await expect(page.locator('.kanban-col').first()).toBeVisible();
+  await expect(page.locator('[data-board-settings]')).toHaveCount(1);
+  await at('board');
   await page.locator('[data-first-item]').click();
   const form = page.locator('dialog[open]');
   await form.locator('[name="f:title"], [name="title"]').first().fill('Weld the frame');
@@ -147,12 +153,23 @@ test('an item\'s top card: the workflow as a path, one orange move, who, when, s
   await expect(top.locator('.btn-primary')).toHaveCount(0);
   await expect(top).toContainText('Nobody yet');
 
+  // the panel beside a board: the same top, and its button is the orange one
+  await page.goto('about:blank');
+  await open(page, '/projects/#/projects/p/PACK/board', '.kcard');
+  await page.locator('.kcard', { hasText: 'Pick a paint' }).locator('a[href*="item/PACK-"]').first().click();
+  const panel = page.locator('.peek');
+  await expect(panel.locator('.pm-top [data-move-to]')).toHaveClass(/btn-primary/);
+  await expect(panel.locator('.pm-top')).toContainText('Nobody yet');
+  expect(await panel.evaluate((p) => p.scrollWidth <= p.clientWidth + 1)).toBe(true);
+  await shots(page, 'wb-02-panel');
+
   // someone who may only look sees where it stands and has nothing to press
   await sql(page, `update pm_projects set team_role_id = pmx_level(id, 'viewer') where key = 'PACK'`);
   await lookAs(page, person.sam);
   await at('Weld test strips');
   await expect(now).toContainText('In Review');
   await expect(top.locator('[data-step], [data-move-to], [data-ie]')).toHaveCount(0);
+  await shots(page, 'wb-02-look-only');
   expect(problems).toEqual([]);
 });
 
@@ -269,8 +286,8 @@ test('on a touch screen: what a mouse finds by pointing is there to press, and n
   const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.goto('about:blank');
   await open(page, '/projects/#/projects/p/PACK/board', '.kcard');
-  await expect(page.locator('.kcard', { hasText: 'Busbar drawing' }).locator('[data-card-move]')).toBeVisible();
-  await expect(page.locator('.kcard', { hasText: 'Busbar drawing' }).locator('.pm-card-tools')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.kcard.is-overdue').locator('[data-card-move]')).toBeVisible();
+  await expect(page.locator('.kcard.is-overdue').locator('.pm-card-tools')).toHaveCSS('opacity', '1');
   await fits();
   await page.evaluate((id) => import('/orders/js/projects/api.js').then(({ pm }) => pm.comment(id, 'Bolt sizes go next to each hole.', [])), item['Busbar drawing'].id);
   await page.goto('about:blank');
