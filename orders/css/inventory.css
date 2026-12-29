@@ -37,6 +37,7 @@ a.inv-tile:hover { background: var(--surface-2); }
 .inv-spec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; margin-bottom: 6px; }
 .inv-fieldset, fieldset.inv-plain { border: 0; padding: 0; margin: 14px 0; min-width: 0; }
 .inv-fieldset legend { font-weight: 600; margin-bottom: 6px; }
+.inv-fieldset .inline-check, .inline-check[data-dup-box] { white-space: normal; }   /* long ones made the page wider than a phone, and put its questions off the screen */
 .inv-children .chip { text-decoration: none; }
 
 /* History */

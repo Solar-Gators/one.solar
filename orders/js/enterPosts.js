@@ -1,7 +1,7 @@
 /**
- * Comment boxes: Enter posts, Shift+Enter starts a new line (the next bullet, inside a list), as in Teams. Only comments:
- * descriptions and other long texts keep Enter as a new line. Ctrl+Enter posts too. A touch keyboard has no Shift+Enter,
- * so there Enter stays a new line and the button posts. An open "@" list takes Enter first (mentions.js).
+ * Comment boxes, and notes on a sponsor: Enter posts, Shift+Enter starts a new line (the next bullet, inside a list), as
+ * in Teams. Only those: descriptions and other long texts keep Enter as a new line. Ctrl+Enter posts too. A touch keyboard
+ * has no Shift+Enter, so there Enter stays a new line and the button posts. An open "@" list takes Enter first (mentions.js).
  *
  *   enterPosts(root, '[data-comment] textarea', (box) => …);   // post what's in the box; once per press, never when empty
  *   `<textarea …></textarea>${enterHint()}`                    // says so by the box

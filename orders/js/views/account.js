@@ -1,4 +1,8 @@
-/** "My account": name, role, notifications, change password, sign out. Also the password-reset landing page. */
+/**
+ * "My account": name, role, notifications, change password, sign out. Also the password-reset landing page.
+ * Saving one card draws the page again; what's typed in the others moves over (data-typing, keepTyping.js). Their names start
+ * with "~", so none of it, passwords least of all, is kept anywhere but in the page itself.
+ */
 import { homePath } from '../appMode.js';
 import { api } from '../api.js';
 import { handOver } from './handOver.js';
@@ -7,6 +11,7 @@ import { esc, errorBox, fmtDate, setFlash, takeFlash } from '../ui.js';
 import { accountOrgSection } from './peopleOrg.js';
 import { pm } from '../projects/api.js';
 import { openPicker } from './projects/pick.js';
+import { saved, typed } from '../keepTyping.js';
 import { renderRoleNotes, notesHref } from './roleNotes.js';
 import { ask } from '../../../shared/ask.js';
 import { mayUseAi } from './ai/core.js';
@@ -24,9 +29,9 @@ function passwordForm(buttonLabel) {
   return `
     <form id="password-form" novalidate>
       <div class="field"><label for="a-pass">New password</label>
-        <input id="a-pass" name="password" type="password" autocomplete="new-password" minlength="8"></div>
+        <input id="a-pass" data-typing="~account-pass" name="password" type="password" autocomplete="new-password" minlength="8"></div>
       <div class="field"><label for="a-pass2">Confirm new password</label>
-        <input id="a-pass2" name="confirm" type="password" autocomplete="new-password"></div>
+        <input id="a-pass2" data-typing="~account-pass2" name="confirm" type="password" autocomplete="new-password"></div>
       <div id="password-errors"></div>
       <button type="submit" class="btn">${buttonLabel}</button>
     </form>`;
@@ -43,6 +48,8 @@ function bindPasswordForm(el, onDone) {
     if (password !== confirm) return (errors.innerHTML = errorBox(new Error('Passwords do not match.')));
     try {
       await auth.updatePassword(password);
+      typed('~account-pass');
+      typed('~account-pass2');
       onDone();
     } catch (err) {
       errors.innerHTML = errorBox(err);
@@ -167,7 +174,7 @@ export async function renderAccount(el, { config, params, rerender }) {
         <h2>Profile</h2>
         <form id="profile-form" novalidate>
           <div class="field"><label for="a-name">Full name</label>
-            <input id="a-name" name="full_name" type="text" value="${esc(user.full_name)}" autocomplete="name"></div>
+            <input id="a-name" data-typing="~account-name" name="full_name" type="text" value="${esc(user.full_name)}" autocomplete="name"></div>
           <dl class="meta-grid compact">
             <div><dt>Email</dt><dd>${esc(user.email)}</dd></div>
             <div><dt>Role</dt><dd>${esc(auth.roleLabel)}</dd></div>
@@ -186,7 +193,7 @@ export async function renderAccount(el, { config, params, rerender }) {
           messages from the team wouldn't reach you.</div>` : ''}
         <form id="email-form" novalidate>
           <div class="field"><label for="a-email">New email address</label>
-            <input id="a-email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+            <input id="a-email" data-typing="~account-email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
             <div class="hint">${schoolEmail && !leaving
               ? 'Graduating soon? Switch to a personal address before your UF one is turned off, so you keep your account as an alum.'
               : 'We send a link to the new address. Your email changes once you click it.'}</div></div>
@@ -206,7 +213,7 @@ export async function renderAccount(el, { config, params, rerender }) {
       ${pmPrefs ? `<section class="card">
         <h2>Hours for the team</h2>
         <form id="hours-form" novalidate><div class="field" style="max-width:260px"><label for="pf-hours">Hours a week you have (optional)</label>
-          <input id="pf-hours" name="hours" type="number" min="0" max="168" step="1" value="${esc(pmPrefs.hours_per_week ?? '')}">
+          <input id="pf-hours" data-typing="~account-hours" name="hours" type="number" min="0" max="168" step="1" value="${esc(pmPrefs.hours_per_week ?? '')}">
           <div class="hint">Only used in Workbench, to show when someone has more planned than they have time for.</div></div>
           <div id="hours-errors"></div>
           <button type="submit" class="btn">Save hours</button></form>
@@ -235,6 +242,7 @@ export async function renderAccount(el, { config, params, rerender }) {
     button.disabled = true;
     try {
       const changed = await auth.changeEmail(email);
+      typed('~account-email');
       setFlash(changed ? `Your email is now ${email}.`
         : `Almost done: we sent a link to ${email}. Click it to finish the change. (If you also get one at your old address, click that one too.)`);
       await rerender();
@@ -247,9 +255,10 @@ export async function renderAccount(el, { config, params, rerender }) {
 
   el.querySelector('#profile-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = e.target.full_name.value.trim();
+    const sent = e.target.full_name.value;
     try {
-      await api.updateMyProfile(name);
+      await api.updateMyProfile(sent.trim());
+      saved('~account-name', sent);
       await auth.refresh();
       setFlash('Profile saved.');
       await rerender();
@@ -306,7 +315,7 @@ export async function renderAccount(el, { config, params, rerender }) {
       <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications; Events only sends its reminders on Teams). You're never told about your own changes, and bulk edits don't send email.</p>`;
   };
 
-  const saved = async (fn) => {
+  const saveNow = async (fn) => {
     try {
       await fn();
       el.querySelector('#notify-errors').innerHTML = '';
@@ -320,7 +329,7 @@ export async function renderAccount(el, { config, params, rerender }) {
     if (t.dataset.all) {
       const email = el.querySelector('[data-all="email"]').checked;
       const teams = el.querySelector('[data-all="teams"]').checked;
-      await saved(async () => {
+      await saveNow(async () => {
         await api.updateMyNotificationPrefs(email, teams);
         Object.assign(user, { notify_email: email, notify_teams: teams });
       });
@@ -328,13 +337,13 @@ export async function renderAccount(el, { config, params, rerender }) {
     } else if (t.dataset.wb) {
       const { wb: kind, where } = t.dataset;
       wb[kind] = { ...(wb[kind] || {}), [where]: t.checked };
-      await saved(() => pm.savePrefs({ notify: wb }));
+      await saveNow(() => pm.savePrefs({ notify: wb }));
     } else if (t.dataset.ev) {
       const { ev, ch } = t.dataset;
       choices[ev] = { ...(choices[ev] || {}), [ch]: t.checked };
       if (t.checked) delete choices[ev][ch]; // on is the default; only "off" is stored
       if (!Object.keys(choices[ev]).length) delete choices[ev];
-      await saved(async () => {
+      await saveNow(async () => {
         await api.updateMyNotificationEvents(choices);
         user.notify_events = structuredClone(choices);
       });
@@ -348,6 +357,7 @@ export async function renderAccount(el, { config, params, rerender }) {
     try {
       if (v !== '' && !(Number(v) >= 0 && Number(v) <= 168)) throw new Error('Enter 0 to 168 hours, or leave it empty.');
       await pm.savePrefs({ hours_per_week: v === '' ? null : Number(v) });
+      saved('~account-hours', v);
       setFlash('Hours saved.');
       await rerender();
     } catch (err) {
