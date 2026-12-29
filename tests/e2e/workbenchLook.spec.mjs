@@ -60,3 +60,44 @@ test('board cards say what matters: late, waiting, steps, a picture; asked for o
   await expect(page.locator('[data-card-move], .kcard[draggable]')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('a Space with nothing in it: one button, for whoever may add; the controls come with the first item', async ({ page }) => {
+  page.setDefaultTimeout(30_000);
+  const problems = await watch(page);
+  const { person } = await packSpace(page);
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const { error } = await supabase.rpc('pm_save_project', { p_id: null, p: { key: 'TRL', name: 'Charging trailer' } });
+    if (error) throw new Error(error.message);
+  });
+  await sql(page, `update pm_projects set team_role_id = pmx_level(id, 'viewer') where key = 'TRL'`);
+  const at = async (tab) => { await page.goto('about:blank'); await open(page, `/projects/#/projects/p/TRL/${tab}`, '.os-empty'); };
+
+  // someone who may only look is told, without a button
+  await lookAs(page, person.mel);
+  await at('board');
+  await expect(page.locator('.os-empty')).toContainText('Nobody has added anything yet.');
+  await expect(page.locator('[data-first-item]')).toHaveCount(0);
+
+  await lookAs(page, person.lee);
+  await at('list');
+  await expect(page.locator('[data-first-item]')).toBeVisible();
+  await at('board');
+  await expect(page.locator('.os-empty')).toContainText('It moves from To Do to Done');
+  await expect(page.locator('.pm-tabs')).toBeVisible();
+  await expect(page.locator('.pm-quick, .pm-tbar, .kanban')).toHaveCount(0);
+  await shots(page, 'wb-10');
+  await page.locator('[data-first-item]').click();
+  const form = page.locator('dialog[open]');
+  await form.locator('[name="f:title"], [name="title"]').first().fill('Weld the frame');
+  await form.locator('[type="submit"]').first().click();
+  await expect(page.locator('.kcard')).toContainText('Weld the frame');
+  await expect(page.locator('.os-empty')).toHaveCount(0);
+  await expect(page.locator('.pm-quick')).toBeVisible();
+
+  // a filter that finds nothing isn't an empty Space
+  await page.locator('[data-quick="late"]').click();
+  await expect(page.locator('.empty')).toContainText('Nothing is late.');
+  await expect(page.locator('.os-empty')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

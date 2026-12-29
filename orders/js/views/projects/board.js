@@ -20,6 +20,7 @@ import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './sav
 import { updateAfterStandup } from './updates.js';
 import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
+import { emptySpace } from './emptySpace.js';
 import { itemCard, cardExtras, showPictures, saidOnCard } from './card.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { quickOf, quickFilter, quickCounts, quickBar, quickEmpty, bindQuick } from './quickFilters.js';
@@ -48,6 +49,7 @@ export async function renderBoard(el, scope) {
   const quick = quickOf(scope);
   const counting = quickCounts(scope);
   const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(quick ? [quickFilter(quick, scope.types)] : []), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
+  if (!found.length && (await emptySpace(el, scope))) return;
   const byId = new Map(found.map((i) => [i.id, i]));
   const topLevel = (i) => scope.cfgOf(i)?.typeById.get(i.type_id)?.level === 0;
   const items = st.config.show_top ? found : found.filter((i) => !topLevel(i));
