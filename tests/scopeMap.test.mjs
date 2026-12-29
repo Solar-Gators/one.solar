@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { CES, regionAt, regions, tidy, nearest, widthOf } from '../orders/js/scope/shape.js';
+import { readOld, differs } from '../orders/js/scope/oldCopy.js';
 
 const old = JSON.parse(readFileSync(new URL('support/scope-map-old.json', import.meta.url), 'utf8'));
 const uuid = (a, b) => `${a}0000000-0000-0000-0000-${String(b).padStart(12, '0')}`;
@@ -289,6 +290,17 @@ await test('the drawing: every label is in its own circles, none on top of anoth
     assert.equal(regionAt(p.x, p.y), region);
   }
   assert.equal(regionAt(150, 90), '');
+});
+
+await test('what a browser kept from the old page: only real differences are shown, and anything odd in it is left out', async () => {
+  const records = Object.entries({ chassis: { name: 'Chassis', owner: 'aero', helps: ['vd'], region: 'aero', about: 'The frame' } }).map(([id, body]) => ({ kind: 'topic', id, version: 1, body }));
+  const copy = (items, more = {}) => readOld(JSON.stringify({ schema: 2, items, ...more }));
+  const kept = { id: 'chassis', name: 'Chassis', primaryCE: 'aero', supportingCEs: ['vd'], region: 'aero', description: 'The frame', responsibilities: {} };
+  assert.deepEqual(differs(copy([kept]), records), []);
+  assert.deepEqual(differs(copy([{ ...kept, description: '<b>Else</b>', primaryCE: 'nobody' }]), records), [{ kind: 'topic', id: 'chassis', name: 'Chassis', set: { about: '<b>Else</b>' } }]);
+  assert.equal(differs(copy([{ id: 'own-idea', name: 'Own idea' }]), records)[0].id, null);
+  assert.deepEqual(copy([kept], { ces: [{ id: 'aero', color: 'red;}' }] }).divisions[0].body.color, '');
+  assert.deepEqual([readOld(null), readOld('{'), readOld('{"items": 1}'), copy([null, 7, {}]).topics], [null, null, null, []]);
 });
 
 console.log(`${passed} passed`);
