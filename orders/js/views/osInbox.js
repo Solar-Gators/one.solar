@@ -99,7 +99,7 @@ export async function renderOsInbox(el, { params }) {
               ${updates ? kindTile(tileKind(r), { name: '' }) : tileOf(r)}
               <span class="os-inbox-main">
                 <span><span class="os-inbox-title">${esc(r.title)}</span>${updates && r.urgent ? '<span class="os-inbox-dot"><span class="sr-only">, new</span></span>' : ''}</span>
-                ${(updates ? r.note : r.line) ? `<span class="os-inbox-note">${esc(updates ? r.note : r.line)}</span>` : ''}
+                ${(updates ? r.note : r.line) ? `<span class="os-inbox-note">${esc(updates ? r.note : r.back ? r.line.split(':')[0] : r.line)}</span>` : ''}
                 ${rsvpHtml(r, ' is-on-line')}
               </span>
               ${updates ? `<span class="os-inbox-when">${esc(r.when)}</span>${r.count ? `<span class="os-count">${esc(r.count)}</span>` : ''}` : chipOf(r)}
@@ -129,8 +129,9 @@ export async function renderOsInbox(el, { params }) {
             ${chip('all', 'All', rows.length)}${updates ? chip('urgent', 'Unread', unread()) : ''}
             ${apps.map((a) => chip(a, APP_NAMES[a] || a, rows.filter((r) => r.app === a).length)).join('')}
           </div>
-          ${shown.length ? `<div role="listbox" aria-label="Items">${(updates ? [['', '', shown]] : GROUPS.map(([k, name]) => [k, name, shown.filter((r) => r.group === k)])).filter(([, , list]) => list.length)
-              .map(([k, name, list]) => `${name ? `<div class="os-inbox-group${k === 'late' ? ' is-late' : ''}" aria-hidden="true">${k === 'late' ? icon('clock', 15) : ''}${name} <span>${list.length}</span></div>` : ''}<ul${name ? ` role="group" aria-label="${name}"` : ' role="none"'}>${list.map((r) => line(r, shown.indexOf(r))).join('')}</ul>`).join('')}</div>`
+          ${shown.length ? updates ? `<ul role="listbox" aria-label="Items">${shown.map(line).join('')}</ul>`
+            : `<div role="listbox" aria-label="Items">${GROUPS.map(([k, name]) => [k, name, shown.filter((r) => r.group === k)]).filter(([, , list]) => list.length)
+              .map(([k, name, list]) => `<div class="os-inbox-group${k === 'late' ? ' is-late' : ''}" aria-hidden="true">${k === 'late' ? icon('clock', 15) : ''}${name} <span>${list.length}</span></div><ul role="group" aria-label="${name}">${list.map((r) => line(r, shown.indexOf(r))).join('')}</ul>`).join('')}</div>`
             : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
               : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>

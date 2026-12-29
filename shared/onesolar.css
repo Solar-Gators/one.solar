@@ -993,6 +993,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-facts li > :first-child { flex: none; margin-top: 3px; color: var(--muted); }
 .os-inbox-facts .is-stopped > :first-child { color: var(--red); }
 .os-inbox-tip { margin: 14px 0 0; }
+.os-inbox-preview .form-actions { justify-content: flex-start; }
 @media (max-width: 760px) {
   .os-inbox { grid-template-columns: 1fr; }
   .os-inbox-preview { display: none; }
