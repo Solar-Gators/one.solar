@@ -26,6 +26,7 @@ const PEOPLE = [
 ];
 const SWITCH = [['mel', 'Member'], ['nia', 'New member'], ['lee', 'Lead'], ['ada', 'Admin'], ['gus', 'Guest']];
 const mail = (k) => `practice-${k}@ufl.edu`;
+const ON_MAP = { Aerostructures: 'aero', Electrical: 'electrical', Powertrain: 'powertrain', 'Vehicle Dynamics': 'vd' };   // its place on the CE Scope Map, which has its color
 const TEAM = {
   Aerostructures: ['Aerobody', 'Structures'],
   Electrical: ['Battery Systems', 'Telemetry', 'Vehicle Controls', 'Firmware', 'Strategy'],
@@ -139,6 +140,7 @@ async function setUp() {
   let d = 0;
   for (const [division, subs] of Object.entries(TEAM)) {
     await sql(`insert into org_divisions (name, sort) select $1, $2 where not exists (select 1 from org_divisions where name = $1)`, [division, ++d]);
+    await sql(`update scope_records r set body = r.body || jsonb_build_object('division', d.id) from org_divisions d where r.kind = 'division' and r.id = $2 and d.name = $1`, [division, ON_MAP[division]]);
     for (const [i, name] of subs.entries()) await sql(`insert into org_subsystems (division_id, name, sort) select id, $2, $3 from org_divisions where name = $1 and not exists (select 1 from org_subsystems where name = $2)`, [division, name, i + 1]);
   }
   for (const [k, name, roles, sub, leads] of PEOPLE) {

@@ -126,11 +126,14 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(page.locator('.pm-upd summary')).toHaveText('Earlier updates (1)');
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/summary.png' });
   await open(page, '/projects/#/projects/all', '[data-project="VDR"]');
-  await expect(page.locator('[data-project="VDR"] .pm-upd-line')).toHaveText(/At risk\s*today\s*Waiting on a fuse/);
+  const vdr = page.locator('[data-project="VDR"]');
+  await expect(vdr.getByText('At risk')).toHaveAttribute('title', 'Update from today');
+  await expect(vdr.locator('.pm-upd-text')).toHaveText(/^Waiting on a fuse/);
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/spaces.png' });
   await sql(page, `update pm_space_updates set created_at = now() - interval '19 days'`);
   await page.reload();
-  await expect(page.locator('[data-project="VDR"] .pm-upd-line')).toHaveText(/Update missing\s*last one 19 days ago/);
+  await expect(vdr.getByText('Update missing')).toHaveAttribute('title', 'The last one was 19 days ago');
+  await expect(vdr.locator('.pm-upd-text')).toHaveCount(0);
 
   // ---- the Inbox: waiting (counted on the bell) and updates (not counted), read one by one or all
   // waiting: two items due, and the order awaiting delivery

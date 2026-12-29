@@ -6,10 +6,14 @@
  */
 import { esc, fmtDate, setFlash, takeFlash, moreMenu, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { progressOf, attention } from '../../projects/core.js';
+import { progressOf } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
-import { updateLine } from './updates.js';
+import { MAKE } from './car.js';
+import { updateChip, updateWords } from './updates.js';
+import { dateChip, divisionDot, face, loadDivisionColors, subsystemTile } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
+import { supabase } from '../../supabase.js';
 import { cyclesOf, currentCycle, carsAt, cycleDialog, newCycleDialog } from './cycles.js';
 
 const view = { archived: false, q: '' };
@@ -25,6 +29,7 @@ export async function renderProjects(el, { config, rerender }) {
   if (missing) return void (el.innerHTML = missing);
   const [b, rollup, latest] = await Promise.all([loadBase(), pm.rollup(), pm.latestUpdates().catch(() => ({}))]);
   carsAt(b, 'home');
+  loadDivisionColors(supabase);
   const byProject = new Map();
   for (const g of rollup.groups) (byProject.get(g.project_id) || byProject.set(g.project_id, []).get(g.project_id)).push(g);
   const q = view.q.trim().toLowerCase();
@@ -37,17 +42,17 @@ export async function renderProjects(el, { config, rerender }) {
   const now = currentCycle(b);
   const dates = (g) => [g.start_date && fmtDate(g.start_date), g.end_date && fmtDate(g.end_date)].filter(Boolean).join(' – ');
 
+  const chip = (ico, text, tone = '') => `<span class="${tone ? `chip-tone tone-${tone}` : 'chip'} pm-with-ico">${icon(ico, 13)}${esc(text)}</span>`;
   const card = (p) => {
     const pr = progressOf(byProject.get(p.id) || []);
-    const why = attention(pr);
-    const org = b.subsystemById.get(p.subsystem_id)?.name || b.divisionById.get(p.division_id)?.name || '';
-    return `<a class="card pm-project${why.length ? ' needs-attention' : ''}" href="${projectHref(p.key)}" data-project="${esc(p.key)}">
-      <div class="pm-project-top"><h3>${esc(p.name)}</h3><span class="pm-key">${esc(p.key)}</span></div>
-      <div class="muted small">${[org, p.lead_id ? `Lead: ${personName(b, p.lead_id)}` : '', p.visibility === 'private' ? 'Private' : ''].filter(Boolean).map(esc).join(' · ')}</div>
-      ${progressBar(pr)}
-      <div class="pm-project-nums"><span>${pr.total - pr.done} open</span>${pr.overdue ? `<span class="is-late">${pr.overdue} overdue</span>` : ''}${pr.blocked ? `<span class="is-late">${pr.blocked} blocked</span>` : ''}
-        ${pr.nextMs ? `<span title="Next milestone">⚑ ${esc(fmtDate(pr.nextMs))}${pr.nextMs < todayISO() ? ' (late)' : ''}</span>` : ''}</div>
-      ${why.length ? `<div class="pm-attention" title="Why this Space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}${updateLine(p, latest[p.id])}</a>`;
+    const lead = p.lead_id && personName(b, p.lead_id);
+    // a Space without a subsystem has the icon its own name asks for
+    const tile = subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: divOf(p) });
+    const chips = [updateChip(p, latest[p.id]), pr.overdue && chip('events', `${pr.overdue} late`, 'red'), pr.blocked && chip('stop', `${pr.blocked} blocked`, 'red'),
+      pr.unassigned && (p.key === MAKE ? chip('hand', `${pr.unassigned} without a builder`) : chip('hand', `${pr.unassigned} free to take`)), pr.nextMs && `<span class="pm-with-ico pm-next-ms">${icon('flag', 13)}${dateChip(pr.nextMs, { what: 'Next milestone' })}</span>`].filter(Boolean).join('');
+    return `<a class="card pm-project os-division-edge" href="${projectHref(p.key)}" data-project="${esc(p.key)}" data-division="${esc(divOf(p) || '')}">
+      <div class="pm-project-top">${tile}<div><h3>${esc(p.name)}</h3><span class="muted small">${pr.total - pr.done} open${p.visibility === 'private' ? ' · Private' : ''}</span></div>${lead ? face(lead) : ''}</div>
+      ${progressBar(pr)}${chips ? `<div class="pm-project-chips">${chips}</div>` : ''}${updateWords(p, latest[p.id])}</a>`;
   };
 
   el.innerHTML = `${takeFlash()}${header('Spaces', 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
@@ -60,7 +65,7 @@ export async function renderProjects(el, { config, rerender }) {
     ${sections.map((g) => {
       const list = shown.filter((p) => (divs.some((d) => d.id === divOf(p)) ? divOf(p) : null) === g.id);
       if (!list.length) return '';
-      return `<section class="pm-program">${g.name ? `<h2>${esc(g.name)}</h2>` : ''}
+      return `<section class="pm-program">${g.name ? `<h2>${divisionDot(g.id)} ${esc(g.name)}</h2>` : ''}
         <div class="pm-project-grid">${list.map(card).join('')}</div></section>`;
     }).join('')}
     ${shown.length ? '' : `<div class="empty"><p><strong>${view.archived ? 'No archived Spaces.' : q ? 'No Space matches.' : 'No Spaces yet.'}</strong></p>
