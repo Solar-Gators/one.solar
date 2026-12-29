@@ -2034,6 +2034,8 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 #ledger-body [data-line].is-selected > td { background: var(--row-selected); }
 :is(.fp-cat, .fb-name) a { color: inherit; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 :is(.fp-cat, .fb-name) a:hover { text-decoration-color: currentColor; }
+.fp-group-pick { display: inline-flex; align-items: center; vertical-align: middle; gap: 10px; cursor: pointer; }
+.fp-group-pick input { flex: none; width: 16px; height: 16px; margin: 0; }
 .fp-table .is-cancelled > td:not(.fp-pick) { opacity: .6; }
 .fp-table .is-cancelled .fp-name > button { text-decoration: line-through; }
 .fp-group > td { height: 44px; background: var(--surface-2); color: var(--muted); }
@@ -2170,7 +2172,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table [data-line]:has(.fp-status:not(:empty)):has(.fp-next:not(:empty)) .fp-date { display: none; }
   #ledger-body [data-line]:is(:hover, .is-selected) > td { background: none; }
   #ledger-body [data-line].is-selected { background: var(--row-selected); }
-  .fp-next .btn, .fp-group .btn { min-height: 34px; }
+  .fp-next .btn, .fp-group .btn, .fp-group-pick { min-height: 34px; }
   .fs-table .fs-bar { display: none; }
   .fs-table tr:not(.fs-more) { grid-template-areas: "name in" "when due" "acts acts"; }
   .fs-table .fp-name { grid-area: name; }
