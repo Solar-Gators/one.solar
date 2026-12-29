@@ -7,7 +7,7 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | --- | --- |
 | `shelf.js` | The first page: what we have, − and +. For someone in the shop with a phone; keep it simple |
 | `arrive.js`, `place.js`, `itemDialog.js` | "It arrived"; "Where does it go?"; the short Add / Edit item form |
-| `firstCount.js`, `presetList.js` | Counting a shelf the first time |
+| `firstCount.js`, `presetList.js` | Count a shelf; making one of last time's items |
 | `tools.js` | The list of detailed pages below |
 | `dashboard.js`, `items.js`, `item.js`, `itemForm.js`, `location.js` | Overview; the catalog; one item; its full form; one place |
 | `receive.js`, `restock.js` | Receiving orders line by line; low stock → a draft request in Orders |
@@ -17,7 +17,7 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | `kit.js` | Shared: loaded data, the quick-action dialogs, `can` |
 
 No page, tested in Node, in `orders/js/inventory/`: `core.js`, `simple.js`, `importer.js`, `presets.js`, `qr.js`, `reports.js`,
-`pace.js` (one item's last 30 days).
+`pace.js` (one item's last 30 days), `shelfCount.js` (what Count a shelf lists).
 `api.js` there holds every read and database call (`inv.…`).
 
 ## Traps

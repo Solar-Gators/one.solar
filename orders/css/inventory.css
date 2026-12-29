@@ -251,8 +251,6 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .first-more input[type="date"] { width: auto; }
 .first-list li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .first-list li:first-child { border-top: 0; }
-.first-expected { display: flex; flex-wrap: wrap; gap: 8px; }
-.first-expected .btn { min-height: 40px; white-space: normal; text-align: left; }
 .shelf-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 16px; background: var(--surface-2); border-top: 1px solid var(--border-soft); }
 .shelf-group:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .shelf-group h2 { margin: 0; font-size: 14px; }
@@ -266,21 +264,47 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .inv-tools .card { display: flex; flex-direction: column; gap: 4px; height: 100%; margin: 0; color: var(--text); text-decoration: none; }
 .inv-tools .card:hover { background: var(--surface-2); }
 
-/* Count a shelf: last time's items as a checklist */
-.presets { max-width: 760px; }
-.presets details + details { margin-top: 18px; }
-.presets summary { cursor: pointer; }
-.presets summary h3 { display: inline; font-size: 17px; }
-.presets h4 { margin: 14px 0 2px; font-size: 13px; color: var(--muted); }
-.presets ul { list-style: none; margin: 0; padding: 0; }
-.presets li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 84px; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
-.presets li:first-child { border-top: 0; }
-.presets li strong { overflow-wrap: anywhere; }
-.presets li input { min-height: 44px; font-size: 16px; width: 100%; }
-.presets li .btn { min-height: 44px; }
-.presets li [hidden] { display: none; }
-.preset-ok { color: var(--green); font-weight: 600; text-align: center; }
-.preset-error { grid-column: 1 / -1; }
-.preset-error:empty { display: none; }
+/* Count a shelf: the places, how far, and one line per thing */
+.shelf-counting, .first-count { max-width: 760px; }
+.count-shelves { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.count-shelves .card { display: flex; align-items: center; gap: 12px; margin: 0; padding: 14px; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.count-shelves .card:hover { background: var(--surface-2); }
+.count-shelves .card[aria-pressed="true"] { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+.count-shelves span:last-child { min-width: 0; }
+.count-shelves b { display: block; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.count-shelves small, .count-what small { display: block; color: var(--muted); font-size: 13px; }
+.count-far { margin: 16px 0 20px; }
+.count-far p { display: flex; justify-content: space-between; margin: 0 0 8px; }
+.count-far p span { color: var(--muted); }
+.count-far > i { display: block; height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; }
+.count-far > i > i { display: block; height: 100%; border-radius: 5px; background: var(--navy); transition: width .2s; }
+.shelf-counting h2 { margin: 20px 0 12px; font-size: 16px; }
+.shelf-counting h2 span { margin-left: 5px; color: var(--muted); font-size: 13.5px; font-weight: 400; }
+.count-list { margin: 0 0 16px; padding: 0; list-style: none; }
+.count-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; min-height: 68px; padding: 12px 14px; border-top: 1px solid var(--border-soft); }
+.count-row:first-child { border-top: 0; }
+.count-row.is-done { min-height: 56px; padding-block: 8px; }
+.count-what { flex: 1 1 180px; min-width: 0; }
+.count-what b { display: block; font-size: 14.5px; font-weight: 600; overflow-wrap: anywhere; }
+.count-do { display: flex; align-items: center; gap: 6px; }
+.count-do .btn { min-width: 44px; min-height: 44px; justify-content: center; }
+.count-do [data-step] { font-size: 17px; touch-action: manipulation; }
+.count-do input { width: 62px; min-height: 44px; text-align: center; font-size: 16px; appearance: textfield; -moz-appearance: textfield; }
+.count-do input::-webkit-inner-spin-button, .count-do input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.count-still { display: inline-flex; align-items: center; justify-content: center; width: 104px; margin-right: 6px; }
+.count-do .btn.count-still { padding-inline: 6px; }
+.count-still.is-new { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); }
+span.count-still { color: var(--muted); font-size: 13px; text-align: center; }
+.count-tick { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: var(--surface); }
+.count-n { min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; border-radius: var(--r); background: none; color: var(--text); font: inherit; font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; cursor: pointer; }
+.count-n:hover { text-decoration: underline; }
+.count-error { flex-basis: 100%; }
+.count-error:empty { display: none; }
+@media (max-width: 760px) {
+  .count-shelves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .count-shelves .card { padding: 12px 10px; gap: 10px; }
+  .count-shelves.is-many { display: flex; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; }   /* one row to slide through, so the list stays in reach */
+  .count-shelves.is-many .card { flex: 0 0 180px; }
+  .count-row:not(.is-done) .count-what { flex-basis: 100%; }
+}
 .first-count h2 { margin-top: 0; }
-@media (max-width: 760px) { .presets li { grid-template-columns: minmax(0, 1fr) 72px 76px; gap: 4px 8px; } .presets li .btn { padding: 0 8px; } }

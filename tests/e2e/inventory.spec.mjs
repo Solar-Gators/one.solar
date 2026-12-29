@@ -265,7 +265,8 @@ test.describe('inventory', () => {
   });
 
   test('the main page: one tap uses one, taps share an Undo, All gone empties it, a first count adds things', async () => {
-    await open(page, '/inventory/#/inventory/first-count', '#fc-name');
+    await open(page, '/inventory/#/inventory/first-count', '[data-more]');
+    await page.click('[data-more]');   // "+ Something not on the list"
     await page.getByRole('button', { name: 'Cabinet A', exact: true }).click();
     await page.fill('#fc-name', 'Acetone (1 gal)');
     await expect(page.locator('[name="chem"]')).toBeChecked();
@@ -380,22 +381,24 @@ test.describe('inventory', () => {
   });
 
   test('Count a shelf: last time\'s items only need a number; places and categories make themselves', async () => {
-    await open(page, '/inventory/#/inventory/first-count', '.presets');
-    const row = (name) => page.locator('.presets li', { hasText: name });
-    await row('(28 oz)').locator('input').fill('8.5');
-    await row('(28 oz)').locator('input').press('Enter');
+    await open(page, '/inventory/#/inventory/first-count', '.count-row');
+    const row = (name) => page.locator('.count-row', { hasText: name });
+    await row('28 oz').locator('input').fill('8.5');
+    await row('28 oz').locator('input').press('Enter');
     await expect(row('DP 460').locator('input')).toBeFocused();   // on to the next one, without waiting
     await row('DP 460').locator('input').fill('0');
     await row('DP 460').locator('input').press('Enter');
-    await expect(row('DP 460')).toContainText('✓ Added');
-    await expect(page.locator('[data-left]')).toHaveText('44 to go');
+    await expect(row('DP 460')).toHaveClass(/is-done/);
+    await expect(page.locator('[data-left]')).toHaveText('30 to go');
     const got = await sql(page, `select i.name, i.manufacturer, c.name category, l.name place, coalesce((select sum(qty) from inventory_stock s where s.item_id = i.id), 0)::float8 q
       from inventory_items i join inventory_categories c on c.id = i.category_id join inventory_locations l on l.id = i.default_location_id where c.name = 'Adhesives & Epoxies' order by i.name`);
     expect(got).toEqual([
       { name: '3M Scotch-Weld epoxy adhesive DP 460 (off-white) (13.5 fl oz)', manufacturer: '3M', category: 'Adhesives & Epoxies', place: 'Yellow Chemical Cabinet', q: 0 },
       { name: 'Loctite PL 3X stronger adhesive premium (28 oz)', manufacturer: 'Loctite', category: 'Adhesives & Epoxies', place: 'Yellow Chemical Cabinet', q: 8.5 }]);
     await page.reload();
-    await expect(page.locator('.presets li')).toHaveCount(44);
+    await expect(page.locator('[data-left]')).toHaveText('30 to go');   // what was counted stays counted
+    await expect(row('28 oz')).toContainText('8.5');
+    await page.click('[data-more]');
     // Where things go: places to tap (this one was just made), a few ready-made ones, or type another.
     const picks = page.locator('.first-count [data-pick-place]');
     await expect(picks.filter({ hasText: 'Yellow Chemical Cabinet' })).toHaveCount(1);
