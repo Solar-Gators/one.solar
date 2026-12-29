@@ -10,12 +10,12 @@
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { toLocalInput, fromLocalInput } from '../../events/core.js';
+import { toLocalInput, fromLocalInput, peopleWords } from '../../events/core.js';
 import { utcToZoned, shiftTimes, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
 import { HOLDING, ACTIVE, STATUS_WORDS, STATUS_TONES, MODE_WORDS, shiftFill, FILL_TONES, fillLabel, ruleShiftCount, ruleText, peopleFor,
   suggest, peopleLoad, hoursOf } from '../../events/shifts.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
-import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, toast, formDialog,
+import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, oneByOne, toast, formDialog,
   tone, dayText, spanText, dayKey, categoryChip, remember } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
 import { questionsEditor, bindQuestions, readQuestions } from './form.js';
@@ -305,29 +305,44 @@ function assignDialog(data, shift, role, { proposed = false } = {}) {
     const g = !okElig || a === '0' ? 2 : a === FREE || a === MAYBE ? 0 : 1;
     groups[g].push(p);
   }
+  const held = commitments.filter((c) => c.role_id === role.id && (['requested', 'pending', 'confirmed'].includes(c.status) || (proposed && c.status === 'proposed'))).length;
+  const left = role.max_people ? Math.max(0, role.max_people - held) : Infinity;
+  const verb = proposed ? 'Suggest' : 'Assign';
   const row = (p, disabled, why) => `<label class="ev-pick${disabled ? ' is-off' : ''}" data-name="${esc(personName(b, p).toLowerCase())}">
-    <input type="radio" name="who" value="${esc(p)}" ${disabled ? 'disabled' : ''}> <span><strong>${esc(personName(b, p))}</strong>
+    <input type="checkbox" name="who" value="${esc(p)}" ${disabled ? 'disabled data-off' : ''}> <span><strong>${esc(personName(b, p))}</strong>
     <span class="muted small">${[why, `${load.get(p)?.hours || 0} h so far`, clash(p) ? '⚠ on another shift then' : ''].filter(Boolean).join(' · ')}</span></span></label>`;
   const sortH = (a, z) => (load.get(a)?.hours || 0) - (load.get(z)?.hours || 0) || personName(b, a).localeCompare(personName(b, z));
   return formDialog({
-    title: `${proposed ? 'Suggest someone for' : 'Assign'} ${esc(role.name)} · ${esc(dayText(shift.starts_at))} ${esc(spanText(shift))}`, submit: proposed ? 'Suggest' : 'Assign',
-    body: `<input type="search" class="ev-pick-find" placeholder="Find a person…" aria-label="Find a person">
+    title: `${proposed ? 'Suggest someone for' : 'Assign'} ${esc(role.name)} · ${esc(dayText(shift.starts_at))} ${esc(spanText(shift))}`, submit: verb,
+    body: `${left === Infinity ? '' : `<p class="muted" data-left>${left ? `${left} ${left === 1 ? 'place' : 'places'} left` : 'No places left'}</p>`}<input type="search" class="ev-pick-find" placeholder="Find a person…" aria-label="Find a person">
       <div class="ev-pick-list">
         ${poll ? `<p class="ev-pick-group">Free${groups[0].length ? '' : ': nobody yet'}</p>${groups[0].sort(sortH).map((p) => row(p, false, ans(p) === MAYBE ? 'maybe' : 'free')).join('')}` : ''}
         <p class="ev-pick-group">${poll ? 'No answer' : 'People asked'}</p>${groups[1].sort(sortH).map((p) => row(p, false, '')).join('') || '<p class="muted small">Nobody.</p>'}
         ${groups[2].length ? `<p class="ev-pick-group">Can't, or not eligible</p>${groups[2].sort(sortH).map((p) => row(p, !(!elig || elig.has(p)), !elig || elig.has(p) ? 'said they can\'t' : `not eligible for ${role.name}`)).join('')}` : ''}
       </div>
       ${data.s.status === 'published' && !proposed ? `<p class="hint">${data.s.confirm_assignments ? 'They\'re asked to confirm.' : 'They\'re told.'}</p>` : ''}`,
-    onOpen: (f) => f.querySelector('.ev-pick-find').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      f.querySelectorAll('.ev-pick').forEach((l) => (l.hidden = !!q && !l.dataset.name.includes(q)));
-    }),
+    onOpen: (f) => {
+      f.querySelector('.ev-pick-find').addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        f.querySelectorAll('.ev-pick').forEach((l) => (l.hidden = !!q && !l.dataset.name.includes(q)));
+      });
+      const count = () => {
+        const n = f.querySelectorAll('[name=who]:checked').length;
+        f.querySelector('[data-submit]').textContent = n > 1 ? `${verb} ${n}` : verb;
+        f.querySelectorAll('[name=who]:not([data-off])').forEach((x) => (x.disabled = !x.checked && n >= left));   // no more than there are places
+      };
+      f.addEventListener('change', count);
+      count();
+    },
     onSubmit: async (f) => {
-      const who = f.querySelector('[name=who]:checked')?.value;
-      if (!who) throw new Error('Pick someone.');
-      const r = await ev.assign(role.id, who, proposed);
-      if (r?.conflicts?.length) toast(`Assigned. Heads up: ${personName(b, who)} is also on ${r.conflicts.map((c) => c.title).join(', ')} then.`);
-      return r;
+      const who = [...f.querySelectorAll('[name=who]:checked')].map((x) => x.value);
+      if (!who.length) throw new Error(left ? 'Pick someone.' : 'Every place in this role is taken.');
+      const { done, failed, said } = await oneByOne(who, (p) => ev.assign(role.id, p, proposed), (p) => personName(b, p));
+      if (!done.length) throw new Error(failed.length === 1 ? failed[0].why : said);
+      const also = done.filter((d) => d.result?.conflicts?.length).map((d) => `${personName(b, d.x)} is also on ${d.result.conflicts.map((c) => c.title).join(', ')} then`);
+      const words = `${proposed ? 'Suggested' : 'Assigned'} ${done.length === 1 ? personName(b, done[0].x) : peopleWords(done.length)}.`;
+      if (failed.length || also.length || done.length > 1) toast([words, said, also.length ? `Heads up: ${also.join('; ')}.` : ''].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
+      return true;
     },
   });
 }

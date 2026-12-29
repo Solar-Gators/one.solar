@@ -216,7 +216,7 @@ or only from a date on; a shift changed by itself leaves the repeat. People on a
 confirm again; on one that's cancelled, they're told.
 
 Organizers work on **Coverage**: gaps first (or next 7 days, all, past), a bar per role, people as chips (click one
-to move, take off, approve), **+ assign** (people free for it first, with their hours so far and clashes),
+to move, take off, approve), **+ assign** (tick several at once, as many as there are places left; people free for it first, with their hours so far and clashes),
 sign-ups to approve, and the repeats. **Sign-up sheet** is what members see. **People** shows shifts, hours and
 who's below the minimum. **Log** has every change. ⋯ → **Copy to new dates** or **Save as a template** (offered
 when making a new schedule).

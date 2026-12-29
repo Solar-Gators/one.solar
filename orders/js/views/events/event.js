@@ -16,7 +16,7 @@ import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE
 import { eventStats, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, friendly, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
+  placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
@@ -464,17 +464,10 @@ async function remind(silent, { e, ctx }) {
 
 /** Check several people in, one after another. Whoever it didn't work for is named and stays picked; one Undo for the rest. */
 async function checkInMany(ids, late, { b, e, ctx, go, box, mine }) {
-  const done = [], failed = [];
-  for (const uid of ids) {
-    if (ids.length > 1) go.textContent = `Checking in ${done.length + failed.length + 1} of ${ids.length}…`;
-    try {
-      await ev.hostCheckIn(e.id, uid, late);
-      done.push(uid);
-    } catch (err) {
-      failed.push([uid, friendly(err)]);
-    }
-  }
-  mine.add = failed.map(([uid]) => uid);
+  const r = await oneByOne(ids, (uid) => ev.hostCheckIn(e.id, uid, late), (uid) => personName(b, uid),
+    (i, n) => { if (n > 1) go.textContent = `Checking in ${i} of ${n}…`; });
+  const done = r.done.map((d) => d.x), { failed } = r;
+  mine.add = failed.map((f) => f.x);
   const here = () => box.isConnected && ctx.rerender();
   const names = (list) => (list.length === 1 ? personName(b, list[0]) : peopleWords(list.length));
   here();
@@ -484,7 +477,7 @@ async function checkInMany(ids, late, { b, e, ctx, go, box, mine }) {
     ctx.rerender();
     toast(stuck.length ? `Still checked in: ${stuck.join(', ')}` : `Undid the check-in of ${names(done)}`, stuck.length ? 'bad' : 'ok');
   };
-  toast([done.length ? `Checked in ${names(done)}.` : '', failed.length ? `Not checked in: ${failed.map(([uid, why]) => `${personName(b, uid)} (${why})`).join(', ')}` : ''].filter(Boolean).join(' '),
+  toast([done.length ? `Checked in ${names(done)}.` : '', failed.length ? `Not checked in: ${failed.map((f) => `${personName(b, f.x)} (${f.why})`).join(', ')}` : ''].filter(Boolean).join(' '),
     failed.length ? 'bad' : 'ok', done.length ? { undo } : {});
 }
 
