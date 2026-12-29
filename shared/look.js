@@ -209,7 +209,7 @@ export const emptyPage = ({ drawing = '', icon: ico = 'plus', title, text = '', 
 // ---- Divisions and subsystems -----------------------------------------------------------------------------------------
 
 /** The six tones for groups of things, with the names people pick them by. In a style they are var(--tone-1) … var(--tone-6). */
-export const TONES = [['#257de0', 'Blue'], ['#a86099', 'Mauve'], ['#07519d', 'Dark blue'], ['#a191f2', 'Lavender'], ['#5531f0', 'Violet'], ['#891579', 'Plum']];
+export const TONES = [['#f5c400', 'Yellow'], ['#2a9db5', 'Teal'], ['#7b3b5e', 'Plum'], ['#0021a5', 'Blue'], ['#fa4616', 'Orange'], ['#9a4fd6', 'Purple']];
 /** Which of the six a kept color is: 1 to 6, or 0. */
 export const toneOf = (color) => TONES.findIndex(([hex]) => hex === String(color).toLowerCase()) + 1;
 /**

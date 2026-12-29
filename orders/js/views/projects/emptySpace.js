@@ -21,7 +21,7 @@ export async function emptySpace(el, { b, project, cfg }, { setUp = null } = {})
   const steps = cfg.statuses.filter((s) => s.workflow_id === type?.workflow_id).sort((x, y) => x.sort - y.sort);
   const way = steps.length > 1 ? `It moves from ${steps[0].name} to ${steps.filter((s) => s.category === 'done')[0]?.name || steps.at(-1).name} as people work on it.` : '';
   el.innerHTML = emptyPage({ drawing: 'board',
-    title: asks ? `Nothing asked for in ${project.name} yet` : `${project.name}: what needs doing first?`,
+    title: asks ? `Nothing asked for in ${project.name} yet` : `What needs doing on the ${project.name}?`,
     text: `${may ? asks ? 'Send the first request.' : 'Add the first job.' : 'Nobody has added anything yet.'} ${way}`.trim(),
     actionHtml: may ? `<button type="button" class="btn btn-primary" data-first-item>${asks ? '+ Send the first request' : '+ Add the first item'}</button>` : '',
     moreHtml: setUp && can(b, project.id, 'boards') ? '<div class="pm-empty-more"><button type="button" class="btn btn-sm btn-ghost" data-set-up-board>Set up the board first</button></div>' : '' });

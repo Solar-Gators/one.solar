@@ -64,7 +64,7 @@ export function itemCard(i, { b, c, waits = [], picture = '', parent = null, ext
   const type = c?.typeById.get(i.type_id);
   const [done, build, drag] = [i.category === 'done', isProcess(c, type), !!c && can(b, i.project_id, 'transition')];
   const late = !done && daysTo(i.due_date) < 0;
-  const band = done ? '' : `${i.blocked ? `<p class="pm-card-band is-blocked">${icon('stop', 14)}<span>${esc(waitWords(i))}</span></p>` : ''}${
+  const band = done ? '' : `${i.blocked ? `<p class="pm-card-band is-blocked">${icon('stop', 14)}<span>${esc(waitWords(i).replace(/^Waiting on: /, 'Waiting on '))}</span></p>` : ''}${
     Number(i.open_deps) ? `<p class="pm-card-band is-after">${icon('hourglass', 14)}<span>${esc(afterWords(waits, Number(i.open_deps)))}</span></p>` : ''}`;
   const name = `<a class="kcard-name" href="${itemHref(i.key)}">${esc(i.title)}</a>`;
   const quiet = `${i.priority !== 'medium' && !done ? ie(b, c, i, 'priority', 'word') : ''}${parent

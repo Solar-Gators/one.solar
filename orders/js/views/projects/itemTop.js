@@ -44,6 +44,8 @@ export function dueWords(o) {
   const { text, tone } = dateWords(o.due_date);
   return !text ? '' : tone === 'late' ? text : `due ${/^[A-Z][a-z]{2} \d/.test(text) ? text : text.toLowerCase()}`;
 }
+/** The same with the day itself, while it isn't close: "due Sat, Jan 2". */
+const dayWords = (o) => (dateWords(o.due_date).tone ? dueWords(o) : `due ${day(o.due_date)}`);
 /** Owner, due date and priority as a picture and two lines. ieInner (kit.js) uses it for the look "fact". */
 export function factInner(b, item, field, { ownerWord = 'Owner' } = {}) {
   const two = (pic, big, small, cls = '') => `${pic}<span class="pm-fact-words${cls}"><b>${big}</b><small>${small}</small></span>`;
@@ -83,8 +85,8 @@ export function holdLines(b, item, { before, after }) {
   const row = (o, words) => `<p class="pm-top-hold">${icon('hourglass', 16)}${o?.owner_id ? face(personName(b, o.owner_id)) : ''}<span>${words}</span></p>`;
   const [w, h] = [before[0], after[0]];
   const close = h && ((daysTo(item.due_date) ?? 1) < 0 || (daysTo(h.due_date) ?? 99) <= 7 || (item.due_date && h.due_date && item.due_date > h.due_date));
-  return `${before.length ? row(w, `${item.category === 'todo' ? 'Can\'t start until' : 'Waits until'} ${link(w)}${more(before.length - 1)} ${before.length > 1 ? 'are' : 'is'} done.${w && dueWords(w) ? ` It's ${esc(dueWords(w))}.` : ''}`) : ''}${
-    close ? row(h, `${link(h)}${more(after.length - 1)} can't start until this is done.${h.due_date ? ` It's ${esc(dueWords(h))}.` : ''}`) : ''}`;
+  return `${before.length ? row(w, `${item.category === 'todo' ? 'Can\'t start until' : 'Waits until'} ${link(w)}${more(before.length - 1)} ${before.length > 1 ? 'are' : 'is'} done.${w && dueWords(w) ? ` It's ${esc(dayWords(w))}.` : ''}`) : ''}${
+    close ? row(h, `${link(h)}${more(after.length - 1)} can't start until this is done.${h.due_date ? ` It's ${esc(dayWords(h))}.` : ''}`) : ''}`;
 }
 
 /** The whole card. rows: which of owner, due_date and priority this kind of item has. */
@@ -116,7 +118,7 @@ export function dependsPicture(b, cfg, item, x, otherById, { words, tools }) {
     const space = o && o.project_id !== item.project_id ? b.projectById.get(o.project_id)?.name || 'another Space' : '';
     const at = o && (cfg.statusById.get(o.status_id)?.name || { todo: 'Not started', done: 'Done' }[o.category] || 'Started');
     return `<li class="pm-dep${late && !mine ? ' is-overdue' : ''}${mine ? ' is-this' : ''}"><div class="pm-dep-name">${o ? mine ? `<span>${esc(o.title)}</span>` : `<a href="${itemHref(o.key)}">${esc(o.title)}</a>` : '<span class="muted">An item in a Space you can\'t see</span>'}${d ? tools(d) : ''}</div>
-      ${o ? `<div class="pm-dep-at">${statusShape(fillOf(cfg, o))} ${esc(at)}</div><div class="pm-dep-facts">${dateChip(o.due_date, { done })}${space ? `<span class="chip">${esc(space)}</span>` : ''}${o.owner_id ? face(personName(b, o.owner_id)) : ''}</div>` : ''}${d && words(d) ? `<div class="muted small">${esc(words(d))}</div>` : ''}</li>`;
+      ${o ? `<div class="pm-dep-at">${statusShape(fillOf(cfg, o))} ${esc(at)}</div><div class="pm-dep-facts">${dateChip(o.due_date, { done })}${space ? `<span class="chip">${esc(space)}</span>` : ''}${o.owner_id ? face(personName(b, o.owner_id)) : done ? '' : '<span class="os-avatar pm-dep-nobody" role="img" aria-label="No owner" title="No owner">?</span>'}</div>` : ''}${d && words(d) ? `<div class="muted small">${esc(words(d))}</div>` : ''}</li>`;
   };
   // the one that decides comes first: not finished, and due last (before) or soonest (after)
   const side = (list, end, last) => {
