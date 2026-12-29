@@ -18,7 +18,7 @@ import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 import { filesIn } from '../../attachments.js';
 import { forText } from '../../textPictures.js';   // 156: also switches pictures in texts on
-import { answerHtml, answerBox, giveFiles, isAnswer } from '../../answers.js';
+import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -519,7 +519,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       form.querySelector('#pm-new-title').focus();
       // a picture or file pasted or dropped anywhere on the form goes under the question that takes it; words stay words
       const take = (e, data) => {
-        const list = boxes.length && !forText(e.target, data) ? filesIn(data) : [];   // over a text, a picture goes in the text
+        const list = boxes.length && !forText(e.target, data, boxes.some((x) => takes(x.f, 'a.png'))) ? filesIn(data) : [];
         if (!list.length) return;
         e.preventDefault();
         e.stopPropagation();

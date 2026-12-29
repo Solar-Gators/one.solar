@@ -169,8 +169,9 @@ const picturesIn = (data) => {
   const files = filesIn(data);
   return files.length && files.every((f) => /^image\/(?!svg)/.test(f.type) || /\.hei[cf]$/i.test(f.name)) ? files : [];
 };
-/** For a page that takes files pasted or dropped anywhere on it: is this one for the text it's over? */
-export const forText = (target, data) => ours(data) || !!(target?.closest?.('.rt-area[data-takes]') && picturesIn(data).length);
+/** For a page that takes files pasted or dropped anywhere on it: is this one for the text it's over?
+ *  own: the form asks for pictures itself (a Build request), so they go there; the button over a text still puts one in the text. */
+export const forText = (target, data, own = false) => ours(data) || !!(!own && target?.closest?.('.rt-area[data-takes]') && picturesIn(data).length);
 
 usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   area.dataset.takes = '';
