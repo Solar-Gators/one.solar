@@ -90,8 +90,9 @@ test('one orange button: New item in the Space you are in, an arrow for the rest
   await page.goto('about:blank');
   await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
   await open(page, '/projects/#/projects/p/TWO', '.os-create-btn:has-text("New item")');
-  const orange = page.locator('.btn-primary:visible:not(.os-create-more)');
-  await expect(orange).toHaveCount(1);
+  // the button at the top turns white when the page has an orange one of its own, so count what is orange
+  const orange = () => page.locator('.btn-primary:visible:not(.os-create-more)').evaluateAll((all) => all.filter((n) => getComputedStyle(n).color === 'rgb(255, 255, 255)').length);
+  await expect.poll(orange).toBe(1);
   await page.click('.os-create-btn');
   await expect(page.locator('dialog[open]')).toBeVisible();
   await page.locator('dialog[open] [name=title]').fill('Made from the top');

@@ -607,6 +607,7 @@ test.describe('projects', () => {
     const card = page.locator('.kcard', { has: page.locator('.kcard-name', { hasText: 'Module design' }) });   // another card says it comes after this one
     await expect(page.locator('.kanban-col').nth(0)).toContainText('Module design');
     // the card's ⋯ menu (what phones and keyboards use instead of dragging) offers only the workflow's moves from Draft
+    await card.hover();   // its small buttons show when the mouse is on the card
     await card.locator('[data-card-menu]').click();
     await expect(page.locator('.pm-float-menu button', { hasText: 'Move to' })).toHaveText(['Move to In Design']);
     await page.locator('.pm-float-menu button', { hasText: 'Move to In Design' }).click();
@@ -823,6 +824,7 @@ test.describe('projects', () => {
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toHaveCount(0);
     await save(page, 'Create');
     const card = page.locator('.kcard', { hasText: 'Top shell mold' });
+    await card.hover();   // its small buttons show when the mouse is on the card
     await card.locator('[data-card-menu]').click();
     await expect(page.locator('.pm-float-menu button', { hasText: 'Move to' })).toHaveText(['Move to Material Ready']);
     await page.keyboard.press('Escape');
