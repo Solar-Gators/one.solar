@@ -7,6 +7,7 @@ import { PRIORITIES } from '../../projects/core.js';
 import { pm } from '../../projects/api.js';
 import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref } from './kit.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearches } from './saved.js';
+import { emptySpace } from './emptySpace.js';
 import { recentItems } from './command.js';
 import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
@@ -144,6 +145,7 @@ export async function renderList(el, scope) {
     el.querySelector('[data-reset]').onclick = () => (states.delete(project?.id || ''), scope.rerender());
     return;
   }
+  if (!page.total && !want && (await emptySpace(el, scope))) return;
   const pages = Math.max(1, Math.ceil(page.total / PAGE));
   // W5: in backlog order, items sit under their parent (when both are on this page); any other sort is a flat list
   const treeOn = st.tree && st.sort === 'rank';

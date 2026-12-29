@@ -87,7 +87,7 @@ await test('no category looks like money in (green) or over budget (red), and on
       for (const [name, hex] of status) {
         const [a, b] = [lab(pie[i]), lab(hex)];
         const far = 100 * Math.hypot(...a.map((v, k) => v - b[k]));
-        if (n === 5 && name === 'red') continue;   // UF orange itself is the owner's choice (2026-12-29); its shades go lighter and browner, not redder
+        if (n === 5 && name === 'red') { assert.ok(far > 9, `orange ${pie[i]} is too close to red (${mode}): ${far.toFixed(1)} apart`); continue; }   // UF orange is the owner's choice (2026-12-29); its shades go lighter and browner
         if (name === 'amber' && [1, 5].includes(parseInt(n, 10))) continue;
         assert.ok(far > 13.5, `--pie-${n} ${pie[i]} is too close to ${name} ${hex} (${mode}): ${far.toFixed(1)} apart`);
       }
