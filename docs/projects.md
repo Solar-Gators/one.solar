@@ -294,6 +294,10 @@ and key start as Build and MAKE.
   goes to a builder of its process or somebody who manages the Space; handing over the list too makes the next person one.
 - The steps: Requested → Reviewing → In progress → Ready to pickup → Done, or Not made. Whoever reviews or starts a request owns it.
   Going back and *Can't make it* need a reason; *Ready to pickup* needs the good pieces and where they are. Both are in the requester's notice.
+- A request's page opens with one card (`request.js`): its picture, the steps, one line that says who is making it or where it is, and the moves
+  this person may make. The next step is orange only for the person it waits for: the requester when it's ready, else its builder. What was asked is
+  in chips there; a priority, "Done means", a checklist and the rest are under *Show everything*. The place is the words of *Ready to pickup*.
+- The Build board has no *+ Add an item* under its columns: a request needs its form (*New request*). Its cards are the board's own (`card.js`).
 - *What we ask for* holds a process's questions: their order, required / optional / not asked, and the hint under each, with the real form
   beside it. A **file** question takes the file types ticked for it (STL, 3MF, STEP, DXF, PDF, pictures, other). Requests already sent keep
   their answers: a question that has some can be taken off the form, not deleted.

@@ -1,4 +1,5 @@
-// The more visual Workbench: Spaces by color and icon (wb-09), My work that starts with one thing (wb-03).
+// The more visual Workbench: Spaces by color and icon (wb-09), My work that starts with one thing (wb-03), a request to a builder
+// and its board (wb-04, wb-05).
 //
 //   PW_PORT=5264 npx playwright test lookSpaces        (SHOTS=<folder> also saves pictures)
 import { test, expect } from '@playwright/test';
@@ -158,5 +159,89 @@ test('wb-03: My work starts with the one thing to do next, with its first step a
   await signIn(page, SAM, '/projects/#/projects', '.pm-lines');
   await expect(card).toHaveCount(0);
   await expect(page.locator('.pm-lines')).toContainText('After Vent path drawing');
+  expect(problems).toEqual([]);
+});
+
+test('wb-04, wb-05: a request says where it is and what to press, only to the person it waits for; its board has no quick add', async ({ page }) => {
+  test.setTimeout(600_000);
+  const problems = await watch(page);
+  const { id } = await team(page);
+  const made = await page.evaluate(async ({ mel, sam }) => {
+    const { pm } = await import('/orders/js/projects/api.js');
+    const t = (await pm.templates()).find((x) => x.name === 'Build (3D prints)');
+    const s = await pm.saveProject(null, { key: 'MAKE', name: 'Build', template_id: t.id });
+    const cfg = await pm.config(s.id);
+    await pm.rpc('pm_set_builder', { p_type: cfg.types[0].id, p_user: sam, p_on: true });
+    return { space: s.id, type: cfg.types[0].id, mel };
+  }, id);
+  const [{ id: jet }] = [await page.evaluate(async ([s, from]) => (await import('/orders/js/projects/api.js')).pm.rpc('pm_add_process', { p_project: s, p: { name: 'Water jet', copy_from: from } }), [made.space, made.type])];
+  await sql(page, `insert into pm_builders (type_id, user_id, project_id) values ($1, $2, $3)`, [jet, id.sam, made.space]);
+  const questions = await sql(page, `select key from pm_fields where project_id = $1 and type_ids @> array[$2::uuid]`, [made.space, jet]);
+  const answers = Object.fromEntries([['how_many', 3], ['material', 'Not sure']].map(([k, v]) => [questions.find((f) => f.key.startsWith(k)).key, v]));
+
+  // Mel asks for a part from the second process, whose questions have keys of their own
+  await signIn(page, MEL, '/projects/#/projects/p/MAKE/board', '.os-create-btn');
+  const asked = await page.evaluate(async ([s, type, custom, due]) => {
+    const { pm } = await import('/orders/js/projects/api.js');
+    const { newId } = await import('/orders/js/projects/core.js');
+    return pm.createItem(newId(), { project_id: s, type_id: type, title: 'Example plate', description: 'For the seat', due_date: due, custom });
+  }, [made.space, jet, answers, day(1)]);
+  const at = `/projects/#/projects/item/${asked.key}`;
+  const card = page.locator('[data-request]'), buttons = card.locator('[data-make-move]'), orange = card.locator('.btn-primary');
+  await open(page, at, '[data-request]');
+  await expect(card).toContainText('Waiting for a builder');
+  await expect(card).toContainText('3 pieces');
+  await expect(card.locator('.pm-make-people')).toContainText(MEL.name);
+  await expect(buttons).toHaveText(['Withdraw']);
+  await expect(orange).toHaveCount(0);
+  await expect(page.getByText('Done means')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '+ Checklist' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show everything' }).click();
+  await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+  await expect(page.locator('.pm-item-side')).toContainText('Requester');
+  await open(page, '/projects/#/projects/p/MAKE/board', '.pm-card');
+  await expect(page.locator('.kanban-add')).toHaveCount(0);
+  await expect(page.locator('.pm-card-take')).toHaveCount(0);   // Mel doesn't build
+
+  // Sam builds it
+  await signIn(page, SAM, at, '[data-request]');
+  await expect(card).toContainText('Nobody is making this yet');
+  await expect(orange).toHaveText('Review');
+  await orange.click();
+  await expect(card.locator('.os-step.is-now')).toContainText('Reviewing');
+  await expect(orange).toBeFocused();   // the keyboard stays on the next step
+  await orange.click();
+  await expect(card).toContainText('You\'re making this');
+  await expect(orange).toHaveText('Ready to pickup');
+  await orange.click();
+  await page.locator('dialog .field', { hasText: 'Good pieces' }).locator('input').fill('3');
+  await page.locator('dialog .rt-area').click();
+  await page.keyboard.type('Shelf B');
+  await page.locator('dialog .btn-primary[type=submit]').click();
+  await expect(card).toContainText('Ready for Mel to pick up');
+  await expect(card).toContainText('Shelf B. 3 good pieces.');
+  await expect(orange).toHaveCount(0);   // it isn't Sam's turn, though Sam may still say it was picked up
+
+  // Lee manages the Space: the same words, and no orange button
+  await signIn(page, LEE, at, '[data-request]');
+  await expect(card).toContainText('Ready for Mel to pick up');
+  await expect(orange).toHaveCount(0);
+
+  // Mel: it's ready
+  await signIn(page, MEL, at, '[data-request]');
+  await expect(card.locator('[data-next]')).toContainText('Ready for you to pick up');
+  await expect(card.locator('[data-next]')).toContainText('Shelf B. 3 good pieces.');
+  await expect(orange).toHaveText('Got it');
+  await expect(card.getByRole('button', { name: 'Doesn\'t fit' })).toBeVisible();
+  await orange.click();
+  await expect(card.locator('.os-step.is-now')).toContainText('Done');
+  await expect(buttons).toHaveCount(0);
+
+  // somebody else on the team can look, and press nothing
+  await sql(page, `update pm_items set reporter_id = $2, created_by = $2, owner_id = null, status_id = (select id from pm_statuses where project_id = pm_items.project_id and name = 'Requested'), category = 'todo' where key = $1`, [asked.key, id.lee]);
+  await open(page, '/projects/#/projects/all', '#app h1');
+  await open(page, at, '[data-request]');
+  await expect(card).toContainText('Waiting for a builder');
+  await expect(buttons).toHaveCount(0);
   expect(problems).toEqual([]);
 });
