@@ -51,7 +51,11 @@ test('several items typed one after another all go in', async ({ page }) => {
     const { error } = await supabase.rpc('pm_save_project', { p_id: null, p: { name: 'Battery', key: 'QCK' } });
     if (error) throw new Error(error.message);
   });
-  await open(page, '/projects/#/projects/p/QCK/list', '.pm-qa input[type="text"]');
+  await open(page, '/projects/#/projects/p/QCK/list', '[data-first-item]');   // the first one has a button and the form; then there's a box in the list
+  await page.locator('[data-first-item]').click();
+  await page.locator('dialog[open] #pm-new-title').fill('The very first');
+  await page.locator('dialog[open] [type="submit"]').first().click();
+  await expect(page.locator('.pm-table')).toContainText('The very first');
   await page.locator('.pm-qa input[type="text"]').first().click();
   for (const t of ['First thing', 'Second thing', 'Third thing']) {
     await page.keyboard.type(t);
@@ -60,7 +64,7 @@ test('several items typed one after another all go in', async ({ page }) => {
     await expect(page.locator('.pm-qa input[type="text"]').first()).toBeFocused();
   }
   const made = await sql(page, `select title from pm_items order by created_at`);
-  expect((made.rows || made).map((r) => r.title)).toEqual(['First thing', 'Second thing', 'Third thing']);
+  expect((made.rows || made).map((r) => r.title)).toEqual(['The very first', 'First thing', 'Second thing', 'Third thing']);
   expect(problems).toEqual([]);
 });
 

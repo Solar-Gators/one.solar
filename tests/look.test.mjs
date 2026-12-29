@@ -145,12 +145,12 @@ const color = async (id, c) => db.query(`update scope_records set body = body ||
 await test('a division has the color it has on the CE Scope Map; changing it there is enough, and one that isn\'t on the map has none', async () => {
   await db.query(`update scope_records set body = body || jsonb_build_object('division', $1::text) where kind = 'division' and id = 'aero'`, [aero]);
   const first = await by(mem, COLORS);
-  assert.deepEqual(first.filter((d) => [aero, plain].includes(d.id)), [{ id: aero, name: 'Look Aero', color: '#a191f2' }, { id: plain, name: 'Look Business', color: null }]);
+  assert.deepEqual(first.filter((d) => [aero, plain].includes(d.id)), [{ id: aero, name: 'Look Aero', color: '#0021a5' }, { id: plain, name: 'Look Business', color: null }]);
   assert.deepEqual([look.divisionTone(aero, first), look.divisionTone(' look aero ', first), look.divisionTone(plain, first), look.divisionTone('Look', first), look.divisionTone('', first)], [4, 4, 0, 0, 0]);
-  await color('aero', '#07519D');
+  await color('aero', '#7b3b5e');
   assert.equal(look.divisionTone(aero, await by(mem, COLORS)), 3);
-  await color('aero', '#a191f2');
-  assert.equal(look.divisionStyles([{ id: aero, color: '#a191f2' }, { id: 'bad', color: '#a191f2' }, { id: plain, color: 'red;}' }, { id: plain, color: null }]), `[data-division="${aero}"]{--division:var(--tone-4)}`);
+  await color('aero', '#0021a5');
+  assert.equal(look.divisionStyles([{ id: aero, color: '#0021a5' }, { id: 'bad', color: '#0021a5' }, { id: plain, color: 'red;}' }, { id: plain, color: null }]), `[data-division="${aero}"]{--division:var(--tone-4)}`);
   assert.equal(look.divisionStyles([{ id: aero, color: '#123456' }]), `[data-division="${aero}"]{--division:#123456}[data-theme="dark"] [data-division="${aero}"]{--division:color-mix(in srgb,#123456 48%,white)}`);
 });
 await test('one palette: the page, the styles and the database have the same six tones, and Finances uses them', async () => {
@@ -160,7 +160,7 @@ await test('one palette: the page, the styles and the database have the same six
   assert.deepEqual(read('supabase/migrations/165_division_look.sql').match(/any \(array\[(.*?)\]\)/)[1].match(/#[0-9a-f]{6}/g), light);
   assert.doesNotMatch(read('orders/css/styles.css'), /--pie-\d: #/);
   for (const hex of light) await color('vd', hex);
-  await color('vd', '#5531f0');
+  await color('vd', '#fa4616');
 });
 await test('an icon in its division\'s color is easy to see on its tile in light and dark: well over the 3 to 1 an icon needs', () => {
   const css = readFileSync(new URL('../shared/onesolar.css', import.meta.url), 'utf8');
@@ -182,7 +182,7 @@ await test('an icon in its division\'s color is easy to see on its tile in light
 });
 await test('the four divisions moved to the palette once, the change list says so without a name, and no other color comes in, not even by Undo', async () => {
   const colors = async () => Object.fromEntries((await db.query(`select id, body ->> 'color' as c from scope_records where kind = 'division' order by id`)).rows.map((r) => [r.id, r.c]));
-  assert.deepEqual(await colors(), { aero: '#a191f2', electrical: '#257de0', powertrain: '#891579', vd: '#5531f0' });
+  assert.deepEqual(await colors(), { aero: '#0021a5', electrical: '#f5c400', powertrain: '#9a4fd6', vd: '#fa4616' });
   const lines = async () => (await db.query(`select text, by_id, by_name from scope_history where kind = 'start' order by id`)).rows;
   assert.equal((await lines()).length, 2);
   assert.match((await lines())[1].text, /the same as in Finances/);
@@ -193,10 +193,10 @@ await test('the four divisions moved to the palette once, the change list says s
   await color('vd', '#123456'); await color('aero', '#1F7A6B');
   await db.exec('alter table scope_records enable trigger scope_records_tone');
   await db.exec(readFileSync(new URL('../supabase/migrations/165_division_look.sql', import.meta.url), 'utf8').match(/do \$\$[^]*?end \$\$;/)[0]);
-  assert.deepEqual([(await colors()).vd, (await colors()).aero, (await lines()).length], ['#123456', '#a191f2', 3]);
+  assert.deepEqual([(await colors()).vd, (await colors()).aero, (await lines()).length], ['#123456', '#0021a5', 3]);
   await db.query(`update scope_records set body = body || '{"tagline": "Still editable"}' where kind = 'division' and id = 'vd'`);
-  await color('vd', '#5531f0');
-  const old = (await one(`insert into scope_history (kind, on_id, text, before, after) values ('division', 'aero', 'Aero: changed the color', '{"color": "#1F7A6B"}', '{"color": "#a191f2"}') returning id`)).id;
+  await color('vd', '#fa4616');
+  const old = (await one(`insert into scope_history (kind, on_id, text, before, after) values ('division', 'aero', 'Aero: changed the color', '{"color": "#1F7A6B"}', '{"color": "#0021a5"}') returning id`)).id;
   await assert.rejects(by(admin, 'select scope_undo($1, false) as r', [old]), /one of the six colors/);
 });
 await test('guests, former members and people\'s AIs get no colors, and signed-out visitors can\'t ask', async () => {

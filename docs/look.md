@@ -28,13 +28,13 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Subsystem**: its icon in its division's color | `subsystemTile(subsystem, { size })`; `subsystemIcon(subsystem)` for the name alone |
 
 ## Rules
-- **One orange button on a page.** `nextCard` holds it, at most once and only while there is something to do. Put `.btn-primary` in it: the
+- **One orange button on a page.** Whatever has `data-next` holds it (`nextCard`, the top card of a Workbench item), at most once and only while there is something to do. Put `.btn-primary` in it: the
   top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone.
 - **Silent when fine.** No "Good", "Medium", "Upcoming" or "0%". Red is late, blocked or out; amber is soon, waiting or low; green is finished.
 - **Never color alone:** the word, icon or shape says it too.
 - **One palette.** Groups of things (divisions, budget categories, event stats) use `--tone-1` to `--tone-6`; `--tone-0` is for the rest. Each
-  has a dark partner. None is green, red, orange or amber, because those mean something. They color a dot, an edge or an area; words stay dark
-  or light ink, since the lavender can't be read as text.
+  has a dark partner. None is green or red, because those mean something (the owner chose UF orange and a yellow, 2026-12-29). They color a dot, an edge or an area; words stay dark
+  or light ink, since the yellow can't be read as text; a yellow mark on white has a thin darker edge.
 - **A division's color** is chosen on the CE Scope Map, from those six. No page says which division has which. A division without one is
   slate. It is a dot, a thin edge or an icon's tint next to the name, or its part of a chart; never a button, a date or a status.
 - **A path's steps** can be pressed only where the person may make that move now (`press`). The page decides that, and the click is on
