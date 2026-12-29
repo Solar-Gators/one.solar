@@ -1,6 +1,6 @@
 /**
  * Finances → Purchases: a line for each purchase, in groups by what it needs next (To submit, With the department, On the
- * way, Done), with a button that does it. "Newest first" and the other sorts are plain lists; people who may
+ * way, Done), with a button that does it. On top the money in three steps: to submit, on the way, done; press one for its list. "Newest first" and the other sorts are plain lists; people who may
  * only look, and seasons that are over, always get those, without the buttons. What came after a season ended is a group of its own on top. Pick a purchase for everything else about it
  * (financePanel.js), tick several to change them together (financeSeveral.js). The rows are also used on a category's page
  * (financeCategory.js).
@@ -12,14 +12,17 @@ import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
+import { kindTile, vendorTile } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
 import { view, at, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
-import { monthName, plural } from './financeParts.js';
+import { monthName, plural, whole } from './financeParts.js';
 import { tooBig } from './financeAdd.js';
 import { panelHTML, bindPanel } from './financePanel.js';
 import { severalBar, runSeveral } from './financeSeveral.js';
 
 const SORTS = [['next', "What's next"], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['category', 'By category'], ['cost', 'Highest cost']];
-const LATE = 30;   // days on the way before it's shown in amber
+/** Waiting too long, in amber: 30 days on the way; to submit is the Treasurer's own step and shouldn't take longer than 7 (the owner, 2026-12-29). */
+const tooLong = (status, days) => (status === 'to_submit' ? days > 7 : status === 'ordered' && days >= 30);
 const picked = new Set();   // the ticked lines (their keys)
 
 export const lineName = (l) => l.description || (l.number ? `Request ${l.number}` : 'New purchase');
@@ -123,18 +126,18 @@ export function nextButton(l, s) {
 export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 'lightgreen' : 'teal'}">${{ owed: 'To be paid back', back: 'Paid back', none: 'Refunded' }[l.pay]}</span>`;
 /**
  * cols: which columns, in order: pick, name, category, status, since, date, cost, next. chip: false where the group
- * already says the status.
+ * already says the status. tile: with the vendor's letters in front.
  */
-export function purchaseRow(l, s, { cols, chip = true, on = false }) {
+export function purchaseRow(l, s, { cols, chip = true, on = false, tile = false }) {
   const days = l.date ? daysSince(l.date, s.today) : -1;
   const late = s.over ? 'muted' : 'is-late';
   const about = [l.number, l.pay ? `${l.request.paid_by_name || 'Someone'} paid` : vendorOf(l), forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
   const cell = {
     pick: () => `<td class="fp-pick"><input type="checkbox" data-tick ${picked.has(l.key) ? 'checked' : ''} aria-label="Pick ${esc(lineName(l))}"></td>`,
-    name: () => `<td class="fp-name"><button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span>${esc(about) || '&nbsp;'}</span></td>`,
+    name: () => `<td class="fp-name${tile ? ' has-tile' : ''}">${tile ? `<span class="fp-tile" aria-hidden="true">${vendorTile(vendorOf(l))}</span>` : ''}<button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span>${esc(about) || '&nbsp;'}</span></td>`,
     category: () => `<td class="fp-cat"><a href="${at(`budget/${encodeURIComponent(l.category || NO_CATEGORY)}`)}" data-go-category="${esc(l.category)}">${esc(l.category || 'No category')}</a></td>`,
     status: () => `<td class="fp-status">${s.over && l.amount < 0 ? '<span class="step-chip step-lightgreen">Refund</span>' : chip ? (l.pay ? payChip(l) : stepChip(l.status)) : ''}</td>`,
-    since: () => `<td class="fp-since">${days >= 0 && l.status !== 'cancelled' ? `<span class="${l.status === 'ordered' && days >= LATE ? late : 'muted'}" title="Since ${esc(fmtDate(l.date))}">${days ? plural(days, 'day') : 'Today'}</span>` : ''}</td>`,
+    since: () => `<td class="fp-since">${days >= 0 && l.status !== 'cancelled' ? `<span class="${tooLong(l.status, days) ? late : 'muted'}" title="Since ${esc(fmtDate(l.date))}">${days ? plural(days, 'day') : 'Today'}</span>` : ''}</td>`,
     date: () => `<td class="fp-date muted">${l.date ? fmtDate(l.date) : 'No date'}</td>`,
     cost: () => `<td class="num fp-cost"><strong>${l.amount === null ? '' : fmtMoney(l.amount)}</strong></td>`,
     next: () => `<td class="fp-next">${nextButton(l, s)}</td>`,
@@ -165,7 +168,7 @@ export function drawPurchases(box, s) {
   for (const k of picked) if (!lines.some((l) => l.key === k)) picked.delete(k);
   if (!several) picked.clear();
   const isDept = (l) => groupOf(l) === 'dept';
-  const statusIs = (l, st) => (st === '@owed' ? l.pay === 'owed' : st === '@spent' ? SPENT.has(l.status) : st === '@waiting' ? COMMITTED.has(l.status) : st === '@dept' ? isDept(l) : st === '@never' ? !SPENT.has(l.status) : l.status === st);
+  const statusIs = (l, st) => (st === '@owed' ? l.pay === 'owed' : st === '@spent' ? SPENT.has(l.status) : st === '@waiting' ? COMMITTED.has(l.status) : st === '@dept' ? isDept(l) : st === '@done' ? groupOf(l) === 'done' : st === '@never' ? !SPENT.has(l.status) : l.status === st);
 
   const shown = () => {
     const words = view.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -181,7 +184,8 @@ export function drawPurchases(box, s) {
   const isOpen = (l) => !!view.open && (view.open === l.key || (l.purchaseId && view.open === `p:${l.purchaseId}`));
 
   // ---- What the list looks like: groups, months, or plain
-  const cols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'cost', ...(asks ? ['next'] : [])];
+  const allCols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'cost', ...(asks ? ['next'] : [])];
+  let cols = allCols;
   const owedSum = (list) => `${list.length} · <span class="num">${fmtMoney(list.reduce((t, l) => t + l.owed, 0))}</span>`;
   const sum = (list) => { const m = moneyOf(list); return `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
   // A tick box in a group's heading ticks the lines shown under it, and only those: `groups` has which ones, by its number.
@@ -195,7 +199,7 @@ export function drawPurchases(box, s) {
     b.checked = n === keys.length;
     b.indeterminate = n > 0 && n < keys.length;
   });
-  const rows = (list, chip = true) => list.map((l) => purchaseRow(l, s, { cols, chip, on: isOpen(l) })).join('');
+  const rows = (list, chip = true) => list.map((l) => purchaseRow(l, s, { cols, chip, on: isOpen(l), tile: true })).join('');
   const byMonth = (list) => [...new Set(list.map((l) => l.date.slice(0, 7)))].map((k) => {
     const of = list.filter((l) => l.date.slice(0, 7) === k);
     const m = moneyOf(of);
@@ -221,18 +225,30 @@ export function drawPurchases(box, s) {
   // 149: a season can end before everybody is paid back. That stays on this list until it's done.
   const earlier = () => (s.owedBefore || []).map((x) => `<tr class="fp-earlier"><td colspan="${cols.length}">${x.n} from ${esc(x.season)} ${x.n === 1 ? 'is' : 'are'} still owed · <a href="#/finances/${encodeURIComponent(x.season)}/purchases">Open ${esc(x.season)}</a></td></tr>`).join('');
 
-  // ---- The lists the Treasurer opens most, one click away: a status with everything else off
+  // ---- The money moving through three steps: each is its list, with everything else off; pressed again, all of them.
+  // The other lists somebody opens a lot are small buttons under it. A season that's over has only those.
+  const wait = (list) => Math.max(0, ...list.filter((l) => l.date).map((l) => daysSince(l.date, s.today)));
+  const steps = s.over || !lines.length ? [] : [['to_submit', 'send', 'to submit'], ['ordered', 'truck', 'on the way'], ['@done', 'check', 'done']].map(([status, ico, says]) => {
+    const list = lines.filter((l) => statusIs(l, status));
+    return { status, ico, says, n: list.length, total: moneyOf(list).total, days: status === '@done' ? 0 : wait(list) };
+  });
   const quick = [
-    { label: 'All', status: '', n: lines.length },
+    ...(steps.length ? [] : [{ label: 'All', status: '', n: lines.length }]),
     { label: 'Owed to people', status: '@owed', n: lines.filter((l) => l.pay === 'owed').length },
-    ...(asks ? [{ label: 'To submit', status: 'to_submit', n: lines.filter((l) => l.status === 'to_submit').length }, { label: 'With the dept', status: '@dept', n: lines.filter(isDept).length }] : []),
-    ...(s.over ? [{ label: 'Never bought', status: '@never', n: lines.filter((l) => !SPENT.has(l.status)).length }] : [{ label: 'On the way', status: 'ordered', n: lines.filter((l) => l.status === 'ordered').length }]),
+    ...(asks ? [{ label: 'With the dept', status: '@dept', n: lines.filter(isDept).length }] : []),
+    ...(s.over ? [{ label: 'Never bought', status: '@never', n: lines.filter((l) => !SPENT.has(l.status)).length }] : []),
   ];
   const isOn = (x) => view.status === x.status && !view.q && !view.category && !view.when;
   const drawQuick = () => {
-    const at = document.activeElement?.dataset?.quickList;
+    const { quickList: at, stepList } = document.activeElement?.dataset || {};
+    const bar = box.querySelector('[data-steps]');
+    if (bar) {
+      bar.innerHTML = steps.map((x, i) => `<button type="button" class="fp-step" data-step-list="${i}" aria-pressed="${isOn(x)}">${kindTile(x.ico, { name: '' })}
+        <span class="fp-step-sum"><strong title="${esc(fmtMoney(x.total))}">${whole(x.total)}</strong> <span>${x.n} ${x.says}</span></span>${x.days ? ` <span class="os-date${tooLong(x.status, x.days) ? ' is-soon' : ''}">${icon('clock', 13)} longest ${plural(x.days, 'day')}</span>` : ''}</button>`).join('');
+      if (stepList !== undefined) bar.querySelector(`[data-step-list="${stepList}"]`)?.focus();
+    }
     const host = box.querySelector('[data-quick]');
-    host.innerHTML = quick.map((x, i) => (x.n || isOn(x) || !i ? `<span class="list-view"><button type="button" data-view data-quick-list="${i}" aria-pressed="${isOn(x)}">${x.label} <span class="list-view-n">${x.n}</span></button></span>` : '')).join('');
+    host.innerHTML = quick.map((x, i) => (x.n || isOn(x) || !x.status ? `<span class="list-view"><button type="button" data-view data-quick-list="${i}" aria-pressed="${isOn(x)}">${x.label} <span class="list-view-n">${x.n}</span></button></span>` : '')).join('');
     if (at !== undefined) host.querySelector(`[data-quick-list="${at}"]`)?.focus();
   };
   const drawBar = () => {
@@ -244,6 +260,9 @@ export function drawPurchases(box, s) {
     drawQuick();
     groups = [];
     const list = shown();
+    // no column of empty cells: under To submit and On the way the heading says the status already
+    const says = (l) => ['dept', 'done'].includes(groupOf(l)) && !(groupOf(l) === 'done' && view.folded.done && !filtered());
+    cols = sort !== 'next' || list.some(says) ? allCols : allCols.filter((c) => c !== 'status');
     const table = box.querySelector('.fp-table');
     const had = table.contains(document.activeElement) && document.activeElement;
     const at = had && [had.closest('[data-line]')?.dataset.line, ['open', 'tick', 'next'].find((k) => k in had.dataset)];
@@ -276,12 +295,13 @@ export function drawPurchases(box, s) {
 
   const count = (test) => lines.filter(test).length;
   const filters = [
-    { key: 'status', label: 'Step', all: 'Any step', options: [...(s.over ? [['@never', `Never bought (${count((l) => !SPENT.has(l.status))})`]] : []), ['@waiting', `Approved, not ordered (${count((l) => COMMITTED.has(l.status))})`], ['@dept', `With the department (${count(isDept)})`], ['@spent', `Bought (${count((l) => SPENT.has(l.status))})`],
+    { key: 'status', label: 'Step', all: 'Any step', options: [...(s.over ? [['@never', `Never bought (${count((l) => !SPENT.has(l.status))})`]] : []), ['@waiting', `Approved, not ordered (${count((l) => COMMITTED.has(l.status))})`], ['@dept', `With the department (${count(isDept)})`], ['@spent', `Bought (${count((l) => SPENT.has(l.status))})`], ...(s.over ? [] : [['@done', `Done (${count((l) => groupOf(l) === 'done')})`]]),
       ...STEPS.filter((x) => !x.hidden || lines.some((l) => l.status === x.key)).map((x) => [x.key, `${x.label} (${count((l) => l.status === x.key)})`])] },
     { key: 'category', label: 'Category', all: 'All categories', options: [...categories.map((c) => [c, c]), ...(lines.some((l) => !l.category) ? [[NO_CATEGORY, 'No category']] : [])] },
     ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : [])];
   if (!view.remembered) Object.assign(view, rememberedFilters('finances-purchases', filters), { remembered: true });
   box.innerHTML = `
+    ${steps.length ? '<div class="card fp-steps" role="group" aria-label="Steps" data-steps></div>' : ''}
     <div class="fin-tools"><div class="list-views" role="group" aria-label="Quick lists" data-quick></div>
       ${listBar({ q: view.q, placeholder: s.over ? `Search ${s.season}` : 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
         extra: `<select id="ledger-sort" class="list-bar-select" aria-label="Sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` })}</div>
@@ -361,9 +381,11 @@ export function drawPurchases(box, s) {
       picked.clear();
       return drawList();
     }
-    if (b.dataset.quickList) {
+    if (b.dataset.quickList || b.dataset.stepList) {
+      const x = b.dataset.stepList ? steps[b.dataset.stepList] : quick[b.dataset.quickList];
+      const off = isOn(x) && !!steps.length;
       clearFilters();
-      view.status = quick[Number(b.dataset.quickList)].status;
+      view.status = off ? '' : x.status;
       box.querySelector('#ledger-q').value = '';
       const pick = box.querySelector('[data-filter="category"]');   // changed in the bar, so its chips follow
       pick.value = '';

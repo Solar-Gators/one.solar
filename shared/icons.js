@@ -52,6 +52,7 @@ export const ICONS = {
   printer: 'M4 20h16M5 20V4h14v16M9 4v4h6V4M12 8v3M8 20v-5h8v5',
   flask: 'M9 4h6M10 4v6l-5 9h14l-5-9V4M7.5 15h9',
   send: 'M4 11l16-7l-6 16l-3-7zM11 13l9-9',
+  truck: 'M3 6h11v10H3zM14 10h4l3 3v3h-7M7 16a2 2 0 1 0 0 4a2 2 0 0 0 0-4M17 16a2 2 0 1 0 0 4a2 2 0 0 0 0-4',
   shield: 'M12 3l7 3v5c0 5-3 8-7 10c-4-2-7-5-7-10V6z',
   cart: 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01',
   mail: 'M4 6h16v12H4zM4 7.5l8 6l8-6',

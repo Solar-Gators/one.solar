@@ -186,3 +186,45 @@ test('a sponsor\'s page: the stages as a way, what we still owe them on top, and
   await expect(page.locator('.sp-way button, .sp-head [data-f], .sp-next .btn')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('Purchases: the money in three steps, each its own list; 7 days to submit and 30 on the way before it is amber', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tess Treasurer', email: 'tess-steps@ufl.edu', password }, ['member', 'treasurer']);
+  const add = (list) => Promise.all(list.map(([what, vendor, amount, status, days]) => sql(page, `insert into finance_purchases (season, description, vendor, amount, category, dept_status, purchased_on)
+    values (current_season(), $1, $2, $3, 'Shell', $4, (now() at time zone 'America/New_York')::date - $5::int)`, [what, vendor, amount, status, days])));
+  await add([['Rods', 'Airgas', 72.75, 'to_submit', 7], ['Glue', 'McMaster-Carr', 48.25, 'to_submit', 3], ['Tube', 'Aircraft Spruce', 200, 'ordered', 29], ['Foam', 'Home Depot', 600, 'received', 90], ['Never mind', '', 5, 'cancelled', 90]]);
+  await open(page, '/finances/#/finances/purchases', '.fp-steps');
+  const steps = page.getByRole('group', { name: 'Steps' }).getByRole('button');
+  const rows = page.locator('#ledger-body tr[data-line]');
+  const amber = page.locator('.fp-steps .is-soon, .fp-since .is-late');
+  await expect(steps).toHaveText([/\$121\s+2 to submit\s+longest 7 days/, /\$200\s+1 on the way\s+longest 29 days/, /\$600\s+1 done\s*$/]);
+  await expect(amber).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Quick lists' }).getByRole('button')).toHaveCount(0);
+  await expect(rows.first().locator('.os-tile')).toHaveText(/^(Ai|MC)$/);
+  await expect(page.locator('th.fp-status')).toHaveCount(0);   // nothing to say there
+
+  // a step is its list; again is all of them. By keyboard, and it stays where it was
+  await steps.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(1);
+  await expect(steps.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(steps.nth(1)).toBeFocused();
+  await steps.nth(2).click();
+  await expect(rows).toHaveText([/Foam/]);   // done isn't folded away when it was asked for
+  await expect(page.locator('th.fp-status')).toHaveCount(1);
+  await steps.nth(2).click();
+  await expect(page.locator('.fp-steps [aria-pressed="true"]')).toHaveCount(0);
+  await expect(rows).toHaveCount(3);
+
+  // a day later both are too long; what is with the department has a small button of its own
+  await sql(page, `update finance_purchases set purchased_on = purchased_on - 1`);
+  await sql(page, `insert into finance_purchases (season, description, amount, dept_status, purchased_on) values (current_season(), 'Resin', 30, 'dept_approved', current_date)`);
+  await page.reload();
+  await expect(amber).toHaveText(['longest 8 days', 'longest 30 days', '8 days', '30 days']);
+  await page.getByRole('group', { name: 'Quick lists' }).getByRole('button', { name: 'With the dept 1' }).click();
+  await expect(rows).toHaveText([/Resin/]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(problems).toEqual([]);
+});
