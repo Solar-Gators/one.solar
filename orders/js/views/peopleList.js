@@ -17,6 +17,7 @@ import { filterSheet } from '../../../shared/filter-sheet.js';
 import { ceRole, editableFor, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
 import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
+import { takeAhead } from '../ahead.js';
 import { friendlyMessage } from '../messages.js';
 import { openPicker } from './projects/pick.js';
 import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../../../shared/accept-several.js';
@@ -47,9 +48,9 @@ export async function renderPeople(el, ctx) {
   const iAmAdmin = auth.hasRole('admin');
   const load = softReads();
   const [all, org, removed, changes, alums, problems, needed, canTick] = await Promise.all([
-    api.listProfiles().then((everyone) => everyone.filter((p) => !isDeleted(p))),   // 142: only the name is left of a deleted account
+    takeAhead('people', api.listProfiles).then((everyone) => everyone.filter((p) => !isDeleted(p))),   // 142: only the name is left of a deleted account
     load(loadOrg(), { divs: [], subs: [], byUser: new Map(), divById: new Map(), subById: new Map() }, 'divisions and subsystems'),
-    manage ? load(api.listRemovedPeople(), [], 'who was removed') : [],
+    manage ? load(takeAhead('removed', api.listRemovedPeople), [], 'who was removed') : [],
     manage ? load(api.listRoleChanges(), [], 'the role changes') : [],
     manage ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
     manage && !iAmAdmin ? api.roleChangeProblems(givenRoles().map((r) => r.key)).catch(() => ({})) : {},

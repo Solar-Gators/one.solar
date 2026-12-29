@@ -42,8 +42,7 @@ const PINS_SHOWN = 3;        // pinned comments before "Show all"
 export async function renderItem(el, { config, params, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  const b = await loadBase();
-  const item = await pm.itemByKey(params.id.toUpperCase());
+  const [b, item] = await Promise.all([loadBase(), pm.itemByKey(params.id.toUpperCase())]);
   if (!item) {
     el.innerHTML = `<section class="card no-access"><h1>No item "${esc(params.id)}"</h1><p>It doesn't exist, or it's in a Space you can't see.</p>
       <div class="form-actions">${/^[A-Z][A-Z0-9]*-\d+$/i.test(params.id) ? `<button type="button" class="btn" data-ask-access="works:${esc(params.id)}">Ask for access</button>` : ''}<a class="btn btn-primary" href="#/projects">My work</a></div></section>`;
@@ -70,6 +69,9 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherById = new Map(others.map((o) => [o.id, o]));
   const invIds = x.refs.filter((r) => r.kind === 'inventory').map((r) => r.ref_id);
   const load = softReads();
+  // Needed further down; asked now, with the rest.
+  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
+  const askShared = mayShare ? pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
   const [live, linkKinds, stock, reserved, partsUsed, relatedFrom] = await Promise.all([
     describeLinks(x.refs),                    // 068: every linked record as it is now, from its own app
     linkTypes().catch(() => []),
@@ -241,8 +243,7 @@ export async function renderItem(el, { config, params, rerender }) {
             ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost" data-check-del="${esc(c.id)}" aria-label="Remove">✕</button>` : ''}</li>`;
   const checkCount = (list) => (list.length ? `<span class="muted">${list.filter((c) => c.done).length}/${list.length}</span>` : '');
   // Shared with alumni: a card says so (and how to stop); not shared yet: "Share with alumni…" is in the ⋯ menu.
-  const mayShare = !item.archived_at && (may('edit') || auth.can('sgaa.edit'));
-  const shared = mayShare ? await pm.sharedWithAlumni(project.id, item.id).catch(() => undefined) : undefined;
+  const shared = await askShared;
   const alumniCard = shared ? await alumniShareCard({ projectId: project.id, itemId: item.id, mayEdit: may('edit'), what: 'this item' }) : '';
   const iWatch = watchers.includes(b.me);
   const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
