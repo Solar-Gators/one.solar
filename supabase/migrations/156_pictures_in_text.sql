@@ -261,13 +261,13 @@ begin
   elsif f = 'parent_status' then kind := 'text';   -- 069
     col := '(select ps.name from pm_items pi join pm_statuses ps on ps.id = pi.status_id where pi.id = i.parent_id)';
   elsif f in ('due', 'start') then kind := 'date'; col := 'i.' || f || '_date';
-  elsif f in ('created', 'updated', 'completed') then kind := 'date'; col := '(i.' || f || '_at)::date';
+  elsif f in ('created', 'updated', 'completed') then kind := 'date'; col := 'os_day(i.' || f || '_at)';
   elsif f = 'progress' then kind := 'num'; col := 'i.progress';
   elsif f = 'estimate' then kind := 'num'; col := 'i.estimate_hours';
   elsif f = 'blocked' then kind := 'bool'; col := 'i.blocked';
   elsif f = 'unassigned' then kind := 'bool'; col := '(i.owner_id is null or not is_member(i.owner_id))';
   elsif f = 'accepted' then kind := 'bool'; col := '(i.accepted_at is not null)';
-  elsif f = 'overdue' then kind := 'bool'; col := '(i.due_date < current_date and i.category <> ''done'')';
+  elsif f = 'overdue' then kind := 'bool'; col := '(i.due_date < os_today() and i.category <> ''done'')';
   elsif f = 'milestone' then kind := 'bool'; col := '(select tt.is_milestone from pm_types tt where tt.id = i.type_id)';
   elsif f = 'open_deps' then kind := 'bool';
     col := 'exists (select 1 from pm_deps dd join pm_items xx on xx.id = dd.from_item where dd.to_item = i.id and xx.category <> ''done'' and xx.archived_at is null)';
@@ -307,9 +307,9 @@ begin
 
   if kind = 'date' and op in ('within', 'past', 'last') then
     n := coalesce(pmx_num(s), 0)::int;
-    return case op when 'within' then format('(%s between current_date and current_date + %s)', col, n)
-                   when 'past' then format('(%s < current_date - %s)', col, n)
-                   else format('(%s between current_date - %s and current_date)', col, n) end;
+    return case op when 'within' then format('(%s between os_today() and os_today() + %s)', col, n)
+                   when 'past' then format('(%s < os_today() - %s)', col, n)
+                   else format('(%s between os_today() - %s and os_today())', col, n) end;
   end if;
 
   -- a list of values
@@ -338,7 +338,7 @@ begin
   elsif kind = 'array' then
     return case when op = 'ne' then format('(not %L = any(%s))', s, col) else format('(%L = any(%s))', s, col) end;
   elsif kind = 'date' then
-    lits := case when s = 'today' then 'current_date' else format('%L::date', s::date) end;
+    lits := case when s = 'today' then 'os_today()' else format('%L::date', s::date) end;
     return format('(%s %s %s)', col, case op when 'lt' then '<' when 'lte' then '<=' when 'gt' then '>' when 'gte' then '>=' when 'ne' then '<>' else '=' end, lits);
   elsif kind = 'num' then
     if pmx_num(s) is null then raise exception '"%" isn''t a number.', left(s, 40); end if;

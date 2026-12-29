@@ -1332,6 +1332,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 /* pictures in the text (orders/js/textPictures.js): as wide as they were made, never wider than the page */
 .rt-area img[data-picture], .rt-text img[data-picture] { max-width: 100%; height: auto; vertical-align: bottom; border-radius: 4px; background: var(--surface-2); }
 .rt-area img[data-picture] { cursor: pointer; }
+.rt-area img[data-picture]::selection { background: transparent; }   /* its blue edge says it's chosen */
 .rt-area img[data-picture].is-waiting { opacity: .55; }
 .rt-area img[data-picture].is-missing { min-width: 120px; min-height: 40px; outline: 1px dashed var(--border); }
 .rt-pic { display: inline-block; max-width: 100%; padding: 0; margin: 2px 0; border: 0; border-radius: 4px; background: none; font: inherit; color: inherit; line-height: 0; cursor: zoom-in; vertical-align: bottom; }
