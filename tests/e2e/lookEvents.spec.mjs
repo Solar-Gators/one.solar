@@ -74,9 +74,9 @@ test.describe('the look of Events', () => {
     await add('High school visit', 16, 'Outreach', all, { place: '', answers: { no: [kofi] } });
     for (let i = 1; i <= 9; i++) await add(`Past workday ${i}`, -i * 2, 'Workday', all, { answers: { yes: [T[0]] }, came: i % 4 === 0 ? [[T[0], false]] : [[kofi, i % 3 === 0], [T[0], false], [T[1], true]] });
     await add('Pack review', -40, 'Town hall', all, { came: [[kofi, false], [T[0], false], [T[5], false], [T[11], false]] });
-    await sql(page, `insert into org_divisions (name) values ('Electrical'), ('Business'), ('Operations')`);
-    await sql(page, `insert into person_org (user_id, division_id, main) select p.id, (select id from org_divisions where name = case when p.full_name < 'E' then 'Electrical' when p.full_name < 'K' then 'Business' else 'Operations' end), true from profiles p`);
-    await sql(page, `update scope_records set body = body || jsonb_build_object('division', (select id from org_divisions where name = 'Electrical')) where kind = 'division' and id = 'electrical'`);
+    await sql(page, `insert into org_divisions (name) values ('Aerostructures'), ('Vehicle Dynamics'), ('Powertrain'), ('Electrical'), ('Business')`);
+    await sql(page, `insert into person_org (user_id, division_id, main) select p.id, (select id from org_divisions where name = case when p.full_name < 'D' then 'Electrical' when p.full_name < 'G' then 'Aerostructures' when p.full_name < 'J' then 'Vehicle Dynamics' when p.full_name < 'M' then 'Powertrain' else 'Business' end), true from profiles p`);
+    await sql(page, `update scope_records r set body = r.body || jsonb_build_object('division', d.id) from (values ('aero', 'Aerostructures'), ('vd', 'Vehicle Dynamics'), ('powertrain', 'Powertrain'), ('electrical', 'Electrical')) c (id, name) join org_divisions d on d.name = c.name where r.kind = 'division' and r.id = c.id`);
   });
   test.afterAll(async () => page?.close());
 
@@ -184,12 +184,20 @@ test.describe('the look of Events', () => {
   });
 
   test('the stats have the divisions\' own colors, and a kind of event can\'t be green, amber, orange or red', async () => {
+    // two older events, so the lines have somewhere to go
+    const all = [...TEAM, KOFI.name, LEAD.name].map((n) => id[n]);
+    await add('First meeting', -75, 'Town hall', all, { came: [0, 1, 3, 4, 5, 6, 9, 10, 12, 13, 14, 15].map((i) => [all[i], false]) });
+    await add('Welcome day', -105, 'Town hall', all, { came: [0, 3, 4, 6, 7, 8, 9, 13, 14].map((i) => [all[i], false]) });
     await open(page, '/events/#/events/stats/groups?semester=all', '.ev-trend svg');
-    await expect(page.locator('[data-out] tbody .os-division-dot')).toHaveCount(3);
-    // Electrical has the blue chosen on the CE Scope Map; the two without a color get others
-    await expect(page.locator('.ev-trend a[aria-label^="Electrical"]').first().locator('..')).toHaveClass('pie-1');
-    await expect(page.locator('.ev-trend a[aria-label^="Business"]').first().locator('..')).toHaveClass('pie-2');
-    await expect(page.locator('.ev-trend a[aria-label^="Operations"]').first().locator('..')).toHaveClass('pie-3');
+    await expect(page.locator('[data-out] tbody .os-division-dot')).toHaveCount(5);
+    // the four have the colors chosen on the CE Scope Map (Electrical's yellow with a darker edge); Business, without one, gets a spare one
+    for (const [name, tone] of [['Electrical', 1], ['Business', 2], ['Aerostructures', 4], ['Vehicle Dynamics', 5], ['Powertrain', 6]]) {
+      const line = page.locator(`.ev-trend a[aria-label^="${name}"]`).first().locator('..');
+      await expect(line).toHaveClass(`pie-${tone}`);
+      const color = await line.locator('circle').last().evaluate((c) => getComputedStyle(c).fill);
+      await expect(page.locator('[data-out] tbody tr').filter({ hasText: name }).locator('.os-division-dot')).toHaveCSS('background-color', color);
+    }
+    await expect(page.locator('.ev-trend .is-edge')).toHaveCount(5);
     await shots(page, 'stats');
     await open(page, '/events/#/events/setup', '[data-add-cat]');
     await page.click('[data-add-cat]');

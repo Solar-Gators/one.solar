@@ -12,7 +12,7 @@ import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { supabase } from '../../supabase.js';
-import { loadDivisionColors, divisionTone, divisionDot } from '../../../../shared/look.js';
+import { loadDivisionColors, divisionTone } from '../../../../shared/look.js';
 import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { from } from '../../wayBack.js';
 import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
@@ -209,7 +209,8 @@ export async function renderEventStats(el, ctx) {
     const over = Math.max(0, ends.at(-1).y - (H - 26));   // names pushed off the bottom: move the pile up
     const line = (d) => {
       const pts = months.map((m, i) => ({ m, x: x(i), v: m.rates.get(d.id) })).filter((p) => p.v !== undefined);
-      return `<g class="pie-${tone(d)}"><polyline points="${pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"></polyline>${pts.map((p) => {
+      const path = pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+      return `<g class="pie-${tone(d)}"><polyline class="is-edge" points="${path}"></polyline><polyline points="${path}"></polyline>${pts.map((p) => {
         const says = `${d.name}, ${label(p.m.month)}: ${pct(p.v)}`;
         return `<a href="${esc(addressOf({ ...f, from: p.m.from, to: p.m.to }, 'events'))}"${from('Attendance stats')} aria-label="${esc(says)}"><title>${esc(says)}. Click for that month's events.</title>
           <circle class="is-hit" cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"></circle><circle cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"></circle></a>`;
@@ -265,7 +266,7 @@ export async function renderEventStats(el, ctx) {
       drawChart(opts);
       table(out, f, [
         { key: 'name', label: f.groupBy === 'subsystem' ? 'Subsystem' : 'Division', value: (r) => (f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name),
-          html: (r) => `${kind(r) === 'division' && r.id ? `${divisionDot(r.id)} ` : ''}${people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name)}`, export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
+          html: (r) => `${kind(r) === 'division' && r.id ? `<span class="os-division-dot pie-${toneOf.get(r.id) || 0}" aria-hidden="true"></span> ` : ''}${people(r, f.groupBy === 'subsystem' && r.id ? `${divName(r.division_id)} · ${r.name}` : r.name)}`, export: (r) => (r.parent ? `${divName(r.division_id)} · ${r.name}` : r.name) },
         { key: 'people', label: 'People', num: true, value: (r) => r.people },
         { key: 'avg', label: 'Average rate', value: (r) => r.avgRate, html: (r) => share(0, 0, r.avgRate, ''), export: (r) => (r.avgRate === null ? '' : Math.round(r.avgRate * 100)) },
         { key: 'above', label: `At or above ${f.threshold}%`, num: true, value: (r) => r.above, html: (r) => people(r, r.above, 'atleast') },
