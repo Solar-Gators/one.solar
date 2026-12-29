@@ -24,17 +24,20 @@ test('Today and the Inbox start with the same thing; the answer is beside it', a
   }
   await open(page, '/projects/#/projects/all', '.page-header');
   const people = Object.fromEntries((await sql(page, 'select email, id from profiles')).map((p) => [p.email, p.id]));
+  const [sub] = await sql(page, `with d as (insert into org_divisions (name) values ('Example division') returning id) insert into org_subsystems (division_id, name) select id, 'Example Pack' from d returning id, division_id`);
+  for (const who of [MEL, SAM]) await sql(page, 'insert into person_org (user_id, division_id, subsystem_id, main) values ($1, $2, $3, true) on conflict do nothing', [people[who.email], sub.division_id, sub.id]);
   const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-  const ids = await page.evaluate(async ([lead, list]) => {
+  const ids = await page.evaluate(async ([lead, sub, list]) => {
     const { pm } = await import('/orders/js/projects/api.js');
     const { newId } = await import('/orders/js/projects/core.js');
-    const { id } = await pm.saveProject(null, { key: 'LHB', name: 'Battery work', lead_id: lead });
+    const had = (await pm.projects()).find((p) => p.subsystem_id === sub.id);   // a new subsystem may have its Space already
+    const id = had?.id || (await pm.saveProject(null, { key: 'LHB', name: 'Battery work', lead_id: lead, subsystem_id: sub.id, division_id: sub.division_id })).id;
     const cfg = await pm.config(id);
     const type = cfg.types.find((x) => x.name === 'Task') || cfg.types.find((x) => x.level === 1);
     const out = {};
     for (const [title, owner_id, due_date] of list) out[title] = await pm.createItem(newId(), { project_id: id, type_id: type.id, title, owner_id, due_date });
     return out;
-  }, [people[LEE.email], [['Vent path drawing', MEL, -1], ['Older but alone', MEL, -6], ['Busbar cover', SAM, 9], ['Module 5', SAM, 12], ['Next week', MEL, 8]].map(([title, who, n]) => [title, people[who.email], day(n)])]);
+  }, [people[LEE.email], sub, [['Vent path drawing', MEL, -1], ['Older but alone', MEL, -6], ['Busbar cover', SAM, 9], ['Module 5', SAM, 12], ['Next week', MEL, 6]].map(([title, who, n]) => [title, people[who.email], day(n)])]);
   for (const to of ['Busbar cover', 'Module 5']) await sql(page, `insert into pm_deps (from_project, from_item, to_project, to_item, kind) select a.project_id, a.id, b.project_id, b.id, 'FS' from pm_items a, pm_items b where a.id = $1 and b.id = $2`, [ids['Vent path drawing'].id, ids[to].id]);
   await sql(page, `insert into pm_checklist (project_id, item_id, text, done, sort) select i.project_id, i.id, v.text, v.done, v.sort from pm_items i, (values ('Measure', true, 1), ('Send the drawing to Sam', false, 2)) v(text, done, sort) where i.id = $1`, [ids['Vent path drawing'].id]);
   await sql(page, `insert into requests (request_number, title, status, season, requester, created_by, needed_by)

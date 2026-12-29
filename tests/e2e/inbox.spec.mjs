@@ -17,7 +17,7 @@ test('what needs you: one thing to start on, then late, your answers and what is
   const color = (sel) => page.locator(sel).first().evaluate((n) => getComputedStyle(n).backgroundColor);   // one orange button on the page: accepting people is white meanwhile
   await expect(box.locator('.btn-primary')).toHaveCount(1);
   expect(await color('#waiting .btn-primary')).not.toBe(await color('#inbox .btn-primary'));
-  await expect(box.locator('.inbox-row .today-title')).toHaveText(['Follow up with Acme Volts', '1 person wants to join the team', '3 requests to approve', 'Battery spot welder tips', 'Are you coming? General body meeting']);
+  await expect(box.locator('.inbox-row .today-title')).toHaveText(['Follow up with Acme Volts', '1 person wants to join the team', '3 requests to approve', 'Are you coming? General body meeting', 'Battery spot welder tips']);
   await expect(box.locator('.inbox-row.is-urgent')).toHaveCount(1);
   await expect(box).not.toContainText('BAT-12');
   await expect(box.locator('.today-line', { hasText: 'spot welder' })).toContainText('Zara sent it back: These are for the old welder.');
