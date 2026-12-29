@@ -1,5 +1,6 @@
 /** The sums behind Finances → Budget and Funding (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { budgetTree, seasonGone, moneyIn, moneyDue, monthsOf, seasonMonths, moneyFlow } from '../orders/js/financeMath.js';
 import { budgetTable } from '../orders/js/ledger.js';
 import { freshDb } from './support/supabase-stub.mjs';
@@ -40,6 +41,57 @@ await test('the whole season: every budget next to everything expected, never le
   assert.equal(flow.leftDue, 2000 - planned);
   assert.equal(moneyFlow({ funds: [{ ...f[0], expected: 1000 }], table, plan: true }).gap, planned - 1000);
   assert.equal(moneyFlow({ funds: f, table }).planned, undefined, 'so far is as it was');
+});
+
+await test('the whole season with refunds, money approved without a budget, parts over their group, and nothing on one side', () => {
+  const paid = (category, amount, status = 'received') => ({ category, amount, status });
+  const plan = (lines, amounts, parents = {}, funds = [{ id: 'a', name: 'University', kind: 'Department', expected: 2000, received: 500 }]) => moneyFlow({ funds, table: budgetTable(lines, amounts, [], parents), plan: true });
+  const out = (flow, key) => flow.outs.find((x) => x.key === key);
+  const end = (flow) => Math.round((flow.leftDue - flow.gap) * 100) / 100;
+  // more back than bought: the budget is still there to spend, and what came back with it
+  assert.equal(end(plan([paid('Aero', -50)], { Aero: '900' })), 1100);
+  // approved, no budget
+  const loose = plan([paid('Food', 30, 'approved'), paid('Tape', -20)], { Aero: '900' });
+  assert.deepEqual([out(loose, 'Food').amount, out(loose, 'Food').next, out(loose, 'Food').past, end(loose)], [0, 30, 0, 1090]);
+  // approved past its budget
+  assert.deepEqual((({ amount, next, past }) => [amount, next, past])(out(plan([paid('Aero', 100), paid('Aero', 1000, 'approved')], { Aero: '900' }), 'Aero')), [100, 1000, 200]);
+  // a group with a budget keeps to it, whatever its parts add up to; one without is its parts, and one part doesn't use another's
+  const own = out(plan([paid('Cells', 450)], { Battery: '500', Cells: '300', BMS: '400' }, { Cells: 'Battery', BMS: 'Battery' }), 'Battery');
+  assert.deepEqual([own.amount, own.next, own.past, own.kids.map((k) => k.past)], [450, 50, 0, [0, 150]]);
+  assert.ok(own.kids.reduce((t, k) => t + k.amount + k.next, 0) * own.squeeze <= 500.01);
+  const parts = out(plan([paid('Cells', 500)], { Cells: '300', BMS: '200' }, { Cells: 'Battery', BMS: 'Battery' }), 'Battery');
+  assert.deepEqual([parts.amount, parts.next, parts.budget, parts.past], [500, 200, 500, 200]);
+  // last season's shortfall is paid from this one
+  assert.equal(end(plan([], { Aero: '900' }, {}, [{ id: 'a', name: 'University', expected: 2000, received: 500 }, { id: 'b', name: 'Left over', expected: -100, received: -100 }])), 1000);
+  const [broke, empty] = [plan([], { Aero: '900' }, {}, []), plan([], {}, {}, [])];
+  assert.deepEqual([broke.gap, broke.ins.length, broke.total], [900, 0, 900]);
+  assert.equal(empty.total, 0);
+});
+
+await test('no category looks like money in (green), over budget (red) or a warning (amber), in light and dark', () => {
+  const css = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const [kit, own] = [css('../shared/onesolar.css'), css('../orders/css/styles.css')];
+  /** The hex values a name has: light, then dark. */
+  const both = (text, name) => [...text.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]);
+  const lab = (hex) => {   // OKLab, where equal steps look equally far apart
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    const [l, m, s] = [0.4122 * r + 0.5363 * g + 0.0514 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.2817 * g + 0.63 * b].map(Math.cbrt);
+    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+  };
+  const hue = ([, a, b]) => (Math.atan2(b, a) * 180) / Math.PI;
+  for (const [i, mode] of ['light', 'dark'].entries()) {
+    const status = ['green', 'red', 'amber'].map((n) => [n, both(kit, n)[i]]);
+    for (let n = 1; n <= 6; n += 1) {
+      const pie = both(own, `pie-${n}`);
+      assert.equal(pie.length, 2, `--pie-${n} has a light and a dark value`);
+      for (const [name, hex] of status) {
+        const [a, b] = [lab(pie[i]), lab(hex)];
+        const turn = Math.abs(((hue(a) - hue(b) + 540) % 360) - 180);
+        const far = 100 * Math.hypot(...a.map((v, k) => v - b[k]));
+        assert.ok(turn > 40 && far > 14, `--pie-${n} ${pie[i]} is too close to ${name} ${hex} (${mode}): ${Math.round(turn)} degrees, ${Math.round(far)} apart`);
+      }
+    }
+  }
 });
 
 await test('how much of the season has gone: August to July, 0 to 1', () => {

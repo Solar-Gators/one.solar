@@ -147,7 +147,8 @@ export const budgetRows = (rows) => budgetTree(rows).filter((r) => r.share || r.
  *   came, coming, went: the three sums. left: came - went, or gap when more went. leftDue: what's left of what's coming.
  * Always: came - went = received - spent, as the top of the page says. Donated parts aren't money, so they're left out.
  * plan: the whole season instead of so far. Each category also has next, what its budget (or what's approved, if that's more) still
- *   leaves to be spent; planned is their sum, and left or gap is what everything expected leaves after every budget.
+ *   leaves to be spent, and past, how far over its budget that goes. planned is the sum of next, and left or gap is what everything
+ *   expected leaves after every budget. A group without a budget of its own is its parts added up, so one can't use another's.
  * over: a season that ended. What didn't come in then isn't coming, so it's listed apart (never).
  */
 export function moneyFlow({ funds, table, board = {}, due = [], over = false, plan = false }) {
@@ -165,11 +166,13 @@ export function moneyFlow({ funds, table, board = {}, due = [], over = false, pl
   const ins = [...sources.filter((x) => x.got > 0 || x.due > 0).map((x) => ({ ...x, got: Math.max(0, x.got) })),
     ...rows.filter((r) => r.spent < 0).map((r) => ({ key: r.category, name: label(r), got: round(-r.spent), due: 0, refund: true }))]
     .sort((a, b) => b.got + b.due - a.got - a.due);
-  const next = (r) => (plan ? Math.max(0, round(Math.max(r.share, r.spent + r.pipeline) - Math.max(0, r.spent))) : 0);
+  const needs = (r) => (r.budget ? Math.max(r.budget, r.spent + r.pipeline) : r.ownSpent + r.ownPipeline + r.kids.reduce((t, k) => t + needs(k), 0));
+  const next = (r) => (plan ? Math.max(0, round(needs(r) - r.spent)) : 0);
+  const past = (r) => (plan && r.share ? Math.max(0, round(needs(r) - r.share)) : 0);
   const outs = [...rows.filter((r) => r.spent > 0 || next(r)).map((r) => {
-    const kids = r.kids.filter((k) => k.spent > 0 || next(k)).map((k) => ({ key: k.category, name: k.category, amount: Math.max(0, k.spent), next: next(k), budget: k.budget }));
+    const kids = r.kids.filter((k) => k.spent > 0 || next(k)).map((k) => ({ key: k.category, name: k.category, amount: Math.max(0, k.spent), next: next(k), past: past(k), budget: plan ? k.share : k.budget }));
     const amount = Math.max(0, r.spent);
-    return { key: r.category, name: label(r), amount, next: next(r), budget: plan ? r.share : r.budget, tone: r.category === NO_CATEGORY ? 0 : r.tone, kids,
+    return { key: r.category, name: label(r), amount, next: next(r), past: past(r), budget: plan ? r.share : r.budget, tone: r.category === NO_CATEGORY ? 0 : r.tone, kids,
       rest: round(r.spent - add(r.kids, (k) => k.spent)), squeeze: kids.length ? Math.min(1, (amount + next(r)) / add(kids, (k) => k.amount + k.next)) : 1 };
   }), ...sources.filter((x) => x.got < 0).map((x) => ({ key: x.key, name: x.name, amount: -x.got, owed: true, kids: [], tone: 0, rest: 0, squeeze: 1 }))];
   const [came, coming, went] = [add(ins, (x) => x.got), add(ins, (x) => x.due), add(outs, (x) => x.amount)];

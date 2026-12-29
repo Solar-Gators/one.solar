@@ -252,6 +252,7 @@ test('A category page, the months, and Funding: numbers open what is behind them
 });
 
 test('Funding, the picture of the money: every part opens its page, by keyboard too, and a source has a page of its own', async ({ page }) => {
+  test.setTimeout(180_000);   // many pages, one after another
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Treasurer', email: 'tia5@ufl.edu', password }, ['member', 'treasurer']);
   const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
@@ -272,6 +273,8 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await art.locator('[data-left]').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#flow-left')).toContainText(/Expected in all\$7,000\.00Budgeted.\$1,000\.00.*Left over\$5,960\.00/s);
+  // what's on top says the same as the picture's end
+  await expect(page.locator('.fin-say')).toContainText('With all of it in and every budget spent, $5,960 is left over.');
   await page.locator('[data-plan="0"]').click();
   await expect(page.locator('[data-plan="0"]')).toBeFocused();
   expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00', 'No category: $40.00 spent', '$960.00 left, $6,460.00 once the rest is in']);

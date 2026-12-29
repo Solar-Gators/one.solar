@@ -10,13 +10,14 @@ import { esc, fmtMoney, fmtDate } from '../ui.js';
 import { moneyFlow } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { at } from './financeState.js';
-import { whole, showSubs, subsSwitch } from './financeParts.js';
+import { whole, shortMoney, showSubs, subsSwitch } from './financeParts.js';
 
 const MID = 10;    // how wide the middle and the ends are
 const NODE = 7;
 const ROW = 38;    // a name and its amount
 const KID = 19;    // a subcategory: one line
-const TURN = 700;  // narrower than this, it's turned
+const TURN = 700;  // narrower than this, it's turned; with subcategories, which need a column more, sooner
+const TURN_SUBS = 900;
 
 /** The address of a source's own page. */
 export const sourceHref = (key) => at(`funding/${encodeURIComponent(key)}`);
@@ -44,25 +45,34 @@ function fit(text, room, font) {
   while (n > 1 && pen.measureText(`${text.slice(0, n)}…`).width > room) n -= 1;
   return `${text.slice(0, n).trimEnd()}…`;
 }
+/** The first of these that fits: an amount goes short ("$2.6K") before it would be cut. */
+const fits = (list, room, font) => list.find((x) => fit(x, room, font) === x) || fit(list.at(-1), room, font);
+/** A name and its amount on one line: the amount goes short ("$2.6K") before the name is cut. */
+function oneLine(name, sums, room, font) {
+  const left = (sum) => { fit('', 0, font); return room - 6 - pen.measureText(sum).width; };
+  const sum = sums.find((x) => fit(name, left(x), font) === name) || sums.at(-1);
+  return { name: fit(name, left(sum), font), sum };
+}
 
 export function drawFlow(box, s) {
-  const count = () => moneyFlow({ funds: s.funds, table: s.table, board: s.sponsors, due: s.due, over: s.over, plan: showPlan() && !s.over });
-  let flow = count();
   const both = !s.over && s.table.total.budget > 0;   // a season that ended has nothing expected any more
+  const count = () => moneyFlow({ funds: s.funds, table: s.table, board: s.sponsors, due: s.due, over: s.over, plan: both && showPlan() });
+  let flow = count();
   let explained = false;
   let drawnAt = 0;
 
   /** What a band says when it's pointed at, and to a screen reader. */
   const words = {
     in: (x) => (x.refund ? `${x.name}: ${fmtMoney(x.got)} more came back than was spent` : `${x.name}: ${[x.got || !x.due ? `${fmtMoney(x.got)} in` : '', x.due ? `${fmtMoney(x.due)} still to come${x.late ? `, late since ${fmtDate(x.date)}` : x.date ? `, expected by ${fmtDate(x.date)}` : ''}` : ''].filter(Boolean).join(', ')}`),
-    out: (x) => (x.owed ? `${x.name}: ${fmtMoney(x.amount)} short, paid from this season` : `${x.name}: ${fmtMoney(x.amount)} spent${x.budget ? ` of ${fmtMoney(x.budget)}` : ''}${x.next ? `, ${fmtMoney(x.next)} still to spend` : ''}${x.rest && showSubs() ? `, ${fmtMoney(x.rest)} of it not in a subcategory` : ''}`),
-    left: () => (flow.planned !== undefined ? (flow.gap ? `${fmtMoney(flow.gap)} more is budgeted than is expected to come in` : `${fmtMoney(flow.leftDue)} left over, once everything expected is in and every budget is spent`) : flow.gap ? `${fmtMoney(flow.gap)} more was spent than came in${flow.leftDue ? `. Once the rest is in, ${fmtMoney(flow.leftDue)} is left` : ''}` : `${fmtMoney(flow.left)} left${flow.leftDue ? `, ${fmtMoney(flow.left + flow.leftDue)} once the rest is in` : ''}`),
+    out: (x) => (x.owed ? `${x.name}: ${fmtMoney(x.amount)} short, paid from this season` : `${x.name}: ${fmtMoney(x.amount)} spent${x.budget ? ` of ${fmtMoney(x.budget)}` : ''}${x.next ? `, ${fmtMoney(x.next)} ${x.budget ? 'still to spend' : 'approved'}` : ''}${x.past ? `, ${fmtMoney(x.past)} over its budget` : ''}${x.rest && showSubs() ? `, ${fmtMoney(x.rest)} of it not in a subcategory` : ''}`),
+    left: () => (flow.planned !== undefined ? (flow.gap ? `${fmtMoney(flow.gap)} more is planned than is expected to come in` : `${fmtMoney(flow.leftDue)} left over, once everything expected is in and every budget is spent`) : flow.gap ? `${fmtMoney(flow.gap)} more was spent than came in${flow.leftDue ? `. Once the rest is in, ${fmtMoney(flow.leftDue)} is left` : ''}` : `${fmtMoney(flow.left)} left${flow.leftDue ? `, ${fmtMoney(flow.left + flow.leftDue)} once the rest is in` : ''}`),
   };
-  const sub = {
-    in: (x) => (x.refund ? `${whole(x.got)} came back` : x.due ? (x.got ? `${whole(x.got)}, ${whole(x.due)} ${x.late ? 'late' : 'to come'}` : `${whole(x.due)} ${x.late ? 'late' : 'to come'}`) : whole(x.got)),
-    out: (x) => (x.owed ? `${whole(x.amount)} short` : x.budget ? `${whole(x.amount)} of ${whole(x.budget)}` : whole(x.amount)),
-    left: () => (flow.planned !== undefined ? whole(flow.leftDue) : flow.gap ? `${whole(flow.leftDue)} once all is in` : flow.leftDue ? `${whole(flow.left)}, later ${whole(flow.left + flow.leftDue)}` : whole(flow.left)),
-  };
+  const sums = (m) => ({
+    in: (x) => (x.refund ? `${m(x.got)} came back` : x.due ? (x.got ? `${m(x.got)}, ${m(x.due)} ${x.late ? 'late' : 'to come'}` : `${m(x.due)} ${x.late ? 'late' : 'to come'}`) : m(x.got)),
+    out: (x) => (x.owed ? `${m(x.amount)} short` : x.budget ? `${m(x.amount)} of ${m(x.budget)}` : x.next ? `${m(x.amount)}, ${m(x.next)} approved` : m(x.amount)),
+    left: () => (flow.planned !== undefined ? m(flow.leftDue) : flow.gap ? `${m(flow.leftDue)} once all is in` : flow.leftDue ? `${m(flow.left)}, later ${m(flow.left + flow.leftDue)}` : m(flow.left)),
+  });
+  const sub = Object.fromEntries(['in', 'out', 'left'].map((k) => [k, (x) => [whole, shortMoney].map((m) => sums(m)[k](x))]));
   // a link to its page, with everything of it inside: pointing anywhere on it lights it up
   const link = (x, kind, inside) => {
     const label = words[kind](x);
@@ -80,9 +90,9 @@ export function drawFlow(box, s) {
   const planned = () => flow.planned !== undefined;
   const inAll = () => flow.came + (planned() ? flow.coming : 0);
   const leftName = () => (planned() ? 'Left over' : flow.left ? 'Left' : 'Left later');
-  const kidSum = (c) => (c.next ? `${whole(c.amount)} of ${whole(sized(c))}` : whole(c.amount));
-  const gapWords = () => (planned() ? [`${whole(flow.gap)} more budgeted`, 'than we expect'] : [`${whole(flow.gap)} more spent`, 'than came in']);
-  const inWords = () => (planned() && flow.coming ? `${whole(inAll())} expected in all` : flow.came ? `${whole(flow.came)} in` : 'Nothing in yet');
+  const kidSums = (c) => [whole, shortMoney].map((f) => (planned() && c.budget ? `${f(c.amount)} of ${f(c.budget)}` : c.next ? `${f(c.amount)}, ${f(c.next)} approved` : f(c.amount)));
+  const gapWords = () => (planned() ? [`${whole(flow.gap)} more planned`, 'than we expect'] : [`${whole(flow.gap)} more spent`, 'than came in']);
+  const inWords = () => (planned() && flow.coming ? `${whole(inAll())} expected${flow.ins.some((x) => x.refund) ? ', money back included' : ' in all'}` : flow.came ? `${whole(flow.came)} in` : planned() ? 'No money expected yet' : 'Nothing in yet');
 
   /** Side by side. */
   const wide = (W, fonts) => {
@@ -93,7 +103,7 @@ export function drawFlow(box, s) {
     const room = Math.max(150, Math.min(230, W * 0.2));
     const xIn = room + 12;
     const xOut = subs ? Math.round(W * 0.56) : W - room - 12 - NODE;
-    const xKid = W - Math.min(230, W * 0.22) - NODE;
+    const xKid = W - Math.min(250, W * 0.25) - NODE;
     const xMid = Math.round((xIn + NODE + xOut - MID) / 2);
     const kidsOf = (x) => (subs ? x.kids : []);
     const kidRow = (c, x) => Math.max(KID, sized(c) * k * x.squeeze);
@@ -119,7 +129,7 @@ export function drawFlow(box, s) {
     place(ins);
     place(outs);
     const band = (cls, x0, y0, x1, y1, t) => { const h = (x0 + x1) / 2; const w = Math.max(1.5, t); return `<path class="${cls}" d="M${n1(x0)} ${n1(y0)}C${n1(h)} ${n1(y0)} ${n1(h)} ${n1(y1)} ${n1(x1)} ${n1(y1)}V${n1(y1 + w)}C${n1(h)} ${n1(y1 + w)} ${n1(h)} ${n1(y0 + w)} ${n1(x0)} ${n1(y0 + w)}Z"/>`; };
-    const label = (x, y, name, under, width, end) => `<text x="${n1(x)}" y="${n1(y - 3)}" text-anchor="${end ? 'end' : 'start'}"><tspan class="is-name">${esc(fit(name, width, fonts.name))}</tspan><tspan class="is-sum" x="${n1(x)}" dy="16">${esc(fit(under, width, fonts.sum))}</tspan></text>`;
+    const label = (x, y, name, under, width, end) => `<text x="${n1(x)}" y="${n1(y - 3)}" text-anchor="${end ? 'end' : 'start'}"><tspan class="is-name">${esc(fit(name, width, fonts.name))}</tspan><tspan class="is-sum" x="${n1(x)}" dy="16">${esc(fits(under, width, fonts.sum))}</tspan></text>`;
 
     let got = yMid;
     let due = yMid + flow.came * k;
@@ -157,8 +167,7 @@ export function drawFlow(box, s) {
         slot += ch;
         const art = `${tks ? band(`${tone(x)} is-sub`, xOut + NODE, from, xKid, ky, tks) + rect(`${tone(x)} is-sub`, xKid, ky, NODE, tks) : ''}${tk > tks ? band(`${tone(x)} is-sub is-plan`, xOut + NODE, from + tks, xKid, ky + tks, tk - tks) + rect(`${tone(x)} is-sub is-plan`, xKid, ky + tks, NODE, tk - tks) : ''}`;
         from += tk;
-        const sum = kidSum(c);
-        const name = fit(c.name, W - xKid - NODE - 24 - sum.length * 7.5, fonts.sum);
+        const { name, sum } = oneLine(c.name, kidSums(c), W - xKid - NODE - 16, fonts.sum);
         return link({ ...c, tone: x.tone }, 'out', `${hit(xKid, ky + tk / 2 - KID / 2, W - xKid, KID)}${art}<text x="${n1(xKid + NODE + 10)}" y="${n1(ky + tk / 2 + 4.5)}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
       }).join('');
       const end = subs ? xKid - 14 : W;
@@ -180,7 +189,7 @@ export function drawFlow(box, s) {
     const xT = W - thick;             // the money running down
     const xR = xT - 26;               // where a name's room ends
     const row = (t) => Math.max(46, t + 10);
-    const text = (y, name, under) => `<text x="13" y="${n1(y - 3)}"><tspan class="is-name">${esc(fit(name, xR - 24, fonts.name))}</tspan><tspan class="is-sum" x="13" dy="17">${esc(fit(under, xR - 24, fonts.sum))}</tspan></text>`;
+    const text = (y, name, under) => `<text x="13" y="${n1(y - 3)}"><tspan class="is-name">${esc(fit(name, xR - 24, fonts.name))}</tspan><tspan class="is-sum" x="13" dy="17">${esc(fits(under, xR - 24, fonts.sum))}</tspan></text>`;
     // from (xR, y) over and down to x at y1, or, going out, from x at y1 down and over to (xR, y)
     const turn = (cls, y, x, t, y1, out) => {
       const w = Math.max(1.5, t);
@@ -219,8 +228,8 @@ export function drawFlow(box, s) {
       const more = (subs ? x.kids : []).map((c) => {
         const y0 = y;
         y += 34;
-        const sum = kidSum(c);
-        return link({ ...c, tone: x.tone }, 'out', `${hit(12, y0, xR - 12, 34)}<rect class="${tone(x)} is-sub" x="14" y="${y0 + 13}" width="8" height="8" rx="2"/><text x="30" y="${y0 + 21.5}"><tspan>${esc(fit(c.name, xR - 44 - sum.length * 7.2, fonts.sum))}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
+        const { name, sum } = oneLine(c.name, kidSums(c), xR - 34, fonts.sum);
+        return link({ ...c, tone: x.tone }, 'out', `${hit(12, y0, xR - 12, 34)}<rect class="${tone(x)} is-sub" x="14" y="${y0 + 13}" width="8" height="8" rx="2"/><text x="30" y="${y0 + 21.5}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
       }).join('');
       return `<g class="is-group">${main}${more}</g>`;
     }).join('');
@@ -248,11 +257,12 @@ export function drawFlow(box, s) {
     const { received } = s.funding;
     const { spent } = s.table.total;
     const net = Math.round((received - spent) * 100) / 100;
-    const over = Math.round((flow.went + (flow.planned || 0) - s.table.total.budget) * 100) / 100;
+    // what the picture's end differs by from "expected minus budgeted": spent or approved over a budget or without one
+    const over = Math.round((received + flow.coming - s.table.total.budget - flow.leftDue + flow.gap) * 100) / 100;
     const line = (label, v, cls = '') => `<div class="${cls}"><dt>${label}</dt><dd>${v < 0 ? '−' : ''}${fmtMoney(Math.abs(v))}</dd></div>`;
-    if (planned()) return `<div class="flow-left" id="flow-left" role="region" aria-label="How what's left over is worked out"><div class="fin-row"><strong>${flow.gap ? 'More is budgeted than is expected' : 'What\'s left over'}</strong><button type="button" class="link-btn" data-left-close>Close</button></div>
+    if (planned()) return `<div class="flow-left" id="flow-left" role="region" aria-label="How what's left over is worked out"><div class="fin-row"><strong>${flow.gap ? 'More is planned than is expected' : 'What\'s left over'}</strong><button type="button" class="link-btn" data-left-close>Close</button></div>
       <dl>${line('Came in', received)}${line('Still to come', flow.coming)}${line('Expected in all', received + flow.coming, 'is-sum')}${line('Budgeted', -s.table.total.budget)}
-        ${over > 0 ? line('Spent or approved over budget', -over) : ''}${line(flow.gap ? 'Short' : 'Left over', received + flow.coming - s.table.total.budget - Math.max(0, over), 'is-sum')}</dl>
+        ${over > 0 ? line('Spent or approved over budget', -over) : over < 0 ? line('Money back, outside any budget', -over) : ''}${line(flow.gap ? 'Short' : 'Left over', received + flow.coming - s.table.total.budget - over, 'is-sum')}</dl>
       <p class="muted small">If every source pays what it promised and every budget is used up. The budgets are on <a href="${at('budget')}" data-tab="budget">Budget</a>.</p></div>`;
     return `<div class="flow-left" id="flow-left" role="region" aria-label="How what's left is worked out"><div class="fin-row"><strong>${net < 0 ? 'More was spent than came in' : 'What\'s left'}</strong><button type="button" class="link-btn" data-left-close>Close</button></div>
       <dl>${line('Came in', received)}${line('Spent', -spent)}${line(net < 0 ? 'Short' : 'Left now', net, 'is-sum')}
@@ -261,6 +271,7 @@ export function drawFlow(box, s) {
       <p class="muted small">This is money in the season. What's left of the budget is on <a href="${at('budget')}" data-tab="budget">Budget</a>.</p></div>`;
   };
 
+  const turns = (W) => W < (flow.hasSubs && showSubs() ? TURN_SUBS : TURN);
   const draw = () => {
     const W = Math.floor(box.clientWidth);
     if (!W) return;
@@ -269,15 +280,15 @@ export function drawFlow(box, s) {
     const fonts = { name: `600 14px ${family}`, sum: `13px ${family}` };
     const never = flow.never.length ? `<span>Never came in: ${flow.never.map((x) => `${sourceLink(x.key, x.name)} ${whole(x.due)}`).join(', ')}</span>` : '';
     box.innerHTML = `<div class="fin-row flow-head"><h2>Where the money comes from and goes</h2>${both ? planSwitch() : ''}${flow.hasSubs ? subsSwitch() : ''}<p class="muted small flow-says"></p></div>
-      ${W < TURN ? turned(W, fonts) : wide(W, fonts)}
-      <p class="fin-key muted small"><span class="is-money">In, or left</span>${flow.coming ? `<span class="is-next">${planned() ? 'Expected in, or left over' : 'Expected, not in yet'}</span>` : ''}${flow.planned ? '<span class="is-plan">Budgeted, not spent yet</span>' : ''}${flow.gap ? `<span class="is-short">${planned() ? 'Budgeted, with no money expected for it' : 'Spent before it came in'}</span>` : ''}${flow.outs.length ? '<span>Categories have the colors they have on Budget</span>' : '<span>Nothing is spent yet</span>'}${never}</p>
+      ${!flow.total ? '<p class="muted fin-none">No money in or out yet.</p>' : turns(W) ? turned(W, fonts) : wide(W, fonts)}
+      <p class="fin-key muted small"${flow.total ? '' : ' hidden'}><span class="is-money">In, or left</span>${flow.coming ? `<span class="is-next">${planned() ? 'Expected in, or left over' : 'Expected, not in yet'}</span>` : ''}${flow.planned ? '<span class="is-plan">Budgeted, not spent yet</span>' : ''}${flow.gap ? `<span class="is-short">${planned() ? 'Planned, with no money expected for it' : 'Spent before it came in'}</span>` : ''}${flow.outs.length ? '<span>Categories have the colors they have on Budget</span>' : '<span>Nothing is spent yet</span>'}${never}</p>
       ${explained ? explain() : ''}`;
     says(null);
   };
   const says = (a) => {
     const at = box.querySelector('.flow-says');
     if (!at) return;
-    at.textContent = a ? a.dataset.says : drawnAt < TURN ? 'Tap one to open it' : 'Point at one for its numbers, click it to open it';
+    at.textContent = a ? a.dataset.says : !flow.total ? '' : turns(drawnAt) ? 'Tap one to open it' : 'Point at one for its numbers, click it to open it';
     box.querySelector('.flow-art')?.classList.toggle('is-hover', !!a);
     box.querySelectorAll('.flow-art .is-on').forEach((x) => x.classList.remove('is-on'));
     if (!a) return;
@@ -287,7 +298,7 @@ export function drawFlow(box, s) {
     if (group) (a === group.firstElementChild ? [...group.children] : [group.firstElementChild]).forEach((x) => x.classList.add('is-on'));
   };
 
-  if (!flow.total) {
+  if (!flow.total && !both) {
     box.innerHTML = `<p class="muted fin-none">${s.canEdit ? 'No money in or out yet. Add where the season\'s money comes from, and it shows here.' : 'No money in or out yet.'}</p>`;
     return;
   }
