@@ -9,6 +9,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, peopleWords } from '../../events/core.js';
 import { utcToZoned, shiftTimes, minuteLabel, FREE, MAYBE } from '../../events/slots.js';
@@ -481,7 +482,7 @@ function coverageTab(box, data, ctx) {
         <span class="muted small">${(r.roles || []).map((x) => `${esc(x.name)} ${x.min ?? 0}${x.max ? `–${x.max}` : '+'}`).join(', ')}</span>
         <span><button type="button" class="btn btn-ghost btn-sm" data-edit-series>Change</button><button type="button" class="btn btn-ghost btn-sm" data-remove-series>Remove</button></span></li>`).join('')}</ul>` : ''}
     </section>
-    ${requests.length ? `<section class="card"><h2>Sign-ups to approve</h2><ul class="ev-plain">${requests.map((c) => {
+    ${requests.length ? `<section class="card"><div class="card-head"><h2>Sign-ups to approve</h2>${requests.length > 1 ? `<button type="button" class="btn btn-sm btn-primary" data-approve-all>Approve all ${requests.length}</button>` : ''}</div><ul class="ev-plain">${requests.map((c) => {
       const x = shifts.find((y) => y.id === c.event_id);
       const r = roles.find((y) => y.id === c.role_id);
       return `<li data-c="${esc(c.id)}"><strong>${esc(personName(b, c.user_id))}</strong> · ${esc(dayText(x.starts_at))} ${esc(spanText(x))} · ${esc(r?.name || '')}${c.note ? ` · “${esc(c.note)}”` : ''}
@@ -573,6 +574,15 @@ function coverageTab(box, data, ctx) {
         if (ok) reload();
       }
       return;
+    }
+    const all = e.target.closest('[data-approve-all]');
+    if (all) {
+      const n = requests.length;
+      if (!await ask({ title: `Approve all ${n} sign-ups?`, ok: `Approve ${n}`, text: 'Each of them gets their place and is told.' })) return;
+      all.disabled = true;
+      const { done, failed, said } = await oneByOne(requests, (c) => ev.decideSignup(c.id, true), (c) => personName(b, c.user_id), (i) => { all.textContent = `Approving ${i} of ${n}…`; });
+      reload();
+      return void toast([`Approved ${done.length} ${done.length === 1 ? 'sign-up' : 'sign-ups'}.`, said].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
     }
     const li = e.target.closest('li[data-c]');
     if (li && e.target.closest('[data-approve]') && (await attempt(() => ev.decideSignup(li.dataset.c, true), 'Approved'))) return reload();
