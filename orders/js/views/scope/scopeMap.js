@@ -155,7 +155,7 @@ export async function renderScope(el, ctx) {
     shown = passes();
     drawHead();
     $('[data-body]').innerHTML = { map: mapBody, list: listBody, rules: rulesBody, changes: changesBody, old: oldBody }[view]();
-    drawPanel();
+    if (!(S.form && $('[data-form]'))) drawPanel();   // a form that's open stays as it was typed
   }
   /** Typing in the search: only what it changes, so the box keeps the cursor. */
   function refresh() {
@@ -251,8 +251,6 @@ export async function renderScope(el, ctx) {
       if (!(await ask({ title: 'Take back the later changes too?', text: 'This part was changed again since then. Going back to how it was before also takes those changes back.', ok: 'Take them all back' }))) return;
       r = await scopeApi.undo(change, true);
     }
-    if (open?.id === 'new') open = null;
-    S.form = null;
     await saved(null, r.change ? 'Taken back' : 'It already says that');
   });
 
