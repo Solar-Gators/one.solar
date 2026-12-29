@@ -96,7 +96,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
 
-## Functions the website calls (45)
+## Functions the website calls (46)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -143,6 +143,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
+- `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`
 
 ## Helpers, only used inside the database (65)
 

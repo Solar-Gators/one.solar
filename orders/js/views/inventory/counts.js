@@ -68,6 +68,8 @@ export async function renderInvCount(el, ctx) {
   const open = count.status === 'open';
   const review = count.status === 'review';
   const blind = count.blind && open && !can.manage();
+  // "✓ Same" fills in the number that's shown as expected. Never on a blind count, also not for a manager who sees the number.
+  const same = (l) => (count.blind || Number(l.system_qty ?? l.expected) < 0 ? null : Number(l.system_qty ?? l.expected));
   const counted = lines.filter((l) => l.counted !== null);
   const diffs = counted.filter((l) => Number(l.counted) !== Number(l.system_qty));
   const value = diffs.reduce((s, l) => s + (Number(l.counted) - Number(l.system_qty)) * (Number(b.itemById.get(l.item_id)?.unit_cost) || 0), 0);
@@ -99,7 +101,8 @@ export async function renderInvCount(el, ctx) {
             ${l.first_count !== null ? `<div class="muted small">first count ${esc(fmtNum(l.first_count))}</div>` : ''}</td>
           ${blind ? '' : `<td class="num" data-label="Expected">${esc(qty(l.system_qty ?? l.expected, item))}${l.system_qty !== null && Number(l.system_qty) !== Number(l.expected) ? `<div class="muted small">${esc(fmtNum(l.expected))} at the start</div>` : ''}</td>`}
           <td class="num" data-label="Counted">${open && can.count()
-            ? `<input class="inv-count-input" type="number" min="0" step="any" inputmode="decimal" data-count="${esc(l.id)}" value="${esc(l.counted ?? '')}" aria-label="Counted ${esc(item.name)}"> <span class="muted small">${esc(item.unit)}</span>`
+            ? `<input class="inv-count-input" type="number" min="0" step="any" inputmode="decimal" data-count="${esc(l.id)}" value="${esc(l.counted ?? '')}" aria-label="Counted ${esc(item.name)}"> <span class="muted small">${esc(item.unit)}</span>${same(l) === null ? ''
+              : ` <button type="button" class="btn btn-sm inv-same" data-same="${esc(same(l))}" aria-pressed="${l.counted !== null && Number(l.counted) === same(l)}" aria-label="Same as expected: ${esc(fmtNum(same(l)))} ${esc(item.name)}">✓ Same</button>`}`
             : l.counted === null ? '—' : esc(qty(l.counted, item))}
             ${l.counted_by_name ? `<div class="muted small">${esc(l.counted_by_name)}</div>` : ''}</td>
           ${blind ? '' : `<td class="num" data-label="Difference" data-diff>${diff === null ? '' : diff === 0 ? '<span class="muted">0</span>' : `<strong class="${diff > 0 ? 'is-in' : 'is-out'}">${diff > 0 ? '+' : '−'}${esc(fmtNum(Math.abs(diff)))}</strong>`}</td>`}
@@ -113,6 +116,15 @@ export async function renderInvCount(el, ctx) {
     ctx.rerender();
   };
 
+  const fillSame = (input, b) => {
+    if (b.getAttribute('aria-pressed') === 'true') return;   // it says that already
+    input.value = b.dataset.same;
+    input.dispatchEvent(new Event('change', { bubbles: true }));   // saved like a number that's typed
+  };
+  const markSame = (input, saved = true) => {
+    const b = input.closest('tr').querySelector('[data-same]');
+    b?.setAttribute('aria-pressed', String(saved && Number(input.value) === Number(b.dataset.same)));
+  };
   // Typing a count saves it when they leave the box (or press Enter, which moves to the next one).
   el.addEventListener('change', async (e) => {
     const input = e.target.closest('[data-count]');
@@ -121,14 +133,17 @@ export async function renderInvCount(el, ctx) {
     try {
       const r = await inv.recordCount(input.dataset.count, Number(input.value), '');
       input.classList.add('is-saved');
+      markSame(input);
       const cell = input.closest('tr').querySelector('[data-diff]');
       if (cell) cell.innerHTML = r.difference === 0 ? '<span class="muted">0</span>' : `<strong class="${r.difference > 0 ? 'is-in' : 'is-out'}">${r.difference > 0 ? '+' : '−'}${esc(fmtNum(Math.abs(r.difference)))}</strong>`;
       msg('');
     } catch (err) {
       input.classList.remove('is-saved');
+      markSame(input, false);
       msg(esc(err.message));
     } finally {
       input.disabled = false;
+      if (input.dataset.then) (delete input.dataset.then, fillSame(input, input.closest('tr').querySelector('[data-same]')));
     }
   });
   el.addEventListener('keydown', (e) => {
@@ -141,7 +156,11 @@ export async function renderInvCount(el, ctx) {
 
   el.addEventListener('click', async (e) => {
     const t = e.target;
-    if (t.closest('[data-download]')) {
+    if (t.closest('[data-same]')) {
+      const b = t.closest('[data-same]'), input = b.closest('tr').querySelector('[data-count]');
+      if (input.disabled) input.dataset.then = 'same';   // what was typed is being saved: right after that
+      else fillSame(input, b);
+    } else if (t.closest('[data-download]')) {
       await downloadWorkbook(`count-${fileDate()}.xlsx`, [countSheet(b, count, lines, lotById)]);
     } else if (t.closest('[data-recount]')) {
       try {
@@ -170,7 +189,7 @@ export async function renderInvCount(el, ctx) {
       if (ok) reload(`Applied: ${ok.adjusted} correction${ok.adjusted === 1 ? '' : 's'}.`);
     } else if (t.closest('[data-cancel]')) {
       const ok = await formDialog({ title: 'Cancel this count?', body: '<p>Nothing changes in stock. The count stays in the list as cancelled.</p>', submit: 'Cancel the count', danger: true, onSubmit: () => inv.cancelCount(id) });
-      if (ok) reload('Count cancelled.');
+      if (ok !== null) reload('Count cancelled.');   // (it answers nothing; null is "not after all")
     } else if (t.closest('[data-add]')) {
       const items = b.items.filter((i) => i.status !== 'archived');
       const added = await formDialog({

@@ -184,18 +184,28 @@ export function drawPurchases(box, s) {
   const cols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'cost', ...(asks ? ['next'] : [])];
   const owedSum = (list) => `${list.length} · <span class="num">${fmtMoney(list.reduce((t, l) => t + l.owed, 0))}</span>`;
   const sum = (list) => { const m = moneyOf(list); return `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
-  const heading = (inside, cls = '') => `<tr class="fp-group${cls}"><td colspan="${cols.length}"><div>${inside}</div></td></tr>`;
+  // A tick box in a group's heading ticks the lines shown under it, and only those: `groups` has which ones, by its number.
+  let groups = [];
+  const heading = (inside, cls = '', list = [], name = '') => {
+    const tick = several && list.length ? `<input type="checkbox" data-tick-group="${groups.push(list.map((l) => l.key)) - 1}" aria-label="${esc(`Pick ${list.length === 1 ? 'the one' : `all ${list.length}`} in ${name}`)}">` : '';
+    return `<tr class="fp-group${cls}"><td colspan="${cols.length}"><div>${tick ? inside.replace(/<strong>.*?<\/strong>/, (title) => `<label class="fp-group-pick">${tick}${title}</label>`) : inside}</div></td></tr>`;
+  };
+  const drawGroups = () => box.querySelectorAll('[data-tick-group]').forEach((b) => {
+    const keys = groups[b.dataset.tickGroup], n = keys.filter((k) => picked.has(k)).length;
+    b.checked = n === keys.length;
+    b.indeterminate = n > 0 && n < keys.length;
+  });
   const rows = (list, chip = true) => list.map((l) => purchaseRow(l, s, { cols, chip, on: isOpen(l) })).join('');
   const byMonth = (list) => [...new Set(list.map((l) => l.date.slice(0, 7)))].map((k) => {
     const of = list.filter((l) => l.date.slice(0, 7) === k);
     const m = moneyOf(of);
-    return heading(`<span><strong>${k ? monthName(k) : 'No date'}</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`, ' is-month') + rows(of);
+    return heading(`<span><strong>${k ? monthName(k) : 'No date'}</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`, ' is-month', of, k ? monthName(k) : 'No date') + rows(of);
   }).join('');
   const months = (list) => {
     const after = s.over ? list.filter(s.isAfter) : [];
     if (!after.length) return byMonth(list);
     const m = moneyOf(after);
-    return heading(`<span><strong>After it ended</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`) + rows(after) + byMonth(list.filter((l) => !s.isAfter(l)));
+    return heading(`<span><strong>After it ended</strong> ${plural(m.count, 'purchase')}</span><span class="num">${fmtMoney(m.total)}</span>`, '', after, 'After it ended') + rows(after) + byMonth(list.filter((l) => !s.isAfter(l)));
   };
   const grouped = (list) => GROUPS.map(([key, label]) => {
     const of = list.filter((l) => groupOf(l) === key);
@@ -204,7 +214,7 @@ export function drawPurchases(box, s) {
     const folded = folds && view.folded[key] && !filtered();   // looking for something: nothing stays hidden
     const all = several && key === 'to_submit' && of.length > 1 ? stepForAll(of) : null;
     return heading(`<span><strong>${label}</strong> ${key === 'cancelled' ? of.length : key === 'owed' ? owedSum(of) : sum(of)}</span>${all && !all.out.length ? `<button type="button" class="btn btn-sm" data-all-next>${esc(all.label.replace(/^Mark /, `Mark all ${of.length} `))}</button>` : ''}${
-      folds && !filtered() ? `<button type="button" class="link-btn" data-fold="${key}" aria-expanded="${!folded}">${folded ? `Show them${key === 'done' ? ', by month' : ''} ▸` : 'Hide them ▾'}</button>` : ''}`)
+      folds && !filtered() ? `<button type="button" class="link-btn" data-fold="${key}" aria-expanded="${!folded}">${folded ? `Show them${key === 'done' ? ', by month' : ''} ▸` : 'Hide them ▾'}</button>` : ''}`, '', folded ? [] : of, label)
       + (folded ? '' : key === 'done' ? months(of) : rows(of, !['owed', 'to_submit', 'way', 'cancelled'].includes(key)))
       + (key === 'owed' ? earlier() : '');
   }).join('');
@@ -228,9 +238,11 @@ export function drawPurchases(box, s) {
   const drawBar = () => {
     const list = lines.filter((l) => picked.has(l.key));
     box.querySelector('[data-several-host]').innerHTML = list.length ? severalBar(list, s) : '';
+    drawGroups();
   };
   const drawList = () => {
     drawQuick();
+    groups = [];
     const list = shown();
     const table = box.querySelector('.fp-table');
     const had = table.contains(document.activeElement) && document.activeElement;
@@ -302,6 +314,27 @@ export function drawPurchases(box, s) {
       else picked.delete(key);
       drawBar();
     }
+    if (t.matches('[data-tick-group]')) {
+      const keys = new Set(groups[t.dataset.tickGroup]);
+      for (const k of keys) t.checked ? picked.add(k) : picked.delete(k);
+      ticks().forEach((b) => { if (keys.has(lineOf(b).key)) b.checked = t.checked; });
+      drawBar();
+    }
+  });
+  // Shift and a click ticks (or unticks) everything between this one and the last one, as in Workbench
+  const ticks = () => [...box.querySelectorAll('#ledger-body [data-tick]')];
+  let last = '';
+  box.addEventListener('mousedown', (e) => { if (e.shiftKey && e.target.matches('[data-tick]')) e.preventDefault(); });   // no text selected
+  box.addEventListener('click', (e) => {
+    if (!e.target.matches('[data-tick]')) return;
+    const all = ticks(), here = all.indexOf(e.target), from = all.findIndex((b) => lineOf(b).key === last);
+    if (e.shiftKey && from >= 0) {
+      for (const b of all.slice(Math.min(here, from), Math.max(here, from) + 1)) {
+        b.checked = e.target.checked;
+        picked[b.checked ? 'add' : 'delete'](lineOf(b).key);
+      }
+    }
+    last = lineOf(e.target).key;   // (the change event after this draws the bar)
   });
   box.addEventListener('input', (e) => {
     if (e.target.id !== 'ledger-q') return;
@@ -318,6 +351,7 @@ export function drawPurchases(box, s) {
     if (!b) return;
     if (b.dataset.fold) {
       view.folded[b.dataset.fold] = !view.folded[b.dataset.fold];
+      if (view.folded[b.dataset.fold]) lines.filter((x) => groupOf(x) === b.dataset.fold).forEach((x) => picked.delete(x.key));   // out of sight: not changed with the rest
       drawList();
       return box.querySelector(`[data-fold="${b.dataset.fold}"]`)?.focus();
     }

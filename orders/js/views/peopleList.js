@@ -17,11 +17,15 @@ import { filterSheet } from '../../../shared/filter-sheet.js';
 import { ceRole, editableFor, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
 import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
+import { friendlyMessage } from '../messages.js';
+import { openPicker } from './projects/pick.js';
+import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../../../shared/accept-several.js';
 
 const PAGE = 50;           // A to Z shows this many at a time
 const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
 const KEYS = ['division', 'subsystem', 'role', 'joined', 'who', 'show', 'view', 'letter'];
 let query = '';            // kept while going to a person's page and back
+let notAccepted = null;    // { ids, place, problems }: who stays ticked, and why, when the page is drawn again after "Accept 4"
 
 /** The school year someone joined in, "2026-2027" (it turns over in August). */
 const yearOf = (p) => {
@@ -42,7 +46,7 @@ export async function renderPeople(el, ctx) {
   const manage = auth.can('users.manage');
   const iAmAdmin = auth.hasRole('admin');
   const load = softReads();
-  const [all, org, removed, changes, alums, problems, needed] = await Promise.all([
+  const [all, org, removed, changes, alums, problems, needed, canTick] = await Promise.all([
     api.listProfiles().then((everyone) => everyone.filter((p) => !isDeleted(p))),   // 142: only the name is left of a deleted account
     load(loadOrg(), { divs: [], subs: [], byUser: new Map(), divById: new Map(), subById: new Map() }, 'divisions and subsystems'),
     manage ? load(api.listRemovedPeople(), [], 'who was removed') : [],
@@ -50,6 +54,7 @@ export async function renderPeople(el, ctx) {
     manage ? load(api.listAlumStatuses(), {}, 'who is an alum') : {},
     manage && !iAmAdmin ? api.roleChangeProblems(givenRoles().map((r) => r.key)).catch(() => ({})) : {},
     manage && !iAmAdmin ? api.approverLeavingProblems().catch(() => ({})) : {},
+    manage && auth.can('people.accept') ? tickable(supabase) : null,
   ]);
   const lead = leadRole();
   const ce = ceRole();
@@ -83,6 +88,16 @@ export async function renderPeople(el, ctx) {
     history.replaceState(history.state, '', `#/people${q.size ? `?${q}` : ''}`);
   };
   let shownMax = PAGE;
+
+  // ---- Accept several (nobody starts ticked; only who didn't work out stays ticked) ----
+  const left = notAccepted;
+  notAccepted = null;
+  const ticked = new Set((left?.ids || []).filter((id) => canTick?.get(id) === true));
+  let putIn = left?.place || null;
+  const places_ = placeOptions(org.divs, org.subs, editableFor(org, ''));
+  const tickedPeople = () => guests.filter((p) => ticked.has(p.id));
+  const anyToTick = () => guests.some((p) => canTick?.get(p.id) === true);
+  const acceptBar = () => barHTML({ people: tickedPeople(), place: putIn, mayPlace: places_.length > 1 });
 
   const roles = givenRoles();
   const years = [...new Set(team.map(yearOf))].sort().reverse();
@@ -139,7 +154,7 @@ export async function renderPeople(el, ctx) {
   const removedWhen = (r) => `Removed ${fmtDate(r.removed_at)}${r.removed_by_name ? ` by ${r.removed_by_name}` : ''}${r.note ? `: “${r.note}”` : ''}`;
   const actionsHTML = (p) => {
     if (isGuest(p) && manage) {
-      return `${asked(p) ? '' : auth.can('people.accept') ? '<button type="button" class="btn btn-sm" data-do="accept" data-accept>Accept</button>' : '<span class="muted small">Needs someone who can accept people</span>'}
+      return `${asked(p) ? '' : canTick?.get(p.id) === 'unconfirmed' ? '<span class="muted small">Email not confirmed yet</span>' : auth.can('people.accept') ? '<button type="button" class="btn btn-sm" data-do="accept" data-accept>Accept</button>' : '<span class="muted small">Needs someone who can accept people</span>'}
         ${iAmAdmin && !rejoinedFlag(p, removed) ? moreMenu(['<button type="button" class="btn btn-sm btn-ghost danger-link" data-do="remove">Delete…</button>'], `More for ${nameOf(p)}`) : ''}`;
     }
     return mayEdit(org, p) ? `<button type="button" class="btn btn-sm" data-edit="${esc(p.id)}" aria-haspopup="dialog" aria-label="Edit ${esc(nameOf(p))}">Edit</button>` : '';
@@ -148,7 +163,7 @@ export async function renderPeople(el, ctx) {
   const row = (p, here = null, grouped = false) => {
     const where = grouped ? esc(elsewhere(p, here)) : places(p).map(placeHTML).join(', ');
     return `<li class="os-people-row${rejoinedFlag(p, removed) ? ' is-flagged' : ''}" data-user="${esc(p.id)}">
-      <span class="os-avatar os-avatar-lg" aria-hidden="true">${esc(initials(nameOf(p)))}</span>
+      ${S.show === 'waiting' && canTick?.has(p.id) && anyToTick() ? `<label class="ppl-tick">${tickHTML(p, canTick.get(p.id), ticked.has(p.id))}</label>` : `<span class="os-avatar os-avatar-lg" aria-hidden="true">${esc(initials(nameOf(p)))}</span>`}
       <div class="ppl-name"><a class="os-people-name" href="#/people/${esc(p.id)}" title="${esc(p.email)}">${esc(nameOf(p))}</a>${p.id === auth.user.id ? ' <span class="muted small">(you)</span>' : ''}${isGuest(p) ? `<span class="ppl-mail muted small">${esc(p.email)}</span>` : ''}</div>
       <div class="os-people-org">${where}</div>
       <div class="os-people-roles">${tags(p, grouped && here?.leads)}</div>
@@ -183,7 +198,7 @@ export async function renderPeople(el, ctx) {
     const shown = people.filter((p) => !S.letter || letterOf(p) === S.letter).sort(byName);
     const bar = letters && people.length > PAGE ? `<nav class="ppl-letters" aria-label="First letter">${[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', ...(has.has('#') ? ['#'] : [])].map((c) =>
       `<button type="button" data-letter="${c}" aria-pressed="${S.letter === c}" ${has.has(c) ? '' : 'disabled'}>${c}</button>`).join('')}</nav>` : '';
-    return `${bar}<div class="os-people-rows">${S.show === 'waiting' ? '' : head}${list(shown.slice(0, shownMax).map((p) => row(p)))}</div>
+    return `${bar}<div class="os-people-rows">${S.show === 'waiting' ? '' : head}${list(shown.slice(0, shownMax).map((p) => row(p)))}</div>${S.show === 'waiting' && anyToTick() ? `<div data-accept-bar>${acceptBar()}</div>` : ''}
       ${shown.length > shownMax ? `<p class="ppl-moreline"><button type="button" class="btn" data-more>Show ${Math.min(PAGE, shown.length - shownMax)} more</button> <span class="muted small">${shownMax} of ${shown.length}</span></p>` : ''}`;
   };
 
@@ -283,7 +298,10 @@ export async function renderPeople(el, ctx) {
   const acts = personActions({ people, failed: fail, done: async (message) => (setFlash(message), rerender()) });
 
   $('#people-q').addEventListener('input', (e) => { query = e.target.value; S.letter = ''; shownMax = PAGE; draw(); });
+  const drawBar = () => { const box = $('[data-accept-bar]'); if (box) box.innerHTML = acceptBar(); };
   el.addEventListener('change', (e) => {
+    const id = e.target.dataset?.tickPerson;
+    if (id) return ticked[e.target.checked ? 'add' : 'delete'](id), drawBar();
     const f = e.target.dataset?.f;
     if (!f) return;
     S[f] = e.target.value;
@@ -297,6 +315,22 @@ export async function renderPeople(el, ctx) {
     if (!b) return;
     const d = b.dataset;
     const p = all.find((x) => x.id === b.closest('[data-user]')?.dataset.user);
+    if ('acceptPlace' in d) {
+      const v = await openPicker(b, { label: 'Put them in', options: places_, value: putIn?.value || '', search: true, placeholder: 'Type a subsystem' });
+      if (v === undefined) return;
+      putIn = v ? places_.find((o) => o.value === v) : null;
+      drawBar();
+      return $('[data-accept-place]')?.focus();
+    }
+    if ('acceptAll' in d) {
+      const people_ = tickedPeople();
+      el.querySelectorAll('[data-tick-person], [data-accept-bar] button, [data-accept]').forEach((x) => (x.disabled = true));
+      const done = await acceptSeveral(supabase, people_, putIn, (n) => (b.textContent = `Accepting ${n} of ${people_.length}…`));
+      const { said, problems: wrong } = acceptedWords(done, putIn, friendlyMessage);
+      if (said) setFlash(said);
+      if (wrong.length) notAccepted = { ids: done.failed.map((f) => f.person.id), place: putIn, problems: wrong };
+      return rerender();
+    }
     if ('edit' in d) return edit(p);
     if (d.do) { $('[data-errors]').innerHTML = ''; return acts[d.do](p, b, config); }
     if ('clear' in d) return clear(), $('#people-q').focus();
@@ -343,4 +377,5 @@ export async function renderPeople(el, ctx) {
     }
   });
   draw();
+  if (left) fail({ message: 'Not everything worked:', details: left.problems });
 }
