@@ -9,17 +9,19 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { renderAttachments } from '../../attachments.js';
 import { activityFeed } from '../../activity.js';
 import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '../../ui.js';
+import { ask } from '../../../../shared/ask.js';
 import { ev } from '../../events/api.js';
-import { phase, whenText, standing, answerText, toCsv, STANDING_LABELS } from '../../events/core.js';
+import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, pct } from '../../events/stats.js';
+import { teamDay } from '../../events/slots.js';
 import { loadBase, needsDatabase, header, mayCreate, seesAll, runs, eventHref, categoryChip, phaseChip, standingChip, inviteWords, personName,
-  placeOf, attempt, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
+  placeOf, attempt, friendly, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { lessonCard } from './lessons.js';
 import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
-import { personSelect, bindPersonSelects } from './people.js';
+import { peoplePicker, bindPeoplePicker } from './people.js';
 import { relatedPanel } from '../../related.js';
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
@@ -36,6 +38,9 @@ const LOG_WORDS = {
   check_in_restored: 'put back the check-in of', excused: 'excused', unexcused: 'took back the excuse of', marked_late: 'marked late:', marked_on_time: 'marked on time:',
   lesson: 'wrote what to do differently next time', lesson_cleared: 'cleared what to do differently next time',
 };
+
+/** Log lines about a number of people instead of one. */
+const COUNTED = { told_moved: (n) => `told ${peopleWords(n)} it moved`, asked_again: (n) => `reminded ${peopleWords(n)} to answer` };
 
 export async function renderEvent(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -146,26 +151,38 @@ function logHtml(b, log) {
     const who = l.user_id ? esc(personName(b, l.user_id)) : '';
     const extra = l.action === 'checked_in' ? ` ${l.details?.how === 'host' ? '(by hand)' : '(scanned the code)'}${l.details?.late ? ', late' : ''}${l.details?.walk_in ? ', walk-in' : ''}`
       : l.details?.note ? `: ${esc(l.details.note)}` : '';
-    const sentence = l.action === 'checked_in' && l.user_id === l.actor_id ? `<strong>${who}</strong> checked in${extra}`
+    const sentence = COUNTED[l.action] ? `<strong>${esc(l.actor_name || 'Someone')}</strong> ${esc(COUNTED[l.action](Number(l.details?.n) || 0))}`
+      : l.action === 'checked_in' && l.user_id === l.actor_id ? `<strong>${who}</strong> checked in${extra}`
       : `<strong>${esc(l.actor_name || 'Someone')}</strong> ${esc(LOG_WORDS[l.action] || l.action)} ${who}${extra}`;
     return `<li><time datetime="${esc(l.at)}">${esc(fmtDateTime(l.at))}</time> ${sentence}</li>`;
   }).join('')}</ol></section>`;
 }
 
 /** The numbers, the "check someone in" box and the list. */
-let looking = {};   // the filter and the name being looked for on this event, while people are checked in one by one
+let looking = {};   // on this event, while people are checked in: the filter, the name being looked for, and who is picked to check in
+/** Checked in by hand after an event that counts people as late: the clock can't tell, so it's asked (158). */
+const asksLate = (e) => phase(e) === 'over' && e.late_after_min !== null && e.late_after_min !== undefined;
+const wereHtml = (late = false) => `<fieldset class="ev-were"><legend>This event is over. They were:</legend>
+  <label class="pm-check"><input type="radio" name="were" value="ontime" ${late ? '' : 'checked'}> On time</label>
+  <label class="pm-check"><input type="radio" name="were" value="late" ${late ? 'checked' : ''}> Late</label></fieldset>`;
+/** What to save as late: during the event the database works it out (null). */
+const wasLate = (e, form) => (phase(e) !== 'over' ? null : asksLate(e) && form?.elements.were.value === 'late');
+
 function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }) {
   const s = eventStats({ events: [e], invitees, rsvps, attendance, org: b.org, divisions: b.divisions, subsystems: b.subsystems }, e);
   const questions = e.questions || [];
   const allColumns = [...BASE_COLUMNS, ...questions.map((q) => [`q:${q.id}`, q.label])];
   const known = new Set(allColumns.map(([k]) => k));
   const saved = remember.get('list', {});
+  if (looking.id !== e.id) looking = { id: e.id };
+  const mine = looking;
   const state = {
     columns: (saved.columns || DEFAULT_COLUMNS).filter((k) => known.has(k) || k.startsWith('q:')),
     showAnswers: saved.showAnswers !== false,
-    filter: 'all', q: '', sort: saved.sort || 'name', dir: saved.dir || 'asc', ...(looking.id === e.id ? looking.at : {}),
+    filter: 'all', q: '', sort: saved.sort || 'name', dir: saved.dir || 'asc', ...mine.at,
   };
-  const look = () => (looking = { id: e.id, at: { filter: state.filter, q: state.q, typed: box.querySelector('[data-find]').value } });
+  const look = () => (mine.at = { filter: state.filter, q: state.q, typed: box.querySelector('[data-find]').value });
+  const open = e.ask_rsvp && ['upcoming', 'now'].includes(phase(e));   // people can still answer
   const rsvpOf = new Map(rsvps.map((r) => [r.user_id, r]));
   const attOf = new Map(attendance.map((a) => [a.user_id, a]));
   const invOf = new Map(invitees.map((i) => [i.user_id, i]));
@@ -187,9 +204,14 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       excused_note: st !== 'excused' ? '' : inv?.excused ? inv.excused_note || `Excused by ${inv.excused_by || 'a host'}` : rsvp?.note || 'Said they can\'t make it',
     };
     for (const q of questions) value[`q:${q.id}`] = answerText(q, att?.answers?.[q.id]);
-    return { uid, st, inv, att, value, sortTime: att?.checked_in_at || '' };
+    return { uid, st, inv, att, value, silent: !!inv && !inv.excused && !att && !rsvp, sortTime: att?.checked_in_at || '' };
   });
 
+  const silent = rows.filter((r) => r.silent);
+  const filters = open ? [FILTERS[0], ['silent', `No answer yet${silent.length ? ` ${silent.length}` : ''}`], ...FILTERS.slice(1)] : FILTERS;
+  if (!filters.some(([k]) => k === state.filter)) state.filter = 'all';
+  const free = b.people.filter((x) => !attOf.has(x.id));   // who can still be checked in by hand
+  const acts = host || seesAll();   // a column of buttons, and "Excuse everyone"
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
   box.innerHTML = `<section class="ev-tiles" data-tiles>
       ${tile(s.invited, 'invited')}
@@ -198,24 +220,29 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       ${tile(s.excused, 'excused')}${phase(e) === 'over' ? tile(s.missed, 'missed', s.missed ? ' is-bad' : '') : ''}
       ${tile(pct(s.turnout), 'turnout')}</section>
     ${host && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
-      <label for="ev-add-person">Check someone in by hand</label>
-      ${personSelect(b, 'person', '', { id: 'ev-add-person', placeholder: 'Pick someone', people: b.people.filter((x) => !attOf.has(x.id)) })}
-      <button type="submit" class="btn">Check in</button></form></section>` : ''}
+      <label for="ev-add-person">Check people in by hand</label>
+      ${peoplePicker({ ...b, people: free }, 'person', mine.add, { id: 'ev-add-person' })}
+      ${asksLate(e) ? wereHtml(mine.late) : ''}
+      <button type="submit" class="btn" data-add-go>Check in</button></form></section>` : ''}
     <section class="card">
       <div class="ev-list-bar">
-        <div class="pm-seg" role="group" aria-label="Show">${FILTERS.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${state.filter === k}" class="${state.filter === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
+        <div class="pm-seg" role="group" aria-label="Show">${filters.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${state.filter === k}" class="${state.filter === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
         <input type="search" data-find value="${esc(state.typed || '')}" placeholder="Find a name…" aria-label="Find a name">
         <details class="ev-cols"><summary class="btn btn-sm">Columns</summary><div class="ev-cols-pop">
           ${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
           ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}</div></details>
         <select data-view aria-label="Saved views"><option value="">Saved views…</option></select>
+        ${acts ? '<button type="button" class="btn btn-sm" data-excuse-all hidden></button>' : ''}
         <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button>
       </div>
+      <div class="ev-silent" data-silent hidden><button type="button" class="btn btn-sm" data-copy-list="name">Copy names</button>
+        <button type="button" class="btn btn-sm" data-copy-list="email">Copy emails</button>${remindButton(e, silent, host, ctx)}</div>
       <div data-table></div>
     </section>`;
 
   const matches = (r) => {
     const f = state.filter;
+    if (f === 'silent' && !r.silent) return false;
     if (f === 'here' && !r.att) return false;
     if (f === 'late' && !r.att?.late) return false;
     if (f === 'not' && (r.att || r.st === 'excused')) return false;
@@ -233,10 +260,18 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
   const cols = () => state.columns.map((k) => allColumns.find(([x]) => x === k)).filter(Boolean);
   const keep = () => remember.set('list', { columns: state.columns, sort: state.sort, dir: state.dir });
 
-  const acts = host || seesAll();   // a column of buttons
+  /** Of the people in the list now: those invited who haven't checked in and aren't excused yet. */
+  const toExcuse = () => shown().filter((r) => r.inv && !r.att && !r.inv.excused);
   const draw = () => {
     const list = shown();
     const c = cols();
+    const all = box.querySelector('[data-excuse-all]');
+    if (all) {
+      const n = toExcuse().length;
+      all.hidden = !n || Number(ctx.config.schemaVersion) < 157;
+      all.textContent = state.filter === 'all' && !state.q ? 'Excuse everyone' : `Excuse these ${n}`;
+    }
+    box.querySelector('[data-silent]').hidden = state.filter !== 'silent' || !rows.some((r) => r.silent);
     box.querySelector('[data-table]').innerHTML = list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable" data-fit><thead><tr>
       ${c.map(([k, l]) => `<th aria-sort="${state.sort === k ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ev-sort" data-sort="${esc(k)}">${esc(l)}${state.sort === k ? (state.dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}
       ${acts ? '<th><span class="visually-hidden">Actions</span></th>' : ''}</tr></thead><tbody>
@@ -244,7 +279,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
         : k === 'name' && seesAll() ? `<a href="#/events/stats/person/${esc(r.uid)}" class="ev-person">${esc(r.value.name)}</a>` : esc(r.value[k] || '')}</td>`).join('')}
         ${acts ? `<td class="ev-row-actions" data-label="">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <p class="muted small" data-count>${list.length} of ${rows.length}</p>`
-      : `<p class="empty">${rows.length ? 'Nobody matches.' : 'Nobody is invited yet.'}</p>`;
+      : `<p class="empty">${rows.length ? (state.filter === 'silent' && !state.q ? 'Everyone has answered.' : 'Nobody matches.') : 'Nobody is invited yet.'}</p>`;
   };
   const views = () => remember.get('views', []);
   const drawViews = () => {
@@ -274,6 +309,10 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
       keep();
       return draw();
     }
+    if (x.target.closest('[data-excuse-all]')) return excuseAll(toExcuse(), rows, { e, ctx });
+    const copy = x.target.closest('[data-copy-list]');
+    if (copy) return copyList(shown().map((r) => r.value[copy.dataset.copyList]).filter(Boolean), copy.dataset.copyList);
+    if (x.target.closest('[data-remind]')) return remind(silent, { e, ctx });
     const act = x.target.closest('[data-act]');
     if (act) await rowAction(act.dataset.act, act.closest('[data-row]').dataset.row, { b, e, rows, ctx });
   });
@@ -306,7 +345,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     }
     const view = views()[Number(v)];
     if (!view) return;
-    Object.assign(state, { columns: view.columns, filter: view.filter || 'all', sort: view.sort || 'name', dir: view.dir || 'asc' });
+    Object.assign(state, { columns: view.columns, filter: filters.some(([k]) => k === view.filter) ? view.filter : 'all', sort: view.sort || 'name', dir: view.dir || 'asc' });
     applyCols();
     applyFilter();
     look();
@@ -320,13 +359,26 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, ctx }
     const [head, ...body] = table();
     return downloadXlsx(`${name}.xlsx`, e.title, head, body);
   }));
-  bindPersonSelects(box, b, { people: b.people.filter((x) => !attOf.has(x.id)), hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
-  box.querySelector('[data-add]')?.addEventListener('submit', async (x) => {
-    x.preventDefault();
-    const uid = x.target.elements.person.value;
-    if (!uid) return;
-    if (await attempt(() => ev.hostCheckIn(e.id, uid), `Checked in ${personName(b, uid)}`)) ctx.rerender();
-  });
+  const add = box.querySelector('[data-add]');
+  if (add) {
+    bindPeoplePicker(add, { ...b, people: free }, { hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
+    const go = add.querySelector('[data-add-go]');
+    const changed = () => {
+      mine.add = [...add.querySelectorAll('[name=person]:checked')].map((i) => i.value);
+      mine.late = add.elements.were?.value === 'late';
+      go.textContent = mine.add.length ? `Check in ${mine.add.length}` : 'Check in';
+      go.disabled = !mine.add.length;
+      go.classList.toggle('btn-primary', !!mine.add.length);
+    };
+    changed();
+    add.addEventListener('change', changed);
+    add.addEventListener('submit', async (x) => {
+      x.preventDefault();
+      if (go.disabled) return;
+      go.disabled = true;
+      await checkInMany(mine.add, wasLate(e, add), { b, e, ctx, go, box, mine });
+    });
+  }
   drawViews();
   draw();
 }
@@ -339,10 +391,89 @@ function rowActions(e, r, host) {
   return `${!e.cancelled_at ? btn('in', 'Check in') : ''}${r.inv ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : ''}`;
 }
 
+/** Everyone in the list at once, with one reason and one Undo (157). */
+async function excuseAll(list, rows, { e, ctx }) {
+  const people = list.length === 1 ? '1 person' : `${list.length} people`;
+  const here = rows.filter((r) => r.att).length;
+  const note = await askText({ title: `Excuse ${people}?`, label: 'Why (optional, the same for everyone)', placeholder: 'Rained out', required: false, ok: `Excuse ${people}`,
+    text: `It won't count against their attendance, and they get no more reminders for it.${here ? ' Anyone who checked in keeps their check-in.' : ''}` });
+  if (note === null) return;
+  const done = await attempt(() => ev.excuseMany(e.id, list.map((r) => r.uid), true, note));
+  if (!done) return;
+  ctx.rerender();
+  toast(`${done.length === 1 ? '1 person is' : `${done.length} people are`} excused`, 'ok', { undo: async () => {
+    if (await attempt(() => ev.excuseMany(e.id, done, false), 'Nobody was excused after all')) ctx.rerender();
+  } });
+}
+
+/** Names one per line; addresses the way an email's To box takes them. */
+async function copyList(list, kind) {
+  const text = list.join(kind === 'email' ? '; ' : '\n');
+  const words = `${list.length} ${kind === 'email' ? (list.length === 1 ? 'email' : 'emails') : (list.length === 1 ? 'name' : 'names')}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(`Copied ${words}`);
+  } catch {
+    askText({ title: `Copy ${words}`, label: 'Press Ctrl+C (or Cmd+C)', value: text, readonly: true, multiline: true, ok: 'Close' });
+  }
+}
+
+/** "Remind 9 people…", for whoever runs the event, before it starts; once a day (158). Whoever presses it isn't reminded. */
+const toRemind = (list) => list.filter((r) => r.uid !== auth.user?.id).length;
+function remindButton(e, silent, host, ctx) {
+  const n = toRemind(silent);
+  if (!host || !n || e.kind === 'shift' || phase(e) !== 'upcoming' || Number(ctx.config.schemaVersion) < EASIER_SINCE) return '';
+  if (e.rsvp_asked_at && teamDay(e.rsvp_asked_at) === teamDay(Date.now())) return '<span class="muted small" data-reminded>Reminded today. You can remind them again tomorrow.</span>';
+  return `<button type="button" class="btn btn-sm btn-primary" data-remind>Remind ${peopleWords(n)}…</button>`;
+}
+async function remind(silent, { e, ctx }) {
+  const n = toRemind(silent);
+  if (!await ask({ title: `Remind ${peopleWords(n)}?`, ok: `Remind ${peopleWords(n)}`,
+    text: 'Everyone who hasn\'t answered gets a line in their Inbox, and an email if they take invitation emails. You can do this once a day.' })) return;
+  const sent = await attempt(() => ev.askAgain(e.id));
+  if (!sent) return;
+  ctx.rerender();
+  toast(`Reminded ${peopleWords(sent)}`);
+}
+
+/** Check several people in, one after another. Whoever it didn't work for is named and stays picked; one Undo for the rest. */
+async function checkInMany(ids, late, { b, e, ctx, go, box, mine }) {
+  const done = [], failed = [];
+  for (const uid of ids) {
+    if (ids.length > 1) go.textContent = `Checking in ${done.length + failed.length + 1} of ${ids.length}…`;
+    try {
+      await ev.hostCheckIn(e.id, uid, late);
+      done.push(uid);
+    } catch (err) {
+      failed.push([uid, friendly(err)]);
+    }
+  }
+  mine.add = failed.map(([uid]) => uid);
+  const here = () => box.isConnected && ctx.rerender();
+  const names = (list) => (list.length === 1 ? personName(b, list[0]) : peopleWords(list.length));
+  here();
+  const undo = async () => {
+    const stuck = [];
+    for (const uid of done) await ev.undoCheckIn(e.id, uid).catch(() => stuck.push(personName(b, uid)));
+    ctx.rerender();
+    toast(stuck.length ? `Still checked in: ${stuck.join(', ')}` : `Undid the check-in of ${names(done)}`, stuck.length ? 'bad' : 'ok');
+  };
+  toast([done.length ? `Checked in ${names(done)}.` : '', failed.length ? `Not checked in: ${failed.map(([uid, why]) => `${personName(b, uid)} (${why})`).join(', ')}` : ''].filter(Boolean).join(' '),
+    failed.length ? 'bad' : 'ok', done.length ? { undo } : {});
+}
+
 async function rowAction(act, uid, { b, e, ctx }) {
   const who = personName(b, uid);
   if (act === 'in') {
-    if (await attempt(() => ev.hostCheckIn(e.id, uid), `Checked in ${who}`)) ctx.rerender();
+    if (asksLate(e)) {
+      const said = await formDialog({ title: `Check in ${esc(who)}`, body: wereHtml(), submit: 'Check in', onSubmit: async (form) => {
+        await ev.hostCheckIn(e.id, uid, wasLate(e, form));
+      } });
+      if (!said) return;
+      ctx.rerender();
+      return void toast(`Checked in ${who}`);
+    }
+    if (await attempt(() => ev.hostCheckIn(e.id, uid, wasLate(e)), `Checked in ${who}`)) ctx.rerender();
   } else if (act === 'late' || act === 'ontime') {
     if (await attempt(() => ev.setLate(e.id, uid, act === 'late'), act === 'late' ? `${who}: late` : `${who}: on time`)) ctx.rerender();
   } else if (act === 'undo') {

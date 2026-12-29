@@ -1292,7 +1292,7 @@ main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: au
 }
 @media (hover: none) { .pm-car :is(.pm-car-zoom button, .pm-car-sky > summary) { min-width: 40px; height: 40px; } .pm-car-sky > summary { width: 40px; } .pm-car-zoom { bottom: 54px; } }
 
-/* Settings → People (156): what each level can do, and who is waiting */
+/* Settings → People (159): what each level can do, and who is waiting */
 .pm-levels { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 14px 0 0; font-size: 13px; }
 .pm-levels dt { font-weight: 600; }
 .pm-levels dd { margin: 0; color: var(--muted); }

@@ -1223,7 +1223,7 @@ test.describe('projects', () => {
     await row.locator('[data-restore]').click();
     await expect(page.locator('.os-toast')).toContainText('is back');
     expect((await one(page, `select count(*)::int c from pm_items where title in ('Throwaway', 'Under it')`)).c).toBe(2);
-    // a whole Space is never deleted, only archived (156)
+    // a whole Space is never deleted, only archived (159)
     await open(page, '/projects/#/projects/p/AERO/settings/archive', '[data-archive-space]');
     await expect(page.locator('.pm-settings')).not.toContainText('Delete');
     await page.locator('[data-archive-space]').click();

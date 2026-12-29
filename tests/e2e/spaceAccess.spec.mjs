@@ -1,4 +1,4 @@
-/** Asking for access to a Space (156): where it's offered, the answer in the Inbox and in Settings, and what changes after a yes. */
+/** Asking for access to a Space (159): where it's offered, the answer in the Inbox and in Settings, and what changes after a yes. */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 

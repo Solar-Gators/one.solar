@@ -1040,7 +1040,7 @@ export const api = {
   async myUpdates() {
     return unwrap(await supabase.rpc('my_updates', {})) || { unread: 0, items: [] };
   },
-  /** Allow someone to work in a Space or run it, or not now (156). The request comes with its line in my_inbox. */
+  /** Allow someone to work in a Space or run it, or not now (159). The request comes with its line in my_inbox. */
   async answerSpaceAccess(id, yes) {
     unwrap(await supabase.rpc('pm_answer_access', { p_id: id, p_yes: yes }));
   },

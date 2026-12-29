@@ -23,7 +23,7 @@ function toError(e) {
   }
   err.details = [];
   const [, space, level] = /^access:([0-9a-f-]{36}):(works|runs)$/.exec(e.hint || '') || [];
-  err.access = space ? `${level}:${space}` : null;   // 156: they could ask for this (views/projects/access.js)
+  err.access = space ? `${level}:${space}` : null;   // 159: they could ask for this (views/projects/access.js)
   return err;
 }
 function unwrap({ data, error }) {
@@ -163,7 +163,7 @@ export const pm = {
   kindUsage: () => call('pm_kind_usage', {}),
   saveKind: (id, p) => call('pm_save_kind', { p_id: id, p }),
   saveProject: (id, p) => call('pm_save_project', { p_id: id, p }),
-  /** 156: { people: [{ id, level: runs|works|sees, why: [lead|subsystem_lead|ce|subsystem|added], role_id }], waiting: [{ id, user, level, note, at }] } */
+  /** 159: { people: [{ id, level: runs|works|sees, why: [lead|subsystem_lead|ce|subsystem|added], role_id }], waiting: [{ id, user, level, note, at }] } */
   spacePeople: (projectId) => call('pm_space_people', { p_project: projectId }),
   /** Who is asked for access here, and whether I'm already waiting. */
   myAccess: (projectId) => call('pm_my_access', { p_project: projectId }),

@@ -366,9 +366,9 @@ await test('a set-up from before the levels: its roles become levels, whatever t
   assert.deepEqual(await roles(), before);
 });
 
-await test('upgrading to levels (156): people, moves, earlier versions and the team\'s role all point at a level', async () => {
+await test('upgrading to levels (159): people, moves, earlier versions and the team\'s role all point at a level', async () => {
   const d = await freshDb({ before: async (x, file) => {
-    if (!file.startsWith('156_')) return;
+    if (!file.startsWith('159_')) return;
     await x.query(`insert into pm_projects (key, name) values ('OLD', 'Old')`);
     const P = `(select id from pm_projects where key = 'OLD')`;
     for (const [k, caps] of [['admin', '{view,members,configure,delete,space}'], ['manager', '{view,edit,members,delete}'], ['approver', '{view,comment,transition,approve}'], ['viewer', '{view}'], ['r1', '{view,plan}'], ['contributor', '{view}']]) {

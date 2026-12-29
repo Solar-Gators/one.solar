@@ -4,7 +4,7 @@
  */
 import { shownMessage } from '../../../shared/shown-words.js';
 
-/** 156: what someone may do in a Space comes in levels (pm_roles has one row for each); the pages ask for an ability with can(). */
+/** 159: what someone may do in a Space comes in levels (pm_roles has one row for each); the pages ask for an ability with can(). */
 export const LEVELS = { runs: 'Runs it', works: 'Works here', sees: 'Can see it' };
 /** Who a move can be limited to, in a sentence: "only whoever runs this Space". */
 export const PRESS = { contributor: 'people who work here', manager: 'whoever runs this Space', builder: 'builders' };

@@ -6,7 +6,7 @@
 no two Spaces had to agree. A deleted Space took its subsystem's history with it.
 
 **What it means**
-- There are four levels, the same in every Space (156): **can see and comment**, **works here**, **runs it**, and **builders**,
+- There are four levels, the same in every Space (159): **can see and comment**, **works here**, **runs it**, and **builders**,
   which only a Space where things are made has.
 - Most people get theirs from where they are on the team: the whole team can see and comment, people in the subsystem work there,
   its lead and its division's Chief Engineers run it. Only the exceptions are added by name, and the People page says why each person is there.

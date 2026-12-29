@@ -70,8 +70,12 @@ const item = (price, more = {}) => ({ item_name: 'Bolts', quantity: '1', unit_pr
 const save = (uid, id, price, more = {}, action = 'submit') => by(uid, 'save_request', id,
   JSON.stringify({ title: 'Bolts', requester: 'Mel Member', subsystem: 'Aero', justification: 'Needed that day', data: { budget_line: 'Shell' }, already_paid: true, paid_on: PAID, ...more }), JSON.stringify([].concat(price).map((p) => (typeof p === 'object' ? p : item(p)))), action);
 const row = (number) => one(`select *, request_state(requests) as state, to_char(paid_on, 'YYYY-MM-DD') as paid, to_char(paid_back_on, 'YYYY-MM-DD') as back from requests where request_number = $1`, [number]);
+const receipt = (id, name = 'slip.jpg', mime = 'image/jpeg', uid = mel) => by(uid, 'add_attachment', 'request', id, `request/${id}/${name}`, null, name, 9, mime, '');
 async function asked(price, more) {
-  const res = await save(mel, null, price, more);
+  const draft = await save(mel, null, price, more, 'draft');
+  const { id } = await row(draft);
+  await receipt(id);
+  const res = await save(mel, id, price, more);
   return row(typeof res === 'string' ? res : res.request_number);
 }
 async function approved(price, more) {
@@ -106,6 +110,28 @@ await test('the form asks for the day it was paid, and not for a priority, a day
   await assert.rejects(save(mel, null, 5, { paid_on: 'soon' }), (e) => /must be a valid date/.test(e.message + e.detail));
   await assert.rejects(save(mel, null, 5, { already_paid: false }), (e) => /Needed/.test(e.message + e.detail), 'one the team orders still needs its day');
   await save(mel, null, 5, { paid_on: '' }, 'draft');
+});
+
+await test('it needs a picture of the receipt to be submitted, not to be a draft, and the only one stays once it is sent in (156)', async () => {
+  const none = (e) => /A picture of the receipt is required/.test(e.message + e.detail);
+  await assert.rejects(save(mel, null, 5), none);
+  const { id } = await row(await save(mel, null, 5, {}, 'draft'));
+  await receipt(id, 'parts.xlsx', 'application/vnd.ms-excel');
+  await by(mel, 'add_attachment', 'request', id, null, 'https://example.com/slip', '', null, '', '');
+  await assert.rejects(save(mel, id, 5), none, 'a sheet or a link is not a picture');
+  const first = await receipt(id);
+  await save(mel, id, 5);
+  await assert.rejects(by(mel, 'delete_attachment', first), /only receipt/);
+  const second = await receipt(id, 'slip.pdf', 'application/pdf');
+  await by(mel, 'delete_attachment', first);
+  await assert.rejects(by(mel, 'delete_attachment', second), /only receipt/);
+  await by(casey, 'review_request', id, 'request_changes', 'Which shop?');
+  await by(mel, 'delete_attachment', second);
+  await assert.rejects(save(mel, id, 5), none, 'sending it again checks again');
+  await db.query(`update requests set status = 'Submitted' where id = $1`, [id]);
+  await by(casey, 'review_request', id, 'approve', '');   // one sent in before this is approved without
+  assert.equal((await one('select status from requests where id = $1', [id])).status, 'Received');
+  await db.query('delete from requests where id = $1', [id]);
 });
 
 await test('approved, it counts once like any other, and nobody is told to order it or that it arrived', async () => {
@@ -182,7 +208,9 @@ await test('only an approved one that somebody paid for can be marked', async ()
 });
 
 await test('somebody who may approve and mark theirs today may for this too, and History says who', async () => {
-  const res = await save(admin, null, 15, { requester: 'Ada Admin' });
+  const { id } = await row(await save(admin, null, 15, { requester: 'Ada Admin' }, 'draft'));
+  await receipt(id, 'slip.jpg', 'image/jpeg', admin);
+  const res = await save(admin, id, 15, { requester: 'Ada Admin' });
   const r = await row(typeof res === 'string' ? res : res.request_number);
   if (r.status === 'Submitted') await by(admin, 'review_request', r.id, 'approve', '');
   await by(admin, 'mark_paid_back', r.id, TODAY, 15);

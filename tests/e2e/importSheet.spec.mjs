@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
 const HEAD = ['Requester', 'Date', 'Subteam', 'Item Name', 'Quantity', 'Vendor Website', 'Gross Cost', 'From China'];
-async function choose(page, head, rows, count, name = 'Orders.xlsx') {
+async function pick(page, head, rows, name = 'Orders.xlsx') {
   const bytes = await page.evaluate(async (all) => {
     const { loadExcelJS } = await import('/orders/js/excel.js');
     const wb = new (await loadExcelJS()).Workbook();
@@ -12,6 +12,9 @@ async function choose(page, head, rows, count, name = 'Orders.xlsx') {
     return [...new Uint8Array(await wb.xlsx.writeBuffer())];
   }, [head, ...rows]);
   await page.setInputFiles('#file', { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(bytes) });
+}
+async function choose(page, head, rows, count, name) {
+  await pick(page, head, rows, name);
   await page.check('[name=mode][value=requests]');
   await expect(page.locator('#do-import')).toContainText(`Import ${count} request`);
 }
@@ -130,4 +133,45 @@ test('an undated order chosen again with its date is probably the same: unticked
     await expect(row(day).locator('[data-pick]')).not.toBeChecked();
   }
   await expect(row('Sep 10').locator('[data-pick]')).toBeChecked();   // one more like it is a new order
+});
+
+test('a file still being read when the page is drawn again shows up all the same; of two files, the last one chosen counts', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia@ufl.edu', password: 'correct horse battery' }, ['member', 'treasurer']);
+  await open(page, '/orders/#/settings/import', '#file');
+  // Reading a file waits until the test lets it go, as a big one does.
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    window.letGo = {};
+    File.prototype.arrayBuffer = async function () { await new Promise((ok) => { window.letGo[this.name] = ok; }); return read.call(this); };
+  });
+  const held = (name) => page.waitForFunction((n) => window.letGo[n], name);
+  const head = ['Requested by', 'Date', 'Subteam', 'Item', 'Qty', 'Unit price'];
+
+  await pick(page, head, [['Sam', '2026-09-08', 'Battery', 'Fuse', 4, 2.5]], 'Big.xlsx');
+  await held('Big.xlsx');
+  // to another page and back
+  await page.evaluate(() => { location.hash = '#/requests'; });
+  await expect(page.locator('#file')).toHaveCount(0);
+  await page.evaluate(() => { location.hash = '#/settings/import'; });
+  await expect(page.locator('#setup')).toContainText('Reading');
+  await page.evaluate(() => window.letGo['Big.xlsx']());
+  await expect(page.locator('[data-loaded]')).toContainText('Big.xlsx');
+  await page.check('[name=mode][value=requests]');
+  await expect(page.locator('#do-import')).toContainText('Import 1 request');
+
+  // the first of two takes longer
+  await pick(page, head, [['Sam', '2026-09-08', 'Battery', 'Slow one', 4, 2.5]], 'First.xlsx');
+  await held('First.xlsx');
+  await pick(page, head, [['Sam', '2026-09-08', 'Battery', 'Quick one', 4, 2.5]], 'Second.xlsx');
+  await held('Second.xlsx');
+  await page.evaluate(() => window.letGo['Second.xlsx']());
+  await page.check('[name=mode][value=requests]');
+  await expect(page.locator('.preview-table')).toContainText('Quick one');
+  await page.evaluate(() => window.letGo['First.xlsx']());
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.preview-table')).toContainText('Quick one');
+  await expect(page.locator('.preview-table')).not.toContainText('Slow one');
+  expect(problems).toEqual([]);
 });
