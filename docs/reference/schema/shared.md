@@ -74,12 +74,12 @@ Read: only through functions
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
-- `my_inbox()` → jsonb · 163:1035 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 163:999
+- `my_notice_updates()` → jsonb · 163:998
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
