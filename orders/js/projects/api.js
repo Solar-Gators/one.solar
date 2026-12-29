@@ -176,7 +176,7 @@ export const pm = {
   /** 148: what a process asks for, all at once; file and picture answers. */
   saveQuestions: (typeId, p) => call('pm_save_questions', { p_type: typeId, p }),
   addFile: (itemId, field, path, file, label, width) => call('pm_add_file', { p_item: itemId, p_field: field, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label, p_width: width }),
-  /** 160: a picture in a text. of: 'item:<id>' or 'space:<id>'. The path has the picture's id, so sending it again after a lost connection is still one. */
+  /** 161: a picture in a text. of: 'item:<id>' or 'space:<id>'. The path has the picture's id, so sending it again after a lost connection is still one. */
   async addPicture(of, id, file) {
     const [kind, owner] = of.split(':');
     const path = `${kind === 'item' ? 'picture' : 'space'}/${owner}/${id}.${{ 'image/jpeg': 'jpg' }[file.type] || file.type.split('/')[1]}`;

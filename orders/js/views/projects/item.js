@@ -60,7 +60,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const may = (cap) => can(b, project.id, cap);
   const collab = x.people.filter((p) => p.kind === 'collab').map((p) => p.user_id);
   const watchers = x.people.filter((p) => p.kind === 'watch').map((p) => p.user_id);
-  const texts = `item:${item.id}`;   // whose pictures its texts show (160)
+  const texts = `item:${item.id}`;   // whose pictures its texts show (161)
   const mayEdit = !item.archived_at && (may('edit') || (may('create') && (item.owner_id === b.me || item.reporter_id === b.me || collab.includes(b.me))));
   const pending = x.approvals.find((a) => a.status === 'pending');
   const lastDecision = x.approvals.find((a) => a.status === 'rejected');

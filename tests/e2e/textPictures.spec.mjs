@@ -1,11 +1,11 @@
-// Pictures inside a work item's texts (160): pasted, dropped and chosen, sized with the mouse and the keyboard, described, undone, read on a phone,
+// Pictures inside a work item's texts (161): pasted, dropped and chosen, sized with the mouse and the keyboard, described, undone, read on a phone,
 // and never half saved: Save and Enter wait for one that's still uploading, and leaving asks.
 //
 //   PW_PORT=5180 npx playwright test textPictures
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql, answer } from './helpers.mjs';
 
-const MIA = { name: 'Mia Lopez', email: 'tp-mia@ufl.edu', password: ['tp', 'fake', 'e2e', '160'].join('-') };
+const MIA = { name: 'Mia Lopez', email: 'tp-mia@ufl.edu', password: ['tp', 'fake', 'e2e', '161'].join('-') };
 /** Pastes or drops made-up pictures: [[width, height, type?], …], or words. `at`: 'paste' or 'drop'. */
 const give = (page, where, pics, { how = 'paste', text = '' } = {}) => page.locator(where).first().evaluate(async (box, [list, kind, words]) => {
   const data = new DataTransfer();

@@ -2539,6 +2539,11 @@
   "returns": "TABLE(id uuid, full_name text, email text, created_at timestamp with time zone, email_confirmed boolean)",
   "anon": false
  },
+ "waiting_removed_before": {
+  "args": "",
+  "returns": "SETOF uuid",
+  "anon": false
+ },
  "withdraw_request": {
   "args": "p_id uuid",
   "returns": "void",

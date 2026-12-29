@@ -93,7 +93,8 @@ When a Projects item links a part and says how many it needs, that many are **re
 - **Each stock change has an operation id** made by the page; sending it twice (a retry after a lost reply) does
   nothing the second time and returns the first result.
 - **Counts** remember, per line, the stock when it was counted; applying corrects by (counted − that), so parts
-  taken out during the count aren't lost. A line whose stock changed after it was counted has to be recounted.
+  taken out during the count aren't lost. **✓ Same** beside a box fills in the expected number for that one line,
+  as if it was typed; it isn't there on a blind count, and there is no button for all lines. A line whose stock changed after it was counted has to be recounted.
 - **Orders:** ordering never adds stock. Only Ordered or Received requests can be received. A line is "arrived" in
   Orders once Inventory has received all of it; the request becomes Received when every line has arrived. Orders
   can't delete a line or lower its quantity below what Inventory has received (trigger `inv_guard_order_line`).

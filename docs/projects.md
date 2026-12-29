@@ -477,7 +477,7 @@ original in Microsoft 365.
 - **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
   chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
   the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).
-- **Pictures in texts** (160). A description, "done means", a comment, a formatted field and a Space's own texts take pictures: paste one,
+- **Pictures in texts** (161). A description, "done means", a comment, a formatted field and a Space's own texts take pictures: paste one,
   drop it, or press the picture button over the box. It's in the text where the cursor was, and uploads behind it: Save, and Enter in a
   comment, wait for it. Click it to size it by its corner, to *Describe* it (read aloud to people who can't see it) or to remove it; with the
   keyboard, Shift and an arrow choose it, Tab goes to its size and the arrows change that. Ctrl+Z takes any of it back. For the reader it's

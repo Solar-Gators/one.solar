@@ -432,7 +432,7 @@ await test('level 2 does what the person could do, as them, and is refused what 
   assert.equal(i.owner_id, mem);
   const move = (await good(mem, 'get_item', { id: made.key })).can_move_to[0];
   await good(mem, 'update_item', { id: made.key, changes: { title: 'Renamed', state: move, due: '' } });
-  // 160: a picture in the text is words for an AI, and stays when the AI writes the text back
+  // 161: a picture in the text is words for an AI, and stays when the AI writes the text back
   const pic = '![Left bracket](picture:11111111-2222-4333-8444-555555555555 320x200)';
   await db.query(`update pm_items set description = $2 where key = $1`, [made.key, `Weld ${pic} here`]);
   assert.equal((await good(mem, 'get_item', { id: made.key })).description, 'Weld [picture: Left bracket] here');

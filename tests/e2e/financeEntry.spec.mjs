@@ -161,6 +161,68 @@ test('Looking at last season: it says so, nothing there is asked for, and nothin
   expect(problems).toEqual([]);
 });
 
+test('A group\'s box ticks only the lines shown under it; Shift ticks a range; nothing changes by ticking', async ({ page }) => {
+  const problems = await watch(page);
+  await treasurer(page);
+  const season = `(select value ->> 'season' from app_settings where key = 'general')`;
+  await q(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values
+    ${[['Brake pads', 84, 'Brakes', 'sent'], ['Cable ties', 12.5, 'Electrical', 'sent'], ['Epoxy', 61.2, 'Brakes', 'sent'], ['Bolts', 5, 'Brakes', 'to_submit'], ['Old foam', 7, 'Aero', 'received'], ['Old tape', 8, 'Aero', 'received']]
+    .map(([d, a, c, s]) => `(${season}, '${d}', ${a}, '${c}', '${s}', current_date)`).join(', ')}`);
+  const saved = () => q(page, `select description, amount::float a, dept_status, category, updated_at::text u from finance_purchases order by 1`);
+  const before = await saved();
+  await open(page, '/finances/', '.fin-tabs');
+  const group = (name) => page.locator('.fp-group', { hasText: name }).locator('[data-tick-group]');
+  const tick = (name) => page.locator('#ledger-body tr[data-line]', { hasText: name }).locator('[data-tick]');
+  const bar = page.locator('.fin-several');
+  await expect(page.locator('#ledger-body input:checked')).toHaveCount(0);
+
+  await group('With the department').check();
+  await expect(bar).toContainText('3 picked');
+  await expect(tick('Bolts')).not.toBeChecked();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/12-group-laptop.png` });
+  await tick('Epoxy').uncheck();
+  expect(await group('With the department').evaluate((b) => [b.checked, b.indeterminate])).toEqual([false, true]);
+  await group('With the department').check();   // the rest too
+  await expect(bar).toContainText('3 picked');
+  await group('With the department').uncheck();
+  await expect(bar).toHaveCount(0);
+
+  // folded: no box to tick. Opened, ticked and folded again: they are let go
+  const done = page.locator('[data-fold="done"]');
+  await expect(done).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.fp-group', { has: done }).locator('[data-tick-group]')).toHaveCount(0);
+  await done.click();
+  await page.locator('.fp-group', { has: done }).locator('[data-tick-group]').check();
+  await expect(bar).toContainText('2 picked');
+  await done.click();
+  await expect(bar).toHaveCount(0);
+
+  // Shift: everything from the last one to this one, in the order shown
+  const all = page.locator('#ledger-body [data-tick]');
+  await all.nth(0).click();
+  await all.nth(2).click({ modifiers: ['Shift'] });
+  await expect(page.locator('#ledger-body [data-tick]:checked')).toHaveCount(3);
+  await expect(bar).toContainText('3 picked');
+  await all.nth(1).click({ modifiers: ['Shift'] });   // unticks from there
+  await expect(page.locator('#ledger-body [data-tick]:checked')).toHaveCount(1);
+  await page.click('[data-several="clear"]');
+
+  // searching: only what's found
+  await page.fill('#ledger-q', 'Cable');
+  await expect(all).toHaveCount(1);
+  await group('With the department').check();
+  await expect(bar).toContainText('1 picked');
+  await page.click('[data-several="clear"]');
+  await page.fill('#ledger-q', '');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.waitForTimeout(800);
+  await group('With the department').check();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/12-group-phone.png` });
+  expect(await saved()).toEqual(before);
+  expect(problems).toEqual([]);
+});
+
 test('Several purchases at once: the next step, the category and who for, left out ones named, and Undo', async ({ page }) => {
   const problems = await watch(page);
   await undoStays(page);
