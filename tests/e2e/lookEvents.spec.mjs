@@ -48,7 +48,13 @@ test.describe('the look of Events', () => {
     for (const [who, late] of more.came || []) await sql(page, `insert into ev_attendance (event_id, user_id, how, late) values ($1, $2, 'code', $3)`, [row.id, who, late]);
     return row.id;
   };
-  const orange = () => page.evaluate(() => [...document.querySelectorAll('.btn-primary')].filter((x) => x.checkVisibility() && getComputedStyle(x).backgroundColor === getComputedStyle(document.querySelector('.os-next .btn-primary') || x).backgroundColor).map((x) => x.textContent.trim()));
+  /** The orange buttons on the page, by what is painted. */
+  const orange = () => page.evaluate(() => {
+    const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'background: var(--orange-strong)' }));
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [...document.querySelectorAll('.btn')].filter((x) => x.checkVisibility() && getComputedStyle(x).backgroundColor === color).map((x) => x.textContent.trim());
+  });
 
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -134,6 +140,7 @@ test.describe('the look of Events', () => {
     await signIn(LEAD);
     await open(page, '/events/#/events/all', '.ev-row');
     await expect(page.locator('.ev-week').last()).toHaveText('Later');
+    await expect(page.locator('.ev-row').first()).toContainText(/10:00 AM\s*Shop\s*Tomorrow/);
     await expect(page.locator('.ev-row').first().locator('.ev-row-says')).toHaveText(/14 going\s*2 maybe\s*1 can't\s*2 no answer/);
     await shots(page, 'mp-08');
     await page.click('[data-when=past]');
@@ -168,8 +175,7 @@ test.describe('the look of Events', () => {
     await expect(page.locator('[data-open-screen]')).toHaveClass(/btn-primary/);
     await expect(page.locator('[data-event-comments] .btn-primary')).toBeVisible();
     await pause(page, 400);
-    expect((await orange()).filter((x) => x !== 'Comment')).toEqual(['Check-in code']);
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-event-comments] .btn-primary')).backgroundColor === getComputedStyle(document.querySelector('[data-open-screen]')).backgroundColor)).toBe(false);
+    expect(await orange()).toEqual(['Check-in code']);
     await shots(page, 'mp-03-near');
     await sql(page, `insert into ev_rsvps (event_id, user_id, answer) select $1, user_id, 'maybe' from ev_invitees where event_id = $1 on conflict do nothing`, [small]);
     await open(page, `/events/#/events/e/${small}`, '[data-answers]');

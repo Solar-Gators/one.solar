@@ -7,7 +7,7 @@ import { bar, calendarTile, dateChip, dateWords } from '../../../../shared/look.
 import { esc } from '../../ui.js';
 import { phase, whenText } from '../../events/core.js';
 import { placeText } from '../../events/teams.js';
-import { dayKey, phaseChip } from './kit.js';
+import { dayKey, timeText, phaseChip } from './kit.js';
 
 /** A kind of event has a name the team chose; its icon goes by that. */
 const ICONS = [[/test|drive|race/i, 'flask'], [/work|build|shop/i, 'wrench'], [/outreach|visit|recruit|tabling|fair/i, 'speaker'], [/hall|meeting|social/i, 'people']];
@@ -29,7 +29,8 @@ export function whenChip(e) {
   const day = dayKey(e.starts_at), on = { today: dayKey(new Date()) };
   return `${dateWords(day, on).tone === 'soon' ? dateChip(day, { ...on, what: 'On' }) : ''}${phaseChip(e)}`;
 }
-export const eventFacts = (b, e, { place = esc(placeText(e)) } = {}) => `${e.kind === 'shift' ? fact('people', 'Shift') : kindFact(b, e)}${fact('clock', esc(hoursText(e)))}${place ? fact('place', place) : ''}`;
+/** startOnly: when it begins, without the end. */
+export const eventFacts = (b, e, { place = esc(placeText(e)), startOnly = false } = {}) => `${e.kind === 'shift' ? fact('people', 'Shift') : kindFact(b, e)}${fact('clock', esc(startOnly ? timeText(e.starts_at) : hoursText(e)))}${place ? fact('place', place) : ''}`;
 
 /** The answers in the order they're drawn: [which, in words, how the bar draws it]. */
 export const ANSWERS = [['yes', 'going', 'main'], ['maybe', 'maybe', 'soft'], ['no', 'can\'t', 'rest'], ['none', 'no answer', 'wait']];

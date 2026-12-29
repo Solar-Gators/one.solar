@@ -75,7 +75,7 @@ function answersCard(b, e, { answers, myInvite, myRsvp, host, ctx }) {
   const title = n ? `${n} ${n === 1 ? 'hasn\'t' : 'haven\'t'} answered` : all ? 'Everyone has answered' : 'Nobody is invited yet';
   const faces = (ids) => `${ids.map((id) => personName(b, id)).sort((x, y) => x.localeCompare(y)).slice(0, FACES).map((name) => face(name)).join('')}${ids.length > FACES ? `<span class="muted small">+${ids.length - FACES}</span>` : ''}`;
   return `<section class="card ev-answers${button.includes('data-remind>') ? ' os-next" data-next' : '"'} data-answers>
-    <div class="ev-ask-head">${kindTile('people', { name: '' })}<h2>${title}</h2>${n ? `<span class="muted ev-answers-who">${esc(whoWords(b, answers.none, me))}</span>` : ''}${button ? `<span class="ev-answers-do">${button}</span>` : ''}</div>
+    <div class="ev-ask-head">${kindTile('people', { name: '' }).replace('tone-gray', 'tone-blue')}<h2>${title}</h2>${n ? `<span class="muted ev-answers-who">${esc(whoWords(b, answers.none, me))}</span>` : ''}${button ? `<span class="ev-answers-do">${button}</span>` : ''}</div>
     ${all ? `${answersBar(answers)}<div class="ev-says">${ANSWERS.map(([k, words, look]) => `<div><p><i class="ev-key is-${look}" aria-hidden="true"></i><span><b>${answers[k].length}</b> ${words}</span></p>
       <div class="ev-faces">${answers[k].length ? faces(answers[k]) : '<span class="muted small">Nobody</span>'}</div></div>`).join('')}</div>` : ''}
     ${answers.excused.length ? `<p class="muted small ev-answers-more">${answers.excused.length} excused</p>` : ''}

@@ -52,8 +52,8 @@ export async function renderEventList(el, ctx) {
     const says = !seesAnswers(e) || e.cancelled_at ? '' : e.ask_rsvp && rows.invitees.length
       ? `<div class="ev-row-says">${answersBar(a)}<p>${ANSWERS.map(([k, words]) => `<span${k === 'yes' ? ' class="is-main"' : ''}><b>${a[k].length}</b> ${words}</span>`).join('')}</p></div>`
       : `<div class="ev-row-says"><p><span><b>${rows.invitees.length}</b> invited</span></p></div>`;
-    return eventRow({ tile: eventTile(e), title: e.title, href: eventHref(e.id), facts: `${eventFacts(b, e)}${whenChip(e)}`,
-      actions: `${says}${e.host_id ? face(personName(b, e.host_id), { size: 'lg' }) : ''}`, attrs: `data-event="${esc(e.id)}"` });
+    return eventRow({ tile: eventTile(e), title: e.title, href: eventHref(e.id), facts: eventFacts(b, e, { startOnly: true }),
+      actions: `${whenChip(e)}${says}${e.host_id ? face(personName(b, e.host_id), { size: 'lg' }) : ''}`, attrs: `data-event="${esc(e.id)}"` });
   };
   const calendar = (list, now) => WEEKS.map((words, w) => {
     const those = list.filter((e) => weekOf(e, now) === w);

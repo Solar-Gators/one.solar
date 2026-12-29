@@ -45,7 +45,7 @@ body.os-framed:has(main .card.os-next) .os-create .btn-primary:hover { backgroun
 .ev-row-says .is-main { color: var(--text); }
 .ev-row-says .os-bar { height: 9px; }
 .ev-all .ev-share { min-width: 170px; }
-@media (max-width: 640px) { .ev-row-says { flex: 1; width: auto; min-width: 0; } }
+@media (max-width: 640px) { .ev-row-says { flex: 1 1 calc(100% - 44px); width: auto; min-width: 0; } }
 @media (max-width: 760px) { .table.request-cards.ev-all td[data-label="Came"] { grid-column: span 2; } }
 /* This semester: a ring, and a square for each event */
 .ev-season { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
