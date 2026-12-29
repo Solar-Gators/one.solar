@@ -1,5 +1,5 @@
 /**
- * Showing alumni an idea, and "I can help" (159): who may share, what a stranger sees and may do, the limits on the form, the
+ * Showing alumni an idea, and "I can help" (163): who may share, what a stranger sees and may do, the limits on the form, the
  * team's answer, what is counted, and how it ends.
  *
  *   node tests/alumniAsk.test.mjs
@@ -102,12 +102,12 @@ await db.exec('commit');
 await test('the Inbox keeps every line it had before: each step still calls the one before it', async () => {
   const chain = async (fn, seen = []) => {
     const { prosrc } = await one(`select prosrc from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [fn]);
-    const before = prosrc.match(new RegExp(`\\b(${fn.replace(/_\d+$/, '')}_\\d+)\\(`))?.[1];
+    const before = prosrc.match(new RegExp(`\\b(${fn.replace(/_(\d+|before_\w+)$/, '')}_(?:\\d+|before_\\w+))\\(`))?.[1];
     return before ? chain(before, [...seen, before]) : seen;
   };
-  const all_ = (await all(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(my_notice_updates|my_inbox)_\\d+$'`)).map((r) => r.proname).sort();
+  const all_ = (await all(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(my_notice_updates|my_inbox)_(\\d+|before_\\w+)$'`)).map((r) => r.proname).sort();
   assert.deepEqual([...await chain('my_notice_updates'), ...await chain('my_inbox')].sort(), all_);
-  assert.ok(all_.length >= 4);
+  assert.ok(all_.length >= 6 && all_.includes('my_notice_updates_before_scope'));
 });
 
 // ---- sharing ---------------------------------------------------------------------------------------------------------

@@ -102,7 +102,8 @@ export const takeOut = (text, word) => without(text, (s) => s.includes(word));
 export function startFrom(description, names = null) {
   const left = [];
   let summary = '';
-  const body = without(description, (s) => {
+  const words = String(description || '').replace(/\[picture(?:: [^\]\n]*)?\]/g, '');   // pictures in the item's text (161) don't come along
+  const body = without(words, (s) => {
     if (flagsIn({ s }, names).length) return left.push(s);
     return !summary && s.length <= 300 && /^[\p{L}\d]/u.test(s) && (summary = s);
   });

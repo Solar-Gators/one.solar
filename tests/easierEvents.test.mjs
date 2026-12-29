@@ -58,7 +58,7 @@ async function rejects(promise, pattern, code) {
   }
   throw new Error(`expected an error matching ${pattern}`);
 }
-const at = (hours) => new Date(Date.now() + hours * 36e5).toISOString();
+const at = (hours, now = Date.now()) => new Date(now + hours * 36e5).toISOString();
 const same = (a, b) => assert.deepEqual([...a].sort(), [...b].sort());
 const mail = async () => (await db.query(`delete from notification_outbox returning recipient_id, event, payload`)).rows;
 const news = async (uid, kind) => (await by(uid, 'my_updates')).items.filter((x) => x.kind === kind);
@@ -192,7 +192,8 @@ await test('checked in by hand after the event: on time or late as said, at the 
 
 // ---- 4. every week
 await test('every week: ordinary events, one invitation with the dates, all or none, at most 26', async () => {
-  const times = [3, 1, 2].map((w) => ({ starts_at: at(168 * w), ends_at: at(168 * w + 2) }));
+  const now = Date.now();   // one moment for all: two hours is exactly two hours
+  const times = [3, 1, 2].map((w) => ({ starts_at: at(168 * w, now), ends_at: at(168 * w + 2, now) }));
   const p = { title: 'Workday', location: 'Shop', invite: { people: everyone }, late_after_min: '5', notify: true };
   await mail();
   const made = await by(lead, 'ev_save_repeat', p, JSON.stringify(times));

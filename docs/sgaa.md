@@ -50,7 +50,7 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 | `sgaa.messages` See alumni messages | read every message alumni sent (contacts always see their own) | E-board, Coordinator, Admin |
 | `sgaa.alumni` Approve alumni | see who asked to join as an alum, approve or decline | CE, E-board, Coordinator, Admin |
 
-## From a work item to an alum's help (159)
+## From a work item to an alum's help (163)
 
 1. **Share with alumni…** is in a work item's **⋯** menu, only for the Space's leads (the subsystem's leads and the Space's own lead), Chief
    Engineers, Admins and people with *Edit the Alumni page*. The database checks it too (`sgaa_ask_of`, `sgaa_save_ask`).
@@ -85,7 +85,7 @@ Also:
   idea looks, and what to point out), `picture.js`, `lib.js` (pure helpers, tested in Node like `idea.js`), `sgaa.css`. Like
   Solar Evals, it's its own app, using one.solar's shared top bar and sign-in. It uses Orders' Supabase client
   (`orders/js/supabase.js`) so the fake dev server can swap it.
-- Public pages read everything in one call, `sgaa_hub()`, which also works without signing in. Since 159 it is the only way in
+- Public pages read everything in one call, `sgaa_hub()`, which also works without signing in. Since 163 it is the only way in
   without signing in: the tables themselves can't be read. Every write is a
   `security definer` function (`sgaa_*`) that checks the permission itself.
 - Tables: `sgaa_alumni` (alum status and directory card, with per-field visibility), `sgaa_contacts`, `sgaa_needs`,

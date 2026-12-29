@@ -88,7 +88,7 @@ const FALLBACK: Record<string, Template> = {
     subject: 'Alumni: {what}',
     body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the Alumni page.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
   },
-  // "I can help" on the Alumni page (159). These three go to the person who offered, who may have no account.
+  // "I can help" on the Alumni page (163). These three go to the person who offered, who may have no account.
   sgaa_confirm: {
     subject: 'Is this offer from you?',
     body: 'Someone, hopefully you, offered to help the Solar Gators with "{what}".\nOpen the link to send it to the team. It works for three days.\nWasn\'t you? Ignore this, and the offer is deleted.',

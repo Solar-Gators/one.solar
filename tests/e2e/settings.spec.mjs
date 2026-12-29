@@ -65,7 +65,7 @@ test('Ctrl + K finds settings on every page; a Member finds only their own', asy
   await page.locator('.os-pal input').fill('approval rules');
   await expect(rows.first()).toContainText('Approval rules');
   await page.keyboard.press('Escape');
-  await open(page, '/scope-map/', '.brand');   // no sign-in of its own
+  await open(page, '/gatorwire/', '#root > *');   // no sign-in of its own
   await page.keyboard.press('Control+k');
   await page.locator('.os-pal input').fill('approval rules');
   await expect(rows.first()).toContainText('Approval rules');

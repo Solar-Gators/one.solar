@@ -9,7 +9,7 @@
  */
 import { esc, fmtDateTime } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
+import { holdsValue, PRESS, pressWords, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
 import { formDialog, toast, conditionDialog, personName, invalidate, loadConfig, can } from './kit.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { ask } from '../../../../shared/ask.js';
@@ -128,7 +128,6 @@ export async function showWorkflow(b, cfg, item) {
   if (m.statuses.every((s) => !s.x && !s.y)) m.statuses.forEach((s, n) => Object.assign(s, { x: 40 + n * 190, y: 70 }));
   const name = (id) => m.statuses.find((s) => s.id === id)?.name || 'Any status';
   const here = m.transitions.filter((t) => (t.from_status || item.status_id) === item.status_id && t.to_status !== item.status_id);
-  const editors = cfg.roles.filter((r) => r.caps?.includes('workflows')).map((r) => r.name);
   const mayEdit = can(b, item.project_id, 'workflows');
   const project = b.projectById?.get(item.project_id);
   await formDialog({ title: `Workflow: ${esc(wf.name)}`, submit: '', wide: true,
@@ -136,9 +135,9 @@ export async function showWorkflow(b, cfg, item) {
       <div class="pm-wf-canvas">${workflowSvg(m, { current: item.status_id })}</div>
       <h3>From here it can go to</h3>
       ${here.length ? `<ul class="pm-mini">${here.map((t) => `<li><strong>${esc(name(t.to_status))}</strong>${t.name !== name(t.to_status) && !/^(Move to|Back to) /.test(t.name) ? ` <span class="muted">(${esc(t.name)})</span>` : ''}
-        ${[t.role_ids?.length && `only ${t.role_ids.map((id) => cfg.roles.find((r) => r.id === id)?.name).filter(Boolean).join(' / ')}`, t.require_approval && 'needs approval', t.require_comment && 'asks for a comment',
+        ${[t.role_ids?.length && `only ${pressWords(cfg, t.role_ids)}`, t.require_approval && 'needs approval', t.require_comment && 'asks for a comment',
           t.require_fields?.length && `needs ${t.require_fields.map((k) => fieldLabel(k, cfg.fields)).join(', ')}`].filter(Boolean).map((x) => ` · <span class="muted small">${esc(x)}</span>`).join('')}</li>`).join('')}</ul>` : '<p class="muted">Nowhere: no move leads out of this status.</p>'}
-      <p class="hint">Who can change this workflow: ${esc(editors.join(', ') || 'Space admins')} (Settings → Statuses)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
+      <p class="hint">Who can change this workflow: whoever runs this Space (Settings → Statuses)${mayEdit && project ? `. <a href="#/projects/p/${encodeURIComponent(project.key)}/settings/workflows/${esc(wf.id)}">Edit it</a>` : ''}.</p>`,
     onOpen(form, dialog) { form.querySelector('[data-cancel]').textContent = 'Close'; form.addEventListener('click', (e) => e.target.closest('a[href]') && dialog.close()); },
   });
 }
@@ -164,7 +163,7 @@ export async function renderWorkflows(el, scope) {
   const sName = (id) => m.statuses.find((s) => s.id === id)?.name || 'Any status';
 
   const svg = () => workflowSvg(m);
-  const rules = (t) => [t.role_ids?.length ? `only ${t.role_ids.map((id) => cfg.roles.find((r) => r.id === id)?.name).filter(Boolean).join(' / ')}` : '',
+  const rules = (t) => [t.role_ids?.length ? `only ${pressWords(cfg, t.role_ids)}` : '',
     t.require_fields?.length ? `needs ${t.require_fields.map((k) => fieldLabel(k, cfg.fields)).join(', ')}` : '', t.require_comment ? 'needs a comment' : '',
     t.require_approval ? `needs approval${t.no_self_approval ? ' (not the owner\'s own)' : ''}` : '', t.conditions ? `if ${filterText(t.conditions)}` : '', t.actions?.length ? `then ${t.actions.length} action${t.actions.length === 1 ? '' : 's'}` : '']
     .filter(Boolean).join(' · ');
@@ -447,11 +446,11 @@ function moveDialog(b, cfg, m, tr, { fixed = false } = {}) {
         <div class="field"><label for="mv-from">From</label><select id="mv-from" name="from" ${fixed ? 'disabled' : ''}>${opt('', 'Any status', !tr?.from_status)}${m.statuses.map((s) => opt(s.id, s.name, tr?.from_status === s.id)).join('')}</select></div>
         <div class="field"><label for="mv-to">To</label><select id="mv-to" name="to" required ${fixed ? 'disabled' : ''}>${m.statuses.map((s) => opt(s.id, s.name, tr?.to_status === s.id)).join('')}</select></div>
         <div class="field span-4"><label for="mv-desc">Explanation shown when making the move (optional)</label><input id="mv-desc" name="description" type="text" maxlength="500" value="${esc(tr?.description || '')}"></div></div>
-      <fieldset class="pm-section"><legend>Who can make it</legend><div class="pm-checks">${cfg.roles.map((r) => `<label class="pm-check"><input type="checkbox" name="role" value="${esc(r.id)}" ${tr?.role_ids?.includes(r.id) ? 'checked' : ''}> ${esc(r.name)}</label>`).join('')}</div>
-        <p class="hint">None ticked: anyone whose Space role may move items.</p></fieldset>
+      <fieldset class="pm-section"><legend>Who can press it</legend><div class="pm-checks">${cfg.roles.filter((r) => PRESS[r.key]).map((r) => `<label class="pm-check"><input type="checkbox" name="role" value="${esc(r.id)}" ${tr?.role_ids?.includes(r.id) ? 'checked' : ''}> ${esc(PRESS[r.key][0].toUpperCase() + PRESS[r.key].slice(1))}</label>`).join('')}</div>
+        <p class="hint">None ticked: anyone who works here.</p></fieldset>
       <fieldset class="pm-section"><legend>What it needs first</legend><div class="pm-checks">${fields.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="req" value="${esc(k)}" ${tr?.require_fields?.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
         <div class="pm-checks" style="margin-top:8px"><label class="pm-check"><input type="checkbox" name="comment" ${tr?.require_comment ? 'checked' : ''}> A comment</label>
-          <label class="pm-check"><input type="checkbox" name="approval" ${tr?.require_approval ? 'checked' : ''}> Approval by someone whose role may approve</label>
+          <label class="pm-check"><input type="checkbox" name="approval" ${tr?.require_approval ? 'checked' : ''}> Approval by whoever runs this Space</label>
           <label class="pm-check"><input type="checkbox" name="noself" ${tr?.no_self_approval ? 'checked' : ''}> …who isn't the item's owner</label></div>
         <p>Only when: <span data-cond-text class="muted">${esc(filterText(conditions) || 'always')}</span> <button type="button" class="btn btn-sm" data-cond>Set a condition</button></p>
         <p class="hint">More fields can be asked for (not required) on this move's own form: Settings → Kinds of work → Form &amp; fields → "When making a move".</p></fieldset>

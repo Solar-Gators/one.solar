@@ -22,6 +22,7 @@ import { groupSponsors, sponsorKey } from '../sponsorGroups.js';
 import { relatedPanel } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
+import { followDate } from '../followDate.js';
 import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, promiseDue, setPromiseDone, canTick } from './sponsors.js';
 
 const WRITE_UPS = {
@@ -30,7 +31,10 @@ const WRITE_UPS = {
 };
 const shown = { empty: false, details: false };   // folded parts opened, kept while moving between sponsors
 const sending = new Set();   // notes being posted: a redraw meanwhile mustn't let one be posted twice
-let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, by: who typed it, text: { comment, contact, description, playbook }, was: {…}, promise: null | the promise being written }
+let kept = null;   // what's typed but not saved, carried over this page's own redraws: { id, by: who typed it, text: { comment, contact, description, playbook }, was: {…}, promise: null | the promise being written, follow: the follow-up date picked while logging a contact }
+
+// "Follow up again?" while logging a contact: nothing is picked to start with, and then the date stays as it is.
+const FOLLOW = [['week', 'In 1 week'], ['two', 'In 2 weeks'], ['month', 'In a month'], ['pick', 'Pick a date'], ['no', 'No']];
 
 /** "Jan 8", or "Jan 8, 2028" when it isn't this year. */
 const shortDate = (d) => fmtDate(d).replace(`, ${today().slice(0, 4)}`, '');
@@ -194,6 +198,16 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   };
 
   const mayLog = editable || isLead;
+  // ---- Follow up again? (in Log contact) draft.follow: { key, date } once something was picked ----
+  const asksFollow = editable && working;
+  const followHtml = () => {
+    const f = draft.follow, was = !card.follow_up ? '' : `It ${card.follow_up < today() ? 'was' : 'is'} due ${shortDate(card.follow_up)}.`;
+    const then = !f ? (was ? 'Pick one, or it stays like that.' : '') : f.date ? `The follow-up will be on ${shortDate(f.date)}.` : was ? 'That date is taken off.' : 'No follow-up date.';
+    return `<span class="sp-follow-label" id="follow-label">Follow up again?</span>
+      <div class="sp-follow-picks" role="group" aria-labelledby="follow-label">${FOLLOW.map(([key, label]) =>
+        `<button type="button" class="btn btn-sm" data-follow="${key}" aria-pressed="${f?.key === key}">${key === 'pick' && f?.key === 'pick' ? esc(shortDate(f.date)) : label}</button>`).join('')}</div>
+      <p class="muted small" role="status">${[was, then].filter(Boolean).join(' ')}</p>`;
+  };
   el.innerHTML = `
     ${takeFlash()}
     <p class="sp-crumb muted"><a href="#/sponsors">Sponsors</a> / ${esc(card.name)}</p>
@@ -217,7 +231,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </div>
     </div>
     <div id="card-errors"></div>
-    ${mayLog ? `<form id="contact-form" class="card contact-box" ${typingOn(box('contact')) || typingOn(box('contact-date')) ? '' : 'hidden'} novalidate>
+    ${mayLog ? `<form id="contact-form" class="card contact-box" ${typingOn(box('contact')) || typingOn(box('contact-date')) || draft.follow ? '' : 'hidden'} novalidate>
       <h2>Log contact</h2>
       <p class="muted small">After emailing or calling them. It goes in Notes and history, sets the date contacted, and moves a card in ${esc(stages[0].label)} to ${esc(stageLabel(contactedStage(stages)))}.</p>
       <div class="form-grid">
@@ -225,6 +239,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         <div class="field span-2"><label for="contact-note">What happened <span class="muted small">(optional)</span></label>
           <textarea id="contact-note" data-typing="${box('contact')}" rows="2" placeholder="e.g. Emailed Cindy the sponsorship packet; she'll ask her manager."></textarea></div>
       </div>
+      ${asksFollow ? `<div class="sp-follow" data-follow-box>${followHtml()}</div>` : ''}
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="contact-cancel">Cancel</button><button type="submit" class="btn btn-primary">Log it</button></div>
     </form>` : ''}
     <div class="detail-layout sp-page">
@@ -522,7 +537,13 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   sendOnce(contactForm, 'contact', async (text) => {
     await api.logSponsorContact(card.id, el.querySelector('#contact-date').value, text);
     typed(box('contact-date'));
-    setFlash('Logged. The date contacted is set.');
+    const f = draft.follow;
+    delete draft.follow;
+    if (!f || (card.follow_up || '') === f.date) return setFlash('Logged. The date contacted is set.'), true;
+    // the contact is logged already: if only this fails, sending it again would log it twice
+    await api.saveSponsorCard(card.id, { follow_up: f.date }).then(
+      () => setFlash(`Logged. ${f.date ? `The follow-up is on ${shortDate(f.date)}` : 'The follow-up date is taken off'}${card.follow_up ? ` (it was ${shortDate(card.follow_up)})` : ''}.`),
+      (err) => setFlash(`Logged, but the follow-up date didn't change: ${err.message}`, 'error'));
     return true;
   });
 
@@ -541,6 +562,20 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const btn = e.target.closest('button');
     if (!btn) return;
     try {
+      if (btn.dataset.follow) {
+        const key = btn.dataset.follow;
+        const redrawFollow = () => {
+          el.querySelector('[data-follow-box]').innerHTML = followHtml();
+          el.querySelector(`[data-follow="${key}"]`).focus();
+        };
+        if (key === 'pick') {
+          const date = await pickDate(btn, draft.follow?.date || card.follow_up, { label: 'Follow up on' });
+          if (date === undefined) return;
+          draft.follow = date ? { key, date } : { key: 'no', date: '' };
+        } else if (draft.follow?.key === key) delete draft.follow;   // pressed again: not picked after all
+        else draft.follow = { key, date: key === 'no' ? '' : followDate(key, today()) };
+        return redrawFollow();
+      }
       if (btn.dataset.f) return await change(FIELDS.find((f) => f.key === btn.dataset.f), btn);
       if (btn.closest('#sp-promised')) return await promiseClick(btn);
       if (btn.hasAttribute('data-next-date')) return await change(FIELDS.find((f) => f.key === 'follow_up'), btn);
@@ -578,6 +613,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         if (btn.id === 'log-contact') return (contactForm.hidden = false, contactForm.querySelector('#contact-note').focus());
         if (draft.text.contact?.trim() && !(await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) return;
         delete draft.text.contact;
+        delete draft.follow;
+        if (asksFollow) el.querySelector('[data-follow-box]').innerHTML = followHtml();
         for (const key of ['contact', 'contact-date']) dropDraft(box(key));
         contactForm.reset();
         contactForm.hidden = true;

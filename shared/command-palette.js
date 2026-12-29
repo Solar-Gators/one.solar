@@ -32,7 +32,7 @@ export function registerCommands(list) {
 
 /**
  * Who's here, so the palette offers the settings they may change: shared/frame.js says so in every app with a sign-in. The
- * answer is kept in this browser for the pages without one (GatorWire, the CE Scope Map); signing out clears it. It only
+ * answer is kept in this browser for the pages without one (GatorWire); signing out clears it. It only
  * decides what's listed: each page, and the database, check again.
  */
 const ACCESS = 'onesolar:settings-access';

@@ -1,4 +1,4 @@
-select public.migration_begin(159);
+select public.migration_begin(163);
 
 -- =============================================================================
 -- Alumni page: show alumni an idea, and let them offer to help
@@ -133,7 +133,7 @@ as $$
     or exists (select 1 from pm_projects p where p.archived_at is null and pmx_leads_space(p.id, auth.uid())));
 $$;
 
--- Same as 142, except: who may share (above), and it is always a draft. Someone looks at the preview and publishes it.
+-- 161's (pictures as words), except: who may share (above), and it is always a draft. Someone looks at the preview and publishes it.
 create or replace function public.sgaa_share_from_projects(p_project uuid, p_item uuid, p_on boolean)
 returns uuid
 language plpgsql security definer set search_path = public, pg_temp
@@ -333,9 +333,16 @@ end;
 $$;
 
 -- ---- 4. archived or deleted ------------------------------------------------------------------------------------------
-alter table public.os_notices drop constraint if exists os_notices_kind_check;
-alter table public.os_notices add constraint os_notices_kind_check
-  check (kind in ('eval_shared', 'event_cancelled', 'role', 'order', 'sponsor_lead', 'joined', 'wiring', 'paid_back', 'handover', 'event_moved', 'event_ask', 'alumni'));
+-- One more kind of notice, next to whichever there are by now (the way 162 does it).
+do $$
+declare v_kinds text;
+begin
+  select string_agg(distinct quote_literal(m[1]), ', ') into v_kinds from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
+  where c.conname = 'os_notices_kind_check' and c.conrelid = 'public.os_notices'::regclass and m[1] <> 'alumni';
+  if v_kinds is null then raise exception 'os_notices has no list of kinds to add to'; end if;
+  alter table public.os_notices drop constraint os_notices_kind_check;
+  execute format('alter table public.os_notices add constraint os_notices_kind_check check (kind in (%s, %L))', v_kinds, 'alumni');
+end $$;
 
 /** Off the public page, a draft again; whoever shared or published it is told. */
 create or replace function public.sgaa_take_down(p_need uuid, p_why text)
@@ -800,7 +807,7 @@ end;
 $$;
 
 -- ---- 9. a year ------------------------------------------------------------------------------------------------------------------
-/** Same as 155, plus offers to help (159). */
+/** Same as 155, plus offers to help (163). */
 create or replace function public.person_details_expire()
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -913,7 +920,7 @@ begin
   delete from ai_connections where user_id = old.id;
   delete from sgaa_contacts where user_id = old.id;
   delete from sgaa_alumni where user_id = old.id;
-  update sgaa_offers set email = '' where from_id = old.id;   -- 159
+  update sgaa_offers set email = '' where from_id = old.id;   -- 163
   delete from os_saved_once where user_id = old.id;   -- 145: what their pages saved, to answer the same save sent twice
   delete from pm_last_moves where user_id = old.id;   -- 151: their own Undo
   delete from season_people where user_id = old.id;   -- 138: someone who is removed goes from past seasons' lists too
@@ -987,11 +994,11 @@ $$;
 -- ---- Inbox --------------------------------------------------------------------------------------------------------------
 /* What was there, and needs that came off the Alumni page. */
 do $$ begin
-  if to_regprocedure('public.my_notice_updates_158()') is null then alter function public.my_notice_updates() rename to my_notice_updates_158; end if;
+  if to_regprocedure('public.my_notice_updates_162()') is null then alter function public.my_notice_updates() rename to my_notice_updates_162; end if;
 end $$;
 create or replace function public.my_notice_updates()
 returns jsonb language sql stable set search_path = public, pg_temp as $$
-  select my_notice_updates_158()
+  select my_notice_updates_162()
     || coalesce((select jsonb_agg(jsonb_build_object('id', 's' || s.id, 'app', 'sgaa', 'kind', 'alumni', 'title', s.title, 'note', s.body,
       'href', 'sgaa/#/offers/' || s.ref_id, 'at', s.created_at, 'unread', s.read_at is null))
       from (select * from os_notices where user_id = auth.uid() and kind = 'alumni' order by read_at is null desc, created_at desc limit 20) s), '[]');
@@ -1023,26 +1030,26 @@ $$;
 
 /* What was there, and offers from alumni. */
 do $$ begin
-  if to_regprocedure('public.my_inbox_134()') is null then alter function public.my_inbox() rename to my_inbox_134; end if;
+  if to_regprocedure('public.my_inbox_162()') is null then alter function public.my_inbox() rename to my_inbox_162; end if;
 end $$;
 create or replace function public.my_inbox()
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select sgaa_inbox() || my_inbox_134() $$;
+as $$ select sgaa_inbox() || my_inbox_162() $$;
 
 -- ---- who may call what ----------------------------------------------------------------------------------------------------
 revoke execute on function public.sgaa_shares_from(uuid, uuid), public.sgaa_require_share(uuid), public.sgaa_put_need(uuid, jsonb), public.sgaa_take_down(uuid, text),
   public.sgaa_item_away(), public.sgaa_item_changed(), public.sgaa_archived_photo(), public.sgaa_mail_on(), public.sgaa_offers_tidy(), public.sgaa_answerers(uuid), public.sgaa_may_answer(uuid), public.sgaa_require_answer(uuid),
   public.sgaa_arrived(public.sgaa_offers), public.person_details_expire(), public.person_account_deleted() from public, anon, authenticated;
 revoke execute on function public.sgaa_shares(), public.sgaa_photo_used(text), public.sgaa_photos_unused(text[]), public.sgaa_ask_of(uuid), public.sgaa_save_ask(uuid, jsonb),
-  public.my_notice_updates(), public.my_notice_updates_158(),
+  public.my_notice_updates(), public.my_notice_updates_162(),
   public.sgaa_offers_of(uuid), public.sgaa_answer_offer(uuid, text, text, text), public.sgaa_offer_arrived(uuid, boolean), public.sgaa_offer_card(uuid),
-  public.sgaa_end_need(uuid, text, text), public.sgaa_tell_helpers(uuid, text), public.sgaa_inbox(), public.my_inbox(), public.my_inbox_134() from public, anon;
+  public.sgaa_end_need(uuid, text, text), public.sgaa_tell_helpers(uuid, text), public.sgaa_inbox(), public.my_inbox(), public.my_inbox_162() from public, anon;
 grant execute on function public.sgaa_shares(), public.sgaa_photo_used(text), public.sgaa_photos_unused(text[]), public.sgaa_ask_of(uuid), public.sgaa_save_ask(uuid, jsonb),
-  public.my_notice_updates(), public.my_notice_updates_158(),
+  public.my_notice_updates(), public.my_notice_updates_162(),
   public.sgaa_offers_of(uuid), public.sgaa_answer_offer(uuid, text, text, text), public.sgaa_offer_arrived(uuid, boolean), public.sgaa_offer_card(uuid),
-  public.sgaa_end_need(uuid, text, text), public.sgaa_tell_helpers(uuid, text), public.sgaa_inbox(), public.my_inbox(), public.my_inbox_134() to authenticated;
+  public.sgaa_end_need(uuid, text, text), public.sgaa_tell_helpers(uuid, text), public.sgaa_inbox(), public.my_inbox(), public.my_inbox_162() to authenticated;
 -- Works signed out.
 revoke execute on function public.sgaa_offer(jsonb), public.sgaa_offer_link(text, text) from public;
 grant execute on function public.sgaa_offer(jsonb), public.sgaa_offer_link(text, text) to anon, authenticated;
 
-select public.migration_done(159, '159_alumni_ask.sql');
+select public.migration_done(163, '163_alumni_ask.sql');

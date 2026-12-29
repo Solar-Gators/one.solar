@@ -1,5 +1,5 @@
 /**
- * From a work item to an alum's help (159): a lead shows it to alumni from the item's ⋯ menu, a stranger offers help without an account and
+ * From a work item to an alum's help (163): a lead shows it to alumni from the item's ⋯ menu, a stranger offers help without an account and
  * confirms by email, the lead answers and says how it ended. Also what a member and a lead of another Space don't see. Fake backend only.
  */
 import { test, expect } from '@playwright/test';

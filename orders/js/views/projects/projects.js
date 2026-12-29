@@ -4,7 +4,7 @@
  * on each space and across Workbench picks which car's work shows. "New space" starts from a template (the whole
  * configuration: types, workflow, fields, forms, boards, rules, starter items).
  */
-import { esc, fmtDate, setFlash, takeFlash, moreMenu } from '../../ui.js';
+import { esc, fmtDate, setFlash, takeFlash, moreMenu, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, attention } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
@@ -28,7 +28,7 @@ export async function renderProjects(el, { config, rerender }) {
   const byProject = new Map();
   for (const g of rollup.groups) (byProject.get(g.project_id) || byProject.set(g.project_id, []).get(g.project_id)).push(g);
   const q = view.q.trim().toLowerCase();
-  const shown = b.projects.filter((p) => !!p.archived_at === view.archived && (!q || `${p.name} ${p.key} ${p.description}`.toLowerCase().includes(q)));
+  const shown = b.projects.filter((p) => !!p.archived_at === view.archived && (!q || `${p.name} ${p.key} ${plainText(p.description)}`.toLowerCase().includes(q)));
   // one section per CE division (a subsystem's space is in its division); spaces with none last
   const cycles = cyclesOf(b);
   const divs = b.divisions.filter((d) => !d.archived_at).sort((a, z) => (a.sort ?? 0) - (z.sort ?? 0) || a.name.localeCompare(z.name));
@@ -43,14 +43,14 @@ export async function renderProjects(el, { config, rerender }) {
     const org = b.subsystemById.get(p.subsystem_id)?.name || b.divisionById.get(p.division_id)?.name || '';
     return `<a class="card pm-project${why.length ? ' needs-attention' : ''}" href="${projectHref(p.key)}" data-project="${esc(p.key)}">
       <div class="pm-project-top"><h3>${esc(p.name)}</h3><span class="pm-key">${esc(p.key)}</span></div>
-      <div class="muted small">${[org, p.lead_id ? `Manager: ${personName(b, p.lead_id)}` : '', p.visibility === 'private' ? 'Private' : ''].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="muted small">${[org, p.lead_id ? `Lead: ${personName(b, p.lead_id)}` : '', p.visibility === 'private' ? 'Private' : ''].filter(Boolean).map(esc).join(' · ')}</div>
       ${progressBar(pr)}
       <div class="pm-project-nums"><span>${pr.total - pr.done} open</span>${pr.overdue ? `<span class="is-late">${pr.overdue} overdue</span>` : ''}${pr.blocked ? `<span class="is-late">${pr.blocked} blocked</span>` : ''}
         ${pr.nextMs ? `<span title="Next milestone">⚑ ${esc(fmtDate(pr.nextMs))}${pr.nextMs < todayISO() ? ' (late)' : ''}</span>` : ''}</div>
       ${why.length ? `<div class="pm-attention" title="Why this Space may need someone to step in">⚠ ${esc(why.join('; '))}</div>` : ''}${updateLine(p, latest[p.id])}</a>`;
   };
 
-  el.innerHTML = `${takeFlash()}${header('Spaces', 'Every Space you can see. What you can change in each one depends on your role in it.',
+  el.innerHTML = `${takeFlash()}${header('Spaces', 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
     `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
@@ -105,7 +105,7 @@ export async function createProjectDialog(b, templateId = null) {
         <div class="field span-2"><label for="np-lead">Space lead</label>${peopleField('lead', 'np-lead', b, b.me, { blank: 'Nobody yet' })}</div>
         <div class="field span-2"><label for="np-div">CE division</label><select id="np-div" name="division" data-division><option value="">—</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('')}</select></div>
         <div class="field span-2"><label for="np-sub">Subsystem</label><select id="np-sub" name="subsystem" data-subsystem><option value="">—</option>${b.subsystems.filter((s) => !s.archived_at).map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}">${esc(s.name)}</option>`).join('')}</select></div>
-        <div class="field span-2"><label for="np-vis">Who can see it</label><select id="np-vis" name="visibility"><option value="team">The whole team (read-only unless they're added)</option><option value="private">Only people added to it</option></select></div>
+        <div class="field span-2"><label for="np-vis">Who can see it</label><select id="np-vis" name="visibility"><option value="team">The whole team (they can comment)</option><option value="private">Only people added to it</option></select></div>
         <div class="field span-2"><label for="np-start">Start date</label><input id="np-start" name="start" type="date" value="${esc(todayISO())}"><div class="hint">A template's starter items get their dates from this day.</div></div>
       </div>`,
     onOpen(form) {
@@ -128,8 +128,8 @@ export async function createProjectDialog(b, templateId = null) {
     },
     async onSubmit(form) {
       const f = form.elements;
-      const p = await pm.saveProject(null, { name: f.name.value.trim(), key: f.key.value.trim().toUpperCase(), template_id: f.template.value, start_date: f.start.value });
-      return pm.saveProject(p.id, { lead_id: f.lead.value || null, division_id: f.division.value || null, subsystem_id: f.subsystem.value || null, visibility: f.visibility.value });
+      return pm.saveProject(null, { name: f.name.value.trim(), key: f.key.value.trim().toUpperCase(), template_id: f.template.value, start_date: f.start.value,
+        lead_id: f.lead.value || null, division_id: f.division.value || null, subsystem_id: f.subsystem.value || null, visibility: f.visibility.value });
     },
   });
 }

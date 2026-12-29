@@ -7,7 +7,7 @@
  *   node tools/csp.mjs --check  # fail if a page's tag is missing or out of date (tests/site.test.mjs runs it)
  *
  * Why each part is there:
- *   script-src  'unsafe-inline'     Solar Evals and the CE Scope Map are single pages with inline scripts.
+ *   script-src  'unsafe-inline'     Solar Evals is a single page with inline scripts.
  *               'wasm-unsafe-eval'  the local fake backend (PGlite) is WebAssembly; never used on the live site.
  *               cdn.jsdelivr.net    supabase-js and ExcelJS, at exact versions.
  *   style-src   'unsafe-inline'     style="" attributes and inline <style> blocks are everywhere.

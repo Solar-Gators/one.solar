@@ -364,10 +364,8 @@ export const api = {
     remember('request', row);
     const r = hydrate(row);
     // History entries (submitted, resubmitted, withdrawn, ordered, received), from migration 013.
-    const ev = await supabase.from('request_events').select('*').eq('request_id', r.id).order('id');
+    const [ev] = await Promise.all([supabase.from('request_events').select('*').eq('request_id', r.id).order('id'), attachSteps([r]), attachStanding([r])]);
     r.events = ev.error ? [] : ev.data;
-    await attachSteps([r]);
-    await attachStanding([r]);
     return r;
   },
 
@@ -1039,6 +1037,10 @@ export const api = {
   /** What changed on things I follow (101): { unread, items: [{ id, app, kind, title, note, href, at, unread }] }, newest first. */
   async myUpdates() {
     return unwrap(await supabase.rpc('my_updates', {})) || { unread: 0, items: [] };
+  },
+  /** Allow someone to work in a Space or run it, or not now (159). The request comes with its line in my_inbox. */
+  async answerSpaceAccess(id, yes) {
+    unwrap(await supabase.rpc('pm_answer_access', { p_id: id, p_yes: yes }));
   },
   /** Allow someone to edit the wiring in GatorWire, or not now (134). The request comes with its line in my_inbox. */
   async answerWiringAccess(id, yes) {

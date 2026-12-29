@@ -1,7 +1,7 @@
 /**
  * SGAA: the Solar Gators Alumni Association hub (sgaa/). What the team needs, how alumni can help, updates and
  * events, for everyone (signed in or not); "I can help", without an account (offers.js); contacting the team and RSVPs for alumni
- * and the team; Manage for people with "Edit the alumni hub"; "Show alumni" for leads (show.js). The database (052, 159) decides who
+ * and the team; Manage for people with "Edit the alumni hub"; "Show alumni" for leads (show.js). The database (052, 163) decides who
  * may do what; this page only hides what someone can't use.
  *
  * Local testing: http://localhost:5190/sgaa/?fake runs every migration in an in-browser Postgres. Under

@@ -149,6 +149,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
+  **Undo** on the notice gives each item back what it had, and leaves (and names) any that someone changed since; status changes
+  can't be undone together. The rule is in `orders/js/projects/bulkUndo.js`.
 - **Ctrl+K** (⌘K on a Mac) jumps to any project, item (by name or `BAT-12`) or page, or starts a new item. Items you
   opened lately are listed first.
 - **Keyboard shortcuts** (press **?** for the list): **C** new item, **/** search, **J / K** next / previous row,
@@ -167,23 +169,31 @@ Two layers:
    (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all Spaces*
    (Admins: everything in every project, including private ones). Without *See Workbench* a person sees nothing,
    whatever project role they have.
-2. **A role in each project** (Settings → People). A new project has Space admin, Space
-   manager, Contributor, Approver and Viewer; each is a list of what it may do (see the project, comment, create
-   items, edit items, assign people, move items between statuses, approve, archive, plan and schedule, shared
-   boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
-   them or make your own.
+2. **A level in each Space** (159). There are four, they are the same in every Space, and most people never need adding:
 
-**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
-Chief Engineer in its division (People) can do everything in it without being given a role:
-archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
-- deleting items for good, which needs *Archive and delete items*;
-- moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
-  settings* and *Archive and delete items* (Space admin), or an Admin;
-- handing out a role that does more than they can, so not Space admin or Space manager;
-- a private Space they weren't added to.
+| Level | Who has it | What it gives |
+|---|---|---|
+| Can see and comment | everyone on the team (in a private Space: only the people added) | look at everything, comment |
+| Works here | people in the Space's subsystem, and anyone added by name | add, change, move and assign work, plan, link files |
+| Runs it | the Space lead, the Subsystem Lead who leads its subsystem (115), Chief Engineers in its division, and anyone added by name | also settings, statuses, fields, rules, boards, archiving items, approving, and who works here |
+| Builder | only in the Build Space: a list for each process | review a request, start it, say it's ready |
 
-Because of this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an Admin or
-a Chief Engineer in that division does it. Importing a set-up never gives a role more than the importer could give by hand.
+Admins can do everything. Only an Admin moves, hides or archives a Space, or deletes an item for good. **A Space is never deleted**: it
+belongs to its subsystem, so when that is moved or its work changes, an Admin archives it (Settings → Archive).
+
+Settings → People is one list of who has access and why. The rest of the team can see a Space, or work in it too (Build: send requests).
+A move can be limited to people who work here, whoever runs the Space, or builders. In the database each level is a row in `pm_roles`
+(`viewer`, `contributor`, `manager`, and `requester` and `builder` in Build); nobody edits those rows, and a set-up from before the levels
+is turned into them when it is brought in.
+
+**Asking for access (159).** Whatever someone can't do offers *Ask for access*: a value on an item, a save that was refused, the button at
+the top of the Space, a Space's or item's address they can't open. The Space's lead, the people added to run it and its Subsystem Leads get
+it in their Inbox (with none of those, its Chief Engineers; with none of those, the Admins) and answer *Allow* or *Not now* there or in
+Settings → People. The answer is in the asker's Inbox. After a *Not now* the same thing can be asked again after three days. Asking about
+a private Space says the same whether it exists or not.
+
+Because leading a subsystem gives this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an
+Admin or a Chief Engineer in that division does it.
 
 **Mentions everywhere (093).** Typing `@` in any Workbench text box (a comment, the comment asked for when moving
 an item, the description, *Done means*, a long-text field, the new-item form) opens a short list of people that
@@ -191,10 +201,6 @@ narrows as you keep typing the name (↑ ↓, then Enter or Tab; Esc leaves the 
 `@First Last`. The database finds the names when the text is saved (`pmx_mentioned`, triggers on
 `pm_items` and `pm_comments`) and tells only the people newly mentioned, who can see the item, as *mentioned*
 (Inbox, and email if they get those). Saving the same text again tells nobody; `@Ana Li` isn't also `@Ana`.
-
-A project the whole team can see gives everyone a role without being added (Viewer to start with; change it in
-Settings → Who may do what). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
-something their own role can't do; whoever creates a project is its Space admin.
 
 The database checks every change and every read: hiding a button is never the protection.
 
@@ -473,6 +479,22 @@ original in Microsoft 365.
 - **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
   chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
   the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).
+- **Pictures in texts** (161). A description, "done means", a comment, a formatted field and a Space's own texts take pictures: paste one,
+  drop it, or press the picture button over the box. It's in the text where the cursor was, and uploads behind it: Save, and Enter in a
+  comment, wait for it. Click it to size it by its corner, to *Describe* it (read aloud to people who can't see it) or to remove it; with the
+  keyboard, Shift and an arrow choose it, Tab goes to its size and the arrows change that. Ctrl+Z takes any of it back. For the reader it's
+  never wider than the page, and a click opens it big. *Add a photo* next to Comment, and a photo pasted or dropped beside the texts, still
+  go in Files & links.
+  - In the text it's a mark with an id and no address, `![what it shows](picture:<id> 320x213)` (`shared/rich-text.js`), so only our own
+    stored pictures are ever loaded. Where a picture can't show it reads *[picture: what it shows]*: Inbox, emails, Teams, search, the
+    Excel file, a person's AI (which gets its pictures back when it writes the text again: `os_pictures_back`).
+  - The file is one of the item's attachments (`attachments.picture`), so whoever can open the item can open it, and nobody else. Whoever may
+    comment may add one. A new item's pictures wait with its Space (`pm_project_id`) and move to the item when it's made. A copied item or
+    a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 1,600
+    pixels, or a screenshot over 2,000, is made smaller first (`orders/js/textPictures.js`).
+  - On a Build request's form a pasted or dropped picture goes under its Pictures question, also over a text; the button over a text puts one in it.
+  - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
+    the item, to remove for good (`pm_remove_picture`).
 - **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
 - **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
 - On a phone, owner, due date and priority are right under the title instead of at the bottom.

@@ -7,7 +7,6 @@ import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
 import { postOnce } from '../once.js';
 import { spaceWords } from './core.js';
-import { shownSpaceRole } from '../../../shared/shown-words.js';
 
 function toError(e) {
   const err = new Error(spaceWords(e.message) || 'Something went wrong.');
@@ -23,6 +22,8 @@ function toError(e) {
     }
   }
   err.details = [];
+  const [, space, level] = /^access:([0-9a-f-]{36}):(works|runs)$/.exec(e.hint || '') || [];
+  err.access = space ? `${level}:${space}` : null;   // 159: they could ask for this (views/projects/access.js)
   return err;
 }
 function unwrap({ data, error }) {
@@ -41,14 +42,8 @@ export const pm = {
   projects: () => rows(() => supabase.from('pm_projects').select('*').order('name').order('id')),
   programs: () => rows(() => supabase.from('pm_programs').select('*').order('sort').order('name').order('id')),
   myCaps: () => call('pm_my_caps'),
-  /** My project role in each project I've been added to. */
-  myRoles: async (userId) => (userId ? unwrap(await supabase.from('pm_members').select('project_id, role_id').eq('user_id', userId).order('project_id')) : []),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
-  /** Who leads a subsystem (118): user ids. */
-  subsystemLeads: (id) => call('subsystem_leads', { p_sub: id }),
   myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
-  /** Who is in a subsystem (People): they can work in its Space without being added to it. */
-  subsystemPeople: async (id) => unwrap(await supabase.from('person_org').select('user_id, leads').eq('subsystem_id', id).order('leads', { ascending: false })),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),
   templates: async () => unwrap(await supabase.from('pm_templates').select('id, name, description, suggest:config->suggest, version, created_by, updated_at, archived_at').is('archived_at', null).order('name')),
   template: async (id) => unwrap(await supabase.from('pm_templates').select('*').eq('id', id).maybeSingle()),
@@ -65,14 +60,14 @@ export const pm = {
       of('pm_fields', projectId, 'sort'), of('pm_layouts', projectId), of('pm_sprints', projectId, 'created_at'), of('pm_views', projectId, 'name'),
       of('pm_automations', projectId, 'created_at'), rows(() => supabase.from('pm_builders').select('*').eq('project_id', projectId).order('added_at').order('user_id')),
     ]);
-    return { roles: roles.map((r) => ({ ...r, name: shownSpaceRole(r.name), keptName: r.name })), members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders };
+    return { roles, members, workflows, statuses, transitions, types, fields, layouts, sprints, views, automations, builders };
   },
   /** Statuses and types of several projects at once (cross-project boards and timelines). */
   async shapes(projectIds) {
     if (!projectIds.length) return { statuses: [], types: [], transitions: [], fields: [], layouts: [], roles: [], builders: [] };
     const get = (t) => rows(() => supabase.from(t).select('*').in('project_id', projectIds).order('id'));
     const [statuses, types, transitions, fields, layouts, roles, builders] = await Promise.all([get('pm_statuses'), get('pm_types'), get('pm_transitions'), get('pm_fields'), get('pm_layouts'),
-      rows(() => supabase.from('pm_roles').select('*').in('project_id', projectIds).eq('key', 'builder').order('id')),   // 148: only the making Spaces have one
+      rows(() => supabase.from('pm_roles').select('*').in('project_id', projectIds).in('key', ['contributor', 'manager', 'builder']).order('id')),   // the levels a move can be limited to
       rows(() => supabase.from('pm_builders').select('*').in('project_id', projectIds).order('type_id').order('user_id'))]);
     return { statuses, types, transitions, fields, layouts, roles, builders };
   },
@@ -168,8 +163,12 @@ export const pm = {
   kindUsage: () => call('pm_kind_usage', {}),
   saveKind: (id, p) => call('pm_save_kind', { p_id: id, p }),
   saveProject: (id, p) => call('pm_save_project', { p_id: id, p }),
-  saveRole: (projectId, id, p) => call('pm_save_role', { p_project: projectId, p_id: id, p }),
-  deleteRole: (id) => call('pm_delete_role', { p_id: id }),
+  /** 159: { people: [{ id, level: runs|works|sees, why: [lead|subsystem_lead|ce|subsystem|added], role_id }], waiting: [{ id, user, level, note, at }] } */
+  spacePeople: (projectId) => call('pm_space_people', { p_project: projectId }),
+  /** Who is asked for access here, and whether I'm already waiting. */
+  myAccess: (projectId) => call('pm_my_access', { p_project: projectId }),
+  askAccess: (space, level, note) => call('pm_ask_access', { p_space: space, p_level: level, p_note: note }),
+  answerAccess: (id, yes) => call('pm_answer_access', { p_id: id, p_yes: yes }),
   setMember: (projectId, userId, roleId) => call('pm_set_member', { p_project: projectId, p_user: userId, p_role: roleId }),
   /** 148: a making Space: who builds a process, and one more process ({ name, icon, color, copy_from }). */
   setBuilder: (typeId, userId, on) => call('pm_set_builder', { p_type: typeId, p_user: userId, p_on: on }),
@@ -177,6 +176,32 @@ export const pm = {
   /** 148: what a process asks for, all at once; file and picture answers. */
   saveQuestions: (typeId, p) => call('pm_save_questions', { p_type: typeId, p }),
   addFile: (itemId, field, path, file, label, width) => call('pm_add_file', { p_item: itemId, p_field: field, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label, p_width: width }),
+  /** 161: a picture in a text. of: 'item:<id>' or 'space:<id>'. The path has the picture's id, so sending it again after a lost connection is still one. */
+  async addPicture(of, id, file) {
+    const [kind, owner] = of.split(':');
+    const path = `${kind === 'item' ? 'picture' : 'space'}/${owner}/${id}.${{ 'image/jpeg': 'jpg' }[file.type] || file.type.split('/')[1]}`;
+    const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error && !/exists/i.test(up.error.message)) throw new Error(/security|unauthorized/i.test(up.error.message) ? 'You can\'t add pictures here.' : up.error.message);
+    return call('pm_add_picture', { p_kind: kind, p_owner: owner, p_picture: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type });
+  },
+  /** Where to load pictures from, for an hour: [[of, picture], …] → Map('of picture' → address). The text's own first; else one kept elsewhere that I can open. */
+  async pictureLinks(list) {
+    const got = [];
+    const ids = [...new Set(list.map(([, id]) => id))];
+    for (let n = 0; n < ids.length; n += 100) got.push(...unwrap(await supabase.from('attachments').select('picture, path, pm_item_id, pm_project_id').in('picture', ids.slice(n, n + 100)).order('created_at')));
+    if (!got.length) return new Map();
+    const signed = await supabase.storage.from('attachments').createSignedUrls([...new Set(got.map((a) => a.path))], 3600);
+    if (signed.error) throw new Error(signed.error.message);
+    const href = new Map(signed.data.map((s) => [s.path, s.signedUrl]));
+    return new Map(list.map(([of, id]) => {
+      const all = got.filter((a) => a.picture === id);
+      return [`${of} ${id}`, href.get((all.find((a) => (a.pm_item_id || a.pm_project_id) === of.split(':')[1]) || all[0])?.path) || ''];
+    }));
+  },
+  async removePicture({ id }) {
+    const path = await call('pm_remove_picture', { p_id: id });
+    if (path) await supabase.storage.from('attachments').remove([path]);
+  },
   setPicture: (id, p) => call('pm_set_picture', { p_id: id, p }),
   saveType: (projectId, id, p) => call('pm_save_type', { p_project: projectId, p_id: id, p }),
   saveWorkflow: (projectId, id, p) => call('pm_save_workflow', { p_project: projectId, p_id: id, p }),
@@ -195,13 +220,27 @@ export const pm = {
   newCar: null,
   createItem: (op, p) => call('pm_create_item', { p_op: op, p: p.program_id === undefined && !p.parent_id && pm.newCar ? { ...p, program_id: pm.newCar } : p }),
   updateItem: (id, version, p) => call('pm_update_item', { p_id: id, p_version: version, p }),
+  /** For Undo after a change to several items: what they have now. `under`: with everything below them. */
+  async asTheyAre(ids, under = false) {
+    const all = new Map();
+    for (let next = [...new Set(ids)], by = 'id'; next.length; by = 'parent_id') {
+      const found = [];
+      for (let n = 0; n < next.length; n += 100) {
+        const part = next.slice(n, n + 100);
+        found.push(...await rows(() => supabase.from('pm_items').select('id, key, version, parent_id, archived_at, priority, owner_id, start_date, due_date, sprint_id, labels').in(by, part).order('id')));
+      }
+      next = found.filter((r) => !all.has(r.id)).map((r) => r.id);
+      found.forEach((r) => all.set(r.id, r));
+      if (!under) break;
+    }
+    return [...all.values()];
+  },
   bulkUpdate: (ids, p) => call('pm_bulk_update', { p_ids: ids, p }),
   archiveItem: (id, archived) => call('pm_archive_item', { p_id: id, p_archived: archived }),
   /** 092: archived items (the ones archived, not those under them), newest first: { total, items } */
   archived: (p) => call('pm_archived', { p }),
   /** 073; 083 keeps a copy for 90 days (Recently deleted). dryRun only counts what would go (the item and everything under it). */
   deleteItem: (id, dryRun = false) => call('pm_delete_item', { p_id: id, p_dry_run: dryRun }),
-  deleteProject: (id, key) => call('pm_delete_project', { p_id: id, p_key: key }),
   moveItem: (id, p) => call('pm_move_item', { p_id: id, p }),
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
@@ -260,7 +299,7 @@ export const pm = {
   deleteView: (id) => call('pm_delete_view', { p_id: id }),
   savePrefs: (p) => call('pm_save_prefs', { p }),
 
-  // ---- the Alumni page (SGAA, migrations 052 and 159) ----
+  // ---- the Alumni page (SGAA, migrations 052 and 163) ----
   /** What this item shows alumni, for people who may: { may, need }; null for everyone else. */
   alumniAsk: (itemId) => call('sgaa_ask_of', { p_item: itemId }),
   /** The offers to help with it, for the people who may read them; else null. */

@@ -51,13 +51,13 @@ Read: `( SELECT is_member() AS is_member)`
 user_id uuid pk → profiles, role text pk → roles
 
 Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, sgaa_alum_rejoined
+Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, pm_access_person_left, sgaa_alum_rejoined
 
 ### profiles
 id uuid pk, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!, deleted_at timestamptz
 
 Read: `((id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: deleted_person_stays, eval_assignments_cleanup
+Triggers: deleted_person_stays, eval_assignments_cleanup, pm_access_person_left
 
 ### removed_people
 id bigint pk, email text!, full_name text!, roles text[]!, kind text!, note text!, removed_at timestamptz!, removed_by uuid → profiles, removed_by_name text!, cleared_at timestamptz, cleared_by_name text
@@ -96,7 +96,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
 
-## Functions the website calls (45)
+## Functions the website calls (46)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -143,6 +143,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
+- `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`
 
 ## Helpers, only used inside the database (65)
 
@@ -176,7 +177,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_details_expire()` → void · 159:804
+- `person_details_expire()` → void · 163:811
 - `person_email_expired(account uuid, email text, before timestamptz)` → bool · 155:23
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
@@ -226,7 +227,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_names_now` · 146:424
 - `org_subsystem_orders` · 154:24 · 146's; new: a Chief Engineer's rename.
 - `org_subsystem_renamed` · 099:573
-- `person_account_deleted` · 159:851
+- `person_account_deleted` · 163:858
 - `person_lead_settle` · 128:21
 - `record_settings_version` · 008:228
 - `require_member_write` · 044:80 · Writes by someone not on the team: say which of the two they are.

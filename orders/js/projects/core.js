@@ -2,28 +2,13 @@
  * Projects: small pure helpers shared by the pages (tested in Node: tests/projectsModules.test.mjs).
  * Nothing here talks to the database; the rules that matter are enforced there (migration 051).
  */
-import { shownMessage, shownSpaceRole } from '../../../shared/shown-words.js';
+import { shownMessage } from '../../../shared/shown-words.js';
 
-/** What a project role can be allowed to do (pm_roles.caps), with the words the pages use. */
-export const CAPS = [
-  ['view', 'See the Space', 'Open the Space and read everything in it.'],
-  ['comment', 'Comment', 'Write comments and mention people.'],
-  ['create', 'Create items', 'Add work items, link documents, and edit items that are theirs.'],
-  ['edit', 'Edit items', 'Change any item in the Space.'],
-  ['assign', 'Assign people', 'Make someone else the owner of an item.'],
-  ['transition', 'Move items between statuses', 'Make the moves the workflow allows (each move can still be limited to some roles).'],
-  ['approve', 'Approve', 'Approve moves that need approval, and formally accept finished work.'],
-  ['delete', 'Archive and delete items', 'Archive and restore items, delete them (deleted ones can be put back for 90 days), and remove other people\'s comments.'],
-  ['plan', 'Plan and schedule', 'Dependencies, sprints, baselines, rescheduling and calendar events.'],
-  ['boards', 'Shared boards and views', 'Save boards, views and dashboards that everyone in the Space sees.'],
-  ['automations', 'Automation rules', 'Create and change the Space\'s rules.'],
-  ['configure', 'Space settings, kinds of work and fields', 'Space details, kinds of work, custom fields and form layouts.'],
-  ['workflows', 'Workflows', 'Statuses and the moves between them.'],
-  ['members', 'Members and roles', 'Add people, change their role, and edit roles.'],
-];
-
-/** What a role's abilities add up to (the database's pmx_role_gives, 098): some come with others and have no tick box. */
-export const roleGives = (caps) => [...caps, ...(caps.includes('delete') ? ['archive', ...(caps.includes('configure') ? ['space'] : [])] : [])];
+/** 159: what someone may do in a Space comes in levels (pm_roles has one row for each); the pages ask for an ability with can(). */
+export const LEVELS = { runs: 'Runs it', works: 'Works here', sees: 'Can see it' };
+/** Who a move can be limited to, in a sentence: "only whoever runs this Space". */
+export const PRESS = { contributor: 'people who work here', manager: 'whoever runs this Space', builder: 'builders' };
+export const pressWords = (cfg, ids) => [...new Set((ids || []).map((id) => PRESS[cfg.roles.find((r) => r.id === id)?.key]).filter(Boolean))].join(' or ');
 
 export const PRIORITIES = [['urgent', 'Urgent', 'red-strong'], ['high', 'High', 'orange'], ['medium', 'Medium', 'blue'], ['low', 'Low', 'gray']];
 export const CATEGORIES = [['todo', 'To do'], ['doing', 'In progress'], ['done', 'Done']];
@@ -383,6 +368,5 @@ export function treeOrder(items, closed = new Set()) {
  */
 export function spaceWords(message) {
   return shownMessage(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
-    : part.replace(/\bproject manager\b/g, 'Space lead').replace(/\b(Project Administrator|Project Manager)\b|\b(Projects?|projects?)\b/g, (m, role, w) => (role && shownSpaceRole(role))
-      || ({ Project: 'Space', Projects: 'Spaces', project: 'Space', projects: 'Spaces' })[w]))).join('');
+    : part.replace(/\bproject manager\b/g, 'Space lead').replace(/\b(Projects?|projects?)\b/g, (w) => ({ Project: 'Space', Projects: 'Spaces', project: 'Space', projects: 'Spaces' })[w]))).join('');
 }

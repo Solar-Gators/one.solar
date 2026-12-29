@@ -36,13 +36,13 @@ async function heicToJpeg(file) {
   }
 }
 
-/** A picked file as it can be uploaded: { file }, or { problem: why not }. */
-export async function readyFile(picked) {
+/** A picked file as it can be uploaded: { file }, or { problem: why not }. size: false for one that is made smaller first. */
+export async function readyFile(picked, { size = true } = {}) {
   const heic = /^image\/hei[cf]/.test(picked.type) || /\.hei[cf]$/i.test(picked.name);
   const cad = CAD[picked.name.split('.').pop().toLowerCase()];
   const file = heic ? await heicToJpeg(picked) : cad ? new File([picked], picked.name, { type: cad }) : picked;
   if (!file) return { problem: `"${picked.name}" is an iPhone photo (HEIC) that this browser can't read. Send it to yourself as a JPEG, or take a screenshot of it.` };
-  if (file.size > MAX_SIZE) return { problem: `"${file.name}" is over 10 MB.` };
+  if (size && file.size > MAX_SIZE) return { problem: `"${file.name}" is over 10 MB.` };
   if (!ALLOWED.test(file.type)) return { problem: `"${file.name}" isn't a file type that can be attached (PDF, images, Office files, STL, STEP, 3MF, DXF, text, zip).` };
   return { file };
 }

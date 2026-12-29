@@ -39,7 +39,7 @@
     if (signedIn === false) { try { localStorage.removeItem('onesolar:framed'); } catch (e) {} }
   };
   try {
-    var framedApp = !/\/(?:sign-in|evals|sgaa|gatorwire|scope-map)\//.test(location.pathname);   // pages without the sidebar
+    var framedApp = !/\/(?:sign-in|evals|sgaa|gatorwire)\//.test(location.pathname);   // pages without the sidebar
     if (framedApp && localStorage.getItem('onesolar:framed') === '1') {
       root.classList.add('os-boot');
       if (localStorage.getItem('onesolar:side-mini') === '1') root.classList.add('os-boot-mini');

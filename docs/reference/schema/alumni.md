@@ -55,68 +55,68 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 
 - `graduate_person(user uuid, note text)` → void · 052:877
 - `sgaa_alumni_queue()` → TABLE(user_id uuid, full_name text, email text, grad_year i… · 052:816 · needs `sgaa.alumni`
-- `sgaa_answer_offer(id uuid, answer text, note text, was text)` → bool · 159:671
-- `sgaa_ask_of(item uuid)` → jsonb · 159:191
+- `sgaa_answer_offer(id uuid, answer text, note text, was text)` → bool · 163:678
+- `sgaa_ask_of(item uuid)` → jsonb · 163:191
 - `sgaa_can(perm text)` → bool · 052:125
 - `sgaa_delete_contact(id uuid)` → void · 052:453 · needs `sgaa.edit`
 - `sgaa_delete_event(id uuid)` → void · 052:557 · needs `sgaa.edit`
 - `sgaa_delete_need(id uuid)` → void · 052:406 · needs `sgaa.edit`
 - `sgaa_delete_update(id uuid)` → void · 052:503 · needs `sgaa.edit`
 - `sgaa_directory()` → TABLE(user_id uuid, full_name text, grad_year int, majo… · 052:758
-- `sgaa_end_need(need uuid, outcome text, note text)` → void · 159:758
+- `sgaa_end_need(need uuid, outcome text, note text)` → void · 163:765
 - `sgaa_event_rsvps(event uuid)` → TABLE(user_id uuid, full_name text, email text, guests inte… · 052:571 · needs `sgaa.edit`
-- `sgaa_hub()` → jsonb · 159:930 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 142, with the new words of a need; and an update's author is a name or nothing.
-- `sgaa_inbox()` → jsonb · 159:1001
+- `sgaa_hub()` → jsonb · 163:937 · needs `sgaa.edit` / `sgaa.messages` / `sgaa.alumni`; signed-out too · Same as 142, with the new words of a need; and an update's author is a name or nothing.
+- `sgaa_inbox()` → jsonb · 163:1008
 - `sgaa_my_profile()` → jsonb · 052:690
-- `sgaa_offer(p jsonb)` → jsonb · 159:494 · signed-out too
-- `sgaa_offer_arrived(id uuid, on bool)` → void · 159:709
-- `sgaa_offer_card(id uuid)` → uuid · 159:725 · needs `sponsors.edit`
-- `sgaa_offer_link(token text, do text)` → jsonb · 159:570 · signed-out too
-- `sgaa_offers_of(need uuid)` → jsonb · 159:651 · needs `sgaa.edit` / `sponsors.edit`
-- `sgaa_photo_used(path text)` → bool · 159:405
-- `sgaa_photos_unused(paths text[])` → text[] · 159:411 · needs `sgaa.edit`
+- `sgaa_offer(p jsonb)` → jsonb · 163:501 · signed-out too
+- `sgaa_offer_arrived(id uuid, on bool)` → void · 163:716
+- `sgaa_offer_card(id uuid)` → uuid · 163:732 · needs `sponsors.edit`
+- `sgaa_offer_link(token text, do text)` → jsonb · 163:577 · signed-out too
+- `sgaa_offers_of(need uuid)` → jsonb · 163:658 · needs `sgaa.edit` / `sponsors.edit`
+- `sgaa_photo_used(path text)` → bool · 163:412
+- `sgaa_photos_unused(paths text[])` → text[] · 163:418 · needs `sgaa.edit`
 - `sgaa_request_alum(p jsonb)` → void · 052:795
 - `sgaa_review_alum(user uuid, approve bool, note text)` → void · 052:852 · needs `sgaa.alumni`
 - `sgaa_rsvp(event uuid, going bool, guests int, note text)` → int · 052:659
-- `sgaa_save_ask(item uuid, p jsonb)` → uuid · 159:215
+- `sgaa_save_ask(item uuid, p jsonb)` → uuid · 163:215
 - `sgaa_save_contact(id uuid, p jsonb)` → uuid · 052:420 · needs `sgaa.edit`
 - `sgaa_save_event(id uuid, p jsonb)` → uuid · 052:513 · needs `sgaa.edit`
-- `sgaa_save_need(id uuid, p jsonb)` → uuid · 159:305 · needs `sgaa.edit` · Same as 142; the words are saved by sgaa_put_need.
+- `sgaa_save_need(id uuid, p jsonb)` → uuid · 163:305 · needs `sgaa.edit` · Same as 142; the words are saved by sgaa_put_need.
 - `sgaa_save_profile(p jsonb)` → void · 052:708
 - `sgaa_save_settings(p jsonb)` → void · 052:585 · needs `sgaa.edit`
-- `sgaa_save_update(id uuid, p jsonb)` → uuid · 159:55 · needs `sgaa.edit` · Same as 052, except: an update is signed with the writer's name or with nothing.
+- `sgaa_save_update(id uuid, p jsonb)` → uuid · 163:55 · needs `sgaa.edit` · Same as 052, except: an update is signed with the writer's name or with nothing.
 - `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`
-- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 159:137 · Same as 142, except: who may share (above), and it is always a draft. Someone looks at the preview and publis…
-- `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 159:180
-- `sgaa_shares()` → bool · 159:127 · needs `sgaa.edit`
-- `sgaa_tell_helpers(need uuid, text text)` → int · 159:775
+- `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 163:137 · 161's (pictures as words), except: who may share (above), and it is always a draft. Someone looks at the prev…
+- `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 163:180
+- `sgaa_shares()` → bool · 163:127 · needs `sgaa.edit`
+- `sgaa_tell_helpers(need uuid, text text)` → int · 163:782
 
 ## Helpers, only used inside the database (17)
 
-- `sgaa_answerers(need uuid)` → uuid[] · 159:599
-- `sgaa_arrived(o sgaa_offers)` → bool · 159:644
+- `sgaa_answerers(need uuid)` → uuid[] · 163:606
+- `sgaa_arrived(o sgaa_offers)` → bool · 163:651
 - `sgaa_insider()` → bool · 052:119
 - `sgaa_is_alum(user uuid)` → bool · 052:109
-- `sgaa_mail_on()` → bool · 159:478
+- `sgaa_mail_on()` → bool · 163:485
 - `sgaa_make_alum(user uuid, via text, note text)` → void · 052:832
-- `sgaa_may_answer(need uuid)` → bool · 159:623 · needs `sgaa.messages`
-- `sgaa_offers_tidy()` → void · 159:484
-- `sgaa_put_need(id uuid, p jsonb)` → void · 159:246
+- `sgaa_may_answer(need uuid)` → bool · 163:630 · needs `sgaa.messages`
+- `sgaa_offers_tidy()` → void · 163:491
+- `sgaa_put_need(id uuid, p jsonb)` → void · 163:246
 - `sgaa_require(perm text)` → void · 052:130
-- `sgaa_require_answer(need uuid)` → void · 159:631
+- `sgaa_require_answer(need uuid)` → void · 163:638
 - `sgaa_require_insider()` → void · 052:143
-- `sgaa_require_share(project uuid)` → void · 159:108
-- `sgaa_shares_from(project uuid, user uuid)` → bool · 159:97
+- `sgaa_require_share(project uuid)` → void · 163:108
+- `sgaa_shares_from(project uuid, user uuid)` → bool · 163:97
 - `sgaa_shows(a sgaa_alumni, field text, team bool)` → bool · 052:784
-- `sgaa_take_down(need uuid, why text)` → void · 159:341
+- `sgaa_take_down(need uuid, why text)` → void · 163:348
 - `sgaa_text(p text, max int)` → text · 052:77
 
 ## Trigger functions (6)
 
 - `guard_alumni_sign_up` · 052:980
 - `sgaa_alum_rejoined` · 052:905 · Reactivating an alum (044) puts them back on the team: they're no longer listed as an alum.
-- `sgaa_archived_photo` · 159:396 · An archived need lets go of its photo.
-- `sgaa_item_away` · 159:357
-- `sgaa_item_changed` · 159:378 · Same as 052, except: finishing the item asks how it ended, and thanks nobody by itself.
+- `sgaa_archived_photo` · 163:403 · An archived need lets go of its photo.
+- `sgaa_item_away` · 163:364
+- `sgaa_item_changed` · 163:385 · Same as 052, except: finishing the item asks how it ended, and thanks nobody by itself.
 - `sgaa_space_hidden` · 142:454

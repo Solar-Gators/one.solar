@@ -19,7 +19,8 @@
 | How do records in two apps link to each other? | [integrations.md](integrations.md) |
 
 **One page per app:** [Orders, Finances, Sponsors, Admin](orders.md) · [Workbench](projects.md) · [Inventory](inventory.md) ·
-[PLM Vault](vault.md) · [Events](events.md) · [Solar Evals](solar-evals.md) · [Alumni hub](sgaa.md) · [GatorWire](gatorwire.md)
+[PLM Vault](vault.md) · [Events](events.md) · [Solar Evals](solar-evals.md) · [Alumni hub](sgaa.md) · [GatorWire](gatorwire.md) ·
+[CE Scope Map](scope-map.md)
 
 **Before changing an app's code**, read the short `CLAUDE.md` in its folder. It is written for AI assistants, but it's the
 quickest way in for a person too: [Workbench](../orders/js/views/projects/CLAUDE.md) ·

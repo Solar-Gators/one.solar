@@ -142,7 +142,7 @@ await test('editors add contacts (team members only) and needs; members can\'t',
 await test('the public sees open needs (and recently met ones), never drafts; editors see drafts', async () => {
   const titles = (h) => h.needs.map((x) => x.title);
   assert.deepEqual(titles(await hub(null)), ['Battery cells']);
-  await as(null, () => rejects(db.query(`select title from sgaa_needs`), /permission denied/));   // 159: signed out, only the page's own function
+  await as(null, () => rejects(db.query(`select title from sgaa_needs`), /permission denied/));   // 163: signed out, only the page's own function
   assert.deepEqual((await rowsAs(member, `select title from sgaa_needs`)).map((r) => r.title), ['Battery cells']);
   assert.equal((await rowsAs(ce, `select title from sgaa_needs`)).length, 2);
 
@@ -376,7 +376,7 @@ await test('with email off, the message is still logged (not emailed)', async ()
 // ---- Projects --------------------------------------------------------------------------------------
 console.log('Projects');
 
-await test('sharing a work item makes a linked need: always a draft (159), and only for people who share with alumni', async () => {
+await test('sharing a work item makes a linked need: always a draft (163), and only for people who share with alumni', async () => {
   const proj = await by(admin, 'pm_save_project', null, { key: 'ARR', name: 'Array' });
   const type = (await one(`select id from pm_types where project_id = $1 order by sort limit 1`, [proj.id])).id;
   const item = await by(admin, 'pm_create_item', randomUUID(), { project_id: proj.id, type_id: type, title: 'Encapsulation film', description: 'We need   about 20 m' });
@@ -390,7 +390,7 @@ await test('sharing a work item makes a linked need: always a draft (159), and o
   assert.deepEqual(await by(ce, 'sgaa_shared_from_projects', proj.id, item.id), { id: need, status: 'draft' });
   await by(ce, 'sgaa_save_need', need, { status: 'open' });
   assert.equal(await by(senior, 'sgaa_shared_from_projects', proj.id, item.id), null, 'alumni don\'t see Projects');
-  assert.equal((await hub(null)).needs.find((x) => x.id === need).project, undefined);   // 159: the Space's name isn't in the preview, so it doesn't go out
+  assert.equal((await hub(null)).needs.find((x) => x.id === need).project, undefined);   // 163: the Space's name isn't in the preview, so it doesn't go out
 
   // Done in Projects → met in SGAA; reopened → open.
   await db.query(`update pm_items set category = 'done' where id = $1`, [item.id]);
@@ -407,7 +407,7 @@ await test('sharing a work item makes a linked need: always a draft (159), and o
 // ---- the website ----------------------------------------------------------------------------------
 console.log('What the website may call');
 
-await test('signed out, only the page and "I can help" (159) can be called', async () => {
+await test('signed out, only the page and "I can help" (163) can be called', async () => {
   const anon = (await all(`select p.proname from pg_proc p join pg_namespace s on s.oid = p.pronamespace
     where s.nspname = 'public' and p.proname like 'sgaa%' and has_function_privilege('anon', p.oid, 'execute') order by 1`)).map((r) => r.proname);
   assert.deepEqual(anon, ['sgaa_hub', 'sgaa_offer', 'sgaa_offer_link']);

@@ -8,7 +8,7 @@
 --   * the trigger that copies a changed sign-in email to the profile (052), so notices follow it.
 --   * the private "attachments" bucket and who may read, upload and delete files in it (017, read rule
 --     from 025). Without them, attachments can't be opened or added.
---   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052, 159).
+--   * the public "sgaa" bucket (SGAA photos) and who may upload and delete in it (052, 163).
 --   * the rules that keep a person's connected AI away from files, and the check that runs before each request
 --     (130). Without them, AI access stays off.
 -- The FILES in the buckets aren't in a dump either: copy them separately (docs/RECOVERY.md, step 5).
@@ -47,7 +47,7 @@ begin
   execute 'drop policy if exists "attachments: upload" on storage.objects';
   execute 'drop policy if exists "attachments: delete" on storage.objects';
 
-  -- From 069_projects_stage2.sql (the latest version of this rule: by attachment_owner, so Projects items too).
+  -- From 161_pictures_in_text.sql (the latest version of this rule).
   execute $p$
     create policy "attachments: read" on storage.objects for select to authenticated using (
       bucket_id = 'attachments' and (
@@ -55,7 +55,7 @@ begin
           select 1 from public.attachments a where a.path = name
             and public.attachment_access(public.attachment_kind(a), public.attachment_owner(a), false))
         or (split_part(name, '/', 2) ~ '^[0-9a-f-]{36}$'
-            and not exists (select 1 from public.attachments a where a.path = name)
+            and not public.attachment_listed(name)
             and public.attachment_access(split_part(name, '/', 1), split_part(name, '/', 2)::uuid, true))))
   $p$;
   -- From 017_attachments.sql.
@@ -65,12 +65,13 @@ begin
       and split_part(name, '/', 2) ~ '^[0-9a-f-]{36}$'
       and public.attachment_access(split_part(name, '/', 1), split_part(name, '/', 2)::uuid, true))
   $p$;
+  -- From 161_pictures_in_text.sql.
   execute $p$
     create policy "attachments: delete" on storage.objects for delete to authenticated using (
       bucket_id = 'attachments'
       and split_part(name, '/', 2) ~ '^[0-9a-f-]{36}$'
       and public.attachment_access(split_part(name, '/', 1), split_part(name, '/', 2)::uuid, true)
-      and not exists (select 1 from public.attachments a where a.path = name))
+      and not public.attachment_listed(name))
   $p$;
 end
 $storage$;

@@ -158,5 +158,9 @@ export const MIGRATIONS = [
   '156_receipt_required.sql',
   '157_excuse_everyone.sql',
   '158_easier_events.sql',
-  '159_alumni_ask.sql',
+  '159_space_levels.sql',
+  '160_accept_several.sql',
+  '161_pictures_in_text.sql',
+  '162_scope_map.sql',
+  '163_alumni_ask.sql',
 ];
