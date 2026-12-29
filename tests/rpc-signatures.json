@@ -1229,6 +1229,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_inbox_134": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_notice_updates": {
   "args": "",
   "returns": "jsonb",
@@ -1250,6 +1255,11 @@
   "anon": false
  },
  "my_notice_updates_149": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_150": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -1429,6 +1439,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_access_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "pm_add_check": {
   "args": "p_item uuid, p_step uuid, p_text text",
   "returns": "jsonb",
@@ -1459,6 +1474,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "pm_answer_access": {
+  "args": "p_id uuid, p_yes boolean",
+  "returns": "void",
+  "anon": false
+ },
  "pm_apply_config": {
   "args": "p_project uuid, p jsonb",
   "returns": "jsonb",
@@ -1471,6 +1491,11 @@
  },
  "pm_archived": {
   "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_ask_access": {
+  "args": "p_space text, p_level text, p_note text",
   "returns": "jsonb",
   "anon": false
  },
@@ -1529,16 +1554,6 @@
   "returns": "void",
   "anon": false
  },
- "pm_delete_project": {
-  "args": "p_id uuid, p_key text",
-  "returns": "jsonb",
-  "anon": false
- },
- "pm_delete_role": {
-  "args": "p_id uuid",
-  "returns": "void",
-  "anon": false
- },
  "pm_delete_view": {
   "args": "p_id uuid",
   "returns": "void",
@@ -1591,6 +1606,11 @@
  },
  "pm_move_item": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_my_access": {
+  "args": "p_project uuid",
   "returns": "jsonb",
   "anon": false
  },
@@ -1729,11 +1749,6 @@
   "returns": "void",
   "anon": false
  },
- "pm_save_role": {
-  "args": "p_project uuid, p_id uuid, p jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "pm_save_scenario": {
   "args": "p_project uuid, p_id uuid, p jsonb",
   "returns": "jsonb",
@@ -1787,6 +1802,11 @@
  "pm_set_ref_qty": {
   "args": "p_ref uuid, p_qty numeric",
   "returns": "void",
+  "anon": false
+ },
+ "pm_space_people": {
+  "args": "p_project uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "pm_start_by_itself": {

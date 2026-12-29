@@ -167,23 +167,31 @@ Two layers:
    (whole team)* (Subsystem Leads, Chief Engineers, E-board, Admins; 063), `projects.manage` *Manage all Spaces*
    (Admins: everything in every project, including private ones). Without *See Workbench* a person sees nothing,
    whatever project role they have.
-2. **A role in each project** (Settings → People). A new project has Space admin, Space
-   manager, Contributor, Approver and Viewer; each is a list of what it may do (see the project, comment, create
-   items, edit items, assign people, move items between statuses, approve, archive, plan and schedule, shared
-   boards and views, automation rules, project settings / types / fields, workflows, members and roles). Change
-   them or make your own.
+2. **A level in each Space** (156). There are four, they are the same in every Space, and most people never need adding:
 
-**Leads run their own Spaces (091, 098).** A Space's project manager, the Subsystem Lead who leads its subsystem (115), and a
-Chief Engineer in its division (People) can do everything in it without being given a role:
-archive and restore items, plan, approve, and change its people, roles, statuses, types, fields, forms and rules. Not included:
-- deleting items for good, which needs *Archive and delete items*;
-- moving the Space to another subsystem, making it private, or archiving it. That takes a role with both *Space
-  settings* and *Archive and delete items* (Space admin), or an Admin;
-- handing out a role that does more than they can, so not Space admin or Space manager;
-- a private Space they weren't added to.
+| Level | Who has it | What it gives |
+|---|---|---|
+| Can see and comment | everyone on the team (in a private Space: only the people added) | look at everything, comment |
+| Works here | people in the Space's subsystem, and anyone added by name | add, change, move and assign work, plan, link files |
+| Runs it | the Space lead, the Subsystem Lead who leads its subsystem (115), Chief Engineers in its division, and anyone added by name | also settings, statuses, fields, rules, boards, archiving items, approving, and who works here |
+| Builder | only in the Build Space: a list for each process | review a request, start it, say it's ready |
 
-Because of this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an Admin or
-a Chief Engineer in that division does it. Importing a set-up never gives a role more than the importer could give by hand.
+Admins can do everything. Only an Admin moves, hides or archives a Space, or deletes an item for good. **A Space is never deleted**: it
+belongs to its subsystem, so when that is moved or its work changes, an Admin archives it (Settings → Archive).
+
+Settings → People is one list of who has access and why. The rest of the team can see a Space, or work in it too (Build: send requests).
+A move can be limited to people who work here, whoever runs the Space, or builders. In the database each level is a row in `pm_roles`
+(`viewer`, `contributor`, `manager`, and `requester` and `builder` in Build); nobody edits those rows, and a set-up from before the levels
+is turned into them when it is brought in.
+
+**Asking for access (156).** Whatever someone can't do offers *Ask for access*: a value on an item, a save that was refused, the button at
+the top of the Space, a Space's or item's address they can't open. The Space's lead, the people added to run it and its Subsystem Leads get
+it in their Inbox (with none of those, its Chief Engineers; with none of those, the Admins) and answer *Allow* or *Not now* there or in
+Settings → People. The answer is in the asker's Inbox. After a *Not now* the same thing can be asked again after three days. Asking about
+a private Space says the same whether it exists or not.
+
+Because leading a subsystem gives this, Subsystem Leads and Chief Engineers can't add themselves to another division or subsystem: an
+Admin or a Chief Engineer in that division does it.
 
 **Mentions everywhere (093).** Typing `@` in any Workbench text box (a comment, the comment asked for when moving
 an item, the description, *Done means*, a long-text field, the new-item form) opens a short list of people that
@@ -191,10 +199,6 @@ narrows as you keep typing the name (↑ ↓, then Enter or Tab; Esc leaves the 
 `@First Last`. The database finds the names when the text is saved (`pmx_mentioned`, triggers on
 `pm_items` and `pm_comments`) and tells only the people newly mentioned, who can see the item, as *mentioned*
 (Inbox, and email if they get those). Saving the same text again tells nobody; `@Ana Li` isn't also `@Ana`.
-
-A project the whole team can see gives everyone a role without being added (Viewer to start with; change it in
-Settings → Who may do what). A **private** project is only for the people added to it. Nobody can hand out, or put on a role,
-something their own role can't do; whoever creates a project is its Space admin.
 
 The database checks every change and every read: hiding a button is never the protection.
 

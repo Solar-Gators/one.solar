@@ -179,8 +179,7 @@ test.describe('projects', () => {
       await d.locator('[name=noself]').check();
     });
     await move('Release', 'Approved', 'Released', async (d) => {
-      await d.getByLabel('Space manager', { exact: true }).check();
-      await d.getByLabel('Space admin', { exact: true }).check();
+      await d.getByLabel('Whoever runs this Space', { exact: true }).check();
       await d.locator('[name=comment]').check();
     });
     await move('Reopen', 'Any status', 'Draft');
@@ -236,7 +235,7 @@ test.describe('projects', () => {
 
   test('the Admin adds a project manager and a contributor; the manager sets up a board with its own columns', async () => {
     await open(page, '/projects/#/projects/p/BAT/settings/people', '[data-add]');
-    for (const [who, role] of [[MANAGER, 'Space manager'], [MEMBER, 'Contributor']]) {
+    for (const [who, role] of [[MANAGER, 'Runs it'], [MEMBER, 'Works here']]) {
       await page.locator('[data-add] .pm-person-add').click();   // only people not in the project yet
       await page.locator('.pm-pick-q').fill(who.name);
       await page.locator('.pm-pick-opt', { hasText: who.name }).click();
@@ -247,7 +246,7 @@ test.describe('projects', () => {
     await signIn(page, MANAGER);
     await open(page, '/projects/#/projects/p/BAT/board', '.kanban-col');
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'In Design', 'In Review', 'Approved', 'Released']);
-    // the manager can't touch workflows (their role has no "Workflows"), but can share a board
+    // whoever runs a Space can share a board
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
     await tap(page, '[data-board-settings]');   // C3: under the toolbar's ⋯ menu
     const cols = dialog(page).locator('.pm-col-edit');
@@ -348,7 +347,7 @@ test.describe('projects', () => {
     await page.locator('[data-view-workflow]').click();
     await expect(dialog(page).locator('.pm-wf-node.is-current')).toContainText('Draft');
     await expect(dialog(page)).toContainText('From here it can go to');
-    await expect(dialog(page)).toContainText('Space manager');   // who can change it (070)
+    await expect(dialog(page)).toContainText('whoever runs this Space');   // who can change it (070)
     await shot(page, 'view-workflow');
     await dialog(page).locator('[data-cancel]').click();
     await page.locator('.pm-status-btn [data-ie="status"]').click();
@@ -1166,12 +1165,13 @@ test.describe('projects', () => {
     await sql(page, `insert into profile_roles (user_id, role) values ($1, eval_seed_key('subsystem_lead')) on conflict do nothing`, [me]);
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/p/BAT/settings', '[data-part]');
-    await page.locator('.pm-set-nav a', { hasText: 'Who may do what' }).click();
-    for (const v of ['team', 'private']) await expect(page.locator(`[data-part] [name=visibility][value=${v}]`)).toBeDisabled();
-    await expect(page.locator('.pm-set-nav')).not.toContainText('Archive or delete');
+    await page.locator('.pm-set-nav a', { hasText: 'People' }).click();
+    await expect(page.locator('tr', { hasText: MEMBER.name })).toContainText('Leads the subsystem');
+    await expect(page.locator('[data-part] [name=who][value=private]')).toBeDisabled();
+    await expect(page.locator('.pm-set-nav')).not.toContainText('Archive');
     await page.goto('/projects/#/projects/p/BAT/settings/archive');   // nor from its address
     await expect(page.locator('.pm-set-nav')).toBeVisible();
-    await expect(page.locator('[data-delete-space], [data-archive-space]')).toHaveCount(0);
+    await expect(page.locator('[data-archive-space]')).toHaveCount(0);
     // each part saves by itself: the tabs left out stay left out when the dates are saved
     await page.locator('.pm-set-nav a', { hasText: 'Tabs and planning' }).click();
     await page.locator('[name=tab][value=calendar]').uncheck();
@@ -1223,15 +1223,12 @@ test.describe('projects', () => {
     await row.locator('[data-restore]').click();
     await expect(page.locator('.os-toast')).toContainText('is back');
     expect((await one(page, `select count(*)::int c from pm_items where title in ('Throwaway', 'Under it')`)).c).toBe(2);
-    // the whole space: type its key to confirm
-    await open(page, '/projects/#/projects/p/AERO/settings/archive', '[data-delete-space]');
-    await page.locator('[data-delete-space]').click();
-    await dialog(page).locator('#del-key').fill('WRONG');
-    await save(page, 'Delete this Space');
-    await expect(dialog(page)).toBeVisible();   // the key doesn't match: nothing happens
-    await dialog(page).locator('#del-key').fill('AERO');
-    await save(page, 'Delete this Space');
-    await expect(page.locator('.os-toast')).toContainText('Deleted AERO');
-    expect((await one(page, `select count(*)::int c from pm_projects where key = 'AERO'`)).c).toBe(0);
+    // a whole Space is never deleted, only archived (156)
+    await open(page, '/projects/#/projects/p/AERO/settings/archive', '[data-archive-space]');
+    await expect(page.locator('.pm-settings')).not.toContainText('Delete');
+    await page.locator('[data-archive-space]').click();
+    await page.locator('dialog').getByRole('button', { name: 'Archive', exact: true }).click();
+    await expect(page.locator('.os-toast')).toContainText('is archived');
+    await expect(page.locator('[data-archive-space]')).toHaveText('Restore this Space');
   });
 });

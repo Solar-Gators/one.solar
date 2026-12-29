@@ -9,7 +9,7 @@ import { esc, fmtDate } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
-import { toast, friendly, formDialog, personName } from './kit.js';
+import { toast, friendly, refused, formDialog, personName } from './kit.js';
 
 const REVIEW_AT = 5;
 /**
@@ -128,7 +128,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
       const res = await pm.bulkUpdate([...picked], patch);
       report(res.changed, res.failed);
     } catch (err) {
-      toast(friendly(err), 'bad');
+      refused(err);
     }
   };
 
