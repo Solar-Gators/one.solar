@@ -4,7 +4,7 @@
  *   a division, or something named exactly like one   its color on the CE Scope Map
  *   named like a subsystem                            a shade of its division's (4, "4b", "4c"), when the division isn't a category itself
  *   the biggest of the rest                           a tone nothing above uses
- * Six have a color of their own; the others, and "No category", are 0. None is green, red or amber: those mean something.
+ * Six have a color of their own; the others, and "No category", are 0. None is green or red: those mean something. (Yellow and orange are the owner's choice.)
  */
 import { divisionTone } from '../../shared/look.js';
 import { budgetTable, NO_CATEGORY } from './ledger.js';

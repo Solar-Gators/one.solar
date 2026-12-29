@@ -15,7 +15,7 @@ async function test(name, fn) {
     process.exitCode = 1;
   }
 }
-const divisions = [{ id: 'id-e', name: 'Electrical', color: '#257de0' }, { id: 'id-a', name: 'Aerostructures', color: '#a191f2' }, { id: 'id-v', name: 'Vehicle Dynamics', color: '#5531f0' }, { id: 'id-n', name: 'Business', color: null }];
+const divisions = [{ id: 'id-e', name: 'Electrical', color: '#f5c400' }, { id: 'id-a', name: 'Aerostructures', color: '#0021a5' }, { id: 'id-v', name: 'Vehicle Dynamics', color: '#fa4616' }, { id: 'id-n', name: 'Business', color: null }];
 const org = { subsystems: [{ name: 'Battery', division_id: 'id-e' }, { name: 'Solar Array', division_id: 'id-e' }, { name: 'Suspension', division_id: 'id-v' }, { name: 'Brakes', division_id: 'id-v' }, { name: 'Steering', division_id: 'id-v' }, { name: 'Wheels', division_id: 'id-v' }, { name: 'Outreach', division_id: 'id-n' }] };
 const table = (amounts, { parents = {}, spent = {} } = {}) => budgetTable(Object.entries(spent).map(([category, amount]) => ({ category, amount, status: 'received' })), amounts, [], parents).rows;
 const tones = (amounts, more = {}, rows = null) => Object.fromEntries(categoryColors({ budgets: { amounts, parents: more.parents }, org, divisions, ...more })(rows || table(amounts, more)).map((r) => [r.category, r.tone]));

@@ -28,7 +28,7 @@ test('Finances: a division has its color from the CE Scope Map, and a category k
   await open(page, '/finances/#/finances/budget', '.fin-budgets [data-item]');
   const row = (name) => page.locator(`.fin-budgets [data-item="${name}"]`);
   const [electrical, suspension, travel] = [await color(row('Electrical')), await color(row('Suspension')), await color(row('Travel'))];
-  expect([electrical, suspension]).toEqual(['#257de0', '#5531f0']);   // the divisions' own, Suspension's in place of Vehicle Dynamics
+  expect([electrical, suspension]).toEqual(['#f5c400', '#fa4616']);   // the divisions' own, Suspension's in place of Vehicle Dynamics
   expect([electrical, suspension]).not.toContain(travel);
   expect(await color(page.locator('path[data-slice="Travel"]'))).toBe(travel);
   await page.locator('[data-tab="funding"]').click();
