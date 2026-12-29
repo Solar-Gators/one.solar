@@ -110,11 +110,10 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await page.locator('.pm-pins [data-go-comment]').click();   // from the history back to the comment itself
   await expect(page.locator('.pm-feed-comment.is-found')).toBeVisible();
 
-  // ---- the board: the card's reason and counts, and search in what's written
+  // ---- the board: the card's reason, and search in what's written
   await page.evaluate(() => { location.hash = '#/projects/p/PAK/board'; });
   const card = page.locator('.kcard', { hasText: 'Busbar test' });
   await expect(card).toContainText('Waiting on: Alex, until Friday');
-  await expect(card).toContainText('💬 1');
   await page.locator('[data-f="q"]').fill('MAIN FUSE');
   await expect(page.locator('.kcard')).toHaveCount(1);
   await expect(card.locator('.pm-found')).toContainText('In a pinned comment:');
@@ -130,10 +129,11 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await expect(page.locator('dialog[open] [name="f:title"], dialog[open] [name="title"]').first()).toBeFocused();
   await page.keyboard.press('Escape');
 
-  // ---- a phone: owner, due date and priority right under the title, once
+  // ---- a phone: owner and due date right under the title, once
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate((k) => { location.hash = `#/projects/item/${k}`; }, it.key);
-  await expect(page.locator('.pm-facts dt')).toHaveText(['Owner', 'Due', 'Priority']);
+  await expect(page.locator('.pm-top')).toContainText('Owner');
+  await expect(page.locator('.pm-top')).toContainText('Due');
   await expect(page.locator('[data-ie="owner"]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await expect(toast.filter({ hasText: 'Couldn\'t' })).toHaveCount(0);

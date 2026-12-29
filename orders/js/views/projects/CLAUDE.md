@@ -14,6 +14,8 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `projects.js`, `project.js`, `overview.js` | The list of Spaces; one Space's top and tabs, which hands each tab a `scope`; its Overview |
 | `item.js`, `itemFiles.js` | One item's page; its "Files & links" card (one box for links, folder paths, files and photos) |
 | `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways (`backlog.js` is List → Backlog) |
+| `card.js` | One card on a board, also a request to a builder's; what a board reads once for all its cards (names of what they wait on, pictures) |
+| `emptySpace.js` | What a Space's Board and List show before it has its first item |
 | `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner: the buttons above Board, Calendar and List |
 | `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
 | `dashboards.js` | Widgets, Workload, Weekly review |

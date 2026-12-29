@@ -81,7 +81,7 @@ export async function renderMyWork(el, { config, rerender }) {
     const more = Number(i.open_deps) - 1;
     const facts = [group === 'project' ? '' : `<span class="pm-line-space">${divisionDot(divOf(i))} <a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a></span>`,
       `<span${mayMoveItem(b, i) ? ` data-ie="status" data-ie-id="${esc(i.id)}" data-ie-look="word"` : ''}>${ieInner(b, c, i, 'status', 'word')}</span>`,
-      ['high', 'urgent'].includes(i.priority) ? ie(b, c, i, 'priority', 'arrow') : '', i.owner_id && i.owner_id !== b.me ? `<span>${esc(personName(b, i.owner_id))}</span>` : '',
+      ['high', 'urgent'].includes(i.priority) ? ie(b, c, i, 'priority', 'word') : '', i.owner_id && i.owner_id !== b.me ? `<span>${esc(personName(b, i.owner_id))}</span>` : '',
       waiters.has(i.id) ? `<span class="pm-waiters" title="${esc(waiters.get(i.id).title)}">${waiters.get(i.id).html}</span>` : ''].filter(Boolean);
     return `<li class="pm-line${i === next ? ' is-next' : ''}" data-item="${esc(i.id)}" tabindex="-1">${pickBox(i)}${ie(b, c, i, 'status', 'shape')}
       <div class="pm-line-main"><a class="pm-line-title" href="${itemHref(i.key)}" title="${esc(i.key)}">${esc(i.title)}</a><div class="pm-line-facts">${facts.join('')}</div></div>
@@ -102,7 +102,7 @@ export async function renderMyWork(el, { config, rerender }) {
     const act = !m || m.process ? '' : m.start ? ['doing', 'Start'] : m.done ? ['done', 'Done'] : '';
     return nextCard({
       why: 'Next up for you', title: next.title, href: itemHref(next.key), tileHtml: kindTile(workKind(type), { size: 'lg', name: type?.name || '' }),
-      factsHtml: [next.due_date ? ie(b, cfgOf(next), next, 'due', 'short') : '', ['high', 'urgent'].includes(next.priority) ? ie(b, cfgOf(next), next, 'priority', 'arrow') : '', who ? `<span class="pm-next-who" title="${esc(who.title)}"><span class="pm-faces" aria-hidden="true">${who.ids.slice(0, 2).map((u) => face(personName(b, u), { alone: false })).join('')}</span><span>${who.html}</span></span>` : '',
+      factsHtml: [next.due_date ? ie(b, cfgOf(next), next, 'due', 'short') : '', ['high', 'urgent'].includes(next.priority) ? ie(b, cfgOf(next), next, 'priority', 'word') : '', who ? `<span class="pm-next-who" title="${esc(who.title)}"><span class="pm-faces" aria-hidden="true">${who.ids.slice(0, 2).map((u) => face(personName(b, u), { alone: false })).join('')}</span><span>${who.html}</span></span>` : '',
         step ? `<span class="pm-with-ico pm-next-step">${ring(Number(next.steps_done), Number(next.steps), { what: 'steps done' })}<span>${Number(next.steps_done) ? 'Next' : 'First'} step: ${esc(step.text)}</span></span>` : ''].join(''),
       actionsHtml: `${m?.edit && !m.process ? '<button type="button" class="btn" data-next-do="stuck">Stuck</button>' : ''}${act ? `<button type="button" class="btn btn-primary" data-next-do="${act[0]}">${act[1]}</button>` : `<a class="btn btn-primary" href="${itemHref(next.key)}">Open it</a>`}`,
     });

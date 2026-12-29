@@ -45,7 +45,8 @@ export function bindInline(root, { b, itemOf, cfgOf, after = null }) {
 
 /** Redraw every inline value of an item inside root (after it changed). */
 export function redrawItem(root, b, cfg, item) {
-  root.querySelectorAll(`[data-ie-id="${CSS.escape(item.id)}"]`).forEach((n) => (n.innerHTML = ieInner(b, cfg, item, n.dataset.ie, n.dataset.ieLook)));
+  root.querySelectorAll(`[data-ie-id="${CSS.escape(item.id)}"]`).forEach((n) => (n.innerHTML = ieInner(b, cfg, item, n.dataset.ie, n.dataset.ieLook, { ownerWord: n.dataset.ieWord })));
+  root.dispatchEvent(new CustomEvent('item-shown', { detail: item }));   // an item's page draws its path again
   checkList(item);
 }
 
@@ -71,7 +72,15 @@ export async function editField(btn, { b, item, cfg, root = document, after = nu
  * Save a change to an item now: show it straight away, then save; Undo puts it back. Returns the saved item, or
  * null if it was refused (and the old value is back on the page).
  */
-export async function saveField({ b, item, cfg, root = document, after = null, undo = true }, patch) {
+export async function saveField(ctx, patch) {
+  const save = saveNow(ctx, patch);
+  saving.set(ctx.item.id, save);
+  const saved = await save;
+  if (saving.get(ctx.item.id) === save) saving.delete(ctx.item.id);
+  return saved;
+}
+const saving = new Map();   // item id → the change on its way: a move right after it waits, or it would be refused as made on an older item
+async function saveNow({ b, item, cfg, root = document, after = null, undo = true }, patch) {
   const before = Object.fromEntries(Object.keys(patch).map((k) => [k, item[k] ?? null]));
   Object.assign(item, patch);
   const nodes = [...root.querySelectorAll(`[data-ie-id="${CSS.escape(item.id)}"]`)];
@@ -120,7 +129,13 @@ async function changeStatus(btn, { b, item, cfg, root, after }) {
   if (list === mine) list = null;
   if (id === VIEW_WORKFLOW) return (await import('./workflowEditor.js')).showWorkflow(b, cfg, item);
   if (!id) return;
-  const tr = moves.find((t) => t.id === id);
+  return makeMove(btn, { b, item, cfg, root, after }, moves.find((t) => t.id === id));
+}
+
+/** Make a move: shown at once, then saved (it may ask for fields, a comment or an approval first). Not while another one is being saved. */
+export async function makeMove(btn, { b, item, cfg, root = document, after = null }, tr) {
+  if (!tr || moving.has(item.id)) return;
+  await saving.get(item.id);
   const before = { status_id: item.status_id, category: item.category };
   let landed;
   moving.set(item.id, new Promise((r) => (landed = r)));

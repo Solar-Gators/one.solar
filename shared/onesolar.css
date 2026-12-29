@@ -1551,7 +1551,7 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 .os-level.is-low b { color: var(--st-warning-fg); }
 .os-level.is-out b { color: var(--st-danger-fg); }
 
-/* The one highlighted card. While it has an orange button, every other one on the page is white (the top bar's: see "Frame"). */
+/* The one highlighted card ([data-next]; an item's top card has it too). While it has an orange button, every other one on the page is white (the top bar's: see "Frame"). */
 .os-next { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--orange) 45%, var(--border)); border-left: 4px solid var(--orange); border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--orange) 4%, var(--surface)); }
 .os-next-tile { flex: none; }
@@ -1567,8 +1567,8 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
   .os-next-do { flex: 1 0 100%; }
   .os-next-do > * { flex: 1; justify-content: center; }
 }
-main:has(.os-next .btn-primary:not([hidden], [hidden] *)) .btn-primary:not(.os-next *, dialog *, .accent-sample) { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
-main:has(.os-next .btn-primary:not([hidden], [hidden] *)) .btn-primary:not(.os-next *, dialog *, .accent-sample):hover { background: var(--btn-hover); }
+:is(main, .peek):has([data-next] .btn-primary:not([hidden], [hidden] *)) .btn-primary:not([data-next] *, dialog *, .accent-sample) { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+:is(main, .peek):has([data-next] .btn-primary:not([hidden], [hidden] *)) .btn-primary:not([data-next] *, dialog *, .accent-sample):hover { background: var(--btn-hover); }
 
 /* Nothing here yet */
 .os-empty { display: grid; justify-items: center; gap: 6px; padding: 36px 20px; text-align: center; }
