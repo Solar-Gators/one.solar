@@ -19,6 +19,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `dashboards.js` | Widgets, Workload, Weekly review |
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
 | `settings.js`, `workflowEditor.js`, `templates.js`, `kinds.js` | A Space's settings; its workflows; reusable set-ups; the team's kinds of work |
+| `access.js` | Asking for access to a Space (159) |
 | `cycles.js` | Car cycles and the car switcher |
 | `onSchedule.js` | Dashboards → On schedule?: the page (the rule is in `orders/js/projects/onSchedule.js`) |
 | `updates.js`, `alumni.js` | Space updates (On track / At risk / Off track); sharing an item with the alumni hub |
