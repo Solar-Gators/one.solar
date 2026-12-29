@@ -1346,6 +1346,37 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .rt-text p { margin: 0 0 8px; }
 .rt-text > :last-child { margin-bottom: 0; }
 .rt-text { overflow-wrap: anywhere; }
+
+/* pictures in the text (orders/js/textPictures.js): as wide as they were made, never wider than the page */
+.rt-area img[data-picture], .rt-text img[data-picture] { max-width: 100%; height: auto; vertical-align: bottom; border-radius: 4px; background: var(--surface-2); }
+.rt-area img[data-picture] { cursor: pointer; }
+.rt-area img[data-picture]::selection { background: transparent; }   /* its blue edge says it's chosen */
+.rt-area img[data-picture].is-waiting { opacity: .55; }
+.rt-area img[data-picture].is-missing { min-width: 120px; min-height: 40px; outline: 1px dashed var(--border); }
+.rt-pic { display: inline-block; max-width: 100%; padding: 0; margin: 2px 0; border: 0; border-radius: 4px; background: none; font: inherit; color: inherit; line-height: 0; cursor: zoom-in; vertical-align: bottom; }
+.rt-pic:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.rt-pic.is-missing { cursor: default; line-height: 1.4; padding: 10px 14px; border: 1px dashed var(--border); color: var(--muted); font-size: var(--fs-sm); text-align: left; }
+.rt-pic.is-missing[data-again] { cursor: pointer; }
+.rt-pic.is-missing::before { content: attr(data-note); }
+.rt-pic.is-missing img { display: none; }
+.rt-pic-tools { position: absolute; z-index: 2; outline: 2px solid var(--blue); outline-offset: 1px; border-radius: 4px; pointer-events: none; }
+.rt-pic-tools[hidden], .rt-pic-note[hidden] { display: none; }
+.rt-pic-tools.is-away { visibility: hidden; }
+.rt-pic-tools > * { pointer-events: auto; }
+.rt-pic-size { position: absolute; right: -8px; bottom: -8px; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none; }
+.rt-pic-size::after { content: ''; position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px; border-radius: 3px; background: var(--surface); border: 2px solid var(--blue); box-shadow: 0 1px 3px rgb(0 0 0 / .35); }
+.rt-pic-size:focus-visible { outline: 2px solid var(--blue); border-radius: 6px; }
+.rt-pic-acts { position: absolute; left: 4px; top: 4px; display: flex; gap: 4px; }
+.rt-pic-acts .btn { background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+.rt-pic-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--border-soft); font-size: var(--fs-sm); color: var(--muted); }
+.rt-pic-note.is-bad { color: var(--st-danger-fg); }
+.rt-pic-note progress { width: 70px; }
+.rt-view { max-width: 96vw; max-height: 94vh; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); }
+.rt-view::backdrop { background: rgb(0 0 0 / .7); }
+.rt-view > img { display: block; max-width: 100%; max-height: calc(94vh - 80px); margin: 0 auto; object-fit: contain; cursor: zoom-out; }
+.rt-view-foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-top: 10px; }
+.rt-view-foot > span { margin-right: auto; }
+@media (pointer: coarse) { .rt-pic-size { right: -16px; bottom: -16px; width: 44px; height: 44px; } .rt-pic-size::after { right: 10px; bottom: 10px; } }
 /* Fingers: small buttons are easier to hit. Chips grow; small icons look the same but answer to a tap just around them. */
 @media (pointer: coarse) {
   .rt-bar button { min-width: 38px; height: 38px; }

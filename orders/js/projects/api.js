@@ -176,6 +176,32 @@ export const pm = {
   /** 148: what a process asks for, all at once; file and picture answers. */
   saveQuestions: (typeId, p) => call('pm_save_questions', { p_type: typeId, p }),
   addFile: (itemId, field, path, file, label, width) => call('pm_add_file', { p_item: itemId, p_field: field, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type || '', p_label: label, p_width: width }),
+  /** 161: a picture in a text. of: 'item:<id>' or 'space:<id>'. The path has the picture's id, so sending it again after a lost connection is still one. */
+  async addPicture(of, id, file) {
+    const [kind, owner] = of.split(':');
+    const path = `${kind === 'item' ? 'picture' : 'space'}/${owner}/${id}.${{ 'image/jpeg': 'jpg' }[file.type] || file.type.split('/')[1]}`;
+    const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error && !/exists/i.test(up.error.message)) throw new Error(/security|unauthorized/i.test(up.error.message) ? 'You can\'t add pictures here.' : up.error.message);
+    return call('pm_add_picture', { p_kind: kind, p_owner: owner, p_picture: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type });
+  },
+  /** Where to load pictures from, for an hour: [[of, picture], …] → Map('of picture' → address). The text's own first; else one kept elsewhere that I can open. */
+  async pictureLinks(list) {
+    const got = [];
+    const ids = [...new Set(list.map(([, id]) => id))];
+    for (let n = 0; n < ids.length; n += 100) got.push(...unwrap(await supabase.from('attachments').select('picture, path, pm_item_id, pm_project_id').in('picture', ids.slice(n, n + 100)).order('created_at')));
+    if (!got.length) return new Map();
+    const signed = await supabase.storage.from('attachments').createSignedUrls([...new Set(got.map((a) => a.path))], 3600);
+    if (signed.error) throw new Error(signed.error.message);
+    const href = new Map(signed.data.map((s) => [s.path, s.signedUrl]));
+    return new Map(list.map(([of, id]) => {
+      const all = got.filter((a) => a.picture === id);
+      return [`${of} ${id}`, href.get((all.find((a) => (a.pm_item_id || a.pm_project_id) === of.split(':')[1]) || all[0])?.path) || ''];
+    }));
+  },
+  async removePicture({ id }) {
+    const path = await call('pm_remove_picture', { p_id: id });
+    if (path) await supabase.storage.from('attachments').remove([path]);
+  },
   setPicture: (id, p) => call('pm_set_picture', { p_id: id, p }),
   saveType: (projectId, id, p) => call('pm_save_type', { p_project: projectId, p_id: id, p }),
   saveWorkflow: (projectId, id, p) => call('pm_save_workflow', { p_project: projectId, p_id: id, p }),
