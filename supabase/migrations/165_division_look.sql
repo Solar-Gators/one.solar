@@ -13,7 +13,7 @@ create or replace function public.scopex_tone()
 returns trigger language plpgsql set search_path = public, pg_temp
 as $$
 begin
-  if not coalesce(lower(new.body ->> 'color'), '') = any (array['#257de0', '#a86099', '#07519d', '#a191f2', '#5531f0', '#891579']) then
+  if not coalesce(lower(new.body ->> 'color'), '') = any (array['#f5c400', '#2a9db5', '#7b3b5e', '#0021a5', '#fa4616', '#9a4fd6']) then
     raise exception 'Choose one of the six colors. The map doesn''t use others any more.';
   end if;
   return new;
@@ -26,7 +26,7 @@ create trigger scope_records_tone before update on public.scope_records for each
 do $$
 begin
   update scope_records r set body = r.body || jsonb_build_object('color', c.new)
-  from (values ('aero', '#1f7a6b', '#a191f2'), ('vd', '#c2622a', '#5531f0'), ('powertrain', '#8a3f7a', '#891579'), ('electrical', '#2f5fa8', '#257de0')) c (id, old, new)
+  from (values ('aero', '#1f7a6b', '#0021a5'), ('vd', '#c2622a', '#fa4616'), ('powertrain', '#8a3f7a', '#9a4fd6'), ('electrical', '#2f5fa8', '#f5c400')) c (id, old, new)
   where r.kind = 'division' and r.id = c.id and lower(r.body ->> 'color') = c.old;
   if found then insert into scope_history (kind, text) values ('start', 'The divisions got the colors the rest of the site uses, the same as in Finances'); end if;
 end $$;
