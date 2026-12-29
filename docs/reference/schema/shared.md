@@ -70,18 +70,19 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (43)
+## Functions the website calls (44)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 150:559
+- `my_notice_updates()` → jsonb · 158:257
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
 - `my_notice_updates_149()` → jsonb · 149:1066
+- `my_notice_updates_150()` → jsonb · 150:559
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
 - `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
@@ -93,9 +94,9 @@ Read: only through functions
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
-- `os_picture_words(text text)` → text · 157:126
-- `os_pictures_back(new text, old text)` → text · 157:137
-- `os_plain_text(text text)` → text · 157:152 · 100's, pictures as words first
+- `os_picture_words(text text)` → text · 159:126
+- `os_pictures_back(new text, old text)` → text · 159:137
+- `os_plain_text(text text)` → text · 159:152 · 100's, pictures as words first
 - `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24
@@ -132,7 +133,7 @@ Read: only through functions
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 153:362 · 149's; new: event_reminder.
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 158:133 · 153's; new: a "Moved" email is dropped when the event moved again, and "Are you coming?" once they've answere…
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_link_type(kind text)` → os_link_types · 068:104

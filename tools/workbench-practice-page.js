@@ -152,7 +152,7 @@ async function setUp() {
   await putPictures();
 }
 
-/** Example pictures in texts (157), drawn here: [item, 'description' | 'acceptance' | who comments, words before, what it shows, width, draw, height, words after]. */
+/** Example pictures in texts (159), drawn here: [item, 'description' | 'acceptance' | who comments, words before, what it shows, width, draw, height, words after]. */
 const line = (x, color, width, ...points) => { x.strokeStyle = color; x.lineWidth = width; x.beginPath(); points.forEach(([a, b], n) => x[n ? 'lineTo' : 'moveTo'](a, b)); x.stroke(); };
 const busbar = (x) => {
   Object.assign(x, { fillStyle: '#f7f9fc', font: '600 26px system-ui, sans-serif' });

@@ -115,6 +115,13 @@
 .ev-chip-x { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
 .ev-chip-x:hover, .ev-chip-x:focus-visible { background: var(--border-soft); color: var(--text); }
 .ev-add-form .ev-person-select { flex: 1 1 220px; min-width: 0; max-width: 420px; }
+.ev-add-form .ev-people[data-people] { flex: 1 1 220px; min-width: 0; max-width: 520px; }
+.ev-were { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; border: 0; margin: 0; padding: 0; flex-basis: 100%; }
+.ev-were legend { float: left; padding: 0; margin-right: 4px; }
+.ev-silent { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.ev-tell { align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--blue); border-radius: var(--r); background: var(--surface-2); }
+.ev-tell input { margin-top: 3px; }
+.ev-dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; }
 .ev-late { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ev-late label { margin: 0; }
 .ev-late input { width: 90px; }

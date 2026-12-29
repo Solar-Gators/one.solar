@@ -17,7 +17,7 @@ import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 import { filesIn } from '../../attachments.js';
-import { forText } from '../../textPictures.js';   // 157: also switches pictures in texts on
+import { forText } from '../../textPictures.js';   // 159: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
@@ -292,7 +292,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
   const name = `f:${key}`;
   const id = `pmf-${key.replace(/\W/g, '-')}`;
   const req = required ? 'required' : '';
-  const pics = `data-pictures="${item.id ? `item:${esc(item.id)}` : `space:${esc(cfg.project.id)}`}"`;   // 157
+  const pics = `data-pictures="${item.id ? `item:${esc(item.id)}` : `space:${esc(cfg.project.id)}`}"`;   // 159
   const label = `<label for="${id}">${esc(called || fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
   // 148: a request form words its questions itself
   const wrap = (input, usual = '', wide = false, hint = help === undefined ? usual : esc(help)) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
