@@ -28,7 +28,7 @@ export async function renderProjects(el, { config, rerender }) {
   const byProject = new Map();
   for (const g of rollup.groups) (byProject.get(g.project_id) || byProject.set(g.project_id, []).get(g.project_id)).push(g);
   const q = view.q.trim().toLowerCase();
-  const shown = b.projects.filter((p) => !!p.archived_at === view.archived && (!q || `${p.name} ${p.key} ${p.description}`.toLowerCase().includes(q)));
+  const shown = b.projects.filter((p) => !!p.archived_at === view.archived && (!q || `${p.name} ${p.key} ${plainText(p.description)}`.toLowerCase().includes(q)));
   // one section per CE division (a subsystem's space is in its division); spaces with none last
   const cycles = cyclesOf(b);
   const divs = b.divisions.filter((d) => !d.archived_at).sort((a, z) => (a.sort ?? 0) - (z.sort ?? 0) || a.name.localeCompare(z.name));
