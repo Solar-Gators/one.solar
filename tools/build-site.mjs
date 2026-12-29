@@ -5,12 +5,14 @@
  *
  * Copies only the site itself: git-tracked files under SITE_PATHS. Everything else in the repo
  * (docs/, supabase/, tests/, tools/, package files, README) stays on GitHub and is not published.
+ * Each page also gets the list of its own files, so a browser fetches them together (tools/page-files.mjs).
  * With --version it also writes version.json ({ sha, builtAt }) so you can see which commit is live.
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, copyFileSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reader, withPageFiles } from './page-files.mjs';
 
 /** What the live site is made of: the home screen, every app folder, and what they share. */
 export const SITE_PATHS = [
@@ -59,6 +61,11 @@ export function buildSite({ out = join(ROOT, '_site'), version = '' } = {}) {
     const to = join(out, f);
     mkdirSync(dirname(to), { recursive: true });
     copyFileSync(join(ROOT, f), to);
+  }
+  const read = reader(out);
+  for (const f of files.filter((x) => x.endsWith('.html'))) {
+    const html = read(f), full = withPageFiles(f, html, read);
+    if (full !== html) writeFileSync(join(out, f), full);
   }
   if (version) {
     writeFileSync(join(out, 'version.json'), JSON.stringify({ sha: version, builtAt: new Date().toISOString() }) + '\n');
