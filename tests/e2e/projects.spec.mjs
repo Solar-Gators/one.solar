@@ -120,7 +120,7 @@ test.describe('projects', () => {
     await save(page, 'Create Space');
     await expect(page.locator('h1')).toContainText('Battery Engineering');
     await expect(page.locator('.pm-key').first()).toHaveText('BAT');
-    await expect(page.locator('.os-toast')).toContainText("You're its admin");
+    await expect(page.locator('.os-toast')).toContainText('You run it');
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
   });
 
@@ -370,7 +370,7 @@ test.describe('projects', () => {
     expect((await one(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id])).name).toBe('In Review');
     const appr = (await one(page, `select id from pm_approvals where item_id = $1 and status = 'pending'`, [id])).id;
     res = await rpc(page, 'pm_decide_approval', { p_id: appr, p_approve: true, p_note: '' });
-    expect(res.error).toMatch(/needs "Approve"/);
+    expect(res.error).toMatch(/Only whoever runs this Space can do this/);
 
     // the manager approves from My work; the manager was also told about the mention
     await signIn(page, MANAGER);
@@ -383,14 +383,14 @@ test.describe('projects', () => {
     await expect(page.locator('.os-inbox-list')).toContainText('You were mentioned');
     await expect(page.locator('.os-inbox-list')).toContainText('Needs your approval');
 
-    // "Release" is for managers and administrators: the member is refused by the database, the manager isn't
+    // "Release" is for whoever runs the Space: the member is refused by the database, the one who runs it isn't
     await signIn(page, MEMBER);
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-item');
     await page.locator('.pm-status-btn [data-ie="status"]').click();
     await expect(moves(page).filter({ hasText: 'Release' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     res = await rpc(page, 'pm_transition', { p_id: id, p_transition: tr.Release, p: { comment: 'ship it' } });
-    expect(res.error).toMatch(/Only Project .* can make the move "Release"/);
+    expect(res.error).toMatch(/Only whoever runs this Space can make the move "Release"/);
     res = await rpc(page, 'pm_update_item', { p_id: id, p_version: null, p: { status_id: (await one(page, `select id from pm_statuses where name = 'Released'`)).id } });
     expect((await one(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id])).name).toBe('Approved');
     // and nobody writes the tables directly
@@ -1202,7 +1202,7 @@ test.describe('projects', () => {
     await sql(page, `delete from person_org where user_id = $1`, [me]);
   });
 
-  test('073: an item (and what is under it) can be deleted and put back (083); a whole space is deleted for good', async () => {
+  test('073: an item (and what is under it) can be deleted and put back (083); a whole Space is only archived', async () => {
     await signIn(page, ADMIN);
     const type = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'AERO' order by t.level, t.sort limit 1`);
     const top = (await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: type.project_id, type_id: type.id, title: 'Throwaway' } })).data;
