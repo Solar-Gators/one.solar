@@ -121,7 +121,8 @@ body:not(.ready) main { visibility: hidden; }
 .waiting-list { list-style: none; margin: 10px 0 0; padding: 0; }
 .waiting-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
 .waiting-list li:first-child { border-top: 0; }
-.waiting-who { min-width: 0; overflow-wrap: anywhere; }
+.waiting-who { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 /* 043: accept / turn away; accounts that haven't confirmed their email wait */
 .waiting-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .waiting-actions .danger-link { color: var(--red); }

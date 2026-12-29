@@ -108,6 +108,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 ### Approving (Chief Engineer)
 - **Queue → To approve** lists everything waiting, sorted by needed-by date. The number on **Queue**, the Inbox and Today count only the requests you can decide.
 - Open a request and choose **Approve**, **Request Changes**, or **Reject**. Changes and rejections need a comment so the requester knows why.
+- After a decision the message at the bottom has the next request waiting on you, e.g. **Next: Brake pads, $84** (3 left). Press it to open that one. There is no "approve all": each request is looked at.
 - When approval rules send some requests to specific people, To approve splits into **Waiting on you** and **Waiting on someone else**.
 - **It changed while you were reading it (119):** if the requester changed the request after you opened it, your decision isn't saved. The page shows the new version with what changed (the total, the items) at the top, and you decide again. Your comment is kept.
 - The review box says who has to approve (e.g. "all of: Griffin ✓, Cara") and, if budgets are set up, how much of the budget is used and what approving would bring it to. (An approver who can't see Finances only reads by how much it would go over.)
@@ -393,6 +394,8 @@ The Subsystem choices on a request and **Admin → Divisions & subsystems** are 
 What each rename or link replaced is kept in `org_name_changes`, which no page reads or deletes.
 
 ## Divisions & subsystems for people (056)
+
+**New people, several at once (156):** on **Today → Waiting to join the team**, or **People → Waiting to join**, tick the ones you know, choose a subsystem under **Put them in** if you like (only the ones you may already change), and press **Accept 4**. Nobody starts ticked. Someone who hasn't confirmed their email, or was removed before, can't be ticked: look at them on their own. If one doesn't work the others still go on, and the page says who and why.
 
 People are in the CE divisions and subsystems listed in **Admin → Divisions & subsystems**. Someone can be in several subsystems, in any divisions, or in a whole division without a subsystem (e.g. a Chief Engineer). ★ marks their main one.
 

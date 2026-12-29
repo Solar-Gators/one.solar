@@ -5,6 +5,8 @@
  *   toast('Saved');
  *   toast('Couldn't save: …', 'bad');
  *   toast('Acme Volts deleted', 'ok', { undo: () => restore() });   // Undo runs undo() once
+ *   toast('SG-104 approved.', 'ok', { go: { href, label: 'Next: Brake pads, $84', after: '3 left', open } });   // a link;
+ *     open() (optional) opens it another way, and says true if it did
  *
  * It stays long enough to read (longer for long messages and with Undo), closes with ×, and is announced to screen
  * readers (role="status", or "alert" for errors). One at a time: a new one replaces the last. Styles are in
@@ -12,20 +14,27 @@
  */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function toast(message, kind = 'ok', { undo = null, undoLabel = 'Undo' } = {}) {
+export function toast(message, kind = 'ok', { undo = null, undoLabel = 'Undo', go = null } = {}) {
   document.querySelector('.os-toast')?.remove();
   const el = document.createElement('div');
-  el.className = `os-toast pm-toast is-${kind}${undo ? ' has-undo' : ''}`;
+  el.className = `os-toast pm-toast is-${kind}${undo ? ' has-undo' : ''}${go ? ' has-go' : ''}`;
   el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
-  el.innerHTML = `<span class="os-toast-text">${esc(message)}</span>${undo ? `<button type="button" class="os-toast-undo pm-toast-undo">${esc(undoLabel)}</button>` : ''}<button type="button" class="os-toast-x pm-toast-x" aria-label="Close">×</button>`;
+  el.innerHTML = `<span class="os-toast-text">${esc(message)}</span>${undo ? `<button type="button" class="os-toast-undo pm-toast-undo">${esc(undoLabel)}</button>` : ''}${go
+    ? `<span class="os-toast-next"><a class="os-toast-go" href="${esc(go.href)}">${esc(go.label)}</a>${go.after ? ` <span class="os-toast-after">${esc(go.after)}</span>` : ''}</span>` : ''}<button type="button" class="os-toast-x pm-toast-x" aria-label="Close">×</button>`;
   document.body.append(el);
   const long = Math.min(12000, 2600 + String(message).length * 45);
-  const timer = setTimeout(() => el.remove(), undo ? Math.max(9000, long) : kind === 'ok' ? long : Math.max(8000, long));
+  const timer = setTimeout(() => el.remove(), go ? 20000 : undo ? Math.max(9000, long) : kind === 'ok' ? long : Math.max(8000, long));
   el.querySelector('.os-toast-x').onclick = () => (clearTimeout(timer), el.remove());
   el.querySelector('.os-toast-undo')?.addEventListener('click', () => {
     clearTimeout(timer);
     el.remove();
     undo();
   }, { once: true });
+  el.querySelector('.os-toast-go')?.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // in another tab: the notice stays
+    clearTimeout(timer);
+    if (go.open?.()) e.preventDefault();
+    setTimeout(() => el.remove());   // after the link was followed
+  });
   return el;
 }
