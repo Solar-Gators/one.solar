@@ -149,6 +149,58 @@ async function setUp() {
   }
   await sql(SEED);
   await sql('select practice_seed($1::jsonb)', [JSON.stringify(WORK)]);
+  await putPictures();
+}
+
+/** Example pictures in texts (156), drawn here: [item, 'description' | 'acceptance' | who comments, words before, what it shows, width, draw, height, words after]. */
+const line = (x, color, width, ...points) => { x.strokeStyle = color; x.lineWidth = width; x.beginPath(); points.forEach(([a, b], n) => x[n ? 'lineTo' : 'moveTo'](a, b)); x.stroke(); };
+const busbar = (x) => {
+  Object.assign(x, { fillStyle: '#f7f9fc', font: '600 26px system-ui, sans-serif' });
+  x.fillRect(0, 0, 1000, 560);
+  for (let a = 0; a <= 1000; a += 40) line(x, '#dfe6f0', 1, [a, 0], [a, 560]);
+  for (let a = 0; a <= 560; a += 40) line(x, '#dfe6f0', 1, [0, a], [1000, a]);
+  x.fillStyle = '#d98b4a';
+  x.fillRect(120, 200, 760, 140);
+  x.fillStyle = '#f7f9fc';
+  for (const a of [200, 400, 600, 800]) { x.beginPath(); x.arc(a, 270, 26, 0, 7); x.fill(); }
+  line(x, '#23405f', 3, [120, 400], [880, 400]); line(x, '#23405f', 3, [200, 150], [400, 150]);
+  x.fillStyle = '#23405f';
+  x.fillText('190 mm', 455, 440); x.fillText('50 mm', 262, 135); x.fillText('Example busbar, 3 mm copper', 120, 60);
+};
+const strips = (x) => {
+  x.fillStyle = '#39424e'; x.fillRect(0, 0, 900, 600);
+  for (let n = 0; n < 5; n++) {
+    x.fillStyle = '#c9ced6'; x.fillRect(90 + n * 150, 80, 90, 440);
+    for (let k = 0; k < 4; k++) { x.fillStyle = n === 3 ? '#7d2f23' : '#6b7480'; x.beginPath(); x.arc(135 + n * 150, 230 + k * 45, 13, 0, 7); x.fill(); }
+  }
+  Object.assign(x, { fillStyle: '#fff', font: '600 26px system-ui, sans-serif' }); x.fillText('Example: strip 4 tore', 90, 50);
+};
+const gauge = (x) => {
+  x.fillStyle = '#10151c'; x.fillRect(0, 0, 700, 420);
+  Object.assign(x, { fillStyle: '#9fe870', font: '700 130px ui-monospace, monospace' }); x.fillText('612 Ω/V', 70, 240);
+  Object.assign(x, { fillStyle: '#c9d3de', font: '600 26px system-ui, sans-serif' }); x.fillText('Example reading', 70, 330);
+};
+const PICTURES = [
+  ['Busbar drawing', 'description', '', 'The bar with its four holes', 460, busbar, [1000, 560], 'Keep 50 mm between the holes.'],
+  ['Busbar drawing', 'mel', 'Bolt sizes still go here, next to each hole:', '', 260, busbar, [1000, 560], ''],
+  ['Weld test strips', 'lee', 'Strip 4 tore at the weld. Which setting was it?', 'Five test strips, the fourth one torn', 380, strips, [900, 600], ''],
+  ['Isolation test', 'acceptance', 'A reading like this one, or higher:', 'A meter that reads 612 ohms per volt', 300, gauge, [700, 420], ''],
+];
+async function putPictures() {
+  for (const [title, where, words, alt, width, draw, [w, h], after] of PICTURES) {
+    const [item] = await sql('select id, project_id, description from pm_items where title = $1', [title]);
+    const [who] = await sql('select id, full_name from profiles where email = $1', [mail(PEOPLE.some(([k]) => k === where) ? where : 'mel')]);
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    draw(c.getContext('2d'));
+    const file = await new Promise((done) => c.toBlob(done, 'image/png'));
+    const id = crypto.randomUUID(), path = `picture/${item.id}/${id}.png`;
+    await supabase.storage.from('attachments').upload(path, file);
+    await sql(`insert into attachments (pm_item_id, picture, path, file_name, size, mime, uploaded_by, uploaded_by_name) values ($1, $2, $3, 'Example.png', $4, 'image/png', $5, $6)`, [item.id, id, path, file.size, who.id, who.full_name]);
+    const text = [words, `![${alt}](picture:${id} ${width}x${Math.round((width * h) / w)})`, after].filter(Boolean).join('\n');
+    if (where === 'description') await sql(`update pm_items set description = $2 where id = $1`, [item.id, `${item.description}\n\n${text}`]);
+    else if (where === 'acceptance') await sql(`update pm_items set acceptance = $2 where id = $1`, [item.id, text]);
+    else await sql(`insert into pm_comments (item_id, project_id, author_id, body) values ($1, $2, $3, $4)`, [item.id, item.project_id, who.id, text]);
+  }
 }
 
 /** The 3D car, from the path given on the command line: into this browser's own practice files. */

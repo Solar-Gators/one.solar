@@ -57,10 +57,10 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   await files.getByRole('button', { name: 'Copy path' }).click();
   expect(await page.evaluate(() => window.copied)).toBe('C:\\Team\\Car Five\\Battery Pack');
 
-  // ---- a photo pasted while writing a comment goes in the files; the words stay; words win over a picture (Excel copies both)
+  // ---- a photo pasted beside the texts goes in the files (one pasted in a text: textPictures.spec.mjs); words win over a picture (Excel copies both)
   await page.locator('[data-comment] .rt-area').click();
   await page.keyboard.type('Result: 52 C next to the main fuse');
-  await paste(page, '[data-comment] .rt-area', { image: true });
+  await paste(page, '[name="what"]', { image: true });
   await expect(files.locator('.pm-photo')).toHaveCount(1);
   await expect(files.locator('.sp-tip-line')).toBeHidden();   // the tip goes with the first file
   await expect(files.locator('.pm-photo .pm-file-name')).toHaveText(/^Photo .*\.png$/);

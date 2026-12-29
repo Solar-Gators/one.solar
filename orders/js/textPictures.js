@@ -205,7 +205,8 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
     select(img);
     insert(next, img.src);
     pick(range()?.startContainer.childNodes?.[range().startOffset - 1] || [...area.querySelectorAll(`img[data-picture="${next.id}"]`)].at(-1));
-    if (wrap.contains(at) && at !== area) at.focus({ preventScroll: true });
+    if (picked) select(picked);   // still the one chosen
+    if (at && at !== area && at !== document.body) at.focus({ preventScroll: true });
   };
   const insert = ({ id, alt, width, height }, src) => {
     const img = document.createElement('img');
@@ -304,8 +305,9 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
   let [later, before] = [0, null];
   const settleKeys = () => {
     clearTimeout(later);
-    if (before && picked) settle(before);
-    before = null;
+    const was = before;
+    before = null;   // (settling moves the focus, which asks again)
+    if (was && picked) settle(was);
   };
   tools.addEventListener('keydown', (e) => {
     e.stopPropagation();   // not the form's Enter or Esc
@@ -320,7 +322,7 @@ usePictures(({ ta, wrap, area, of, range, focus, sync }) => {
     clearTimeout(later);
     later = setTimeout(settleKeys, 500);
   });
-  grip.addEventListener('blur', settleKeys);
+  grip.addEventListener('blur', () => setTimeout(settleKeys));   // once the focus is where it was going
   const off = () => {
     before = null;
     area.focus({ preventScroll: true });

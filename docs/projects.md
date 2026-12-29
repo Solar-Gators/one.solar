@@ -473,6 +473,20 @@ original in Microsoft 365.
 - **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
   chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
   the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).
+- **Pictures in texts** (156). A description, "done means", a comment, a formatted field and a Space's own texts take pictures: paste one,
+  drop it, or press the picture button over the box. It's in the text where the cursor was, and uploads behind it: Save, and Enter in a
+  comment, wait for it. Click it to size it by its corner, to *Describe* it (read aloud to people who can't see it) or to remove it; with the
+  keyboard, Shift and an arrow choose it, Tab goes to its size and the arrows change that. Ctrl+Z takes any of it back. For the reader it's
+  never wider than the page, and a click opens it big.
+  - In the text it's a mark with an id and no address, `![what it shows](picture:<id> 320x213)` (`shared/rich-text.js`), so only our own
+    stored pictures are ever loaded. Where a picture can't show it reads *[picture: what it shows]*: Inbox, emails, Teams, search, the
+    Excel file, a person's AI (which gets its pictures back when it writes the text again: `os_pictures_back`).
+  - The file is one of the item's attachments (`attachments.picture`), so whoever can open the item can open it, and nobody else. Whoever may
+    comment may add one. A new item's pictures wait with its Space (`pm_project_id`) and move to the item when it's made. A copied item or
+    a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 2,000 pixels
+    is made smaller first (`orders/js/textPictures.js`).
+  - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
+    the item, to remove for good (`pm_remove_picture`).
 - **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
 - **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
 - On a phone, owner, due date and priority are right under the title instead of at the bottom.
