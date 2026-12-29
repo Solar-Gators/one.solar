@@ -161,9 +161,8 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   // Sponsors counts the same
   await q(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [season]);
   await open(page, '/sponsors/', '.sp-kanban');
-  const total = (name) => page.locator('.list-bar [data-list-count] span', { hasText: name });
-  await expect(total('Raised')).toContainText('$1,000.00');
-  await expect(total('Donated parts')).toContainText('$3,000.00');
+  await expect(page.locator('.sp-money li')).toHaveText([/^\s*\$1,000 in\s*$/]);
+  await expect(page.locator('.sp-money-gifts')).toContainText('$3,000 in parts');
   expect(problems).toEqual([]);
 });
 
@@ -236,8 +235,7 @@ test('A category page, the months, and Funding: numbers open what is behind them
   await open(page, '/sponsors/', '.sp-kanban');
   const [{ id }] = await q(`select id from sponsor_cards where name = 'Ford'`);
   await open(page, `/sponsors/#/sponsors/${id}`, '#app h1');
-  await page.locator('dd[data-field="stage"]').getByRole('button').click();
-  await page.getByText('Received', { exact: true }).last().click();
+  await page.locator('.sp-way').getByRole('button', { name: 'Received' }).click();
   await expect(page.locator('dialog[open]')).toContainText('Money in from Ford');
   await page.fill('#sm-amount', '750');
   await expect(page.locator('#sm-fund option:checked')).toContainText('Sponsors');
@@ -370,7 +368,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
 
   // Late money is named without opening anything, and its name opens that source's own page
   await tab('Funding').click();
-  await expect(page.locator('.fin-late')).toHaveText(/^ECE is [\d,]+ days late with \$500\.$/);
+  await expect(page.locator('.fin-late')).toHaveText(/^\s*ECE\s*\$500 to come\s*[\d,]+ days late\s*$/);
   await page.locator('.fin-late a').click();
   await expect(page).toHaveURL(/#\/finances\/funding\/ECE$/);
   await expect(page.locator('.fin-source')).toContainText('days late');

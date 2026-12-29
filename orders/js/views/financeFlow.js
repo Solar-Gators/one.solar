@@ -165,10 +165,10 @@ export function drawFlow(box, s) {
         const ch = kidRow(c, x);
         const ky = slot + (ch - tk) / 2;
         slot += ch;
-        const art = `${tks ? band(`${tone(x)} is-sub`, xOut + NODE, from, xKid, ky, tks) + rect(`${tone(x)} is-sub`, xKid, ky, NODE, tks) : ''}${tk > tks ? band(`${tone(x)} is-sub is-plan`, xOut + NODE, from + tks, xKid, ky + tks, tk - tks) + rect(`${tone(x)} is-sub is-plan`, xKid, ky + tks, NODE, tk - tks) : ''}`;
+        const art = `${tks ? band(`${tone(c)} is-sub`, xOut + NODE, from, xKid, ky, tks) + rect(`${tone(c)} is-sub`, xKid, ky, NODE, tks) : ''}${tk > tks ? band(`${tone(c)} is-sub is-plan`, xOut + NODE, from + tks, xKid, ky + tks, tk - tks) + rect(`${tone(c)} is-sub is-plan`, xKid, ky + tks, NODE, tk - tks) : ''}`;
         from += tk;
         const { name, sum } = oneLine(c.name, kidSums(c), W - xKid - NODE - 16, fonts.sum);
-        return link({ ...c, tone: x.tone }, 'out', `${hit(xKid, ky + tk / 2 - KID / 2, W - xKid, KID)}${art}<text x="${n1(xKid + NODE + 10)}" y="${n1(ky + tk / 2 + 4.5)}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
+        return link(c, 'out', `${hit(xKid, ky + tk / 2 - KID / 2, W - xKid, KID)}${art}<text x="${n1(xKid + NODE + 10)}" y="${n1(ky + tk / 2 + 4.5)}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
       }).join('');
       const end = subs ? xKid - 14 : W;
       names.push(label(xOut + NODE + 10, mid, x.name, sub.out(x), end - xOut - NODE - 12));
@@ -229,7 +229,7 @@ export function drawFlow(box, s) {
         const y0 = y;
         y += 34;
         const { name, sum } = oneLine(c.name, kidSums(c), xR - 34, fonts.sum);
-        return link({ ...c, tone: x.tone }, 'out', `${hit(12, y0, xR - 12, 34)}<rect class="${tone(x)} is-sub" x="14" y="${y0 + 13}" width="8" height="8" rx="2"/><text x="30" y="${y0 + 21.5}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
+        return link(c, 'out', `${hit(12, y0, xR - 12, 34)}<rect class="${tone(c)} is-sub" x="14" y="${y0 + 13}" width="8" height="8" rx="2"/><text x="30" y="${y0 + 21.5}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
       }).join('');
       return `<g class="is-group">${main}${more}</g>`;
     }).join('');
