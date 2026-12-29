@@ -19,14 +19,14 @@ export const OFFERS = {
 const FROM_NEED = { parts: 'part', money: 'money', expertise: 'advice' };
 
 // ---- the form ----------------------------------------------------------------------------------------------------------
-/** ctx: { user, name, hub } */
-export function offerPage(ctx, n) {
+/** ctx: { user, name, hub }; as: the choice the button that led here already made ("I know someone": intro) */
+export function offerPage(ctx, n, as = '') {
   const known = !!ctx.user;
   const back = `<a class="back-link" href="#/need/${n.id}">← ${esc(n.title)}</a>`;
   if (!known && !ctx.hub.mail) {
     return `${back}<div class="narrow"><div class="card stack"><h1>I can help</h1><p>This form can't send email right now. Please try again later, or <a href="${esc(ctx.signIn)}">sign in</a> if you have an account.</p></div></div>`;
   }
-  const start = FROM_NEED[n.kind] || 'part';
+  const start = Object.hasOwn(OFFERS, as || '') ? as : FROM_NEED[n.kind] || 'part';
   return `${back}<div class="narrow"><form class="card stack offer-form" data-form="offer" data-id="${n.id}" novalidate>
     <h1>I can help</h1>
     <p class="muted">With: <strong>${esc(n.missing || n.title)}</strong>. This is an offer, not a promise. ${n.subsystem ? `The ${esc(n.subsystem)} lead` : 'Someone on the team'} reads it and writes back.</p>
