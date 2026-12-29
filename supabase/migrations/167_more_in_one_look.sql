@@ -91,4 +91,53 @@ $$;
 revoke execute on function public.my_today() from public, anon;
 grant execute on function public.my_today() to authenticated;
 
+-- ---- 2. Updates: who did it, and the thing it is about ---------------------------------------------------------------
+
+-- 116's my_updates with one more field on a line, thing: { who, did, why, name, id, due, status, waits, vendor }. who did it (nobody for a
+-- timed reminder), what an order became and why, and the record's own name, number, due date, status, how many others wait for it and
+-- its one vendor. Every record is read as the person, so what they can't open adds nothing; who did it was in their own notices already.
+do $$ begin
+  if to_regprocedure('public.my_updates_116()') is null then alter function public.my_updates() rename to my_updates_116; end if;
+end $$;
+create or replace function public.my_updates()
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare
+  me      uuid  := auth.uid();
+  v_all   jsonb := my_updates_116();
+  v_items jsonb;
+begin
+  if me is null then return v_all; end if;
+  begin
+    select jsonb_agg(l.x || jsonb_build_object('thing', jsonb_strip_nulls(jsonb_build_object(
+             'who', nullif(nullif(nullif(coalesce(case when s.kind = 'joined' then w.full_name end, p.actor_name, s.actor_name, c.author_name), ''), 'one.solar'), 'Your team'),
+             'did', case when s.kind = 'order' then s.title end, 'why', case when s.kind = 'order' then nullif(s.body, '') end,
+             'name', coalesce(i.title, nullif(r.title, ''), e.title, k.name, t.name), 'id', coalesce(i.key, r.request_number),
+             'due', case when i.category <> 'done' then i.due_date end,
+             'status', coalesce(o.name, r.status),
+             'waits', (select nullif(count(*), 0) from pm_deps d join pm_items y on y.id = d.to_item
+                       where d.from_item = i.id and i.category <> 'done' and y.category <> 'done' and y.archived_at is null and y.owner_id <> me),
+             'vendor', (select min(trim(q.vendor)) from request_items q where q.request_id = r.id and trim(coalesce(q.vendor, '')) <> '' having count(distinct lower(trim(q.vendor))) = 1)
+           ))) order by l.o) into v_items
+    from jsonb_array_elements(v_all -> 'items') with ordinality l(x, o)
+    cross join lateral (select left(l.x ->> 'id', 1) as src, substr(l.x ->> 'id', 2)::bigint as n, jsonb_typeof(l.x -> 'list') is distinct from 'array' as one) a
+    left join pm_notifications p on a.src = 'n' and p.id = a.n and p.user_id = me
+    left join os_notices s on a.src = 's' and s.id = a.n and s.user_id = me
+    left join os_mentions m on a.src = 'm' and m.id = a.n and m.user_id = me
+    left join os_comments c on c.id = m.comment_id
+    left join profiles w on s.kind = 'joined' and w.id = s.ref_id
+    left join pm_items i on a.one and i.id = p.item_id
+    left join pm_statuses o on o.id = i.status_id
+    left join requests r on a.one and l.x ->> 'href' like 'orders/#/requests/%' and r.id = case when s.kind in ('order', 'paid_back') then s.ref_id when m.kind = 'request' then m.ref_id end
+    left join ev_events e on e.id = case when s.kind in ('event_cancelled', 'event_moved', 'event_ask') then s.ref_id when m.kind = 'event' then m.ref_id end
+    left join sponsor_cards k on s.kind = 'sponsor_lead' and k.id = s.ref_id
+    left join inventory_items t on m.kind = 'part' and t.id = m.ref_id;
+  exception when insufficient_privilege or undefined_table or undefined_column then return v_all;
+  end;
+  return jsonb_set(v_all, '{items}', coalesce(v_items, '[]'));
+end;
+$$;
+revoke execute on function public.my_updates(), public.my_updates_116() from public, anon;
+grant execute on function public.my_updates(), public.my_updates_116() to authenticated;
+
 select public.migration_done(167, '167_more_in_one_look.sql');

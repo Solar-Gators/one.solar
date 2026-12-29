@@ -393,8 +393,9 @@ test.describe('projects', () => {
     expect((await one(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id])).name).toBe('Approved');
     await open(page, '/projects/#/projects/inbox', '.os-inbox-list li');   // the old address goes to Inbox → Updates (101)
     await expect(page).toHaveURL(/\/inbox\/#\/inbox\/updates$/);
-    await expect(page.locator('.os-inbox-list')).toContainText('You were mentioned');
-    await expect(page.locator('.os-inbox-list')).toContainText('Needs your approval');
+    // one row per item: what else happened to it is beside the list
+    await expect(page.locator('.os-inbox')).toContainText('mentioned you');
+    await expect(page.locator('.os-inbox')).toContainText('asked to move it');
 
     // "Release" is for whoever runs the Space: the member is refused by the database, the one who runs it isn't
     await signIn(page, MEMBER);

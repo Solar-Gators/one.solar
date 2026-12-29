@@ -1344,6 +1344,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_updates_116": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_updates_read": {
   "args": "p_ids text[]",
   "returns": "void",
