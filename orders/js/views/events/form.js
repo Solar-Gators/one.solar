@@ -6,7 +6,7 @@ import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, whenText, isOver, hasMoved, stillExpected, peopleWords, EASIER_SINCE, endAfter, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
-import { keepDraft, readDraft, dropDraft } from '../../../../shared/drafts.js';
+import { keptForm } from './kept.js';
 import { daysLater, teamDay, weeklyTimes, REPEAT_MAX } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, dayText, invalidate, toast, attempt } from './kit.js';
@@ -83,10 +83,9 @@ export async function renderEventForm(el, ctx) {
     invite: poll.invite ? { ...poll.invite, joined: undefined, people: [...new Set([...(poll.invite.people || []), ...carried])] } : { all: true }, cohosts: poll.cohosts || [],
     starts_at: ctx.params.query.get('start') || '', ends_at: ctx.params.query.get('end') || '' });
   // Filled in before, when the sign-in expired or the page was reloaded (kept in this tab only: shared/drafts.js)
-  const draftKey = `event:${location.hash}`;
-  const draft = readDraft(draftKey);
+  const kept = keptForm('event', source);
+  const { draft } = kept;
   if (draft) Object.assign(e, draft.value);
-  const theirs = draft && draft.was !== (source?.updated_at || null);
   const inv = e.invite || {};
   const mode = inviteMode(inv);
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
@@ -106,8 +105,7 @@ export async function renderEventForm(el, ctx) {
     copyOf ? 'Same set-up, a week later. Change anything before saving.' : poll ? `From the poll "${esc(poll.title)}": the time you picked and the same people. Saving it closes the poll and tells them.` : '')}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
-      ${draft ? `<div class="alert alert-info" role="status" data-draft>What you filled in before is back, not saved yet.${theirs ? ' Someone changed this event since, and saving yours replaces that.' : ''}
-        <button type="button" class="link-btn" data-draft-drop>Throw it away</button></div>` : ''}
+      ${kept.note}
       <div data-lessons></div>
       <fieldset><legend>What and when</legend>
       <div class="form-grid">
@@ -182,7 +180,7 @@ export async function renderEventForm(el, ctx) {
   const changed = () => {
     dirty = true;
     look();
-    keepDraft(draftKey, { ...typed(), ...(repeats ? { repeat: form.elements.repeat.value ? { until: form.elements.until.value, skip: [...skipped] } : null } : {}) }, source?.updated_at || null);
+    kept.keep({ ...typed(), ...(repeats ? { repeat: form.elements.repeat.value ? { until: form.elements.until.value, skip: [...skipped] } : null } : {}) });
   };
   // What depends on the day and time: telling people it moved, and the dates of a weekly event (157).
   const skipped = new Set(e.repeat?.skip || []);
@@ -231,11 +229,7 @@ export async function renderEventForm(el, ctx) {
   const teamsWrong = bindTeamsField(form);
   form.addEventListener('input', changed);
   form.addEventListener('change', changed);
-  form.querySelector('[data-draft-drop]')?.addEventListener('click', () => {
-    dropDraft(draftKey);
-    releaseGuard();
-    ctx.rerender();
-  });
+  kept.bind(form, ctx);
   bindInviteMode(form, 'mode');
   form.querySelector('#ev-tpl')?.addEventListener('change', (x) => {
     const t = templates.find((y) => y.id === x.target.value);
@@ -292,7 +286,7 @@ export async function renderEventForm(el, ctx) {
       const saved = many ? { ...many[0], title: p.title } : await ev.save(editing || null, dates.length ? { ...p, ...dates[0] } : p);
       invalidate();
       releaseGuard();
-      dropDraft(draftKey);
+      kept.drop();
       const pollOpen = poll && await ev.decidePoll(poll.id, saved.id).then(() => false, (e3) => (console.error(e3), true));
       setFlash((many ? `Created ${many.length} events called "${saved.title}".` : editing ? `Saved.${saved.told ? ` ${peopleWords(saved.told)} ${saved.told === 1 ? 'was' : 'were'} told it moved.` : ''}` : `Created "${saved.title}".`) + (pollOpen ? ' Its poll couldn\'t be closed: close it from the poll\'s page.' : ''));
       location.hash = many ? '#/events/all' : eventHref(saved.id);

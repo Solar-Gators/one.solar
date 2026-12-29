@@ -16,6 +16,7 @@ import { utcToZoned, shiftTimes, minuteLabel, FREE, MAYBE } from '../../events/s
 import { HOLDING, ACTIVE, STATUS_WORDS, STATUS_TONES, MODE_WORDS, shiftFill, FILL_TONES, fillLabel, ruleShiftCount, ruleText, peopleFor,
   suggest, peopleLoad, hoursOf } from '../../events/shifts.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
+import { keptForm } from './kept.js';
 import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, oneByOne, toast, formDialog,
   tone, dayText, spanText, dayKey, categoryChip, remember } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
@@ -57,19 +58,21 @@ export async function renderScheduleForm(el, ctx) {
       <p>${editing ? 'Only its organizers or an Admin can.' : 'Your role needs "Create events". Leads and up have it; ask an Admin.'}</p><a class="btn" href="#/events">My schedule</a></section>`;
     return;
   }
-  const s = source || { title: '', notes: '', invite: { all: true }, mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
-    allow_swaps: true, no_double_booking: false, cancel_cutoff_h: 24, questions: [], host_id: auth.user?.id, cohosts: [] };
+  const kept = keptForm('schedule', source);
+  const s = { ...(source || { title: '', notes: '', invite: { all: true }, mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
+    allow_swaps: true, no_double_booking: false, cancel_cutoff_h: 24, questions: [], host_id: auth.user?.id, cohosts: [] }), ...kept.value };
   const mine = events.filter((e) => e.kind === 'event' && (e.host_id === auth.user?.id || (e.cohosts || []).includes(auth.user?.id) || auth.hasRole('admin'))
     && new Date(e.ends_at || e.starts_at) > new Date(Date.now() - 864e5));
   const cats = b.categories.filter((c) => !c.archived_at || c.id === s.category_id);
 
-  el.innerHTML = `${header(editing ? `Settings: ${esc(s.title)}` : 'New shift schedule', editing ? '' : 'Shifts people sign up for or are given: shop days, testing, outreach, driving, anything that needs people at set times. You add the shifts next.')}
+  el.innerHTML = `${header(editing ? `Settings: ${esc(source.title)}` : 'New shift schedule', editing ? '' : 'Shifts people sign up for or are given: shop days, testing, outreach, driving, anything that needs people at set times. You add the shifts next.')}
     ${!editing && templates.length ? `<section class="card"><div class="card-head"><h2>Start from a template</h2></div>
       <div class="row-fields"><select data-template aria-label="Template">${opt('', 'Pick a template…', true)}${templates.map((t) => opt(t.id, t.title, false)).join('')}</select>
       <label>First day <input type="date" data-template-start value="${todayISO()}"></label><button type="button" class="btn btn-sm" data-use-template>Use it</button></div>
       <p class="hint">Copies its settings and shifts (moved to start on that day). Nobody is put on them.</p></section>` : ''}
     <form class="card ev-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
+      ${kept.note}
       <fieldset><legend>What</legend><div class="form-grid">
         <div class="field span-4"><label for="sc-title">Title</label><input id="sc-title" name="title" maxlength="120" required value="${esc(s.title)}" placeholder="e.g. Car 6 manufacturing, winter"></div>
         <div class="field span-2"><label for="sc-cat">Category</label><select id="sc-cat" name="category">${opt('', 'None', !s.category_id)}${cats.map((c) => opt(c.id, c.name, c.id === s.category_id)).join('')}</select></div>
@@ -112,27 +115,30 @@ export async function renderScheduleForm(el, ctx) {
   bindInvite(form, 'inv', b);
   bindPeoplePicker(form, b);
   bindPersonSelects(form, b);
-  bindQuestions(form);
-  let dirty = false;
-  guardLeaving(el, () => dirty);
-  form.addEventListener('input', () => (dirty = true));
-  form.addEventListener('change', () => (dirty = true));
+  let dirty = !!kept.draft;
+  const changed = () => {
+    dirty = true;
+    kept.keep(typed());
+  };
+  bindQuestions(form, changed);
+  guardLeaving(el, () => dirty, { kept: true });
+  kept.bind(form, ctx);
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
   el.querySelector('[data-use-template]')?.addEventListener('click', async () => {
     const tpl = el.querySelector('[data-template]').value;
     if (!tpl) return toast('Pick a template first.', 'bad');
     const made = await attempt(() => ev.copySchedule(tpl, el.querySelector('[data-template-start]').value || todayISO(), form.elements.title.value.trim() || null, false));
     if (!made) return;
     releaseGuard();
+    kept.drop();
     setFlash('Made from the template. Check the shifts, then publish.');
     location.hash = scheduleHref(made.id);
   });
-  form.addEventListener('submit', async (x) => {
-    x.preventDefault();
-    const btn = form.querySelector('[data-submit]');
-    const err = form.querySelector('.pm-dialog-error');
-    if (!form.checkValidity()) return form.reportValidity();
+  /** The form as it's saved. */
+  function typed() {
     const f = form.elements;
-    const p = {
+    return {
       title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value, event_id: f.event_id?.value ?? s.event_id ?? '',
       invite: readInvite(form), mode: f.mode.value, approve_signups: f.approve_signups.checked, confirm_assignments: f.confirm_assignments.checked,
       waitlist: f.waitlist.checked, allow_swaps: f.allow_swaps.checked, no_double_booking: f.no_double_booking.checked,
@@ -140,11 +146,19 @@ export async function renderScheduleForm(el, ctx) {
       per_member_min: f.per_min.value, per_member_max: f.per_max.value, late_after_min: f.late.value, host_id: f.host.value,
       cohosts: pickedPeople(form, 'cohost'), questions: readQuestions(form),
     };
+  }
+  form.addEventListener('submit', async (x) => {
+    x.preventDefault();
+    const btn = form.querySelector('[data-submit]');
+    const err = form.querySelector('.pm-dialog-error');
+    if (!form.checkValidity()) return form.reportValidity();
+    const p = typed();
     btn.disabled = true;
     err.innerHTML = '';
     try {
       const saved = await ev.saveSchedule(editing || null, p);
       releaseGuard();
+      kept.drop();
       setFlash(editing ? 'Saved.' : `Made "${saved.title}". Add its shifts, then publish it.`);
       location.hash = scheduleHref(saved.id);
     } catch (e2) {
