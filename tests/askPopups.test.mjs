@@ -11,7 +11,6 @@ import { execSync } from 'node:child_process';
 /** Places that may still use the browser's own, with the reason. Keep this list short. */
 const ALLOWED = [
   [/^gatorwire\//, 'built from its own project; not edited here'],
-  [/^scope-map\//, 'a page of its own that also works as a downloaded file, without shared/'],
   [/^shared\/vendor\//, "other people's code"],
 ];
 const NATIVE = /(?<![\w.$])(?:(?:window|globalThis|self)\s*\.\s*)?(?:confirm|alert|prompt)\s*\(\s*(?:[^)\s]|$)/;

@@ -85,9 +85,9 @@ const OTHER_APPS = [
     where: 'In Solar Evals: the <strong>Settings</strong>, <strong>Forms</strong> and <strong>Questionnaires</strong> tabs.',
   },
   {
-    icon: '🗺️', name: 'CE Scope Map', who: 'Anyone with the file',
-    items: [['The map', 'Edited on the page (✎ Edit), then saved as a file to commit to GitHub.', 'scope-map/']],
-    where: 'On the page: <strong>✎ Edit</strong>, then <strong>Save file</strong>.',
+    icon: '🗺️', name: 'CE Scope Map', who: 'Everyone on the team looks. Chief Engineers and Admins edit',
+    items: [['The map', 'Who owns what on the car. Every change is kept, with Undo.', 'scope-map/']],
+    where: 'On the page: open a topic, then <strong>Edit</strong>.',
   },
   {
     icon: '🔌', name: 'GatorWire', who: 'Everyone on the team looks. Chief Engineers and leads of the chosen divisions, and people they allow, edit',

@@ -9,7 +9,7 @@ import { PAGES, supabaseUrl } from '../../tools/csp.mjs';
 const LIVE = supabaseUrl();
 const ADMIN = { name: 'Practice Admin', email: 'practice-admin@ufl.edu', password: 'fake-only-practice-1' };
 const PATHS = [...PAGES, 'sgaa/index.html', 'gatorwire/index.html'].map((p) => `/${p.replace(/index\.html$/, '')}`);
-const NO_DATABASE = ['/scope-map/', '/gatorwire/'];
+const NO_DATABASE = ['/gatorwire/'];
 
 test('every page, signed out and as an Admin, uses the pretend database and says it is a practice copy', async ({ page }) => {
   test.setTimeout(240_000);
@@ -23,7 +23,7 @@ test('every page, signed out and as an Admin, uses the pretend database and says
     }
   };
   // Someone who signed in on this address with "npm run dev" still has that sign-in saved
-  await page.goto('/scope-map/');
+  await page.goto('/gatorwire/');
   await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ access_token: 'x', refresh_token: 'x', expires_at: 4e9, user: { id: 'x' } })), `sb-${new URL(LIVE).host.split('.')[0]}-auth-token`);
   await tour();
   await signUp(page, ADMIN, ['admin']);

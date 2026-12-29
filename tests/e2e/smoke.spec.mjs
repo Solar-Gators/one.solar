@@ -21,7 +21,7 @@ test.describe('signed out', () => {
     ['Solar Evals', '/evals/?fake', '#siEmail'],
     ['SGAA (public)', '/sgaa/?fake', '.hero h1'],
     ['GatorWire', '/gatorwire/', '#root > *'],
-    ['CE Scope Map', '/scope-map/', '#pageTitle'],
+    ['CE Scope Map', '/scope-map/', '#auth-form'],
   ];
   for (const [name, path, landmark] of PAGES) {
     test(`${name} loads`, async ({ page }) => {
@@ -51,7 +51,7 @@ test('the pinned supabase-js loads and works with our client options', async ({ 
     calls.push(new URL(route.request().url()).pathname);
     return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
-  await open(page, '/scope-map/', '#pageTitle'); // any page of ours, for the origin
+  await open(page, '/gatorwire/', '#root > *'); // any page of ours, for the origin
   const result = await page.evaluate(async (lib) => {
     const { createClient } = await import(lib);
     const sb = createClient('https://stub.example.test', 'sb_publishable_stub', {
@@ -236,7 +236,7 @@ test.describe('signed in as an Admin', () => {
     await side.locator('.os-head', { hasText: 'Engineering tools' }).click();
     await side.locator('a', { hasText: 'Scope Map' }).first().click();
     await expect(page).toHaveURL(/\/scope-map\//);
-    await expect(page.locator('#pageTitle')).toBeVisible();
+    await expect(page.locator('.sm-chip').first()).toBeVisible();
   });
 
   test('People: the sidebar opens the directory, a name opens their page, and its tabs switch (people/)', async () => {
@@ -263,6 +263,6 @@ test.describe('signed in as an Admin', () => {
 
   test('GatorWire and the CE Scope Map load while signed in', async () => {
     await open(page, '/gatorwire/', '#root > *');
-    await open(page, '/scope-map/', '#pageTitle');
+    await open(page, '/scope-map/', '.sm-chip');
   });
 });

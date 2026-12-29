@@ -80,6 +80,7 @@ const { renderDashboards } = pageCode(() => import('./views/projects/dashboards.
 const { renderTemplates } = pageCode(() => import('./views/projects/templates.js'));
 const { renderKinds } = pageCode(() => import('./views/projects/kinds.js'));
 const { renderVault } = pageCode(() => import('./views/vault/vault.js'));
+const { renderScope } = pageCode(() => import('./views/scope/scopeMap.js'));
 const { renderEventsHome } = pageCode(() => import('./views/events/home.js'));
 const { renderEventList } = pageCode(() => import('./views/events/list.js'));
 const { renderEventForm } = pageCode(() => import('./views/events/form.js'));
@@ -245,6 +246,8 @@ const ROUTES = [
   { pattern: /^\/projects\/kinds$/, nav: 'pm-kinds', view: renderKinds, perm: PM_PERMS },
   // PLM Vault (129). Everyone on the team looks; leads and above change their subsystem's part.
   { pattern: /^\/vault(?:\/(?:([sf])\/([0-9a-f-]{36})|(d)\/([a-z0-9~-]{1,80})))?$/, nav: 'vault', view: renderVault },
+  // CE Scope Map (156). Everyone on the team looks; Chief Engineers and Admins change it.
+  { pattern: /^\/scope(?:\/(map|list|rules|changes|old))?$/, nav: 'scope', view: renderScope },
   // Events (064). Every member: their invitations, RSVPs, check-in. Leads: create, run check-in, stats.
   { pattern: /^\/events$/, nav: 'ev-mine', view: renderEventsHome },
   { pattern: /^\/events\/all$/, nav: 'ev-all', view: renderEventList },

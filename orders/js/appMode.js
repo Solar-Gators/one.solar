@@ -10,6 +10,7 @@
  *   projects/  #/projects/… (051)
  *   events/    #/events/… (064)
  *   vault/     #/vault, #/vault/s/<subsystem>, #/vault/f/<folder> (129): PLM Vault
+ *   scope-map/ #/scope, #/scope/list… (156): the CE Scope Map
  *   account/   #/account: My account & notifications, for all of one.solar; #/account/ai: Your AI (130)
  *   help/      #/help: Help and "Your first week", for all of one.solar
  *   inbox/     #/inbox: what's waiting on you in every app (the bell); #/deleted: recently deleted, from every app
@@ -30,6 +31,7 @@ export const APPS = {
   projects: { name: 'Workbench', home: '/projects' },
   events: { name: 'Events', home: '/events' },
   vault: { name: 'PLM Vault', home: '/vault' },
+  scope: { name: 'CE Scope Map', home: '/scope' },
   account: { name: 'My account', home: '/account' },
   help: { name: 'Help', home: '/help' },
   inbox: { name: 'Inbox', home: '/inbox' },
@@ -51,6 +53,7 @@ export function appOf(path) {
   if (/^\/projects(\/|$)/.test(path)) return 'projects';
   if (/^\/events(\/|$)/.test(path)) return 'events';
   if (/^\/vault(\/|$)/.test(path)) return 'vault';
+  if (/^\/scope(\/|$)/.test(path)) return 'scope';
   if (/^\/account(\/|$)/.test(path)) return 'account';
   if (path === '/help') return 'help';
   if (/^\/inbox(\/|$)/.test(path) || path === '/deleted') return 'inbox';
@@ -61,7 +64,7 @@ export function appOf(path) {
 }
 
 /** The folder an app lives in, when it isn't the app's key. */
-export const FOLDER = { signin: 'sign-in' };
+export const FOLDER = { signin: 'sign-in', scope: 'scope-map' };
 export const folderOf = (app) => FOLDER[app] || app;
 
 /** The full address of a page in whichever app it belongs to. */
