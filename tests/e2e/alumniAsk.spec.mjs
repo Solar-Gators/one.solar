@@ -125,6 +125,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
 
   const link = async (email) => (await sql(page, `select payload ->> 'app_path' as path from notification_outbox where event = 'sgaa_confirm' and email = $1 order by id desc limit 1`, [email]))[0].path;
   const send = async (name, email, note, kind = 'part') => {
+    await page.goto('about:blank');   // a new visit
     await open(page, `/sgaa/?fake#/offer/${need.id}`, 'form[data-form="offer"]');
     await page.check(`[name=kind][value=${kind}]`);
     if (kind === 'money') await page.fill('#o-amount', '200');
@@ -146,8 +147,14 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     await expect(page.locator('#o-amount')).toBeHidden();
     await page.click('form[data-form="offer"] [type=submit]');
     await expect(page.locator('.form-error')).toBeVisible();   // no name or address yet
-    await send('Pat Example', 'pat@example.com', 'They are spare.');
-    expect(await sql(page, 'select confirmed_at from sgaa_offers')).toEqual([{ confirmed_at: null }]);
+    await send('Pat Example', 'pta@example.com', 'They are spare.');
+    await page.click('[data-act=offer-again]');   // a slip in the address: the form is back as it was filled in
+    await expect(page.locator('#o-note')).toHaveValue('They are spare.');
+    await expect(page.locator('#o-email')).toBeFocused();
+    await page.fill('#o-email', 'pat@example.com');
+    await page.click('form[data-form="offer"] [type=submit]');
+    await expect(page.locator('main')).toContainText('We sent a link to pat@example.com');
+    expect(await sql(page, 'select confirmed_at from sgaa_offers')).toEqual([{ confirmed_at: null }, { confirmed_at: null }]);
     await open(page, `/${(await link('pat@example.com')).replace('sgaa/', 'sgaa/?fake')}`, '.offer-list');
     await expect(page.locator('.offer-list')).toContainText('Two hinges from my shop');
     await page.click('[data-do=yes]');

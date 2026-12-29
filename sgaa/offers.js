@@ -67,7 +67,7 @@ export async function sendOffer(ctx, form) {
       <p>We sent a link to <strong>${esc(f.email)}</strong>. Open it, and your offer goes to the team. Until then nobody sees it.</p>
       <p class="muted small">It can take a few minutes. Not there? Look in your junk folder. The link works for three days.</p>`
     : '<h1>Thank you!</h1><p>Your offer is with the team. They write back to your email.</p>'}
-    <div class="form-actions"><a class="btn btn-primary" href="#/">See what else we're building</a></div></div></div>`;
+    <div class="form-actions">${r.check ? '<button type="button" class="btn" data-act="offer-again">Wrong address? Change it</button>' : ''}<a class="btn btn-primary" href="#/">See what else we're building</a></div></div></div>`;
 }
 
 // ---- the link in the email --------------------------------------------------------------------------------------------------

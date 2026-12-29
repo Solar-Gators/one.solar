@@ -45,6 +45,7 @@ let user = null;      // the signed-in Supabase user, or null
 let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
 let flash = null;     // { kind, text } shown once at the top of the next page
+let sentOffer = [];      // the "I can help" page that was just sent
 let swept = false;       // files left behind were looked for once
 let teamNames = null;    // for the flags beside a need
 let after = null;     // what a page still does once it is on screen: (main) => { changed() } for the leave question
@@ -1141,6 +1142,7 @@ async function onSubmit(form) {
       case 'offer': {
         const html = await sendOffer(offerCtx(), form);
         releaseGuard();
+        sentOffer = [...main.childNodes];   // for "Wrong address?": the form as it was filled in
         main.innerHTML = html;
         window.scrollTo(0, 0);
         return;
@@ -1234,6 +1236,12 @@ async function onAct(el) {
   const id = el.dataset.id;
   try {
     switch (el.dataset.act) {
+      case 'offer-again':
+        main.replaceChildren(...sentOffer);
+        main.querySelector('form [type=submit]').disabled = false;
+        guardForm();
+        main.querySelector('#o-email').select();
+        return;
       case 'offer-link':
         await rpc('sgaa_offer_link', { p_token: id, p_do: el.dataset.do });
         history.replaceState(null, '', '#/');   // the link is used: it needn't stay in the address
