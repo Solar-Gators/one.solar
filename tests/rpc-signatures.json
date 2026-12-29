@@ -34,6 +34,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_answer_event": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_answered": {
   "args": "i pm_items, p_max integer",
   "returns": "jsonb",

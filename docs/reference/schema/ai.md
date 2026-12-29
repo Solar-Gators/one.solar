@@ -19,9 +19,10 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (57)
+## Functions the website calls (58)
 
-- `ai_act(tool text, a jsonb)` → jsonb · 168:758 · 130's, with the parts above
+- `ai_act(tool text, a jsonb)` → jsonb · 168:783 · 130's, with the parts above
+- `ai_answer_event(a jsonb)` → jsonb · 168:760
 - `ai_answered(i pm_items, max int)` → jsonb · 168:169
 - `ai_answers(type uuid, answers jsonb, new bool)` → jsonb · 168:143
 - `ai_around(p text, words text[])` → text · 168:82
@@ -30,10 +31,10 @@ Read: only through functions
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
 - `ai_connect(client text, name text, level text)` → void · 130:828
-- `ai_create_item(a jsonb)` → jsonb · 168:637
+- `ai_create_item(a jsonb)` → jsonb · 168:638
 - `ai_cut(p text, max int)` → text · 168:8
 - `ai_disconnect(client text)` → void · 130:855
-- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:824 · 132's, saying how to get the rest
+- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:850 · 132's, saying how to get the rest
 - `ai_form_says(type uuid, all bool)` → text · 168:132
 - `ai_funding(season text, sponsors bool)` → jsonb · 143:130 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
 - `ai_has(p text, words text[])` → bool · 132:14
@@ -56,26 +57,26 @@ Read: only through functions
 - `ai_order_subsystem(o requests, finances bool, not jsonb)` → uuid · 168:68
 - `ai_order_within(o requests, org jsonb, finances bool, not jsonb)` → bool · 168:74
 - `ai_org(p text)` → jsonb · 132:24
-- `ai_own_space()` → uuid · 168:623
+- `ai_own_space()` → uuid · 168:624
 - `ai_person(who text)` → uuid · 130:317
 - `ai_plain_key(p text)` → text · 132:19
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
-- `ai_read(tool text, a jsonb)` → jsonb · 168:352 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
+- `ai_read(tool text, a jsonb)` → jsonb · 168:353 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 130:883
-- `ai_run(tool text, args jsonb)` → jsonb · 168:796 · 161's, with the new tools
+- `ai_run(tool text, args jsonb)` → jsonb · 168:822 · 161's, with the new tools
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 130:865 · needs `site.admin`
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
-- `ai_since(i pm_items, version int)` → text · 168:595
-- `ai_space(space text)` → uuid · 168:279 · 130's, naming the Spaces that come close
-- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:298 · 144's, with the category and fields as above
-- `ai_steps(item uuid, said jsonb)` → uuid[] · 168:603
+- `ai_since(i pm_items, version int)` → text · 168:596
+- `ai_space(space text)` → uuid · 168:280 · 130's, naming the Spaces that come close
+- `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:299 · 144's, with the category and fields as above
+- `ai_steps(item uuid, said jsonb)` → uuid[] · 168:604
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
-- `ai_update_item(a jsonb)` → jsonb · 168:676
+- `ai_update_item(a jsonb)` → jsonb · 168:677
 - `ai_url(path text)` → text · 168:32
 - `ai_vendor_key(p text)` → text · 137:114
-- `ai_waiting(off jsonb)` → jsonb · 168:340
+- `ai_waiting(off jsonb)` → jsonb · 168:341
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
 

@@ -225,6 +225,23 @@ const event = async (title, invited, more = {}) => {
 };
 const said = (id, uid) => one('select answer, note from ev_rsvps where event_id = $1 and user_id = $2', [id, uid]);
 
+await test('H: an invitation is answered as the person, only their own, and only while the page would take it', async () => {
+  const id = await event('Quokka review', [mem, reader, lead]);
+  assert.ok((await good(mem, 'my_work')).coming.some((e) => e.answer === 'not answered'));
+  const r = await good(mem, 'answer_event', { id, answer: 'going', reason: 'Bringing the pack' });
+  assert.match(r.done, /Going.*Quokka review/);
+  assert.deepEqual(await said(id, mem), { answer: 'yes', note: 'Bringing the pack' });
+  assert.equal((await good(mem, 'answer_event', { id, answer: 'cant' })).was, 'going');
+  assert.equal((await said(id, mem)).answer, 'no');
+  await good(lead, 'answer_event', { id, answer: 'maybe' });
+  assert.equal((await said(id, mem)).answer, 'no', 'nobody answers for someone else');
+  await no(/isn't invited|no event/, other, 'answer_event', { id, answer: 'going' });
+  await onlyFor('events', 'answer_event', { id, answer: 'going' });
+  await no(/cancel/i, mem, 'answer_event', { id: await event('Off', [mem], { cancelled_at: new Date().toISOString() }), answer: 'going' });
+  await no(/over|ended|past/i, mem, 'answer_event', { id: await event('Old', [mem], { starts_at: '2020-01-01T10:00:00Z', ends_at: '2020-01-01T11:00:00Z' }), answer: 'going' });
+  await no(/doesn't ask/, mem, 'answer_event', { id: await event('No question', [mem], { ask_rsvp: false }), answer: 'going' });
+  await no(/answer/, mem, 'answer_event', { id, answer: 'definitely' });
+});
 
 const orders = () => all('select request_number, status, created_by, requester, title, already_paid from requests order by created_at, request_number');
 

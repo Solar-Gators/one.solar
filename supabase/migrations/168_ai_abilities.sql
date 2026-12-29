@@ -268,6 +268,7 @@ as $catalog$ select $json$[
  {"name":"comment","app":"","level":"act","title":"Comment","description":"Add a comment as this person.","props":{"kind":{"type":"string","enum":["item","order","part","event"]},"id":{"type":"string","maxLength":60,"description":"An item's key, an order's number, or an id"},"text":{"type":"string","minLength":1,"maxLength":5000}},"required":["kind","id","text"]},
  {"name":"create_item","app":"projects","level":"act","title":"Create a Workbench item","description":"Add an item to a Space, as this person. Also sends a request to Build, like a 3D print. Say what still has to be added on the site.","props":{"title":{"type":"string","minLength":1,"maxLength":300},"space":{"type":"string","maxLength":200,"description":"Key or name. The Space of their main subsystem if left out"},"type":{"type":"string","maxLength":100,"description":"Kind of work, like 3D print"},"answers":{"type":"object","free":true,"description":"The form's questions and answers. If one is missing, you are told what the form asks"},"description":{"type":"string","maxLength":20000},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]},
  {"name":"update_item","app":"projects","level":"act","title":"Update a Workbench item","description":"Change an item, as this person. Only what you give changes; an empty due or assignee clears it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key"},"version":{"type":"integer","description":"The one get_item gave you. Needed for description and answers"},"changes":{"type":"object","props":{"title":{"type":"string","minLength":1,"maxLength":300},"description":{"type":"string","maxLength":20000,"description":"The whole new text"},"answers":{"type":"object","free":true,"description":"By question"},"state":{"type":"string","minLength":1,"maxLength":100,"description":"Where it moves to"},"reason":{"type":"string","maxLength":5000,"description":"For a move that asks for one"},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"tick":{"type":"array","maxItems":50,"description":"Steps that are done, by their text or number"},"untick":{"type":"array","maxItems":50}}}},"required":["id","changes"]},
+ {"name":"answer_event","app":"events","level":"act","title":"Answer an invitation","description":"Say whether this person comes to an event they're invited to. Only when they told you their answer.","props":{"id":{"type":"string","format":"uuid","description":"From list_events or my_work"},"answer":{"type":"string","enum":["going","maybe","cant"]},"reason":{"type":"string","maxLength":500}},"required":["id","answer"]},
  {"name":"vault_add_folder","app":"vault","level":"act","title":"Add a Vault folder","description":"Add a folder in the PLM Vault, where this person may.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160}},"required":["parent","name"]},
  {"name":"vault_add_file","app":"vault","level":"act","title":"Add a Vault file","description":"Add a file's link or PDM path to a Vault folder. It uploads nothing.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","maxLength":2000},"path":{"type":"string","maxLength":500,"description":"Where it is in PDM"}},"required":["parent","name"]},
  {"name":"request_role_change","app":"people","level":"admin","title":"Ask to change roles","description":"Ask to give someone exactly these roles. Nothing changes until this person approves it on the one.solar website.","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","maxItems":20,"description":"All the roles they should have after it"}},"required":["person","roles"]},
@@ -754,6 +755,30 @@ begin
 end;
 $$;
 
+--[H
+/** This person's own answer to an invitation, where the event's page would show them the buttons. */
+create or replace function public.ai_answer_event(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare
+  e        ev_events;
+  me       uuid := auth.uid();
+  v_answer text := case a ->> 'answer' when 'going' then 'yes' when 'cant' then 'no' else 'maybe' end;
+  v_had    ev_rsvps;
+begin
+  select * into e from ev_events where id = (a ->> 'id')::uuid;
+  if e.id is null then raise exception 'There is no event with that id that this person can see.'; end if;
+  if not exists (select 1 from ev_invitees where event_id = e.id and user_id = me) then raise exception 'This person isn''t invited to "%", so there is nothing to answer.', e.title; end if;
+  if not e.ask_rsvp then raise exception '"%" doesn''t ask who is coming.', e.title; end if;
+  if exists (select 1 from ev_attendance where event_id = e.id and user_id = me) then raise exception 'They already checked in to "%".', e.title; end if;
+  select * into v_had from ev_rsvps where event_id = e.id and user_id = me;
+  perform ev_rsvp(e.id, v_answer, coalesce(a ->> 'reason', case when v_had.answer = v_answer then v_had.note end, ''));   -- cancelled or over: it says so
+  return jsonb_build_object('done', 'Answered "' || case v_answer when 'yes' then 'Going' when 'no' then 'Can''t' else 'Maybe' end || '" for ' || e.title || ', ' || ai_when(e.starts_at) || '.')
+    || case when v_had.answer is distinct from v_answer and v_had.answer is not null then jsonb_build_object('was', case v_had.answer when 'yes' then 'going' when 'no' then 'cant' else 'maybe' end) else '{}' end;
+end;
+$$;
+--H]
+
 -- 130's, with the parts above
 create or replace function public.ai_act(p_tool text, a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
@@ -783,6 +808,7 @@ begin
     return jsonb_build_object('done', 'Comment added.');
   elsif p_tool = 'create_item' then return ai_create_item(a);
   elsif p_tool = 'update_item' then return ai_update_item(a);
+  elsif p_tool = 'answer_event' then return ai_answer_event(a);   --H
   elsif p_tool = 'vault_add_folder' then
     return jsonb_build_object('done', 'Folder added.', 'id', (vault_add_folders((a ->> 'parent')::uuid, array[a ->> 'name']))[1]);
   elsif p_tool = 'vault_add_file' then
@@ -805,7 +831,7 @@ begin
       a := jsonb_set(a, '{changes,description}', to_jsonb(os_pictures_back(a #>> '{changes,description}', (select i.description from pm_items i where i.id = ai_item(a ->> 'id')))));
     end if;
     v := case when p_tool like 'request\_%' then ai_ask(p_tool, a)
-              when p_tool in ('comment', 'create_item', 'update_item', 'vault_add_folder', 'vault_add_file') then ai_act(p_tool, a)
+              when p_tool in ('comment', 'create_item', 'update_item', 'answer_event', 'vault_add_folder', 'vault_add_file') then ai_act(p_tool, a)
               else ai_read(p_tool, a) end;
     if strpos(v::text, '(picture:') > 0 then v := os_picture_words(v::text)::jsonb; end if;
   exception when others then

@@ -39,7 +39,7 @@ const DID = {
   list_orders: ['Listed orders', 'list orders'], get_order: ['Opened an order', 'open an order'], budget_summary: ['Looked at the budget', 'look at the budget'],
   inventory_find: ['Looked for parts', 'look for parts'], people_find: ['Looked for people', 'look for people'], team_files_find: ['Looked for team files', 'look for team files'],
   comment: ['Wrote a comment', 'write a comment'], create_item: ['Added a Workbench item', 'add a Workbench item'], update_item: ['Changed a Workbench item', 'change a Workbench item'],
-  
+  answer_event: ['Answered an invitation', 'answer an invitation'], 
   vault_add_folder: ['Added a Vault folder', 'add a Vault folder'], vault_add_file: ['Added a Vault file', 'add a Vault file'],
   request_role_change: ['Asked you to change roles', 'ask for a role change'], request_setting_change: ['Asked you to change a setting', 'ask for a setting change'],
   request_order_decision: ['Asked you to decide on an order', 'ask for a decision on an order'],

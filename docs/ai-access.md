@@ -11,7 +11,7 @@ see and nothing more. Guests and former members can't connect one.
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), and add Vault folders and file links, where you may |
+| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, and add Vault folders and file links, where you may |
 | Changes and admin requests (`admin`): **put away for now**, see [Who may](#who-may-and-the-third-level) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
@@ -41,6 +41,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 - **Fields the team shows to leads only** (Admin → Request page) are left out for the same people as on the page, also in search, filters and sums.
 - **An app left out** in Admin → AI access is left out of every answer, not only of its own tools.
 - **Moves:** `get_item` lists only those this person can make, and what a move asks for. Moves that need an approval are named, never made.
+- **Events:** an answer to an invitation goes through `ev_rsvp`, like the buttons on the event's page. Only somebody invited, not after it is over or cancelled.
 - **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.
 
 ## How it holds
