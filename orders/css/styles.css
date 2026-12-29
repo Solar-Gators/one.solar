@@ -1700,7 +1700,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-fact.is-sum strong { color: var(--text); font-size: 17px; }
 .sp-fact .sp-edit { min-width: min(300px, 80vw); }
 .sp-way { padding: 14px 16px 12px; }
-@media (max-width: 760px) { .sp-head > .sp-top { display: flex; flex-flow: row nowrap; } .sp-way { padding: 12px 4px 10px; } .sp-way .os-path.is-under .os-step-go { font-size: 10.5px; } }
+@media (max-width: 760px) { .sp-top > .os-tile { display: none; } .sp-way { padding: 12px 4px 10px; } .sp-way .os-path.is-under .os-step-go { font-size: 10.5px; } }
 .sp-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sp-plain > div { flex: 1 1 220px; }
 .sp-plain .os-date { margin-left: 6px; }
