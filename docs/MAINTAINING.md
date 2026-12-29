@@ -132,7 +132,7 @@ connect-ai/              Where Supabase sends someone whose AI wants to connect;
 manifest.webmanifest, sw.js   Installing one.solar as an app (covers every app, opens the home screen)
 evals/index.html         Solar Evals (one page: evaluations, forms, questionnaires, setup)
 gatorwire/index.html     GatorWire (a built file: upload new builds here)
-scope-map/index.html     CE Scope Map
+scope-map/index.html     CE Scope Map: the same code as Orders, as its own app
 supabase/migrations/     Database changes, in order: tables, security, permissions, workflow (all apps)
 supabase/functions/send-notifications/index.ts   Sends queued email / Teams messages
 tests/*.test.mjs         Unit and database tests, one file per feature (run-all.mjs runs them all)

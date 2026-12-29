@@ -252,7 +252,7 @@ async function loadToday() {
   }
 }
 
-const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
+const APP_LABEL = { orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', vault: 'PLM Vault', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
 const ACTION = { join: 'Review', request: 'Open', queue: 'Review', item: 'Open', approval: 'Decide', rsvp: 'Reply', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', ai_request: 'Decide', wiring_access: 'Decide' };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });

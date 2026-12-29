@@ -19,7 +19,7 @@ Every other question: [docs/README.md](docs/README.md).
 | Alumni hub (SGAA) | `/sgaa/` | [`sgaa/`](sgaa) | [docs/sgaa.md](docs/sgaa.md) |
 | Solar Evals | `/evals/` | [`evals/`](evals) | [docs/solar-evals.md](docs/solar-evals.md) |
 | GatorWire | `/gatorwire/` | [`gatorwire/`](gatorwire) | [docs/gatorwire.md](docs/gatorwire.md) |
-| CE Scope Map | `/scope-map/` | [`scope-map/`](scope-map) | an editable four-way Venn diagram of Chief Engineer responsibilities |
+| CE Scope Map | `/scope-map/` | [`scope-map/`](scope-map) | [docs/scope-map.md](docs/scope-map.md) |
 | Solar Gators website | https://ufsolargators.org/ | (its own repo, Advertisement-Website) | a card on the home screen |
 
 Orders, Finances, Sponsors, Inventory, Workbench (the engineering work tracker; its address and code are still `projects`), Events and Admin are separate apps (each its own address, top bar and menu) built from the same

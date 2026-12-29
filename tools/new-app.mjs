@@ -13,7 +13,7 @@
  *   --section=tools  apps | tools | links, or an id admins added (default apps)
  *   --blurb="…"      the card's one-line description
  *   --public         anyone can see the card, signed in or not (default: anyone signed in)
- *   --no-accounts    no sign-in at all (like GatorWire and the CE Scope Map)
+ *   --no-accounts    no sign-in at all (like GatorWire)
  *
  * Then: npm run dev, open http://localhost:5173/<folder>/, and build the app in its <main>.
  * docs/MAINTAINING.md has the rest ("Adding an app").

@@ -161,4 +161,5 @@ export const MIGRATIONS = [
   '159_space_levels.sql',
   '160_accept_several.sql',
   '161_pictures_in_text.sql',
+  '162_scope_map.sql',
 ];
