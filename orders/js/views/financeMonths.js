@@ -6,7 +6,7 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, renderRichText } from '../ui.js';
 import { SPENT } from '../ledger.js';
-import { moneyIn, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
+import { moneyIn, moneyFlow, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
 import { drawFlow, sourceLink } from './financeFlow.js';
 
@@ -35,7 +35,12 @@ export function drawMonths(box, s) {
     const big = toCome > 0 ? `${whole(toCome)} ${s.over ? 'never came in' : 'still to come'}` : `${whole(received)} is in`;
     const of = toCome > 0 ? `of ${whole(expected)}. ${whole(received)} is in.` : expected ? 'Nothing more is expected.' : 'No funding sources yet.';
     const cash = !received && !s.table.total.spent ? '' : onHand < 0 ? `<strong class="is-bad">${whole(-onHand)} more went out than came in.</strong>` : `<strong>${whole(onHand)} is still on hand.</strong>`;
-    const cover = !budget || !expected ? '' : short > 0 ? `${toCome > 0 && !s.over ? 'Even if all of it comes in, it is' : 'It is'} ${whole(short)} short of the budget.` : short < 0 ? `${toCome > 0 && !s.over ? 'With all of it in, it is' : 'It is'} ${whole(-short)} more than the budget.` : '';
+    // the same end as the picture's whole season: what's already over its budget counts too
+    const end = s.over ? null : moneyFlow({ funds: s.funds, table: s.table, board: s.sponsors, due: s.due, plan: true });
+    const cover = !budget || !expected ? ''
+      : s.over ? (short ? `It is ${whole(Math.abs(short))} ${short > 0 ? 'short of' : 'more than'} the budget.` : '')
+        : end.gap ? `${toCome > 0 ? 'Even if all of it comes in, it is' : 'It is'} ${whole(end.gap)} short of what's planned.`
+          : end.leftDue ? `With ${toCome > 0 ? 'all of it in and ' : ''}every budget spent, ${whole(end.leftDue)} is left over.` : '';
     const late = says.late.map((x) => `<li class="is-late">${toSource(x.source)} is ${plural(x.days, 'day')} late with ${whole(x.amount)}.</li>`).join('');
     return `<div class="fin-row fin-top"><div><span class="fin-big" title="${esc(fmtMoney(toCome > 0 ? toCome : received))}">${big}</span> <span class="muted">${of}</span>
         ${cash || cover ? `<p class="fin-say">${cash} <span class="muted">${cover}</span></p>` : ''}

@@ -214,7 +214,7 @@ function batchCard(toOrder, config) {
       <div class="batch-groups">${[...byVendor.entries()]
         .sort((a, b) => b[1].length - a[1].length)
         .map(([vendor, rows]) => `<fieldset>
-          <legend>${esc(vendor)}</legend>
+          <legend>${rows.length > 1 && rows[0].vendors.length ? `<label class="batch-vendor"><input type="checkbox" data-vendor aria-label="${esc(`Pick all ${rows.length} from ${vendor}`)}"> ${esc(vendor)}</label>` : esc(vendor)}</legend>
           ${rows.map((r) => `<label class="batch-row"><input type="checkbox" name="pick" value="${esc(r.id)}" data-number="${esc(r.request_number)}">
             <span class="mono small">${esc(r.request_number)}</span> ${esc(r.title || 'Untitled')} <span class="muted small">${fmtMoney(r.total)}</span></label>`).join('')}
         </fieldset>`)
@@ -226,7 +226,8 @@ function batchCard(toOrder, config) {
         <div class="field span-2"><label for="b-notes">Treasurer notes <span class="muted">(optional)</span></label><input id="b-notes" name="treasurer_notes" type="text"></div>
       </div>
       <div id="batch-errors"></div>
-      <button type="submit" class="btn btn-primary" id="batch-go" disabled>Mark selected as ordered</button>
+      <div class="batch-go"><button type="submit" class="btn btn-primary" id="batch-go" disabled>Mark selected as ordered</button>
+        <span id="batch-total" role="status"></span></div>
     </form>
   </details>`;
 }
@@ -236,8 +237,18 @@ function bindBatch(el, toOrder, rerender) {
   if (!form) return;
   const go = form.querySelector('#batch-go');
   const picked = () => [...form.querySelectorAll('[name=pick]:checked')];
-  form.addEventListener('change', () => {
+  const totals = new Map(toOrder.map((r) => [r.id, r.total]));
+  form.addEventListener('change', (e) => {
+    if (e.target.matches('[data-vendor]')) e.target.closest('fieldset').querySelectorAll('[name=pick]:not(:disabled)').forEach((b) => (b.checked = e.target.checked));
+    form.querySelectorAll('[data-vendor]').forEach((v) => {
+      const boxes = [...v.closest('fieldset').querySelectorAll('[name=pick]:not(:disabled)')], on = boxes.filter((b) => b.checked).length;
+      v.checked = on > 0 && on === boxes.length;
+      v.indeterminate = on > 0 && on < boxes.length;
+      v.disabled = !boxes.length;   // all ordered
+    });
     const n = picked().length;
+    // to compare with the checkout before marking them
+    form.querySelector('#batch-total').innerHTML = n ? `${n} picked, <strong>${fmtMoney(picked().reduce((sum, b) => sum + (Number(totals.get(b.value)) || 0), 0))}</strong>` : '';
     go.disabled = !n;
     go.textContent = n ? `Mark ${n} as ordered` : 'Mark selected as ordered';
   });

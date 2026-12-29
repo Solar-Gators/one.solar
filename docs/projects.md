@@ -149,6 +149,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 - **Several at once.** Tick the box on rows or cards (Shift-click ticks a range; X ticks the one under the mouse)
   in List, Board, Backlog, Timeline or My work. A bar at the bottom changes their status, owner, due date, priority,
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
+  **Undo** on the notice gives each item back what it had, and leaves (and names) any that someone changed since; status changes
+  can't be undone together. The rule is in `orders/js/projects/bulkUndo.js`.
 - **Ctrl+K** (⌘K on a Mac) jumps to any project, item (by name or `BAT-12`) or page, or starts a new item. Items you
   opened lately are listed first.
 - **Keyboard shortcuts** (press **?** for the list): **C** new item, **/** search, **J / K** next / previous row,
@@ -487,6 +489,22 @@ original in Microsoft 365.
 - **Files & links.** One box takes a link, a one.solar link (it becomes a linked record) or a folder path; files and photos are
   chosen, pasted, or dropped anywhere on the item. A folder path (`attachments.folder`, `pm_add_path`) is plain text with *Copy path*:
   the page never turns it into a link. Files, links and paths can be renamed (`pm_name_file`).
+- **Pictures in texts** (161). A description, "done means", a comment, a formatted field and a Space's own texts take pictures: paste one,
+  drop it, or press the picture button over the box. It's in the text where the cursor was, and uploads behind it: Save, and Enter in a
+  comment, wait for it. Click it to size it by its corner, to *Describe* it (read aloud to people who can't see it) or to remove it; with the
+  keyboard, Shift and an arrow choose it, Tab goes to its size and the arrows change that. Ctrl+Z takes any of it back. For the reader it's
+  never wider than the page, and a click opens it big. *Add a photo* next to Comment, and a photo pasted or dropped beside the texts, still
+  go in Files & links.
+  - In the text it's a mark with an id and no address, `![what it shows](picture:<id> 320x213)` (`shared/rich-text.js`), so only our own
+    stored pictures are ever loaded. Where a picture can't show it reads *[picture: what it shows]*: Inbox, emails, Teams, search, the
+    Excel file, a person's AI (which gets its pictures back when it writes the text again: `os_pictures_back`).
+  - The file is one of the item's attachments (`attachments.picture`), so whoever can open the item can open it, and nobody else. Whoever may
+    comment may add one. A new item's pictures wait with its Space (`pm_project_id`) and move to the item when it's made. A copied item or
+    a template keeps its pictures if the person copying could open them (`pmx_keep_pictures`). An SVG isn't taken; a photo over 1,600
+    pixels, or a screenshot over 2,000, is made smaller first (`orders/js/textPictures.js`).
+  - On a Build request's form a pasted or dropped picture goes under its Pictures question, also over a text; the button over a text puts one in it.
+  - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
+    the item, to remove for good (`pm_remove_picture`).
 - **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
 - **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
 - On a phone, owner, due date and priority are right under the title instead of at the bottom.

@@ -19,6 +19,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `dashboards.js` | Widgets, Workload, Weekly review |
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
 | `settings.js`, `workflowEditor.js`, `templates.js`, `kinds.js` | A Space's settings; its workflows; reusable set-ups; the team's kinds of work |
+| `access.js` | Asking for access to a Space (159) |
 | `cycles.js` | Car cycles and the car switcher |
 | `onSchedule.js` | Dashboards → On schedule?: the page (the rule is in `orders/js/projects/onSchedule.js`) |
 | `updates.js`, `alumni.js` | Space updates (On track / At risk / Off track); sharing an item with the alumni hub |
@@ -32,7 +33,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
-`schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time). `api.js` there holds every read and database call (`pm.…`).
+`schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several). `api.js` there holds every read and database call (`pm.…`).
 
 ## Traps
 - **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.

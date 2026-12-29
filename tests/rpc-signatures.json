@@ -249,6 +249,11 @@
   "returns": "text",
   "anon": true
  },
+ "attachment_listed": {
+  "args": "p_path text",
+  "returns": "boolean",
+  "anon": false
+ },
  "attachment_owner": {
   "args": "a attachments",
   "returns": "uuid",
@@ -1414,6 +1419,16 @@
   "returns": "void",
   "anon": false
  },
+ "os_picture_words": {
+  "args": "p_text text",
+  "returns": "text",
+  "anon": false
+ },
+ "os_pictures_back": {
+  "args": "p_new text, p_old text",
+  "returns": "text",
+  "anon": false
+ },
  "os_plain_text": {
   "args": "p_text text",
   "returns": "text",
@@ -1481,6 +1496,11 @@
  },
  "pm_add_path": {
   "args": "p_item uuid, p_path text, p_label text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "pm_add_picture": {
+  "args": "p_kind text, p_owner uuid, p_picture uuid, p_path text, p_file_name text, p_size bigint, p_mime text",
   "returns": "uuid",
   "anon": false
  },
@@ -1682,6 +1702,11 @@
  "pm_remove_check": {
   "args": "p_item uuid, p_step uuid",
   "returns": "jsonb",
+  "anon": false
+ },
+ "pm_remove_picture": {
+  "args": "p_id uuid",
+  "returns": "text",
   "anon": false
  },
  "pm_remove_ref": {
@@ -2512,6 +2537,11 @@
  "waiting_people": {
   "args": "",
   "returns": "TABLE(id uuid, full_name text, email text, created_at timestamp with time zone, email_confirmed boolean)",
+  "anon": false
+ },
+ "waiting_removed_before": {
+  "args": "",
+  "returns": "SETOF uuid",
   "anon": false
  },
  "withdraw_request": {

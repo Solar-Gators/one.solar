@@ -5,7 +5,7 @@
  *   node tests/richText.test.mjs
  */
 import assert from 'node:assert/strict';
-import { formatText, plainText, editorHtml } from '../shared/rich-text.js';
+import { formatText, plainText, editorHtml, pictureMark } from '../shared/rich-text.js';
 
 let passed = 0;
 const test = (name, fn) => {
@@ -51,6 +51,20 @@ test('no HTML and no unsafe address gets through', () => {
 });
 test('plainText: the words only, for previews and exports', () => {
   assert.equal(plainText('## Plan\n**Ask** in *August*, see [the form](https://a.co)\n* one\n2 * 3'), 'Plan\nAsk in August, see the form\n- one\n2 * 3');
+});
+test('pictures: only our own, by id, where the page asks for them; words everywhere else', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const mark = pictureMark({ id, alt: ' Left "front"\n[bracket] @Sam ', width: 320, height: 213 });
+  assert.equal(mark, `![Left 'front' bracket @Sam](picture:${id} 320x213)`);
+  const html = formatText(`See ${mark}`, { pictures: 'item:7' });
+  assert.match(html, /<button type="button" class="rt-pic"[^>]*><img data-picture="11111111-[^"]+" data-of="item:7" alt="Left &#39;front&#39; bracket &#64;Sam" width="320" height="213"><\/button>/);
+  assert.doesNotMatch(html, /src=/, 'never an address');
+  assert.equal(formatText(mark), '<p>[picture: Left &#39;front&#39; bracket &#64;Sam]</p>');
+  assert.equal(plainText(`a ${mark} ${pictureMark({ id })}`), "a [picture: Left 'front' bracket @Sam] [picture]");
+  assert.equal(editorHtml(mark), `<div>${mark.replace(/'/g, '&#39;')}</div>`, 'a box without pictures keeps the mark as typed');
+  for (const s of ['![x](https://evil.example/a.png)', '![x](picture:https://evil.example)', '![x](picture:1" onerror="alert(1))', `![x](picture:${id} 1x1" onload="y)`, '![x](data:image/svg+xml,1)'])
+    for (const out of [formatText(s, { pictures: 'item:7' }), editorHtml(s, 'item:7')]) assert.doesNotMatch(out, /<img/, s);
+  assert.doesNotMatch(formatText(`![" onerror="x](picture:${id})`, { pictures: 'item:7' }), /alt="" /);
 });
 test('the writing box has one block per line', () => {
   assert.equal(editorHtml('a\n\n**b**'), '<div>a</div><div><br></div><div><strong>b</strong></div>');

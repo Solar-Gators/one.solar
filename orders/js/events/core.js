@@ -66,6 +66,18 @@ export function toLocalInput(iso) {
 export const fromLocalInput = (v) => (v ? new Date(v).toISOString() : '');
 
 /**
+ * The end (a datetime-local value) after the start moved from `was` to `now`: moved by as much on the clock; an hour after the
+ * start when there was none and `auto`.
+ */
+export function endAfter(was, now, end, auto = false) {
+  const clock = (v) => Date.parse(`${v}Z`);
+  const text = (ms) => new Date(ms).toISOString().slice(0, 16);
+  if (!now || Number.isNaN(clock(now))) return end;
+  if (!end) return auto ? text(clock(now) + 36e5) : '';
+  return was ? text(clock(end) + clock(now) - clock(was)) : end;
+}
+
+/**
  * Who's invited, in words: "Everyone", or "Electrical, Battery, Chief Engineers and 2 people".
  * names: { division: id → name, subsystem: id → name, role: key → label, person: id → name }.
  */

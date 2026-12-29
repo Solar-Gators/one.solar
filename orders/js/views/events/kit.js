@@ -7,6 +7,7 @@ import { api } from '../../api.js';
 import { esc, todayISO } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { phase, inviteText, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
+import { friendly } from '../projects/kit.js';
 export { formDialog, toast, attempt, friendly } from '../projects/kit.js';
 
 /** Who can do what (the database checks again). */
@@ -77,6 +78,22 @@ export const timeText = (iso) => new Date(iso).toLocaleTimeString('en-US', { hou
 export const spanText = (e) => `${timeText(e.starts_at)} – ${timeText(e.ends_at)}`;
 /** A local calendar day key ("2026-12-08") for grouping. */
 export const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/**
+ * The same thing for several, one after another; one that doesn't work doesn't stop the rest. { done: [{ x, result }],
+ * failed: [{ x, why }], said: "Not done: Max Member (…)" }
+ */
+export async function oneByOne(list, act, nameOf, before = () => {}) {
+  const done = [], failed = [];
+  for (const [i, x] of list.entries()) {
+    before(i + 1, list.length);
+    try {
+      done.push({ x, result: await act(x) });
+    } catch (err) {
+      failed.push({ x, why: friendly(err) });
+    }
+  }
+  return { done, failed, said: failed.length ? `Not done: ${failed.map((f) => `${nameOf(f.x)} (${f.why})`).join(', ')}` : '' };
+}
 /** A tone chip. */
 export const tone = (t, text, attrs = '') => `<span class="chip-tone tone-${esc(t)}"${attrs ? ` ${attrs}` : ''}>${esc(text)}</span>`;
 export const categoryChip = (b, id) => {

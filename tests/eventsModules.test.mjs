@@ -4,7 +4,7 @@
  *   node tests/eventsModules.test.mjs
  */
 import assert from 'node:assert/strict';
-import { phase, semesterOf, semestersIn, inviteText, standing, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
+import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, pct } from '../orders/js/events/stats.js';
 import { kindCounts } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
@@ -24,6 +24,16 @@ function test(name, fn) {
 
 console.log('Events modules (064)');
 const now = new Date('2026-11-20T12:00:00Z');
+
+test('endAfter: the end moves with the start; an hour later on a new event; left alone when there is none', () => {
+  assert.equal(endAfter('2027-01-07T18:00', '2027-01-08T19:30', '2027-01-07T20:00'), '2027-01-08T21:30');
+  assert.equal(endAfter('2027-01-07T22:00', '2027-01-07T23:30', '2027-01-08T01:00'), '2027-01-08T02:30');
+  assert.equal(endAfter('2027-03-13T18:00', '2027-03-14T18:00', '2027-03-13T20:00'), '2027-03-14T20:00');   // over the clock change: the same clock times
+  assert.equal(endAfter('', '2027-01-07T23:30', '', true), '2027-01-08T00:30');
+  assert.equal(endAfter('2027-01-07T18:00', '2027-01-08T18:00', ''), '');
+  assert.equal(endAfter('', '2027-01-08T18:00', '2027-01-08T19:00', true), '2027-01-08T19:00');
+  assert.equal(endAfter('2027-01-07T18:00', '', '2027-01-07T20:00'), '2027-01-07T20:00');   // half typed
+});
 
 test('phase: upcoming, now, over, cancelled (no end time: six hours)', () => {
   assert.equal(phase({ starts_at: '2026-11-21T00:00:00Z' }, now), 'upcoming');

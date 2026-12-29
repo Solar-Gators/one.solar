@@ -17,7 +17,8 @@ import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
 import { filesIn } from '../../attachments.js';
-import { answerHtml, answerBox, giveFiles, isAnswer } from '../../answers.js';
+import { forText } from '../../textPictures.js';   // 161: also switches pictures in texts on
+import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -167,7 +168,7 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(project.description.split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
 /** Under the tabs on List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). */
@@ -177,8 +178,8 @@ export function pairSwitch(project, page, cfg = null) {
   return `<nav class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 }
 
-/** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. */
-export const rich = (text) => renderRichText(text).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
+/** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. of: whose text it is ('item:<id>'), for its pictures. */
+export const rich = (text, of = '') => renderRichText(text, { pictures: of }).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
 
 /** A short notice at the bottom of the screen, with optional Undo: the one every app uses (shared/toast.js). */
 export { toast } from '../../../../shared/toast.js';
@@ -303,6 +304,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
   const name = `f:${key}`;
   const id = `pmf-${key.replace(/\W/g, '-')}`;
   const req = required ? 'required' : '';
+  const pics = `data-pictures="${item.id ? `item:${esc(item.id)}` : `space:${esc(cfg.project.id)}`}"`;   // 161
   const label = `<label for="${id}">${esc(called || fieldLabel(key, cfg.fields))}${required ? ' <span class="pm-req" title="Required">*</span>' : ''}</label>`;
   // 148: a request form words its questions itself
   const wrap = (input, usual = '', wide = false, hint = help === undefined ? usual : esc(help)) => `<div class="field${wide ? ' span-4' : ''}" data-field="${esc(key)}">${label}${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
@@ -313,7 +315,7 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     const hint = esc(f.description || '');
     if (isAnswer(f)) return wrap(answerHtml(f, id, { required }), hint, true);
     switch (f.type) {
-      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(v)}</textarea>`, hint, true);
+      case 'longtext': case 'richtext': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(v)}</textarea>`, hint, true);
       case 'integer': return wrap(`<input id="${id}" name="${name}" type="number" step="1" ${f.validation?.min !== undefined ? `min="${esc(f.validation.min)}"` : ''} ${f.validation?.max !== undefined ? `max="${esc(f.validation.max)}"` : ''} value="${esc(v)}" ${req}>`, hint);
       case 'decimal': case 'currency': case 'duration': return wrap(`<input id="${id}" name="${name}" type="number" step="any" value="${esc(v)}" ${req}>`, hint || (f.type === 'duration' ? 'Hours' : ''));
       case 'date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(v)}" ${req}>`, hint);
@@ -330,8 +332,8 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     }
   }
   switch (key) {
-    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
-    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
+    case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>`, 'Type @ to mention someone.', true);
+    case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
     case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
@@ -529,7 +531,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       form.querySelector('#pm-new-title').focus();
       // a picture or file pasted or dropped anywhere on the form goes under the question that takes it; words stay words
       const take = (e, data) => {
-        const list = boxes.length ? filesIn(data) : [];
+        const list = boxes.length && !forText(e.target, data, boxes.some((x) => takes(x.f, 'a.png'))) ? filesIn(data) : [];
         if (!list.length) return;
         e.preventDefault();
         e.stopPropagation();
@@ -612,7 +614,7 @@ export async function runMove(b, cfg, item, tr) {
     body: `${tr.description ? `<p class="muted">${esc(tr.description)}</p>` : ''}
       <div class="form-grid">${needs.keys.map((k) => fieldInput(k, { b, cfg, item, parents, collaborators: [] }, { required: needs.required.has(k) })).join('')}</div>
       <div class="field"><label for="pm-move-comment">Comment${needs.comment ? ' <span class="pm-req">*</span>' : ' (optional)'}</label>
-        <textarea id="pm-move-comment" name="comment" rows="3" data-rich data-mentions ${needs.comment ? 'required' : ''}></textarea></div>`,
+        <textarea id="pm-move-comment" name="comment" rows="3" data-rich data-mentions data-pictures="item:${esc(item.id)}" ${needs.comment ? 'required' : ''}></textarea></div>`,
     onOpen: bindOrgPickers,
     onSubmit: (form) => send({ fields: readFields(form, cfg), comment: form.elements.comment.value.trim() }),
   });

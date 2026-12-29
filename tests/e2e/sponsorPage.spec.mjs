@@ -5,6 +5,76 @@
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
+test('Log contact asks when to follow up again: nothing picked changes nothing, and a refused date never logs twice', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Bea Coordinator', email: 'bea-follow@ufl.edu', password: 'fake-only-sponsor-pass-2' }, ['admin', 'coordinator']);
+  await sql(page, `insert into sponsor_cards (name, stage, season, follow_up) values ('Ford', 'contacted', current_season(), current_date - 3)`);
+  const [{ id }] = await sql(page, `select id from sponsor_cards`);
+  const due = async () => (await sql(page, `select (follow_up - current_date) n from sponsor_cards`))[0].n;
+  const logged = async () => (await sql(page, `select count(*)::int n from sponsor_activity where kind = 'contacted'`))[0].n;
+  await open(page, `/sponsors/#/sponsors/${id}`, '.sp-page');
+  const box = page.locator('[data-follow-box]');
+  const pick = (name) => box.getByRole('button', { name, exact: true });
+  const send = async (words) => {
+    await page.fill('#contact-note', words);
+    await page.locator('#contact-form [type="submit"]').click();
+    await expect(page.locator('#contact-form')).toBeHidden();
+  };
+
+  // nothing picked: the date stays
+  await page.click('#log-contact');
+  await expect(box.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(box).toContainText('It was due');
+  await send('Emailed them');
+  expect([await due(), await logged()]).toEqual([-3, 1]);
+
+  await page.click('#log-contact');
+  await pick('In 1 week').click();
+  await pick('In 2 weeks').click();
+  await expect(box.locator('[aria-pressed="true"]')).toHaveText(['In 2 weeks']);
+  await expect(box).toContainText('The follow-up will be on');
+  expect(await due()).toBe(-3);   // only saved with the contact
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/14-follow-laptop.png` });
+  await send('Called them');
+  expect([await due(), await logged()]).toEqual([14, 2]);
+  await expect(page.locator('.os-toast').last()).toContainText('Logged. The follow-up is on');
+
+  // Cancel forgets what was picked; a day can be picked
+  await page.click('#log-contact');
+  await pick('No').click();
+  await page.click('#contact-cancel');
+  await page.click('#log-contact');
+  await expect(box.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await pick('Pick a date').click();
+  await page.locator('.pm-pick').getByRole('option', { name: 'Tomorrow' }).click();
+  await expect(box.locator('[data-follow="pick"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.waitForTimeout(800);
+  await box.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/14-follow-phone.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await send('');
+  expect([await due(), await logged()]).toEqual([1, 3]);
+
+  // the date is refused: the contact is logged once, and the page says what didn't happen
+  await sql(page, `create function no_date() returns trigger language plpgsql as $$ begin raise exception 'Dates are closed.'; end $$`);
+  await sql(page, `create trigger no_date before update of follow_up on sponsor_cards for each row when (old.follow_up is distinct from new.follow_up) execute function no_date()`);
+  await page.click('#log-contact');
+  await pick('No').click();
+  await send('Wrote again');
+  await expect(page.locator('.os-toast').last()).toContainText("Logged, but the follow-up date didn't change: Dates are closed.");
+  expect([await due(), await logged()]).toEqual([1, 4]);
+  await sql(page, `drop trigger no_date on sponsor_cards`);
+  await page.click('#log-contact');
+  await pick('No').click();
+  await expect(box).toContainText('That date is taken off.');
+  await send('Last one');
+  expect([await due(), await logged()]).toEqual([null, 5]);
+  expect(problems).toEqual([]);
+});
+
 test('a sponsor: read it first, change what you need', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);

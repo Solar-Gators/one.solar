@@ -13,6 +13,7 @@ import {
   datesBetween, weekdaysFor, FREE, MAYBE, NOT, TEAM_TZ,
 } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
+import { keptForm } from './kept.js';
 import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, scheduleHref, eventHref, personName, attempt,
   toast, formDialog, tone, dayText, spanText } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople } from './pickers.js';
@@ -75,8 +76,10 @@ export async function renderPollForm(el, ctx) {
     return;
   }
   const answered = editing ? (await ev.pollResults(editing).catch(() => ({ answered: 0 }))).answered : 0;
-  const p = source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: { all: true },
-    required: [], allow_maybe: true, names_visible: false, deadline: null, host_id: auth.user?.id, cohosts: [] };
+  const kept = keptForm('poll', source);
+  const p = { ...(source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: { all: true },
+    required: [], allow_maybe: true, names_visible: false, deadline: null, host_id: auth.user?.id, cohosts: [] }), ...kept.value };
+  if (answered) Object.assign(p, { day_start: source.day_start, day_end: source.day_end, slot_min: source.slot_min });   // set since someone answered, whatever a draft says
   const picked = new Set(p.dates);
   let calStart = new Date(`${(p.dates[0] || todayISO()).slice(0, 7)}-01T00:00:00Z`);
   const lock = answered > 0;
@@ -84,6 +87,7 @@ export async function renderPollForm(el, ctx) {
   el.innerHTML = `${header(editing ? `Edit ${esc(source.title)}` : 'Find a time', 'Pick the days and hours to ask about. People paint when they\'re free.')}
     <form class="card ev-form ev-poll-form" novalidate>
       <div class="pm-dialog-error" aria-live="polite"></div>
+      ${kept.note}
       <div class="form-grid">
         <div class="field span-4"><label for="pl-title">Title</label><input id="pl-title" name="title" maxlength="120" required value="${esc(p.title)}" placeholder="e.g. Electrical design review"></div>
       </div>
@@ -116,7 +120,7 @@ export async function renderPollForm(el, ctx) {
       <fieldset><legend>Options</legend>
         <label class="pm-check"><input type="checkbox" name="allow_maybe" ${p.allow_maybe ? 'checked' : ''}> <span>Let people mark times as <em>maybe</em> (if needed)</span></label>
         <label class="pm-check"><input type="checkbox" name="names_visible" ${p.names_visible ? 'checked' : ''}> <span>Show everyone's names to the people asked <span class="muted">(otherwise they only see how many are free)</span></span></label>
-        <label class="pm-check"><input type="checkbox" name="notify" ${editing ? '' : 'checked'}> Email the people asked${editing ? ' (only those newly asked)' : ''}</label>
+        <label class="pm-check"><input type="checkbox" name="notify" ${kept.value?.notify ?? !editing ? 'checked' : ''}> Email the people asked${editing ? ' (only those newly asked)' : ''}</label>
         <div class="field"><span class="label">Co-organizers <span class="muted">(they can see names, edit and decide too)</span></span>${peoplePicker(b, 'cohost', p.cohosts || [], { label: 'Add a co-organizer' })}</div>
       </fieldset>
       <div class="form-actions">
@@ -128,11 +132,26 @@ export async function renderPollForm(el, ctx) {
   const form = el.querySelector('form');
   bindInvite(form, 'inv', b);
   bindPeoplePicker(form, b);
-  let dirty = false;
-  guardLeaving(el, () => dirty);
-  form.addEventListener('input', () => (dirty = true));
-  form.addEventListener('change', () => (dirty = true));
   let slot = p.slot_min;
+  let dirty = !!kept.draft;
+  const changed = () => {
+    dirty = true;
+    kept.keep(typed());
+  };
+  guardLeaving(el, () => dirty, { kept: true });
+  kept.bind(form, ctx);
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
+  /** The form as it's saved. */
+  function typed() {
+    const f = form.elements;
+    return {
+      title: f.title.value.trim(), dates: [...picked].sort(), length_min: Number(f.length_min.value),
+      invite: readInvite(form), required: pickedPeople(form, 'required'), cohosts: pickedPeople(form, 'cohost'),
+      allow_maybe: f.allow_maybe.checked, names_visible: f.names_visible.checked, deadline: fromLocalInput(f.deadline.value), notify: f.notify.checked,
+      ...(lock ? {} : { day_start: Number(f.day_start.value), day_end: Number(f.day_end.value), slot_min: slot }),
+    };
+  }
   const count = () => (form.querySelector('[data-days-count]').textContent = picked.size ? `${picked.size} day${picked.size === 1 ? '' : 's'} picked. Drag across days to pick a run.` : 'Click a day, or drag across several.');
   const drawCal = () => {
     form.querySelector('[data-cal]').innerHTML = calendarHtml(calStart, picked);
@@ -150,6 +169,7 @@ export async function renderPollForm(el, ctx) {
     btn.classList.toggle('is-on', picked.has(btn.dataset.day));
     btn.setAttribute('aria-pressed', String(picked.has(btn.dataset.day)));
     count();
+    changed();
   };
   cal.addEventListener('pointerdown', (e) => {
     const btn = e.target.closest('[data-day]:not([disabled])');
@@ -158,7 +178,6 @@ export async function renderPollForm(el, ctx) {
     paint = !picked.has(btn.dataset.day);
     try { cal.setPointerCapture(e.pointerId); } catch { /* fine */ }
     setDay(btn);
-    dirty = true;
   });
   cal.addEventListener('pointermove', (e) => paint !== null && setDay(dayAt(e)));
   const stop = () => (paint = null);
@@ -189,11 +208,13 @@ export async function renderPollForm(el, ctx) {
     list.forEach((d) => picked.add(d));
     calStart = new Date(`${(list[0] || todayISO()).slice(0, 7)}-01T00:00:00Z`);
     drawCal();
+    changed();
     form.querySelector('[data-days-mode="dates"]').click();
     toast(`Picked ${list.length} day${list.length === 1 ? '' : 's'}`);
   });
   form.querySelectorAll('[data-slot]').forEach((btn) => btn.addEventListener('click', () => {
     slot = Number(btn.dataset.slot);
+    changed();
     form.querySelectorAll('[data-slot]').forEach((x) => { x.classList.toggle('is-on', x === btn); x.setAttribute('aria-pressed', String(x === btn)); });
   }));
 
@@ -213,17 +234,13 @@ export async function renderPollForm(el, ctx) {
     if (end <= start) return fail('The latest time has to be after the earliest.');
     if ((end - start) % slot) return fail(`With ${slot}-minute steps, the hours have to be a whole number of steps.`);
     if (Number(f.length_min.value) > end - start) return fail('The meeting is longer than the hours you\'re asking about.');
-    const body = {
-      title: f.title.value.trim(), dates: [...picked].sort(), length_min: Number(f.length_min.value),
-      invite: readInvite(form), required: pickedPeople(form, 'required'), cohosts: pickedPeople(form, 'cohost'),
-      allow_maybe: f.allow_maybe.checked, names_visible: f.names_visible.checked, deadline: fromLocalInput(f.deadline.value), notify: f.notify.checked,
-      ...(lock ? {} : { day_start: start, day_end: end, slot_min: slot }),
-    };
+    const body = typed();
     btn.disabled = true;
     err.innerHTML = '';
     try {
       const saved = await ev.savePoll(editing || null, body);
       releaseGuard();
+      kept.drop();
       setFlash(editing ? 'Saved.' : `Sent "${saved.title}".`);
       location.hash = pollHref(saved.id);
     } catch (e2) {

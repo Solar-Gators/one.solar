@@ -2,11 +2,11 @@
  * Space updates (101): "On track / At risk / Off track" and a few words, on a Space's Overview and its card in Spaces.
  * Everyone who can see the Space reads them; people who manage it post them. Older ones are kept.
  */
-import { esc, fmtDateTime, renderRichText, plainText } from '../../ui.js';
+import { esc, fmtDateTime, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay, standupText, firstNames } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
-import { can, formDialog, toast } from './kit.js';
+import { can, formDialog, rich, toast } from './kit.js';
 
 export const HEALTH = { on_track: ['On track', 'green'], at_risk: ['At risk', 'amber'], off_track: ['Off track', 'red'] };
 const STALE_DAYS = 14;
@@ -30,7 +30,7 @@ export function updateCard(b, project, updates) {
   const [u, ...earlier] = updates;
   const may = can(b, project.id, 'configure') && !project.archived_at;
   if (!u && !may) return '';
-  const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${renderRichText(x.body)}</div>`;
+  const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${rich(x.body, `space:${project.id}`)}</div>`;
   return `<section class="card pm-wide pm-upd" aria-label="Space update"><div class="pm-upd-main">
       ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this Space is doing, so nobody has to ask.</p>'}
       ${earlier.length ? `<details><summary>Earlier updates (${earlier.length})</summary><ul>${earlier.map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
@@ -48,7 +48,7 @@ async function askUpdate(project, last, { title, label, hint, text = '', cancel 
   const ok = await formDialog({ title, submit: 'Post', cancel,
     body: `<fieldset class="pm-health"><legend class="sr-only">How is it going?</legend>${Object.entries(HEALTH).map(([k, [label, tone]]) => `<label><input type="radio" name="health" value="${k}" required ${last?.health === k ? 'checked' : ''}>
         <span class="pm-health-dot is-${tone}" aria-hidden="true"></span> ${label}</label>`).join('')}</fieldset>
-      <div class="field"><label for="upd-body">${esc(label)}</label><textarea id="upd-body" name="body" rows="${text ? 8 : 4}" data-rich required maxlength="4000">${esc(text)}</textarea>
+      <div class="field"><label for="upd-body">${esc(label)}</label><textarea id="upd-body" name="body" rows="${text ? 8 : 4}" data-rich data-pictures="space:${esc(project.id)}" required maxlength="4000">${esc(text)}</textarea>
         <div class="hint">${esc(hint)}</div></div>`,
     onSubmit: (f) => {
       if (!f.elements.health.value) throw new Error('Pick On track, At risk or Off track.');

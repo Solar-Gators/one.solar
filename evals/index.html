@@ -877,23 +877,30 @@ const listText = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") +
 
 async function loadMe(session){
   const id = session.user.id;
-  const prof = (await rows(sb.from("profiles").select("*").eq("id", id)))[0];
+  // Asked at once: which roles are theirs isn't known yet, so every role's permissions (the same list as in orders/js/auth.js).
+  const [profs, mine, all, labels] = await Promise.all([rows(sb.from("profiles").select("*").eq("id", id)), rows(sb.from("profile_roles").select("role").eq("user_id", id)),
+    sb.from("role_permissions").select("role, permission", {count:"exact"}), rows(sb.from("roles").select("key, label, sort")).catch(() => [])]);
+  const prof = profs[0];
   if (!prof) throw new Error("This account has no one.solar profile yet. Sign in on the one.solar sign-in page once first.");
-  let roles = (await rows(sb.from("profile_roles").select("role").eq("user_id", id))).map(r => r.role);
+  let roles = mine.map(r => r.role);
   if (!roles.length) roles = ["guest"];
   const guest = roles.every(r => r === "guest" || r === "alumni");   // not on the team: not accepted yet (040) or deactivated (044)
   const former = roles.includes("alumni");
-  const perms = (await rows(sb.from("role_permissions").select("permission").in("role", guest ? roles : [...roles, "member"]))).map(p => p.permission);
-  const labels = await rows(sb.from("roles").select("key, label, sort")).catch(() => []);
+  const theirs = guest ? roles : [...roles, "member"];
+  const whole = !all.error && all.count <= all.data.length;   // it loaded, and the database didn't send only part of the list
+  const perms = (whole ? all.data.filter(p => theirs.includes(p.role)) : await rows(sb.from("role_permissions").select("role, permission").in("role", theirs))).map(p => p.permission);
   // Shown under your name in the top bar, in the same order as the other one.solar apps: "Chief Engineer +2".
   const roleLabel = roleLabelOf(roles, labels);
   me = {id, name:prof.full_name || prof.email, email:(prof.email || "").toLowerCase(), perms:new Set(perms), roleLabel, guest, former};
-  if (guest) return;   // a guest can't read anyone else, so there's nothing more to load
-  people = await rows(sb.from("profiles").select("id, full_name, email").order("full_name"));
-  [roleRows, permRows, permList] = await Promise.all([rows(sb.from("profile_roles").select("user_id, role")),
-    rows(sb.from("role_permissions").select("role, permission")), rows(sb.from("permissions").select("key, label").order("sort")).catch(() => [])]);
-  permList = permList.map(shownPermission);
   roleList = labels;
+  permRows = whole ? all.data : [];
+}
+/** Everyone else and their roles. Not for a guest, who can't read anyone else. */
+async function loadTeam(){
+  [people, roleRows, permRows, permList] = await Promise.all([rows(sb.from("profiles").select("id, full_name, email").order("full_name")),
+    rows(sb.from("profile_roles").select("user_id, role")), permRows.length ? permRows : rows(sb.from("role_permissions").select("role, permission")),
+    rows(sb.from("permissions").select("key, label").order("sort")).catch(() => [])]);
+  permList = permList.map(shownPermission);
 }
 
 /* =========================================================
@@ -966,14 +973,18 @@ function subsystemControl(attrs, value, label = "Subsystem", required = false){
 }
 
 async function loadSetup(){
+  const soft = q => rows(q).then(got => ({got}), error => ({error}));
+  // 053 and 054, asked with the rest; what went wrong is said below, once it's known that the database has 036
+  const who = soft(sb.from("eval_assignments").select("*").order("created_at")), boxes = soft(sb.from("eval_chart").select("*").order("sort"));
+  const take = ({got, error}, what) => error ? (fail(what, error), []) : got;
   try {
     [types, groups, qnaires] = await Promise.all([
       rows(sb.from("eval_types").select("*").order("sort").order("name")),
       rows(sb.from("eval_groups").select("*").order("name")),
       rows(sb.from("eval_questionnaires").select("*").order("name"))]);
     setupReady = true; setupError = "";
-    assignments = await rows(sb.from("eval_assignments").select("*").order("created_at")).catch(e => (fail("Couldn't load who evaluates whom", e), []));
-    chart = await rows(sb.from("eval_chart").select("*").order("sort")).catch(e => (fail("Couldn't load the chart", e), []));
+    assignments = take(await who, "Couldn't load who evaluates whom");
+    chart = take(await boxes, "Couldn't load the chart");
   } catch (e) {
     if (!/schema cache|does not exist/i.test(e.message || "")) throw e;   // it didn't load: don't blame the database's version
     // the database doesn't have 036 yet: everything works as the Member eval
@@ -1194,7 +1205,7 @@ async function boot(session){
       await loadMe(session);
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
-      await Promise.all([loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
+      await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");
       $("#tabAssign").hidden = !can("evals.assign") || !setupReady;

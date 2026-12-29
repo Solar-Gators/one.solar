@@ -82,6 +82,7 @@ export function appsHTML(url = appUrl) {
 const WHERE = [
   ['A test result or a decision', 'Write it as a comment (Enter posts it, Shift+Enter starts a new line), then press "Pin" under it. It stays under Pinned at the top of the item.'],
   ['A photo', 'Paste it or drop it anywhere on the item. On a phone: "Add a photo" next to Comment.'],
+  ['A picture in a comment or a description', 'Paste it or drop it in the box, or press the picture button over it. Click it to size it.'],
   ['A CAD folder on your computer or a shared drive', 'Paste its path (like C:\\Team\\Battery Pack) under Files & links. Others press "Copy path".'],
   ['A Teams or SharePoint file', 'Paste its link under Files & links, or put the item\'s key (like BAT-12) in the file\'s name and it shows up on its own.'],
   ['A part, an order or a web shop', 'Paste its link under Files & links. Orders and Inventory parts show how they are right now.'],

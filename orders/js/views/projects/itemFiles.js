@@ -34,12 +34,15 @@ export const addBox = ({ mayEdit, records }) => `<form class="pm-file-add" data-
 /**
  * Fills [data-files] in `card`. ctx: { project, item, x, docs (links to documents), mayEdit, mayName (documents), siteUrl, again (draw the
  * page again), onCount(how many), first (what's attached, already on its way),
+ * 161: pictures that were in a text of the item and aren't any more show under a line of their own, until someone removes them for good.
  * onUpload(): files were added, elsewhere(file): shown as a request's answer (answers.js), not here }. → { upload(files) }
  */
 export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, siteUrl, again, onCount, first, elsewhere = () => false, onUpload = () => {} }) {
   const box = card.querySelector('[data-files]');
   const linked = docs.map((l) => ({ l, r: x.resources.find((q) => q.id === l.resource_id) })).filter(({ r }) => r);
   let files = [];
+  let unused = [];
+  let open = false;
 
   const row = (a) => {
     const about = [a.folder ? 'Folder path' : kindText(a), sizeText(a.size), a.uploaded_by_name, fmtDate(a.created_at)].filter(Boolean).join(' · ');
@@ -56,11 +59,18 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
     const rest = files.filter((a) => !isImage(a));
     box.innerHTML = (photos.length ? `<ul class="pm-photos">${photos.map(photo).join('')}</ul>` : '')
       + (linked.length || rest.length ? `<ul class="pm-files">${linked.map(({ l, r }) => `<li class="pm-file"><span class="pm-file-text">${docLink(r)}</span>${tools('doc', l.id, r.title, { rename: mayName, remove: mayEdit })}</li>`).join('')}${rest.map(row).join('')}</ul>` : '');
+    if (unused.length) box.insertAdjacentHTML('beforeend', `<details class="pm-unused"${open ? ' open' : ''}><summary>${unused.length === 1 ? 'A picture that isn\'t' : `${unused.length} pictures that aren't`} in the text any more</summary>
+      <ul class="pm-photos">${unused.map((a) => `<li class="pm-photo" data-file="${esc(a.id)}"><img src="${esc(a.href)}" alt="${esc(nameOf(a))}" loading="lazy"><span class="pm-photo-foot"><span class="pm-file-name">${esc(a.uploaded_by_name || '')}, ${esc(fmtDate(a.created_at))}</span>${tools('unused', a.id, nameOf(a), { rename: false })}</span></li>`).join('')}</ul></details>`);
+    box.querySelector('.pm-unused')?.addEventListener('toggle', (e) => (open = e.target.open));
     card.classList.toggle('has-files', files.some((a) => a.path));   // the SharePoint tip is for an item without files
-    onCount(files.length + linked.length);
+    onCount(files.length + linked.length + unused.length);
   };
   const refresh = async (got) => {
-    files = ((await (got || api.listAttachments('item', item.id))) || []).filter((a) => !elsewhere(a));
+    const list = (await (got || api.listAttachments('item', item.id))) || [];
+    files = list.filter((a) => !a.picture && !elsewhere(a));
+    // a new one may be in something that's still being written, so it waits a day
+    const texts = [item.description, item.acceptance, JSON.stringify(item.custom || {}), ...x.comments.map((c) => c.body)].join(' ');
+    unused = mayEdit ? list.filter((a) => a.picture && a.href && !texts.includes(a.picture) && Date.now() - Date.parse(a.created_at) > 864e5) : [];
     draw();
   };
   const problem = (text = '') => {
@@ -142,6 +152,11 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
       if (t.dataset.fileRemove) return void ((await attempt(() => pm.removeResourceLink(l.id), 'Taken off this item. It\'s still in the Space\'s documents.')) && again());
       const cats = [...new Set([...docCategories(project), r.category].filter(Boolean))];
       return void ((await editDocDialog(r, cats)) && again());
+    }
+    if (kind === 'unused') {
+      if (!(await ask({ title: 'Remove this picture for good?', text: 'It can\'t be brought back.', ok: 'Remove picture', danger: true }))) return;
+      if (await attempt(() => pm.removePicture(unused.find((q) => q.id === id)).then(() => true))) await refresh();
+      return;
     }
     const a = files.find((q) => q.id === id);
     if (t.dataset.fileRemove) {
