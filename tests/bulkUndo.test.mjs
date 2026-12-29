@@ -1,7 +1,13 @@
 /** Undo after changing several Workbench items: everyone gets back what they had, and nothing someone changed since is touched. */
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planUndo, planUnarchive } from '../orders/js/projects/bulkUndo.js';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
 
 const row = (id, more = {}) => ({ id, key: id.toUpperCase(), version: 1, parent_id: null, archived_at: null, priority: 'medium', owner_id: null, start_date: null, due_date: null, labels: [], ...more });
 const later = (rows, change) => rows.map((r) => ({ ...r, ...change(r) }));
@@ -29,3 +35,5 @@ test('archiving: the top one brings back what went with it, and what was archive
   const now = later(after, (r) => (r.id === 'other' ? { version: 3, archived_at: null } : {}));
   assert.deepEqual(planUnarchive(['kid', 'top', 'other'], before, after, now), { restore: ['top'], archive: ['gone'], skipped: ['OTHER'] });
 });
+
+console.log(`\n${passed} passed`);
