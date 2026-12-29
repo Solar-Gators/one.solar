@@ -1534,7 +1534,8 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 /* … or beside them, on one line */
 .os-path.is-line .os-step { align-items: center; gap: 6px; }
 .os-path.is-line .os-step + .os-step::before { content: ""; flex: none; width: 28px; height: 2px; margin: 0 8px; background: var(--border); }
-.os-path.is-line .os-step:is(.is-past, .is-now, .is-stopped) + .os-step:is(.is-past, .is-now, .is-stopped)::before { background: var(--navy); }
+.os-path.is-line .os-step:is(.is-past, .is-now, .is-stopped) + .os-step:is(.is-past, .is-now, .is-stopped)::before { background: var(--green); }
+.os-path.is-line .os-step.is-past .os-shape { color: var(--green); }
 .os-path.is-line .os-step.is-now .os-step-go { padding: 4px 10px; border-radius: 999px; background: var(--st-info-bg); color: var(--st-info-fg); }
 .os-path.is-line.is-finished .os-step.is-now .os-step-go { background: var(--st-success-bg); color: var(--st-success-fg); }
 @media (max-width: 640px) {
