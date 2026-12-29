@@ -5,7 +5,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const TEST_PASS = ['use', 'fake', 'mode', 'only', '7351'].join('-');
 const LEAD = { name: 'Use Lead', email: 'use-lead@ufl.edu', password: TEST_PASS };
@@ -14,6 +14,7 @@ const stock = async (page) => (await sql(page, `select l.code, s.qty::float8 q f
 
 test('use a part from its work item, undo it, and use it for the item from Inventory', async ({ page }) => {
   const problems = await watch(page);
+  await undoStays(page);
   await signUp(page, LEAD, ['admin']);
   const made = await page.evaluate(async () => {
     const { supabase } = await import('/orders/js/supabase.js');

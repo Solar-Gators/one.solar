@@ -8,7 +8,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { answer, watch, open, signUp, sql, signOut } from './helpers.mjs';
+import { answer, watch, open, signUp, sql, signOut, undoStays } from './helpers.mjs';
 
 const TEST_PASS = ['inv', 'fake', 'mode', 'only', '7351'].join('-');
 const LEAD = { name: 'Inv Lead', email: 'inv-lead@ufl.edu', password: TEST_PASS };
@@ -35,6 +35,7 @@ test.describe('inventory', () => {
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
     problems = await watch(page);
+    await undoStays(page);
     await signUp(page, LEAD, ['admin', 'ce', 'treasurer']);
   });
   test.afterAll(async () => page?.close());
