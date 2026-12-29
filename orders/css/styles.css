@@ -513,7 +513,9 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .batch-groups fieldset { border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 8px 12px; margin: 0; display: grid; gap: 4px; min-width: 0; max-height: 260px; overflow-y: auto; }
 .batch-groups legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
 .batch-row { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
-.batch-row input { flex: none; }
+.batch-row input, .batch-vendor input { flex: none; }
+.batch-vendor { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.batch-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 
 .inline-input { display: flex; gap: 8px; align-items: center; }
 .inline-input input { max-width: 110px; }
