@@ -104,6 +104,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_eval_ok": {
+  "args": "e evals",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_evals": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_form_says": {
   "args": "p_type uuid, p_all boolean",
   "returns": "text",

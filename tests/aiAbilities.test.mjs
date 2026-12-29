@@ -214,7 +214,7 @@ await test('E: short answers: 15 rows and the total, 50 at most, and the tool li
   await no(/from 1 to 50/, mem, 'list_orders', { limit: 51 });
   const list = await as(mem, () => call('ai_tools'), AI);
   for (const t of list) assert.equal(t.inputSchema.description, undefined, t.name);
-  assert.ok(JSON.stringify(list.filter((t) => t.level === 'read')).length < 6500);
+  assert.ok(JSON.stringify(list.filter((t) => t.level === 'read')).length < 7500);
 });
 
 const event = async (title, invited, more = {}) => {
@@ -311,6 +311,51 @@ await test('K: the CE Scope Map is read by the team, says it is preliminary, and
   await people('scope_map', {});
   // the page's own functions stay closed to an AI's sign-in, reading and changing
   for (const [fn, ...x] of [['scope_home'], ['scope_changes', null, null], ['scope_remove', 'displays'], ['scope_check', 'displays', true, 1]]) await assert.rejects(as(admin, () => call(fn, ...x), AI), /only for people on the team/);
+});
+
+await test('M: evals: exactly the ones the person may open on the site, and never a hint of one about them before it is theirs to read', async () => {
+  const ce = await person('Cy Chief', ['ce', 'member']);
+  const ce2 = await person('Cam Chief', ['ce', 'member']);
+  const sublead = await person('Sub Lead', ['subsystem_lead', 'member']);
+  const board = await person('Eve Eboard', ['eboard', 'member']);
+  for (const u of [ce, ce2, sublead, board]) await by(u, 'ai_connect', AI, 'Claude', 'read');
+  await db.query('insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)', [sublead, div, sub]);
+  const settings = (await one(`select settings from eval_types where id = 'member'`)).settings;
+  const rubric = { scale: ['1', '2', '3', '4', '5'], pages: [{ criteria: [{ id: 'c1', name: 'Communication', levels: ['a', 'b', 'c', 'Anticipates needs', 'e'] }, { id: 'c2', name: 'Safety', levels: [] }], boxes: [{ id: 'b1', title: 'Goals' }] }] };
+  const make = async (kind, subject, name, writer, status, more = {}) => (await one(`insert into evals (kind, status, rubric, ratings, answers, evaluator_id, subject_id, member_id, member_name, semester, type_id, type_settings, self_eval_id, ce_id, subsystem)
+    values ($1, $2, $3, '{"c1": 4, "c2": "NO"}', $4, $5, $6, $6, $7, 'Fall 2026', 'member', $8, $9, $10, 'Q Pack') returning id`,
+    [kind, status, kind === 'self' ? { questions: [{ id: 'q1', text: 'What went well?' }] } : rubric, kind === 'self' ? { q1: 'Selfword' } : { b1: 'Goalword' }, writer, subject, name, settings, more.self || null, more.ce || null])).id;
+  const self = await make('self', mem, 'Mel Member', mem, 'final', { ce });
+  const about = await make('ce', mem, 'Mel Member', ce, 'draft', { self });
+  const boss = await make('ce', ce2, 'Cam Chief', ce, 'final');   // about someone whose role reads every finished member eval
+  const everyone = { mem, other, lead, treas, admin, reader, ce, ce2, sublead, board };
+  const ids = async (uid) => (await good(uid, 'evals', { limit: 50 })).evals.map((e) => e.id).sort();
+  /** What the site gives them, without what is about them and not theirs to read yet. */
+  const onSite = async (uid) => (await as(uid, () => all('select id, kind, status, evaluator_id, subject_id from evals'))).filter((e) => e.kind === 'self' || e.evaluator_id === uid || e.subject_id !== uid || e.status === 'shared').map((e) => e.id).sort();
+  const hint = async (uid, name) => JSON.stringify([await good(uid, 'evals', {}), await good(uid, 'evals', { person: 'me' }), await good(uid, 'search', { q: name }), await good(uid, 'my_work')]);
+  for (const status of ['draft', 'final', 'shared']) {
+    await db.query('update evals set status = $2 where id = $1', [about, status]);
+    for (const [who, uid] of Object.entries(everyone)) {
+      const got = await ids(uid);
+      assert.deepEqual(got, await onSite(uid), `${who}, ${status}`);
+      for (const id of [self, about, boss]) if (!got.includes(id)) await no(/no eval with that id/, uid, 'evals', { id });
+    }
+    assert.equal((await ids(mem)).includes(about), status === 'shared');
+    assert.equal((await hint(mem, 'Mel')).includes(about), status === 'shared');
+    assert.equal((await ids(ce2)).includes(about), status !== 'draft', 'another Chief Engineer: once it is finished');
+    assert.deepEqual([(await ids(other)).length, (await ids(ce)).length], [0, (await onSite(ce)).length], 'someone unrelated; the evaluator');
+    if (status !== 'shared') assert.doesNotMatch(JSON.stringify(await good(mem, 'evals', { id: self })), /draft|finished, not|started|Goalword/, 'the self-eval says nothing about the other one');
+  }
+  assert.ok(!(await hint(ce2, 'Cam')).includes(boss), 'a role that reads every eval doesn\'t show someone their own early');
+  await no(/no eval with that id/, ce2, 'evals', { id: boss });
+  const read = await good(mem, 'evals', { id: about });
+  assert.deepEqual([read.scores[0].score, read.scores[0].means, read.scores[1].score, read.written[0].text, read.evaluator], [4, 'Anticipates needs', 'Not observed', 'Goalword', 'Cy Chief']);
+  assert.equal((await good(sublead, 'evals', { id: self })).answers[0].answer, 'Selfword', 'a lead reads what their member sent in (084)');
+  await people('evals', {});
+  await team(['evals']);
+  for (const uid of [mem, ce]) { await no(/left this app out/, uid, 'evals', {}); assert.doesNotMatch(JSON.stringify(await good(uid, 'search', { q: 'Mel' })), /"eval"/); }
+  await team();
+  for (const fn of ['eval_save', 'eval_set_status']) assert.ok(!(await as(ce, () => call('ai_tools'), AI)).some((t) => t.name.includes(fn)));
 });
 
 console.log(`\n${passed} passed`);

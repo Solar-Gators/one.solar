@@ -252,7 +252,7 @@ as $catalog$ select $json$[
  {"name":"whoami","app":"","level":"read","title":"Who am I","description":"The person you are signed in as: name, roles, subsystems, and what this connection may do.","props":{}},
  {"name":"spending","app":"orders","level":"read","title":"Spending","description":"Money spent, already added up, biggest first. Use it for any question about money spent; don't add up orders. Includes purchases in Finances for people who see those. Budgets are in budget_summary.","props":{"by":{"type":"string","enum":["category","subsystem","vendor","month","person","order"],"description":"category (budget line) if left out"},"season":{"type":"string","maxLength":20,"description":"Like 2026-2027, or all. This season if left out"},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"category":{"type":"string","maxLength":120},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"vendor":{"type":"string","maxLength":120}}},
  {"name":"subsystem_overview","app":"","level":"read","title":"Everything about a subsystem","description":"One subsystem or division in one answer: open work, this season's orders, parts, dates, files, people and leads, Vault projects, and its budget for people who see Finances. Start here for questions about one.","props":{"name":{"type":"string","minLength":2,"maxLength":120,"description":"Like Battery Pack"}},"required":["name"]},
- {"name":"search","app":"","level":"read","title":"Search one.solar","description":"Records with all these words, in any order: orders (also their parts, reasons and comments), people, parts, sponsors, Workbench Spaces and items (also what is written in them), events, Vault files, evals (not inside them).","props":{"q":{"type":"string","minLength":2,"maxLength":100},"app":{"type":"string","enum":["projects","vault","events","orders","sponsors","inventory","people","evals"],"description":"Only this app (projects = Workbench)"},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"search","app":"","level":"read","title":"Search one.solar","description":"Records with all these words, in any order: orders (also their parts, reasons and comments), people, parts, sponsors, Workbench Spaces and items (also what is written in them), events, Vault files, evals (open them with evals).","props":{"q":{"type":"string","minLength":2,"maxLength":100},"app":{"type":"string","enum":["projects","vault","events","orders","sponsors","inventory","people","evals"],"description":"Only this app (projects = Workbench)"},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
  {"name":"my_work","app":"","level":"read","title":"My work","description":"What this person has to do: what waits for their approval or answer, open Workbench items, events and shifts in the next two weeks (not answered: they still have to say if they come), open orders. Also their name and subsystems.","props":{}},
  {"name":"list_items","app":"projects","level":"read","title":"List Workbench items","description":"Workbench items that aren't finished, soonest due first.","props":{"assignee":{"type":"string","maxLength":200,"description":"Full name, email, me or nobody"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"late":{"type":"boolean"},"blocked":{"type":"boolean"},"due_before":{"type":"string","format":"date"},"changed_since":{"type":"string","format":"date"},"space":{"type":"string","maxLength":200,"description":"Key or name"},"state":{"type":"string","maxLength":100,"description":"todo, doing, done, or a status"},"mine":{"type":"boolean","quiet":true},"limit":{"type":"integer","min":1,"max":50}}},
  {"name":"get_item","app":"projects","level":"read","title":"Open a Workbench item","description":"An item with its description, form answers, steps, files, links, comments, and where this person can move it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key, like BAT-12"},"ids":{"type":"array","maxItems":10,"description":"Several at once"}}},
@@ -265,6 +265,7 @@ as $catalog$ select $json$[
  {"name":"inventory_find","app":"inventory","level":"read","title":"Find parts","description":"Parts in the inventory by name, SKU or maker's number, with how many there are and where.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
  {"name":"people_find","app":"people","level":"read","title":"Find people","description":"People on the team by name, subsystem or role (give at least one), with who leads what.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Name or email"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"role":{"type":"string","maxLength":100,"description":"Like Treasurer"},"limit":{"type":"integer","min":1,"max":50}}},
  {"name":"team_files_find","app":"files","level":"read","title":"Find team files","description":"Files in the team's SharePoint by name, with links. Not what is in them.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"evals","app":"evals","level":"read","title":"Solar Evals","description":"The evals this person may open: theirs once shared, their self-evals, the ones they write, and what their role shows. With an id: that one, with its scores and answers. These are private: use them only to answer this person.","props":{"id":{"type":"string","format":"uuid"},"person":{"type":"string","maxLength":120,"description":"Whose, by name or me"},"semester":{"type":"string","maxLength":40},"limit":{"type":"integer","min":1,"max":50}}},
  {"name":"scope_map","app":"","level":"read","title":"CE Scope Map","description":"Whose job is this? Which Chief Engineer owns a topic on the car, who helps, who does what, and the rule where two meet. Preliminary: say so.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Words in a topic. All topics, in short, if left out"}}},
  {"name":"comment","app":"","level":"act","title":"Comment","description":"Add a comment as this person.","props":{"kind":{"type":"string","enum":["item","order","part","event"]},"id":{"type":"string","maxLength":60,"description":"An item's key, an order's number, or an id"},"text":{"type":"string","minLength":1,"maxLength":5000}},"required":["kind","id","text"]},
  {"name":"create_item","app":"projects","level":"act","title":"Create a Workbench item","description":"Add an item to a Space, as this person. Also sends a request to Build, like a 3D print. Say what still has to be added on the site.","props":{"title":{"type":"string","minLength":1,"maxLength":300},"space":{"type":"string","maxLength":200,"description":"Key or name. The Space of their main subsystem if left out"},"type":{"type":"string","maxLength":100,"description":"Kind of work, like 3D print"},"answers":{"type":"object","free":true,"description":"The form's questions and answers. If one is missing, you are told what the form asks"},"description":{"type":"string","maxLength":20000},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]},
@@ -350,6 +351,68 @@ as $$
       from jsonb_array_elements(my_inbox()) with ordinality y(x, n) where x ->> 'kind' in ('approval', 'poll', 'shift', 'swap', 'approve', 'join', 'offer', 'offer_end', 'space_access', 'wiring_access')
         and not (p_off ? (x ->> 'app'))), '[]');
 $$;
+
+--[M
+/**
+ * Beside the read rules of evals (044, 059, 084, 150), which come first: someone never learns here that an eval about them exists before they may
+ * read it as its subject, not even when a role of theirs lets them read every eval.
+ */
+create or replace function public.ai_eval_ok(e public.evals)
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$
+  select is_member() and coalesce(e.kind = 'self' or e.evaluator_id = auth.uid() or not (auth.uid() = any (array_remove(array[e.subject_id, e.member_id], null)))
+    or (e.status = 'shared' and e.member_id = auth.uid()) or eval_stage_ok(e.status, coalesce(e.type_settings, eval_default_settings()) -> 'visibility' -> 'eval' ->> 'subject'), false);
+$$;
+
+/** One eval, or the list. Not "security definer": the person's own read rules decide. */
+create or replace function public.ai_evals(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare
+  e  evals;
+  me uuid := auth.uid();
+  r  jsonb;
+  v  jsonb;
+  v_who text := nullif(btrim(coalesce(a ->> 'person', '')), '');
+begin
+  if not is_member() then raise exception 'Solar Evals is only for people on the team.'; end if;
+  if a ->> 'id' is null then
+    select jsonb_agg(jsonb_build_object('id', x.id, 'kind', case when x.kind = 'self' then 'Self-eval, ' else '' end || coalesce(t.name, 'Member eval'), 'person', x.member_name, 'yours', case when me in (x.subject_id, x.member_id) or (x.kind = 'self' and x.evaluator_id = me) then true end,
+        'semester', x.semester, 'subsystem', nullif(x.subsystem, ''), 'evaluator', case when x.kind <> 'self' then w.full_name end, 'status', case x.status when 'final' then case when x.kind = 'self' then 'sent in' else 'finished, not shared' end else x.status end,
+        'updated', os_day(x.updated_at), 'of', x.n) order by x.updated_at desc) into v
+      from (select y.*, count(*) over () as n from evals y where ai_eval_ok(y)
+          and (v_who is null or (lower(v_who) = 'me' and (me in (y.subject_id, y.member_id) or (y.kind = 'self' and y.evaluator_id = me))) or ai_has(y.member_name, ai_words(v_who)))
+          and (a ->> 'semester' is null or ai_has(y.semester, ai_words(a ->> 'semester'))) order by y.updated_at desc limit 50) x
+      left join eval_types t on t.id = x.type_id left join profiles w on w.id = x.evaluator_id;
+    -- self-evals sent to this person that they haven't started an eval from: the same list as their queue
+    select jsonb_agg(jsonb_build_object('person', i.member_name, 'semester', i.semester, 'kind', i.type_name, 'sent_in', os_day(i.submitted_at)) order by i.submitted_at) into r from eval_inbox() i where i.ce_eval_id is null and is_member();
+    return ai_list('evals', v, a) || case when r is not null then jsonb_build_object('waiting_for_you_to_start', r) else '{}' end || jsonb_build_object('page', ai_url('evals/'));
+  end if;
+
+  select * into e from evals y where y.id = (a ->> 'id')::uuid and ai_eval_ok(y);
+  if e.id is null then raise exception 'There is no eval with that id that this person can open.'; end if;
+  return ai_lean(jsonb_build_object('id', e.id, 'kind', case when e.kind = 'self' then 'Self-eval, ' else '' end || coalesce((select name from eval_types where id = e.type_id), 'Member eval'),
+    'person', e.member_name, 'semester', e.semester, 'division', e.division, 'subsystem', e.subsystem,
+    'evaluator', case when e.kind <> 'self' then (select full_name from profiles where id = e.evaluator_id) end,
+    'status', case e.status when 'final' then case when e.kind = 'self' then 'sent in' else 'finished, not shared' end else e.status end,
+    'finished', os_day(e.finalized_at), 'shared', os_day(e.shared_at), 'meeting', case when e.kind <> 'self' then ai_when(e.meeting_at) end, 'meeting_place', case when e.kind <> 'self' then e.meeting_place end,
+    'scale', case when jsonb_typeof(e.rubric -> 'scale') = 'array' then e.rubric -> 'scale' end,
+    'scores', (select jsonb_agg(jsonb_build_object('what', c -> 'name', 'score', case e.ratings -> (c ->> 'id') when '"NO"' then '"Not observed"' else e.ratings -> (c ->> 'id') end,
+          'means', case when jsonb_typeof(e.ratings -> (c ->> 'id')) = 'number' then c -> 'levels' -> ((e.ratings ->> (c ->> 'id'))::int - 1) end) order by p.n, k.n)
+        from jsonb_array_elements(case when jsonb_typeof(e.rubric -> 'pages') = 'array' then e.rubric -> 'pages' else '[]' end) with ordinality p(p, n),
+          jsonb_array_elements(case when jsonb_typeof(p.p -> 'criteria') = 'array' then p.p -> 'criteria' else '[]' end) with ordinality k(c, n) where e.ratings ? (c ->> 'id')),
+    'written', (select jsonb_agg(jsonb_build_object('title', b -> 'title', 'text', e.answers -> (b ->> 'id')) order by p.n, k.n)
+        from jsonb_array_elements(case when jsonb_typeof(e.rubric -> 'pages') = 'array' then e.rubric -> 'pages' else '[]' end) with ordinality p(p, n),
+          jsonb_array_elements(case when jsonb_typeof(p.p -> 'boxes') = 'array' then p.p -> 'boxes' else '[]' end) with ordinality k(b, n) where btrim(coalesce(e.answers ->> (b ->> 'id'), '')) <> ''),
+    'answers', (select jsonb_agg(jsonb_build_object('question', q -> 'text', 'answer', coalesce(nullif(btrim(e.answers ->> (q ->> 'id')), ''), 'No answer')) order by n)
+        from jsonb_array_elements(case when jsonb_typeof(e.rubric -> 'questions') = 'array' then e.rubric -> 'questions' else '[]' end) with ordinality y(q, n)),
+    'their_comments', e.member_comments,
+    'notes_from_input', (select jsonb_agg(jsonb_build_object('by', n.author_name, 'text', n.body) order by n.updated_at) from eval_input_notes n where n.eval_id = e.id),
+    'self_eval', (select s.id from evals s where s.id = e.self_eval_id and ai_eval_ok(s)),
+    'page', ai_url('evals/#/evals/' || e.id)));
+end;
+$$;
+--M]
 
 --[K
 /** The CE Scope Map as its page shows it, for whoever may open that page: the team. Only reading; 162's own functions stay closed to AIs. */
@@ -455,7 +518,7 @@ begin
     if not (v_off ? 'evals') then
       v := v || (select coalesce(jsonb_agg(r), '[]') from (select 'eval' as kind, e.id::text as id, concat_ws(' · ', nullif(e.member_name, ''), coalesce(t.name, e.kind)) as title, concat_ws(' · ', nullif(e.semester, ''), e.status) as sub
         from evals e left join eval_types t on t.id = e.type_id
-        where ai_has(e.member_name, w) or ai_has(t.name, w) order by e.updated_at desc limit 20) r);
+        where ai_eval_ok(e) and (ai_has(e.member_name, w) or ai_has(t.name, w)) order by e.updated_at desc limit 20) r);
     end if;
     select jsonb_agg(x order by o) into v from (
       select x, o, case when x ->> 'kind' in ('project', 'item') then 'projects' when x ->> 'kind' in ('event', 'schedule', 'poll') then 'events' when x ->> 'kind' = 'request' then 'orders'
@@ -523,6 +586,7 @@ begin
         'page', case when not v_many then ai_url('projects/#/projects/item/' || it.key) end))
       from pm_statuses s, pm_projects p, pm_types t left join profiles o on o.id = it.owner_id where s.id = it.status_id and p.id = it.project_id and t.id = it.type_id);
 
+  elsif p_tool = 'evals' then return ai_evals(a);   --M
   elsif p_tool = 'scope_map' then return ai_scope_map(a ->> 'q');   --K
 
   elsif p_tool in ('vault_list', 'vault_find') then
@@ -1036,7 +1100,7 @@ $$;
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_scope_map', 'ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_eval_ok', 'ai_evals', 'ai_scope_map', 'ai_cut', 'ai_when', 'ai_lean', 'ai_list', 'ai_url', 'ai_not_shown', 'ai_shows', 'ai_not_shown_says', 'ai_line_field', 'ai_order_category', 'ai_order_subsystem', 'ai_order_within', 'ai_around', 'ai_only_start', 'ai_moves', 'ai_questions', 'ai_form_says', 'ai_answers', 'ai_answered', 'ai_space', 'ai_spending', 'ai_waiting', 'ai_read', 'ai_since', 'ai_steps', 'ai_own_space', 'ai_create_item', 'ai_update_item', 'ai_answer_event', 'ai_order_answers', 'ai_draft_needs', 'ai_order_draft', 'ai_act', 'ai_run', 'ai_end']) loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;
