@@ -328,21 +328,52 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-form-preview { border: 1px dashed var(--border); border-radius: var(--radius); padding: 12px; opacity: .9; }
 
 /* Workflow editor */
-.pm-wf-canvas { overflow: auto; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--surface-2); touch-action: none; }
-.pm-wf-svg { display: block; }
-.pm-wf-node { cursor: grab; }
-.pm-wf-node rect { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
-.pm-wf-node.is-todo rect { stroke: #8b96a5; }
-.pm-wf-node.is-doing rect { stroke: #3b82f6; }
-.pm-wf-node.is-done rect { stroke: #22a35a; stroke-width: 2.5; }
-.pm-wf-node text { fill: var(--text); font-size: 13px; font-weight: 700; pointer-events: none; }
-.pm-wf-node .pm-wf-cat { fill: var(--muted); font-size: 12px; font-weight: 400; }
-.pm-wf-line { fill: none; stroke: var(--muted); stroke-width: 1.6; }
-.pm-wf-line.is-gate { stroke-dasharray: 5 4; stroke: var(--orange); }
-.pm-wf-svg marker path { fill: var(--muted); }
-.pm-wf-any { fill: var(--muted); font-size: 12px; }
-.pm-wf-matrix td, .pm-wf-matrix th { text-align: center; }
-.pm-wf-matrix input { width: auto; }
+.pm-wf-canvas { overflow-x: auto; overflow-y: hidden; border-radius: var(--radius); touch-action: pan-x pan-y; }
+.pm-wf-canvas:focus, [data-wf-panel]:focus { outline: none; }
+.pm-wf-svg { display: block; margin: 0 auto; user-select: none; }
+.pm-wf-svg text { fill: var(--text); font-size: 13px; pointer-events: none; }
+.pm-wf-zone { fill: var(--surface-2); stroke: var(--border-soft); }
+.pm-wf-zone.is-doing { fill: var(--wf-doing); stroke: none; }
+.pm-wf-zone.is-done { fill: var(--wf-done); stroke: none; }
+.pm-wf-canvas { --wf-doing: color-mix(in srgb, var(--blue) 9%, var(--surface)); --wf-done: color-mix(in srgb, var(--st-success-fg) 11%, var(--surface)); }
+.pm-wf-svg .pm-wf-zone-name { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.pm-wf-box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+.is-edit .pm-wf-step { cursor: grab; }
+.is-dragging, .is-dragging * { cursor: grabbing !important; }
+.pm-wf-svg .pm-wf-name { font-weight: 700; }
+.pm-wf-svg :is(.pm-wf-sub, .pm-wf-any text) { fill: var(--muted); font-size: 12px; }
+.pm-wf-color { fill: currentColor; }
+.is-edit .pm-wf-node:hover .pm-wf-box { stroke: var(--muted); }
+.pm-wf-node.is-bad .pm-wf-box { stroke: var(--st-warning-fg); stroke-dasharray: 4 3; }
+.pm-wf-node:is(.is-sel, .is-over, .is-current) .pm-wf-box { stroke: var(--orange); stroke-width: 3; stroke-dasharray: none; }
+.pm-wf-any rect { fill: var(--surface-2); stroke: none; }
+.is-edit .pm-wf-any { cursor: pointer; }
+.pm-wf-any:is(:hover, .is-sel) text { fill: var(--orange-dark); }
+.pm-wf-any.is-sel rect { stroke: var(--orange); stroke-width: 2; }
+.pm-wf-line { fill: none; stroke: var(--muted); stroke-width: 1.7; marker-end: url(#pm-wf-tip); }
+.pm-wf-hit { fill: none; stroke: transparent; stroke-width: 18; }
+.is-edit .pm-wf-arrow { cursor: pointer; }
+.pm-wf-arrow.is-off { opacity: .3; }
+.is-edit .pm-wf-arrow:hover .pm-wf-line, .pm-wf-arrow.is-sel .pm-wf-line, .pm-wf-rub { stroke: var(--orange); stroke-width: 2.6; marker-end: url(#pm-wf-tip-on); }
+.pm-wf-rub { fill: none; stroke-dasharray: 5 4; pointer-events: none; }
+#pm-wf-tip path { fill: var(--muted); }
+#pm-wf-tip-on path { fill: var(--orange); }
+.pm-wf-pill rect { fill: var(--surface); stroke: var(--border); }
+.pm-wf-svg .pm-wf-pill text { font-size: 12px; }
+.is-edit .pm-wf-arrow:is(:hover, .is-sel) .pm-wf-pill rect { stroke: var(--orange); }
+.pm-wf-pull { opacity: 0; pointer-events: none; }
+.pm-wf-node:is(:hover, :focus-within, .is-sel) .pm-wf-pull { opacity: 1; pointer-events: auto; }
+.is-dragging .pm-wf-pull { opacity: 0; }
+:is(.pm-wf-pull, .pm-wf-end) circle { fill: var(--orange); stroke: var(--surface); stroke-width: 1.5; cursor: crosshair; }
+:is(.pm-wf-pull, .pm-wf-end) .pm-wf-reach { fill: transparent; stroke: none; }
+/* a finger scrolls the drawing, and drags only what is picked */
+:is(.pm-wf-pull, .pm-wf-end), .pm-wf-node.is-sel { touch-action: none; }
+.pm-wf-new { cursor: pointer; }
+.pm-wf-new rect { fill: transparent; stroke: var(--muted); stroke-dasharray: 4 3; opacity: .75; }
+.pm-wf-svg .pm-wf-new text { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.pm-wf-new:hover rect { stroke: var(--orange); opacity: 1; }
+.pm-wf-svg [tabindex]:focus { outline: none; }
+.pm-wf-svg [tabindex]:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 9px; }
 
 /* Backlog */
 .pm-bl { list-style: none; margin: 8px 0 0; padding: 2px; min-height: 36px; border-radius: 8px; }
@@ -920,28 +951,33 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-feed > li.is-removed { color: var(--muted); font-style: italic; }
 .pm-feed blockquote { margin: 4px 0 0; }
 @media (max-width: 900px) { .pm-item-side { position: static; max-height: none; overflow: visible; } }
-/* Workflow editor (simpler): statuses in three columns, one "How items move" choice, rules only where needed */
+/* Workflow editor: around the drawing (the drawing itself is with "Workflow editor" above) */
 .pm-wf-bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0; }
-.pm-wf-lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.pm-wf-lane { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 10px; min-height: 120px; }
-.pm-wf-lane.is-over { outline: 2px dashed var(--border); outline-offset: -2px; }
-.pm-wf-lane h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
-.pm-wf-lane ul { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; }
-.pm-wf-st { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; }
-.pm-wf-st.is-dragging { opacity: .45; }
-.pm-wf-st input[data-s-name] { flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; padding: 4px 6px; font-weight: 600; }
-.pm-wf-st input[data-s-name]:hover, .pm-wf-st input[data-s-name]:focus { border-color: var(--border); background: var(--surface); }
-.pm-wf-grip { cursor: grab; color: var(--muted); user-select: none; font-size: 12px; letter-spacing: -2px; padding: 0 2px; }
-.pm-wf-dot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 0; padding: 0; background: currentColor; cursor: pointer; }
-.pm-wf-start { font-size: 12px; }
-.pm-wf-st-tools { display: inline-flex; opacity: .55; }
-.pm-wf-st:hover .pm-wf-st-tools, .pm-wf-st:focus-within .pm-wf-st-tools { opacity: 1; }
-.pm-wf-st-tools .btn { padding: 2px 6px; }
-.pm-wf-modes { margin: 4px 0 2px; }
+.pm-wf-how { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.pm-wf-draw .hint { margin: 10px 0 0; }
+.pm-wf-warn { margin: 8px 0 0; padding-left: 18px; color: var(--st-warning-fg); font-size: 13.5px; }
+.pm-wf-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.pm-wf-cols h2, .pm-wf-top h2 { margin: 0 0 8px; }
+.pm-wf-cols h3, [data-wf-panel] > h3 { margin: 12px 0 6px; font-size: 13px; }
+.pm-wf-cols > div > h3:first-child { margin-top: 0; }
+.pm-wf-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.pm-wf-ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pm-wf-cols .field, .pm-wf-ends .field { margin-bottom: 10px; }
+.pm-wf-rule { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 4px 4px 4px 10px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; font-size: 14px; }
+.pm-wf-rule > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pm-wf-rule small { display: block; }
+.pm-wf-rule select { width: auto; max-width: 62%; min-width: 0; }
+.pm-settings .pm-wf-adder { width: 100%; }
+.pm-wf-tones { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-wf-dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--surface); padding: 0; background: currentColor; cursor: pointer; }
+.pm-wf-dot[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--text); }
+.pm-wf-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; }
+.pm-wf-starts .btn { display: block; height: 100%; padding: 12px; text-align: left; white-space: normal; }
+.pm-wf-starts span { display: block; margin-top: 4px; color: var(--muted); font-weight: 400; font-size: 13px; }
+.pm-wf-log { max-height: 160px; overflow: auto; }
 .pm-wf-more > summary { cursor: pointer; font-weight: 700; }
-@media (max-width: 760px) { .pm-wf-lanes { grid-template-columns: 1fr; } .pm-wf-st-tools { opacity: 1; } }
-.pm-wf-node.is-current rect { stroke: var(--navy); stroke-width: 3.5; }
-.pm-settings select[data-wf-rule-pick] { width: auto; max-width: 100%; }
+@media (max-width: 900px) { .pm-wf-cols { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 760px) { .pm-wf-dot { width: 38px; height: 38px; } .pm-wf-rule .btn, .pm-wf-cols .btn { min-height: 38px; } }
 /* W2: board cards, title first (like Jira): facts in the middle, type + key, priority and owner at the foot */
 .pm-card { gap: 5px; padding: 8px 10px; }
 .pm-card .kcard-head { display: flex; align-items: flex-start; gap: 4px; }

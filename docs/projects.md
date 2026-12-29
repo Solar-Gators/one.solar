@@ -219,13 +219,23 @@ are one list for the team, so a kind looks the same in every project and the tea
   picks its workflow, what it goes under and its starting values, and can **hide** it if it doesn't use it.
 - A project can still have kinds of its own. One with the same name as a team kind *is* that kind.
 
-**Workflows** (Settings → Statuses): a drawing of the statuses with arrows for the allowed moves, a table of
-statuses (name, category *To do / In progress / Done*, color, order) and of moves. Each move can be limited to some
-project roles, require fields, require a comment, need approval (optionally not the owner's own), have a condition,
-and do things straight afterwards. Saving shows a preview first. A status that still has items in it can only be
-removed by saying which status those items become; each moved item gets a line in its history. Every saved version
-is kept, and an earlier one can be loaded back into the editor and saved as a new version. Different work types can
-use different workflows; moving a type to another workflow asks what each status in use becomes.
+**Workflows** (Settings → Statuses): a drawing. Statuses are steps in their columns (*To do / In progress / Done*), arrows are the
+allowed moves. New items start in the first step.
+- **Click** a step or an arrow and its settings open below the drawing. **Drag** a step to put it elsewhere. Drag the **orange dot** on
+  a step to any part of another step to draw an arrow, and either end of a picked arrow to move it. **Delete** or Backspace removes what
+  is picked; Undo (Ctrl+Z) takes back any change. All of it also works by tapping or with the keyboard: Tab to a step or arrow, Enter to
+  change it, ← → to move a step, *Allow a move to…* to draw an arrow, *From* and *To* to move one.
+- **How items move:** *Any order* (no arrows), *Step by step* (the next one, or back one) or *My own* (only the arrows drawn). Drawing or
+  removing an arrow in the first two switches to *My own*, and says so. A step can also be reached *from any step*.
+- **An arrow** has the words on its button, an explanation, who can press it (a level, 156), what it needs first (fields, a comment, an
+  approval, optionally not the owner's own, a condition) and what happens after.
+- **+ New workflow** starts from one of a few ready ones or a copy of another. **Try it** moves a pretend item through it as each kind of person.
+- Under the drawing it says which steps nothing leads to, and which can't be left. Up to 40 steps and 300 arrows.
+
+Saving shows a preview first. A step that still has items in it can only be removed by saying which step those items go to; each moved
+item gets a line in its history. Every saved version is kept, and an earlier one can be loaded back into the editor and saved as a new
+version. Different kinds of work can use different workflows; moving a kind to another workflow asks what each status in use becomes.
+Where steps and arrows go, and what changing one does to the rest, is in `orders/js/projects/flow.js`.
 
 Statuses only ever change through a move. The board, the list, My work and the item page all make the same call, so
 a move the workflow doesn't have, or that the person's role may not make, is refused everywhere, including for

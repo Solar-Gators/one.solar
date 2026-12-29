@@ -138,53 +138,65 @@ test.describe('projects', () => {
   test('a workflow with its own statuses and moves, drawn, previewed and saved as a new version', async () => {
     await open(page, '/projects/#/projects/p/BAT/settings/workflows', '[data-wf-save]');
     await expect(page.locator('.pm-wf-svg .pm-wf-node')).toHaveCount(4);
-    // the simple board starts as "Any order", with its statuses in To do / In progress / Done columns
+    // the simple board starts as "Any order": no arrows
     await expect(page.locator('[data-mode="free"]')).toHaveAttribute('aria-checked', 'true');
-    await expect(page.locator('[data-lane="doing"] [data-s-name]')).toHaveCount(2);
+    await expect(page.locator('.pm-wf-arrow')).toHaveCount(0);
     await shot(page, 'workflow-start');
-    const names = page.locator('[data-wf-statuses] [data-s-name]');
+    const steps = page.locator('.pm-wf-svg .pm-wf-step'), names = page.locator('.pm-wf-svg .pm-wf-name'), panel = page.locator('[data-wf-panel]');
+    const step = (name) => steps.filter({ has: page.locator('title', { hasText: new RegExp(`^${name}$`) }) });
     for (const [n, name] of [[0, 'Draft'], [1, 'In Design'], [3, 'Released']]) {
-      await names.nth(n).fill(name);
-      await names.nth(n).dispatchEvent('change');
+      await steps.nth(n).click();
+      await panel.locator('[data-f=name]').fill(name);
     }
-    await expect(page.locator('[data-wf-rule-pick]')).toContainText('Any status → Released'); // moves follow the new names
-    await tap(page, '[data-s-add="doing"]');   // goes at the end of "In progress": before Released
-    await names.nth(3).fill('Approved');
-    await names.nth(3).dispatchEvent('change');
-    await expect(names.nth(4)).toHaveValue('Released');
-    // the ↑ at the top of a column moves it into the column before; ↓ brings it back
-    await page.locator('[data-lane="doing"] [data-s]').first().locator('[data-s-up]').click();
-    await expect(page.locator('[data-lane="todo"] [data-s-name]')).toHaveCount(2);
-    await page.locator('[data-lane="todo"] [data-s]').nth(1).locator('[data-s-down]').click();
-    await expect(page.locator('[data-lane="todo"] [data-s-name]')).toHaveCount(1);
-    // "Step by step": forward and back one status at a time
+    await tap(page, '[data-add="doing"]');   // goes at the end of "In progress": before Released
+    await expect(panel.locator('[data-f=name]')).toBeFocused();
+    await page.keyboard.type('Approved');
+    await expect(names).toHaveText(['Draft', 'In Design', 'In Review', 'Approved', 'Released']);
+    // the arrow keys move a step: at the edge of its column into the one before, and back
+    await step('In Design').focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(panel.locator('[data-f=category]')).toHaveValue('todo');
+    await page.keyboard.press('ArrowRight');
+    await expect(panel.locator('[data-f=category]')).toHaveValue('doing');
+    // "Step by step": forward and back one step at a time, named after the steps
     await tap(page, '[data-mode="steps"]');
-    await expect(page.locator('[data-wf-rule-pick] option')).toHaveCount(9);
-    // "Custom": exactly these moves
+    await expect(page.locator('.pm-wf-arrow')).toHaveCount(8);
+    await expect(page.locator('.pm-wf-arrow title', { hasText: 'Move to Released' })).toHaveCount(1);
+    // "My own": exactly these arrows
     await tap(page, '[data-mode="custom"]');
-    while (await page.locator('[data-wf-moves] [data-t-del]').count()) await page.locator('[data-wf-moves] [data-t-del]').first().click();
+    for (let left = 7; left >= 0; left--) {
+      await page.locator('.pm-wf-arrow').first().focus();
+      await page.keyboard.press('Delete');
+      await expect(page.locator('.pm-wf-arrow')).toHaveCount(left);
+    }
+    await expect(page.locator('[data-wf-warn]')).toContainText('Nothing leads to "Approved"');
     const move = async (name, from, to, extra = async () => {}) => {
-      await tap(page, '[data-t-add]');
-      await dialog(page).locator('#mv-name').fill(name);
-      await dialog(page).locator('#mv-from').selectOption({ label: from });
-      await dialog(page).locator('#mv-to').selectOption({ label: to });
-      await extra(dialog(page));
-      await save(page, 'Done');
-      await expect(page.locator('[data-wf-moves]')).toContainText(name);
+      await step(from).click();
+      await panel.locator('[data-f=connect]').selectOption({ label: to });
+      await panel.locator('[data-f=name]').fill(name);
+      await extra(panel);
+      await expect(page.locator('.pm-wf-arrow title', { hasText: name })).toHaveCount(1);
     };
     await move('Start design', 'Draft', 'In Design');
-    await move('Send for review', 'In Design', 'In Review', (d) => d.locator('[name=req][value=owner]').check());
+    await move('Send for review', 'In Design', 'In Review', async (d) => {
+      await d.locator('[data-f=need]').selectOption('field');
+      await d.locator('[data-f=field-0]').selectOption('owner');
+    });
     await move('Approve', 'In Review', 'Approved', async (d) => {
-      await d.locator('[name=approval]').check();
-      await d.locator('[name=noself]').check();
+      await d.locator('[data-f=need]').selectOption('approval');
+      await d.locator('[data-f=noself]').selectOption('1');
     });
     await move('Release', 'Approved', 'Released', async (d) => {
-      await d.getByLabel('Whoever runs this Space', { exact: true }).check();
-      await d.locator('[name=comment]').check();
+      await d.locator('[data-f=role]').selectOption({ label: 'Whoever runs this Space' });
+      await d.locator('[data-f=need]').selectOption('comment');
     });
-    await move('Reopen', 'Any status', 'Draft');
+    await step('Draft').click();
+    await panel.locator('[data-f=any-on]').click();
+    await panel.locator('[data-f=any-rules]').click();
+    await panel.locator('[data-f=name]').fill('Reopen');
     await expect(page.locator('.pm-wf-svg .pm-wf-node')).toHaveCount(5);
-    await expect(page.locator('.pm-wf-svg .pm-wf-line.is-gate')).toHaveCount(1); // the approval gate is dashed
+    await expect(page.locator('.pm-wf-pill')).toHaveText(['fill in', 'approval', '2 rules']);
+    await expect(page.locator('[data-wf-warn]')).toHaveText('');
     await shot(page, 'workflow');
     await expect(page.locator('[data-wf-dirty]')).toHaveText('Unsaved changes');
     await tap(page, '[data-wf-save]');
