@@ -67,7 +67,7 @@ test.describe('invite links', () => {
     await open(page, `/events/${joinHash}`, '.ev-head');
     await expect(page.locator('.ev-head h1')).toHaveText('Recruiting mixer');
     await expect(page.locator('.os-toast').filter({ hasText: 'You\'re in' })).toBeVisible();
-    await expect(page.locator('.ev-mine')).toContainText('Are you going?');
+    await expect(page.locator('[data-coming-card] h2')).toHaveText('Are you coming?');
     await expect(page.locator('[data-link-box]')).toHaveCount(0);
   });
 

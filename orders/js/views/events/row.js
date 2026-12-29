@@ -29,6 +29,8 @@ export function whenChip(e) {
   const day = dayKey(e.starts_at), on = { today: dayKey(new Date()) };
   return `${dateWords(day, on).tone === 'soon' ? dateChip(day, { ...on, what: 'On' }) : ''}${phaseChip(e)}`;
 }
+/** What someone invited reads at the top of the page: when, where, what kind. */
+export const memberFacts = (b, e, place) => `${fact('clock', esc(hoursText(e).replace(' – ', ' to ')))}${place ? fact('place', place) : ''}${e.kind === 'shift' ? fact('people', 'Shift') : kindFact(b, e)}`;
 /** startOnly: when it begins, without the end. */
 export const eventFacts = (b, e, { place = esc(placeText(e)), startOnly = false } = {}) => `${e.kind === 'shift' ? fact('people', 'Shift') : kindFact(b, e)}${fact('clock', esc(startOnly ? timeText(e.starts_at) : hoursText(e)))}${place ? fact('place', place) : ''}`;
 
