@@ -1661,7 +1661,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .sp-now-do .btn { min-height: 36px; }
   .sp-now > header { padding: 10px 14px; gap: 8px; }
 }
-@media (max-width: 480px) { .sp-now .segmented button { padding: 6px 8px; } .sp-money ul { flex-wrap: wrap; gap: 8px 3px; } }
+@media (max-width: 760px) { .sp-kanban .kanban-col, .sp-kanban .kanban-col.is-empty { flex: none; } }
+@media (max-width: 480px) { .sp-now .segmented { flex-wrap: nowrap; } .sp-now .segmented button { padding: 6px 8px; } .sp-now h2 { font-size: 16px; white-space: nowrap; } .sp-now > header > .os-tile { display: none; } .sp-money ul { flex-wrap: wrap; gap: 8px 3px; } }
 .list-count strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Requests on a phone: two lines each. Title and total; then status, priority, needed-by date and requester. */
@@ -1691,9 +1692,22 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 /* One sponsor (views/sponsorCard.js): read first; click a detail to change it. */
 .sp-crumb { display: none; margin: 0 0 4px; font-size: 14px; }   /* laptops have it in the top bar */
 .sp-head .subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.sp-next { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.sp-next > div { flex: 1 1 220px; }
-.sp-next.is-late { background: color-mix(in srgb, var(--amber) 12%, var(--surface)); border-color: color-mix(in srgb, var(--amber) 40%, var(--surface)); }
+.sp-top { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.sp-top > div { min-width: 0; }
+.sp-fact { display: inline-flex; align-items: center; min-width: 0; }
+.sp-fact, .sp-fact > .sp-v { gap: 6px; }
+.sp-fact > .sp-v { display: inline-flex; align-items: center; max-width: none; white-space: nowrap; }
+.sp-fact.is-sum strong { color: var(--text); font-size: 17px; }
+.sp-fact .sp-edit { min-width: min(300px, 80vw); }
+.sp-way { padding: 14px 16px 12px; }
+@media (max-width: 760px) { .sp-head > .sp-top { display: flex; flex-flow: row nowrap; } .sp-way { padding: 12px 4px 10px; } .sp-way .os-path.is-under .os-step-go { font-size: 10.5px; } }
+.sp-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sp-plain > div { flex: 1 1 220px; }
+.sp-plain .os-date { margin-left: 6px; }
+.sp-who { display: inline-flex; align-items: center; gap: 7px; }
+.sp-promised-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sp-promised-head h2 { flex: 1; margin: 0; }
+.sp-kept { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 6px; background: var(--st-success-bg); color: var(--st-success-fg); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .sp-dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 14px; }
 .sp-dl dt { color: var(--muted); padding: 3px 0; }
 .sp-dl dd { margin: 0; padding: 3px 0; min-width: 0; overflow-wrap: anywhere; }
@@ -1708,7 +1722,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-edit input { width: 100%; }
 .sp-edit-actions { display: flex; gap: 6px; }
 .sp-promises { list-style: none; margin: 0 0 10px; padding: 0; }
-.sp-promises > li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.sp-promises > li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
 .sp-promises > li:first-child { border-top: 0; padding-top: 0; }
 .sp-promises > li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sp-promises input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }

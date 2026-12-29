@@ -75,8 +75,6 @@ export const carsOf = (cards) => [...new Set([...cards].sort((a, b) => String(b.
 const hasOutreach = (config) => Number(config.schemaVersion) >= 27;
 export const hasPromises = (config) => Number(config.schemaVersion) >= 111;
 const isLate = (p) => !p.done_at && Boolean(p.due_on) && p.due_on < today();
-/** "Was due Mar 4" in red, "Due Jan 2", or '' when it has no date. */
-export const promiseDue = (p, day = fmtDate) => (!p.due_on ? '' : isLate(p) ? `<span class="late-text">Was due ${day(p.due_on)}</span>` : `Due ${day(p.due_on)}`);
 /** People who edit Sponsors tick any promise; the person named ticks their own. The database decides (save_sponsor_promise). */
 export const canTick = (p) => canEdit() || p.owner_id === auth.user.id;
 /** Tick a promise off (or back on), draw the page again and offer Undo. */

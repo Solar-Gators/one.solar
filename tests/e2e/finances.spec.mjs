@@ -235,8 +235,7 @@ test('A category page, the months, and Funding: numbers open what is behind them
   await open(page, '/sponsors/', '.sp-kanban');
   const [{ id }] = await q(`select id from sponsor_cards where name = 'Ford'`);
   await open(page, `/sponsors/#/sponsors/${id}`, '#app h1');
-  await page.locator('dd[data-field="stage"]').getByRole('button').click();
-  await page.getByText('Received', { exact: true }).last().click();
+  await page.locator('.sp-way').getByRole('button', { name: 'Received' }).click();
   await expect(page.locator('dialog[open]')).toContainText('Money in from Ford');
   await page.fill('#sm-amount', '750');
   await expect(page.locator('#sm-fund option:checked')).toContainText('Sponsors');
