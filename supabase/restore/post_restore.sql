@@ -47,7 +47,7 @@ begin
   execute 'drop policy if exists "attachments: upload" on storage.objects';
   execute 'drop policy if exists "attachments: delete" on storage.objects';
 
-  -- From 156_pictures_in_text.sql (the latest version of this rule).
+  -- From 157_pictures_in_text.sql (the latest version of this rule).
   execute $p$
     create policy "attachments: read" on storage.objects for select to authenticated using (
       bucket_id = 'attachments' and (
@@ -65,7 +65,7 @@ begin
       and split_part(name, '/', 2) ~ '^[0-9a-f-]{36}$'
       and public.attachment_access(split_part(name, '/', 1), split_part(name, '/', 2)::uuid, true))
   $p$;
-  -- From 156_pictures_in_text.sql.
+  -- From 157_pictures_in_text.sql.
   execute $p$
     create policy "attachments: delete" on storage.objects for delete to authenticated using (
       bucket_id = 'attachments'
