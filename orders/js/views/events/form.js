@@ -5,7 +5,7 @@
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, askText } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { phase, whenText, isOver, hasMoved, stillExpected, peopleWords, EASIER_SINCE, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
+import { phase, whenText, isOver, hasMoved, stillExpected, peopleWords, EASIER_SINCE, endAfter, toLocalInput, fromLocalInput, newQuestionId } from '../../events/core.js';
 import { keepDraft, readDraft, dropDraft } from '../../../../shared/drafts.js';
 import { daysLater, teamDay, weeklyTimes, REPEAT_MAX } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
@@ -115,7 +115,7 @@ export async function renderEventForm(el, ctx) {
         <div class="field span-2"><label for="ev-cat">Category</label><select id="ev-cat" name="category">${opt('', 'None', !e.category_id)}${cats.map((c) => opt(c.id, c.name, c.id === e.category_id)).join('')}</select></div>
         <div class="field span-2"><label for="ev-loc">Where</label><input id="ev-loc" name="location" maxlength="200" value="${esc(e.location || '')}" placeholder="e.g. NEB 100"></div>
         <div class="field span-2"><label for="ev-start">Starts</label><input id="ev-start" name="starts" type="datetime-local" required value="${esc(toLocalInput(e.starts_at))}"></div>
-        <div class="field span-2"><label for="ev-end">Ends <span class="muted">(optional)</span></label><input id="ev-end" name="ends" type="datetime-local" value="${esc(toLocalInput(e.ends_at))}"></div>
+        <div class="field span-2"><label for="ev-end">Ends <span class="muted">(optional)</span></label><input id="ev-end" name="ends" type="datetime-local" value="${esc(toLocalInput(e.ends_at))}"><p class="hint" data-end-note aria-live="polite"></p></div>
         ${repeats ? `<div class="field span-2"><label for="ev-repeat">Repeat</label><select id="ev-repeat" name="repeat">${opt('', 'Doesn\'t repeat', !e.repeat)}${opt('week', 'Every week', !!e.repeat)}</select></div>
         <div class="field span-2" data-repeat hidden><label for="ev-until">Until</label><input id="ev-until" name="until" type="date" value="${esc(e.repeat?.until || '')}"></div>
         <div class="field span-4" data-repeat hidden><span class="label" id="ev-dates-label">Dates <span class="muted">(untick the ones to skip)</span></span>
@@ -212,6 +212,20 @@ export async function renderEventForm(el, ctx) {
     go.disabled = saving || (weekly && !dates.length);
   }
   form.querySelector('[data-dates]')?.addEventListener('change', (x) => skipped[x.target.checked ? 'delete' : 'add'](x.target.dataset.day));
+  // The end follows the start: moved by as much, or an hour later on a new event. Not after someone cleared it.
+  const [starts, ends] = [form.elements.starts, form.elements.ends];
+  let was = starts.value, auto = !editing && !copyOf && !poll && !draft && !ends.value;
+  starts.addEventListener('input', () => {
+    const next = endAfter(was, starts.value, ends.value, auto);
+    if (starts.value) was = starts.value;
+    if (next === ends.value) return;
+    form.querySelector('[data-end-note]').textContent = ends.value ? 'The end moved with it. You can still change it.' : 'An hour later. Change it, or clear it if there\'s no end.';
+    ends.value = next;
+  });
+  ends.addEventListener('input', () => {
+    auto = false;
+    form.querySelector('[data-end-note]').textContent = '';
+  });
   guardLeaving(el, () => dirty, { kept: true });
   bindQuestions(form, changed);
   const teamsWrong = bindTeamsField(form);

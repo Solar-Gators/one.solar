@@ -46,6 +46,9 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 - **Sign-in questions:** asked when someone checks in. Text, yes / no (a tick box), pick one, or a number; each can
   be required. **Add a saved set**, or **Save these questions as a set** for next time.
 
+**The end follows the start:** change the start and the end moves by as much; on a new event it's filled in an hour later. It can be
+changed or cleared.
+
 **Moving an event:** when you change the day, time or place of an event that isn't over, the form offers **Tell the 24 people
 invited**, already ticked. Everyone still expected (not the excused, nor who said they can't come) gets one line in Inbox →
 Updates and, if they take invitation emails, one email, with the old and the new time. Untick it and nobody is told. Answers
