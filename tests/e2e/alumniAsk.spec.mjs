@@ -8,9 +8,10 @@ import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 const made = (name, email, n) => ({ name, email, password: ['ask', 'fake', 'e2e', n].join('-') });
 const LEAD = made('Lena Lead', 'ask-lead@ufl.edu', 1), OTHER = made('Otto Other', 'ask-other@ufl.edu', 2), MEMBER = made('Mel Member', 'ask-member@ufl.edu', 3), ADMIN = made('Ada Admin', 'ask-admin@ufl.edu', 4);
 
-async function signIn(page, who) {
-  await open(page, '/orders/', '#auth-form, #account-btn:visible');
-  if (!(await page.locator('#auth-form').count())) await signOut(page);
+/** out: somebody is signed in and signs out first. */
+async function signIn(page, who, { out = true } = {}) {
+  if (out) await signOut(page);
+  else await open(page, '/orders/', '#auth-form');
   await page.fill('#l-email', who.email);
   await page.fill('#l-pass', who.password);
   await page.locator('#auth-form [type="submit"]').click();
@@ -168,7 +169,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
   });
 
   await test.step('a member doesn\'t get to read offers; the lead answers from the Inbox', async () => {
-    await signIn(page, MEMBER);
+    await signIn(page, MEMBER, { out: false });
     await open(page, `/sgaa/?fake#/offers/${need.id}`, '.empty');
     await expect(page.locator('main')).not.toContainText('Pat');
     await signIn(page, LEAD);
@@ -215,7 +216,7 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
   });
 
   await test.step('archiving the item takes it down, and whoever put it up hears', async () => {
-    await signIn(page, ADMIN);
+    await signIn(page, ADMIN, { out: false });
     await open(page, '/projects/#/projects', '#app h1');
     await page.evaluate(async (i) => { const { supabase } = await import('/orders/js/supabase.js'); await supabase.rpc('pm_archive_item', { p_id: i, p_on: true }); }, id);
     await expect.poll(async () => (await sql(page, 'select status from sgaa_needs'))[0].status).toBe('draft');
@@ -238,7 +239,7 @@ test('on a phone: "I can help" stays in reach, and nothing is wider than the scr
     if (at.includes('need')) await expect(page.locator('.help-bar .btn')).toBeInViewport();
   }
   await page.setViewportSize({ width: 1280, height: 800 });   // the account menu is somewhere else on a phone
-  await signIn(page, ADMIN);
+  await signIn(page, ADMIN, { out: false });
   await page.setViewportSize({ width: 375, height: 740 });
   await open(page, `/sgaa/?fake#/offers/${id}`, 'main h1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
