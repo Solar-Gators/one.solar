@@ -5,7 +5,7 @@
  * comes from the project's form layout for this kind of item. Each person can pin fields to the top of the side panel
  * and hide empty ones (kept on this device). "Copy this item" makes a new one like it.
  */
-import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads, plainText } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
@@ -37,7 +37,6 @@ import { onceOpen } from '../../once.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
-const startedFrom = new Map();   // "<item id> <field>": what a text said when I began to change it
 const PINS_SHOWN = 3;        // pinned comments before "Show all"
 
 export async function renderItem(el, { config, params, rerender }) {
@@ -474,39 +473,21 @@ export async function renderItem(el, { config, params, rerender }) {
   };
   el.querySelector('[data-rename-title]')?.addEventListener('click', (e) => renameTitle(e.currentTarget));
   el.querySelector('[data-rename-title]')?.addEventListener('keydown', (e) => e.key === 'Enter' && (e.preventDefault(), renameTitle(e.currentTarget)));
-  /** What a text said when I began to change it (kept while the page is drawn again): if it says something else by now, saving asks first. */
-  const began = (field, box) => {
-    const key = `${item.id} ${field}`;
-    if (!startedFrom.has(key) || !typingOn(box)) startedFrom.set(key, item[field] || '');
-    return {
-      end: () => startedFrom.delete(key),
-      async mayReplace(sent) {
-        const now = await pm.itemText(item.id, field).catch(() => null);   // no connection: the save itself says so
-        if (now === null || now === sent || now === startedFrom.get(key)) return true;
-        const words = plainText(now).replace(/\s+/g, ' ').trim();
-        const yes = await ask({ title: 'Someone else changed this while you were writing',
-          text: `It now says: "${words.length > 300 ? `${words.slice(0, 300)}…` : words}". Saving puts yours in its place.`, ok: 'Save mine', cancel: 'Keep writing' });
-        if (yes) startedFrom.set(key, now);
-        return yes;
-      },
-    };
-  };
   const editDescription = () => {
     const box = el.querySelector('[data-desc]');
-    const start = began('description', descBox);
     box.innerHTML = `<form class="pm-desc-form"><textarea rows="8" aria-label="What's expected" data-typing="${descBox}" data-rich data-mentions data-pictures="${texts}">${esc(item.description || '')}</textarea>
       <div class="hint">Type @ to mention someone. Ctrl+Enter saves, Esc cancels.</div>
       <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel-desc>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form>`;
     const form = box.querySelector('form');
     const text = () => form.querySelector('textarea').value;   // (the box itself can be swapped: keepTyping.js)
     form.querySelector('textarea').focus();
-    const done = () => (typed(descBox), start.end(), again());
+    const done = () => (typed(descBox), again());
     const save = async () => {
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       btn.textContent = 'Saving…';
       const sent = text();
-      if ((await start.mayReplace(sent)) && (await saveField({ b, item, cfg, root: el, after: () => (saved(descBox, sent), start.end(), again()) }, { description: sent }))) return;
+      if (await saveField({ b, item, cfg, root: el, after: () => (saved(descBox, sent), again()) }, { description: sent })) return;
       btn.disabled = false;   // refused: what was typed stays, with the reason in the notice
       btn.textContent = 'Save';
     };
@@ -558,14 +539,13 @@ export async function renderItem(el, { config, params, rerender }) {
         <span class="muted small">Enter saves · Esc cancels</span></div>`;
     const words = holder.querySelector('textarea, input:is([type="text"], [type="number"], [type="url"], :not([type]))');
     const name = words && !holder.querySelector('.pm-people') ? fieldBox(key, words.tagName) : '';
-    const start = key === 'acceptance' ? began(key, name) : null;   // (before the box is on the page)
     if (name) words.dataset.typing = name;
     box.hidden = true;
     box.after(holder);
     const input = holder.querySelector('input:not([type=hidden]), select, textarea, summary');
     if (input?.tagName === 'SUMMARY') input.parentElement.open = true;
     else input?.focus();
-    const close = () => (name && typed(name), start?.end(), holder.remove(), (box.hidden = false), box.focus());
+    const close = () => (name && typed(name), holder.remove(), (box.hidden = false), box.focus());
     let busy = false;
     const save = async () => {
       if (busy) return;
@@ -575,7 +555,7 @@ export async function renderItem(el, { config, params, rerender }) {
       if (patch.custom) patch.custom = { ...(item.custom || {}), ...patch.custom };
       busy = true;
       holder.querySelectorAll('button').forEach((x) => (x.disabled = true));
-      if ((!start || (await start.mayReplace(sent))) && (await saveField({ b, item, cfg, root: el, after: () => (name && saved(name, sent), start?.end(), again()) }, patch))) return;
+      if (await saveField({ b, item, cfg, root: el, after: () => (name && saved(name, sent), again()) }, patch)) return;
       busy = false;   // refused: what was typed stays, with the reason in the notice
       holder.querySelectorAll('button').forEach((x) => (x.disabled = false));
     };
