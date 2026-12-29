@@ -78,18 +78,18 @@ export function seasonMonths({ season, lines, ins, due = [], today }) {
   return { months, none: { in: add(ins, ''), out: add(spent, '') } };
 }
 
-/** Money still to come: [{ source, amount, date, late }]. late: the day it was expected has passed. */
+/** Money still to come: [{ source, amount, got, date, late }]. got: what is in already. late: the day it was expected has passed. */
 export function moneyDue(funds, boardPledged = 0, today = '') {
   const out = funds.filter((f) => !isInKind(f.kind)).map((f) => {
     const a = fundAmounts(f);
-    return { source: f.name, amount: round(a.expected - a.received), date: f.expected_on || null, late: !!f.expected_on && f.expected_on < today };
+    return { source: f.name, amount: round(a.expected - a.received), got: Math.max(0, a.received), date: f.expected_on || null, late: !!f.expected_on && f.expected_on < today };
   });
-  return [...out, { source: 'Sponsors board', amount: boardPledged, date: null, late: false }].filter((x) => x.amount > 0);
+  return [...out, { source: 'Sponsors board', amount: boardPledged, got: 0, date: null, late: false }].filter((x) => x.amount > 0);
 }
 
 /**
  * What the top of Funding says: { expected, received, toCome, onHand, budget, short, late }. toCome is what moneyDue lists,
- * added up. short: how far below the budget everything expected is (negative: above it). late: [{ source, amount, days }].
+ * added up. short: how far below the budget everything expected is (negative: above it). late: [{ source, amount, got, date, days }].
  */
 export function fundingSays({ funding, table, due, today }) {
   const day = (s) => Date.parse(`${s}T00:00:00Z`);
@@ -97,7 +97,7 @@ export function fundingSays({ funding, table, due, today }) {
     expected: funding.expected, received: funding.received, toCome: sum(due),
     onHand: round(funding.received - table.total.spent),
     budget: table.total.budget, short: round(table.total.budget - funding.expected),
-    late: due.filter((d) => d.late).map((d) => ({ source: d.source, amount: d.amount, days: Math.round((day(today) - day(d.date)) / 864e5) })).sort((a, b) => b.days - a.days),
+    late: due.filter((d) => d.late).map((d) => ({ source: d.source, amount: d.amount, got: d.got || 0, date: d.date, days: Math.round((day(today) - day(d.date)) / 864e5) })).sort((a, b) => b.days - a.days),
   };
 }
 
