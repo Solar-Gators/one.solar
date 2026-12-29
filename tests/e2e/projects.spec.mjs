@@ -334,7 +334,7 @@ test.describe('projects', () => {
     await page.locator('.pm-ief [name="f:cf.chemistry"]').selectOption('LFP');
     await expect(page.locator('[data-row="cf.chemistry"]')).toContainText('LFP');
     await page.locator('[data-activity-tab="history"]').click();
-    await expect(page.locator('[data-feed]')).toContainText('Changed');
+    await expect(page.locator('[data-feed]')).toContainText('changed');
     await page.locator('[data-activity-tab="comments"]').click();
     // checklist and a comment that mentions the manager
     await page.locator('[data-open-card="checklist"]').click();   // empty cards are buttons in one row

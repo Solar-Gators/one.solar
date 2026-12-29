@@ -293,8 +293,8 @@ a.pm-project:hover { border-color: var(--orange); }
 /* "Done means": what to aim for, in a frame of its own */
 .pm-target:not(.is-empty) { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface-2); }
 .pm-target.is-empty { margin-top: 10px; }
-.pm-target h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--text); font-size: 14px; }
-.pm-target h3 .os-ico { color: var(--blue); }
+.card .pm-target h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; color: var(--text); font-size: 14px; }
+.card .pm-target h3 .os-ico { color: var(--blue); }
 .pm-comment-head { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 4px; }
 .pm-comment-head .btn { margin-left: auto; }
 .pm-comment-form { margin-top: 10px; }
@@ -966,8 +966,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-seg button:is(.is-on, [aria-selected="true"]) .muted { color: inherit; opacity: .8; }
 .pm-activity-card .pm-comment-form { margin-bottom: 8px; }
 .pm-feed { list-style: none; margin: 0; padding: 0; }
-.pm-feed > li { padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
-.pm-feed > li:last-child { border-bottom: 0; }
 .pm-feed > li.is-removed { color: var(--muted); font-style: italic; }
 .pm-feed blockquote { margin: 4px 0 0; }
 @media (max-width: 900px) { .pm-item-side { position: static; max-height: none; overflow: visible; } }
@@ -1316,7 +1314,8 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
   .pm-dep-go { padding: 0; justify-self: center; transform: rotate(90deg); }
 }
 .pm-head h1 > .os-tile { margin-right: 4px; vertical-align: -6px; }
-.pm-pins { border-left: 3px solid var(--orange); }
+.pm-pins { border-color: var(--navy); }
+.pm-pins h2 { display: flex; align-items: center; gap: 8px; }
 .pm-pins ul { list-style: none; margin: 0; padding: 0; }
 .pm-pins > ul > li { padding: 8px 0; border-bottom: 1px solid var(--border-soft); }
 .pm-pins > ul > li:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -1324,8 +1323,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-comment-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
 .pm-comment-tools button { border: 0; background: none; padding: 2px 0; font: inherit; color: var(--muted); cursor: pointer; }
 .pm-comment-tools button:hover { color: var(--text); text-decoration: underline; }
-.pm-comment-tools button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-.pm-feed > li.is-found { background: color-mix(in srgb, var(--orange) 9%, transparent); box-shadow: 0 0 0 8px color-mix(in srgb, var(--orange) 9%, transparent); border-radius: 4px; }
+.pm-feed > li.is-found > .os-line-in { background: color-mix(in srgb, var(--orange) 9%, var(--surface)); border-color: var(--orange-strong); }
 /* files & links */
 .pm-files, .pm-photos { list-style: none; margin: 0; padding: 0; }
 .pm-file { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border-soft); }

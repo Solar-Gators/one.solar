@@ -111,6 +111,17 @@ linked documents, links to Orders requests and Inventory items, comments with `@
 history. Every item has a readable name (`BAT-24`) that never changes unless it moves to another project (then its
 old name still opens it).
 
+**The top card** (`itemTop.js`) says where the item stands: the workflow as a path (steps you may move it to can be pressed), the
+usual next move as the page's one orange button, the owner, when it's due, how far the checklist is, a priority that isn't Medium,
+and what holds it up or waits for it. The arrow beside the button lists every move. All of them go through the same moves as before
+(`runMove`), so fields a move asks for, comments and approvals work the same. An item that waits for another one has no orange button.
+
+**What it depends on** is a picture: what comes first, this item, what comes after. With more than two on a side, the one that
+decides shows (not finished, due last before it or soonest after it), and the rest are behind *n more*.
+
+**Activity** is one line down the side, drawn the same in every app (`orders/js/activity.js`): faces with what people said,
+small icons for what changed. The ten newest changes show; a button shows the older ones.
+
 **Finished and accepted are two things.** An item is finished when its status is in the *Done* category. Someone
 whose role may approve can then **review and accept** it; reopening it clears both.
 
@@ -511,9 +522,9 @@ original in Microsoft 365.
   - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
     the item, to remove for good (`pm_remove_picture`).
   - The other apps' texts take pictures too, kept another way: [docs/orders.md](orders.md#pictures-in-texts).
-- **Waiting on…** next to the status is "blocked" with its reason; the reason shows on the card and in lists.
+- **Waiting on…** at the top right is "blocked" with its reason; the reason shows on the card and in lists.
 - **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
-- On a phone, owner, due date and priority are right under the title instead of at the bottom.
+- Owner and due date are in the top card, on a phone too, not in *Details*.
 
 ## SharePoint files (index 087–090)
 
@@ -537,7 +548,7 @@ folders and links, never the files. With it:
 
 ### A tidier layout (C1–C10)
 
-- **Item page:** six cards. *Related work* holds the items under it and its dependencies (empty parts hide);
+- **Item page:** six cards. *What it depends on* (*Related work* without dependencies) holds its dependencies and the items under it;
   *Files & links* holds everything the item needs (see below). History is folded.
   Empty fields hide unless you can fill them in place (*Show N empty fields*).
 - **List, Board, Backlog, Calendar:** one toolbar line: the saved view (with *Save* only when something changed),

@@ -9,6 +9,8 @@
 import { supabase } from './supabase.js';
 import { auth } from './auth.js';
 import { esc, fmtDate, fmtDateTime, initials, isDeleted, renderRichText } from './ui.js';
+import { face } from '../../shared/look.js';
+import { icon } from '../../shared/icons.js';
 import { bindMentions } from './mentions.js';
 import { enterPosts, enterHint } from './enterPosts.js';
 import { carryTyping, clearSent, liveBox, restoreTyping } from './keepTyping.js';
@@ -41,37 +43,74 @@ const sending = new Set();
 
 const sortKey = (e) => String(e.sortAt || (e.dateOnly ? `${String(e.when || '9999').slice(0, 10)}T23:59:59` : e.when || '9999'));
 
+// ---- One line down the side (wb-08): people as faces with what they said in a box, changes as small icons ---------------------
+// Every app's feed is drawn with these, Workbench's too (views/projects/item.js).
+
+/** When, in few words: the time today, else the day. The whole date shows when it's pointed at. */
+export function shortWhen(iso, dateOnly = false) {
+  const full = dateOnly ? fmtDate(iso) : fmtDateTime(iso);
+  const [day, now] = [new Date(iso), new Date()];
+  const says = !dateOnly && day.toDateString() === now.toDateString() ? day.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : fmtDate(iso).replace(`, ${now.getFullYear()}`, '');
+  return `<time class="os-line-when"${iso ? ` datetime="${esc(iso)}"` : ''} title="${esc(full)}">${esc(says)}</time>`;
+}
+const row = (mark, html, cls, attrs = '') => `<li class="${cls}" ${attrs}><span class="os-line-mark">${mark}</span><div class="os-line-in">${html}</div></li>`;
+/** Something someone said. tools: small buttons, seen when it's pointed at (always on a touch screen). name '' = a rule wrote it. */
+export const commentRow = ({ name, when, html, tools = '', pinned = false, edited = false, gone = false, cls = '', attrs = '' }) =>
+  row(name ? face(name, { alone: false }) : `<span class="os-line-dot">${icon('admin', 14)}</span>`,
+    `<div class="os-line-head"><strong>${esc(name || 'A rule')}</strong> ${shortWhen(when)}${edited ? ' <span class="muted small">edited</span>' : ''}${
+      tools ? `<span class="os-line-tools">${tools}</span>` : ''}${pinned ? `<span class="os-line-pinned">${icon('tack', 14)} Pinned</span>` : ''}</div>${html}`,
+    `os-line-said${pinned ? ' is-pinned' : ''}${gone ? ' is-gone' : ''} ${cls}`, attrs);
+const CHANGE_ICONS = { created: 'plus', updated: 'pencil', status: 'arrow', moved: 'arrow', carry: 'arrow', approval: 'shield', accepted: 'check', approve: 'check', received: 'check', paid_back: 'check',
+  reject: 'stop', cancelled: 'stop', request_changes: 'comment', comment: 'comment', ordered: 'cart', order: 'cart', cost: 'finances', deleted: 'trash', archived: 'vault', restored: 'collapse', undone: 'collapse',
+  link: 'link', dependency: 'link', document: 'file', file: 'file', members: 'people', plan: 'events', started: 'clock', inventory: 'inventory', stock: 'inventory' };
+/** Something that changed: an icon and one grey line. */
+export const changeRow = ({ kind, html, when, dateOnly = false, more = '' }) =>
+  row(`<span class="os-line-dot">${icon(CHANGE_ICONS[kind] || 'pencil', 14)}</span>`, `<div class="os-line-did">${html} ${shortWhen(when, dateOnly)}</div>${more}`, `tl-${esc(kind)}`);
+
+/** rows: [{ change, html }]. Only the ten newest changes show, and what people said; one button shows the rest. newestFirst: how rows come. */
+const SHOWN = 10, unfolded = new Set();
+export function foldOlder(rows, key, { newestFirst = false } = {}) {
+  const changes = rows.filter((r) => r.change);
+  const older = new Set(changes.length > SHOWN && !unfolded.has(key) ? (newestFirst ? changes.slice(SHOWN) : changes.slice(0, -SHOWN)) : []);
+  let said = false;
+  return rows.map((r) => {
+    if (!older.has(r)) return r.html;
+    const button = said ? '' : `<li class="os-line-more"><button type="button" class="btn btn-sm btn-ghost" data-older-changes="${esc(key)}">Show ${older.size} older change${older.size === 1 ? '' : 's'}</button></li>`;
+    said = true;
+    return button + r.html.replace('<li ', '<li hidden data-older ');
+  }).join('');
+}
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('[data-older-changes]');
+  if (!btn) return;
+  unfolded.add(btn.dataset.olderChanges);
+  const list = btn.closest('ol, ul'), rows = list.querySelectorAll('[data-older]');
+  rows.forEach((li) => (li.hidden = false));
+  btn.parentElement.remove();
+  rows[0].tabIndex = -1;
+  rows[0].focus({ preventScroll: true });
+});
+
 /** The feed's html: history and comments, oldest first. `comments` null: comments aren't available here. */
-export function activityHtml(history, comments, { title = 'Activity', canComment = false, isAdmin = false } = {}) {
+export function activityHtml(history, comments, { title = 'Activity', canComment = false, isAdmin = false, key = title } = {}) {
   const me = auth.user?.id;
   const rows = [
     ...history.map((e) => ({ ...e, at: sortKey(e) })),
     ...(comments || []).map((c) => ({ comment: true, c, at: c.created_at })),
   ].sort((a, b) => new Date(a.at) - new Date(b.at));
   const li = (e) => {
-    if (!e.comment || !e.c) {
-      return `<li class="tl-${esc(e.kind || 'created')}">
-        <div>${e.text}</div>
-        <div class="muted small">${e.dateOnly ? fmtDate(e.when) : fmtDateTime(e.when)}</div>
-        ${e.comment ? `<blockquote>${esc(e.comment)}</blockquote>` : ''}
-      </li>`;
-    }
+    if (!e.c) return changeRow({ kind: e.kind || 'created', html: e.text, when: e.when, dateOnly: e.dateOnly, more: e.comment ? `<blockquote>${esc(e.comment)}</blockquote>` : '' });
     const c = e.c;
-    const name = c.author_name || 'Someone';
     const mayDelete = !c.deleted_at && (c.author_id === me || isAdmin);
-    return `<li class="tl-comment os-comment" id="comment-${esc(c.id)}">
-      <span class="os-avatar os-comment-face" aria-hidden="true">${esc(initials(name))}</span>
-      <div class="os-comment-box${c.deleted_at ? ' is-deleted' : ''}">
-        <div class="os-comment-head"><strong>${esc(name)}</strong> <span class="muted small">· ${esc(fmtDateTime(c.created_at))}</span>
-          ${mayDelete ? `<button type="button" class="link-btn os-comment-del" data-del-comment="${esc(c.id)}" aria-label="Delete this comment">Delete</button>` : ''}</div>
-        <div class="os-comment-body rt-text">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : renderRichText(c.body, { pictures: 'text' })}</div>
-      </div>
-    </li>`;
+    return commentRow({ name: c.author_name || 'Someone', when: c.created_at, gone: !!c.deleted_at, cls: 'tl-comment os-comment', attrs: `id="comment-${esc(c.id)}"`,
+      html: `<div class="os-comment-body rt-text">${c.deleted_at ? '<span class="muted">This comment was deleted.</span>' : renderRichText(c.body, { pictures: 'text' })}</div>`,
+      tools: mayDelete ? `<button type="button" data-del-comment="${esc(c.id)}" aria-label="Delete this comment">Delete</button>` : '' });
   };
   const meName = auth.user?.full_name || auth.user?.email || '';
   return `<section class="os-record-activity" aria-label="${esc(title)}">
     <h2 class="os-label">${esc(title)}</h2>
-    ${rows.length ? `<ol class="timeline">${rows.map(li).join('')}</ol>` : `<p class="muted small">${history.length ? 'Nothing yet.' : 'No comments yet.'}</p>`}
+    ${rows.length ? `<ol class="timeline os-line">${foldOlder(rows.map((e) => ({ change: !e.c, html: li(e) })), key)}</ol>` : `<p class="muted small">${history.length ? 'Nothing yet.' : 'No comments yet.'}</p>`}
     ${canComment && comments ? `<form class="os-comment-form" data-comment-form>
       <span class="os-avatar os-comment-face is-me" aria-hidden="true">${esc(initials(meName))}</span>
       <div class="os-comment-write">
@@ -105,7 +144,7 @@ export async function activityFeed(box, { kind, id, history = [], title = 'Activ
   const refreshAll = () => Promise.all([...new Set([feed, feeds.get(name) || feed])].map((f) => f.refresh()));
   const draw = () => {
     const fresh = document.createElement('div');
-    fresh.innerHTML = activityHtml(history, feed.comments, { title, canComment, isAdmin });
+    fresh.innerHTML = activityHtml(history, feed.comments, { title, canComment, isAdmin, key: name });
     fresh.querySelector('textarea')?.setAttribute('data-typing', name);
     const typeOn = carryTyping(box, fresh, draftOwner());
     box.replaceChildren(...fresh.childNodes);

@@ -74,8 +74,13 @@ export async function shots(page, name, { full = false } = {}) {
   const was = page.viewportSize();
   const take = async (as) => {
     await page.mouse.move(2, 2);
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${to}/${name}-${as}.png`, fullPage: full });
+    if (full) {   // the whole page in one window, so the bar and the menu are at the top of the picture
+      const { width, height } = page.viewportSize();
+      await page.setViewportSize({ width, height: Math.max(height, await page.evaluate(() => document.documentElement.scrollHeight)) });
+      await page.evaluate(() => scrollTo(0, 0));
+    }
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${to}/${name}-${as}.png` });
   };
   await page.setViewportSize({ width: 1280, height: 960 });
   await take('light');

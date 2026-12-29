@@ -17,6 +17,7 @@ import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
 import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
 import { itemTop, dependsPicture, whereItStands, around, stepsFact } from './itemTop.js';
+import { changeRow, commentRow, foldOlder } from '../../activity.js';
 import { icon } from '../../../../shared/icons.js';
 import { kindTile, workKind, ring } from '../../../../shared/look.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -211,21 +212,19 @@ export async function renderItem(el, { config, params, rerender }) {
     const lines = ch ? Object.entries(ch).filter(([k, v]) => v.length === 2 && !(k === 'blocked' && ch.blocked_reason)).map(([k, [from, to]]) => `<li>${esc(k === 'blocked_reason' ? 'Waiting on' : k === 'actual_start' ? 'Started' : fieldLabel(k.replace(/_id$/, '').replace(/^estimate$/, 'estimate_hours'), cfg.fields))}: ${esc(show(k, from))} → <strong>${esc(show(k, to))}</strong></li>`).join('') : '';
     // blocked and its reason change together: say it the way people do
     const says = !ch?.blocked || Object.keys(ch).some((k) => !k.startsWith('blocked')) ? e.summary : ch.blocked[1] ? 'Marked it as blocked' : 'Marked it as not blocked any more';
-    return `<li class="tl-${esc(e.kind)}"><div><strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(says)} <span class="muted small">${esc(fmtDateTime(e.created_at))}</span></div>
-      ${lines ? `<ul class="pm-changes">${lines}</ul>` : ''}${e.kind === 'status' && e.data?.comment ? `<blockquote>${esc(e.data.comment)}</blockquote>` : ''}${e.data?.note ? `<blockquote>${esc(e.data.note)}</blockquote>` : ''}</li>`;
+    return changeRow({ kind: e.kind, when: e.created_at, html: `<strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(String(says).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase()))}`,
+      more: `${lines ? `<ul class="pm-changes">${lines}</ul>` : ''}${e.kind === 'status' && e.data?.comment ? `<blockquote>${esc(e.data.comment)}</blockquote>` : ''}${e.data?.note ? `<blockquote>${esc(e.data.note)}</blockquote>` : ''}` });
   };
   // Activity: comments and the history, newest first; "All" puts them in one list
   const commentTools = (c) => {
     if (c.deleted_at) return '';
     const mine = c.author_id === b.me && may('comment');
-    const t = [mayEdit ? `<button type="button" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned_at}" title="${c.pinned_at ? 'Unpin it' : 'Pin it to the top of this item'}">${c.pinned_at ? '📌 Pinned' : 'Pin'}</button>` : c.pinned_at ? '<span>📌 Pinned</span>' : '',
+    return [mayEdit ? `<button type="button" data-pin="${esc(c.id)}" title="${c.pinned_at ? 'Take it off the top of this item' : 'Pin it to the top of this item'}">${c.pinned_at ? 'Unpin' : 'Pin'}</button>` : '',
       mine && !item.archived_at ? `<button type="button" data-edit-comment="${esc(c.id)}">Edit</button>` : '',
-      mine || may('delete') ? `<button type="button" data-del-comment="${esc(c.id)}">Remove</button>` : ''].filter(Boolean);
-    return t.length ? `<div class="pm-comment-tools">${t.join('')}</div>` : '';
+      mine || may('delete') ? `<button type="button" data-del-comment="${esc(c.id)}">Remove</button>` : ''].join('');
   };
-  const commentRow = (c) => `<li class="pm-feed-comment${c.deleted_at ? ' is-removed' : ''}" data-comment-id="${esc(c.id)}"><div class="pm-comment-head">${c.author_id ? avatar(b, c.author_id) : '<span class="pm-avatar">⚙</span>'}
-      <strong>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}</strong> <span class="muted small">${esc(fmtDateTime(c.created_at))}${c.edited_at ? ' · edited' : ''}</span></div>
-    <div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body, texts)}</div>${commentTools(c)}</li>`;
+  const said = (c) => commentRow({ name: c.author_id ? personName(b, c.author_id) : '', when: c.created_at, edited: c.edited_at, pinned: c.pinned_at && !c.deleted_at, gone: c.deleted_at, tools: commentTools(c),
+    cls: `pm-feed-comment${c.deleted_at ? ' is-removed' : ''}`, attrs: `data-comment-id="${esc(c.id)}"`, html: `<div class="pm-rich rt-text" data-comment-body="${esc(c.id)}">${rich(c.body, texts)}</div>` });
   const liveComments = x.comments.filter((c) => !c.deleted_at);
   const newest = (list) => [...list].sort((a, z) => (a.created_at < z.created_at ? 1 : -1));
   // 139: pinned comments, newest first: what was measured or decided, without reading the whole conversation
@@ -233,10 +232,12 @@ export async function renderItem(el, { config, params, rerender }) {
   const pinRow = (c, n) => `<li${n >= PINS_SHOWN ? ' data-pin-more hidden' : ''}><div class="pm-rich rt-text">${rich(c.body, texts)}</div>
       <div class="pm-comment-tools"><span>${esc(c.author_id ? personName(b, c.author_id) : 'A rule')}, ${esc(fmtDate(c.created_at))}</span><button type="button" data-go-comment="${esc(c.id)}">See comment</button>${mayEdit ? `<button type="button" data-pin="${esc(c.id)}">Unpin</button>` : ''}</div></li>`;
   const feed = (tab) => {
-    const rows = tab === 'comments' ? newest(x.comments).map(commentRow)
-      : tab === 'history' ? newest(x.events).map(eventRow)
-      : newest([...x.comments.map((c) => ({ ...c, isComment: true })), ...x.events]).map((r) => (r.isComment ? commentRow(r) : eventRow(r)));
-    return rows.join('') || `<li class="muted">${tab === 'history' ? 'No changes yet.' : 'No comments yet.'}</li>`;
+    // in "All" the comments themselves are there: that someone commented, or pinned one, needs no line of its own
+    const about = new Set(x.comments.map((c) => c.id));
+    const list = tab === 'comments' ? x.comments : tab === 'history' ? x.events : [...x.comments, ...x.events.filter((e) => e.kind !== 'comment' || !about.has(e.data?.comment))];
+    const comments = new Set(x.comments);
+    const rows = foldOlder(newest(list).map((r) => ({ change: !comments.has(r), html: comments.has(r) ? said(r) : eventRow(r) })), `item:${item.id}`, { newestFirst: true });
+    return rows || `<li class="os-line-none">${tab === 'history' ? 'No changes yet.' : 'No comments yet.'}</li>`;
   };
   let activityTab = 'comments';
   try { activityTab = localStorage.getItem('onesolar:pm-activity') || 'comments'; } catch { /* private window */ }
@@ -306,7 +307,7 @@ export async function renderItem(el, { config, params, rerender }) {
 
         <section class="card pm-answers" data-answers hidden></section>
 
-        ${pins.length ? `<section class="card pm-pins"><h2>Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
+        ${pins.length ? `<section class="card pm-pins"><h2>${icon('tack', 18)}Pinned</h2><ul>${pins.map(pinRow).join('')}</ul>
           ${pins.length > PINS_SHOWN ? `<button type="button" class="btn btn-sm btn-ghost" data-pin-all>Show all ${pins.length}</button>` : ''}</section>` : ''}
 
         <section class="card" data-card="checklist" ${shows.checklist ? '' : 'hidden'}><h2 class="pm-check-head" data-check-count>${checkHead(checks.steps())}</h2>
@@ -344,7 +345,7 @@ export async function renderItem(el, { config, params, rerender }) {
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
           ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions data-pictures="${texts}" required></textarea>
             <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
-          <ul class="pm-feed" data-feed>${feed(activityTab)}</ul></section>
+          <ul class="pm-feed os-line" data-feed>${feed(activityTab)}</ul></section>
       </div>
       <aside class="pm-item-side"><section class="card pm-side-card">${details}
         <h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
