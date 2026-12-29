@@ -24,7 +24,8 @@ import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
-import { ideaHtml, helpAction, endTag, dayText, flagsIn, nameRule } from './idea.js';
+import { ideaHtml, helpAction, flagsIn, nameRule } from './idea.js';
+import { heroHtml, countsHtml, needCard, thanksRow } from './home.js';
 import { cleanPicture } from './picture.js';
 import { showPage } from './show.js';
 import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
@@ -183,28 +184,8 @@ function showError(err, host = main) {
 }
 
 // ---- pieces ----------------------------------------------------------------------------------------------
-function needCard(n) {
-  const photo = photoUrl(n.photo);
-  const meta = [n.subsystem, KINDS[n.kind]].filter(Boolean);
-  return `<a class="need-card${n.status === 'met' ? ' met' : ''}" href="#/need/${n.id}">
-    ${photo ? `<img class="need-photo" src="${esc(photo)}" alt="" loading="lazy">` : `<div class="need-photo placeholder" aria-hidden="true">${{ parts: '🔧', money: '💵', expertise: '🧠', other: '☀️' }[n.kind] || '☀️'}</div>`}
-    <div class="need-body">
-      <div class="need-tags">
-        ${endTag(n)}
-        ${n.status !== 'met' && URGENCY[n.urgency] ? `<span class="tag tag-${n.urgency}">${URGENCY[n.urgency]}</span>` : ''}
-      </div>
-      <h3>${esc(n.title)}</h3>
-      ${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
-      ${n.missing && n.status !== 'met' ? `<p class="idea-miss"><span>What's missing:</span> <b>${esc(n.missing)}</b></p>` : ''}
-      <div class="need-meta">
-        ${n.cost != null ? `<span class="need-cost">${esc(money(n.cost))}</span>` : ''}
-        ${n.neededBy && n.status !== 'met' ? `<span>by ${esc(dayText(n.neededBy))}</span>` : ''}
-        ${n.quantity ? `<span>${esc(n.quantity)}</span>` : ''}
-        ${meta.length ? `<span class="muted">${meta.map(esc).join(' · ')}</span>` : ''}
-      </div>
-    </div>
-  </a>`;
-}
+const card = (n) => needCard(n, photoUrl(n.photo));
+const thanks = (n) => thanksRow(n, photoUrl(n.photo));
 
 function updateCard(u, { full = false } = {}) {
   const need = u.needId && hub.needs.find((n) => n.id === u.needId);
@@ -300,27 +281,21 @@ async function renderHome() {
   const open = hub.needs.filter((n) => n.status === 'open');
   const helped = hub.needs.filter((n) => n.status === 'met' && n.outcome === 'helped');
   const { upcoming } = splitEvents(hub.events.filter((e) => !e.cancelled));
-  const first = featured(open);
-  const more = open.filter((n) => n !== first);
   const block = (title, link, html) => `<section class="block"><div class="block-head"><h2>${title}</h2>${link}</div>${html}</section>`;
   // the work first; a box with nothing in it isn't shown
-  const main_ = hub.updates.length ? block('Latest from the team', '<a href="#/updates">All updates →</a>', hub.updates.slice(0, 3).map((u) => updateCard(u)).join('')) : '';
+  const main_ = hub.updates.length ? block('Latest from the team', '<a href="#/updates">All updates</a>', hub.updates.slice(0, 3).map((u) => updateCard(u)).join('')) : '';
   const side = [
-    upcoming.length ? block('Come and see it', '<a href="#/events">Events →</a>', upcoming.slice(0, 3).map((e) => `<a class="mini-event" href="#/events">
+    upcoming.length ? block('Come and see it', '<a href="#/events">Events</a>', upcoming.slice(0, 3).map((e) => `<a class="mini-event" href="#/events">
       <b>${esc(e.title)}</b><span class="muted small">${esc(when(e.startsAt, e.endsAt))}</span></a>`).join('')) : '',
-    hub.contacts.length ? block('Talk to the team', '<a href="#/help">How to help →</a>', `<div class="card contacts">${hub.contacts.slice(0, 4).map((c) => contactCard(c)).join('')}</div>`) : '',
+    hub.contacts.length ? block('Talk to the team', '<a href="#/help">How to help</a>', `<div class="card contacts">${hub.contacts.slice(0, 4).map((c) => contactCard(c)).join('')}</div>`) : '',
   ].join('');
   return `${viewerNote()}
-  <section class="hero">
-    <div class="eyebrow">${esc(s.title || 'Solar Gators Alumni')}</div>
-    <h1>What we're building this year</h1>
-    ${s.intro ? `<p class="lead">${esc(s.intro)}</p>` : ''}
-  </section>
-  ${first ? featureCard(first) : '<p class="lead">There is nothing we need right now.</p>'}
-  ${more.length ? block('More ideas', '<a href="#/needs">All of them →</a>', `<div class="need-grid">${more.slice(0, 6).map(needCard).join('')}</div>`) : ''}
-  ${helped.length ? block('Thanks to you', '', `<div class="need-grid">${helped.slice(0, 3).map(needCard).join('')}</div>`) : ''}
+  ${heroHtml(s, { needs: open.length, join: couldJoin() })}
+  ${countsHtml({ needs: open.length, helped: helped.length, updates: hub.updates })}
+  ${open.length ? block('What we need now', '<a href="#/needs">All of them</a>', `<div class="need-grid">${open.slice(0, 6).map(card).join('')}</div>`) : '<p class="lead block">There is nothing we need right now.</p>'}
+  ${helped.length ? block('Thanks to you', '', helped.slice(0, 3).map(thanks).join('')) : ''}
   ${main_ && side ? `<div class="two-col">${main_}<aside>${side}</aside></div>` : main_ || side}
-  <div class="hero-actions"><a class="btn" href="#/help">Other ways to help</a>${couldJoin() ? '<a class="btn" href="#/join">Join as an alum</a>' : ''}${giveButton('')}</div>`;
+  <div class="hero-actions"><a class="btn" href="#/help">Other ways to help</a>${giveButton('')}</div>`;
 }
 
 async function renderNeeds(_, params) {
@@ -335,9 +310,9 @@ async function renderNeeds(_, params) {
     <a class="chip${kind ? '' : ' on'}" href="#/needs">All</a>
     ${kinds.map(([k, label]) => `<a class="chip${kind === k ? ' on' : ''}" href="#/needs?kind=${k}">${esc(label)}</a>`).join('')}
   </div>` : ''}
-  ${open.length ? `<div class="need-grid">${open.map(needCard).join('')}</div>` : '<div class="empty">Nothing here right now.</div>'}
-  ${helped.length ? `<section class="block"><div class="block-head"><h2>Thanks to you</h2></div><div class="need-grid">${helped.map(needCard).join('')}</div></section>` : ''}
-  ${sorted.length ? `<section class="block"><div class="block-head"><h2>Sorted</h2></div><div class="need-grid">${sorted.map(needCard).join('')}</div></section>` : ''}`;
+  ${open.length ? `<div class="need-grid">${open.map(card).join('')}</div>` : '<div class="empty">Nothing here right now.</div>'}
+  ${helped.length ? `<section class="block"><div class="block-head"><h2>Thanks to you</h2></div>${helped.map(thanks).join('')}</section>` : ''}
+  ${sorted.length ? `<section class="block"><div class="block-head"><h2>Sorted</h2></div>${sorted.map(thanks).join('')}</section>` : ''}`;
 }
 
 async function renderNeed([id]) {
@@ -354,27 +329,14 @@ async function renderNeed([id]) {
   ${n.status === 'open' ? `<div class="help-bar"><a class="btn btn-primary btn-block" href="${href}">I can help</a></div>` : ''}`;
 }
 
-/** The first need the page opens with: one with a photo if there is one. */
-function featured(open) {
-  return open.find((n) => n.photo) || open[0];
-}
-
-function featureCard(n) {
-  const photo = photoUrl(n.photo);
-  return `<a class="card idea-feature${photo ? '' : ' plain'}" href="#/need/${n.id}">${photo ? `<img src="${esc(photo)}" alt="">` : ''}
-    <div class="idea-feature-words"><div class="eyebrow">${esc(n.subsystem || KINDS[n.kind] || '')}</div><h2>${esc(n.title)}</h2>${n.summary ? `<p>${esc(n.summary)}</p>` : ''}
-      ${n.missing ? `<p class="idea-miss"><span>What's missing:</span> <b>${esc(n.missing)}</b></p>` : ''}
-      <span class="btn">See how it works</span></div></a>`;
-}
-
 // ---- "I can help" (offers.js) -----------------------------------------------------------------------------------------
 function offerCtx() {
   return { rpc, user, name: myName, hub, signIn: signInUrl(location.pathname + location.hash) };
 }
 
-async function renderOffer([id]) {
+async function renderOffer([id], params) {
   const n = hub.needs.find((x) => x.id === id && x.status === 'open');
-  return n ? offerPage(offerCtx(), n) : '<a class="back-link" href="#/needs">← What we need</a><div class="empty">This isn\'t looking for help anymore. <a href="#/needs">See what we need now</a>.</div>';
+  return n ? offerPage(offerCtx(), n, params.get('as')) : '<a class="back-link" href="#/needs">← What we need</a><div class="empty">This isn\'t looking for help anymore. <a href="#/needs">See what we need now</a>.</div>';
 }
 async function renderConfirm([token]) {
   return confirmPage(offerCtx(), token);

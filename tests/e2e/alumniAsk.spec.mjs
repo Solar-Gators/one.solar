@@ -140,8 +140,8 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
 
   await test.step('a stranger sees the idea and offers help without an account', async () => {
     await signOut(page);
-    await open(page, '/sgaa/?fake', '.idea-feature');
-    await page.click('.idea-feature');
+    await open(page, '/sgaa/?fake', '.need-card');
+    await page.click('.need-card h3 a');
     await expect(page.locator('main')).not.toContainText('Lena');
     await expect(page.locator('.need-side')).toContainText('No account needed');
     await page.click('.idea-help a');
@@ -207,9 +207,11 @@ test('an idea from Workbench to an alum\'s help and back', async ({ page }) => {
     await page.click('[data-act=offer-card]');
     await expect(page.locator('.offer a', { hasText: 'Open the sponsor card' })).toBeVisible();
     await signOut(page);
-    await open(page, '/sgaa/?fake', '.need-card');
-    await expect(page.locator('.need-card')).toContainText('Thank you! An alum helped');
-    await page.click('.need-card');
+    await open(page, '/sgaa/?fake', '.thanks-row');
+    await expect(page.locator('.thanks-row')).toContainText('An alum brought two hinges.');
+    await expect(page.locator('.need-card')).toHaveCount(0);
+    await page.click('.thanks-row a');
+    await expect(page.locator('main')).toContainText('Thank you! An alum helped');
     await expect(page.locator('main')).toContainText('An alum brought two hinges.');
     await expect(page.locator('main')).not.toContainText('Pat');
     await expect(page.locator('main')).not.toContainText('I can help');
