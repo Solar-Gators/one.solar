@@ -79,6 +79,7 @@ export async function renderPollForm(el, ctx) {
   const kept = keptForm('poll', source);
   const p = { ...(source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: { all: true },
     required: [], allow_maybe: true, names_visible: false, deadline: null, host_id: auth.user?.id, cohosts: [] }), ...kept.value };
+  if (answered) Object.assign(p, { day_start: source.day_start, day_end: source.day_end, slot_min: source.slot_min });   // set since someone answered, whatever a draft says
   const picked = new Set(p.dates);
   let calStart = new Date(`${(p.dates[0] || todayISO()).slice(0, 7)}-01T00:00:00Z`);
   const lock = answered > 0;

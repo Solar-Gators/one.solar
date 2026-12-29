@@ -325,6 +325,8 @@ optionally runs them every 15 minutes from the database.
 - [`tests/eventsModules.test.mjs`](../tests/eventsModules.test.mjs): standing, wording, CSV and every stat.
 - [`tests/easierEvents.test.mjs`](../tests/easierEvents.test.mjs) and [`tests/e2e/easierEvents.spec.mjs`](../tests/e2e/easierEvents.spec.mjs):
   telling people an event moved, reminding, checking in several people and afterwards, every week, and answering in the Inbox.
+- [`tests/e2e/runningEvents.spec.mjs`](../tests/e2e/runningEvents.spec.mjs): the end that follows the start, one button for check-in and
+  its screen, check-in left open, Copy link, several people on a shift at once, Approve all, and poll and schedule forms coming back.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
