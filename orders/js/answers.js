@@ -3,7 +3,8 @@
  * They're the item's attachments (attachments.field_key says which question), so they're uploaded once the item exists: on the request form
  * they wait in the page, and a form that's closed leaves nothing behind. On an item each one is saved as it's added, sized, named or moved.
  *
- *   Pictures   pasted (Ctrl+V anywhere on the form), dropped or chosen; each has a caption, its place, and a corner that sizes it
+ *   Pictures   no longer asked (164: they go in the description), but a request that has some keeps them: each has a caption, its place, and
+ *              a corner that sizes it
  *   Files      only the kinds the question takes (its options: STL, PDF…)
  */
 import { esc } from './ui.js';
@@ -34,7 +35,7 @@ const onTheWay = new Map();
  * Brings an answerHtml box to life. item: where the files go (null: they wait for send()). saved: the attachments already there.
  * → { f, el, add(files), send(item) → how many didn't make it, count(), clear() }
  */
-export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onChange = () => {} } = {}) {
+export function answerBox(el, f, { item = null, saved = [], mayEdit = true, mayAdd = mayEdit, onChange = () => {} } = {}) {
   const pictures = f.type === 'pictures';
   const input = el.querySelector('input[type=file]');
   const list = [...saved].sort((a, b) => (a.place ?? 1e9) - (b.place ?? 1e9)).map((a) => ({ id: a.id, k: a.id, name: a.file_name, label: a.label, width: a.width, place: a.place, href: a.href, size: a.size,
@@ -70,7 +71,7 @@ export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onCh
     const on = el.contains(document.activeElement) ? document.activeElement : null;
     const [k, what, at] = [on?.closest('[data-k]')?.dataset.k, on?.matches('[data-caption]') ? '[data-caption]' : on?.matches('.pm-pic-size') ? '.pm-pic-size' : on?.dataset.move ? `[data-move="${on.dataset.move}"]` : null, on?.selectionStart];
     el.querySelector('[data-list]').innerHTML = list.length ? `<ul class="${pictures ? 'pm-pics' : 'pm-files'}">${list.map(pictures ? picture : file).join('')}</ul>` : '';
-    if (input) input.closest('label').hidden = !mayEdit;
+    if (input) input.closest('label').hidden = !mayAdd;
     const again = k && what && el.querySelector(`[data-k="${CSS.escape(k)}"] ${what}`);
     if (again) (again.focus(), what === '[data-caption]' && again.setSelectionRange(at, at));
     required();
@@ -227,11 +228,10 @@ export function answerBox(el, f, { item = null, saved = [], mayEdit = true, onCh
 /** Which box each pasted or dropped file goes in: the one it was dropped on, else the first that takes it. → the ones none takes */
 export function giveFiles(boxes, files, target) {
   const on = boxes.find((x) => x.el.contains(target));
-  const order = [...boxes].sort((x, y) => (y.f.type === 'pictures') - (x.f.type === 'pictures'));
   const rest = [];
   const got = new Map();
   for (const file of files) {
-    const box = on || order.find((x) => takes(x.f, file.name));
+    const box = on || boxes.find((x) => takes(x.f, file.name));
     if (box) got.set(box, [...(got.get(box) || []), file]);
     else rest.push(file);
   }

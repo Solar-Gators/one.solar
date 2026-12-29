@@ -9,6 +9,7 @@ import { phase } from '../../events/core.js';
 import { lessonsFor } from '../../events/lessons.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { runs, eventHref, toast } from './kit.js';
+import '../../textPictures.js';   // pictures in its texts
 
 const QUESTION = 'What should we do differently next time?';
 const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -24,7 +25,7 @@ export function lessonCard(box, e, config) {
   const show = () => {
     box.innerHTML = `<section class="card ev-lesson"><div class="card-head"><h2>${QUESTION}</h2>
       ${host ? '<button type="button" class="btn btn-sm" data-lesson-edit>Edit</button>' : ''}</div>
-      <div class="rt-text">${renderRichText(e.lesson)}</div>
+      <div class="rt-text">${renderRichText(e.lesson, { pictures: 'text' })}</div>
       <p class="hint">${e.lesson_by_name ? `${esc(e.lesson_by_name)}, ` : ''}${esc(day(e.lesson_at))}</p></section>`;
     box.querySelector('[data-lesson-edit]')?.addEventListener('click', () => write(true));
   };
@@ -32,7 +33,7 @@ export function lessonCard(box, e, config) {
     const was = drafts.get(e.id)?.was ?? (e.lesson || '');
     box.innerHTML = `<section class="card ev-lesson"><form><label for="ev-lesson">${QUESTION}</label>
       <div data-error aria-live="polite"></div>
-      <textarea id="ev-lesson" data-rich rows="2" maxlength="2000" placeholder="e.g. Bring a second extension cord">${esc(drafts.get(e.id)?.text ?? was)}</textarea>
+      <textarea id="ev-lesson" data-rich data-pictures="text" rows="2" maxlength="2000" placeholder="e.g. Bring a second extension cord">${esc(drafts.get(e.id)?.text ?? was)}</textarea>
       <p class="hint">Shown when someone plans this event, or one in its category, again. Everyone who can see this event can read it.</p>
       <div class="form-actions">${was ? '<button type="button" class="btn btn-ghost" data-lesson-cancel>Cancel</button>' : ''}
         <button type="submit" class="btn btn-sm">Save</button></div></form></section>`;
@@ -74,7 +75,7 @@ export async function lessonsInForm(box, form, { except, config }) {
   const draw = () => {
     const list = lessonsFor({ title: form.elements.title.value, category_id: form.elements.category.value }, rows, { except });
     const html = list.length ? `<aside class="ev-lessons" aria-label="Notes from last time"><strong>To do differently this time</strong><ul>${list.map((r) =>
-      `<li><div class="rt-text">${renderRichText(r.lesson)}</div><a class="small" href="${eventHref(r.id)}" target="_blank" rel="noopener">${esc(r.title)}, ${esc(day(r.starts_at))}</a></li>`).join('')}</ul></aside>` : '';
+      `<li><div class="rt-text">${renderRichText(r.lesson, { pictures: 'text' })}</div><a class="small" href="${eventHref(r.id)}" target="_blank" rel="noopener">${esc(r.title)}, ${esc(day(r.starts_at))}</a></li>`).join('')}</ul></aside>` : '';
     if (html !== box.dataset.html) box.innerHTML = box.dataset.html = html;
   };
   form.elements.title.addEventListener('input', draw);

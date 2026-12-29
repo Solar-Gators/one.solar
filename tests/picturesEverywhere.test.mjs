@@ -277,5 +277,36 @@ await test('someone\'s connected AI opens no picture, also one its person can; i
   assert.match((await one(`select pg_get_functiondef('public.ai_run(text, jsonb)'::regprocedure) d`)).d, /os_picture_words\(v::text\)/, 'everything it reads goes through that');
 });
 
+// ---- what was there before ------------------------------------------------------------------------------------------
+await test('Build requests from before keep every picture, caption, size and order; only the question moves to the description', async () => {
+  const old = await freshDb({ upTo: 163 });
+  const q = async (sql, p = []) => (await old.query(sql, p)).rows;
+  await old.exec(`select set_config('request.jwt.claim.sub', '${ada}', false)`);
+  await q(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'old@ufl.edu', '{"full_name": "Ada Tester"}')`, [ada]);
+  await q(`insert into profile_roles (user_id, role) values ($1, 'admin') on conflict do nothing`, [ada]);
+  const call = async (fn, ...a) => (await q(`select public.${fn}(${a.map((_, i) => `$${i + 1}`).join(', ')}) r`, a))[0].r;
+  const S = (await call('pm_save_project', null, { key: 'MAKE', name: 'Build', template_id: (await q(`select id from pm_templates where name = 'Build (3D prints)'`))[0].id })).id;
+  const print = (await q(`select id from pm_types where project_id = $1 and name = '3D print'`, [S]))[0].id;
+  const jet = (await call('pm_add_process', S, { name: 'Example process', copy_from: print })).id;
+  // one of them needs its pictures, and asks for no description
+  await q(`update pm_layouts set sections = '[{"title": "", "fields": [{"key": "cf.how_many_2"}, {"key": "cf.pictures_2", "required": true}, {"key": "cf.color_2"}]}]' where type_id = $1 and kind = 'create'`, [jet]);
+  const id = (await call('pm_create_item', randomUUID(), { project_id: S, type_id: print, title: 'Bracket', due_date: '2027-02-01', description: 'Holds a sensor', custom: { how_many: 1, material: 'PLA' } })).id;
+  for (const [name, width] of [['a.png', 240], ['b.png', null]]) await call('pm_add_file', id, 'pictures', `item/${id}/${name}`, name, 10, 'image/png', `Caption ${name}`, width);
+  const inText = randomUUID();
+  await call('pm_add_picture', 'item', id, inText, `picture/${id}/${inText}.png`, 'c.png', 1, 'image/png');
+  const now = async () => ({ files: await q(`select * from attachments order by id`), items: await q(`select * from pm_items order by id`), fields: await q(`select * from pm_fields order by id`),
+    others: await q(`select * from pm_layouts where kind <> 'create' or type_id not in ($1, $2) order by id`, [print, jet]) });
+  const before = await now();
+  const layout = async (t) => (await q(`select sections from pm_layouts where type_id = $1 and kind = 'create'`, [t]))[0].sections[0].fields;
+  const [was, wasJet] = [await layout(print), await layout(jet)];
+  await old.exec(readFileSync(new URL('../supabase/migrations/164_pictures_everywhere.sql', import.meta.url), 'utf8'));
+  assert.deepEqual(await now(), before, 'nothing else changed');
+  assert.deepEqual(await layout(print), was.filter((f) => f.key !== 'cf.pictures').map((f) => (f.key === 'description' ? { ...f, picture: 'optional' } : f)));
+  assert.deepEqual(await layout(jet), wasJet.map((f) => (f.key === 'cf.pictures_2' ? { key: 'description', label: 'Description', hint: '', picture: 'required' } : f)));
+  await assert.rejects(call('pm_create_item', randomUUID(), { project_id: S, type_id: jet, title: 'x' }), /needs a picture: paste one into "Description"/);
+  assert.deepEqual(await q(`select 1 from os_text_pictures`), [], 'no picture moved');
+  await old.close();
+});
+
 await db.close();
 console.log(`${passed} passed`);

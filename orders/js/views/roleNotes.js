@@ -6,6 +6,7 @@
 import { api } from '../api.js';
 import { esc, fmtDate, errorBox, renderRichText, setFlash, takeFlash } from '../ui.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
+import '../textPictures.js';   // pictures in its texts
 
 const BOXES = [
   ['unfinished', "What's half finished", 'e.g. The quote for the new battery cells is waiting on the vendor'],
@@ -16,7 +17,7 @@ const BOXES = [
 
 export const notesHref = (role, sub) => `#/account?notes=${encodeURIComponent(role)}${sub ? `.${sub}` : ''}`;
 
-const read = (n) => BOXES.filter(([k]) => n[k]).map(([k, label]) => `<h4>${esc(label)}</h4><div class="rt-text">${renderRichText(n[k])}</div>`).join('');
+const read = (n) => BOXES.filter(([k]) => n[k]).map(([k, label]) => `<h4>${esc(label)}</h4><div class="rt-text">${renderRichText(n[k], { pictures: 'text' })}</div>`).join('');
 
 export async function renderRoleNotes(el, { role: key, handed = false, rerender }) {
   const [role, sub = ''] = key.split('.');
@@ -26,7 +27,7 @@ export async function renderRoleNotes(el, { role: key, handed = false, rerender 
   const open = !!d.mine || !d.holds || !d.notes.length;
   const boxes = `<form id="role-note" novalidate>
       ${BOXES.map(([k, label, hint]) => `<div class="field"><label for="rn-${k}">${esc(label)}</label>
-        <textarea id="rn-${k}" name="${k}" data-rich rows="3" maxlength="10000" placeholder="${esc(hint)}">${esc(d.mine?.[k] || '')}</textarea></div>`).join('')}
+        <textarea id="rn-${k}" name="${k}" data-rich data-pictures="text" rows="3" maxlength="10000" placeholder="${esc(hint)}">${esc(d.mine?.[k] || '')}</textarea></div>`).join('')}
       <div id="rn-errors"></div>
       <div class="form-actions"><button type="submit" class="btn btn-primary">Save notes</button>${handed ? '<a class="btn" href="#/account">Not now</a>' : ''}
         ${d.mine ? `<span class="muted small">Saved ${fmtDate(d.mine.written_at)}</span>` : ''}</div>

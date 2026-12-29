@@ -3,14 +3,14 @@
  *
  * Kept as plain text with a few marks, so it still reads well in an email, a spreadsheet or the database:
  *   **bold**   *italic*   [text](https://…)   - list   1. numbered list   ## heading   (# bigger heading)
- *   ![what it shows](picture:<id> 320x213)   one of our own stored pictures (Workbench, 161): never an address, so nothing else loads
+ *   ![what it shows](picture:<id> 320x213)   one of our own stored pictures (161, 164): never an address, so nothing else loads
  *
  *   formatText(text)   → safe HTML to show it. Everything is escaped first, so no HTML gets through.
  *   plainText(text)    → the words without the marks, for a table cell, a preview or an export.
  *   <textarea data-rich> → a box with a small toolbar that shows bold as bold while you type (startRichText, below).
  *
  * Pictures: only where the page asks for them, with formatText(text, { pictures: 'item:<id>' }) and <textarea data-pictures="item:<id>">
- * (or 'space:<id>'); orders/js/textPictures.js does the rest. Anywhere else a picture reads "[picture: what it shows]".
+ * (or 'space:<id>', or 'text' outside Workbench); orders/js/textPictures.js does the rest. Anywhere else a picture reads "[picture: what it shows]".
  *
  * The textarea stays in the page and always holds the text, so forms, autosave and `box.value = …` work as usual.
  * formatText and plainText use no page, so Node can test them (tests/richText.test.mjs).

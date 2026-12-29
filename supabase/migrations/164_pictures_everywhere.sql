@@ -582,6 +582,58 @@ begin
 end;
 $$;
 
+-- 148's: an old Pictures question isn't copied to a new process
+create or replace function public.pm_add_process(p_project uuid, p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+as $$
+declare
+  o     pm_types;
+  v     pm_types;
+  f     pm_fields;
+  v_key text;
+  v_map jsonb := '{}';   -- the question it copies → its own
+begin
+  perform pmx_need(p_project, 'configure');
+  select * into o from pm_types where id = pmx_uuid(p ->> 'copy_from') and project_id = p_project and archived_at is null;
+  if o.id is null or not pmx_is_process(o.id) then raise exception 'Pick one of this Space''s processes to copy the form from.'; end if;
+  if trim(coalesce(p ->> 'name', '')) = '' then raise exception 'Give the process a name.'; end if;
+  if exists (select 1 from pm_types where project_id = p_project and archived_at is null and lower(trim(name)) = lower(trim(p ->> 'name'))) then
+    raise exception 'This Space already has "%".', trim(p ->> 'name') using errcode = 'OS412';
+  end if;
+  insert into pm_types (project_id, name, icon, color, level, workflow_id, defaults, sort)
+  values (p_project, trim(p ->> 'name'), trim(coalesce(p ->> 'icon', '')), coalesce(nullif(p ->> 'color', ''), o.color), o.level, o.workflow_id, o.defaults,
+    (select max(sort) + 10 from pm_types where project_id = p_project))
+  returning * into v;
+  -- questions of its own, so changing one process never changes another; what several kinds share stays shared
+  for f in select * from pm_fields where project_id = p_project and archived_at is null and type <> 'pictures' and o.id = any(type_ids) order by sort, key loop
+    if cardinality(f.type_ids) > 1 then
+      update pm_fields set type_ids = type_ids || v.id where id = f.id;
+    else
+      v_key := pmx_free_key(p_project, f.key);
+      insert into pm_fields (project_id, key, name, type, description, options, option_tones, default_value, validation, formula, type_ids, sort)
+      values (p_project, v_key, f.name, f.type, f.description, f.options, f.option_tones, f.default_value, f.validation, f.formula, array[v.id], f.sort);
+      v_map := v_map || jsonb_build_object('cf.' || f.key, 'cf.' || v_key);
+    end if;
+  end loop;
+  insert into pm_layouts (project_id, type_id, kind, transition_id, sections, updated_by)
+  select l.project_id, v.id, l.kind, l.transition_id, (
+      select jsonb_agg(jsonb_set(x.s, '{fields}', coalesce((select jsonb_agg(case when v_map ? (y.q ->> 'key') then jsonb_set(y.q, '{key}', v_map -> (y.q ->> 'key')) else y.q end order by y.n)
+        from jsonb_array_elements(x.s -> 'fields') with ordinality y(q, n)), '[]')) order by x.n)
+      from jsonb_array_elements(l.sections) with ordinality x(s, n)), auth.uid()
+  from pm_layouts l where l.project_id = p_project and l.type_id = o.id;
+  -- the cards of the shared boards show the same answers for it
+  update pm_views w set config = jsonb_set(w.config, '{card_fields}', (w.config -> 'card_fields')
+      || (select jsonb_agg(m.value) from jsonb_each(v_map) m where w.config -> 'card_fields' ? m.key))
+  where w.project_id = p_project and w.sharing = 'project' and jsonb_typeof(w.config -> 'card_fields') = 'array'
+    and exists (select 1 from jsonb_each(v_map) m where w.config -> 'card_fields' ? m.key);
+  perform pmx_log(p_project, null, 'config', 'Added the process "' || v.name || '"', jsonb_build_object('type', v.id, 'copy_from', o.id));
+  return to_jsonb(v);
+end;
+$$;
+
 -- 148's, the same otherwise
 create or replace function public.pm_create_item(p_op uuid, p jsonb)
  RETURNS jsonb

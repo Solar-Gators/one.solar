@@ -15,6 +15,7 @@ import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from 
 import { teamsField, bindTeamsField } from './join.js';
 import { TEAMS_SINCE } from '../../events/teams.js';
 import { lessonsInForm } from './lessons.js';
+import '../../textPictures.js';   // pictures in its texts
 
 const TYPES = [['text', 'Text'], ['check', 'Yes / no (tick box)'], ['select', 'Pick one'], ['number', 'Number']];
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
@@ -122,7 +123,7 @@ export async function renderEventForm(el, ctx) {
         ${expected ? `<label class="pm-check ev-tell span-4" data-tell hidden><input type="checkbox" name="tell_moved" ${draft?.value.tell_moved === false ? '' : 'checked'}>
           <span><strong>Tell the ${peopleWords(expected)} invited</strong><br><span class="muted small">It was ${esc(whenText(source))}${source.location ? ` at ${esc(source.location)}` : ''}. They get a line in their Inbox, and one email if they take invitation emails.</span></span></label>` : ''}
         ${teams ? teamsField(e.teams_link, { id: 'ev-teams' }) : ''}
-        <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" data-rich name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
+        <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" data-rich data-pictures="text" name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
       </div></fieldset>
 
       <fieldset><legend>Who's invited</legend>

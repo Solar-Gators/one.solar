@@ -198,7 +198,7 @@ function making(el, scope) {
   });
 }
 
-const ASK_KINDS = [['files', 'File'], ['pictures', 'Pictures'], ['select', 'Choice'], ['text', 'Short text'], ['longtext', 'Long text'], ['decimal', 'Number'], ['date', 'Date'], ['url', 'Link']];
+const ASK_KINDS = [['files', 'File'], ['select', 'Choice'], ['text', 'Short text'], ['longtext', 'Long text'], ['decimal', 'Number'], ['date', 'Date'], ['url', 'Link']];
 const NEEDS = [['required', 'Required'], ['optional', 'Optional'], ['off', 'Not asked']];
 const kindName = (k) => ASK_KINDS.find(([x]) => x === k)?.[1] || (k === 'integer' ? 'Number' : FIELD_TYPES.find(([x]) => x === k)?.[1] || 'Short text');
 const OWN = { due_date: 'date', start_date: 'date', description: 'longtext', acceptance: 'longtext' };   // the item's own fields
@@ -210,19 +210,19 @@ const OWN = { due_date: 'date', start_date: 'date', description: 'longtext', acc
 function questions(el, { b, cfg, base, reload }, type) {
   const saved = cfg.layouts.find((l) => l.kind === 'create' && l.type_id === type.id);
   const rows = (saved?.sections || []).flatMap((s) => s.fields);
-  const mine = cfg.fields.filter((f) => !f.archived_at && f.type_ids.length === 1 && f.type_ids[0] === type.id);
+  const mine = cfg.fields.filter((f) => !f.archived_at && f.type !== 'pictures' && f.type_ids.length === 1 && f.type_ids[0] === type.id);   // (164: pictures go in the description)
   const row = (key, need, said = {}) => {
     const f = cfg.fields.find((x) => `cf.${x.key}` === key);
-    return { key, need, name: f?.name || said.label || fieldLabel(key), kind: f?.type || OWN[key], hint: (f ? f.description : said.hint) || '', options: f?.options || [], start: f?.default_value ?? '', field: f,
+    return { key, need, name: f?.name || said.label || fieldLabel(key), kind: f?.type || OWN[key], hint: (f ? f.description : said.hint) || '', options: f?.options || [], start: f?.default_value ?? '', field: f, picture: said.picture || 'off',
       shared: !!f && !mine.includes(f) };
   };
-  const qs = [...rows.map((r) => row(r.key, r.required ? 'required' : 'optional', r)), ...mine.filter((f) => !rows.some((r) => r.key === `cf.${f.key}`)).map((f) => row(`cf.${f.key}`, 'off'))];
+  const qs = [...rows.map((r) => row(r.key, r.required ? 'required' : 'optional', r)), ...mine.filter((f) => !rows.some((r) => r.key === `cf.${f.key}`)).map((f) => row(`cf.${f.key}`, 'off')), ...(rows.some((r) => r.key === 'description') ? [] : [row('description', 'off')])];
   let open = -1;
   let dirty = false;
   let n = 0;
 
   const about = (q) => (q.kind === 'files' ? `File: ${q.options.join(', ') || 'pick at least one kind'}` : ['select', 'multiselect'].includes(q.kind) ? `Choice: ${q.options.join(', ') || 'no answers yet'}` : kindName(q.kind))
-    + (q.start !== '' ? `, starts as ${q.start}` : '');
+    + (q.start !== '' ? `, starts as ${q.start}` : '') + (q.key === 'description' && q.picture !== 'off' ? `, picture ${q.picture}` : '');
   const editor = (q, i) => `<div class="pm-q-edit"><div class="form-grid">
         <div class="field span-2"><label for="q-name">Question</label><input id="q-name" type="text" maxlength="60" data-q="name" value="${esc(q.name)}" placeholder="Drawing"></div>
         <div class="field span-2"><label>Kind</label><output class="pm-q-kind">${esc(kindName(q.kind))}</output></div>
@@ -236,6 +236,7 @@ function questions(el, { b, cfg, base, reload }, type) {
         <select data-need aria-label="${esc(q.name || 'New question')}: required or not">${NEEDS.map(([k, l]) => `<option value="${k}" ${k === q.need ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${q.shared ? '<span class="muted small" title="Other kinds of work have this field too. Change it under Kinds of work, All fields.">Shared</span>' : `<button type="button" class="btn btn-sm" data-edit aria-expanded="${i === open}" aria-label="Edit ${esc(q.name || 'this question')}">Edit</button>`}</div>
         <input type="text" class="pm-q-hint" data-q="hint" maxlength="500" value="${esc(q.hint)}" placeholder="Hint under the question (optional)" aria-label="Hint under ${esc(q.name || 'this question')}" ${q.shared ? 'disabled' : ''}>
+        ${q.key === 'description' ? `<label class="pm-q-picture">A picture in it <select data-picture ${q.need === 'off' ? 'disabled' : ''}>${NEEDS.map(([k, l]) => `<option value="${k}" ${k === q.picture ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
         ${i === open ? editor(q, i) : ''}</li>`).join('')}`;
     preview();
   };
@@ -243,7 +244,7 @@ function questions(el, { b, cfg, base, reload }, type) {
     const as = qs.filter((q) => q.need !== 'off').map((q, i) => ({ ...q, at: q.key || `cf.new_${i}` }));
     const fields = as.filter((q) => q.at.startsWith('cf.')).map((q) => ({ validation: {}, type_ids: [], default_value: null, ...q.field, key: q.at.slice(3), name: q.name || 'New question', type: q.kind, description: q.hint, options: q.options }));
     el.querySelector('[data-preview]').innerHTML = `<div class="field"><input type="text" class="pm-create-title" placeholder="What do you need made?" aria-label="What do you need made?"></div>${formSections([{ title: '',
-      fields: as.map((q) => ({ key: q.at, required: q.need === 'required', ...(q.at.startsWith('cf.') ? {} : { label: q.name, hint: q.hint }) })) }], { b, cfg: { ...cfg, fields }, item: {}, parents: [], collaborators: [] })}`;
+      fields: as.map((q) => ({ key: q.at, required: q.need === 'required', ...(q.at.startsWith('cf.') ? {} : { label: q.name, hint: q.hint, picture: q.picture }) })) }], { b, cfg: { ...cfg, fields }, item: {}, parents: [], collaborators: [] })}`;
   };
   const changed = () => {
     dirty = true;
@@ -274,8 +275,15 @@ function questions(el, { b, cfg, base, reload }, type) {
     preview();
   });
   list.addEventListener('change', (e) => {
+    if (e.target.matches('[data-picture]')) {
+      const q = qs[at(e.target)];
+      q.picture = e.target.value;
+      e.target.closest('li').querySelector('[data-about]').textContent = about(q);
+      return void (changed(), preview());
+    }
     if (!e.target.matches('[data-need]')) return;
     qs[at(e.target)].need = e.target.value;
+    e.target.closest('li').querySelector('[data-picture]')?.toggleAttribute('disabled', e.target.value === 'off');
     e.target.closest('li').classList.toggle('is-off', e.target.value === 'off');
     changed();
     preview();
@@ -317,7 +325,7 @@ function questions(el, { b, cfg, base, reload }, type) {
       (changed(), draw(), focus('#q-name'));
     } else if ('save' in d) {
       t.disabled = true;
-      const done = await attempt(() => pm.saveQuestions(type.id, { seen: saved?.updated_at || null, questions: qs.map(({ key, name, kind, hint, options, need }) => ({ key, name, kind, hint, options, need })) }));
+      const done = await attempt(() => pm.saveQuestions(type.id, { seen: saved?.updated_at || null, questions: qs.map(({ key, name, kind, hint, options, need, picture }) => ({ key, name, kind, hint, options, need, ...(key === 'description' ? { picture } : {}) })) }));
       if (!done) return void (t.disabled = false);
       releaseGuard();
       toast(done.kept.length ? `Saved. ${done.kept.join(', ')}: requests already sent have answers, so it stays here as "Not asked".` : 'Saved. New requests ask this from now on.');

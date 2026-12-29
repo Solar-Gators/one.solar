@@ -9,6 +9,7 @@ import { SPENT } from '../ledger.js';
 import { moneyIn, moneyFlow, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
 import { drawFlow, sourceLink } from './financeFlow.js';
+import { picturesReady } from '../textPictures.js';
 
 let picked = '';   // a month; none: just the chart. Kept while you look at its purchases
 
@@ -108,10 +109,12 @@ export function drawMonths(box, s) {
 function drawNotes(box, s) {
   const { canEdit, seasonInfo, season, showError } = s;
   box.innerHTML = canEdit
-    ? `<textarea id="fin-notes" data-rich rows="4" aria-label="Notes for this season" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
+    ? `<textarea id="fin-notes" data-rich data-pictures="text" rows="4" aria-label="Notes for this season" placeholder="Plans and reminders for this season, e.g. $13,970 minimum for competition; could get $5,400 from ECE…">${esc(seasonInfo.notes || '')}</textarea>
        <p class="muted small" id="notes-status">Saves when you click away.</p>`
-    : `<div class="rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes) : `<p class="muted">No notes${s.over ? '' : ' yet'}.</p>`}</div>`;
+    : `<div class="rich rt-text">${seasonInfo.notes ? renderRichText(seasonInfo.notes, { pictures: 'text' }) : `<p class="muted">No notes${s.over ? '' : ' yet'}.</p>`}</div>`;
   box.querySelector('#fin-notes')?.addEventListener('change', async (e) => {
+    // a picture still on its way: saved right after it
+    if (!(await picturesReady(e.target))) return;
     try {
       seasonInfo.notes = e.target.value;   // first: the page may be drawn again meanwhile
       await api.saveFinanceSeason(season, { notes: e.target.value });
