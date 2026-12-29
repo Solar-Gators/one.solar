@@ -71,6 +71,7 @@ await test('the whole season with refunds, money approved without a budget, part
 await test('no category looks like money in (green), over budget (red) or a warning (amber), in light and dark', () => {
   const css = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
   const [kit, own] = [css('../shared/onesolar.css'), css('../orders/css/styles.css')];
+  for (let n = 0; n <= 6; n += 1) assert.ok(own.includes(`--pie-${n}: var(--tone-${n});`), `the pictures use tone ${n}`);
   /** The hex values a name has: light, then dark. */
   const both = (text, name) => [...text.matchAll(new RegExp(`--${name}: (#[0-9a-f]{6});`, 'g'))].map((m) => m[1]);
   const lab = (hex) => {   // OKLab, where equal steps look equally far apart
@@ -82,7 +83,7 @@ await test('no category looks like money in (green), over budget (red) or a warn
   for (const [i, mode] of ['light', 'dark'].entries()) {
     const status = ['green', 'red', 'amber'].map((n) => [n, both(kit, n)[i]]);
     for (let n = 1; n <= 6; n += 1) {
-      const pie = both(own, `pie-${n}`);
+      const pie = both(kit, `tone-${n}`);
       assert.equal(pie.length, 2, `--pie-${n} has a light and a dark value`);
       for (const [name, hex] of status) {
         const [a, b] = [lab(pie[i]), lab(hex)];

@@ -39,6 +39,12 @@ menu entry show to whoever Admin → Home screen says, and it isn't in the searc
 The names of the divisions, their subsystems and their Chief Engineers come from Admin → Divisions & people. Which division a
 circle stands for: press the circle's name, then **Edit**.
 
+## Colors
+
+A circle has one of the site's six tones, the ones Finances uses, and its division has that color on every page. A Chief Engineer or
+Admin picks it under the circle's name, **Edit**. Green, red and orange aren't among them: they mean paid, late and the next step.
+The database refuses any other color too ([165](../supabase/migrations/165_division_look.sql)). See [look.md](look.md).
+
 ## Copies from the old page
 
 The old page saved changes only in the browser they were made in. When a Chief Engineer or Admin opens the map in such a

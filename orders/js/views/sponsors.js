@@ -21,6 +21,7 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO } from '../ui.js';
+import { dateChip, initials } from '../../../shared/look.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { readItemFile } from '../itemImport.js';
@@ -64,7 +65,6 @@ const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', sta
 let before = null;   // the view as it was, when a link opened one stage
 
 export const today = todayISO;
-const initials = (name) => String(name || '?').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 export const canEdit = () => auth.can('sponsors.edit');
 const hasCars = (config) => Number(config.schemaVersion) >= 26;
 /** Cars named on any card, most recently added first. */
@@ -255,7 +255,6 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   };
   const cardHtml = (c) => {
     const late = promises.filter((p) => p.card_id === c.id && isLate(p)).length;
-    const due = c.follow_up && c.follow_up <= today() && isOpen(stages, c);
     const ago = c.contacted_on ? daysSince(c.contacted_on) : null;
     // Emailed two weeks ago and still waiting at Contacted: time to nudge them.
     const quiet = ago !== null && ago >= 14 && c.stage === contactedStage(stages);
@@ -269,7 +268,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       ${(c.tags || []).length ? `<div class="kcard-tags">${c.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
       <div class="kcard-foot">
         ${c.owner_id ? `<span class="avatar" title="Lead: ${esc(nameOf(c.owner_id))}">${esc(initials(nameOf(c.owner_id)))}</span>` : ''}
-        ${c.follow_up ? `<span class="${due ? 'late-tag' : 'muted small'}" title="Follow up">↻ ${fmtDate(c.follow_up)}</span>` : ''}
+        ${dateChip(c.follow_up, { what: 'Follow up', done: !isOpen(stages, c) })}
         ${late ? `<span class="late-tag" title="Something we promised them is late">${late} promise${late === 1 ? '' : 's'} late</span>` : ''}
         ${ago !== null ? `<span class="${quiet ? 'late-tag' : 'muted small'}" title="Last contacted ${esc(fmtDate(c.contacted_on))}">✉ ${ago <= 0 ? 'today' : `${ago}d ago`}</span>` : ''}
         ${outreach && canView && !c.owner_id && isOpen(stages, c) ? `<button type="button" class="btn btn-sm kcard-claim" data-claim="${esc(c.id)}" title="Become the lead, so nobody else emails them too">I'll reach out</button>` : ''}
@@ -387,7 +386,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <tbody>${rows.map(({ p, c }) => `<tr>
               <td class="cell-primary" data-label="">${canTick(p) ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
               <td data-label="Sponsor"><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${esc(whenOf(c))}</span></td>
-              <td data-label="By">${p.due_on ? (isLate(p) ? `<span class="late-tag">${fmtDate(p.due_on)}</span>` : fmtDate(p.due_on)) : '—'}</td>
+              <td data-label="By">${dateChip(p.due_on, { what: 'Promised by', done: !!p.done_at }) || '—'}</td>
               <td data-label="Who">${esc(nameOf(p.owner_id) || '—')}</td>
             </tr>`).join('')}</tbody></table></div>`
       : `<div class="empty">${open.length ? 'No promises match.' : 'Nothing owed. Add promises on a sponsor\'s page.'}</div>`;

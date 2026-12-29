@@ -20,44 +20,14 @@
  * Styles are in shared/onesolar.css ("Frame").
  */
 import { appUrl } from './onesolar.js';
+import { ICONS, icon } from './icons.js';
 import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo } from './account-menu.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-/** Line icons (24×24, stroked), one per app and place. */
-export const ICONS = {
-  inbox: 'M4 13h4l2 3h4l2-3h4M4 13l2-8h12l2 8v6H4z',
-  today: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8z',
-  mywork: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM8 12l3 3l5-6',
-  people: 'M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c1.8.8 3 2.6 3 4.5',
-  orders: 'M4 8l8-4l8 4v8l-8 4l-8-4zM4 8l8 4l8-4M12 12v8',
-  projects: 'M12 4l8 4l-8 4l-8-4zM4 12l8 4l8-4M4 16l8 4l8-4',
-  inventory: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  finances: 'M12 3v18M16 7h-6a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8',
-  sponsors: 'M12 4l2.5 5l5.5.8l-4 3.9l1 5.5l-5-2.6l-5 2.6l1-5.5l-4-3.9l5.5-.8z',
-  events: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4',
-  vault: 'M3 6h6l2 2h10v11H3zM3 11h18',
-  evals: 'M8 4h8v3H8zM6 5.5H5V21h14V5.5h-1M9 12h6M9 16h4',
-  sgaa: 'M3 9l9-4l9 4l-9 4zM7 11v4c2 2 8 2 10 0v-4',
-  gatorwire: 'M4 7h6v10H4zM14 7h6v10h-6zM10 12h4',
-  scope: 'M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M11 16v4',
-  help: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 17h.01',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
-  admin: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1',
-  search: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
-  plus: 'M12 5v14M5 12h14',
-  down: 'M6 9l6 6l6-6',
-  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0',
-  apps: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z',
-  me: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6',
-  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-  menu: 'M4 7h16M4 12h16M4 17h16',
-  collapse: 'M4 4h16v16H4zM9 4v16M15 10l-2 2l2 2',
-};
-export const icon = (name, size = 16) =>
-  `<svg class="os-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.link}"></path></svg>`;
+export { ICONS, icon } from './icons.js';
 
 /**
  * Everything "+ Create" can make, from every app. `perm`: any of these permissions (omitted: every team member).

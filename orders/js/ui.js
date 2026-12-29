@@ -5,6 +5,7 @@ import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
 import { shownStatus } from '../../shared/shown-words.js';
 import { whoAsks, leftSince } from './whoAsked.js';
+import { dateChip, daysTo, face, initials, teamToday, SOON_DAYS } from '../../shared/look.js';
 
 export { howItWorks, helpOpen } from '../../shared/help.js';
 /**
@@ -80,10 +81,8 @@ export function fmtDateTime(iso) {
   return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export function todayISO() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+/** Today in Florida, wherever this computer is. */
+export const todayISO = teamToday;
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
@@ -187,36 +186,18 @@ export const stateBadge = (r) => (isPaidAlready(r)
 export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';
 
-/** How many days until this request is needed: 0 today, negative once it has passed, null without a date. */
-export function daysToNeeded(r) {
-  const day = (iso) => Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
-  const n = r.needed_by ? Math.round((day(r.needed_by) - day(todayISO())) / 86400000) : NaN;
-  return Number.isFinite(n) ? n : null;
-}
-/** The Treasurer's lists: what's needed within this many days is close. */
-export const NEEDED_SOON_DAYS = 7;
-/** Late already, or needed within a week. */
-export const neededSoon = (r) => daysToNeeded(r) !== null && daysToNeeded(r) <= NEEDED_SOON_DAYS;
-/** "5 days late" (red), "today", "in 3 days"; nothing while it's further off. */
-export function neededWords(r) {
-  if (!neededSoon(r)) return '';
-  const n = daysToNeeded(r);
-  const days = (x) => `${x} day${x === 1 ? '' : 's'}`;
-  return n < 0 ? `<span class="late-tag">${days(-n)} late</span>` : `<span class="needed-near">${n ? `in ${days(n)}` : 'today'}</span>`;
-}
+/** Late already, or so close that its date is amber. */
+export const neededSoon = (r) => (daysTo(r.needed_by) ?? Infinity) <= SOON_DAYS;
+/** When it's needed. Late only once the request was sent and nothing has come of it yet; before and after that, the date alone. */
+export const neededChip = (r) => {
+  const waiting = [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status);
+  const still = waiting || (EDITABLE_STATUSES.includes(r.status) && daysTo(r.needed_by) >= 0);
+  return dateChip(r.needed_by, { what: 'Needed by', done: !still }) || '—';
+};
 
-/** Lists: a needed-by date is red only once the request was sent and the day has passed, and it says by how much. */
-function neededCell(r) {
-  if (!r.needed_by) return '—';
-  const n = daysToNeeded(r);
-  if (n === null || n >= 0) return listDate(r.needed_by);
-  if (![STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)) return `<span class="needed-past">${listDate(r.needed_by)}</span>`;
-  return `<span class="overdue">${listDate(r.needed_by)}</span> <span class="needed-late">${-n} day${n === -1 ? '' : 's'} late</span>`;
-}
-
-/** Is `needed_by` today or earlier (and still in an open status)? */
+/** Has `needed_by` passed (and is the request still in an open status)? */
 export function isOverdue(r) {
-  return r.needed_by && r.needed_by <= todayISO() && ![STATUS.ORDERED, STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);
+  return r.needed_by && r.needed_by < todayISO() && ![STATUS.ORDERED, STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);
 }
 
 /**
@@ -227,11 +208,9 @@ export function isOverdue(r) {
  * group (optional): { of: (row) => key, order: [key, …], head: (key) => html } puts the rows under one header row per
  * group (Linear-style), in `order` (keys not in it come after, blank last), keeping the sort inside each group.
  */
-/** Initials in a small circle (Linear-style), for a person's name in lists and on record pages. */
-export const initials = (name) => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
-export function personChip(name) {
-  return `<span class="os-person"><span class="os-avatar" aria-hidden="true">${esc(initials(name))}</span><span>${esc(name)}</span></span>`;
-}
+/** A person's face and name, in lists and on record pages. */
+export { initials };
+export const personChip = (name) => `<span class="os-person">${face(name, { size: 'sm', alone: false })}<span>${esc(name)}</span></span>`;
 
 export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', sort = null, group = null) {
   if (!rows.length) return `<div class="empty">${esc(emptyMessage)}</div>`;
@@ -367,7 +346,7 @@ export const COLUMNS = {
   neededBy: {
     label: 'Needed By',
     className: 'nowrap',
-    cell: neededCell,
+    cell: neededChip,
     sort: (r) => r.needed_by,
     dirLabels: { asc: 'soonest first', desc: 'latest first' },
   },

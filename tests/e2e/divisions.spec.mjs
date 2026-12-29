@@ -59,6 +59,22 @@ test.describe.serial('divisions and subsystems', () => {
     await expect(row('Battery')).toHaveCount(1);
   });
 
+  test('an icon: one that fits the name, another by choice, and Undo; the division\'s color comes from the CE Scope Map', async () => {
+    const drawn = () => row('Motor').locator('.os-tile path, .os-tile circle').first().evaluate((x) => x.outerHTML);
+    const own = await drawn();
+    await menu('Motor', 'icon-sub');
+    await page.locator('.pm-pick-q').fill('Battery');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await sql(page, `select icon from org_subsystems where name = 'Motor'`))[0].icon).toBe('battery');
+    await expect.poll(drawn).not.toBe(own);
+    await page.click('.os-toast-undo');
+    await expect.poll(drawn).toBe(own);
+    await sql(page, `update scope_records set body = body || jsonb_build_object('division', (select id from org_divisions where name = 'Powertrain')) where kind = 'division' and id = 'powertrain'`);
+    await page.goto('about:blank');   // read afresh
+    await open(page, '/admin/#/admin/org', '.orgl-row');
+    await expect(page.locator('.orgl-title .os-division-dot').first()).toHaveCSS('background-color', 'rgb(137, 21, 121)');
+  });
+
   test('a rename shows in Orders at once; an old choice is linked by hand, and taken back', async () => {
     await menu('Battery', 'rename-sub');
     await page.fill('#ask-text', 'HV Battery');

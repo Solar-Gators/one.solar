@@ -3,6 +3,7 @@
  * some can still get at them: this reads that copy and says what differs from the map now. Nothing is taken over by itself.
  * No page code here: tests/scopeMap.test.mjs uses it.
  */
+import { toneOf } from '../../../shared/look.js';
 import { CES } from './shape.js';
 
 export const OLD_KEY = 'sg-respmap-data-v2';
@@ -21,7 +22,7 @@ export function readOld(raw) {
       region: text(t.region, 60).replace('all-domains', 'all'), about: text(t.description, 4000), ...does, notes: text(t.notes, 4000), confirm: text(t.flag, 4000) } };
   });
   const divisions = (Array.isArray(d.ces) ? d.ces : []).filter((c) => CES.includes(c?.id))
-    .map((c) => ({ id: c.id, body: { color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '', tagline: text(c.tagline, 200), mission: text(c.mission, 4000) } }));
+    .map((c) => ({ id: c.id, body: { color: toneOf(c.color) ? c.color : '', tagline: text(c.tagline, 200), mission: text(c.mission, 4000) } }));
   return { savedAt: text(d.savedAt, 40), topics, divisions };
 }
 

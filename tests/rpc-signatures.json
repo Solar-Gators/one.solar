@@ -364,6 +364,11 @@
   "returns": "void",
   "anon": false
  },
+ "division_colors": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "edit_request_items": {
   "args": "p_id uuid, p_items jsonb, p_reason text",
   "returns": "jsonb",
@@ -1402,6 +1407,11 @@
  "org_save_subsystem": {
   "args": "p_id uuid, p_division uuid, p_name text, p_sort integer",
   "returns": "uuid",
+  "anon": false
+ },
+ "org_subsystem_icon": {
+  "args": "p_id uuid, p_icon text",
+  "returns": "void",
   "anon": false
  },
  "os_add_comment": {

@@ -330,20 +330,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 /* ---- Color tones: statuses, priorities (Admin → Appearance) ------------------ */
 /* Soft tones: tinted background + dark text. "-strong": solid color + white text. */
 
-.tone-gray   { background: #eef1f4; color: #4b5563; border-color: #dfe3e8; }
-.tone-blue   { background: #e3edff; color: #1d4ed8; border-color: #c9dafc; }
-.tone-green  { background: #ddf5e6; color: #147538; border-color: #b8e8c9; }
-.tone-teal   { background: #d9f2f5; color: #0e6c78; border-color: #b3e2e8; }
-.tone-amber  { background: #fff3d6; color: #8a5a00; border-color: #f7df9f; }
-.tone-orange { background: #ffe9dc; color: #b04a0c; border-color: #fbcfb3; }
-.tone-red    { background: #fde4e2; color: #b42318; border-color: #f8c3be; }
-.tone-pink   { background: #fce7f3; color: #a3195b; border-color: #f7c6e0; }
-.tone-purple { background: #ece6fe; color: #5b3cc4; border-color: #d6cafb; }
-.tone-navy   { background: #e2e8f2; color: #0b2545; border-color: #c8d3e3; }
-.tone-red-strong    { background: #b42318; color: #fff; border-color: #b42318; }
-.tone-orange-strong { background: #d85a10; color: #fff; border-color: #d85a10; }
-.tone-green-strong  { background: #17803d; color: #fff; border-color: #17803d; }
-.tone-navy-strong   { background: #0b2545; color: #fff; border-color: #0b2545; }
 
 /* ---- Admin: roles, lists, appearance, history --------------------------------- */
 
@@ -436,7 +422,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .dropdown-color-group .tone-table td:nth-child(2) { width: 130px; }
 .dropdown-color-group .tone-table select { min-width: 0; width: 100%; }
 .dropdown-color-group [data-preview] .chip-tone { max-width: 100%; border-radius: 10px; overflow-wrap: anywhere; }
-.chip-tone { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid transparent; }
 
 /* Announcement banner, sign-in message, intros, Help */
 /* The announcement banner's styles are in ../shared/onesolar.css (the home screen shows it too). */
@@ -505,7 +490,6 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .needs-list li { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .late-tag { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #b42318; background: #fde4e2; }
 .late-text { color: #b42318; }
-.needed-near { display: inline-block; font-size: 12px; font-weight: 600; }
 .batch-order { display: grid; gap: 12px; margin-bottom: 12px; }
 .batch-order summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .batch-order form { display: grid; gap: 12px; margin-top: 12px; }
@@ -1362,20 +1346,9 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 [data-theme="dark"] .ce-comment { background: #2a2108; border-left-color: #f2a900; }
 
 /* Status badges and tones: a tinted wash, a bright label */
-[data-theme="dark"] .tone-gray, [data-theme="dark"] .step-gray { background: #1a2d45; color: #c3cfde; border-color: #2e4663; }
-[data-theme="dark"] .tone-blue { background: #10294f; color: #9fc0ff; border-color: #2c5687; }
-[data-theme="dark"] .tone-green { background: #0b2e1f; color: #7fdba2; border-color: #236b45; }
-[data-theme="dark"] .tone-teal, [data-theme="dark"] .step-teal { background: #0a2d33; color: #6fd3df; border-color: #1d6670; }
-[data-theme="dark"] .tone-amber { background: #2a2108; color: #f6c453; border-color: #6b5212; }
-[data-theme="dark"] .tone-orange { background: #331607; color: #ff9b70; border-color: #7a3413; }
-[data-theme="dark"] .tone-red, [data-theme="dark"] .step-red { background: #2e0f16; color: #ff9d9d; border-color: #7a2a33; }
-[data-theme="dark"] .tone-pink { background: #2f0f22; color: #f59ac8; border-color: #74264f; }
-[data-theme="dark"] .tone-purple { background: #1d1745; color: #c3b3ff; border-color: #463a8f; }
-[data-theme="dark"] .tone-navy { background: #13305a; color: #dbe6ff; border-color: #2c5687; }
-[data-theme="dark"] .tone-red-strong { background: #d63a3a; border-color: #d63a3a; }
-[data-theme="dark"] .tone-orange-strong { background: var(--orange); border-color: var(--orange); }
-[data-theme="dark"] .tone-green-strong { background: #1f8f4c; border-color: #1f8f4c; }
-[data-theme="dark"] .tone-navy-strong { background: #2c5687; border-color: #2c5687; }
+[data-theme="dark"] .step-gray { background: #1a2d45; color: #c3cfde; border-color: #2e4663; }
+[data-theme="dark"] .step-teal { background: #0a2d33; color: #6fd3df; border-color: #1d6670; }
+[data-theme="dark"] .step-red { background: #2e0f16; color: #ff9d9d; border-color: #7a2a33; }
 [data-theme="dark"] .step-pink { background: #2e1214; color: #ffaba4; border-color: #7a2f2a; }
 [data-theme="dark"] .step-lightgreen { background: #17290c; color: #b3dc8f; border-color: #3d6b1f; }
 [data-theme="dark"] .step-green { background: #0b3320; color: #7fe0a6; border-color: #1f7a45; }
@@ -1602,8 +1575,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .title-line > * { flex: none; white-space: nowrap; }
 .title-line > .title-link { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .title-line > .title-of { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 13px; }
-.title-items, .needed-late, .needed-past { color: var(--muted); }
-.title-items, .needed-late { font-size: 13px; }
+.title-items { color: var(--muted); }
+.title-items { font-size: 13px; }
 .rcv-short { display: none; }
 @media (min-width: 761px) {
   :is(.request-cards, .archive-table):not(.is-stacked) td.cell-primary:has(> .title-line) { max-width: 0; }
@@ -1842,8 +1815,8 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 
 /* Finances: the pie, and the ways from a chart to its purchases */
 /* Categories are never green (money in), red (over budget) or amber (late, nearly used up): tests/financeFlow.test.mjs checks */
-:root { --pie-1: #257de0; --pie-2: #a86099; --pie-3: #07519d; --pie-4: #a191f2; --pie-5: #5531f0; --pie-6: #891579; --pie-0: #9aa5b4; }
-[data-theme="dark"] { --pie-1: #4c9bf5; --pie-2: #b774c7; --pie-3: #1467c2; --pie-4: #c8b7ff; --pie-5: #6e40fe; --pie-6: #bd0ba7; --pie-0: #6b7c93; }
+/* The site's six tones (shared/onesolar.css), under the names the pictures here use */
+:root { --pie-0: var(--tone-0); --pie-1: var(--tone-1); --pie-2: var(--tone-2); --pie-3: var(--tone-3); --pie-4: var(--tone-4); --pie-5: var(--tone-5); --pie-6: var(--tone-6); }
 .pie-0 { --c: var(--pie-0); } .pie-1 { --c: var(--pie-1); } .pie-2 { --c: var(--pie-2); } .pie-3 { --c: var(--pie-3); }
 .pie-4 { --c: var(--pie-4); } .pie-5 { --c: var(--pie-5); } .pie-6 { --c: var(--pie-6); }
 /* phones: one row; the words after a number are left to screen readers */

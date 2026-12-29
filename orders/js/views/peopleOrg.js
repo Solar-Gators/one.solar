@@ -17,7 +17,7 @@ const ok = ({ data, error }) => {
 export async function loadOrg() {
   const [divs, subs, rows] = await Promise.all([
     supabase.from('org_divisions').select('id, name, sort, archived_at').order('sort').order('name').then(ok),
-    supabase.from('org_subsystems').select('id, division_id, name, sort, archived_at').order('sort').order('name').then(ok),
+    supabase.from('org_subsystems').select('*').order('sort').order('name').then(ok),
     supabase.from('person_org').select('*').then(ok),
   ]);
   const org = { divs, subs, byUser: new Map(), divById: new Map(divs.map((d) => [d.id, d])), subById: new Map(subs.map((s) => [s.id, s])) };

@@ -32,7 +32,7 @@ subsystem_id uuid pk → org_subsystems, name_key text pk, renamed_at timestampt
 Read: only through functions
 
 ### org_subsystems
-id uuid pk, division_id uuid! → org_divisions, name text!, sort int!, archived_at timestamptz, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!
+id uuid pk, division_id uuid! → org_divisions, name text!, sort int!, archived_at timestamptz, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, icon text
 
 Read: `is_member()`
 Triggers: inv_audit, org_subsystem_orders, org_subsystem_renamed, pmx_space_for_subsystem, pmx_space_renamed
@@ -96,7 +96,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
 
-## Functions the website calls (46)
+## Functions the website calls (47)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -122,6 +122,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_reorder(kind text, ids uuid[])` → void · 146:411 · needs `settings.edit`
 - `org_save_division(id uuid, name text, sort int)` → uuid · 050:866 · needs `inventory.manage` / `settings.edit`
 - `org_save_subsystem(id uuid, division uuid, name text, sort int)` → uuid · 050:915 · needs `inventory.manage` / `settings.edit`
+- `org_subsystem_icon(id uuid, icon text)` → void · 165:46 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
 - `person_save(user uuid, roles text[], items jsonb)` → void · 146:598
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`

@@ -163,4 +163,6 @@ export const MIGRATIONS = [
   '161_pictures_in_text.sql',
   '162_scope_map.sql',
   '163_alumni_ask.sql',
+  '164_pictures_everywhere.sql',
+  '165_division_look.sql',
 ];

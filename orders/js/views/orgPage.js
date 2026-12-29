@@ -11,6 +11,7 @@ import { supabase } from '../supabase.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, isDeleted, initials, about, errorBox, moreMenu, softReads, takeFlash, askText } from '../ui.js';
+import { SUBSYSTEM_ICONS, divisionDot, kindTile, loadDivisionColors, subsystemIcon, subsystemTile } from '../../../shared/look.js';
 import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { inv } from '../inventory/api.js';
@@ -83,7 +84,7 @@ export async function renderOrgPage(el, ctx) {
   const subMenu = (s, list) => {
     if (!edit) return '';
     const i = list.indexOf(s);
-    return moreMenu([act('rename-sub', s.id, 'Rename'), org.divs.length > 1 && act('move-sub', s.id, 'Move to another division…'),
+    return moreMenu([act('rename-sub', s.id, 'Rename'), !s.archived_at && act('icon-sub', s.id, 'Choose an icon…'), org.divs.length > 1 && act('move-sub', s.id, 'Move to another division…'),
       ...(s.archived_at ? [act('restore-sub', s.id, 'Restore')]
         : [act('up-sub', s.id, 'Move up', i === 0), act('down-sub', s.id, 'Move down', i === list.length - 1), act('archive-sub', s.id, 'Archive')])], `More for ${s.name}`);
   };
@@ -91,7 +92,7 @@ export async function renderOrgPage(el, ctx) {
     const space = spaces.find((x) => x.subsystem_id === s.id);
     return `<li class="orgl-row${s.archived_at ? ' is-archived' : ''}" data-card="${esc(s.id)}" ${edit && !s.archived_at ? 'draggable="true"' : ''}>
       <span class="orgl-grip" aria-hidden="true">⠿</span>
-      <span class="orgl-name">${esc(s.name)}</span>${s.archived_at ? '<span class="orgl-lead muted">Archived</span>' : leadCell(s)}
+      <span class="orgl-name">${subsystemTile(s, { size: 'sm' })} ${esc(s.name)}</span>${s.archived_at ? '<span class="orgl-lead muted">Archived</span>' : leadCell(s)}
       <span class="orgl-n">${peopleLink(inSub(s.id).length, `subsystem=${encodeURIComponent(s.id)}`, s.name)}</span>
       <span class="orgl-space">${space ? `<a href="${esc(appUrl('projects/'))}#/projects/p/${encodeURIComponent(space.key)}" aria-label="Open the ${esc(s.name)} Space">Open Space</a>` : s.archived_at ? '' : '<span class="muted">No Space</span>'}</span>
       <span class="orgl-more">${subMenu(s, list)}</span></li>`;
@@ -103,7 +104,7 @@ export async function renderOrgPage(el, ctx) {
     return `<section class="card orgl-div${d.archived_at ? ' is-archived' : ''}" data-drop="${esc(d.id)}" aria-label="${esc(d.name)}">
       <header class="orgl-head" data-card="${esc(d.id)}" ${edit && !d.archived_at ? 'draggable="true"' : ''}>
         <span class="orgl-grip" aria-hidden="true">⠿</span>
-        <div class="orgl-title"><h3>${esc(d.name)}</h3> <span class="muted small">${d.archived_at ? 'Archived' : chiefs.length ? `Chief Engineer${chiefs.length > 1 ? 's' : ''}: ${esc(and(chiefs.map(nameOf)))}` : 'No Chief Engineer'}</span></div>
+        <div class="orgl-title"><h3>${divisionDot(d.id)} ${esc(d.name)}</h3> <span class="muted small">${d.archived_at ? 'Archived' : chiefs.length ? `Chief Engineer${chiefs.length > 1 ? 's' : ''}: ${esc(and(chiefs.map(nameOf)))}` : 'No Chief Engineer'}</span></div>
         <span class="orgl-n">${peopleLink(inDiv(d.id).length, `division=${encodeURIComponent(d.id)}`, d.name)}</span>
         <span class="orgl-more">${edit ? moreMenu([act('rename-div', d.id, 'Rename'), ...(d.archived_at ? [act('restore-div', d.id, 'Restore')]
           : [act('up-div', d.id, 'Move up', i === 0), act('down-div', d.id, 'Move down', i === all.length - 1), act('archive-div', d.id, 'Archive')])], `More for ${d.name}`) : ''}</span>
@@ -114,6 +115,7 @@ export async function renderOrgPage(el, ctx) {
       ${old.length && opened.has(d.id) ? `<ul class="orgl-subs">${old.map((s) => subRow(s, old)).join('')}</ul>` : ''}</section>`;
   };
 
+  loadDivisionColors(supabase);
   const opened = new Set();   // whose archived subsystems are unfolded
   el.innerHTML = `${takeFlash()}${adminHeader('org', 'The divisions of the team, the subsystems in each, and who leads them.')}<div data-org></div>`;
   const box = el.querySelector('[data-org]');
@@ -237,6 +239,14 @@ export async function renderOrgPage(el, ctx) {
       const s = org.subById.get(id);
       const name = await askText({ title: `Rename ${s.name}`, label: 'Name', value: s.name, ok: 'Rename' });
       if (name && name !== s.name) await save(() => inv.saveSubsystem(id, s.division_id, name, s.sort), () => `${s.name} is ${name} now${orNot([name], s.name)}`, { undo: () => inv.saveSubsystem(id, s.division_id, s.name, s.sort), focus: `[data-card="${id}"] summary` });
+    },
+    'icon-sub': async (id, btn) => {
+      const s = org.subById.get(id), was = s.icon || '';
+      const own = subsystemIcon({ name: s.name });
+      const html = (k, label) => `${kindTile(k, { size: 'sm', name: '', division: s.division_id })} <span>${esc(label)}</span>`;
+      const to = await openPicker(btn.closest('details')?.querySelector('summary') || btn, { label: `Icon for ${s.name}`, value: was, search: true, placeholder: 'Find an icon',
+        options: [{ value: '', label: 'Fits its name', html: html(own, 'Fits its name') }, ...SUBSYSTEM_ICONS.map(([k, label]) => ({ value: k, label, html: html(k, label) }))] });
+      if (to !== undefined && to !== was) await save(() => inv.subsystemIcon(id, to), `${s.name} has a new icon.`, { undo: () => inv.subsystemIcon(id, was), focus: `[data-card="${id}"] summary` });
     },
     'move-sub': async (id, btn) => {
       const s = org.subById.get(id);

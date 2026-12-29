@@ -10,9 +10,10 @@ import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
+import { dateChip, initials, rememberSteps, statusPill } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
 import { cycleForNew } from './cycles.js';
-import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, relDay, treeOrder } from '../../projects/core.js';
+import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { pickPerson } from './pick.js';
@@ -85,6 +86,7 @@ export async function loadConfig(b, projectId, { fresh = false } = {}) {
   return configs.get(projectId);
 }
 export function withLookups(b, project, c) {
+  rememberSteps(c.statuses);   // each status's shape fills in its own workflow's order
   // 159: a move can be limited to a level; the database decides the same way (pmx_may_press)
   const takes = { manager: 'members', contributor: 'edit' };
   const mine = !project ? [] : (c.roles || []).filter((r) => r.key !== 'builder' && can(b, project.id, takes[r.key] || 'transition')).map((r) => r.id);
@@ -111,29 +113,18 @@ export const personName = (b, id) => {
   const p = b.personById.get(id);
   return p ? p.full_name || p.email : id ? 'Someone' : '';
 };
-const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 export const avatar = (b, id) => (id
-  ? `<span class="pm-avatar" title="${esc(personName(b, id))}" aria-label="${esc(personName(b, id))}">${esc(initials(personName(b, id)))}</span>`
+  ? `<span class="pm-avatar" role="img" title="${esc(personName(b, id))}" aria-label="${esc(personName(b, id))}">${esc(initials(personName(b, id)))}</span>`
   : '<span class="pm-avatar is-none" title="No owner" aria-label="No owner">–</span>');
-export const statusChip = (s) => (s ? `<span class="chip-tone tone-${esc(s.color)} pm-status" data-category="${esc(s.category)}">${esc(s.name)}</span>` : '');
+export const statusChip = statusPill;
 export const typeBadge = (t, withName = false) => (t
   ? `<span class="pm-type tone-${esc(t.color)}" title="${esc(t.name)}">${esc(kindIcon(t))}</span>${withName ? ` ${esc(t.name)}` : ''}` : '');
 export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
 };
-export function dueChip(item) {
-  if (!item.due_date) return '';
-  const late = item.category !== 'done' && item.due_date < todayISO();
-  return `<span class="pm-due${late ? ' is-late' : ''}" title="Due ${esc(fmtDate(item.due_date))}">${late ? '⚠ ' : ''}${esc(fmtDate(item.due_date))}${late ? ` (${esc(relDay(item.due_date))})` : ''}</span>`;
-}
-/** A due date for a narrow column: "6 days late", "Today", or the date. */
-export function dueDays(item) {
-  if (!item.due_date) return '<span class="muted">None</span>';
-  const days = Math.round((Date.parse(item.due_date) - Date.parse(todayISO())) / 864e5);
-  const late = days < 0 && item.category !== 'done';
-  return `<span class="pm-due${late ? ' is-late' : ''}" title="Due ${esc(fmtDate(item.due_date))}">${late ? `${-days} day${days === -1 ? '' : 's'} late` : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : esc(fmtDate(item.due_date))}</span>`;
-}
+/** When it's due: the date chip (shared/look.js); a finished one shows only the date. */
+export const dueChip = (item) => dateChip(item.due_date, { done: item.category === 'done' });
 /** `crumb`: what the top bar calls this page, e.g. { name: 'Battery' } or { name: 'BATT-3', up: 'Battery', href: '#/projects/p/BATT' }. */
 export const crumbAttrs = (c) => (c ? ` data-crumb="${esc(c.name)}" data-crumb-up="${esc(c.up || '')}" data-crumb-href="${esc(c.href || '')}"` : '');
 /** "‹ Workbench" above a page's name, where the top bar has no room to say it (narrow windows and phones). */
@@ -224,8 +215,7 @@ export function ieInner(b, cfg, i, field, look = '') {
   switch (field) {
     case 'status': return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
-    case 'due': if (look === 'days') return dueDays(i);
-      return dueChip(i) || `<span class="muted">${look === 'short' ? '—' : 'No due date'}</span>`;
+    case 'due': return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
     case 'priority': return priorityChip(i.priority) || `<span class="muted">${look === 'quiet' ? '·' : 'Medium'}</span>`;
     case 'type': return typeBadge(cfg?.typeById.get(i.type_id), look !== 'badge') || '<span class="muted">—</span>';

@@ -8,6 +8,7 @@
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
+import { dateChip } from '../../../shared/look.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
@@ -116,7 +117,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     { key: 'season', label: 'Season', html: esc(card.season), attrs: 'maxlength="9" placeholder="e.g. 2026-2027"' },
     { key: 'owner_id', label: 'Lead', html: card.owner_id ? personChip(nameOf(card.owner_id)) : '',
       pick: (at) => pickSponsorPerson(at, card.owner_id, 'Lead', 'Nobody yet') },
-    { key: 'follow_up', label: 'Follow up', html: card.follow_up ? `<span class="${overdue ? 'late-text' : ''}">${fmtDate(card.follow_up)}</span>` : '', pick: (at) => pickDate(at, card.follow_up, { label: 'Follow up' }) },
+    { key: 'follow_up', label: 'Follow up', html: dateChip(card.follow_up, { what: 'Follow up', done: !working }), pick: (at) => pickDate(at, card.follow_up, { label: 'Follow up' }) },
     { key: 'kind', label: 'Type', html: esc(card.kind), pick: pick(same([...kinds, card.kind]), 'None') },
     fundsOn && (funds.length || card.fund_id) && { key: 'fund_id', label: 'Counts toward', hint: 'On Finances, if this money is part of a bigger source, like a donation drive', html: esc(funds.find((f) => f.id === card.fund_id)?.name || ''),
       pick: pick(funds.map((f) => ({ value: f.id, label: f.name })), 'Nothing, it\'s on its own') },

@@ -13,9 +13,11 @@ Read: only through functions
 kind text pk, id text pk, notice_id uuid!, body jsonb!, version int!, created_at timestamptz!
 
 Read: only through functions
+Triggers: scopex_tone
 
-## Functions the website calls (8)
+## Functions the website calls (9)
 
+- `division_colors()` → jsonb · 165:35
 - `scope_add(body jsonb)` → jsonb · 162:286
 - `scope_changes(before bigint, topic text)` → jsonb · 162:422
 - `scope_check(id text, on bool, version int)` → jsonb · 162:312
@@ -40,3 +42,7 @@ Read: only through functions
 - `scopex_put(kind text, id text, new jsonb, text text, takes_back bigint)` → bigint · 162:218
 - `scopex_tell(kind text, id text, before jsonb, after jsonb, text text)` → void · 162:192
 - `scopex_words(keys text[])` → text · 162:153
+
+## Trigger functions (1)
+
+- `scopex_tone` · 165:12

@@ -184,6 +184,8 @@ export const inv = {
   saveSubsystem: async (id, divisionId, name, sort = null) =>
     unwrap(await supabase.rpc('org_save_subsystem', { p_id: id, p_division: divisionId, p_name: name, p_sort: sort })),
   archiveSubsystem: async (id, archived) => unwrap(await supabase.rpc('org_archive_subsystem', { p_id: id, p_archived: archived })),
+  /** 165: one of SUBSYSTEM_ICONS (shared/look.js), or '' for the one that fits its name. */
+  subsystemIcon: async (id, icon) => unwrap(await supabase.rpc('org_subsystem_icon', { p_id: id, p_icon: icon })),
   reorderOrg: async (kind, ids) => unwrap(await supabase.rpc('org_reorder', { p_kind: kind, p_ids: ids })),
   copyDivisionsFromEvals: async () => unwrap(await supabase.rpc('org_copy_from_evals')),
   addSubsystems: async (divisionId, names) => unwrap(await supabase.rpc('org_add_subsystems', { p_division: divisionId, p_names: names })),

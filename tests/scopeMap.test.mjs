@@ -103,7 +103,7 @@ await test('everything the old page said arrived, word for word', async () => {
   }
   for (const c of old.chiefEngineers) {
     const { body: b } = of('division').find((r) => r.id === c.id);
-    assert.deepEqual({ name: b.name, color: b.color, tagline: b.tagline, mission: b.mission }, { name: c.shortName, color: c.color, tagline: c.tagline, mission: c.mission }, c.id);
+    assert.deepEqual({ name: b.name, color: b.color, tagline: b.tagline, mission: b.mission }, { name: c.shortName, color: { aero: '#a191f2', vd: '#5531f0', powertrain: '#891579', electrical: '#257de0' }[c.id], tagline: c.tagline, mission: c.mission }, c.id);
   }
   assert.ok(of('topic').every((r) => !r.body.checked), 'preliminary: nobody has checked anything yet');
 });
@@ -140,7 +140,7 @@ await test('the team looks, only Chief Engineers and Admins change it, and nobod
 
 await test('it isn\'t in the search or in what an AI can ask', async () => {
   const src = (await rows(`select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname !~ '^scopex?_' and prosrc ~ 'scope_(records|history|home|changes)'`)).map((r) => r.proname);
-  assert.deepEqual(src, []);
+  assert.deepEqual(src, ['division_colors'], 'only the divisions\' colors (165), which give an AI nothing');
   assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(ai|search)_' and prosrc ~ 'scopex?_'`), []);
 });
 
@@ -174,7 +174,7 @@ await test('every change is in the history with who, when, before and after, and
   // the same text again is no change
   assert.equal((await save(admin, 'motor', { name: (await get('motor')).body.name })).change, null);
   // the line that says the old page moved in stays
-  const start = await one(`select id from scope_history where kind = 'start'`);
+  const start = await one(`select id from scope_history where kind = 'start' order by id limit 1`);
   await assert.rejects(by(admin, 'scope_undo', start.id, true), /can't be taken back/);
 });
 
@@ -258,6 +258,7 @@ await test('the other Chief Engineers on a topic are told, once per topic; nobod
 await test('what can\'t be right is refused: other links, colors, places, owners, long texts, unknown parts', async () => {
   const no = (set, why, kind = 'topic', id = 'motor') => assert.rejects(save(admin, id, set, {}, kind), why, JSON.stringify(set).slice(0, 60));
   for (const l of ['javascript:alert(1)', 'data:text/html,x', '//example.com', 'https://x.com/"onclick', 'http://a b', 'ftp://x.com', ' JavaScript:x']) await no({ links: [l] }, /isn't a web address/);
+  for (const c of ['#1F7A6B', '#ff0000', '#C2622A']) await assert.rejects(save(admin, 'aero', { color: c }, { color: '#a191f2' }, 'division'), /one of the six colors/);
   for (const c of ['red', '#fff', '#12345g', '#123456;x', 'url(x)']) await no({ color: c }, /Choose a color/, 'division', 'aero');
   await no({ region: 'aero-vd-powertrain' }, /no such place/);   // no rule for exactly those three
   await no({ region: 'moon' }, /no such place/);

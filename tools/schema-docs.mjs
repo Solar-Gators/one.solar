@@ -18,7 +18,7 @@ const APPS = [
   ['ai', 'People\'s own AI', /^ai_/],
   ['vault', 'PLM Vault', /^vaultx?_|^subsystem_around$/],
   ['gatorwire', 'GatorWire', /^gwx?_/],
-  ['scope', 'CE Scope Map', /^scopex?_/],
+  ['scope', 'CE Scope Map', /^scopex?_|^division_colors$/],
   ['workbench', 'Workbench', /^pmx?_|^projects_link_/],
   ['events', 'Events', /^(ev|evx)_|^search_events|^(events|schedules)_link_/],
   ['evals', 'Solar Evals', /^evals?(_|$)|rubric|steps_shown_to|eval_questions/],

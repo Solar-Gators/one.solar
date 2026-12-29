@@ -3,6 +3,7 @@
  * Nothing here talks to the database; the rules that matter are enforced there (migration 051).
  */
 import { shownMessage } from '../../../shared/shown-words.js';
+import { daysTo } from '../../../shared/look.js';
 
 /** 159: what someone may do in a Space comes in levels (pm_roles has one row for each); the pages ask for an ability with can(). */
 export const LEVELS = { runs: 'Runs it', works: 'Works here', sees: 'Can see it' };
@@ -245,9 +246,10 @@ export function firstNames(people) {
   return (id) => names.get(id) || 'Someone';
 }
 
-export function relDay(iso, today = new Date()) {
+/** When something happened, in a sentence: "2 days ago". A date something is due is dateChip (shared/look.js). */
+export function relDay(iso, today = undefined) {
   if (!iso) return '';
-  const d = Math.round((Date.parse(`${String(iso).slice(0, 10)}T00:00:00`) - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86400000);
+  const d = daysTo(iso, today);
   if (d === 0) return 'today';
   if (d === 1) return 'tomorrow';
   if (d === -1) return 'yesterday';

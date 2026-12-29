@@ -12,6 +12,7 @@ import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
 import { esc, isDeleted, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
+import { dateChip } from '../../../shared/look.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
 
@@ -189,7 +190,7 @@ function tabRows(tab, p) {
         <span class="os-prow-title">${esc(w.title)}</span>
         <span class="os-prow-meta">${esc(w.status)}</span>
         <span class="os-prow-meta">${esc(w.project?.name || '')}</span>
-        <span class="os-prow-when${isLate(w) ? ' overdue' : ''}">${w.due_date ? esc(fmtDate(w.due_date)) : ''}</span>
+        <span class="os-prow-when">${dateChip(w.due_date)}</span>
       </a>`).join('')}</div>`;
   }
   if (tab === 'requests') {
