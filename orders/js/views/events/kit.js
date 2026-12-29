@@ -100,10 +100,12 @@ export const categoryChip = (b, id) => {
   const c = b.categoryById.get(id);
   return c ? `<span class="chip-tone tone-${esc(c.color)} ev-cat">${esc(c.name)}</span>` : '';
 };
-const PHASES = { upcoming: ['Upcoming', 'blue'], now: ['Happening now', 'green'], over: ['Over', 'gray'], cancelled: ['Cancelled', 'red'] };
+const PHASES = { upcoming: ['', 'blue'], now: ['Happening now', 'green'], over: ['Over', 'gray'], cancelled: ['Cancelled', 'red'] };
+/** Where it is in its life, and whether check-in is open. Still to come is nothing to say: ''. */
 export const phaseChip = (e) => {
   const [label, tone] = PHASES[phase(e)];
-  return `<span class="chip-tone tone-${tone} ev-phase" data-phase="${phase(e)}">${label}${e.checkin_open && !e.cancelled_at ? ' · check-in open' : ''}</span>`;
+  const says = [label, e.checkin_open && !e.cancelled_at ? 'check-in open' : ''].filter(Boolean).join(' · ');
+  return says && `<span class="chip-tone tone-${tone} ev-phase" data-phase="${phase(e)}">${says[0].toUpperCase()}${says.slice(1)}</span>`;
 };
 export const standingChip = (s) => (s ? `<span class="chip-tone tone-${STANDING_TONES[s]} ev-standing" data-standing="${s}">${STANDING_LABELS[s]}</span>` : '');
 export const inviteWords = (b, e) => inviteText(e.invite, b.names);

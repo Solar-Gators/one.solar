@@ -6,6 +6,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | File | What it is |
 | --- | --- |
 | `home.js`, `list.js` | My schedule; all events |
+| `row.js` | What an event looks like in a list and at the top of its page: calendar page, kind, time, place |
 | `event.js`, `form.js`, `checkin.js` | One event and its attendance list; making one; the rotating QR code |
 | `poll.js` | "Find a time" |
 | `schedule.js` | Shift schedules |

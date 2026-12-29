@@ -81,9 +81,9 @@ test.describe('Teams meetings', () => {
     await expect(page.locator('.ev-join [data-join]')).toHaveAttribute('href', LINK);
     await expect(page.locator('.ev-join [data-join]')).toHaveAttribute('rel', /noopener/);
     await expect(page.locator('[data-join-place]')).toHaveText('NEB 100, or on Teams');
-    await open(page, '/events/#/events', '.ev-card');
-    await expect(page.locator('.ev-card.is-joinable [data-join]')).toHaveAttribute('href', LINK);
-    await expect(page.locator('.ev-card .ev-when')).toContainText('NEB 100 or Teams');
+    await open(page, '/events/#/events', '.ev-row');
+    await expect(page.locator('.ev-row.is-joinable [data-join]')).toHaveAttribute('href', LINK);
+    await expect(page.locator('.ev-row .ev-row-facts')).toContainText('NEB 100, or on Teams');
   });
 
   test('days before it is a plain link; cancelled, there is nothing to click', async () => {
