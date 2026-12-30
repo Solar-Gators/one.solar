@@ -219,7 +219,8 @@ test('fits: Events', async ({ page }) => {
       values ($1, (select id from ev_categories where name = $2), date_trunc('day', now()) + make_interval(days => $3, hours => $4), date_trunc('day', now()) + make_interval(days => $3, hours => $4 + 3), $5, 'Bring gloves. Lunch is there.', $6, true, $7, $7) returning id`,
     [title, category, days, hour + 5, place, { people: [...team, me] }, host]);
     await sql(page, 'insert into ev_invitees (event_id, user_id) select $1, unnest($2::uuid[]) on conflict do nothing', [row.id, [...team, me]]);
-    for (const [answer, who] of Object.entries(answers)) await sql(page, 'insert into ev_rsvps (event_id, user_id, answer, note) select $1, unnest($2::uuid[]), $3, $4', [row.id, who, answer, answer === 'no' ? 'An exam at the same time, sorry. I can come for the last hour.' : '']);
+    const said = Object.entries(answers).flatMap(([answer, who]) => who.map((w) => [w, answer]));
+    if (said.length) await sql(page, `insert into ev_rsvps (event_id, user_id, answer, note) select $1, who, a, case when a = 'no' then 'An exam at the same time, sorry. I can come for the last hour.' else '' end from unnest($2::uuid[], $3::text[]) u(who, a)`, [row.id, said.map((x) => x[0]), said.map((x) => x[1])]);
     if (came.length) await sql(page, `insert into ev_attendance (event_id, user_id, how, late) select $1, who, 'code', late from unnest($2::uuid[], $3::boolean[]) u(who, late) on conflict do nothing`, [row.id, came.map((c) => c[0]), came.map((c) => c[1])]);
     return row.id;
   };

@@ -14,7 +14,7 @@ const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
 const SHORT = {
   home: [1024], inbox: [1024], account: [1024], 'side bar folded': [1280], 'create menu': [1280], search: [1280, 375],
   'orders-home': [1280, 375], requests: [1280, 375], 'request-waiting': [1024, 375], 'request-ordered': [1024], 'new-request': [1024], 'to-approve': [1280, 375], 'to-order': [1024, 375], excel: [1024],
-  'set-form': [1024], 'set-colors': [1024], 'set-page': [1024], 'approvals-table': [1280], 'order-table': [1024], 'several-at-once': [1280],
+  'set-form': [1024, 375], 'set-colors': [1024], 'set-page': [1024], 'approvals-table': [1280], 'order-table': [1024], 'several-at-once': [1280],
   shop: [1280, 1024], items: [1024, 375], part: [1024], receive: [1024, 375], place: [375], 'setup-locations': [375], 'setup-settings': [375], 'setup-import': [375], 'setup-org': [1024],
   'admin-org': [1024], 'admin-diagnostics': [1024], 'admin-notifications': [1024], 'admin-new-season-3': [1024], 'admin-roles': [375], 'lead-home': [1024], 'member-request': [1024],
 };
