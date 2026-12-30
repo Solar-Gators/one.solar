@@ -354,11 +354,6 @@
   "returns": "jsonb",
   "anon": false
  },
- "ai_read_168": {
-  "args": "p_tool text, a jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "ai_request_confirm": {
   "args": "p_id uuid, p_seen text",
   "returns": "jsonb",

@@ -722,6 +722,31 @@ await test('everything an AI prepares: each field it passes is on the page in fu
   const does = { type: [[{ type: 'add_label', label: 'zqlabel' }], 'type: add_label, label: zqlabel'], status: [[{ type: 'set_status', status: state.name }], 'status: '], user: [[{ type: 'assign', user: 'Sam Second' }], 'Sam Second'], to: [[{ type: 'notify', to: 'Sam Second', message: 'x' }], 'to: Sam Second'],
     message: [[{ type: 'notify', to: 'owner', message: last(500) }], last(500)], field: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], 'field: blocked_reason'], value: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], last(200)],
     text: [[{ type: 'comment', text: last(1000) }], last(1000)], title: [[{ type: 'create_item', title: last(200), kind }], last(200)], kind: [[{ type: 'create_item', title: 'x', kind }], 'kind: ' + kind], label: [[{ type: 'add_label', label: 'zqlabel' }], 'label: zqlabel'] };
+  // What can't be guessed gets a second record, which has to work too, so the same things exist twice: also in "Other space" and a second Build Space.
+  const ready = async (name, fields) => { await t.does(admin, name, fields); await t.confirm(admin); };
+  const buildTemplate = (await one(`select id from pm_templates where config::text like '%"builder"%' and archived_at is null limit 1`)).id;
+  await by(admin, 'pm_save_project', null, { key: 'QTW', name: 'Second shop', template_id: buildTemplate });
+  const p1 = (await one("select t.name from pm_types t join pm_layouts l on l.type_id = t.id and l.kind = 'create' where t.project_id = (select id from pm_projects where key = 'QTW') and t.archived_at is null order by t.sort")).name;
+  for (const [s, name] of [['QBLD', 'Laser two'], ['QTW', 'Waterjet']]) await ready('workbench_add_process', { space: s, name, copy_from: p1 });
+  await by(admin, 'pm_set_member', (await one("select id from pm_projects where key = 'QTW'")).id, mel, (await one("select id from pm_roles where project_id = (select id from pm_projects where key = 'QTW') and key in ('contributor', 'requester') order by key limit 1")).id);
+  for (const [s, process] of [['QBLD', 'Laser two'], ['QTW', 'Waterjet']]) await ready('workbench_set_builder', { space: s, process, person: 'Mel Member', on: true });
+  await ready('workbench_question', { space: 'QBLD', process: 'Waterjet', name: 'Edge', type: 'select', choices: ['Up'] });
+  await ready('workbench_car_cycle', { name: 'Car 8' });
+  await by(admin, 'pm_save_sprint', other.id, null, { name: 'MSprint' }); await by(admin, 'pm_save_baseline', other.id, 'MBase'); await by(lea, 'pm_save_baseline', pack.id, 'MBase 2');
+  await by(sam, 'pm_ask_access', other.key, 'works', 'Please'); await by(guest, 'pm_ask_access', pack.key, 'works', 'Please').catch(() => {});
+  const third = await t.person('Tia Third', ['member']); await by(third, 'pm_ask_access', pack.key, 'works', 'Please');
+  const marked = await make(pack.id, 'Marked three', { owner_id: mel });
+  await db.query("update pm_items set category = 'done', status_id = $2 where id = $1", [marked.id, (await row(doneItem.key)).status_id]);
+  await db.query("insert into pm_approvals (project_id, item_id, transition_id, requested_by, status, payload) values ($1, $2, $3, $4, 'pending', '{}')", [pack.id, j.id, move.id, mel]);
+  await by(mel, 'pm_comment', j.id, 'Marked again', []); const comment2 = (await one("select id from pm_comments where body = 'Marked again'")).id;
+  await by(mel, 'os_add_comment', 'part', (await one("select id from inventory_items where sku = 'QX-1'")).id, 'Noted again'); const note2 = (await one("select id from os_comments where body like '%Noted again%'")).id;
+  const others = {
+    workbench_remove_comment: { id: comment2 }, record_delete_comment: { id: note2 }, workbench_decide: { item: j.key }, workbench_accept: { item: marked.key },
+    workbench_delete_sprint: { space: 'QO', sprint: 'MOther' }, workbench_close_sprint: { space: 'QO', sprint: 'MOther' }, workbench_answer_access: { space: 'QO', person: 'Tia Third' }, workbench_set_person: { space: 'QO' },
+    workbench_move_item: { item: j.key, space: 'QH' }, workbench_delete_item: { item: j.key }, workbench_delete_baseline: { space: 'QO', name: 'MBase 2' }, workbench_space_settings: { space: 'QO' }, workbench_archive_space: { space: 'QO' },
+    workbench_car_cycle: { car: 'Car 8' }, workbench_save_kind: { space: 'QO' }, workbench_save_field: { space: 'QO', field: 'Torque spec' }, workbench_rule: { space: 'QO' }, workbench_save_template: { space: 'QO' },
+    workbench_question: { space: 'QTW', process: 'Laser two', question: 'Edge' }, workbench_add_process: { space: 'QTW', copy_from: 'Laser two' }, workbench_set_builder: { space: 'QTW', process: 'Laser two' },
+  };
   // Who has a Space of their own gets the same page with and without its name, so where "space" may be left out it is somebody without one.
   const cases = {
     workbench_change_more: [{ ids: [i.key, j.key], changes: { priority: 'low' } }, { ids: both,
@@ -733,7 +758,7 @@ await test('everything an AI prepares: each field it passes is on the page in fu
     workbench_remove_comment: [{ id: comment }, { id: [comment, 'Marked words'] }, mel],
     workbench_move_item: [{ item: i.key, space: 'QO' }, { item, space: ['QO', 'Other space'], kind: [upper, 'Becomes a,' + upper], state: [state.name, 'State there,' + state.name] }, admin],
     workbench_delete_item: [{ item: i.key }, { item }, admin],
-    workbench_answer_access: [{ space: pack.key, person: 'Sam Second', allow: true }, { space, person: ['Sam Second', 'Sam Second'], allow: [false, 'Say not now?'] }],
+    workbench_answer_access: [{ space: pack.key, person: 'Sam Second', allow: true }, { space, person: ['Sam Second', 'Sam Second'], allow: [false, 'Say not now?'] }, admin],
     workbench_set_person: [{ space: pack.key, person: 'Sam Second', level: 'sees' }, { space, person: ['Sam Second', 'Sam Second'], level: ['runs', 'Runs it'] }, admin],
     workbench_set_builder: [{ space: 'QBLD', process: 'Waterjet', person: 'Mel Member', on: false }, { space: shop, process: ['Waterjet', 'Waterjet'], person: ['Mel Member', 'Mel Member'], on: [false, 'Take this builder off'] }, admin],
     workbench_close_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'], move_to: ['MOther', 'MOther'] }, admin],
@@ -748,7 +773,7 @@ await test('everything an AI prepares: each field it passes is on the page in fu
     workbench_save_field: [{ space: pack.key, name: 'Zq field', type: 'select', choices: ['a'] }, { space, field: ['Mat', 'Mat', { type: undefined, choices: undefined }], name: [text60, text60], type: ['multiselect', 'multiselect'], hint: [last(500), last(500)], choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], only_on: [[kind], 'Only on,' + kind], archived: [true, 'no → yes', { field: 'Mat', type: undefined, choices: undefined }] }, admin],
     workbench_question: [{ space: 'QBLD', process: 'Waterjet', name: 'Zq question', type: 'select', choices: ['a'] }, { space: shop, process: ['Waterjet', 'Waterjet'], question: ['Grain side', 'Grain side', { name: 'New words', type: undefined }], name: [text60, text60], type: ['files', 'files', { choices: ['STL'] }], hint: [last(500), last(500)],
       choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], need: ['required', 'Need,required'], remove: [true, 'Stop asking this?', { question: 'Grain side', name: undefined, type: undefined, choices: undefined }] }, admin],
-    workbench_rule: [{ space: pack.key, name: 'Zq rule', when: 'created', does: does.label[0] }, { space, rule: ['Helper', 'Helper'], step: ['on', 'Turn this rule on?', { rule: 'Helper', name: undefined, when: undefined, does: undefined }], name: [last(80), last(80)], when: ['due_soon', 'due soon'], when_exactly: [{ days: 3, words: last(300) }, last(300)], does }],
+    workbench_rule: [{ space: pack.key, name: 'Zq rule', when: 'created', does: does.label[0] }, { space, rule: ['Helper', 'Helper'], step: ['on', 'Turn this rule on?', { rule: 'Helper', name: undefined, when: undefined, does: undefined }], name: [last(80), last(80)], when: ['due_soon', 'due soon'], when_exactly: [{ days: 3, words: last(300) }, last(300)], does }, admin],
     workbench_save_template: [{ space: pack.key, name: 'Zq template' }, { space, name: [last(80), last(80)], about: [last(500), last(500)], items: [true, 'yes, as starter items'] }, admin],
     workbench_add_process: [{ space: 'QBLD', name: 'Zq process', copy_from: 'Waterjet' }, { space: shop, name: [last(40), last(40)], icon: ['🦎', '🦎'], copy_from: ['Waterjet', 'Asks the same as,Waterjet'] }, admin],
     record_delete_comment: [{ id: note }, { id: [note, 'Marked note'] }, mel],
@@ -767,9 +792,10 @@ await test('everything an AI prepares: each field it passes is on the page in fu
       for (const [sub, c] of inner ? Object.entries(fields[k]) : [[null, fields[k]]]) {
         const at = [name, k, sub].filter(Boolean).join('.');
         assert.ok(c, at + ' has no case here');
-        const args = JSON.parse(JSON.stringify({ ...base, [k]: k === 'changes' ? { [sub]: c[0] } : c[0], ...c[2] }));
+        const args = JSON.parse(JSON.stringify({ ...base, [k]: k === 'changes' ? { ...base[k], [sub]: c[0] } : c[0], ...c[2] }));
         await db.query('delete from ai_requests');
-        const r = await t.tool(who, 'do', { name, fields: args });
+        let r;
+        try { r = await t.tool(who, 'do', { name, fields: args }, { other: others[name]?.[k] && !(k === 'space' && c[2]) ? { [k]: others[name][k] } : {} }); } catch (err) { wrong.push(at + ': ' + err.message.split('\n').slice(0, 8).join('\n')); continue; }
         if (r.error) { wrong.push(at + ' refused: ' + r.error); continue; }
         const facts = (await t.waiting(who))[0].facts;
         const page = words(facts);

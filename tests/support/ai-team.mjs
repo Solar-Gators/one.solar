@@ -15,6 +15,14 @@ import { freshDb } from './supabase-stub.mjs';
 
 const AI = 'client-ai';
 
+/** For each ability prepared in this file: its fields, and those that got another value on the page (showsAll). */
+const tried = new Map();
+/** Every field an ability takes, also inside lists and objects: ["order", "items.name"]. */
+const fieldsOf = ({ props = {} }, before = '') => Object.entries(props).flatMap(([k, v]) => {
+  const inside = v.items?.props ? v.items : v.props ? v : null;
+  return inside ? fieldsOf(inside, `${before}${k}.`) : [`${before}${k}`];
+});
+
 export async function aiTeam(options) {
   const db = await freshDb(options);
   const one = async (sql, p = []) => (await db.query(sql, p)).rows[0];
@@ -29,32 +37,65 @@ export async function aiTeam(options) {
   const call = async (fn, ...args) => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r;
   const by = (uid, fn, ...args) => as(uid, () => call(fn, ...args));
   /** One tool of the AI's, with whatever it answers. The count of calls a minute starts again each time. */
-  const tool = async (uid, name, args = {}) => {
+  const tool = async (uid, name, args = {}, { other } = {}) => {
     await db.query('delete from ai_log');
     const r = await as(uid, () => call('ai_run', name, JSON.stringify(args)), AI);
-    if (name === 'do' && r.data?.waiting) await showsAll(uid, args.name, typeof args.fields === 'string' ? JSON.parse(args.fields) : args.fields || {});
+    if (name === 'do' && r.data?.waiting) await showsAll(uid, args.name, typeof args.fields === 'string' ? JSON.parse(args.fields) : args.fields || {}, other);
     return r;
   };
 
   /**
    * The rule for everything that is prepared (173): whatever the AI passes, the person sees on the page before the yes, in full, or it is refused.
-   * So each field of a call that worked is changed in turn. A text gets a mark at its end, short and as long as it may be: the page must have it.
-   * Where a mark is refused (a name, a date, one of a list), leaving the field out must change the page; so must another number, or the other answer to a yes or no.
+   * So each field of a call that worked gets another value, and the page must change:
+   *   a text          a mark at its end, short and as long as it may be; the page must have all of it
+   *   one of a list   each other choice
+   *   yes or no       the other answer
+   *   number, date    one more and one less
+   *   a person        somebody else
+   *   anything        left out, when it isn't needed
+   * What can't be guessed (another order, somebody who also asks) the test gives: t.does(uid, name, fields, { other: { order: 'ORD-13' } }).
+   * done() fails for a field that no call in the file passed, or that couldn't be tried.
    */
-  async function showsAll(uid, name, fields) {
+  async function showsAll(uid, name, fields, other = {}) {
     const { takes } = await one('select takes from ai_abilities where name = $1', [name]);
+    if (!tried.has(name)) tried.set(name, { all: fieldsOf(takes), ok: new Set() });
+    const state = tried.get(name);
+    const spec = (path) => { let at = takes; for (const k of path) at = typeof k === 'number' ? at?.items ?? {} : at?.props?.[k]; return at ?? {}; };
+    const count = (path) => {   // a value inside a free object or a plain list counts for the field that is declared
+      const words = path.filter((k) => typeof k !== 'number');
+      for (let n = words.length; n; n--) if (state.all.includes(words.slice(0, n).join('.'))) { state.ok.add(words.slice(0, n).join('.')); return; }
+    };
     const page = async (f) => {
       if ((await one('select ai_args_problem($1, $2) as r', [JSON.stringify(takes), JSON.stringify(f)])).r) return null;
-      try { return JSON.stringify((await as(uid, () => call('ai_shows_now', name, JSON.stringify(f)), AI)).page).toLowerCase(); } catch { return null; }
+      try { const { seen, ...shown } = (await as(uid, () => call('ai_shows_now', name, JSON.stringify(f)), AI)).page; return JSON.stringify(shown).toLowerCase(); } catch { return null; }
     };
     const asIs = await page(fields);
     assert.ok(asIs, `${name}: what waits can't be shown`);
     const hidden = [];
     const at = (path, change) => { const f = structuredClone(fields); let o = f; for (const k of path.slice(0, -1)) o = o[k]; change(o, path.at(-1)); return f; };
-    const differs = async (f) => { const p = await page(f); return p === null ? null : p !== asIs; };
+    /** The page with each of these values instead: was one taken, and did the page change every time? */
+    async function instead(path, values) {
+      let taken = 0;
+      for (const v of values) {
+        const p = await page(at(path, (o, k) => { o[k] = v; }));
+        if (p === null) continue;
+        taken++;
+        if (p === asIs) hidden.push(`${path.join('.')} (${JSON.stringify(v)} shows the same page)`);
+      }
+      if (taken) count(path);
+      return taken;
+    }
     async function walk(v, path) {
       const where = path.join('.');
       if (v && typeof v === 'object') { for (const k of Object.keys(v)) await walk(v[k], [...path, Array.isArray(v) ? Number(k) : k]); return; }
+      const choices = spec(path).enum;
+      if (choices) {
+        // when no other choice is taken here, there is only this one, and nothing to hide
+        if (!(await instead(path, choices.filter((c) => c !== v && c !== '')))) count(path);
+        return;
+      }
+      if (typeof v === 'boolean') { if (!(await instead(path, [!v]))) count(path); return; }
+      if (typeof v === 'number') { if (await instead(path, [v + 1, v - 1])) return; }
       if (typeof v === 'string') {
         let taken = false;
         for (const n of [0, 100, 900, 3900]) {
@@ -62,20 +103,26 @@ export async function aiTeam(options) {
           const p = await page(at(path, (o, k) => { o[k] = `${v}${mark}`; }));
           if (p === null) continue;
           taken = true;
-          if (!p.includes(mark)) { hidden.push(`${where} (a text of ${v.length + mark.length} characters)`); return; }
+          if (!p.includes(mark)) { hidden.push(`${where} (a text of ${v.length + mark.length} characters)`); break; }
         }
-        if (taken) return;
-      } else if (typeof v === 'boolean' || typeof v === 'number') {
-        const other = await differs(at(path, (o, k) => { o[k] = typeof v === 'boolean' ? !v : v + 1; }));
-        if (other === false) hidden.push(where);
-        if (other !== null) return;
+        if (taken) return count(path);
+        if (/^\d{4}-\d\d-\d\d/.test(v)) {
+          const day = (n) => new Date(Date.parse(`${v.slice(0, 10)}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10) + v.slice(10);
+          if (await instead(path, [day(1), day(-1)])) return;
+        }
+        if (/^-?\d+(\.\d+)?$/.test(v) && await instead(path, [String(Number(v) + 1), String(Number(v) - 1)])) return;
+        const people = await all('select id::text, full_name, email from profiles order by full_name');
+        const form = ['id', 'full_name', 'email'].find((k) => people.some((p) => p[k]?.toLowerCase() === v.trim().toLowerCase()));
+        if (form && await instead(path, people.map((p) => p[form]).filter((x) => x && x.toLowerCase() !== v.trim().toLowerCase()))) return;
       }
-      if (await differs(at(path, (o, k) => { if (Array.isArray(o)) o.splice(k, 1); else delete o[k]; })) === false) hidden.push(where);
+      const without = await page(at(path, (o, k) => { if (Array.isArray(o)) o.splice(k, 1); else delete o[k]; }));
+      if (without !== null && without !== asIs) count(path);
     }
     for (const k of Object.keys(fields)) await walk(fields[k], [k]);
+    for (const [k, v] of Object.entries(other)) assert.ok(await instead([k], [v]), `${name}: the other value for "${k}" (${JSON.stringify(v)}) is refused, so it proves nothing`);
     assert.deepEqual(hidden, [], `${name}: the page the person confirms on must show these fields in full, or aix_${name}_shows must refuse them`);
   }
-  const good = async (uid, name, args) => { const r = await tool(uid, name, args); assert.equal(r.error, undefined, `${name} ${args?.name ?? ''}: ${r.error}`); return r.data; };
+  const good = async (uid, name, args, more) => { const r = await tool(uid, name, args, more); assert.equal(r.error, undefined, `${name} ${args?.name ?? ''}: ${r.error}`); return r.data; };
   const kind = async (name) => (await one('select kind from ai_abilities where name = $1', [name]))?.kind;
   const use = async (uid, name, fields = {}) => tool(uid, (await kind(name)) === 'read' ? 'look_up' : 'do', { name, fields });
 
@@ -103,7 +150,7 @@ export async function aiTeam(options) {
   return {
     db, one, all, as, by, call, tool, good, use, person, setRoles, admin, team, waiting,
     look: (uid, name, fields = {}) => good(uid, 'look_up', { name, fields }),
-    does: (uid, name, fields = {}) => good(uid, 'do', { name, fields }),
+    does: (uid, name, fields = {}, more) => good(uid, 'do', { name, fields }, more),
     async refused(re, uid, name, fields = {}) {
       const r = await use(uid, name, fields);
       assert.ok(r.error, `${name} was not refused: ${JSON.stringify(r).slice(0, 300)}`);
@@ -131,6 +178,13 @@ export function tests(title) {
         process.exitCode = 1;
       }
     },
-    done: () => console.log(`\n${passed} passed`),
+    done() {
+      const missing = [...tried].flatMap(([name, { all, ok }]) => all.filter((f) => !ok.has(f)).map((f) => `${name}.${f}`));
+      if (missing.length) {
+        console.error(`  ✗ fields the person might not see before the yes: ${missing.join(', ')}\n    Pass each in a call of t.does. If it was passed and is here, no other value could be guessed: give one, { other: { field: value } }.`);
+        process.exitCode = 1;
+      }
+      console.log(`\n${passed} passed`);
+    },
   };
 }

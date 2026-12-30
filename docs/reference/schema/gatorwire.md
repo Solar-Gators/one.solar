@@ -63,7 +63,7 @@ Read: only through functions
 - `gwx_put(car uuid, kind text, text text, note text)` → int · 173:680
 - `gwx_summary(old jsonb, new jsonb)` → text · 134:181
 - `gwx_tell(user uuid, title text, body text)` → void · 134:445
-- `gwx_thin(car uuid)` → void · 173:715 · 134's, and: the rows of AIs are counted by themselves, so a busy AI can't push somebody's own work out
+- `gwx_thin(car uuid)` → void · 173:715 · 134's, and: the rows of AIs are counted by themselves, for each day and week too, so a busy AI can't push som…
 
 ## Trigger functions (1)
 

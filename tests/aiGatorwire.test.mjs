@@ -247,14 +247,15 @@ await test('asking for access, and giving, answering and ending it: each waits f
   assert.equal((await t.look(mel, 'gatorwire_overview')).you.your_request.state, 'waiting');
   assert.deepEqual((await t.look(cas, 'gatorwire_access')).asking.map((r) => [r.name, r.why]), [['Mel Member', EVIL]]);
   await t.refused(/can't do that/, eve, 'gatorwire_access');
+  await t.does(moe, 'gatorwire_ask_access', { note: 'The chassis loom' });
   const can = async (who) => (await t.by(who, 'gw_home')).edit;
-  await t.does(cas, 'gatorwire_answer', { request: 'mel member', allow: true });
+  await t.does(cas, 'gatorwire_answer', { request: 'mel member', allow: true }, { other: { request: 'Moe Mechanical' } });
   const [asked] = await t.waiting(cas);
   assert.deepEqual([asked.facts.name, asked.facts.twice, asked.facts.rows[0]], ['Mel Member', true, ['Their reason', EVIL]]);
   assert.equal(await can(mel), false);
   await t.confirm(cas);
   assert.equal(await can(mel), true);
-  await t.does(lee, 'gatorwire_end_access', { person: 'Mel Member' });
+  await t.does(lee, 'gatorwire_end_access', { person: 'Mel Member' }, { other: { person: 'Eve Editor' } });
   assert.equal(await can(mel), true);
   await t.confirm(lee);
   assert.equal(await can(mel), false);
@@ -294,8 +295,16 @@ await test('cars: a copy to start from, another name, and which divisions look a
   assert.deepEqual(made.diagram, before.diagram);
   assert.match((await t.does(lee, 'gatorwire_rename_car', { car: 'Next car', name: 'Car 28' })).done, /Saved/);
   await t.refused(/already a car called/, lee, 'gatorwire_rename_car', { car: 'Car 28', name: 'demo car' });
+  // the page names the car, the cycle and what happens to the lengths
+  await t.db.query(`insert into pm_programs (name) values ('Season 27'), ('Season 28')`);
+  await t.does(lee, 'gatorwire_start_car', { name: 'Third car', copy_of: 'Car 28', cycle: 'Season 27', keep_lengths: true }, { other: { copy_of: 'Demo car', cycle: 'Season 28' } });
+  const { facts } = (await t.waiting(lee))[0];
+  assert.deepEqual([facts.after, facts.rows], ['A copy of Car 28, as it is when you say yes', [['Car cycle', 'Season 27'], ['Wire lengths', 'Kept']]]);
+  await t.by(lee, 'ai_request_decide', (await t.waiting(lee))[0].id, false);
+  await t.does(lee, 'gatorwire_lock', { car: 'Car 28', lock: true }, { other: { car: 'Demo car' } });
+  await t.by(lee, 'ai_request_decide', (await t.waiting(lee))[0].id, false);
   await t.refused(/can't do that/, lee, 'gatorwire_divisions', { divisions: ['Mechanical'] });
-  await t.does(t.admin, 'gatorwire_divisions', { divisions: ['Electrical', 'Mechanical'] });
+  await t.does(t.admin, 'gatorwire_divisions', { divisions: ['Electrical', 'Mechanical'] }, { other: { divisions: ['Mechanical'] } });
   await t.confirm(t.admin);
   assert.equal((await t.by(moe, 'gw_home')).give, true);
 });
@@ -414,6 +423,59 @@ await test('where a pin ends up is what the page shows, on a made-up car and thr
       }
     }
   }
+});
+
+await test('"between" names the stops on the way there, as the page does, and nothing off to the side', async () => {
+  let compared = 0;
+  for (const [i, p] of [project, busyProject(8, 5), busyProject(8, 9), busyProject(7, 21)].entries()) {
+    const name = `Between ${i}`;
+    await start(name, p);
+    const ds = p.dataset, ix = wiringIndex(ds), nameOf = (id) => ix.nodes.get(id).name;
+    const items = ds.components.map((c) => c.id);
+    for (const a of items) for (const b of items) {
+      if (a >= b || ds.segments.some((s) => [s.end_a.component, s.end_b.component].sort().join() === [a, b].sort().join())) continue;
+      const want = {};
+      for (const run of runsThrough(ix, a)) for (const arm of run.arms) {
+        if (arm.end.kind !== 'item' || arm.end.node !== b) continue;
+        const key = `${nameOf(a)}: ${run.contact} > ${nameOf(b)}: ${arm.end.contact}`;
+        want[key] = [...new Set([...(want[key] ?? []), ...arm.nodes.slice(0, -1).map(nameOf)])].sort();
+      }
+      const got = await t.look(mel, 'gatorwire_wires', { car: name, thing: a, and: b });
+      assert.deepEqual(Object.fromEntries((got.joined ?? []).map((j) => [`${j.from} > ${j.to}`, [...(j.goes_through ?? [])].sort()])), want, `${name}: ${nameOf(a)}, ${nameOf(b)}`);
+      compared += Object.keys(want).length;
+    }
+  }
+  assert.ok(compared > 30, `only ${compared} compared`);
+  // a loop of splices comes to an end
+  const splice = (id) => ({ id, name: id, kind: 'splice', location_id: 'ZONE-001', bonding: { kind: 'all_common' }, ports: ['1', '2', '3', '4', '5'].map((port) => ({ port })) });
+  const port = (id, p) => ({ kind: 'junction_port', junction: id, port: p }), ids = ['JX-101', 'JX-102', 'JX-103', 'JX-104', 'JX-105', 'JX-106'];
+  await start('Loops', demoProject((ds) => {
+    ds.junctions.push(...ids.map(splice));
+    let n = 100;
+    ids.forEach((a, i) => ids.slice(i + 1).forEach((b, k) => ds.segments.push({ id: `W-${n++}`, end_a: port(a, String(i + k + 1)), end_b: port(b, String(i + 1)), harness_id: null })));
+    ds.segments.push({ id: 'W-200', end_a: { kind: 'component_pin', component: 'C-005', pin: '+' }, end_b: port(ids[0], '1'), harness_id: null }, { id: 'W-201', end_a: { kind: 'component_pin', component: 'C-004', pin: '1' }, end_b: port(ids[5], '1'), harness_id: null });
+  }));
+  assert.equal((await t.look(mel, 'gatorwire_wires', { car: 'Loops', thing: 'Fan', and: 'Fuse' })).joined[0].to, 'Fuse: 1');
+});
+
+await test('a look for words says how many there are when not all are shown', async () => {
+  await start('Many', demoProject((ds) => { for (let i = 0; i < 30; i++) ds.components.push({ id: `C-${200 + i}`, name: `Node ${i}`, location_id: 'ZONE-001', pins: [{ pin: 'CAN H' }] }); }));
+  const found = await t.look(mel, 'gatorwire_find', { car: 'Many', q: 'CAN high' });
+  assert.deepEqual([found.pins.length, found.pins_total, found.more], [25, 32, true]);
+  assert.match(found.to_see_more, /Use more words/);
+  assert.equal((await t.look(mel, 'gatorwire_find', { car: 'Demo car', q: 'can h' })).pins_total, undefined);
+});
+
+await test('the clean-up of old versions keeps a day\'s and a week\'s last one by hand, whatever an AI saved after it', async () => {
+  const id = await start('Old', demoProject());
+  const { body } = await t.one('select body from gw_versions where car_id = $1', [id]);
+  let n = 1;
+  for (const days of [120, 113, 40, 39]) for (const [hour, ai] of [[10, false], [11, false], [15, true], [16, true]]) {
+    await t.db.query(`insert into gw_versions (car_id, version, kind, body, by_ai, saved_at) values ($1, $2, 'edit', $3, $4, date_trunc('day', now()) - make_interval(days => $5) + make_interval(hours => $6))`, [id, ++n, body, ai, days, hour + 5]);
+  }
+  await t.db.query('update gw_cars set version = $2 where id = $1', [id, n]);
+  await t.db.query('select gwx_thin($1)', [id]);
+  assert.deepEqual((await t.all(`select version, by_ai from gw_versions where car_id = $1 and kind = 'edit' order by version`, [id])).map((x) => [x.version, x.by_ai]), [3, 5, 7, 9, 11, 13, 15, 17].map((v2) => [v2, v2 % 4 === 1]));
 });
 
 if (process.argv.includes('--time')) {
