@@ -13,10 +13,10 @@ test('Finances: a division has its color from the CE Scope Map, and a category k
   const [{ s: season }] = await q(`select value ->> 'season' s from app_settings where key = 'general'`);
   const year = Number(season.slice(0, 4));
   const before = `${year - 1}-${year}`;
-  await q(`insert into org_divisions (name) values ('Electrical'), ('Vehicle Dynamics')`);
+  await q(`insert into org_divisions (name) values ('Electrical'), ('Vehicle Dynamics'), ('Aerostructures')`);
   await q(`insert into org_subsystems (division_id, name) select id, 'Suspension' from org_divisions where name = 'Vehicle Dynamics'`);
-  await q(`update scope_records r set body = body || jsonb_build_object('division', d.id) from org_divisions d where r.kind = 'division' and (r.id, d.name) in (('electrical', 'Electrical'), ('vd', 'Vehicle Dynamics'))`);
-  const budgets = { field: 'budget_line', defaultFrom: 'subsystem', block: false, order: [], parents: {}, amounts: { Travel: '900', Suspension: '800', Electrical: '100' } };
+  await q(`update scope_records r set body = body || jsonb_build_object('division', d.id) from org_divisions d where r.kind = 'division' and (r.id, d.name) in (('electrical', 'Electrical'), ('vd', 'Vehicle Dynamics'), ('aero', 'Aerostructures'))`);
+  const budgets = { field: 'budget_line', defaultFrom: 'subsystem', block: false, order: [], parents: {}, amounts: { Travel: '900', Suspension: '800', 'Aero-Structures': '500', Electrical: '100' } };
   await q(`update app_settings set value = value || jsonb_build_object('budgets', $1::jsonb) where key = 'workflow'`, [JSON.stringify(budgets)]);
   await q(`insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values
     ($1, 'Vans', 40, 'Travel', 'received', $2), ($1, 'Rod ends', 30, 'Suspension', 'received', $2), ($1, 'Wire', 20, 'Electrical', 'received', $2)`, [season, `${year}-09-10`]);
@@ -29,7 +29,14 @@ test('Finances: a division has its color from the CE Scope Map, and a category k
   const row = (name) => page.locator(`.fin-budgets [data-item="${name}"]`);
   const [electrical, suspension, travel] = [await color(row('Electrical')), await color(row('Suspension')), await color(row('Travel'))];
   expect([electrical, suspension]).toEqual(['#f5c400', '#fa4616']);   // the divisions' own, Suspension's in place of Vehicle Dynamics
-  expect([electrical, suspension]).not.toContain(travel);
+  const aero = await color(row('Aero-Structures'));
+  expect(aero).toBe('#0021a5');   // the division Aerostructures, written another way
+  expect([electrical, suspension, aero]).not.toContain(travel);
+  // every slice has the same gap around it, the page's own color, and no color has an edge of its own
+  const strokes = await page.locator('.fin-pie-ring path').evaluateAll((all) => [...new Set(all.map((x) => getComputedStyle(x).stroke))]);
+  expect(strokes).toEqual([await page.locator('.fin-pie').evaluate((x) => getComputedStyle(x).backgroundColor)]);
+  expect(await page.locator('.fin-pie-list i, .fb-name i, .fb-bar .fin-bar i').evaluateAll((all) => all.filter((x) => getComputedStyle(x).boxShadow !== 'none').length)).toBe(0);
+  if (process.env.PICS) for (const theme of ['dark', 'light']) { await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.PICS}/budget-colors-${theme}.png` }); }
   expect(await color(page.locator('path[data-slice="Travel"]'))).toBe(travel);
   await page.locator('[data-tab="funding"]').click();
   for (const [name, c] of [['Electrical', electrical], ['Suspension', suspension], ['Travel', travel]]) expect(await color(page.locator(`.flow-art [data-go-category="${name}"] [class^="pie-"]`))).toBe(c);

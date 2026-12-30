@@ -1,20 +1,18 @@
 /**
  * Which color each budget category has in Finances: the cash flow, the pie and the budget list all read `tone` from here, and an
  * earlier season's categories keep the color they have in this one (tests/financeColors.test.mjs).
- *   a division, or something named exactly like one   its color on the CE Scope Map
+ *   a division, or something named like one           its color on the CE Scope Map
  *   named like a subsystem                            a shade of its division's (4, "4b", "4c"), when the division isn't a category itself
  *   the biggest of the rest                           a tone nothing above uses
  * Six have a color of their own; the others, and "No category", are 0. None is green or red: those mean something. (Yellow and orange are the owner's choice.)
  */
-import { divisionTone } from '../../shared/look.js';
+import { divisionTone, plainName as plain } from '../../shared/look.js';
 import { budgetTable, NO_CATEGORY } from './ledger.js';
 import { budgetTree } from './financeMath.js';
 
 export const COLORED = 6;
 const SHADES = ['', 'b', 'c'];
 const key = (v) => String(v ?? '').trim().toLowerCase();
-/** "Solar Arrays" is the subsystem "Solar array". */
-const plain = (v) => key(v).replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, '').replace(/(?<=..)s$/u, '');
 
 /**
  * A function: the budget table's rows → the same rows, each with its `tone`.
@@ -23,7 +21,11 @@ const plain = (v) => key(v).replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, '')
  */
 export function categoryColors({ budgets = {}, org = null, divisions = [], nowCalled = (name) => name }) {
   const division = (name) => divisionTone(name, divisions);
-  const above = (name) => divisionTone((org?.subsystems || []).find((s) => plain(s.name) === plain(name))?.division_id, divisions);
+  const above = (name) => {   // two subsystems written alike, in two divisions, say nothing, unless one is exactly this
+    const alike = (org?.subsystems || []).filter((s) => plain(s.name) === plain(name));
+    const exact = alike.find((s) => key(s.name) === key(name)) || (new Set(alike.map((s) => s.division_id)).size === 1 && alike[0]);
+    return exact ? divisionTone(exact.division_id, divisions) : 0;
+  };
   /**
    * names, the biggest first → Map(name → tone). all: every name on the picture, also what's under them. was: the colors to keep.
    */
