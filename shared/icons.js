@@ -61,6 +61,7 @@ export const ICONS = {
   gift: 'M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9c-3 0-5-1-4.5-3s3.5-1.5 4.5 3c1-4.5 4-5 4.5-3S15 9 12 9z',
   cash: 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5zM6 12h.01M18 12h.01',
   promise: 'M12 19c-5-3.5-8-6.4-8-10a4 4 0 0 1 8-1a4 4 0 0 1 8 1c0 3.6-3 6.5-8 10z',
+  heart: 'M12 19c-5-3.5-8-6.4-8-10a4 4 0 0 1 8-1a4 4 0 0 1 8 1c0 3.6-3 6.5-8 10z',   // families and people who give (logos.js LOGO_ICONS)
   eye: 'M2.5 12c5-8 14-8 19 0c-5 8-14 8-19 0zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5z',
   // subsystems (look.js SUBSYSTEM_ICONS)
   battery: 'M3 8h15v8H3zM18 11h3v2h-3M7 10v4M11 10v4',

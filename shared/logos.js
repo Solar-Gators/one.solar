@@ -15,7 +15,7 @@ import { icon } from './icons.js';
 import { useLogos, vendorLetters } from './look.js';
 
 /** The icons to pick from when a company has no logo. */
-export const LOGO_ICONS = [['piggy', 'Piggy bank'], ['sun', 'Sun'], ['gift', 'Gift'], ['people', 'People'], ['flag', 'Flag'], ['cart', 'Cart'], ['truck', 'Truck'], ['wrench', 'Wrench'],
+export const LOGO_ICONS = [['piggy', 'Piggy bank'], ['sun', 'Sun'], ['gift', 'Gift'], ['heart', 'Heart'], ['people', 'People'], ['flag', 'Flag'], ['cart', 'Cart'], ['truck', 'Truck'], ['wrench', 'Wrench'],
   ['chip', 'Chip'], ['bolt', 'Bolt'], ['battery', 'Battery'], ['wing', 'Wing'], ['wheel', 'Wheel'], ['motor', 'Motor'], ['place', 'Place'], ['orders', 'Box']];
 
 const ALIASES = { mcmaster: 'mcmastercarr', digikeyelectronics: 'digikey', mouserelectronics: 'mouser', summitracingequipment: 'summitracing', thehomedepot: 'homedepot' };

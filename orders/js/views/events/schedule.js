@@ -693,7 +693,7 @@ function sheetTab(box, data, ctx) {
         ${forCalendar.length ? '<button type="button" class="btn btn-sm" data-calendar>Add my shifts to my calendar</button>' : ''}</div></div>
       <p class="hint">${[rule, s.per_member_min ? `Asked: at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each (you have ${holding}).` : '',
         s.per_member_max ? `At most ${s.per_member_max} each.` : '', s.cancel_cutoff_h ? `Cancel up to ${s.cancel_cutoff_h} h before; after that, ask the organizers${s.allow_swaps ? ' or give it to someone' : ''}.` : ''].filter(Boolean).map(esc).join(' ')}</p>
-      ${list.length ? list.map(([, xs]) => `<h3 class="ev-day">${esc(dayText(xs[0].starts_at))}</h3><div class="ev-sheet">${xs.map((x) => {
+      ${list.length ? `<div class="ev-days">${list.map(([, xs]) => `<div><h3 class="ev-day">${esc(dayText(xs[0].starts_at))}</h3><div class="ev-sheet">${xs.map((x) => {
         const mineHere = minesOn.get(x.id);
         const myRole = mineHere && roles.find((r) => r.id === mineHere.role_id);
         const f = shiftFill(roles.filter((r) => r.event_id === x.id), commitments.filter((c) => c.event_id === x.id && ACTIVE.includes(c.status) && c.status !== 'proposed'), x);
@@ -716,7 +716,7 @@ function sheetTab(box, data, ctx) {
             ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
               : `<button type="button" class="btn btn-sm" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
         </article>`;
-      }).join('')}</div>`).join('') : '<p class="empty">No shifts here.</p>'}
+      }).join('')}</div></div>`).join('')}</div>` : '<p class="empty">No shifts here.</p>'}
     </section>`;
 
   const reload = () => ctx.rerender();
