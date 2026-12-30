@@ -122,7 +122,6 @@ function sidebarHTML({ app, apps, groups, member }) {
       ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
     </nav>
     <div class="os-apps" data-os-apps>${groups}</div>
-    <div class="os-grow"></div>
     <nav class="os-foot" aria-label="Help">
       ${member ? row({ href: appUrl('inbox/#/deleted'), label: 'Recently deleted', ico: 'trash', current: app === 'inbox' && /^#\/deleted/.test(location.hash || '') }) : ''}
       ${row({ href: appUrl('help/'), label: 'Help', ico: 'help', current: app === 'help' })}
@@ -153,6 +152,7 @@ function createMenuHTML(items) {
  */
 let main = null;
 let showMain = () => {};
+let showHere = () => {};   // the page you're on, in view in the sidebar's list (mountFrame)
 export function setMainAction(action = null) {
   main = action;
   showMain();
@@ -176,6 +176,7 @@ export function updateCrumbs() {
     (bar.querySelector('a.brand-app') || bar.querySelector('.brand'))?.after(box);
   }
   const main = document.getElementById('app') || document.querySelector('main');   // (Solar Evals has its own page code)
+  showHere();
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
   const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
   const entry = link && !/^home$/i.test(nameOf(link)) ? link : null, section = entry?.hidden ? null : entry;
@@ -371,6 +372,38 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     if (e.key !== '[' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     setMini(!document.body.classList.contains('os-side-mini'));
   });
+
+  // ---- the list of apps scrolls by itself: it stays where it was on the next page, with the app you're in in view ----
+  const list = side.querySelector('[data-os-apps]'), PLACE = 'onesolar:side-place';
+  const yOf = (el) => el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  const bring = (el) => {   // only as far as needed, and not at all when it's in view
+    if (!el || !el.offsetParent) return;
+    const y = yOf(el), over = y + el.offsetHeight + 8 - list.clientHeight;
+    if (y < 8) list.scrollTop += y - 8;
+    else if (over > 0) list.scrollTop += Math.min(over, y - 8);
+  };
+  const openApp = () => list.querySelector('.os-app.open');
+  const hereLink = () => list.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
+  let pressed = null, shown = null;
+  list.addEventListener('click', (e) => {
+    const r = e.target.closest('.os-app > .os-row');
+    pressed = r && !e.ctrlKey && !e.metaKey && !e.shiftKey ? { app: r.parentElement.dataset.appId, y: yOf(r) } : null;
+  });
+  addEventListener('hashchange', () => (pressed = null));
+  addEventListener('pageshow', () => (pressed = null));
+  addEventListener('pagehide', () => { try { sessionStorage.setItem(PLACE, JSON.stringify({ top: list.scrollTop, ...pressed })); } catch {} });
+  try {
+    const was = JSON.parse(sessionStorage.getItem(PLACE));
+    if (was) list.scrollTop = was.top;
+    // The app just pressed stays under the pointer, also when the pages of the one before it are no longer above it
+    if (was?.app && was.app === app && openApp()) list.scrollTop += yOf(openApp()) - was.y;
+  } catch {}
+  showHere = () => {   // when the page changed, not each time it draws: whoever scrolled the list keeps their place
+    const link = hereLink();
+    if (link && link !== shown) bring(shown = link);
+  };
+  const showApp = () => { bring(openApp()); bring(hereLink()); };
+  new ResizeObserver(showApp).observe(list);   // now, and when the window gets lower
 
   // ---- the Inbox number ----
   const cached = cachedCount();
