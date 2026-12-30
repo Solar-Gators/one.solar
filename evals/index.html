@@ -874,7 +874,7 @@ startRichText();   // long answers and notes get a formatting toolbar (textarea 
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
-import { mountFrame } from "../shared/frame.js";
+import { mountFrame, updateCrumbs } from "../shared/frame.js";
 import { showWayBack } from "../shared/way-back.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -1557,6 +1557,7 @@ function render(){
   else if (section === "summary") renderSummary();
   else if (section === "assign") renderAssign();
   else renderList();
+  updateCrumbs();   // the top bar says which page this is
 }
 
 /* =========================================================

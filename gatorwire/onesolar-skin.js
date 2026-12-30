@@ -5,7 +5,7 @@
  * the team's wiring needs it, working on your own doesn't.
  */
 import { setTheme } from '../shared/onesolar.js';
-import { syncLogo } from '../shared/account-menu.js';
+import { syncLogo, linkAppName } from '../shared/account-menu.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import { appMark } from '../shared/icons.js';
 
@@ -24,6 +24,7 @@ bar.innerHTML = `
 document.body.prepend(bar);
 syncLogo();
 mountAppSwitcher({ after: bar.querySelector('.os-brand') }); // ⊞: jump to any other one.solar app (Ctrl + K)
+linkAppName(bar.querySelector('.os-app'));   // the name isn't part of the logo's link: that one goes to Today
 
 const flip = bar.querySelector('.os-theme');
 const draw = () => {

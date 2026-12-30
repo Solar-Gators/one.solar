@@ -46,6 +46,8 @@ body { display: flex; flex-direction: column; }
 .os-divider { width: 1px; height: 24px; background: #dde3ea; }
 .os-accent { color: var(--uf-orange, #f26b1d); }
 .os-app { display: inline-flex; align-items: center; gap: 8px; color: #5d6d7e; font-weight: 600; padding-left: 10px; border-left: 1px solid #dde3ea; }
+a.os-app { margin-left: -14px; font-size: 16px; text-decoration: none; white-space: nowrap; }   /* beside the logo's link, as if still in it */
+a.os-app:hover { text-decoration: underline; }
 .os-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .os-theme {
   display: inline-flex; align-items: center; justify-content: center; padding: 5px 12px; border-radius: 6px;
