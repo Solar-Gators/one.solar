@@ -22,6 +22,7 @@ const GUEST = { name: 'Gus Guest', email: 'pm-guest@ufl.edu', password: TEST_PAS
 const dialog = (page) => page.locator('dialog[open]');
 /** New item: the kind's tile, which may be under "More". */
 const pickKind = async (page, name) => {
+  await dialog(page).locator('.pm-kind-tile').first().waitFor();   // the window draws them after it opens
   const more = dialog(page).locator('[data-more-kinds]');
   if (await more.count()) await more.click();
   await dialog(page).locator('.pm-kind-tile', { has: page.getByText(name, { exact: true }) }).locator('input').check();
