@@ -46,6 +46,22 @@ test('the menu between apps stays on the pretend database: home, Solar Evals and
   expect(problems).toEqual([]);
 });
 
+test('npm run dev:fake keeps its data in the browser: signed up, saved, and still there after a reload', async ({ page }) => {
+  // The other browser tests have their database beside the server (tools/fake-databases.mjs). This one has it in the page, as people do.
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await page.addInitScript(() => localStorage.setItem('sg-fake-in-page', '1'));
+  await signUp(page, ADMIN, ['admin']);
+  await expect(page.locator('#main-nav a').first()).toBeVisible();
+  await page.evaluate(() => window.fakeSql(`insert into org_divisions (name) values ('Kept division')`));
+  await open(page, '/people/', '#app h1');   // another app, the same data and the same person
+  expect(await page.evaluate(() => window.fakeSql(`select name from org_divisions where name = 'Kept division'`))).toEqual([{ name: 'Kept division' }]);
+  expect(await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))).toContain('/pglite/sg-orders-fake');
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('/__fake/sql')))).toBe(false);
+  await expect(page.locator('#account-btn, .account-link').first()).toContainText('Practice');
+  expect(problems).toEqual([]);
+});
+
 test('the browser itself refuses the real address', async ({ page }) => {
   let sent = 0;
   await page.route(`${LIVE}/**`, (route) => { sent++; return route.abort(); });

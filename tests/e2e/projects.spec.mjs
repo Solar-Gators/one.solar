@@ -11,7 +11,7 @@
  * only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, answer, still, undoStays } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, answer, still, undoStays, quiet } from './helpers.mjs';
 
 const TEST_PASS = ['pm', 'fake', 'mode', 'only', '4826'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'pm-admin@ufl.edu', password: TEST_PASS };
@@ -56,12 +56,14 @@ const save = (page, name = 'Save') => dialog(page).getByRole('button', { name, e
 const shot = (page, name) => (process.env.PM_SHOTS ? page.screenshot({ path: `test-results/pm-shots/${name}.png`, fullPage: true }) : null);
 /** Opens a toolbar menu on the timeline (Show, Plan) if it isn't open already. */
 const openPop = async (page, name) => {
+  await quiet(page);   // a menu closes when the page is drawn anew, as it is after something was saved
   const d = page.locator(`details.pm-pop[data-pop="${name}"]`);
   if (!(await d.evaluate((n) => n.open))) await d.locator('summary').click();
   await expect(d.locator('.pm-pop-body')).toBeVisible();
 };
 /** The ⋯ menu on a timeline row, then one of its items. */
 const rowMenu = async (page, title, item) => {
+  await quiet(page);
   await page.locator('.pm-g-label', { hasText: title }).locator('[data-menu]').click();
   await page.locator(`.pm-g-menu ${item}`).click();
 };
@@ -70,7 +72,7 @@ const tap = async (page, sel) => {
   const el = page.locator(sel).first();
   await el.waitFor({ state: 'attached' });
   const menu = page.locator(`details:not([open]):has(${sel}) > summary`).first();
-  if (!(await el.isVisible()) && (await menu.count())) await menu.click();
+  if (!(await el.isVisible()) && (await menu.count())) { await quiet(page); await menu.click(); }
   await el.click();
 };
 /** Opens the closed menu a control sits in (C1–C10: Filter ▾, ⋯), so it can be filled in or picked. */
@@ -241,6 +243,7 @@ test.describe('projects', () => {
 
     await open(page, '/projects/#/projects/p/BAT/settings/forms', '[data-save-form]');
     await page.locator('[data-form-type]').selectOption({ label: 'Design Task' });
+    await quiet(page);   // that kind's own form is there, and no longer the one before it (they look the same)
     await expect(page.locator('.chip-tone', { hasText: 'Using the default' })).toBeVisible();
     // keep Description and Owner, add the custom fields in their own section, make Chemistry required
     for (const label of ['Priority', 'Due date', 'Parent']) await page.locator('.pm-form-fields li', { hasText: label }).first().locator('[data-f-del]').click();

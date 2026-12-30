@@ -12,6 +12,8 @@ const PORT = 5199;
 // The team's clock, for the browser and for the tests' own dates: GitHub's computers run on world time, which is already
 // tomorrow in the evening.
 process.env.TZ = 'America/New_York';
+// Each browser's Postgres runs beside the dev server, not again in every page (tools/fake-databases.mjs).
+process.env.PRACTICE_DB ??= 'server';
 
 export default defineConfig({
   testDir: 'tests/e2e',

@@ -15,7 +15,13 @@
  *   await fakeSql("insert into profile_roles select id, 'treasurer' from profiles where email = 'you@ufl.edu' on conflict do nothing")
  *   await fakeReset()   // wipe all local data
  */
-import { PGlite } from '/node_modules/@electric-sql/pglite/dist/index.js';
+import { pack, unpack } from '/tools/fake-wire.js';
+
+/**
+ * The browser tests: tools/dev-server.mjs answers with true here, and Postgres runs beside it (tools/fake-databases.mjs) instead of
+ * in every page. localStorage "sg-fake-in-page" = "1" (set before the page loads) keeps it in the page after all.
+ */
+const AT_SERVER = false && (() => { try { return localStorage.getItem('sg-fake-in-page') !== '1'; } catch { return true; } })();
 
 export const isConfigured = true;
 export const siteUrl = () => `${location.origin}${location.pathname}`;
@@ -47,6 +53,7 @@ const STUB = `
  * can't be had, it runs them here as before.
  */
 async function openDb(opts) {
+  const { PGlite } = await import('/node_modules/@electric-sql/pglite/dist/index.js');
   const known = await (indexedDB.databases ? indexedDB.databases().then((l) => l.some((d) => d.name === '/pglite/sg-orders-fake'), () => true) : true);
   if (!known) {
     try {
@@ -64,7 +71,26 @@ async function openDb(opts) {
   return new PGlite(DB_NAME, opts);
 }
 
-const ready = (async () => {
+/** One question to the database beside the dev server, as this person (`role`), or as its owner. */
+let leaving = false;
+window.addEventListener('pagehide', () => { leaving = true; });
+window.addEventListener('pageshow', () => { leaving = false; });
+const askServer = (as, role) => ({
+  async query(sql, params = []) {
+    let text;
+    try {
+      text = await (await fetch('/__fake/sql', { method: 'POST', body: pack({ as, role, sql, params, now: Date.now() }) })).text();
+    } catch (e) {
+      if (leaving) return new Promise(() => {});   // the page is gone, and so is whoever asked
+      throw e;
+    }
+    const { rows, error } = unpack(text);
+    if (error) throw Object.assign(new Error(error.message), error);
+    return { rows };
+  },
+});
+
+const ready = AT_SERVER ? null : (async () => {
   // Return `date` columns (type OID 1082) as "YYYY-MM-DD" strings, like PostgREST does.
   const db = await openDb({ parsers: { 1082: (value) => value } });
   const { rows } = await db.query(`select to_regclass('public.requests') as t`);
@@ -97,9 +123,11 @@ let session = (() => {
 })();
 
 let queue = Promise.resolve();
+let waiting = 0;   // questions not answered yet (window.fakeWaiting)
 /** Serialize queries so role/claim settings never interleave. */
 function asCurrentUser(fn) {
   const run = queue.then(async () => {
+    if (AT_SERVER) return fn(askServer(session?.user?.id || '', session ? 'authenticated' : 'anon'));
     const db = await ready;
     await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [session?.user?.id || '']);
     await db.exec(session ? 'set role authenticated' : 'set role anon');
@@ -109,7 +137,8 @@ function asCurrentUser(fn) {
       await db.exec('reset role');
     }
   });
-  queue = run.catch(() => {});
+  waiting++;
+  queue = run.catch(() => {}).then(() => { waiting--; });
   return run;
 }
 
@@ -301,11 +330,13 @@ function setSession(next, event) {
  */
 function superuser(sql, params) {
   const run = queue.then(async () => {
+    if (AT_SERVER) return (await askServer('', '').query(sql, params)).rows;
     const db = await ready;
     await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
     return (await db.query(sql, params)).rows;
   });
-  queue = run.catch(() => {});
+  waiting++;
+  queue = run.catch(() => {}).then(() => { waiting--; });
   return run;
 }
 
@@ -519,9 +550,11 @@ export const supabase = {
 };
 
 // Console helpers for testing.
+window.fakeWaiting = () => waiting;
 window.fakeSql = async (sql, params) => superuser(sql, params);
 window.fakeReset = async () => {
-  indexedDB.deleteDatabase('/pglite/sg-orders-fake');
+  if (AT_SERVER) await fetch('/__fake/reset', { method: 'POST' });
+  else indexedDB.deleteDatabase('/pglite/sg-orders-fake');
   localStorage.removeItem(SESSION_KEY);
   location.reload();
 };
