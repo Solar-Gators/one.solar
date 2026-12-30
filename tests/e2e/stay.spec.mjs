@@ -600,7 +600,7 @@ test('Today on a phone: Back returns to the same place', async ({ page }) => {
   await people(page, 'Gus Guest', 11, 20);
   await open(page, '/', '[data-accept]');
   const card = page.locator('#apps a[href*="inventory"]').first();
-  await card.scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, 500));   // the apps are near the top; the people to accept come after them
   await settled(page);
   const was = await y(page);
   expect(was).toBeGreaterThan(400);
