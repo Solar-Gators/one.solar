@@ -74,6 +74,8 @@ The first app behind them. Every rule about who may look, change, give access or
 
 - An AI never gets or sends the project file. It names a small change, and the database puts that into the project as it is now and saves it with the page's `gw_save`.
 - Each change names the version the AI read. If the same wires or things were changed since, nothing is saved; a teammate's change elsewhere on the car stays, and both are kept.
+- **Each save of an AI is its own row under Older versions** (`by_ai`), never joined with what its person saved by hand in the same ten minutes. Going back to before the AI gives the handwork back.
+- A pin with a new name keeps its name's other places too: plugs mated pin to pin, pins joined inside a splice, and where a signal starts.
 - What only the page's own code refuses is refused here too: two pins with one name, removing a pin that has a wire, a name that is taken, a length that isn't one, a link that isn't one.
   Which wire goes where, what is missing and how a detail is written are rules in `tools/gatorwire/runs.js` and `facts.js`; the database has them in SQL, and `tests/aiGatorwire.test.mjs` compares the two. **Change one, change the other.**
 - Only on the website: the drawing itself (boxes and items, their names, placing a new connector), the legend, an empty car or one from a file, and exports.
@@ -95,7 +97,10 @@ The first app behind them. Every rule about who may look, change, give access or
   order with its items, total and budget, or the person with their roles before and after. The AI's own words are only its note, marked as such.
   - The yes carries a fingerprint of what was shown. If any of it changed, or the order or roles aren't as they were when it was prepared, nothing happens.
   - One yes for each. There is no "approve all", at most 20 can wait, and a newer one about the same record takes the place of the last.
-  - It runs through the same functions as the site's own buttons, with the rights you have when you press. The history says "Prepared by their AI, confirmed by" and your name.
+  - It runs through the same functions as the site's own buttons, with the rights you have when you press. It counts as your change, under your name.
+  - Where the page keeps a history with room for a note, that says "Prepared by their AI, confirmed by" and your name too: an order, a person's roles, a setting. GatorWire's access and
+    locks have no such list; there only your own "Your AI" page shows that an AI prepared it.
+  - Nothing is cut on that page: a change shows what is there now and what will be, each in full. What is too long for a page is refused when the AI prepares it.
 - **The server checks the gate itself** before it serves a tool: with the AI's own sign-in it tries to read a table and to list files. If the table isn't
   refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.

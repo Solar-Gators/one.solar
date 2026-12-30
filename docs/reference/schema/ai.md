@@ -24,26 +24,26 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (148)
+## Functions the website calls (156)
 
-- `ai_abilities_find(a jsonb)` → jsonb · 173:233
-- `ai_abilities_open()` → jsonb · 173:202
-- `ai_ability(tool text, name text)` → jsonb · 173:276
-- `ai_ability_run(tool text, a jsonb)` → jsonb · 173:302
+- `ai_abilities_find(a jsonb)` → jsonb · 173:236
+- `ai_abilities_open()` → jsonb · 173:205
+- `ai_ability(tool text, name text)` → jsonb · 173:279
+- `ai_ability_run(tool text, a jsonb)` → jsonb · 173:305
 - `ai_act(tool text, a jsonb)` → jsonb · 168:1007 · 130's, with the parts above
 - `ai_answer_event(a jsonb)` → jsonb · 168:855
 - `ai_answered(i pm_items, max int)` → jsonb · 168:169
 - `ai_answers(type uuid, answers jsonb, new bool)` → jsonb · 168:143
 - `ai_around(p text, words text[])` → text · 168:82
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
-- `ai_begin(tool text, args jsonb)` → jsonb · 173:543 · 130's, and: for look_up and do, the ability's own level, app and fields count, and the log names the ability
-- `ai_changed(now jsonb, said text, changes jsonb, name text, at text[])` → jsonb · 173:335
+- `ai_begin(tool text, args jsonb)` → jsonb · 173:558 · 130's, and: for look_up and do, the ability's own level, app and fields count, and the log names the ability
+- `ai_changed(now jsonb, said text, changes jsonb, name text, at text[])` → jsonb · 173:338
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
-- `ai_confirm_begin(id uuid)` → jsonb · 173:445
-- `ai_confirm_end(id uuid)` → jsonb · 173:467
-- `ai_confirm_own(id uuid, seen text)` → jsonb · 173:419 · 168's ai_request_confirm, for the three kinds it knows
-- `ai_confirmed_note()` → text · 173:414
+- `ai_confirm_begin(id uuid)` → jsonb · 173:458
+- `ai_confirm_end(id uuid, said text)` → jsonb · 173:481
+- `ai_confirm_own(id uuid, seen text)` → jsonb · 173:432 · 168's ai_request_confirm, for the three kinds it knows
+- `ai_confirmed_note()` → text · 173:427
 - `ai_connect(client text, name text, level text)` → void · 130:828
 - `ai_create_item(a jsonb)` → jsonb · 168:733
 - `ai_cut(p text, max int)` → text · 168:8
@@ -52,22 +52,23 @@ Read: only through functions
 - `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:1075 · 132's, saying how to get the rest
 - `ai_eval_ok(e evals)` → bool · 168:360
 - `ai_evals(a jsonb)` → jsonb · 168:368
-- `ai_fields(a jsonb)` → jsonb · 173:177
+- `ai_fields(a jsonb)` → jsonb · 173:180
 - `ai_form_says(type uuid, all bool)` → text · 168:132
+- `ai_full(p text)` → text · 173:359
 - `ai_funding(season text, sponsors bool)` → jsonb · 143:130 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
 - `ai_has(p text, words text[])` → bool · 132:14
-- `ai_home()` → jsonb · 173:519 · 130's, with what each one waiting would do now
-- `ai_home_rows()` → jsonb · 173:498 · needs `site.admin` · 168's ai_home, without what an ability would do: that is read as the person, below
+- `ai_home()` → jsonb · 173:534 · 130's, with what each one waiting would do now
+- `ai_home_rows()` → jsonb · 173:513 · needs `site.admin` · 168's ai_home, without what an ability would do: that is read as the person, below
 - `ai_inbox()` → jsonb · 130:926
 - `ai_item(id text)` → uuid · 130:330
 - `ai_lean(p jsonb)` → jsonb · 168:18
-- `ai_level_name(p text)` → text · 173:172
+- `ai_level_name(p text)` → text · 173:175
 - `ai_line_field()` → text · 168:57
 - `ai_link(p text)` → text · 132:59
 - `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 168:23
-- `ai_log_recent()` → jsonb · 173:609 · needs `site.admin` · 130's, and: an ability by its title
-- `ai_may(b jsonb)` → bool · 173:216
-- `ai_may_names(p jsonb, app text)` → text · 173:228
+- `ai_log_recent()` → jsonb · 173:625 · needs `site.admin` · 130's, and: an ability by its title
+- `ai_may(b jsonb)` → bool · 173:219
+- `ai_may_names(p jsonb, app text)` → text · 173:231
 - `ai_money(p numeric)` → text · 168:1128
 - `ai_moves(item uuid)` → jsonb · 168:103
 - `ai_need(tool text)` → jsonb · 130:246
@@ -86,113 +87,120 @@ Read: only through functions
 - `ai_person(who text)` → uuid · 130:317
 - `ai_plain(p text)` → text · 130:621
 - `ai_plain_key(p text)` → text · 132:19
-- `ai_prepare(b jsonb, fields jsonb)` → jsonb · 173:399
-- `ai_prepared(b jsonb, now jsonb)` → jsonb · 173:374
+- `ai_prepare(b jsonb, fields jsonb)` → jsonb · 173:411
+- `ai_prepared(b jsonb, now jsonb)` → jsonb · 173:386
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
 - `ai_read(tool text, a jsonb)` → jsonb · 168:445 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
-- `ai_request_confirm(id uuid, seen text)` → jsonb · 173:478
+- `ai_request_confirm(id uuid, seen text)` → jsonb · 173:493
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 168:1355 · 130's, for a no
-- `ai_run(tool text, args jsonb)` → jsonb · 173:579 · 168's, with abilities, look_up and do
+- `ai_run(tool text, args jsonb)` → jsonb · 173:594 · 168's, with abilities, look_up and do
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
-- `ai_save_team(p jsonb)` → void · 173:627 · needs `site.admin` · 130's, with GatorWire and the Alumni hub among the apps that can be left out
+- `ai_save_team(p jsonb)` → void · 173:643 · needs `site.admin` · 130's, with GatorWire and the Alumni hub among the apps that can be left out
 - `ai_scope_map(q text)` → jsonb · 168:419
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
-- `ai_shows_now(name text, fields jsonb)` → jsonb · 173:360
+- `ai_shows_now(name text, fields jsonb)` → jsonb · 173:369
 - `ai_since(i pm_items, version int)` → text · 168:691
 - `ai_space(space text)` → uuid · 168:283 · 130's, naming the Spaces that come close
 - `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:302 · 144's, with the category and fields as above
 - `ai_steps(item uuid, said jsonb)` → uuid[] · 168:699
-- `ai_takes(p jsonb)` → jsonb · 173:188
+- `ai_takes(p jsonb)` → jsonb · 173:191
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
 - `ai_update_item(a jsonb)` → jsonb · 168:772
 - `ai_url(path text)` → text · 168:32
 - `ai_vendor_key(p text)` → text · 137:114
-- `ai_version(p jsonb)` → text · 173:322
+- `ai_version(p jsonb)` → text · 173:325
 - `ai_waiting(off jsonb)` → jsonb · 168:344
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
-- `aix_gatorwire_access(a jsonb)` → jsonb · 173:1013
-- `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1298
-- `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1199
-- `aix_gatorwire_answer(a jsonb)` → jsonb · 173:1428
-- `aix_gatorwire_answer_shows(a jsonb)` → jsonb · 173:1418
-- `aix_gatorwire_ask_access(a jsonb)` → jsonb · 173:1361
-- `aix_gatorwire_checks(a jsonb)` → jsonb · 173:982
-- `aix_gatorwire_divisions(a jsonb)` → jsonb · 173:1513
-- `aix_gatorwire_divisions_shows(a jsonb)` → jsonb · 173:1498
-- `aix_gatorwire_end_access(a jsonb)` → jsonb · 173:1402
-- `aix_gatorwire_end_access_shows(a jsonb)` → jsonb · 173:1391
-- `aix_gatorwire_find(a jsonb)` → jsonb · 173:959
-- `aix_gatorwire_give_access(a jsonb)` → jsonb · 173:1387
-- `aix_gatorwire_give_access_shows(a jsonb)` → jsonb · 173:1375
-- `aix_gatorwire_history(a jsonb)` → jsonb · 173:1003
-- `aix_gatorwire_lock(a jsonb)` → jsonb · 173:1443
-- `aix_gatorwire_lock_shows(a jsonb)` → jsonb · 173:1432
-- `aix_gatorwire_look(a jsonb)` → jsonb · 173:869
-- `aix_gatorwire_name_version(a jsonb)` → jsonb · 173:1341
-- `aix_gatorwire_overview(a jsonb)` → jsonb · 173:847
-- `aix_gatorwire_pins(a jsonb)` → jsonb · 173:1241
-- `aix_gatorwire_remove_wires(a jsonb)` → jsonb · 173:1223
-- `aix_gatorwire_rename(a jsonb)` → jsonb · 173:1318
-- `aix_gatorwire_rename_car(a jsonb)` → jsonb · 173:1458
-- `aix_gatorwire_restore(a jsonb)` → jsonb · 173:1350
-- `aix_gatorwire_set(a jsonb)` → jsonb · 173:1170
-- `aix_gatorwire_start_car(a jsonb)` → jsonb · 173:1483
-- `aix_gatorwire_start_car_shows(a jsonb)` → jsonb · 173:1470
-- `aix_gatorwire_wires(a jsonb)` → jsonb · 173:921
-- `aix_gw_asking(p text)` → jsonb · 173:1407
-- `aix_gw_boxes(ds jsonb, drawing text)` → jsonb · 173:717
-- `aix_gw_car(car text)` → jsonb · 173:1029
-- `aix_gw_cycle(p text)` → uuid · 173:1448
-- `aix_gw_done(x jsonb, version int, words text, more jsonb)` → jsonb · 173:1083
-- `aix_gw_end(x jsonb, thing text, pin text)` → jsonb · 173:1097
-- `aix_gw_facts()` → TABLE(list text, field text, key text, place text, type tex… · 173:661
-- `aix_gw_find(x jsonb, name text, kinds text[])` → TABLE(id text, name text, kind text, list text) · 173:788
-- `aix_gw_find_pin(x jsonb, id text, pin text)` → text · 173:819
-- `aix_gw_fresh(x jsonb, said int, ids text[], wires bool)` → void · 173:1052
-- `aix_gw_harness(x jsonb, name text)` → text · 173:948
-- `aix_gw_in()` → bool · 173:1024
-- `aix_gw_line(p text)` → text · 173:1095
-- `aix_gw_lines(x jsonb)` → TABLE(id text, a text, b text) · 173:909
-- `aix_gw_may_change()` → bool · 173:1025
-- `aix_gw_may_give()` → bool · 173:1026
-- `aix_gw_new_harness(x jsonb, name text)` → jsonb · 173:1159
-- `aix_gw_next(list jsonb, prefix text)` → text · 173:1088
-- `aix_gw_node(end jsonb)` → text · 173:732
-- `aix_gw_open(car text)` → jsonb · 173:700
-- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 173:834
-- `aix_gw_part(ds jsonb, ids text[], wires bool)` → jsonb · 173:1066
-- `aix_gw_pin(end jsonb)` → text · 173:733
-- `aix_gw_reach(x jsonb, from jsonb)` → TABLE(from_node text, from_pin text, node text, pin text, k… · 173:770
-- `aix_gw_read(record jsonb, key text, place text, parts jsonb)` → jsonb · 173:676
-- `aix_gw_said(record jsonb, list text, parts jsonb, harnesses jsonb)` → jsonb · 173:687
-- `aix_gw_save(x jsonb, ds jsonb, drawio text)` → int · 173:1074
-- `aix_gw_things(x jsonb)` → TABLE(id text, name text, kind text, list text, box text, b… · 173:736
-- `aix_gw_top(x jsonb)` → jsonb · 173:843
-- `aix_gw_wire_row(x jsonb, id text, from text, to text, record jsonb)` → jsonb · 173:760
-- `aix_gw_wires(x jsonb)` → TABLE(id text, a_node text, a_pin text, a_words text, b_nod… · 173:749
-- `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1110
-- `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1147
+- `aix_gatorwire_access(a jsonb)` → jsonb · 173:1154
+- `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1469
+- `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1349
+- `aix_gatorwire_answer(a jsonb)` → jsonb · 173:1599
+- `aix_gatorwire_answer_shows(a jsonb)` → jsonb · 173:1589
+- `aix_gatorwire_ask_access(a jsonb)` → jsonb · 173:1532
+- `aix_gatorwire_checks(a jsonb)` → jsonb · 173:1118
+- `aix_gatorwire_divisions(a jsonb)` → jsonb · 173:1684
+- `aix_gatorwire_divisions_shows(a jsonb)` → jsonb · 173:1669
+- `aix_gatorwire_end_access(a jsonb)` → jsonb · 173:1573
+- `aix_gatorwire_end_access_shows(a jsonb)` → jsonb · 173:1562
+- `aix_gatorwire_find(a jsonb)` → jsonb · 173:1093
+- `aix_gatorwire_give_access(a jsonb)` → jsonb · 173:1558
+- `aix_gatorwire_give_access_shows(a jsonb)` → jsonb · 173:1546
+- `aix_gatorwire_history(a jsonb)` → jsonb · 173:1144
+- `aix_gatorwire_lock(a jsonb)` → jsonb · 173:1614
+- `aix_gatorwire_lock_shows(a jsonb)` → jsonb · 173:1603
+- `aix_gatorwire_look(a jsonb)` → jsonb · 173:962
+- `aix_gatorwire_name_version(a jsonb)` → jsonb · 173:1512
+- `aix_gatorwire_overview(a jsonb)` → jsonb · 173:940
+- `aix_gatorwire_pins(a jsonb)` → jsonb · 173:1411
+- `aix_gatorwire_remove_wires(a jsonb)` → jsonb · 173:1373
+- `aix_gatorwire_rename(a jsonb)` → jsonb · 173:1489
+- `aix_gatorwire_rename_car(a jsonb)` → jsonb · 173:1629
+- `aix_gatorwire_restore(a jsonb)` → jsonb · 173:1521
+- `aix_gatorwire_set(a jsonb)` → jsonb · 173:1320
+- `aix_gatorwire_start_car(a jsonb)` → jsonb · 173:1654
+- `aix_gatorwire_start_car_shows(a jsonb)` → jsonb · 173:1641
+- `aix_gatorwire_wires(a jsonb)` → jsonb · 173:1041
+- `aix_gw_all_pins(x jsonb, id text)` → jsonb · 173:902
+- `aix_gw_asked(p text, OUT words text[], OUT gauge text)` → record · 173:1020
+- `aix_gw_asking(p text)` → jsonb · 173:1578
+- `aix_gw_boxes(ds jsonb, drawing text)` → jsonb · 173:788
+- `aix_gw_car(car text)` → jsonb · 173:1170
+- `aix_gw_cycle(p text)` → uuid · 173:1619
+- `aix_gw_done(x jsonb, version int, words text, more jsonb)` → jsonb · 173:1228
+- `aix_gw_end(x jsonb, thing text, pin text)` → jsonb · 173:1242
+- `aix_gw_facts()` → TABLE(list text, field text, key text, place text, type tex… · 173:732
+- `aix_gw_find(x jsonb, name text, kinds text[])` → TABLE(id text, name text, kind text, list text) · 173:860
+- `aix_gw_find_pin(x jsonb, id text, pin text, any bool)` → text · 173:910
+- `aix_gw_fits(wire text, a_words text, a_pin text, b_words text, b_pin text, signal text, s jsonb, words text[], gauge text, color text, q text)` → bool · 173:1032
+- `aix_gw_fresh(x jsonb, said int, ids text[], wires bool)` → void · 173:1197
+- `aix_gw_gauge(p text)` → text · 173:1016
+- `aix_gw_harness(x jsonb, name text)` → text · 173:1082
+- `aix_gw_has(p text, words text[])` → bool · 173:1028
+- `aix_gw_in()` → bool · 173:1165
+- `aix_gw_key(p text)` → text · 173:898
+- `aix_gw_line(p text)` → text · 173:1240
+- `aix_gw_lines(x jsonb)` → TABLE(id text, a text, b text) · 173:1003
+- `aix_gw_may_change()` → bool · 173:1166
+- `aix_gw_may_give()` → bool · 173:1167
+- `aix_gw_new_harness(x jsonb, name text)` → jsonb · 173:1309
+- `aix_gw_next(list jsonb, prefix text)` → text · 173:1233
+- `aix_gw_node(end jsonb)` → text · 173:803
+- `aix_gw_open(car text)` → jsonb · 173:771
+- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 173:927
+- `aix_gw_part(ds jsonb, ids text[], wires bool)` → jsonb · 173:1211
+- `aix_gw_pin(end jsonb)` → text · 173:804
+- `aix_gw_pin_renamed(ds jsonb, kind text, id text, pins jsonb, old text, new text)` → jsonb · 173:1392
+- `aix_gw_reach(x jsonb, from jsonb)` → TABLE(from_node text, from_pin text, node text, pin text, k… · 173:842
+- `aix_gw_read(record jsonb, key text, place text, parts jsonb)` → jsonb · 173:747
+- `aix_gw_said(record jsonb, list text, parts jsonb, harnesses jsonb)` → jsonb · 173:758
+- `aix_gw_save(x jsonb, ds jsonb, drawio text)` → int · 173:1219
+- `aix_gw_things(x jsonb)` → TABLE(id text, name text, kind text, list text, box text, b… · 173:807
+- `aix_gw_top(x jsonb)` → jsonb · 173:936
+- `aix_gw_wire_row(x jsonb, id text, from text, to text, record jsonb)` → jsonb · 173:832
+- `aix_gw_wires(x jsonb)` → TABLE(id text, a_node text, a_pin text, a_words text, b_nod… · 173:821
+- `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1255
+- `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1297
 
 ## Helpers, only used inside the database (21)
 
 - `ai_abilities_add(p jsonb)` → void · 173:27
-- `ai_args_problem(p jsonb, args jsonb)` → text · 173:72 · 168's, with "any", and numbers under zero where "min" allows them
-- `ai_catalog()` → jsonb · 173:127 · 168's, with abilities, look_up and do
+- `ai_args_problem(p jsonb, args jsonb)` → text · 173:75 · 168's, with "any", and numbers under zero where "min" allows them
+- `ai_catalog()` → jsonb · 173:130 · 168's, with abilities, look_up and do
 - `ai_do(action text, a jsonb, basis jsonb)` → void · 172:1350 · 130's, and: who prepared it is in the history of the order, the roles or the settings
 - `ai_gate_ready()` → bool · 130:96
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
 - `ai_highest()` → text · 168:1115
-- `ai_level_for(kind text)` → text · 173:167
+- `ai_level_for(kind text)` → text · 173:170
 - `ai_live(user uuid, client text)` → jsonb · 130:229
 - `ai_order_print(id uuid)` → text · 168:1120
-- `ai_prepare_level()` → text · 173:164
+- `ai_prepare_level()` → text · 173:167
 - `ai_rank(level text)` → int · 130:125
 - `ai_request_facts(r ai_requests)` → jsonb · 168:1136
 - `ai_role_names(roles text[])` → text · 130:625
 - `ai_roles_allow(roles text[])` → jsonb · 130:630
-- `ai_schema(p jsonb)` → jsonb · 173:58 · 168's, and: "any" is an object this list doesn't describe (it is checked against the ability's own fields)
+- `ai_schema(p jsonb)` → jsonb · 173:61 · 168's, and: "any" is an object this list doesn't describe (it is checked against the ability's own fields)
 - `ai_shown(p jsonb)` → text · 130:635
 - `ai_team()` → jsonb · 133:17 · 130, with the ceiling never over ai_highest, and that level for the pages
 - `ai_website()` → void · 130:790

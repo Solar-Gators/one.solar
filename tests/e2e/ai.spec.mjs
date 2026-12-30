@@ -548,6 +548,21 @@ test('173: GatorWire: a pin looked up, a wire added, and giving access only afte
   await expect(page.locator('.ai-page')).toContainText('Prepared: Give someone access to change the wiring');
   await wide('your-ai-after-the-yes');
 
+  // A long text that changes: what is there now and what it will be, each to its last word, and nothing folded away.
+  await sql(page, `create function aix_zz_words_shows(a jsonb) returns jsonb language sql stable as $$ select jsonb_build_object('title', 'Change these words?', 'yes', 'Change them', 'name', 'A long text',
+    'rows', jsonb_build_array(jsonb_build_array('Words', repeat('old words ', 90) || 'OLD-END', a ->> 'words')), 'items', (select jsonb_agg('Line ' || n) from generate_series(1, 8) n)) $$`);
+  await sql(page, "create function aix_zz_words(a jsonb) returns jsonb language sql as $$ select '{\"done\": \"Changed 2 of 3 texts.\"}'::jsonb $$");
+  await sql(page, `select ai_abilities_add('[{"name": "zz_words", "app": "projects", "kind": "prepare", "title": "Change words", "description": "Change a long text.", "props": {"words": {"type": "string", "maxLength": 3000}}, "required": ["words"]}]')`);
+  expect((await aiCalls(page, ADMIN, 'do', { name: 'zz_words', fields: { words: `${'new words '.repeat(90)}\n${'x'.repeat(200)}NEW-END` } })).data.waiting).toBe(true);
+  await page.reload();
+  await expect(card.locator('.ai-was')).toContainText('OLD-END');
+  await expect(card.locator('.ai-will')).toContainText('NEW-END');
+  await expect(card.getByText('Line 8')).toBeVisible();
+  expect(await card.evaluate((c) => [c, ...c.querySelectorAll('dd, li, span')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').length)).toBe(0);
+  await wide('your-ai-a-long-change');
+  await card.getByRole('button', { name: 'Change them' }).click();
+  await expect(page.locator('.ai-past').first()).toContainText('Changed 2 of 3 texts.');
+
   // The page opens what the AI saved: the new wire is there.
   await open(page, '/gatorwire/', '.studio-shell');
   await page.locator('.diagram-paper g[data-cell-id="cell-J-003"]').click();

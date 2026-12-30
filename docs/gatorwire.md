@@ -17,7 +17,7 @@ Sign in to one.solar and open GatorWire: the current car is there. No token, no 
 - **Start a new car:** empty, or a copy of another car with its drawing, connectors and part details. In a copy, every wire length becomes *To be decided* (untick it to keep them) and the old length goes in the wire's notes; **Parts & wires** then lists what's left to measure.
 - **Bring in a file:** a file from **Save file** becomes a car. GatorWire reads it back afterwards and says whether everything matches the file.
 
-Behind the button at the top right: **Older versions** (every save of the last week, then one a day for 90 days, then one a week; one with a name is always kept; **Bring back** makes an old one the newest, and loses nothing), **Rename**, and **Lock** (nobody can change that car until it's unlocked: for a car that's finished).
+Behind the button at the top right: **Older versions** (every save of the last week, then one a day for 90 days, then one a week; one with a name is always kept; **Bring back** makes an old one the newest, and loses nothing; what an AI changed for you is always a version of its own), **Rename**, and **Lock** (nobody can change that car until it's unlocked: for a car that's finished).
 
 An Admin chooses which divisions look after the wiring: **Who can edit** → **Choose the divisions**.
 

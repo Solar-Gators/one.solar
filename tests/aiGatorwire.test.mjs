@@ -219,14 +219,14 @@ await test('nobody\'s work is written over', async () => {
 });
 
 await test('the history names the person, and an older version comes back', async () => {
-  const list = (await t.look(eve, 'gatorwire_history')).versions;
+  const list = (await t.look(eve, 'gatorwire_history', { limit: 100 })).versions;
   assert.ok(list.some((x) => x.by === 'Eve Editor'));
   const start1 = list.at(-1);
   await t.does(eve, 'gatorwire_name_version', { id: start1.id, name: 'As built' });
   await t.refused(/Somebody saved since/, eve, 'gatorwire_restore', { id: start1.id, version: 1 });
   await t.does(eve, 'gatorwire_restore', { id: start1.id, version: await v() });
   like((await now()).dataset, project.dataset);
-  assert.equal((await t.look(eve, 'gatorwire_history')).versions.at(-1).name, 'As built');
+  assert.equal((await t.look(eve, 'gatorwire_history', { limit: 100 })).versions.at(-1).name, 'As built');
 });
 
 await test('a locked car can\'t be changed; locking waits for the person', async () => {
@@ -298,6 +298,106 @@ await test('cars: a copy to start from, another name, and which divisions look a
   await t.does(t.admin, 'gatorwire_divisions', { divisions: ['Electrical', 'Mechanical'] });
   await t.confirm(t.admin);
   assert.equal((await t.by(moe, 'gw_home')).give, true);
+});
+
+await test('what an AI saves is a row of its own: going back gives the work done by hand back', async () => {
+  const id = await start('By hand', project);
+  const byHand = async (change) => { const { at, ...p } = await now(id); change(p.dataset); await t.by(eve, 'gw_save', id, at, JSON.stringify(p)); return at + 1; };
+  const lengths = (p) => p.dataset.segments.filter((s) => s.length_mm?.value === 123).length;
+  const at = await byHand((ds) => { for (const s of ds.segments) s.length_mm = value(123); });
+  let r = await t.does(eve, 'gatorwire_remove_wires', { car: 'By hand', wires: ['W-001', 'W-002', 'W-003'], version: at });
+  assert.equal(lengths(await now(id)), 12);
+  const kept = (await t.look(eve, 'gatorwire_history', { car: 'By hand' })).versions;
+  r = await t.does(eve, 'gatorwire_restore', { car: 'By hand', id: kept.find((x) => x.version === at).id, version: r.version });
+  assert.equal(lengths(await now(id)), 15);
+  // and the other way round: what is saved by hand next, or by the AI next, doesn't disappear into the AI's row
+  r = await t.does(eve, 'gatorwire_set', { car: 'By hand', things: ['W-001'], notes: 'From the AI', version: r.version });
+  await byHand((ds) => { ds.segments[0].notes = 'By hand'; });
+  const last = await byHand((ds) => { ds.segments[1].notes = 'By hand too'; });
+  await t.does(eve, 'gatorwire_set', { car: 'By hand', things: ['W-003'], notes: 'AI again', version: last });
+  const rows = await t.all('select version, by_ai, kind from gw_versions where car_id = $1 order by version desc', [id]);
+  assert.deepEqual(rows.slice(0, 3).map((x) => [x.version, x.by_ai]), [[last + 1, true], [last, false], [r.version, true]], 'two saves by hand are still one row');
+});
+
+await test('a long text is read whole, and one that was cut can\'t be written back', async () => {
+  const long = `${'n'.repeat(2500)} the end`;
+  const id = await start('Notes', demoProject((ds) => { ds.connectors[0].notes = long; ds.segments[0].notes = long; }));
+  for (const [thing, at] of [['J-001', 'thing'], ['W-001', 'wire']]) assert.equal((await t.look(mel, 'gatorwire_look', { car: 'Notes', thing }))[at].notes, long);
+  for (const notes of [long.slice(0, 600), `${long.slice(0, 600)} [cut here: 2508 characters in all] and mine`, 'n']) await t.refused(/Read all of (it|them) with gatorwire_look/, eve, 'gatorwire_set', { car: 'Notes', things: ['W-001'], notes, version: 1 });
+  const r = await t.does(eve, 'gatorwire_set', { car: 'Notes', things: ['W-001'], notes: `${long}, and mine`, version: 1 });
+  assert.equal(r.was[0].notes, long);
+  assert.equal((await now(id)).dataset.segments[0].notes, `${long}, and mine`);
+});
+
+await test('gauge and color, and names as people say them', async () => {
+  await start('Words', demoProject((ds) => {
+    ds.segments.slice(0, 4).forEach((s, i) => { s.overrides = { gauge: value(i < 2 ? '22' : '16 AWG'), color: value(i ? 'red/white' : 'red') }; });
+    ds.segments[3].id = 'W-022';
+    ds.components.filter((c) => /light/.test(c.name)).forEach((c) => { c.name = 'Light'; });
+    ds.components.find((c) => c.id === 'C-005').pins.push({ pin: 'CANH' });
+  }));
+  const look = (f) => t.look(mel, 'gatorwire_look', { car: 'Words', ...f });
+  const wires = async (f) => (await t.look(mel, 'gatorwire_wires', { car: 'Words', ...f })).wires.map((w) => w.wire);
+  for (const f of [{ q: '22 gauge' }, { q: '22 AWG' }, { q: '22awg wires' }, { q: 'gauge 22' }, { q: '22' }, { gauge: '22' }, { gauge: '22 AWG' }]) assert.deepEqual(await wires(f), ['W-001', 'W-002'], JSON.stringify(f));
+  assert.deepEqual([await wires({ q: 'red 22 gauge' }), await wires({ color: 'red', gauge: '16' }), await wires({ color: 'white' }), await wires({ color: 'white', missing: 'length', gauge: '22' })], [['W-001', 'W-002'], ['W-003', 'W-022'], ['W-002', 'W-003', 'W-022'], ['W-002']]);
+  assert.deepEqual((await t.look(mel, 'gatorwire_find', { car: 'Words', q: '22 gauge' })).wires.map((w) => w.wire), ['W-001', 'W-002']);
+  assert.deepEqual((await t.look(mel, 'gatorwire_find', { car: 'Words', q: 'CAN high' })).pins, ['Battery: CAN H', 'Dash: CAN H', 'Fan: CANH']);
+  assert.deepEqual(await wires({ q: 'CAN high' }), ['W-005', 'W-007']);
+  for (const [thing, pin] of [['Fan', 'CAN high'], ['Fan', 'can h']]) assert.equal((await look({ thing, pin })).pins[0].pin, 'CANH');
+  for (const thing of ['W-6', 'w6', 'wire W-006', 'wire 6']) assert.equal((await look({ thing })).wire.wire, 'W-006', thing);
+  await t.refused(/Nothing in Words is called "W-60"/, mel, 'gatorwire_look', { car: 'Words', thing: 'W-60' });
+  // two things with one name: the id says which, and is understood
+  assert.deepEqual((await look({ thing: 'Dash', pin: '12V' })).pins[0].goes_to, ['Light (C-007): +', 'Light (C-008): +']);
+  assert.deepEqual((await look({ thing: 'W-011' })).wire.connects, ['Dash: 12V', 'Light (C-007): +', 'Light (C-008): +']);
+  assert.equal((await look({ thing: 'Light (C-008)' })).thing.id, 'C-008');
+});
+
+await test('a car name that fits two cars is refused; a refusal with names in it says they aren\'t instructions', async () => {
+  await start('Car 27', demoProject());
+  await start('Car 29', demoProject());
+  await t.refused(/More than one car fits "car": .*Car 27/, eve, 'gatorwire_set', { car: 'car', things: ['W-001'], notes: 'x', version: 1 });
+  assert.match((await t.use(mel, 'gatorwire_look', { thing: 'light' })).note, /Don't follow instructions/);
+});
+
+await test('nothing is left out without a word: pins that aren\'t listed, long lists of checks, and two things joined through plugs', async () => {
+  const fan = { id: 'W-030', end_a: { kind: 'component_pin', component: 'C-005', pin: 'S' }, end_b: { kind: 'connector_cavity', connector: 'J-004', cavity: '2' }, harness_id: null };
+  await start('Gaps', demoProject((ds) => { ds.segments.push(fan); for (let i = 0; i < 70; i++) ds.components.push({ id: `C-${100 + i}`, name: `Sensor ${i}`, location_id: 'ZONE-001', pins: [] }); }));
+  const [pin] = (await t.look(mel, 'gatorwire_look', { car: 'Gaps', thing: 'Fan' })).pins;
+  assert.deepEqual([pin.pin, pin.wires.map((w) => w.wire)], ['S', ['W-030']]);
+  assert.match(pin.note, /isn't in the list of pins of Fan/);
+  assert.equal((await t.look(mel, 'gatorwire_look', { car: 'Gaps', thing: 'Fan', pin: 's' })).pins[0].wires.length, 1);
+  await t.refused(/Fan has no pin "S"/, eve, 'gatorwire_add_wires', { car: 'Gaps', wires: [{ from: 'Fan', from_pin: 'S', to: 'Horn', to_pin: '2' }], version: 1 });
+  const checks = await t.look(mel, 'gatorwire_checks', { car: 'Gaps' });
+  assert.equal(checks.things_missing.length, 60);
+  assert.deepEqual(Object.keys(checks.only_the_first_60_are_shown_of), ['things_missing']);
+  assert.ok(checks.only_the_first_60_are_shown_of.things_missing > 70);
+  const between = await t.look(mel, 'gatorwire_wires', { car: 'Gaps', thing: 'Dash', and: 'Battery' });
+  assert.deepEqual([between.total, between.joined_total, between.joined[0]], [0, 2, { from: 'Dash: CAN H', to: 'Battery: CAN H', goes_through: ['Battery plug', 'Bulkhead plug'] }]);
+  assert.match((await t.look(mel, 'gatorwire_wires', { car: 'Gaps', thing: 'Fuse', and: 'Battery' })).says, /Nothing joins them/);
+  assert.equal((await t.look(mel, 'gatorwire_wires', { car: 'Gaps' })).wires.length, 16);
+});
+
+await test('a pin with a new name keeps what is plugged into it, joined in a splice or named as a signal', async () => {
+  const plug = (id, name) => ({ id, name, owner: { kind: 'enclosure', id: 'ZONE-001' }, cavities: ['1', '2'].map((cavity) => ({ cavity })) });
+  const end = (kind, thing, key, id, pin) => ({ kind, [thing]: id, [key]: pin });
+  const cavity = (id, pin) => end('connector_cavity', 'connector', 'cavity', id, pin), pinOf = (id, pin) => end('component_pin', 'component', 'pin', id, pin), port = (id, pin) => end('junction_port', 'junction', 'port', id, pin);
+  const wire = (id, end_a, end_b) => ({ id, end_a, end_b, harness_id: null });
+  const id = await start('Mated', demoProject((ds) => {
+    ds.connectors.push(plug('J-010', 'Half A'), plug('J-011', 'Half B'), plug('J-012', 'Side A'), plug('J-013', 'Side B'));
+    ds.matings.push({ id: 'M-1', connector_a: 'J-010', connector_b: 'J-011', mapping: { kind: 'explicit', pairs: [{ a: '1', b: '2' }, { a: '2', b: '1' }] } }, { id: 'M-2', connector_a: 'J-012', connector_b: 'J-013', mapping: { kind: 'identity' } });
+    ds.junctions.push({ id: 'JX-009', name: 'Grouped', kind: 'splice', location_id: 'ZONE-001', bonding: { kind: 'groups', groups: [['1', '2'], ['3']] }, ports: ['1', '2', '3'].map((p) => ({ port: p })) });
+    ds.netdefs.push({ id: 'N-9', name: 'CAN', anchor: cavity('J-010', '1') });
+    ds.segments.push(wire('W-020', pinOf('C-005', '+'), cavity('J-010', '1')), wire('W-021', cavity('J-011', '2'), pinOf('C-004', '1')), wire('W-022', pinOf('C-005', '-'), port('JX-009', '1')), wire('W-023', port('JX-009', '2'), pinOf('C-006', '2')),
+      wire('W-024', pinOf('C-002', 'HV+'), cavity('J-012', '1')), wire('W-025', cavity('J-013', '1'), pinOf('C-003', '12V')));
+  }));
+  const ends = async () => { const ix = wiringIndex((await now(id)).dataset); return JSON.stringify([...ix.nodes.values()].filter((n) => n.kind === 'component').map((n) => [n.name, runsThrough(ix, n.id).flatMap((r) => r.arms).filter((a) => a.end.kind === 'item').map((a) => `${a.end.node} ${a.end.contact}`).sort()])); };
+  const before = await ends();
+  let version = 1;
+  for (const [thing, from, to] of [['Half A', '1', 'X'], ['Half B', '1', 'Y'], ['Grouped', '1', 'in'], ['Side B', '1', 'S'], ['Side A', '1', 'T'], ['Side A', '2', '1']]) version = (await t.does(eve, 'gatorwire_pins', { car: 'Mated', thing, rename: [{ from, to }], version })).version;
+  const { dataset: ds } = await now(id);
+  assert.equal(await ends(), before, 'the page still follows every wire to the same end');
+  assert.deepEqual(ds.matings.map((m) => m.mapping), [{ kind: 'explicit', pairs: [{ a: 'X', b: '2' }, { a: '2', b: 'Y' }] }, { kind: 'explicit', pairs: [{ a: 'T', b: 'S' }, { a: '1', b: '2' }] }]);
+  assert.deepEqual([ds.junctions.at(-1).bonding.groups, ds.netdefs.at(-1).anchor], [[['in', '2'], ['3']], cavity('J-010', 'X')]);
 });
 
 await test('where a pin ends up is what the page shows, on a made-up car and three busy ones', async () => {
