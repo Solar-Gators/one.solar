@@ -72,4 +72,5 @@ A typo or an obvious bug goes straight to the fix, then `finish-change`. Why thi
 
 ## Style
 - Plain words in the pages, written for students who aren't programmers. The brand is "one.solar" (lowercase).
+- Pages are drawn with shared parts; an app may have one picture of its own at the top, made from its real data, and a mark: [docs/look.md](docs/look.md).
 - Match the code around you; small, readable functions; comments explain why.
