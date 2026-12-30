@@ -2723,7 +2723,7 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .logo-drop .os-tile { width: 72px; height: 72px; border-radius: 16px; font-size: 24px; }
 .logo-dark { display: flex; align-items: center; gap: 7px; margin: 9px 4px 0; color: var(--muted); font-size: 14px; }
 .logo-label { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
-.logo-icons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.logo-icons { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; }
 .logo-letters, .logo-letters > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .logo-letters > div { gap: 8px; }
 :is(.logo-icons, .logo-letters)[hidden] { display: none; }
