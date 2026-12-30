@@ -10,7 +10,7 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine, personName } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine, personName, spaceTile } from './kit.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
 
@@ -192,7 +192,7 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
       const needle = q.value.trim().toLowerCase();
       const has = (s) => !needle || s.toLowerCase().includes(needle);
       const projects = b.projects.filter((p) => !p.archived_at && has(`${p.name} ${p.key}`));
-      if (mode === 'project') rows = projects.filter((p) => can(b, p.id, 'create')).map((p) => ({ group: 'Spaces', label: p.name, hint: p.key, value: p.id }));
+      if (mode === 'project') rows = projects.filter((p) => can(b, p.id, 'create')).map((p) => ({ group: 'Spaces', label: p.name, tile: spaceTile(b, p), hint: p.key, value: p.id }));
       else {
         rows = [
           ...(needle ? [] : recentItems().map((r) => ({ group: 'Recent', label: r.title, hint: r.key, href: itemHref(r.key) }))),
@@ -201,14 +201,14 @@ export async function openCommandBar({ mode = 'all', title = 'Go to or do anythi
           ...(has('new item add create') && !here ? [{ group: 'Do', label: 'New item…', hint: 'C', act: () => newItem() }] : []),
           ...(here ? TABS.filter(([l]) => has(`${here.name} ${here.key} ${l}`)).map(([l, tab]) => ({ group: here.name, label: l, hint: here.key, href: projectHref(here.key, tab) })) : []),
           ...PAGES.filter(([l]) => has(l)).map(([l, href, k]) => ({ group: 'Go to', label: l, hint: `G ${k.toUpperCase()}`, href })),
-          ...projects.slice(0, needle ? 8 : 6).map((p) => ({ group: 'Spaces', label: p.name, hint: p.key, href: projectHref(p.key) })),
+          ...projects.slice(0, needle ? 8 : 6).map((p) => ({ group: 'Spaces', label: p.name, tile: spaceTile(b, p), hint: p.key, href: projectHref(p.key) })),
           ...(needle ? [{ group: 'Everywhere', label: 'Search all of one.solar', hint: 'Requests, parts, sponsors, events…', act: () => openPalette(q.value.trim()) }] : []),
         ];
       }
       at = Math.min(at, Math.max(rows.length - 1, 0));
       let group = null;
       list.innerHTML = (searchFailed && needle ? '<div class="pm-cmd-none" role="alert">Items couldn\'t be searched. Type again to retry.</div>' : '') + rows.map((r, n) => `${r.group !== group ? `<div class="pm-cmd-group">${esc((group = r.group))}</div>` : ''}<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
-        <span>${esc(r.label)}${r.found || ''}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
+        <span>${r.tile || ''}${esc(r.label)}${r.found || ''}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
       list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
     };
     const search = async () => {

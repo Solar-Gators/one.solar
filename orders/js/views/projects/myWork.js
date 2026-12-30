@@ -9,8 +9,8 @@
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { relDay, firstNames, isProcess } from '../../projects/core.js';
-import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, ieInner, can, mayMoveItem, toast, attempt, personName, waitingOn } from './kit.js';
-import { daysTo, divisionDot, face, firstUp, kindTile, loadDivisionColors, nextCard, ring, workKind } from '../../../../shared/look.js';
+import { needsDatabase, loadBase, shapesFor, header, itemHref, spaceLink, spaceName, projectHref, typeBadge, ie, ieInner, can, mayMoveItem, toast, attempt, personName, waitingOn } from './kit.js';
+import { dateChip, daysTo, face, firstUp, kindTile, loadDivisionColors, nextCard, ring, workKind } from '../../../../shared/look.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../../easyMoves.js';
 import { supabase } from '../../supabase.js';
@@ -66,11 +66,9 @@ export async function renderMyWork(el, { config, rerender }) {
   open.sort(firstUp((i) => ({ due: i.due_date, holds: waiters.has(i.id), blocked: stopped(i) })));
   const next = open.find((i) => !stopped(i) && isWork(i, cfgOf(i)?.typeById.get(i.type_id))) || null;
   const nextMove = !next ? null : canMove.get(next.key) || (could.includes(next) ? null : (await easyMoves(pm.rpc, { ids: [next.id] }).catch(() => new Map())).get(next.key));
-  const divOf = (i) => i.division_id || b.subsystemById.get(i.subsystem_id)?.division_id || spaceDiv(b.projectById.get(i.project_id));
-  const spaceDiv = (p) => p?.division_id || b.subsystemById.get(p?.subsystem_id)?.division_id || '';
   const [going, waiting] = [open.filter((i) => !stopped(i)), open.filter(stopped)];
   const sections = group === 'project'
-    ? [...new Set(open.map((i) => i.project_id))].map((id) => [`${divisionDot(spaceDiv(b.projectById.get(id)))} ${esc(b.projectById.get(id)?.name || 'Space')}`, open.filter((i) => i.project_id === id)])
+    ? [...new Set(open.map((i) => i.project_id))].map((id) => [spaceName(b, b.projectById.get(id)) || 'Space', open.filter((i) => i.project_id === id)])
     : group === 'status' ? [['In progress', open.filter((i) => i.category === 'doing')], ['Not started', open.filter((i) => i.category === 'todo')]]
       : [[`${icon('bolt', 14)} Keep going`, going], [`${icon('hourglass', 14)} ${waiting.some((i) => i.category === 'doing') ? 'Can\'t go on yet' : 'Can\'t start yet'}`, waiting]];
 
@@ -79,7 +77,7 @@ export async function renderMyWork(el, { config, rerender }) {
     const c = cfgOf(i);
     const first = (after.get(i.id) || [])[0];
     const more = Number(i.open_deps) - 1;
-    const facts = [group === 'project' ? '' : `<span class="pm-line-space">${divisionDot(divOf(i))} <a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a></span>`,
+    const facts = [group === 'project' ? '' : spaceLink(b, b.projectById.get(i.project_id), { small: true }),
       `<span${mayMoveItem(b, i) ? ` data-ie="status" data-ie-id="${esc(i.id)}" data-ie-look="word"` : ''}>${ieInner(b, c, i, 'status', 'word')}</span>`,
       ['high', 'urgent'].includes(i.priority) ? ie(b, c, i, 'priority', 'word') : '', i.owner_id && i.owner_id !== b.me ? `<span>${esc(personName(b, i.owner_id))}</span>` : '',
       waiters.has(i.id) ? `<span class="pm-waiters" title="${esc(waiters.get(i.id).title)}">${waiters.get(i.id).html}</span>` : ''].filter(Boolean);
@@ -111,11 +109,10 @@ export async function renderMyWork(el, { config, rerender }) {
   // the other work, further down: a table, so titles, dates and statuses line up
   const row = (i) => {
     const c = cfgOf(i);
-    const p = b.projectById.get(i.project_id);
     return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
       <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
         ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}</td>
-      <td class="pm-mine-space"><a href="${projectHref(p?.key || '')}">${esc(p?.name || '')}</a></td>
+      <td class="pm-mine-space">${spaceLink(b, b.projectById.get(i.project_id))}</td>
       <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
   };
   const HEAD = '<thead><tr><th class="pm-sel-cell"><span class="sr-only">Select</span></th><th>Title</th><th class="pm-mine-space">Space</th><th class="pm-mine-wait">Waiting on</th><th class="pm-mine-due">Due</th><th class="pm-mine-status">Status</th></tr></thead>';
@@ -279,7 +276,7 @@ async function freeJobs(b) {
     .map((j) => ({ ...j, where: `${j.ours ? `${b.subsystemById.get(sub)?.name || 'Your subsystem'}, your subsystem` : b.subsystemById.get(j.item.subsystem_id)?.name || b.projectById.get(j.item.project_id)?.name || ''}` }));
 }
 const freeCard = (jobs) => `<section class="card pm-free" aria-labelledby="pm-free-title"><h2 id="pm-free-title">Nothing is yours yet. Nobody has these:</h2>
-    <ul>${jobs.map(({ item, where }) => `<li><span class="pm-free-text"><a href="${itemHref(item.key)}">${esc(item.title)}</a><small>${esc([where, item.due_date ? `due ${fmtDate(item.due_date)}` : ''].filter(Boolean).join(' · '))}</small></span>
+    <ul>${jobs.map(({ item, where, type }) => `<li>${kindTile(workKind(type), { name: type?.name || '' })}<span class="pm-free-text"><a href="${itemHref(item.key)}">${esc(item.title)}</a><small>${esc(where)} ${dateChip(item.due_date)}</small></span>
       <button type="button" class="btn btn-sm" data-take="${esc(item.id)}" aria-label="I'll take it: ${esc(item.title)}">I'll take it</button></li>`).join('')}</ul>
     <div class="pm-free-foot"><span>Taking one makes you its owner. You can hand it back.</span><a href="#/projects/all">All Spaces</a></div></section>`;
 
@@ -291,7 +288,7 @@ function emptyState(b) {
   const where = sub ? b.subsystemById.get(sub)?.name : div ? b.divisionById.get(div)?.name : '';
   return `<div class="empty"><p><strong>Nothing assigned to you right now.</strong></p>
     <p>When someone makes you the owner of an item, or adds you as a collaborator, it shows here. ${b.projects.some((p) => !p.archived_at && can(b, p.id, 'create')) ? ' You can also add something for yourself above.' : ''}</p>
-    ${near.length ? `<p>${esc(where)}'s spaces:</p><p class="pm-empty-links">${near.map((p) => `<a class="btn btn-sm" href="${projectHref(p.key)}">${esc(p.name)}</a>`).join(' ')}</p>` : ''}
+    ${near.length ? `<p>${esc(where)}'s spaces:</p><p class="pm-empty-links">${near.map((p) => `<a class="btn btn-sm" href="${projectHref(p.key)}">${spaceName(b, p, { small: true })}</a>`).join(' ')}</p>` : ''}
     <p><a class="btn" href="#/projects/all">Look at the Spaces</a> <button type="button" class="btn btn-ghost" data-shortcuts>Keyboard shortcuts</button></p></div>`;
 }
 

@@ -137,3 +137,44 @@ test('the panel, New item, the bar for chosen items and a week stay clear of the
   expect(await win.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThan(2);
   await expect.poll(async () => (await found(page)).filter((x) => !/lies over/.test(x))).toEqual([]);
 });
+
+test('every table that names a Space shows its icon, and so do the pickers', async ({ page }) => {
+  test.setTimeout(300_000);
+  const problems = await watch(page);
+  const { item, stuck } = await longNames(page);
+  await page.evaluate(async (key) => { const [i] = await window.fakeSql('select id from pm_items where key = $1', [key]); const { pm } = await import('/orders/js/projects/api.js'); await pm.archiveItem(i.id, true); await pm.saveProject(null, { key: 'TWO', name: 'Example Suspension' }); await (await import('/orders/js/views/projects/kit.js')).loadBase({ fresh: true }); }, stuck);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // every body cell under a heading "Space": [cells, cells without an icon]
+  const cells = () => page.evaluate(() => [...document.querySelectorAll('main table')].map((t) => {
+    const n = [...t.querySelectorAll('thead th')].findIndex((h) => h.textContent.trim() === 'Space');
+    const all = n < 0 ? [] : [...t.tBodies].flatMap((b) => [...b.rows]).filter((r) => r.cells.length > n && !r.cells[n].matches('th[colspan]')).map((r) => r.cells[n]);
+    return [all.length, all.filter((c) => !c.querySelector('.os-tile') || !c.textContent.trim()).length];
+  }).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]));
+  const seen = async (hash) => {
+    await page.evaluate((h) => (location.hash = h), hash);
+    await expect.poll(async () => (await cells())[0], { timeout: 40_000 }).toBeGreaterThan(0);
+    expect((await cells())[1], hash).toBe(0);
+  };
+  await seen('#/projects/list');
+  await page.locator('.pm-tbar .pm-dots > summary[aria-label="More"]').click();
+  await page.locator('[data-show-archived]').click();
+  await expect(page.locator('.pm-archived-table .pm-list-space .os-tile')).toHaveCount(1);
+  expect((await cells())[1]).toBe(0);
+  await seen('#/projects/dashboards');
+  await seen('#/projects/dashboards/schedule');
+  await seen('#/projects');
+  await expect(page.locator('.pm-line:not(.is-next) .pm-line-facts .pm-list-space .os-tile').first()).toBeVisible();
+
+  await open(page, `/projects/#/projects/item/${item}`, '[data-feed]');
+  await page.locator('details.pm-more > summary[aria-label="More"]').click();
+  await page.locator('.pm-more-pop [data-move-project]').click();
+  const pick = page.locator('#mv-project');
+  await expect(pick.locator('.os-tile')).toBeVisible();
+  await pick.click();
+  await expect(page.locator('.pm-pick-opt .os-tile').first()).toBeVisible();
+  const other = await page.locator('.pm-pick-opt').last().locator('.pm-list-space').textContent();
+  await page.locator('.pm-pick-opt').last().click();
+  await expect(pick).toContainText(other);
+  await expect(page.locator('#mv-type option')).not.toHaveCount(0);
+  expect(problems).toEqual([]);
+});

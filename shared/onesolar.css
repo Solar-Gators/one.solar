@@ -1557,6 +1557,9 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-tile.is-sm { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; }
 .os-tile.is-lg { width: 40px; height: 40px; border-radius: 10px; font-size: 14px; }
 .os-tile.is-xl { width: 56px; height: 56px; border-radius: 14px; }
+/* a Space in a list: its icon and name (orders/js/spaceNames.js) */
+.os-space { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
+.os-space > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .os-tile.is-vendor { background: var(--surface); border-color: var(--border); color: var(--text); }
 [data-division] { --ink: var(--division, var(--slate)); }
 .os-tile.is-division { background: color-mix(in srgb, var(--ink) 15%, var(--surface)); color: color-mix(in srgb, var(--ink) 45%, var(--text)); }

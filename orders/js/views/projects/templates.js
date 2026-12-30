@@ -7,7 +7,7 @@
 import { esc, fmtDate, takeFlash, setFlash, moreMenu } from '../../ui.js';
 import { auth } from '../../auth.js';
 import { pm } from '../../projects/api.js';
-import { needsDatabase, loadBase, invalidate, can, header, formDialog, attempt, toast, personName, projectHref } from './kit.js';
+import { needsDatabase, loadBase, invalidate, can, header, formDialog, attempt, toast, personName, projectHref, spaceField } from './kit.js';
 import { createProjectDialog } from './projects.js';
 import { appTitle } from '../../../../shared/icons.js';
 
@@ -39,7 +39,7 @@ export async function renderTemplates(el, { config, rerender }) {
     if (!t) return;
     if (t.id === 'tpl-new') {
       const saved = await formDialog({ title: 'Save a Space as a template', submit: 'Save template',
-        body: `<div class="field"><label for="tn-project">Space</label><select id="tn-project" name="project">${configurable.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
+        body: `<div class="field">${spaceField(b, configurable, { id: 'tn-project' })}</div>
           <div class="field"><label for="tn-name">Template name</label><input id="tn-name" name="name" type="text" maxlength="80" required></div>
           <div class="field"><label for="tn-desc">What it's for</label><textarea id="tn-desc" name="description" rows="2"></textarea></div>
           <label class="pm-check"><input type="checkbox" name="items"> Include its items as starter items (their dates are kept as days from the Space's start)</label>`,
@@ -111,7 +111,7 @@ export function applyConfigDialog(b, projects, source, sourceName) {
   const picked = (f) => [...f.querySelectorAll('[name=part]:checked')].map((n) => n.value);
   return formDialog({
     title: `Apply ${esc(sourceName)}`, submit: 'Preview', wide: true,
-    body: `<div class="field" ${projects.length === 1 ? 'hidden' : ''}><label for="ac-project">To the Space</label><select id="ac-project" name="project">${projects.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></div>
+    body: `<div class="field" ${projects.length === 1 ? 'hidden' : ''}>${spaceField(b, projects, { id: 'ac-project', label: 'To the Space' })}</div>
       <fieldset class="pm-section"><legend>Bring in</legend><div class="pm-checks" style="flex-direction:column">${PARTS.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="part" value="${k}" ${['fields', 'types', 'workflows'].includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>
       <p class="hint">Things are matched by name (fields by key): what the Space already has is updated, the rest is added. Nothing is removed, and existing items aren't touched.
         Kinds of work bring their workflow with them; a kind that already has items keeps its current workflow.</p>

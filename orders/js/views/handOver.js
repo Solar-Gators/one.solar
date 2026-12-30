@@ -4,6 +4,8 @@
  * person themself from My account. The database says what is in the list, who could take it and what the viewer may move.
  */
 import { esc, fmtDate, initials } from '../ui.js';
+import { spaceNames } from '../spaceNames.js';
+import { dateChip } from '../../../shared/look.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { todayISO } from '../projects/schedule.js';
@@ -90,7 +92,7 @@ function whoCan(o, me, first) {
   return { sponsor: 'The Business Coordinator or an Admin', request: 'A Chief Engineer, the Treasurer or an Admin', eval: 'The President or an Admin', event: 'Somebody who runs them too, or an Admin' }[o.kind];
 }
 
-const WHEN = { item: (d) => `Due ${d}`, making: (d) => `Due ${d}`, request: (d) => `Needed ${d}` };
+const WHEN = { item: 'Due', making: 'Due', request: 'Needed', sponsor: 'Follow up', promise: 'Due' };   // these dates are a day to be done by
 function lineText(l) {
   if (l.kind === 'sponsor') return `${l.title}${l.day ? ', follow up' : ''}`;
   if (l.kind === 'promise') return `${l.code}: ${l.title}`;
@@ -147,6 +149,7 @@ export async function handOver(userId, name, { left = false, again = redraw } = 
   }
 
   const names = new Map(held.people.map((p) => [p.id, p.name]));
+  const spaceHtml = await spaceNames(held.groups.filter((g) => g.kind === 'space').flatMap((g) => g.lines.map((l) => ({ id: l.id, name: l.title }))));
   const several = new Set([...held.groups, ...held.others].filter((g) => g.kind === 'item').map((g) => g.space)).size > 1;
   const groups = held.groups.map((g) => ({ ...g, pick: g.to?.id || '', open: held.n <= FEW, all: false, own: new Map() }));
   /** Who gets a line: its own choice, or the group's; '' = it stays. Nobody gets the evaluation of themself. */
@@ -160,9 +163,9 @@ export async function handOver(userId, name, { left = false, again = redraw } = 
 
   const lineHtml = (g, l, i, j) => {
     const own = g.own.has(l.id) || (l.except_id && l.except_id === g.pick);
-    const when = l.day ? (WHEN[l.kind] || ((d) => d))(day(l.day)) : '';
-    return `<li><span class="t">${l.code && l.kind !== 'promise' ? `<span class="k">${esc(l.code)}</span>` : ''}${esc(lineText(l))}</span>${l.stays ? `<span class="lk">${esc(LOCKED[l.stays])}</span>`
-      : `<span class="d${(l.kind === 'item' || l.kind === 'making') && l.day && l.day < todayISO() ? ' overdue' : ''}">${esc(when)}</span><span class="w">${own ? personButton(names.get(goesTo(g, l)), `data-line="${i}.${j}" aria-label="${esc(lineText(l))}: ${esc(names.get(goesTo(g, l)) || 'leave as it is')}"`)
+    const when = l.day ? day(l.day) : '';
+    return `<li><span class="t">${l.code && l.kind !== 'promise' ? `<span class="k">${esc(l.code)}</span>` : ''}${g.kind === 'space' ? spaceHtml({ id: l.id, name: l.title }) : esc(lineText(l))}</span>${l.stays ? `<span class="lk">${esc(LOCKED[l.stays])}</span>`
+      : `<span class="d">${WHEN[l.kind] ? dateChip(l.day, { what: WHEN[l.kind] }) : esc(when)}</span><span class="w">${own ? personButton(names.get(goesTo(g, l)), `data-line="${i}.${j}" aria-label="${esc(lineText(l))}: ${esc(names.get(goesTo(g, l)) || 'leave as it is')}"`)
         : `<button type="button" class="link-btn" data-line="${i}.${j}" aria-haspopup="listbox" aria-label="Someone else for ${esc(lineText(l))}">Someone else</button>`}</span>`}</li>`;
   };
   const groupHtml = (g, i) => {
