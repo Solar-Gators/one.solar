@@ -7,7 +7,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
-import { letteredTile, logoKey } from '../shared/logos.js';
+import { letteredTile, logoKey, LOGO_ICONS } from '../shared/logos.js';
+import { ICONS } from '../shared/icons.js';
 import { readRows, planImport } from '../shared/logo-files.js';
 import { matches } from '../orders/js/suggestNames.js';
 
@@ -72,6 +73,11 @@ const save = (uid, p) => by(uid, 'os_logo_save', p);
 const names = async (uid, kind) => ((await by(uid, 'os_logo_list')).names[kind] || []).map((x) => (Array.isArray(x) ? x[0] : x));
 
 console.log('Logos and icons');
+
+await test('every icon to pick from can be drawn, a heart for people who give among them', () => {
+  for (const [key] of LOGO_ICONS) assert.ok(ICONS[key], key);
+  assert.ok(LOGO_ICONS.some(([key]) => key === 'heart'));
+});
 
 await test('the page folds a name exactly like the database', async () => {
   for (const w of ['Volt Hut', ' volt-hut ', 'https://www.volthut.com/x?y=1', 'http://volthut.shop', 'VOLT HUT, LLC', 'Volt Hut Inc.', 'McMaster', 'mcmaster.com', 'Digikey Electronics', 'The Home Depot', 'Café Ñandú', '日本', '  ', '', 'A.B.C. Co', 'co', 'volthut.co.uk', '3D-Print & Co.', 'Tab\tShop', 'x.io/a']) {
