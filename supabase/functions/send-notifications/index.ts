@@ -47,7 +47,13 @@ export type Message = {
   join?: string;
   /** SGAA (052): replies go to the alum who wrote, and the email says who it's from. */
   replyTo?: string; fromName?: string; footer?: string;
+  /** A request: its name, what it costs, where it's from, and how far it is. Shown above the text. */
+  request?: { title: string; amount: string; about: string; steps: Step[] };
+  /** "This message is late…", above everything else. */
+  late?: string;
 };
+/** One step of a request. back: it was sent back, so the first step is amber. */
+export type Step = { label: string; look: 'done' | 'now' | 'back' | 'todo' };
 
 /** A plain email address (no name, no line breaks): safe for a Reply-To header. */
 export const plainEmail = (s: unknown) => {
@@ -67,17 +73,17 @@ export const teamsLink = (s: unknown) => {
 export const logoUrl = (siteUrl: string) => (siteUrl ? `${siteUrl.replace(/#.*$/, '').replace(/\/?$/, '/').replace(/\/orders\/$/, '/')}shared/assets/solar-gators-logo.png` : '');
 
 const FALLBACK: Record<string, Template> = {
-  submitted: { subject: '{request_number} needs your approval', body: '{requester} submitted "{title}": {total} from {vendor}.' },
-  approved: { subject: '{request_number} was approved', body: '"{title}" was approved by {approver}.' },
-  ready_to_order: { subject: '{request_number} is ready to order', body: '"{title}" ({total} from {vendor}) is ready to order.' },
-  changes_requested: { subject: '{request_number}: changes requested', body: '{approver} asked for changes to "{title}":\n{comment}' },
-  rejected: { subject: '{request_number} was rejected', body: '{approver} rejected "{title}":\n{comment}' },
-  cancelled: { subject: '{request_number} was cancelled', body: '"{title}" was approved but cancelled by {approver} before it was ordered.\nWhy: {comment}' },
-  ordered: { subject: '{request_number} has been ordered', body: '"{title}" has been ordered.\nOrder / ticket number: {ticket}' },
-  received: { subject: '{request_number} has arrived', body: '"{title}" was marked received by {received_by}.\nWhere: {where}' },
-  purchase_step: { subject: '{request_number}: {step}', body: '"{title}" is now at "{step}" with purchasing.' },
-  items_changed: { subject: '{request_number}: the items changed', body: '{approver} changed the items on "{title}" (now {total}):\n{changes}\nWhy: {comment}' },
-  request_update: { subject: '{request_number} is now {status}', body: '"{title}" ({requester}) is now {status}. You\'re getting this because you watch it.' },
+  submitted: { subject: 'Needs your approval: {title}', body: '**{requester} asks for this.** You decide.' },
+  approved: { subject: 'Approved: {title}', body: '**{approver} approved it.** The Treasurer buys it next.' },
+  ready_to_order: { subject: 'Ready to order: {title}', body: '**{approver} approved it.** It\'s ready to buy.' },
+  changes_requested: { subject: 'Changes requested: {title}', body: '**{approver} asked for changes:**\n{comment}' },
+  rejected: { subject: 'Rejected: {title}', body: '**{approver} rejected it:**\n{comment}' },
+  cancelled: { subject: 'Cancelled: {title}', body: '**{approver} cancelled it.**\nWhy: {comment}' },
+  ordered: { subject: 'Ordered: {title}', body: '**It\'s on the way.** We tell you when it arrives.\nTicket number {ticket}' },
+  received: { subject: 'Arrived: {title}', body: '**It\'s here.** Marked received by {received_by}.\nWhere: {where}' },
+  purchase_step: { subject: '{step}: {title}', body: '**It\'s now at "{step}" with purchasing.**' },
+  items_changed: { subject: 'Items changed: {title}', body: '**{approver} changed the items:**\n{changes}\nWhy: {comment}' },
+  request_update: { subject: '{status}: {title}', body: '**It\'s now {status}.**\nYou\'re getting this because you watch it.' },
   sponsor_update: { subject: '{sponsor}: {what}', body: '{actor} updated {sponsor} on the Sponsors board: {what}.' },
   eval_update: { subject: 'Solar Evals: {what}', body: 'Hi {first_name}, {details}' },
   project_update: { subject: '{what}', body: 'Hi {first_name}, {details}' },
@@ -173,8 +179,26 @@ export function fill(template: string, values: Record<string, string>): string {
     .trim();
 }
 
+/** How far a request is, as steps; none for one that stopped. The event says it best; for the others, the status it had then. */
+export function requestSteps(event: string, status: string, alreadyPaid = false): Step[] {
+  const paid = alreadyPaid || /^(To be paid back|Paid back)$/i.test(status);
+  const names = paid ? ['Sent', 'Approved', 'Paid back'] : ['Sent', 'Approved', 'Ordered', 'Here'];
+  const at = ({ submitted: 'Submitted', approved: 'Approved', ready_to_order: 'Approved', changes_requested: 'Changes Requested', rejected: 'Rejected', cancelled: 'Cancelled',
+    ordered: 'Ordered', received: 'Received' } as Record<string, string>)[event] || status;
+  if (at === 'Changes Requested') return names.map((label, i) => (i ? { label, look: 'todo' } : { label: 'Sent back', look: 'back' }));
+  const done = ({ Submitted: 1, Approved: 2, Ordered: paid ? 2 : 3, Received: paid ? 2 : 4, 'To be paid back': 2, 'Paid back': 3 } as Record<string, number>)[at] || 0;
+  return done ? names.map((label, i) => ({ label, look: i < done - 1 ? 'done' : i === done - 1 ? 'now' : 'todo' })) : [];
+}
+
+/** The events about one request in Orders; every other message looks the way it did. */
+const REQUEST_EVENTS = ['submitted', 'approved', 'ready_to_order', 'changes_requested', 'rejected', 'cancelled', 'ordered', 'received', 'purchase_step', 'items_changed', 'request_update'];
+/** The ones that go to whoever asked for it; the others also say who that is. */
+const TO_REQUESTER = ['approved', 'changes_requested', 'rejected', 'cancelled', 'ordered', 'received', 'items_changed'];
+
 export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<string, any>): Message {
   const values = placeholders(row.payload || {}, settings?.siteUrl || '');
+  const request = REQUEST_EVENTS.includes(row.event);
+  if (request) values.title ||= values.request_number;
   const t: Template = { ...FALLBACK[row.event], ...(settings?.templates?.[row.event] || {}) };
   const sponsor = row.event.startsWith('sponsor_');
   const evals = row.event.startsWith('eval_');
@@ -182,7 +206,7 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   const sgaa = row.event.startsWith('sgaa_');
   const helper = { sgaa_confirm: 'Yes, that\'s from me', sgaa_answer: 'See it on the Alumni page', sgaa_became: 'See it on the Alumni page' }[row.event];   // to someone who offered help
   const events = row.event.startsWith('event_');
-  const all: [string, string][] = helper
+  const all: [string, string][] = helper || request
     ? []
     : sgaa
     ? [['From', values.from_name], ['Reply to', values.reply_to]]
@@ -205,9 +229,14 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     subject: fill(t.subject || '{request_number}', values).split('\n')[0] || 'one.solar',
     lines: fill(t.body || '', values).split('\n').filter(Boolean),
     link: values.link,
-    linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
+    linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : request ? (TO_REQUESTER.includes(row.event) ? 'See your request' : 'See the request') : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
     facts: row.event === 'test' ? [] : facts,
     logo: logoUrl(settings?.siteUrl || ''),
+    ...(request ? { request: {
+      title: values.title, amount: values.total,
+      about: [values.vendor, values.request_number, !TO_REQUESTER.includes(row.event) && values.requester ? `from ${values.requester}` : ''].filter(Boolean).join(' · '),
+      steps: requestSteps(row.event, values.status, row.payload?.already_paid === true),
+    } } : {}),
     ...(events && teamsLink(row.payload?.join_link) ? { join: teamsLink(row.payload.join_link) } : {}),
     ...(sgaa ? {
       replyTo: values.reply_to || undefined,
@@ -230,24 +259,57 @@ export function lateLine(row: Pick<Row, 'due_at'>, now = Date.now()): string {
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+/** A text's **bold words**, once it is safe to put in a page. */
+const bold = (html: string) => html.replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>');
+const unbold = (s: string) => s.replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '$1');
+
+/** The request above the text. Plain table cells with a background, because Outlook draws nothing else reliably. */
+function requestHtml(r: NonNullable<Message['request']>): string {
+  const color = { done: '#0b2341', now: '#0b2341', back: '#b45309', todo: '#d6dde6' };
+  const w = Math.floor(100 / (r.steps.length || 1));
+  const said = r.steps.map((s) => `${s.label}${s.look === 'todo' ? ' (not yet)' : s.look === 'done' ? ' (done)' : ' (now)'}`).join(', ');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>
+<td style="font-size:21px;font-weight:700;line-height:1.3;color:#1f2937">${escapeHtml(r.title)}</td><td align="right" valign="top" style="padding:3px 0 0 16px;font-size:18px;font-weight:700;white-space:nowrap;color:#1f2937">${escapeHtml(r.amount)}</td></tr></table>
+<p style="margin:3px 0 16px;color:#5d6673;font-size:14px">${escapeHtml(r.about)}</p>
+${r.steps.length ? `<table width="100%" cellpadding="0" cellspacing="0" role="img" aria-label="${escapeHtml(said)}" style="border-collapse:separate;margin:0 0 20px"><tr>${
+    r.steps.map((s, i) => `<td width="${w}%" height="8" bgcolor="${color[s.look]}" style="height:8px;line-height:8px;font-size:1px;background:${color[s.look]};border-radius:4px;${i ? 'border-left:4px solid #ffffff' : ''}">&nbsp;</td>`).join('')}</tr><tr>${
+    r.steps.map((s, i) => `<td width="${w}%" style="padding:7px 0 0 ${i ? 5 : 1}px;font-size:13px;color:${s.look === 'now' ? '#1f2937' : s.look === 'back' ? '#92400e' : '#5d6673'}">${['now', 'back'].includes(s.look) ? `<strong>${escapeHtml(s.label)}</strong>` : escapeHtml(s.label)}</td>`).join('')}</tr></table>` : ''}`;
+}
+
 export function emailHtml(m: Message, teamName = 'Solar Gators'): string {
   const facts = m.facts
     .map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0;color:#6b7280">${escapeHtml(k)}</td><td style="padding:2px 0">${escapeHtml(v)}</td></tr>`)
     .join('');
   return `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;color:#1f2937;max-width:560px">
-${m.lines.map((l) => `<p style="margin:0 0 10px">${escapeHtml(l)}</p>`).join('\n')}
+${m.late ? `<p style="margin:0 0 10px">${escapeHtml(m.late)}</p>` : ''}${m.request ? requestHtml(m.request) : ''}
+${m.lines.map((l) => `<p style="margin:0 0 10px">${m.request ? bold(escapeHtml(l)) : escapeHtml(l)}</p>`).join('\n')}
 ${facts ? `<table style="border-collapse:collapse;margin:12px 0;font-size:14px">${facts}</table>` : ''}
 ${m.join ? `<p style="margin:18px 0"><a href="${escapeHtml(m.join)}" style="background:#0b2341;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">Join on Teams</a></p>` : ''}
-${m.link ? `<p style="margin:18px 0"><a href="${escapeHtml(m.link)}" style="background:#f26b1d;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(m.linkLabel)}</a></p>` : ''}
+${m.link ? `<p style="margin:18px 0"><a href="${escapeHtml(m.link)}" style="background:${m.request ? '#c84e0b' : '#f26b1d'};color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:600">${escapeHtml(m.linkLabel)}</a></p>` : ''}
 ${m.logo ? `<img src="${escapeHtml(m.logo)}" alt="${escapeHtml(teamName)}" width="140" style="display:block;width:140px;height:auto;border:0;margin:28px 0 0">` : ''}
 <p style="margin:${m.logo ? '10px' : '24px'} 0 0;font-size:12px;color:#9ca3af">${escapeHtml(m.footer || `${teamName} · one.solar. You can turn these messages off in My account.`)}</p>
 </div>`;
 }
 
 export function emailText(m: Message): string {
-  return [...m.lines, '', ...m.facts.map(([k, v]) => `${k}: ${v}`), '', m.join ? `Join on Teams: ${m.join}` : '', m.link ? `${m.linkLabel}: ${m.link}` : '']
+  const r = m.request;
+  const steps = r?.steps.map((s) => (s.look === 'todo' ? `(${s.label})` : s.look === 'done' ? s.label : `[${s.label}]`)).join(' > ');
+  return [...(m.late ? [m.late, ...(r ? [''] : [])] : []), ...(r ? [[r.title, r.amount].filter(Boolean).join(', '), r.about, steps, ''] : []), ...(r ? m.lines.map(unbold) : m.lines), '', ...m.facts.map(([k, v]) => `${k}: ${v}`), '', m.join ? `Join on Teams: ${m.join}` : '', m.link ? `${m.linkLabel}: ${m.link}` : '']
     .join('\n')
     .trim();
+}
+
+/** The request in a Teams card: its amount beside the subject (which has its name), and its steps as colored boxes with the word in them. */
+function requestCard(m: Message) {
+  const r = m.request!;
+  const col = (text: string, more = {}) => ({ type: 'Column', width: 'stretch', items: [{ type: 'TextBlock', text, wrap: true, ...more }] });
+  return [
+    { type: 'ColumnSet', columns: [col(m.subject, { weight: 'Bolder', size: 'Medium' }), ...(r.amount ? [{ ...col(r.amount, { weight: 'Bolder', size: 'Medium' }), width: 'auto' }] : [])] },
+    { type: 'TextBlock', text: m.subject.includes(r.title) ? r.about : `${r.title} · ${r.about}`, isSubtle: true, wrap: true, spacing: 'None' },
+    ...(r.steps.length ? [{ type: 'ColumnSet', spacing: 'Medium', columns: r.steps.map((s) => ({
+      ...col(s.look === 'done' ? `✓ ${s.label}` : s.label, { size: 'Small', horizontalAlignment: 'Center', ...(s.look === 'todo' ? { isSubtle: true } : {}), ...(['now', 'back'].includes(s.look) ? { weight: 'Bolder' } : {}) }),
+      style: s.look === 'todo' ? 'emphasis' : s.look === 'back' ? 'warning' : 'accent', spacing: 'Small' })) }] : []),
+  ];
 }
 
 /** Adaptive card for Teams. */
@@ -257,7 +319,8 @@ export function teamsCard(m: Message) {
     $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
     version: '1.4',
     body: [
-      { type: 'TextBlock', text: m.subject, weight: 'Bolder', size: 'Medium', wrap: true },
+      ...(m.request ? requestCard(m) : [{ type: 'TextBlock', text: m.subject, weight: 'Bolder', size: 'Medium', wrap: true }]),
+      ...(m.late ? [{ type: 'TextBlock', text: m.late, wrap: true, spacing: 'Small' }] : []),
       ...m.lines.map((text) => ({ type: 'TextBlock', text, wrap: true, spacing: 'Small' })),
       ...(m.facts.length ? [{ type: 'FactSet', facts: m.facts.map(([title, value]) => ({ title, value })) }] : []),
       ...(m.logo ? [{ type: 'Image', url: m.logo, altText: 'Solar Gators', width: '120px', spacing: 'Large' }] : []),
@@ -420,7 +483,7 @@ async function handle(req: Request): Promise<Response> {
       try {
         const m = render(row, settings);
         const late = lateLine(row);
-        if (late) m.lines.unshift(late);
+        if (late) m.late = late;
         if (row.channel === 'email' && smtp) await sendViaSmtp(env, row.email, m, teamName);
         else if (flowUrl) await sendViaFlow(flowUrl, flowPayload(row, m, teamName));
         else throw refused(row.channel === 'email' ? 'Email isn\'t set up: add SMTP_USER and SMTP_PASS (or FLOW_URL).' : 'Teams isn\'t set up: add FLOW_URL.');

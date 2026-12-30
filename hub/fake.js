@@ -27,9 +27,9 @@ function todayFor(role) {
   return {
     season: '2026-2027',
     coming: [
-      { kind: 'event', title: 'General body meeting', starts_at: at(1, 18), ends_at: at(1, 19), location: 'NEB 100', role: '', going: 'yes', href: 'events/#/events/e/1' },
+      { kind: 'event', title: 'General body meeting', starts_at: at(1, 18), ends_at: at(1, 19), location: 'NEB 100', role: '', going: null, asks: true, others: ['Sam Example', 'Sue Example', 'Cass Example', 'Tess Example'], href: 'events/#/events/e/fake-1' },
       { kind: 'shift', title: 'Shop day', starts_at: at(3, 10), ends_at: at(3, 14), location: 'Shop', role: 'Fabrication', going: 'yes', href: 'events/#/events/s/1' },
-      { kind: 'event', title: 'Sponsor dinner', starts_at: at(6, 19), ends_at: at(6, 21), location: '', role: '', going: null, href: 'events/#/events/e/2' },
+      { kind: 'event', title: 'Sponsor dinner', starts_at: at(6, 19), ends_at: at(6, 21), location: '', role: '', going: 'yes', asks: true, others: ['Sam Example', 'Sue Example'], href: 'events/#/events/e/2' },
     ],
     requests: [
       { number: 'SG27-104', title: 'Battery spot welder tips', status: 'Submitted', updated_at: at(-1, 12) },

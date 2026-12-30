@@ -272,6 +272,8 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
 // ---- Notifications ---------------------------------------------------------------------------
 
+/** About one request in Orders: the message shows its steps by itself (supabase/functions/send-notifications). */
+const ORDERS_EVENT = (ev) => Boolean(ev) && !ev.app;
 /** Same filling rules as the Edge Function (lines whose placeholders are all empty are dropped). */
 function fill(template, values) {
   return String(template || '')
@@ -359,7 +361,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
               <div>
                 <div class="field"><label>Subject / Teams title</label><input type="text" data-t="subject" value="${esc(t.subject || '')}" maxlength="200"></div>
                 <div class="field"><label>Message</label><textarea data-t="body" rows="5">${esc(t.body || '')}</textarea>
-                  <div class="hint">A line whose placeholders are all empty is left out, e.g. "Comment: {comment}" when there's no comment. A button linking to the request is added automatically.</div></div>
+                  <div class="hint">A line whose placeholders are all empty is left out, e.g. "Comment: {comment}" when there's no comment. ${ORDERS_EVENT(ev) ? 'The request\'s name, amount and steps are shown above your text, and a button that opens it below. **Two stars** make words bold.' : 'A button linking to it is added automatically.'}</div></div>
               </div>
               <div class="template-preview"><div class="muted small">Preview</div><div id="preview">${preview(t)}</div></div>
             </div></td></tr>`
@@ -371,8 +373,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     const sgaa = editing === 'sgaa_message';
     const sample = sgaa ? SGAA_SAMPLE : SAMPLE;
     return `<strong>${esc(fill(t.subject, sample).split('\n')[0] || '(no subject)')}</strong>
-      ${fill(t.body, sample).split('\n').filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join('')}
-      <span class="btn btn-sm btn-primary" aria-hidden="true">${sgaa ? 'See your alumni messages' : 'Open SG26-014'}</span>`;
+      ${fill(t.body, sample).split('\n').filter(Boolean).map((l) => `<p>${esc(l).replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>')}</p>`).join('')}
+      <span class="btn btn-sm btn-primary" aria-hidden="true">${sgaa ? 'See your alumni messages' : ORDERS_EVENT(EVENTS.find((e) => e.key === editing)) ? 'See your request' : 'Open it'}</span>`;
   }
 
   const logTable = () => {

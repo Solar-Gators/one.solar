@@ -6,6 +6,7 @@ import { auth } from '../../auth.js';
 import { esc, fmtDateTime, fmtDate } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { OP_LABELS, KIND_LABELS } from '../../inventory/core.js';
+import { daysTo, divisionDot, face } from '../../../../shared/look.js';
 import { formDialog, invalidate, locCode, qty, itemHref, locHref, movementWhat, can } from './kit.js';
 
 /** Movements (newest first) → operations with their lines. */
@@ -56,6 +57,35 @@ export function historyList(groups, b, { showItem = false, empty = 'Nothing has 
       <ul class="inv-op-lines">${lines.map((m) => `<li>${lineText(m, b, { showItem })}</li>`).join('')}</ul>
       ${op.note ? `<div class="small muted">${esc(op.note)}</div>` : ''}
     </li>`;
+  }).join('')}</ul>`;
+}
+
+/** "Yesterday", "Dec 26", "Dec 26, 2025" */
+function onDay(day) {
+  const n = daysTo(day);
+  if (n === 0 || n === -1) return n ? 'Yesterday' : 'Today';
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', ...(day.slice(0, 4) === new Date().toLocaleDateString('en-CA').slice(0, 4) ? {} : { year: 'numeric' }) });
+}
+
+/** One item's history on its own page: who, what for, how many, when. A use says its subsystem; anything else says what it was. */
+export function itemHistory(groups, b, item) {
+  if (!groups.length) return '<p class="empty">Nothing has happened here yet.</p>';
+  return `<ul class="part-history">${groups.map(({ op, lines }) => {
+    const m = lines[0], moved = lines.length === 2 && Number(m.qty) === -Number(lines[1].qty);
+    const n = moved ? Math.abs(m.qty) : lines.reduce((t, x) => t + Number(x.qty), 0);
+    const used = op.kind === 'consume' || (m.kind === 'direct_use' && op.kind !== 'reverse');
+    const label = OP_LABELS[op.kind] || KIND_LABELS[m.kind] || op.kind;
+    const from = moved && (Number(m.qty) < 0 ? lines : [...lines].reverse());
+    const note = [moved && from[0].location_id !== from[1].location_id ? `${locCode(b, from[0].location_id)} to ${locCode(b, from[1].location_id)}` : '', used || op.kind === 'return' ? m.project : m.reason, op.note].filter(Boolean).join(' · ');
+    const forWhat = m.subsystem_name || m.division_name || (m.use_for === 'general' ? 'General shop' : '');
+    const who = (used && m.used_by_name) || op.actor_name || m.actor_name || 'Someone';
+    const day = m.occurred_on || String(op.created_at).slice(0, 10);
+    return `<li class="${op.reversed_by ? 'is-undone' : ''}" data-op="${esc(op.id)}">${face(who, { alone: false })}
+      <span class="part-who"><b>${esc(who)}</b>${note ? `<small>${esc(note)}</small>` : ''}</span>
+      <span class="part-for">${used && forWhat ? `${divisionDot(m.division_id)}<span><span class="sr-only">Used for </span>${esc(forWhat)}</span>` : `<span>${esc(label)}${forWhat && op.kind === 'return' ? ` · ${esc(forWhat)}` : ''}</span>`}${op.reversed_by ? ' <span class="chip chip-tone tone-gray">Undone</span>' : ''}</span>
+      <span class="part-n">${moved ? '' : n > 0 ? '+' : n < 0 ? '−' : ''}${esc(qty(Math.abs(n), { ...item, unit: item.unit === 'ea' ? '' : item.unit }))}</span>
+      <time datetime="${esc(day)}" title="${esc(fmtDateTime(op.created_at || m.created_at))}">${esc(onDay(day))}</time>
+      ${mayUndo(op) ? `<button type="button" class="btn btn-sm btn-ghost" data-undo="${esc(op.id)}">Undo</button>` : '<span class="part-no-undo"></span>'}</li>`;
   }).join('')}</ul>`;
 }
 

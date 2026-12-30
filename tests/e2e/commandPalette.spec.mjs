@@ -28,7 +28,7 @@ test('Ctrl+K finds a request by number and opens it; actions follow permissions;
 
   // a request number finds the request; a word finds requests and sponsors
   await pal(page).locator('input').fill('nickel');
-  await expect(pal(page).locator('.os-pal-row', { hasText: 'SG27-777 · Nickel strip for the pack' })).toBeVisible();
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'Nickel strip for the pack' })).toContainText(/SG27-777.*Submitted/);
   await expect(pal(page).locator('.os-pal-row', { hasText: 'Acme Nickel Supply' })).toBeVisible();
   await shot(page, 'palette-search');
   await pal(page).locator('input').fill('SG27-777');

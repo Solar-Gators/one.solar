@@ -30,13 +30,13 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
       return i.id;
     };
     const pack = await add('Pack drawing', { owner: true, due: late, blocked: true });
-    await add('Fuse study', { owner: true, due: soon });
+    const fuse = await add('Fuse study', { owner: true, due: soon });
     await add('Report template', {});
     await q(`insert into requests (request_number, title, status, season, requester, created_by) values ('SG27-950', 'Fuses', 'Ordered', (select value ->> 'season' from app_settings where key = 'general'), 'Alex', $1)`, [me]);
     await q(`insert into pm_refs (item_id, project_id, kind, ref_id) select $1, $2, 'order', id from requests where request_number = 'SG27-950'`, [pack, p.id]);
     const [r] = await q(`insert into pm_resources (project_id, url, title) values ($1, 'https://example.com/a', 'Data sheet') returning id`, [p.id]);
     await q('insert into pm_resource_links (resource_id, project_id, item_id) values ($1, $2, $3)', [r.id, p.id, pack]);
-    await q(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body) values ($1, $2, $3, 'comment', 'Sam commented on the pack', 'Two are **missing**'), ($1, $2, $3, 'status', 'Pack moved', '')`, [me, p.id, pack]);
+    await q(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body) values ($1, $2, $3, 'comment', 'Sam commented on the pack', 'Two are **missing**'), ($1, $2, $3, 'updated', 'Changed: Pack drawing', ''), ($1, $2, $4, 'status', 'Moved', '')`, [me, p.id, pack, fuse]);
   }, [day(-4), day(3)]);
 
   // ---- the List: counts; the choice holds on the Space's pages and starts fresh each time
@@ -145,7 +145,9 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await tabs.nth(1).click();
   await expect(page).toHaveURL(/#\/inbox\/updates$/);
   await expect(page.locator('.os-inbox-row')).toHaveCount(2);
-  await expect(page.locator('.os-inbox-list')).toContainText('Two are missing');
+  await expect(page.locator('.os-inbox-row', { hasText: 'Pack drawing' })).toContainText('4 days late');   // both of its updates are this row
+  await page.locator('.os-inbox-row', { hasText: 'Pack drawing' }).click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Two are missing');
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/updates.png' });
   await page.locator('[data-read-one]').click();
   await expect(tabs.nth(1)).toHaveText(/1 new/);
