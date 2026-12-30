@@ -224,7 +224,6 @@ const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
 export function ieInner(b, cfg, i, field, look = '', more = {}) {
-  if (look === 'face' && field === 'owner') return i.owner_id ? face(personName(b, i.owner_id)) : noOwner({ may: more.may !== false });
   if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
     case 'status': if (look === 'shape') return statusMark(cfg?.statusById.get(i.status_id));
