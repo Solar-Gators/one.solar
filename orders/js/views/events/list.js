@@ -11,6 +11,7 @@ import { eventStats, answersOf } from '../../events/stats.js';
 import { face } from '../../../../shared/look.js';
 import { loadBase, needsDatabase, header, eventHref, phaseChip, personName, remember, newEventAction, seesAll, runs, share, dayKey } from './kit.js';
 import { eventRow, eventTile, eventFacts, kindFact, whenChip, ANSWERS, answersBar } from './row.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 const TABS = [['events', 'Events'], ['polls', 'Find a time'], ['schedules', 'Shift schedules']];
 const tabsNav = (tab) => `<nav class="page-tabs" aria-label="Show">${TABS.map(([k, l]) => `<a href="#/events/all${k === 'events' ? '' : `?tab=${k}`}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>`;
@@ -41,7 +42,7 @@ export async function renderEventList(el, ctx) {
   const seg = `<div class="pm-seg" role="group" aria-label="When">${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'Everything']]
     .map(([k, l]) => `<button type="button" data-when="${k}" class="${state.when === k ? 'is-on' : ''}" aria-pressed="${state.when === k}">${l}</button>`).join('')}</div>`;
 
-  el.innerHTML = `${takeFlash()}${newEventAction()}${header('All events', 'Every event you can see.')}
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'All events'), 'Every event you can see.')}
     ${tabsNav('events')}
     ${listBar({ placeholder: 'Find an event…', filters, values, extra: seg })}
     <div data-list></div>`;
@@ -112,7 +113,7 @@ async function renderOthers(el, tab) {
   const pollState = (p) => (p.closed_at || (p.deadline && new Date(p.deadline) <= now) ? ['gray', p.event_id ? 'Decided' : 'Closed'] : ['green', 'Open']);
   const schState = (s) => (s.is_template ? ['purple', 'Template'] : { draft: ['gray', 'Draft'], published: ['green', 'Published'], closed: ['amber', 'Sign-up closed'] }[s.status]);
   const chip = ([t, l]) => `<span class="chip-tone tone-${t}">${esc(l)}</span>`;
-  el.innerHTML = `${takeFlash()}${header(tab === 'polls' ? 'Find a time' : 'Shift schedules', tab === 'polls' ? 'Polls asking people when they\'re free.' : 'Shifts people sign up for or are given.')}
+  el.innerHTML = `${takeFlash()}${header(appTitle('events', tab === 'polls' ? 'Find a time' : 'Shift schedules'), tab === 'polls' ? 'Polls asking people when they\'re free.' : 'Shifts people sign up for or are given.')}
     ${tabsNav(tab)}
     <section class="card">${list.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>${tab === 'polls' ? 'Poll' : 'Schedule'}</th><th>Organizer</th><th>Made</th><th>Status</th></tr></thead><tbody>
       ${list.map((x) => {

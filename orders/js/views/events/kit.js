@@ -7,7 +7,7 @@ import { api } from '../../api.js';
 import { esc, todayISO, COLOR_TONES } from '../../ui.js';
 import { pct } from '../../events/stats.js';
 import { ev } from '../../events/api.js';
-import { phase, inviteText, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
+import { phase, inviteText, dayKey, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
 import { friendly } from '../projects/kit.js';
 export { formDialog, toast, attempt, friendly } from '../projects/kit.js';
 
@@ -77,8 +77,7 @@ export const organizes = (x) => !!x && (x.host_id === auth.user?.id || (x.cohost
 export const dayText = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 export const timeText = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 export const spanText = (e) => `${timeText(e.starts_at)} – ${timeText(e.ends_at)}`;
-/** A local calendar day key ("2026-12-08") for grouping. */
-export const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export { dayKey };
 /**
  * The same thing for several, one after another; one that doesn't work doesn't stop the rest. { done: [{ x, result }],
  * failed: [{ x, why }], said: "Not done: Max Member (…)" }

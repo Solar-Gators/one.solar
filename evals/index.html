@@ -11,10 +11,10 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <script src="../shared/theme.js"></script>
 <link rel="stylesheet" href="../shared/onesolar.css">
-<!-- Lato is only for the rubric pages, so they match the paper form. -->
+<!-- Lato is only for the rubric pages, so they match the paper form; Source Serif for the title of an opened evaluation. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;0,900;1,400&family=Source+Serif+4:wght@700&display=swap" rel="stylesheet">
 <style>
 /* =========================================================
    APP CHROME: the shared one.solar look (../shared/onesolar.css),
@@ -282,7 +282,6 @@ table.list .none{color:var(--muted);text-align:center;padding:22px}
 .st.self{background:var(--st-neutral-bg);color:var(--st-neutral-fg);border:1px solid var(--st-neutral-bd)}
 
 /* ---------- the member's self-eval: a few written questions ---------- */
-.qa{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);padding:18px 22px 22px;max-width:820px;margin-bottom:18px}
 .qa .hdr{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .qa .hdr .fl{margin-top:8px}
 .qa .hdr .hv{font-size:14px;color:var(--ink-2);min-height:20px}
@@ -491,7 +490,9 @@ table.list.asg-t{min-width:0}
 @media print{
   html,body{background:#fff!important}
   #evLeft,.topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.ev-scores,.os-next,.empty,.os-toast,dialog,.ed{display:none!important}
-  .qa{box-shadow:none;border:0;max-width:none}
+  .ev-letter:not(.is-self){display:none!important}   /* the form below says who and when itself */
+  .ev-letter.is-self{--navy:#0b2545;--muted:#5d6d7e;--ink:#1d2a36;--ink-2:#34414e;--line:#cfd8df;max-width:none;padding:.45in .6in;border:0;box-shadow:none;background:#fff;color:var(--ink)}
+  .ev-private{display:none}
   .layout{display:block}
   main{padding:0}
   .sheets{overflow:visible;padding:0}
@@ -612,24 +613,41 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
 .inbox .ev-wait .btn{justify-content:center;padding:7px 10px;font-size:13.5px}
 .ev-old{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0;color:var(--muted);font-size:13.5px}
 
-.ev-scores{margin-bottom:14px;padding:16px 20px;max-width:1056px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel)}
-.ev-scores-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+/* ---------- an opened evaluation: a letter (pictures.js letterHTML) ---------- */
+.ev-open > *{max-width:820px;margin-inline:auto}
+.ev-open.is-wide > *,.ev-open > .sheets{max-width:1056px}
+.ev-top{align-items:center;margin-bottom:12px}
+.ev-about{margin:0;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.ev-about .st{margin-left:8px}
+.ev-letter{margin-bottom:14px;padding:30px 44px 24px;border:1px solid var(--line);border-radius:3px;background:var(--panel);box-shadow:0 1px 2px #0b254510,0 10px 28px #0b254514}
+.ev-letter-top{display:flex;align-items:flex-start;gap:14px;padding-bottom:14px;border-bottom:2px solid var(--navy)}
+.ev-letter-top > div{flex:1;min-width:0}
+.ev-letter h2{font:700 26px/1.2 "Source Serif 4",Georgia,serif;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}
+.ev-letter-top p{margin:4px 0 0;color:var(--muted);font-size:14.5px;overflow-wrap:anywhere}
+.ev-letter-top .ev-private{margin-top:6px}
+.ev-foot{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.ev-letter .qa .hdr{padding-top:8px}
+.ev-letter.is-wide{padding-block:20px 16px}
+.ev-letter.is-wide .ev-foot{margin-top:10px}
+.ev-scores{padding-top:14px}
 .ev-private{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:13px}
-.ev-scale,.ev-scores li{display:grid;grid-template-columns:minmax(110px,190px) minmax(0,1fr) 130px;align-items:center;gap:0 60px}
-.ev-scale{margin-top:10px;padding-bottom:6px;font-size:12.5px;color:var(--muted)}
-.ev-scale > div{position:relative;height:2.6em}
-.ev-scale > div span{position:absolute;bottom:0;width:104px;margin-left:-52px;text-align:center;line-height:1.25}
-.ev-scores li{min-height:38px;border-top:1px solid var(--border-soft);font-size:14px}
-.ev-scores li b{font-weight:600;overflow-wrap:anywhere}
-.ev-line{position:relative;height:24px}
-.ev-line::before{content:"";position:absolute;top:11px;left:0;right:0;height:2px;background:var(--line)}
+.ev-scale,.ev-scores li{display:grid;grid-template-columns:190px minmax(0,1fr) 120px;align-items:center;gap:0 14px}
+.ev-scale{padding-bottom:4px;font-size:12px;color:var(--muted)}
+.ev-scale > div{position:relative;height:1.5em;margin:0 12px}
+.ev-scale > div span{position:absolute;bottom:0;max-width:33%;transform:translateX(-50%);line-height:1.25;text-align:center}
+.ev-scale > div span:first-child{left:-12px!important;transform:none;text-align:left}
+.ev-scale > div span:last-child{right:-12px;left:auto!important;transform:none;text-align:right}
+.ev-scores li{min-height:31px;font-size:14px}
+.ev-scores li > b{font-weight:400;overflow-wrap:anywhere}
+.ev-line{position:relative;height:24px;margin:0 12px}
+.ev-line::before{content:"";position:absolute;top:11px;left:-12px;right:-12px;height:2px;background:var(--line)}
 .ev-line > *{position:absolute;top:12px;transform:translate(-50%,-50%)}
 .ev-line i{width:2px;height:8px;background:var(--line)}
 .ev-line s{height:4px;transform:translateY(-50%);background:color-mix(in srgb,var(--blue) 50%,var(--surface))}
 .ev-line em{width:13px;height:13px;border:2px solid var(--blue);border-radius:50%;background:var(--panel)}
 .ev-line strong{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--panel);font-size:12.5px;font-weight:700}
 .ev-moved{color:var(--muted);font-size:13px}
-.ev-level{display:none}
+.ev-n{display:none}
 .ev-legend{display:flex;gap:16px;margin:10px 0 0;color:var(--muted);font-size:13px}
 .ev-legend span{display:inline-flex;align-items:center;gap:6px}
 .ev-legend i{width:12px;height:12px;border:2px solid var(--blue);border-radius:50%}
@@ -650,11 +668,16 @@ main > .os-next{max-width:1056px}
   .ev-days{grid-column:3;grid-row:1;justify-self:end}
   .inbox .ev-wait .btn{grid-column:2 / -1;grid-row:3;min-height:40px;justify-self:stretch}
   .ev-order{display:none}
-  .ev-scores{padding:14px}
-  .ev-scale{display:none}
-  .ev-scores li{grid-template-columns:minmax(0,1fr);gap:2px;padding:9px 0}
-  .ev-scores li .ev-line{margin:0 12px}
-  .ev-level{display:inline}
+  .ev-letter{padding:20px 16px 16px}
+  .ev-letter h2{font-size:21px}
+  .ev-letter .ev-private,.ev-scale,.ev-scores .ev-line,.ev-legend{display:none}
+  .ev-scores{padding-top:8px}
+  .ev-letter .ev-foot{margin-top:10px}
+  .ev-top .ev-wide{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* a letter to you: its name and both buttons fit on one line */
+  .ev-top:has(.ev-wide){flex-wrap:nowrap}
+  .ev-top:has(.ev-wide) .tb-a{flex:none}
+  .ev-scores li{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);min-height:30px;padding:4px 0;border-bottom:1px solid var(--border-soft)}
+  .ev-n{display:inline;margin-right:6px;color:var(--ink);font-size:14px}
 }
 </style>
 </head>
@@ -851,7 +874,7 @@ startRichText();   // long answers and notes get a formatting toolbar (textarea 
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
-import { mountFrame } from "../shared/frame.js";
+import { mountFrame, updateCrumbs } from "../shared/frame.js";
 import { showWayBack } from "../shared/way-back.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -866,7 +889,8 @@ import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js"
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
-import { selfCard, queueOf, queueHTML, scoresHTML } from "./pictures.js";
+import { appTitle } from "../shared/icons.js";
+import { selfCard, queueOf, queueHTML, scoresHTML, letterTitle, letterFrom, letterHTML } from "./pictures.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
 
 const ORDERS_URL = appUrl("orders/");
@@ -1533,6 +1557,7 @@ function render(){
   else if (section === "summary") renderSummary();
   else if (section === "assign") renderAssign();
   else renderList();
+  updateCrumbs();   // the top bar says which page this is
 }
 
 /* =========================================================
@@ -1688,7 +1713,7 @@ function renderAssign(){
   if (!typeById(asgView.type)) asgView.type = (types.find(t => t.settings?.assigned) || typeById("eboard") || types[0])?.id || "member";
   const ty = typeById(asgView.type), s = ty.settings, ev = lc(L(s, "evaluator")), subj = lc(L(s, "subject"));
   const rs = assignments.filter(a => a.type_id === ty.id);
-  let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)");
+  let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)", true);
   h += `<div class="setup ch-page">`;
   h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar roles: give people their roles in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
   h += chartUseHTML();
@@ -1839,7 +1864,7 @@ async function renderSummary(){
   if (!typeOptions.some(t => t.id === sumView.type)) sumView.type = typeOptions[0]?.id || "member";
   const asked = location.hash.startsWith("#/summary/evals?") ? new URLSearchParams(location.hash.split("?")[1]) : null;
   if (asked && typeOptions.some(t => t.id === asked.get("type"))) sumView.type = asked.get("type");
-  if (asked) { m.innerHTML = toolbarHTML("Summary", `<div class="meta">The evals behind one score.</div>`, "", "var(--orange)") + `<div class="sum">${sumErr ? `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>` : ""}${sumBehindHTML(asked)}</div>`; return; }
+  if (asked) { m.innerHTML = toolbarHTML("Summary", `<div class="meta">The evals behind one score.</div>`, "", "var(--orange)", true) + `<div class="sum">${sumErr ? `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>` : ""}${sumBehindHTML(asked)}</div>`; return; }
   const s = summarize(sumRows, {typeId: sumView.type});
   const divNames = [...new Set(sumRows.filter(e => (e.type_id || "member") === sumView.type).map(e => (e.division || "").trim().replace(/\s+/g, " ").toLowerCase()).filter(Boolean))].sort();
   sumColorMap = new Map(divNames.map((n, k) => [n, SUM_COLORS[k % SUM_COLORS.length]]));
@@ -1850,7 +1875,7 @@ async function renderSummary(){
   const typeSel = typeOptions.length > 1 ? `<label class="sum-ctl">Eval type <select class="sel" data-act="sumType">${typeOptions.map(t => `<option value="${esc(t.id)}"${t.id === sumView.type ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "";
   const semSel = semList.length ? `<label class="sum-ctl">Semester <select class="sel" data-act="sumSem">${semList.slice().reverse().map(x => `<option${x === sumView.sem ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>` : "";
   let h = toolbarHTML("Summary", `<div class="meta">Team-wide numbers, semester by semester. Only people whose role can “See all evals” see this page.</div>`,
-    `<button class="btn" data-act="sumReload">Refresh</button>`, "var(--orange)");
+    `<button class="btn" data-act="sumReload">Refresh</button>`, "var(--orange)", true);
   h += `<div class="sum"><div class="sum-bar"><div class="sum-tabs" role="group" aria-label="Summary view">${tabBtn("scores", "Scores")}${tabBtn("makeup", "Team makeup")}</div>${typeSel}${semSel}</div>`;
   if (sumErr) h += `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>`;
   h += sumView.tab === "makeup" ? sumMakeupHTML(allSems) : sumScoresHTML(s);
@@ -2009,8 +2034,10 @@ function renderSide(){
     </div>`;
 }
 
-function toolbarHTML(t, meta, acts, color){
-  return `<div class="tb"><div class="tb-t" style="--c:${esc(color || t?.color || "#888")}"><h2>${esc(t?.name != null ? t.name : t)}</h2>${meta}</div><div class="tb-a">${acts}</div></div>`;
+/* front: a page of the menu, not one eval or form; its title has the mark of Solar Evals */
+function toolbarHTML(t, meta, acts, color, front = false){
+  const name = esc(t?.name != null ? t.name : t);
+  return `<div class="tb"><div class="tb-t" style="--c:${esc(color || t?.color || "#888")}"><h2>${front ? appTitle("evals", name) : name}</h2>${meta}</div><div class="tb-a">${acts}</div></div>`;
 }
 function draftBanner(t){
   if (!draft || draft.trackId !== t.id) return "";
@@ -2749,7 +2776,7 @@ function renderList(){
   const sent = !!card.id && !unfinished;   // it's in: another one is possible, but not the next thing to do
   const acts = (subject && unfinished < subjectTypes().length ? `<button class="btn" data-act="newSelf"${writer || sent ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
     + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
-  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + queue + card.html;
+  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)", true) + queue + card.html;
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
@@ -3108,6 +3135,10 @@ function notesHTML(e){
       : `<div class="nb" style="color:var(--muted)">None yet. ${(e.input_ids || []).length ? `They can leave notes here while it's a draft.` : `Add who gives input above.`} Only you see them.</div>`}</div>`;
 }
 
+/** The line above the letter: whose it is and from when, and what can be done with it. */
+const openTopHTML = (e, badge, acts, about = [e.member_name || `Unnamed ${lc(L(S(e), "subject"))}`, (e.semester || "").trim()].filter(Boolean).map(esc).join(", ")) => `<div class="tb ev-top"><p class="ev-about" data-crumb="${about}">${about}${badge} <span class="savest" id="saveState"></span></p><div class="tb-a">${acts}</div></div>`;
+/** Every type but the member eval is named in the letter's second line, unless its title is that name already. */
+const letterType = e => (e.type_id || "member") !== "member" && /\b(eval|evaluation|review)s?\b/i.test(typeName(e)) ? typeName(e) : "";
 /** 055: why someone sees an eval that isn't theirs: their role can "See every eval (troubleshooting)". */
 const TROUBLESHOOT_NOTE = "You can read this because your role can <b>See every eval (troubleshooting)</b>. It's read only, and the people involved aren't told.";
 function renderEval(){ drawEval(); showLeft(); }
@@ -3123,9 +3154,10 @@ function drawEval(){
   const who = esc(e.member_name || `the ${lc(L(s, "subject"))}`), shareable = v.subject === "shared";
   const keeps = !mine && e.keeper_id === me.id;   // 150: its writer left before sharing it, and I took it over
   m.classList.toggle("filling", live);
-  const meta = `<div class="meta">${statusBadge(e.status, e.kind, e)} · ${esc(typeName(e))} · ${esc(formLabel(e))} · written by <b>${esc(personName(e.evaluator_id) || "a former member")}</b>
-     · updated ${fmtDate(e.updated_at)}${e.shared_at ? ` · shared ${fmtDate(e.shared_at)}` : ""} <span class="savest" id="saveState"></span></div>`;
-  let acts = `<a class="btn" href="#/evals">All evaluations</a>`;
+  const own = e.subject_id === me.id || e.member_id === me.id, reads = isMyShared(e);
+  // what the top said before is all still here: the status beside the name (at the foot of a letter to you), the rest at the foot
+  const foot = `${reads ? `${statusBadge(e.status, e.kind, e)} · ` : ""}${esc(typeName(e))} · ${esc(formLabel(e))} · updated ${fmtDate(e.updated_at)}${e.shared_at ? ` · shared ${fmtDate(e.shared_at)}` : ""}`;
+  let acts = `<a class="btn" href="#/evals">${reads ? '<span>All<span class="ev-wide"> evaluations</span></span>' : "All evaluations"}</a>`;
   if (mine) {
     if (e.status === "draft") acts += `<button class="btn btn-danger" data-act="evDelete">Delete draft</button><button class="btn btn-primary" data-act="evStatus" data-s="final">Mark finished</button>`;
     if (e.status === "final") {
@@ -3139,7 +3171,7 @@ function drawEval(){
     if (e.status === "shared") acts += `<button class="btn" data-act="evStatus" data-s="final">Stop sharing</button>`;
   }
   acts += `<button class="btn" data-act="evPrint">Print / PDF</button>`;
-  let h = toolbarHTML(e.member_name || `Unnamed ${lc(L(s, "subject"))}`, meta, acts, "var(--orange)");
+  let h = openTopHTML(e, reads ? "" : statusBadge(e.status, e.kind, e), acts);
   const list = st => listText(readers(e, st)) || "nobody else";
   let tip = "";
   if (mine) {
@@ -3166,8 +3198,10 @@ function drawEval(){
   if (!tip && !mine && !isMyShared(e) && can("evals.all")) tip = TROUBLESHOOT_NOTE;
   if (tip) h += `<div class="banner note"><span class="bt">${tip}</span>${live && !linked && s.subjects.rule === "anyone" && !e.subject_id && v.subject !== "never"
     ? `<label class="inl">${esc(L(s, "subject"))}'s email <input class="fi" id="evEmail" type="email" value="${esc(e.member_email)}" placeholder="so they can read it" maxlength="200"></label>` : ""}</div>`;
-  if (isMyShared(e)) {
-    h += scoresHTML(e, evalState.before);
+  h += letterHTML({cls:reads ? "" : "is-wide", footHtml:foot, bodyHtml:reads ? scoresHTML(e, evalState.before) : "",
+    title:letterTitle({name:e.member_name, semester:e.semester, type:typeName(e), role:L(s, "subject"), own}),
+    from:letterFrom({semester:e.semester, type:letterType(e), writer:personName(e.evaluator_id), label:L(s, "evaluator"), own, mine})});
+  if (reads) {
     if (iCanComment(e) && !(e.member_comments || "").trim()) h += nextCard({title:"Add your side", tileHtml:kindTile("comment", {name:""}), level:3,
       factsHtml:`<span>Your comments go on the eval next to ${esc(personName(e.evaluator_id).split(" ")[0] || "the evaluator")}'s. You haven't written any.</span>`,
       actionsHtml:`<button type="button" class="btn btn-primary" data-act="goComment">Write a comment</button>`});
@@ -3180,7 +3214,7 @@ function drawEval(){
     if (iCanComment(e)) h += `<div class="notesbox"><h4>Your comments</h4><span class="savest" id="mcState"></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea></div>`;
     else if (e.member_comments) h += `<div class="notesbox"><h4>${who}'s comments${e.member_commented_at ? ` · ${fmtDate(e.member_commented_at)}` : ""}</h4><div class="nb"><span style="white-space:pre-wrap">${esc(e.member_comments)}</span></div></div>`;
   }
-  m.innerHTML = h; afterPages(); showSaveState(); showAsides();
+  m.innerHTML = `<div class="ev-open${reads ? "" : " is-wide"}">${h}</div>`; afterPages(); showSaveState(); showAsides();
 }
 const rubricHasComments = e => (e.rubric?.pages || []).some(p => (p.boxes || []).some(isMemberBox));
 
@@ -3201,13 +3235,15 @@ function renderSelf(){
   const m = $("#main"), e = evalState.row, s = S(e), live = evalLive(), mine = e.evaluator_id === me.id, ce = evalState.other;
   const evL = L(s, "evaluator"), ceName = esc(personName(e.ce_id) || `your ${evL}`);
   m.classList.toggle("filling", live);
-  const meta = `<div class="meta">${statusBadge(e.status, "self")} · ${esc(typeName(e))} · ${esc(formLabel(e))} · ${mine ? "your self-evaluation" : `by <b>${esc(e.member_name)}</b>`}
-     · ${esc(evL)} <b>${esc(personName(e.ce_id) || "not picked yet")}</b>${e.finalized_at ? ` · submitted ${fmtDate(e.finalized_at)}` : ""} <span class="savest" id="saveState"></span></div>`;
+  const foot = `${mine ? "Your self-evaluation" : "Self-evaluation"} · ${esc(typeName(e))} · ${esc(formLabel(e))}${e.finalized_at ? ` · submitted ${fmtDate(e.finalized_at)}` : ""}`;
   let acts = `<a class="btn" href="#/evals">All evaluations</a>`;
   if (mine && e.status === "draft") acts += `${e.preview ? `<button class="btn" data-act="pvExit">End preview</button>` : `<button class="btn btn-danger" data-act="evDelete">Delete draft</button>`}<button class="btn btn-primary" data-act="selfSubmit">Submit to ${e.ce_id ? ceName : `your ${esc(evL)}`}</button>`;
   if (mine && e.status !== "draft" && !ce) acts += `<button class="btn" data-act="selfBack">Take back</button>`;
   acts += `<button class="btn" data-act="evPrint">Print / PDF</button>`;
-  let h = toolbarHTML(mine ? "Your self-evaluation" : `${e.member_name || L(s, "subject")}'s self-evaluation`, meta, acts, "var(--orange)");
+  let h = openTopHTML(e, statusBadge(e.status, "self"), acts);
+  const letter = (cls, bodyHtml = "") => letterHTML({cls, bodyHtml, footHtml:foot,
+    title:letterTitle({name:e.member_name, semester:e.semester, type:typeName(e), role:L(s, "subject"), own:mine, self:true}),
+    from:letterFrom({semester:e.semester, type:letterType(e), writer:e.member_name, label:evL, mine, self:true, to:personName(e.ce_id)})});
   if (e.preview) h += `<div class="banner preview"><span class="bt"><b>Preview as a member.</b> This is what someone sees while they fill out their ${esc(typeName(e))} self-evaluation, with your name in it.
     Type, pick and press anything: nothing is saved, submitted or emailed.</span><button class="btn" data-act="pvExit">Back to Setup</button></div>`;
   if (!mine && e.ce_id !== me.id && can("evals.all")) h += `<div class="banner note"><span class="bt">${TROUBLESHOOT_NOTE}</span></div>`;
@@ -3221,10 +3257,10 @@ function renderSelf(){
   else if (mine) tip = `Submitted to ${ceName}. ${answersWhen(s)}${after}` + (e.meeting_at ? ` <br>Your eval meeting: ${meetingText(e)}.` : "");
   else tip = `${esc(e.member_name)}'s own answers.${e.meeting_at ? ` Eval meeting: ${meetingText(e)}.` : ""}${ce ? ` <a href="#/evals/${esc(ce.id)}">Open the eval</a>` : ""}`;
   h += `<div class="banner note"><span class="bt">${tip}</span></div>`;
-  if (qs) { m.innerHTML = h + selfFormHTML(e, live, qs); showSaveState(); return; }
-  h += inputBarHTML(e, "subject") + reviewHTML(ce, e);
+  if (qs) { m.innerHTML = `<div class="ev-open">${h}${letter("is-self", selfFormHTML(e, live, qs))}</div>`; showSaveState(); return; }
+  h += letter("is-wide") + inputBarHTML(e, "subject") + reviewHTML(ce, e);
   h += `<div class="sheets"><div class="sheetwrap">${pagesHTML(e.rubric, {mode:"fill", ev:e, live, who:"Self-evaluation", label:e.semester || ""})}</div></div>`;
-  m.innerHTML = h; afterPages(); showSaveState();
+  m.innerHTML = `<div class="ev-open is-wide">${h}</div>`; afterPages(); showSaveState();
 }
 function selfFormHTML(e, live, qs){
   const s = S(e), top = s.form.track;
@@ -3750,7 +3786,7 @@ function renderGroups(){
         <button class="btn btn-primary" data-act="gSave" data-g="${esc(id)}"${d.dirty ? "" : " disabled"}>Save</button></span></div></div>`;
   };
   $("#main").innerHTML = toolbarHTML("Groups", `<div class="meta">Named lists of people for “who evaluates whom”, e.g. the leads who give input on a CE's eval. Changing a group changes who fits, right away.</div>`,
-      `<button class="btn btn-primary" data-act="gNew"${groupDrafts.new ? " disabled" : ""}>+ New group</button>`, "var(--navy)")
+      `<button class="btn btn-primary" data-act="gNew"${groupDrafts.new ? " disabled" : ""}>+ New group</button>`, "var(--navy)", true)
     + `<div class="setup">${groupDrafts.new ? card("new", null) : ""}${groups.map(g => card(g.id, g)).join("") || (groupDrafts.new ? "" : `<div class="empty"><h3>No groups yet</h3><p>Make one when a role isn't enough, e.g. “Leads” or “Advisors”.</p></div>`)}</div>`;
 }
 function groupInput(t){

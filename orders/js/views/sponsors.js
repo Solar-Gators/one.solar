@@ -23,7 +23,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO, sortRows, sortSelect, bindSorting } from '../ui.js';
 import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track } from '../../../shared/look.js';
-import { icon } from '../../../shared/icons.js';
+import { appTitle, icon } from '../../../shared/icons.js';
 import { whole } from './financeParts.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
@@ -157,7 +157,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   try {
     cards = await api.listSponsorCards();
   } catch {
-    el.innerHTML = `<div class="page-header"><div><h1>Sponsors</h1></div></div>
+    el.innerHTML = `<div class="page-header"><div><h1>${appTitle('sponsors', 'Sponsors')}</h1></div></div>
       <div class="alert alert-info">The Sponsors board needs database update <code>015_sponsors.sql</code>.</div>`;
     return;
   }
@@ -216,7 +216,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     ${takeFlash()}
     <div class="page-header">
       <div>
-        <h1>Sponsors</h1>
+        <h1>${appTitle('sponsors', 'Sponsors')}</h1>
         <p class="subtitle">${introText('sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.')}</p>
       </div>
       <div class="card-actions">

@@ -14,6 +14,7 @@ import { canMark, receivedButton, bindReceive } from './receiveButtons.js';
 import { daysOnTheWay, team, whereNow, whatIs, waited } from '../journey.js';
 import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, whatFrom, yourTurn } from '../requestRows.js';
 import { emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
+import { appTitle } from '../../../shared/icons.js';
 
 const APPROVALS = 5, MOVING = 5, LATELY = 3;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -101,7 +102,7 @@ export async function renderHome(el, { config, rerender }) {
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header home-head">
-      <div><h1>Orders</h1>${introText('home', '') ? `<p class="subtitle">${introText('home', '')}</p>` : ''}</div>
+      <div><h1>${appTitle('orders', 'Orders')}</h1>${introText('home', '') ? `<p class="subtitle">${introText('home', '')}</p>` : ''}</div>
       ${nothing ? '' : `<div class="card-actions">${newButton}</div>`}
     </div>
     ${load.note()}

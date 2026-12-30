@@ -16,6 +16,7 @@ import { withReceive, statusSaidAbove, bindReceive } from './receiveButtons.js';
 import { team, approversOf, firstName } from '../journey.js';
 import { rows as rowList, yourTurn } from '../requestRows.js';
 import { face, vendorTile } from '../../../shared/look.js';
+import { appTitle } from '../../../shared/icons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
@@ -132,7 +133,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
     ${load.note()}
     <div class="page-header">
       <div>
-        <h1>Requests</h1>
+        <h1>${appTitle('orders', 'Requests')}</h1>
         ${isCurrent && !introText('requests', '') ? '' : `<p class="subtitle">${isCurrent ? introText('requests', '') : `Past season: ${esc(season)}.`}</p>`}
       </div>
       <div class="card-actions"><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>

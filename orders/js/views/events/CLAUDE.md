@@ -6,6 +6,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | File | What it is |
 | --- | --- |
 | `home.js`, `list.js` | My schedule; all events |
+| `weeks.js` | My schedule's next three weeks: how each day is drawn and pressed (which day holds what: `events/weeks.js`) |
 | `row.js` | What an event looks like in a list and at the top of its page: calendar page, kind, time, place |
 | `event.js`, `form.js`, `checkin.js` | One event and its attendance list; making one; the rotating QR code |
 | `poll.js` | "Find a time" |
@@ -22,7 +23,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 
 No page, tested in Node, in `orders/js/events/`: `core.js`, `stats.js`, `slots.js` (poll grid, time zones), `shifts.js`
 (coverage, repeats, suggestions), `ics.js` (calendar file), `teams.js` (which Teams addresses count, when Join shows),
-`lessons.js` (which past answers to show). `api.js` there holds every read and database call (`ev.…`).
+`lessons.js` (which past answers to show), `weeks.js` (the next three weeks). `api.js` there holds every read and database call (`ev.…`).
 
 ## Traps
 - **A shift is an event** (`ev_events.kind = 'shift'`). Anything that lists events has to decide whether shifts belong.

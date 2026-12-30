@@ -11,7 +11,7 @@ import { pm } from '../../projects/api.js';
 import { relDay, firstNames, isProcess } from '../../projects/core.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, typeBadge, ie, ieInner, can, mayMoveItem, toast, attempt, personName, waitingOn } from './kit.js';
 import { daysTo, divisionDot, face, firstUp, kindTile, loadDivisionColors, nextCard, ring, workKind } from '../../../../shared/look.js';
-import { icon } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../../easyMoves.js';
 import { supabase } from '../../supabase.js';
 import { carsAt, carFilter } from './cycles.js';
@@ -135,7 +135,7 @@ export async function renderMyWork(el, { config, rerender }) {
   const drawn = spaces.includes('pm-car-stage');
   // On a phone the list of Spaces is under the work. Under the 3D car is a strip of the page: the card sits in it.
   const below = !drawn && matchMedia('(max-width: 760px)').matches;
-  el.innerHTML = `${below ? '' : spaces}${drawn ? nextUp() : ''}${header('My work', open.length ? `${open.length} open${lateN ? `, ${lateN === open.length ? (lateN === 1 ? 'and it is' : 'all') : `${lateN} of them`} late` : ''}` : '',
+  el.innerHTML = `${below ? '' : spaces}${drawn ? nextUp() : ''}${header(appTitle('projects', 'My work'), open.length ? `${open.length} open${lateN ? `, ${lateN === open.length ? (lateN === 1 ? 'and it is' : 'all') : `${lateN} of them`} late` : ''}` : '',
     `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
     ${load.note()}

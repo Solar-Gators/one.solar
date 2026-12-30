@@ -18,6 +18,7 @@
  */
 import { appUrl, ROOT } from './onesolar.js';
 import { fitTopbarNav } from './nav-more.js';
+import { MARKS, appMark } from './icons.js';
 import { mountCommandPalette, openPalette, PALETTE_KEY } from './command-palette.js';
 
 
@@ -108,7 +109,10 @@ const CSS = `
 .os-switch-grid a span:last-child{overflow-wrap:anywhere}
 .os-switch-grid a:hover,.os-switch-grid a:focus-visible{background:#f8fafc}
 .os-switch-grid a.on{background:#fff4ec;color:#d85a10}
-.os-switch-icon{font-size:24px;line-height:1}
+.os-switch-icon{display:grid;place-items:center;height:26px;font-size:24px;line-height:1}
+.os-mark{--mark-1:#0b2545;--mark-2:#5f93dc;--mark-3:#fff;flex:none;display:block}
+.os-mark .m1{fill:var(--mark-1)}.os-mark .m2{fill:var(--mark-2)}.os-mark .m3{fill:var(--mark-3)}.os-mark .m4{fill:none;stroke:var(--mark-1);stroke-width:1.3}
+[data-theme=dark] .os-mark{--mark-1:#dbe8ff;--mark-2:#4f86d6;--mark-3:#061a34}
 .os-switch-none{grid-column:1/-1;margin:8px;color:#5d6d7e;text-align:center}
 .os-switch-foot{display:flex;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #dde3ea;font-size:12px;color:#5d6d7e}
 .os-switch-foot a,.os-switch-k{color:#d85a10;font-weight:600;text-decoration:none}
@@ -181,8 +185,9 @@ export function mountAppSwitcher({ after = document.querySelector('.topbar .bran
   const box = pop.querySelector('input');
   const grid = pop.querySelector('.os-switch-grid');
   pop.querySelector('.os-switch-k').onclick = () => { open(false); openPalette(); };
-  let list = [];
-
+  let list = [], usual = [];   // usual: the icons the cards came with
+  /** The app's own mark, unless an admin gave its card another icon (Edit home screen). */
+  const marked = (a) => Object.hasOwn(MARKS, a.id) && (!a.icon || a.icon === usual.find((u) => u.id === a.id)?.icon);
 
   const draw = () => {
     const q = box.value.trim().toLowerCase();
@@ -190,12 +195,12 @@ export function mountAppSwitcher({ after = document.querySelector('.topbar .bran
     const shown = list.filter((a) => !q || a.name.toLowerCase().includes(q));
     grid.innerHTML = shown.length
       ? shown.map((a) => `<a href="${esc(urlOf(a.href))}"${external(a.href) ? ' target="_blank" rel="noopener"' : ''}${a.id === on ? ' class="on" aria-current="page"' : ''}>
-          <span class="os-switch-icon" aria-hidden="true">${esc(a.icon)}</span><span>${esc(a.name)}${external(a.href) ? ' ↗' : ''}</span></a>`).join('')
+          <span class="os-switch-icon" aria-hidden="true">${marked(a) ? appMark(a.id, 26) : esc(a.icon)}</span><span>${esc(a.name)}${external(a.href) ? ' ↗' : ''}</span></a>`).join('')
       : '<p class="os-switch-none">No app by that name.</p>';
   };
   const open = async (yes) => {
     if (yes) {
-      list = await apps();
+      [list, usual] = await Promise.all([apps(), import('../hub/apps.js').then((m) => m.APPS)]);
       box.value = '';
       draw();
     }

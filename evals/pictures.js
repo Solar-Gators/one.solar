@@ -6,7 +6,7 @@
  *   scoresHTML  your own shared eval as lines and dots, with last semester's
  */
 import { bar, daysTo, face, nextCard, ring, statusShape, stepPath, kindTile } from '../shared/look.js';
-import { icon } from '../shared/icons.js';
+import { appMark, icon } from '../shared/icons.js';
 import { bySemester, semesterKey } from './summary.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -146,6 +146,39 @@ export function queueHTML(queue, { missing = null, divisionId = () => '', showOl
   return `<section class="inbox ev-queue" aria-label="Evals you write">${progress}${list}${older}</section>`;
 }
 
+// ---- An opened evaluation reads like a letter --------------------------------------------------------------------------
+
+const givenName = (name) => { const n = String(name || '').trim(); return n.includes('@') ? '' : n.split(/\s+/)[0]; };
+const small = (label) => String(label || '').trim().replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());   // "Driver" → "driver"; "E-board member" and "CE" stay
+const roleWord = (label) => (/^CE$/i.test(String(label || '').trim()) ? 'Chief Engineer' : small(label));
+/**
+ * Its title: "How your fall went, Kofi" to Kofi, "How Kofi's fall went" to anyone else. A type for one role says so ("as an E-board
+ * member"); a type that isn't an eval or a review keeps its own name ("Your Driver tryout, Kofi"). own: the reader is the person it is about.
+ * role: what the type calls them. self: it is their own self-eval.
+ */
+export function letterTitle({ name = '', semester = '', type = '', role = '', own = false, self = false }) {
+  const first = givenName(name), whose = own ? 'your' : first ? `${first}'s` : 'their';
+  const season = String(semester || '').match(/^\s*(spring|summer|fall|autumn|winter)\b/i)?.[1].toLowerCase();
+  const as = role && !/^members?$/i.test(role.trim()) ? ` as ${/^[aeiou]/i.test(role.trim()) ? 'an' : 'a'} ${small(role)}` : '';
+  const title = type && !/\b(eval|evaluation|review)s?\b/i.test(type) ? `${whose[0].toUpperCase()}${whose.slice(1)} ${type}`
+    : season ? `How ${whose} ${season}${as} went` : `How it went${own ? '' : ` for ${first || 'them'}`}`;
+  return title + (self ? `, in ${own ? 'your' : 'their'} own words` : own && first ? `, ${first}` : '');
+}
+/**
+ * Who wrote it and when: "Fall 2026, from Avery Abbott, your Chief Engineer". Any other type than the member eval is named first.
+ * writer: '' when they left the team; mine: the reader wrote it; to: who a self-eval goes to ('' when nobody is picked).
+ */
+export function letterFrom({ semester = '', type = '', writer = '', label = '', own = false, mine = false, self = false, to = '' }) {
+  const when = [type, String(semester || '').trim()].filter(Boolean).join(', ');
+  const by = mine ? 'from you' : `from ${writer || 'a former member'}${!self && writer && label ? `, ${own ? 'your' : 'their'} ${roleWord(label)}` : ''}`;
+  const whom = !self ? '' : to ? ` to ${to}${label ? `, ${mine ? 'your' : 'their'} ${roleWord(label)}` : ''}` : label ? `. ${roleWord(label).replace(/^./, (c) => c.toUpperCase())} not picked yet` : '';
+  return (when ? `${when}, ${by}` : by.replace(/^f/, 'F')) + whom;
+}
+/** The sheet: title, who wrote it, what is on it (bodyHtml), and small print at its foot (footHtml). cls: is-wide beside the paper form, is-self. */
+export const letterHTML = ({ title, from, bodyHtml = '', footHtml = '', cls = '' }) => `<article class="ev-letter${cls ? ` ${cls}` : ''}" aria-labelledby="ev-letter-h">
+    <header class="ev-letter-top">${appMark('evals', 38)}<div><h2 id="ev-letter-h">${esc(title)}</h2><p>${esc(from)}</p></div><span class="ev-private">${icon('eye', 15)} Private</span></header>
+    ${bodyHtml}${footHtml ? `<p class="ev-foot">${footHtml}</p>` : ''}</article>`;
+
 // ---- Your eval as a picture ------------------------------------------------------------------------------------------
 
 const same = (a, b) => String(a || '').trim().replace(/\s+/g, ' ').toLowerCase() === String(b || '').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -174,12 +207,13 @@ export function scoresOf(ev, before = null) {
 export function scoresHTML(ev, before = null) {
   const rows = scoresOf(ev, before), scale = ev?.rubric?.scale || [], n = scale.length;
   if (!rows.length || n < 2) return '';
+  const said = (i) => n < 4 || i === 0 || i === n - 1 || i === (n - 1) / 2;   // the ends and the middle: all of them don't fit on the sheet
   const at = (v) => `${((v - 1) / (n - 1)) * 100}%`, dots = rows.some((r) => r.was !== null);
-  return `<section class="ev-scores" aria-labelledby="ev-scores-h"><div class="ev-scores-top"><h3 id="ev-scores-h">How it went</h3><span class="ev-private">${icon('eye', 15)} Private</span></div>
-    <div class="ev-scale" aria-hidden="true"><span></span><div>${scale.map((l, i) => `<span style="left:${at(i + 1)}">${esc(l)}</span>`).join('')}</div><span></span></div>
+  return `<section class="ev-scores" aria-labelledby="ev-scores-h"><h3 id="ev-scores-h" class="sr-only">Your scores</h3>
+    <div class="ev-scale" aria-hidden="true"><span></span><div>${scale.map((l, i) => (said(i) ? `<span style="left:${at(i + 1)}">${esc(l)}</span>` : '')).join('')}</div><span></span></div>
     <ul>${rows.map((r) => `<li><b>${esc(r.name)}</b><span class="sr-only">: ${r.score} of ${n}, ${esc(scale[r.score - 1])}${r.words ? ', ' : ''}</span>
       <div class="ev-line" aria-hidden="true">${scale.map((_, i) => `<i style="left:${at(i + 1)}"></i>`).join('')}${
         r.was !== null && r.was !== r.score ? `<s style="left:${at(Math.min(r.was, r.score))};width:${(Math.abs(r.score - r.was) / (n - 1)) * 100}%"></s><em style="left:${at(r.was)}"></em>` : ''}<strong style="left:${at(r.score)}">${r.score}</strong></div>
-      <span class="ev-moved"><span class="ev-level" aria-hidden="true">${esc(scale[r.score - 1])}${r.words ? ', ' : ''}</span>${esc(r.words)}</span></li>`).join('')}</ul>
+      <span class="ev-moved" aria-hidden="true"><b class="ev-n">${r.score}</b> <span>${esc(r.words)}</span></span></li>`).join('')}</ul>
     ${dots ? `<p class="ev-legend" aria-hidden="true"><span><i class="is-now"></i>${esc(ev.semester)}</span><span><i></i>${esc(before.semester)}</span></p>` : ''}</section>`;
 }

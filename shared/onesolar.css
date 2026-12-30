@@ -511,6 +511,10 @@ body { font-family: var(--font); }
 
 /* The app's name after "one.solar" in the top bar: "one.solar | Solar Evals". */
 .brand-app { color: var(--muted); font-weight: 600; padding-left: 10px; border-left: 1px solid var(--border); }
+/* It's a link beside the logo's (account-menu.js), and looks as if it were still in it. */
+a.brand-app { margin-left: -14px; font-size: 16px; text-decoration: none; white-space: nowrap; }
+a.brand-app:hover { text-decoration: underline; }
+@media (max-width: 960px) { body:not(.os-framed) .brand:has(+ a.brand-app) { flex: none; } a.brand-app { order: 1; margin-left: -2px; } }
 @media (max-width: 640px) { .brand-app { display: none; } }
 /* A simple account area for apps without the full account menu. */
 .topbar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -744,7 +748,6 @@ body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
 body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
-a.brand-app { text-decoration: none; }
 body.os-framed .topbar a.brand-app { padding: 5px 8px; margin: 0 -8px; border-radius: var(--r); font-weight: 600; }
 body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-decoration: underline; }
 .os-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -1672,3 +1675,26 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 .os-empty-art .tape { stroke: var(--orange); stroke-width: 3; }
 .os-empty-art .small { stroke: var(--shape-off); stroke-width: 2; }
 .os-empty-art .floor { stroke: var(--border); stroke-width: 2; }
+
+/* Each app's own mark (shared/icons.js MARKS): 20 in the menu, taking the room of a 16 icon so the names stay in line; 38 beside a title */
+:root { --mark-1: #0b2545; --mark-2: #5f93dc; --mark-3: #fff; }
+:root[data-theme="dark"] { --mark-1: #dbe8ff; --mark-2: #4f86d6; --mark-3: #061a34; }
+.os-mark { flex: none; display: block; }
+.os-mark .m1 { fill: var(--mark-1); }
+.os-mark .m2 { fill: var(--mark-2); }
+.os-mark .m3 { fill: var(--mark-3); }
+.os-mark .m4 { fill: none; stroke: var(--mark-1); stroke-width: 1.3; }
+.os-row > .os-mark { margin: 0 -2px; }
+:is(h1, h2):has(> .os-mark) { display: flex; align-items: center; gap: 12px; min-height: 38px; }
+:is(h1, h2) > .os-mark + span { overflow-wrap: normal; }
+/* With a line under the title, the mark stands beside both; on a phone the line is under it */
+@media (min-width: 641px) {
+  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) { position: relative; padding-left: 50px; min-height: 38px; }
+  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) > :is(h1, h2) { min-height: 0; }
+  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) > :is(h1, h2) > .os-mark { position: absolute; left: 0; top: min(50%, 26px); transform: translateY(-50%); }
+}
+@media (max-width: 640px) {
+  :is(h1, h2):has(> .os-mark) { gap: 8px; min-height: 34px; }
+  :is(h1, h2) > .os-mark { width: 28px; height: 28px; }
+}
+@media print { .os-mark { print-color-adjust: exact; } }

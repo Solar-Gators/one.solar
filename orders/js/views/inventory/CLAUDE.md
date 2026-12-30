@@ -17,7 +17,7 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | `kit.js` | Shared: loaded data, the quick-action dialogs, `can` |
 
 No page, tested in Node, in `orders/js/inventory/`: `core.js`, `simple.js`, `importer.js`, `presets.js`, `qr.js`, `reports.js`,
-`pace.js` (one item's last 30 days), `shelfCount.js` (what Count a shelf lists).
+`pace.js` (one item's last 30 days), `shelfCount.js` (what Count a shelf lists), `places.js` (the drawn places on the first page).
 `api.js` there holds every read and database call (`inv.…`).
 
 ## Traps

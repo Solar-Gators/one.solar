@@ -308,3 +308,44 @@ span.count-still { color: var(--muted); font-size: 13px; text-align: center; }
   .count-row:not(.is-done) .count-what { flex-basis: 100%; }
 }
 .first-count h2 { margin-top: 0; }
+
+/* The places in the shop, drawn (inventory/places.js). More than fit: the row slides sideways. */
+.shop-places { display: flex; margin: 0 0 14px; padding: 12px 14px 0; overflow-x: auto; scrollbar-width: thin; }
+.shop-place { flex: 1 0 158px; min-width: 0; max-width: 260px; display: flex; flex-direction: column; align-items: center; gap: 1px; margin: 0 auto; padding: 0 6px 9px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--text); font: inherit; text-align: center; cursor: pointer; }
+.shop-place:hover b { text-decoration: underline; }
+.shop-place:focus-visible { outline-offset: -3px; }
+.shop-place[aria-pressed="true"] { border-color: var(--navy); }
+.shop-place svg { flex: none; width: auto; height: 92px; }
+.shop-words { min-width: 0; max-width: 100%; }
+.shop-words b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+.shop-words small { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.shop-words .is-out { color: var(--red); font-weight: 700; }
+.shop-words .is-low { color: var(--amber); font-weight: 700; white-space: nowrap; }
+.shop-place svg * { fill: none; stroke: none; }
+.shop-place svg .w { fill: var(--surface); stroke: var(--navy); stroke-width: 2; }
+.shop-place svg .l { stroke: var(--navy); stroke-width: 1.5; }
+.shop-place svg .is-thick { stroke-width: 3; }
+.shop-place svg .m { stroke: var(--navy); stroke-width: .8; opacity: .45; }
+.shop-place svg .s { fill: color-mix(in srgb, var(--navy) 30%, var(--surface)); }
+.shop-place svg .s2 { fill: color-mix(in srgb, var(--navy) 62%, var(--surface)); }
+.shop-place svg .fl { stroke: var(--border); stroke-width: 2; }
+.shop-place svg .low { fill: #f6c453; stroke: #8a5a00; stroke-width: 1.5; }
+.shop-place svg .out { fill: var(--surface); stroke: var(--red); stroke-width: 1.8; stroke-dasharray: 3 2; }
+:root[data-theme="dark"] .shop-place svg :is(.w, .l, .m) { stroke: #b9cdf0; }
+:root[data-theme="dark"] .shop-place svg .s { fill: #2f4f80; }
+:root[data-theme="dark"] .shop-place svg .s2 { fill: #6f97d6; }
+/* Under "Arrived" and "On the way" the drawings are small, beside their words, so what is low stays on the first screen. */
+.shop-places.is-small { margin-bottom: 12px; padding: 6px 8px 0; }
+.is-small .shop-place { flex: 1 0 auto; max-width: 250px; flex-direction: row; gap: 8px; margin: 0; padding: 2px 8px 5px; text-align: left; }
+.is-small .shop-place svg { height: 38px; }
+.is-small .shop-words b { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-small .shop-words small { white-space: nowrap; }
+@media (max-width: 760px) {
+  .shop-places { padding: 10px 6px 0; }
+  .shop-place { flex-basis: 112px; }
+  .shop-place svg { height: 66px; }
+  .shop-places.is-small { margin: -4px 0 8px; padding: 1px 4px 0; }
+  .is-small .shop-place { min-height: 44px; padding: 1px 8px 2px; }
+  .is-small .shop-place svg { height: 32px; }
+  .is-small .shop-words :is(b, small) { line-height: 1.3; }
+}

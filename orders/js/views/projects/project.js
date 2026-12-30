@@ -12,6 +12,7 @@ import { renderBoard } from './board.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, carsAt, otherCarNote } from './cycles.js';
 import { stayAfterNew } from './command.js';
 import { bindPeekLinks, openPeek } from '../../peek.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 /**
  * W1: on the views that list work, an item opens in a panel over the view instead of a new page (Esc closes it).
@@ -88,7 +89,7 @@ export async function renderAcross(el, ctx) {
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
   const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every Space on one timeline, with the dependencies between them.'],
     calendar: ['Calendar', 'Deadlines, milestones and Space events.'], list: ['All work', 'Search every item you can see.'] };
-  el.innerHTML = `${takeFlash()}${header(titles[which][0], titles[which][1], cycleSwitch(b))}${otherCarNote(b)}<div data-body></div>`;
+  el.innerHTML = `${takeFlash()}${header(appTitle('projects', titles[which][0]), titles[which][1], cycleSwitch(b))}${otherCarNote(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   const body = el.querySelector('[data-body]');
   if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No Spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);

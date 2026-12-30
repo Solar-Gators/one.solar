@@ -47,6 +47,37 @@ export function syncLogo() {
 new MutationObserver(syncLogo).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 syncLogo();
 
+/** Where an app opens, as an address on its own page. Its folder's name, except these. (GatorWire is one page without addresses.) */
+const HOMES = { orders: '#/home', 'scope-map': '#/scope', sgaa: '#/', gatorwire: './' };
+export const appHome = (path = location.pathname) => {
+  const folder = path.split('/').filter((x) => x && !x.includes('.')).pop() || '';
+  return HOMES[folder] || `#/${folder}`;
+};
+const FIRST = { '#/finances': /^#\/finances\/(purchases|budget|funding)$/, '#/scope': /^#\/scope\/map$/ };   // the first page's own addresses
+/** Is this address (its hash) the app's first page? */
+export const isHome = (hash, home) => {
+  const at = hash.split('?')[0].replace(/\/$/, '');
+  return !home.startsWith('#') || ['', '#', home].includes(at) || !!FIRST[home]?.test(at);
+};
+/**
+ * The app's name at the top left ("Sponsors") is a link to that app's first page, in every app (shared/frame.js and renderAccount
+ * call this). In the page's HTML it's inside the logo's link, which goes to Today, so it moves out of it. The address is one on
+ * this same page: nothing loads anew, what's half typed is asked about, and Back returns, as with any link. On the first page
+ * itself a click does nothing.
+ */
+export function linkAppName(name = document.querySelector('.topbar .brand > .brand-app')) {
+  if (!name) return;
+  const home = appHome();
+  const a = Object.assign(document.createElement('a'), { className: name.className, href: home, title: `${name.textContent.trim()}: first page` });
+  a.append(...name.childNodes);   // with the app's mark, where there is one
+  a.addEventListener('click', (e) => {
+    if (!e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && isHome(location.hash, home)) e.preventDefault();
+  });
+  if (name.id) a.id = name.id;
+  name.parentElement.after(a);
+  name.remove();
+}
+
 const themeButtons = () => {
   const t = getTheme();
   return ['auto', 'light', 'dark']
@@ -55,6 +86,7 @@ const themeButtons = () => {
 };
 
 export function renderAccount(host, { user, name = '', role = '', onSignOut, ai = false, links = [], signIn = true } = {}) {
+  linkAppName();
   if (!user) {
     const dark = document.documentElement.dataset.theme === 'dark';
     host.innerHTML = `<button type="button" class="btn btn-ghost btn-sm theme-flip" title="Switch to ${dark ? 'light' : 'dark'}" aria-label="Switch to ${dark ? 'light' : 'dark'}">${dark ? '☀️' : '🌙'}</button>

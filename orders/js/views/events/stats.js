@@ -18,6 +18,7 @@ import { peopleStats, eventsTable, groupStats, byMonth, bigEvents, BIG_EVENT, pe
 import { teamDay } from '../../events/slots.js';
 import { from } from '../../wayBack.js';
 import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 let closeBound = false;
 const TABS = [['people', 'People'], ['events', 'Events'], ['groups', 'Divisions & subsystems']];
@@ -209,7 +210,7 @@ export async function renderEventStats(el, ctx) {
   const [{ b, data }] = await Promise.all([loadAll(), loadDivisionColors(supabase)]);
   const toneOf = divisionTones(b.divisions);
   const f = filtersOf(data.events, ctx.params.query);
-  el.innerHTML = `${header('Attendance stats', 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
+  el.innerHTML = `${header(appTitle('events', 'Attendance stats'), 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
     '<button type="button" class="btn" data-copy-link>Copy link</button>')}
     <nav class="page-tabs" aria-label="Stats">${TABS.map(([k, l]) => `<a href="${esc(addressOf({ ...f, rate: '' }, k))}" data-stats-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</nav>
     <div data-bar></div><div data-chart></div><section class="card" data-out></section>`;

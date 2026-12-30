@@ -9,6 +9,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Date**: "5 days late", "Today", "In 3 days" (amber), "In 6 days", "Jan 14" | `dateChip(date, { done, what: 'Due' })`. `done`: finished, so only the date |
 | The same without the chip | `dateWords(date, { done })` → `{ text, tone: 'late' / 'soon' / '' }`; `daysTo(date)`; `teamToday()` |
 | **A day as a page of a calendar**, before an event | `calendarTile(date, { size: 'sm' / 'md' / 'lg' })`. Screen readers hear the whole date |
+| **An app's own mark**, before its name | `appTitle('events', 'My schedule')` inside the `<h1>` of a page that is in the app's menu; `appMark(id)` in a list of apps. Both in `shared/icons.js`. A record, a form or a message keeps its plain title |
 | **What comes first** (Home, My work, Inbox) | `rows.sort(firstUp((r) => ({ due, holds, blocked })))` |
 | **Kind**: an icon in a tinted square | `kindTile('request', { size: 'sm' / 'md' / 'lg', name })`. `name: ''` where the words stand beside it |
 | A Workbench kind of work | `kindTile(workKind(type), { name: type.name })` |
@@ -29,13 +30,18 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Subsystem**: its icon in its division's color | `subsystemTile(subsystem, { size })`; `subsystemIcon(subsystem)` for the name alone |
 
 ## Rules
+- **An app may have one picture of its own**, at the top of its first page: the car, the money flowing, the weeks, the shelves. It is made from the app's real data and
+  you can press it. It is never only decoration, adds no color outside the palette, and never pushes the highlighted card off the first screen (1280×720 and 375×812). Everything
+  below it (dates, statuses, buttons, lists) is shared, and so are the menu and the page's frame. An app that is simply a list needs no picture. No app has a color of its own.
+- **Every app has its own mark** (`MARKS` in `shared/icons.js`): an outline no other app has, in the two mark colors, looked at in a menu's size, light and dark. The name always
+  stands beside it. The cards on the home screen keep their emojis.
 - **One orange button on a page.** Whatever has `data-next` holds it (`nextCard`, the top card of a Workbench item), at most once and only while there is something to do. Put `.btn-primary` in it: the
   top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone.
 - **Silent when fine.** No "Good", "Medium", "Upcoming" or "0%". Red is late, blocked or out; amber is soon, waiting or low; green is finished.
 - **Never color alone:** the word, icon or shape says it too.
 - **One palette.** Groups of things (divisions, budget categories, event stats) use `--tone-1` to `--tone-6`; `--tone-0` is for the rest. Each
   has a dark partner. None is green or red, because those mean something (the owner chose UF orange and a yellow, 2026-12-29). They color a dot, an edge or an area; words stay dark
-  or light ink, since the yellow can't be read as text; a yellow mark on white has a thin darker edge.
+  or light ink, since the yellow can't be read as text; a yellow line on white has a thin darker edge (Events, People), but not a slice, a bar or a square (Finances).
 - **A division's color** is chosen on the CE Scope Map, from those six. No page says which division has which. A division without one is
   slate. It is a dot, a thin edge or an icon's tint next to the name, or its part of a chart; never a button, a date or a status.
 - **A path's steps** can be pressed only where the person may make that move now (`press`). The page decides that, and the click is on

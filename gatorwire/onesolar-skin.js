@@ -5,8 +5,9 @@
  * the team's wiring needs it, working on your own doesn't.
  */
 import { setTheme } from '../shared/onesolar.js';
-import { syncLogo } from '../shared/account-menu.js';
+import { syncLogo, linkAppName } from '../shared/account-menu.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { appMark } from '../shared/icons.js';
 
 let signedIn = false;
 try { signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$|^sg-orders-fake-session$/.test(k)); } catch { /* storage blocked */ }
@@ -17,12 +18,13 @@ bar.innerHTML = `
     <img class="os-logo brand-logo" data-auto-logo src="../shared/assets/solar-gators-logo.png" alt="Solar Gators" width="800" height="237">
     <span class="os-divider" aria-hidden="true"></span>
     <span>one<span class="os-accent">.solar</span></span>
-    <span class="os-app">GatorWire</span>
+    <span class="os-app">${appMark('gatorwire', 22)}GatorWire</span>
   </a>
   <div class="os-end">${signedIn ? '' : '<a class="os-signin" href="../sign-in/?next=/gatorwire/">Sign in</a>'}<button type="button" class="os-theme"></button></div>`;
 document.body.prepend(bar);
 syncLogo();
 mountAppSwitcher({ after: bar.querySelector('.os-brand') }); // ⊞: jump to any other one.solar app (Ctrl + K)
+linkAppName(bar.querySelector('.os-app'));   // the name isn't part of the logo's link: that one goes to Today
 
 const flip = bar.querySelector('.os-theme');
 const draw = () => {

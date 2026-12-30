@@ -9,6 +9,7 @@ import { auth } from '../../auth.js';
 import { pm } from '../../projects/api.js';
 import { needsDatabase, loadBase, invalidate, can, header, formDialog, attempt, toast, personName, projectHref } from './kit.js';
 import { createProjectDialog } from './projects.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 export const PARTS = [['workflows', 'Workflows (statuses and moves)'], ['types', 'Kinds of work'], ['fields', 'Custom fields'], ['layouts', 'Form layouts'],
   ['views', 'Shared boards and views'], ['automations', 'Automation rules'], ['settings', 'Working days and other settings']];
@@ -20,7 +21,7 @@ export async function renderTemplates(el, { config, rerender }) {
   const mine = (t) => t.created_by === b.me || auth.can('projects.manage');
   const configurable = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'configure'));
 
-  el.innerHTML = `${takeFlash()}${header('Templates', 'Reusable Space set-ups. A new Space starts from one; a running Space can take parts of one.',
+  el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Templates'), 'Reusable Space set-ups. A new Space starts from one; a running Space can take parts of one.',
     `${configurable.length ? '<button type="button" class="btn" id="tpl-new">Save a Space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
      ${moreMenu(['<button type="button" id="tpl-import-pick">Import a file…</button>'])}`)}
     <div class="pm-project-grid">${templates.map((t) => `<section class="card pm-template" data-template="${esc(t.id)}">

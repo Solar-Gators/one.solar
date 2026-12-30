@@ -104,7 +104,7 @@ shared/                  What every app shares:
   command-palette.js     Ctrl/⌘ + K: what you visited last, pages, apps, actions, and search_everything (066) results by kind
   theme.js               light / dark before the page draws
   onesolar.js            site root + links between apps, sign-in link, Light / Dark setting
-  account-menu.js        the account menu at the top right
+  account-menu.js        the account menu at the top right, and the app's name at the top left (a link to its first page)
   config.js              Supabase URL + anon key            ← set during setup
   assets/                Solar Gators logo (light + dark), favicon
 orders/                  Orders; its js/ and css/ also run Finances, Sponsors and Admin

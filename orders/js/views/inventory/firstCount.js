@@ -7,7 +7,7 @@ import { esc, takeFlash, errorBox, softReads } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { soundsLikeChemical, guessUnit, plainQty, datedLot, isChemical } from '../../inventory/simple.js';
 import { countLists, stepped, COUNTED_DAYS } from '../../inventory/shelfCount.js';
-import { icon } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 import { loadBase, invalidate, header, needsDatabase, can, itemHref, newOpId } from './kit.js';
 import { placeField, bindPlace, placeNamed } from './place.js';
 import { unitOptions } from './arrive.js';
@@ -47,7 +47,7 @@ export async function renderInvFirstCount(el, ctx) {
   const items = b.items.filter((i) => i.status !== 'archived');
   const names = new Map(items.map((i) => [i.name.toLowerCase(), i]));
   let n = 0;
-  el.innerHTML = `${takeFlash()}${header('Count a shelf', '', '<a class="btn" href="#/inventory">Done</a>')}
+  el.innerHTML = `${takeFlash()}${header(appTitle('inventory', 'Count a shelf'), '', '<a class="btn" href="#/inventory">Done</a>')}
     ${load.note()}
     <div class="shelf-counting" data-lists></div>
     <button type="button" class="btn" data-more>+ Something not on the list</button>
