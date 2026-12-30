@@ -52,7 +52,7 @@ export function drawCategory(box, s) {
     ${kids.length ? `<section class="card fin-parts"><table class="fin-budgets"><thead><tr><th>${r.budget === null ? 'What it is made of' : `Where the ${whole(r.budget)} is`}</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">${s.over ? 'At the end' : 'Left'}</th></tr></thead>
       <tbody>${kids.map((k) => part(link(k.category), k)).join('')}${part('Not in a subcategory', rest, rest.unbudgeted ? `also pays for the ${whole(rest.unbudgeted)} in subcategories without a budget` : '')}</tbody></table></section>` : ''}
     <section class="card fp-card"><div class="fp-head"><h2>Purchases</h2><span class="muted"><span data-purchases-sum>${m.count} · ${fmtMoney(m.total)}</span>${m.spent && m.pipeline ? ` <span class="small">= ${fmtMoney(m.spent)} spent + ${fmtMoney(m.pipeline)} approved</span>` : ''}</span></div>
-      ${mine.length ? `<table class="fp-table is-plain">${purchaseHead(cols)}<tbody>${mine.map((l) => purchaseRow(l, s, { cols })).join('')}</tbody></table>` : `<p class="muted fin-none">Nothing is bought here ${s.over ? `in ${esc(s.season)}` : 'yet'}.</p>`}</section>`;
+      ${mine.length ? `<table class="fp-table is-buys is-plain">${purchaseHead(cols)}<tbody>${mine.map((l) => purchaseRow(l, s, { cols })).join('')}</tbody></table>` : `<p class="muted fin-none">Nothing is bought here ${s.over ? `in ${esc(s.season)}` : 'yet'}.</p>`}</section>`;
 
   const editBudget = async () => {
     const saved = await pickDialog({ title: `Budget for ${name}`, ok: 'Save',
