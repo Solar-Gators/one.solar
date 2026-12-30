@@ -5,6 +5,7 @@
  * out during the count aren't lost. Big differences, or class A items, need an inventory manager to apply.
  */
 import { esc, fmtDate, fmtDateTime, takeFlash, setFlash } from '../../ui.js';
+import { face } from '../../../../shared/look.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locHref, locCode, locationOptions, formDialog, lotLabel, shortList, shortListClicks } from './kit.js';
@@ -28,7 +29,7 @@ export async function renderInvCounts(el, ctx) {
     <section class="card"><div class="card-head"><h2>Counts</h2></div>
       ${counts.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Count</th><th>Status</th><th>Started</th><th>By</th></tr></thead><tbody>
         ${counts.map((c) => `<tr data-href="#/inventory/counts/${esc(c.id)}"><td class="cell-primary" data-label="Count"><a href="#/inventory/counts/${esc(c.id)}">${esc(c.name)}</a>${c.needs_approval && c.status === 'review' ? ' <span class="chip chip-tone tone-red">needs approval</span>' : ''}</td>
-          <td data-label="Status">${statusChip(c.status)}</td><td data-label="Started">${esc(fmtDateTime(c.started_at))}</td><td data-label="By">${esc(c.started_by_name)}</td></tr>`).join('')}
+          <td data-label="Status">${statusChip(c.status)}</td><td data-label="Started">${esc(fmtDateTime(c.started_at))}</td><td data-label="By">${c.started_by_name ? `${face(c.started_by_name, { alone: false })} ${esc(c.started_by_name)}` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty">No counts yet.</p>'}</section>`;
 
   el.addEventListener('click', (e) => {

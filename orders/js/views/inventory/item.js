@@ -15,7 +15,7 @@ import { pictureOf, plainQty } from '../../inventory/simple.js';
 import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.js';
 import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
-import { divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
+import { dateChip, divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
@@ -105,7 +105,7 @@ export async function renderInvItem(el, ctx) {
 
     ${reserved ? `<section class="card"><div class="card-head"><h2>Reserved for work</h2></div>
       <p><strong>${esc(qty(reserved.total, item))}</strong> reserved by open Workbench items${Number(totals.available) < Number(reserved.total) ? ` <span class="chip chip-tone tone-red">${esc(qty(Number(reserved.total) - Number(totals.available), item))} more than available</span>` : ` · <strong>${esc(qty(Number(totals.available) - Number(reserved.total), item))}</strong> free`}</p>
-      <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}` : `due ${esc(fmtDate(r.due))}`}</span>` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}</span>` : `</span>${dateChip(r.due)}`}` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Workbench items reserve parts when they say how many it needs. Using them for that item takes them out of stock and off this list.</p></section>` : ''}
     ${manyPlaces ? `<section class="card"><div class="card-head"><h2>Where it is</h2></div>
       ${here.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Location</th>${item.track_lots ? '<th>Lot</th><th>Expires</th>' : ''}<th>Status</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
