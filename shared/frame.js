@@ -20,7 +20,7 @@
  * Styles are in shared/onesolar.css ("Frame").
  */
 import { appUrl } from './onesolar.js';
-import { ICONS, appMark, icon } from './icons.js';
+import { appIcon, icon } from './icons.js';
 import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
@@ -76,7 +76,7 @@ const isCurrent = (href) => {
 };
 
 function row({ href, label, ico, current = false, count = '', countAttr = '', cls = '' }) {
-  return `<a class="os-row${cls ? ` ${cls}` : ''}" href="${esc(href)}" title="${esc(label)}"${current ? ' aria-current="page"' : ''}>${ico === 'people' ? appMark(ico) : icon(ico)}<span class="os-row-label">${esc(label)}</span>${
+  return `<a class="os-row${cls ? ` ${cls}` : ''}" href="${esc(href)}" title="${esc(label)}"${current ? ' aria-current="page"' : ''}>${ico === 'people' ? appIcon(ico) : icon(ico)}<span class="os-row-label">${esc(label)}</span>${
     countAttr ? `<span class="os-count" ${countAttr} hidden></span>` : count ? `<span class="os-count">${esc(count)}</span>` : ''}</a>`;
 }
 
@@ -97,7 +97,7 @@ async function appsHTML({ app, apps }) {
     const external = /^https?:/i.test(a.href);
     const on = a.id === app;
     return `<div class="os-app${on ? ' open' : ''}" data-app-id="${esc(a.id)}">
-      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${appMark(a.id)}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
+      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${appIcon(a)}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
       ${on ? '<div class="os-subs" data-os-subs></div>' : ''}
     </div>`;
   };
