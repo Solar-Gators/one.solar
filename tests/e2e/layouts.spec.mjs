@@ -80,28 +80,28 @@ test('Finances: one line per purchase, the rest in the panel; phones slide it ov
   expect(problems).toEqual([]);
 });
 
-test('Orders home: approvals first with the budget after, deliveries three at a time', async ({ page }) => {
+test('Orders home: approvals first with the budget after, deliveries five at a time', async ({ page }) => {
   const problems = await watch(page);
   await laptop(page);
   await signUp(page, { name: 'Cam Chief', email: 'cam@ufl.edu', password }, ['member', 'ce', 'treasurer']);
   await sql(page, `update app_settings set value = value || jsonb_build_object('budgets', '{"field": "subsystem", "amounts": {"Motor": "590", "Battery": "56.25"}}'::jsonb) where key = 'workflow'`);
   await request(page, 'SG27-811', 'Motor controller spare', 'Submitted', 'Motor', 'Mitsuba', 410);
   await request(page, 'SG27-812', 'Thermal pads', 'Submitted', 'Battery', 'Digikey', 96.25);
-  for (const [i, [t, v, d]] of [['Carbon cloth for the lower shell', 'Rock West', 16], ['Cell holders', 'Mouser', 5], ['M4 titanium bolts', 'McMaster-Carr', 2], ['Kapton tape', 'Digikey', 1]].entries()) await request(page, `SG27-82${i}`, t, 'Ordered', 'Chassis', v, 20, d);
+  for (const [i, [t, v, d]] of [['Carbon cloth for the lower shell', 'Rock West', 16], ['Cell holders', 'Mouser', 5], ['M4 titanium bolts', 'McMaster-Carr', 2], ['Kapton tape', 'Digikey', 1], ['Rivets', 'McMaster-Carr', 1], ['Zip ties', 'Mouser', 1]].entries()) await request(page, `SG27-82${i}`, t, 'Ordered', 'Chassis', v, 20, d);
   await page.reload();   // the budget was changed in the database: a page that's open has read the settings already
   await open(page, '/orders/#/home', '.home-approve');
-  const first = page.locator('.home-approve tr', { hasText: 'Motor controller spare' });
+  const first = page.locator('.home-approve :is(.os-next, .oj-row)', { hasText: 'Motor controller spare' });
   await expect(first).toContainText('$180.00 left');
-  await expect(page.locator('.home-approve tr', { hasText: 'Thermal pads' })).toContainText('$40.00 over');
-  const way = page.locator('.on-the-way tbody tr');
-  await expect(way.filter({ visible: true })).toHaveCount(3);
-  await expect(way.first()).toContainText('16 days ago');
+  await expect(page.locator('.home-approve :is(.os-next, .oj-row)', { hasText: 'Thermal pads' })).toContainText('$40.00 over');
+  const way = page.locator('.on-the-way .oj-row');
+  await expect(way.filter({ visible: true })).toHaveCount(5);
+  await expect(way.first()).toContainText('16 days so far');
   expect((await way.first().locator('.btn-received').boundingBox()).height).toBeLessThan(36);
   const top = async (sel) => (await page.locator(sel).boundingBox()).y;
   expect(await top('.home-approve')).toBeLessThan(await top('.on-the-way'));
   await shot(page, 'm3-orders');
   await page.locator('[data-show-all]').click();
-  await expect(way.filter({ visible: true })).toHaveCount(4);
+  await expect(way.filter({ visible: true })).toHaveCount(6);
 
   await phone(page);
   await open(page, '/orders/#/home', '.on-the-way');

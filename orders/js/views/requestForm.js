@@ -15,6 +15,9 @@ import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
+import { team, planFor, approver } from '../journey.js';
+import { dateChip, face, vendorTile } from '../../../shared/look.js';
+import { icon } from '../../../shared/icons.js';
 import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
 import '../textPictures.js';   // pictures in its texts
 
@@ -179,8 +182,9 @@ export async function renderRequestForm(el, ctx) {
         <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off" list="f-vendors">
         <datalist id="f-vendors"></datalist>
         <div class="hint" id="vendor-hint" aria-live="polite" hidden></div>
-        <div class="hint">Every item in this request comes from this ${esc(vendorField.label.toLowerCase())}. Buying from another one? Submit a separate request for it.</div>
-        <div class="hint">Not sure of the vendor or a price? Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
+        <div class="hint hint-warn" id="two-vendors" aria-live="polite" hidden>Every item in this request comes from one ${esc(vendorField.label.toLowerCase())}. Buying from another one too? Submit a separate request for it.</div>
+        <button type="button" class="link-btn small" data-vendor-help aria-expanded="false" aria-controls="vendor-help">Not sure of the vendor or price?</button>
+        <div class="hint" id="vendor-help" hidden>Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
         ${existingVendors.length > 1 ? `<div class="alert alert-warning small">This request has items from ${existingVendors.map(esc).join(', ')}. Keep one ${esc(vendorField.label.toLowerCase())} here and move the other items into a new request.</div>` : ''}
       </div>`
     : '';
@@ -201,7 +205,7 @@ export async function renderRequestForm(el, ctx) {
   const span = (f) => (f.type === 'textarea' ? 'span-full' : f.key === 'title' ? 'span-2' : '');
 
   const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back.'
-    : introText('new', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'));
+    : introText('new', ''));
   // It's rare, so it isn't a question at the top: one quiet line under the details turns the form into the paid-back one, and back.
   const paidNote = `<div class="alert alert-info paid-note" data-paid-note${paid ? '' : ' hidden'}><span id="paid-note">You’re asking to be paid back for something you already bought.</span>
       <button type="button" class="link-btn" data-paid="">Not a refund? Go back to a normal request</button></div>`;
@@ -226,7 +230,7 @@ export async function renderRequestForm(el, ctx) {
 
     ${kept ? `<div class="alert alert-info" data-kept>${kept.token ? `Here's the request you sent ${esc(fmtDateTime(kept.at))}, when no answer came. It may be saved already; sending it again still makes only one.`
       : `Here's the request you started ${esc(fmtDateTime(kept.at))}. It's only on this device until you save or submit it.`} <button type="button" class="link-btn" data-start-over>Start over</button></div>` : ''}
-    <form id="request-form" novalidate>
+    <div class="rf-wrap"><form id="request-form" class="rf" novalidate><div class="rf-main">
       ${mayBePaid ? paidNote : ''}
       <section class="card">
         <h2 id="details-head" tabindex="-1">Request details</h2>
@@ -289,14 +293,16 @@ export async function renderRequestForm(el, ctx) {
       <div class="form-actions">
         <a class="btn btn-ghost" href="${existing || source ? `#/requests/${esc((existing || source).request_number)}` : '#/requests'}">Cancel</a>
         <button type="submit" class="btn" data-submit="draft">Save Draft</button>
-        <button type="submit" class="btn btn-primary" data-submit="submit">Submit Request</button>
-      </div>
-    </form>`;
+      </div></div>
+      <aside class="rf-side" aria-label="Your request so far"><div class="rf-sum" data-side></div>
+        <button type="submit" class="btn btn-primary" data-submit="submit">Submit Request</button></aside>
+    </form></div>`;
 
   const form = el.querySelector('#request-form');
   const tbody = el.querySelector('#items-body');
   const grandTotal = el.querySelector('#grand-total');
   const errorsEl = el.querySelector('#form-errors');
+  let sideReady = false;   // the card beside the form can be drawn (drawSide)
 
   // ---- "Show only when…" conditions (the database applies the same rules) ----
   const answerFields = rFields.filter((f) => f.type !== 'section');
@@ -318,6 +324,7 @@ export async function renderRequestForm(el, ctx) {
       if (wrap) wrap.hidden = !isVisible(f, r);
     }
     drawPaid();
+    if (sideReady) drawSide();
     tbody.querySelectorAll('tr[data-index]:not(.item-summary)').forEach((tr) => {
       const item = itemForRules(items[Number(tr.dataset.index)]);
       for (const f of tableFields()) {
@@ -442,12 +449,48 @@ export async function renderRequestForm(el, ctx) {
     const shipping = oneShipping ? Number(orderShipping) || 0 : items.reduce((s, i) => s + (Number(i.shipping_cost) || 0), 0);
     return round2(items.reduce((s, i) => s + itemTotal(i), 0) + shipping);
   };
-  const drawTotal = () => (grandTotal.textContent = totalSoFar(requestTotal(), items));
+  const drawTotal = () => {
+    grandTotal.textContent = totalSoFar(requestTotal(), items);
+    drawSide();
+  };
   form.addEventListener('input', drawTotal); // naming an item can add a missing price
   const updateTotals = () => {
     drawTotal();
     updateBudget();
   };
+
+  // ---- Beside the form: the total as it grows, who decides about it and who buys it. One line at the bottom on phones and for long lists ----
+  let who;   // the team's names, once they're read
+  team().then((t) => ((who = t), form.isConnected && drawSide()));
+  const sideBox = el.querySelector('[data-side]');
+  function drawSide() {
+    const r = currentRequest();
+    const total = requestTotal();
+    const vendors = [...new Set((oneVendor ? [form.querySelector('#f-vendor').value] : items.map((i) => i.vendor)).map((v) => String(v || '').trim()).filter(Boolean))];
+    const plan = planFor(config, r, total, who);
+    const a = plan.approval_plan.type === 'auto' ? null : approver(plan, who);
+    const missing = totalSoFar(total, items).match(/\d+ prices? missing$/)?.[0] || '';
+    const line = (mark, words) => `<li>${mark}<span>${words}</span></li>`;
+    const mark = (name) => `<span class="rf-mark">${icon(name, 14)}</span>`;
+    const many = plan.approval_plan.needAll && plan.approval_plan.people.length > 1;
+    const html = `<div class="rf-from">${vendorTile(vendors[0])}<span><strong>${esc(vendors.join(', ') || 'No vendor yet')}</strong><span class="muted small">${items.length} item${items.length === 1 ? '' : 's'}</span></span></div>
+      <div class="rf-total"><span class="muted small">Total so far</span><strong class="mono" data-side-total>${fmtMoney(total)}</strong>${missing ? `<span class="muted small">${esc(missing)}</span>` : ''}</div>
+      ${!paid && r.needed_by ? `<div class="rf-date">${dateChip(r.needed_by, { what: 'Needed by' })} <span class="muted small">needed</span></div>` : ''}
+      <ul class="rf-who">${a ? line(a.name ? face(a.name, { alone: false }) : mark('shield'), `<strong>${esc(a.name || a.role)}</strong> approve${many ? '' : 's'} it`) : line(mark('check'), 'It’s approved by itself')}
+        ${paid ? line(mark('finances'), 'The department pays you back') : `${line(who?.buyer ? face(who.buyer, { alone: false }) : mark('cart'), `<strong>${esc(who?.buyer || 'The Treasurer')}</strong> buys it`)}${line(mark('orders'), 'You hear when it’s here')}`}</ul>`;
+    if (sideBox.dataset.now !== html) sideBox.innerHTML = sideBox.dataset.now = html;
+    form.classList.toggle('is-folded', items.length > COMPACT_AT);
+  }
+  sideReady = true;
+  const twoVendors = (v) => /[;/]|,(?!\s*(inc|llc|ltd|co|gmbh)\b)|\s(and|plus|\+)\s/i.test(v);
+  const drawTwoVendors = () => { const x = form.querySelector('#two-vendors'); if (x) x.hidden = !twoVendors(form.querySelector('#f-vendor').value.trim()); };
+  form.addEventListener('input', drawTwoVendors);
+  form.addEventListener('change', drawSide);
+  form.querySelector('[data-vendor-help]')?.addEventListener('click', (e) => {
+    const help = form.querySelector('#vendor-help');
+    help.hidden = !help.hidden;
+    e.target.setAttribute('aria-expanded', String(!help.hidden));
+  });
 
   // ---- Heads-up when this request would go over its budget (Finances → Budget) ----
   const budgetBox = el.querySelector('#budget-heads');
@@ -669,7 +712,7 @@ export async function renderRequestForm(el, ctx) {
               .join('')}</div>`
           : ''
       }
-      <p class="hint">${on.length ? '' : 'Tick one to type it once for all items, e.g. a single cart link. '}Every item still needs its own row below.</p>`;
+      ${on.length ? '<p class="hint">Every item still needs its own row below.</p>' : ''}`;
   };
   sharedBox?.addEventListener('change', (e) => {
     const key = e.target.dataset.share;

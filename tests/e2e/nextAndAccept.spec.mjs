@@ -25,10 +25,10 @@ test('after a decision: the next request waiting on me, in the same panel, until
   const problems = await watch(page);
   await signUp(page, { name: 'Quinn Queue', email: 'quinn-next@ufl.edu', password: PASS }, ['admin', 'ce']);
   await requests(page);
-  await open(page, '/orders/#/approvals', 'tr[data-href]');
-  const order = await page.locator('tr[data-href]').evaluateAll((l) => l.map((r) => r.dataset.href));
+  await open(page, '/orders/#/approvals', '#queue .oj-row');
+  const order = await page.locator('#queue :is([data-next], .oj-row) .btn').evaluateAll((l) => l.map((a) => a.getAttribute('href')));
   expect(order).toHaveLength(3);
-  await page.locator('tr[data-href]').first().click();
+  await page.locator('#queue [data-next] .btn').click();
   const peek = page.locator('aside.peek');
   await peek.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(toast(page)).toContainText('approved.');

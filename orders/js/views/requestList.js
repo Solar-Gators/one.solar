@@ -7,12 +7,15 @@
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { softReads, esc, fmtMoney, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, stateBadge, selfApprovedTag, stepTag, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
+import { softReads, esc, fmtMoney, requestTable, sortSelect, bindRowLinks, bindSorting, sortRows, statusBadge, takeFlash, introText, pageTabs, moreMenu } from '../ui.js';
 import { listColumns, listSort, listFilters, availableFilters, OPEN } from '../listColumns.js';
 import { listBar, bindListBar, rememberedFilters, rememberedGroup, setListCount } from '../listBar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindPeek } from '../peek.js';
 import { withReceive, statusSaidAbove, bindReceive } from './receiveButtons.js';
+import { team, approversOf, firstName } from '../journey.js';
+import { rows as rowList, yourTurn } from '../requestRows.js';
+import { face, vendorTile } from '../../../shared/look.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
@@ -58,18 +61,20 @@ export async function renderRequestList(el, { config, rerender, params }) {
   const numbers = !!query.get('numbers');   // these can be from any season
   const season = state.season || config.season;
   const load = softReads();
-  const [all, seasons, mine, watched] = await Promise.all([
-    api.listRequests(null, numbers ? {} : { season }),
+  const [all, seasons, mine, watched, who] = await Promise.all([
+    api.listRequests(null, { standing: true, ...(numbers ? {} : { season }) }),
     api.listSeasons(),
     load(api.listMyUnfinished(auth.user.id), [], 'your drafts'),
     load(api.listMyWatchedRequestIds(auth.user.id), [], 'which requests you watch'),
+    team(),
   ]);
   const watching = new Set(watched);
   const seasonList = [...new Set([config.season, ...seasons])].filter(Boolean).sort().reverse();
   const isCurrent = numbers || season === config.season;
   for (const r of all) r._search = searchText(r);
 
-  const columns = listColumns('requests', config);
+  // the vendor's tile before the title
+  const columns = listColumns('requests', config).map((c) => (c.key !== 'title' ? c : { ...c, cell: (r) => c.cell(r).replace('<span class="title-line">', `$&${vendorTile(r.vendors[0], { size: 'sm' })}`) }));
   const filters = linkFilters(query, listFilters(config), config, all);
   const asked = (f) => f.was?.(query.get(f.key)) ?? query.get(f.key);
   if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === asked(f)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : asked(f)]));
@@ -99,32 +104,28 @@ export async function renderRequestList(el, { config, rerender, params }) {
   const groupOptions = filters.filter((f) => f.value && f.key !== 'owner').map((f) => [f.key, f.label]);
   state.group ??= rememberedGroup('requests', groupOptions, groupOptions.some(([k]) => k === 'status') ? 'status' : '');
   const groupFilter = () => filters.find((f) => f.key === state.group);
-  const grouping = () => {
+  /** Beside a status: whose turn it is. */
+  const turn = (status, rows) => {
+    const said = {
+      Submitted: () => approversOf(rows.filter((r) => r.status === status), who),
+      'Changes Requested': () => ({ text: 'Back with the person who asked' }),
+      Approved: () => (who.buyer ? { name: who.buyer, text: `${firstName(who.buyer)} is buying these` } : { text: 'The Treasurer buys these' }),
+      Ordered: () => ({ text: 'On the way' }),
+    }[status]?.();
+    return said ? `<span class="oj-turn">${said.name ? face(said.name, { size: 'sm', alone: false }) : ''}${esc(said.text)}</span>` : '';
+  };
+  const grouping = (rows) => {
     const f = groupFilter();
     if (!f) return null;
     return {
       of: f.value,
       order: f.options.map(([v]) => v).filter((v) => v !== OPEN),
-      head: (k) => (f.key === 'status' ? statusBadge(k) : k ? esc(f.options.find(([v]) => v === k)?.[1] || k) : `<span class="muted">No ${esc(f.label.toLowerCase())}</span>`),
+      head: (k) => (f.key === 'status' ? statusBadge(k) + turn(k, rows) : k ? esc(f.options.find(([v]) => v === k)?.[1] || k) : `<span class="muted">No ${esc(f.label.toLowerCase())}</span>`),
     };
   };
 
   // Your requests that need you: sent back for changes first, then drafts. Any season.
-  const needsYou = [...mine].sort((a, b) => (a.status === b.status ? 0 : a.status === 'Changes Requested' ? -1 : 1));
-  const needsYouStrip = needsYou.length
-    ? `<section class="card needs-you">
-        <h2>Needs your action</h2>
-        <ul class="needs-list">${needsYou
-          .map(
-            (r) => `<li>
-              <a href="#/requests/${esc(r.request_number)}"><span class="mono small">${esc(r.request_number)}</span> ${esc(r.title || 'Untitled request')}</a>
-              ${stateBadge(r)}${stepTag(r)}${selfApprovedTag(r)}
-              <span class="muted small">${r.status === 'Changes Requested' ? `${esc(r.latest_approval?.approver || 'A reviewer')} asked for changes` : 'Not submitted yet'}${r.season && r.season !== config.season ? ` · ${esc(r.season)} season` : ''}</span>
-            </li>`
-          )
-          .join('')}</ul>
-      </section>`
-    : '';
+  const yours = yourTurn(mine, { button: 'Fix it', asked: true });
 
   el.innerHTML = `
     ${takeFlash()}
@@ -132,12 +133,12 @@ export async function renderRequestList(el, { config, rerender, params }) {
     <div class="page-header">
       <div>
         <h1>Requests</h1>
-        <p class="subtitle">${isCurrent ? introText('requests', `Purchase requests for the ${esc(season)} season.`) : `Past season: ${esc(season)}.`}</p>
+        ${isCurrent && !introText('requests', '') ? '' : `<p class="subtitle">${isCurrent ? introText('requests', '') : `Past season: ${esc(season)}.`}</p>`}
       </div>
       <div class="card-actions"><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
     </div>
     ${pageTabs('requests', 'requests')}
-    ${needsYouStrip}
+    ${yours.card}${yours.rest.length ? rowList(yours.rest, 'todo', 'Yours to finish') : ''}
     ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
     ${listBar({
       id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group } : null,
@@ -183,7 +184,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
         (state.group === 'status' ? statusSaidAbove : withReceive)(columns, sorted.slice(0, state.limit), config),
         all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New request”.' : 'No requests in this season.',
         state.sort,
-        grouping()
+        grouping(rows)
       ) + (rows.length > state.limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - state.limit)} more</button></p>` : '');
   };
 

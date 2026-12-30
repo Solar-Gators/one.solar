@@ -363,7 +363,7 @@ export const COLUMNS = {
     cell: (r) => {
       const d = r.already_paid ? null : r.order?.order_date;
       if (!d) return '—';
-      const days = Math.floor((Date.now() - new Date(`${String(d).slice(0, 10)}T12:00:00`)) / 86400000);
+      const days = -daysTo(d);
       const age = r.status === STATUS.ORDERED && days >= 1
         ? ` <span class="${days > LATE_DELIVERY_DAYS ? 'late-tag' : 'muted small'}" title="Ordered ${days} days ago">${days} day${days === 1 ? '' : 's'}</span>`
         : '';
