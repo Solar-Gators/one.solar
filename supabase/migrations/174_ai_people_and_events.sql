@@ -3094,6 +3094,488 @@ begin
 end;
 $$;
 
+-- ---- Alumni page -------------------------------------------------------------------------------------------------------------------
+
+/**
+ * What to look at before words go public: flagsIn() and nameRule() of sgaa/idea.js, one line each. tests/aiAlumni.test.mjs compares the two.
+ * p: {field: text}. The page only warns, so this warns too: on the confirm page, where the person sees it.
+ */
+create or replace function public.aix_public_flags(p jsonb)
+returns text[] language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text[] := '{}'; k text; x text; r text[]; m text; v_seen text[]; v_names text;
+  v_rules constant text[][] := array[['\$\s?\d[\d,]*(?:\.\d+)?k?|\y\d[\d,.]*\s?(?:dollars|USD)\y', 'looks like a price'], ['[\w.+-]+@[\w-]+(?:\.[\w-]+)+', 'is an email address'],
+    ['(?:\+?1[-. ]?)?\(?\y\d{3}\)?[-. ]\d{3}[-. ]\d{4}\y', 'looks like a phone number'], ['\yhttps?://[^\s)]+|\ywww\.[^\s)]+', 'is a link'],
+    ['\y[\w-]+\.(?:pdf|step|stp|stl|3mf|dxf|xlsx?|docx?|pptx?|csv|zip|sldprt|sldasm|png|jpe?g)\y', 'is a file name']];
+begin
+  select string_agg(regexp_replace(w, '([.*+?^${}()|\[\]\\])', '\\\1', 'g'), '|' order by length(w) desc) into v_names from (
+    select distinct w from profiles q, lateral (select btrim(q.full_name) as n) f, lateral unnest(array[f.n] || regexp_split_to_array(f.n, '\s+')) w where f.n <> '' and strpos(f.n, '@') = 0 and length(w) > 2 and w ~ '^[[:upper:]]') y;
+  for k, x in select * from jsonb_each_text(p) loop
+    v_seen := '{}';
+    foreach r slice 1 in array v_rules || case when v_names is not null then array[['(?<![[:alpha:]\d])(?:' || v_names || ')(?![[:alpha:]\d])', 'is a teammate''s name']] else '{}'::text[][] end loop
+      for m in select y[1] from regexp_matches(coalesce(x, ''), '(' || r[1] || ')', case when r[2] = 'is a teammate''s name' then 'g' else 'gi' end) y loop
+        if exists (select 1 from unnest(v_seen) s where strpos(s, m) > 0) then continue; end if;
+        v_seen := v_seen || m; v := v || ('"' || m || '" ' || r[2] || ' (' || k || ')');
+      end loop;
+    end loop;
+  end loop;
+  return v;
+end;
+$$;
+create or replace function public.aix_public_warning(p jsonb, p_more text default '')
+returns text language sql stable set search_path = public, pg_temp
+as $$ select 'Anyone on the internet can read this.' || coalesce(' Look at these first: ' || nullif(array_to_string(aix_public_flags(p), '; '), '') || '.', '') || case when p_more <> '' then ' ' || p_more else '' end $$;
+
+create or replace function public.aix_need(p text)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid[];
+begin
+  select array_agg(id) into v from sgaa_needs where id = aix_id(p) or ai_plain_key(title) = ai_plain_key(p) and status <> 'archived';
+  -- somebody who shares from a Space can't read a draft in the table; they know it by its work item or its id
+  if v is null and aix_id(p) is not null then return aix_id(p); end if;
+  if v is null then raise exception 'There is nothing called "%" on the Alumni page. alumni_page lists what is there.', left(p, 80); end if;
+  if cardinality(v) > 1 then raise exception 'More than one is called "%". Use its id: %.', left(p, 60), array_to_string(v, ', '); end if;
+  return v[1];
+end;
+$$;
+create or replace function public.aix_alumni_page(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h jsonb := sgaa_hub(); w text := coalesce(a ->> 'show', 'needs'); v jsonb; v_edit boolean := (h ->> 'canEdit')::boolean;
+begin
+  if coalesce((a ->> 'drafts')::boolean, false) and not v_edit then raise exception 'Drafts are for people who edit the Alumni page. For the ask of a work item, use alumni_ask.'; end if;
+  if w = 'needs' then
+    if (a ->> 'drafts')::boolean then select coalesce(jsonb_agg(aix_need_say(n) order by n.updated_at desc), '[]') into v from sgaa_needs n where n.status = 'draft' and not n.item_gone;
+    else select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', n ->> 'id', 'title', n ->> 'title', 'summary', n ->> 'summary', 'missing', n ->> 'missing', 'about_cost', n -> 'cost', 'needed_by', n ->> 'neededBy', 'subsystem', n ->> 'subsystem', 'ended', case when n ->> 'status' = 'met' then coalesce(nullif(n ->> 'outcome', ''), 'sorted') end, 'arrived_money', nullif(n -> 'arrivedMoney', '0'), 'arrived_other', nullif(n -> 'arrivedOther', '0'))
+      || case when a ? 'id' then jsonb_build_object('why', n -> 'why', 'in_the_way', n -> 'blocker', 'details', n -> 'body', 'if_nobody_helps', n -> 'fallback') else '{}' end) order by o), '[]') into v from jsonb_array_elements(h -> 'needs') with ordinality y(n, o) where not a ? 'id' or n ->> 'id' = a ->> 'id'; end if;
+  elsif w = 'updates' then
+    select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', u.id, 'title', u.title, 'day', os_day(u.created_at), 'by', u.author_name, 'about', (select title from sgaa_needs where id = u.need_id), 'draft', not u.published, 'text', case when a ? 'id' then u.body else ai_cut(u.body, 300) end, 'pictures', nullif((select count(*) from sgaa_update_images i where i.update_id = u.id), 0))) || jsonb_build_object('pinned', u.pinned) order by u.pinned desc, u.created_at desc), '[]') into v
+      from sgaa_updates u where u.published = not coalesce((a ->> 'drafts')::boolean, false) and (not a ? 'id' or u.id::text = a ->> 'id');
+  elsif w = 'events' then
+    select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', e.id, 'title', e.title, 'starts', ai_when(e.starts_at), 'ends', ai_when(e.ends_at), 'place', e.location, 'about', e.body, 'places', e.capacity, 'cancelled', case when e.cancelled then true end, 'draft', case when not e.published then true end, 'going', (select x -> 'going' from jsonb_array_elements(h -> 'events') x where x ->> 'id' = e.id::text), 'this_person_goes', case when exists (select 1 from sgaa_rsvps r where r.event_id = e.id and r.user_id = auth.uid()) then true end,
+      'who', case when a ? 'id' and v_edit then (select jsonb_agg(ai_lean(jsonb_build_object('name', r.full_name, 'email', r.email, 'guests', nullif(r.guests, 0), 'note', r.note))) from sgaa_event_rsvps(e.id) r) end)) order by e.starts_at), '[]') into v
+      from sgaa_events e where e.published = not coalesce((a ->> 'drafts')::boolean, false) and (a ? 'id' and e.id::text = a ->> 'id' or not a ? 'id' and coalesce(e.ends_at, e.starts_at) > now() - interval '180 days');
+  elsif w = 'contacts' then
+    select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', c ->> 'id', 'title', c ->> 'title', 'name', c ->> 'name', 'about', c ->> 'blurb', 'topics', nullif(c -> 'topics', '[]'))) order by o), '[]') into v from jsonb_array_elements(h -> 'contacts') with ordinality y(c, o);
+  else return ai_lean(jsonb_build_object('title', h -> 'settings' ->> 'title', 'intro', h -> 'settings' ->> 'intro', 'how_to_help', h -> 'settings' ->> 'howToHelp', 'giving_link', h -> 'settings' ->> 'giveUrl', 'giving_button', h -> 'settings' ->> 'giveLabel', 'link', ai_url('sgaa/'))); end if;
+  return ai_list(w, v, a) || jsonb_build_object('link', ai_url('sgaa/'));
+end;
+$$;
+create or replace function public.aix_need_say(n sgaa_needs)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_lean(jsonb_build_object('id', n.id, 'title', n.title, 'summary', n.summary, 'why', n.why, 'in_the_way', n.blocker, 'missing', n.missing, 'about_cost', n.cost_estimate, 'needed_by', n.needed_by, 'if_nobody_helps', n.fallback, 'details', n.body, 'quantity', n.quantity, 'subsystem', n.subsystem, 'kind', n.kind, 'urgency', n.urgency, 'status', n.status, 'contact', (select title from sgaa_contacts where id = n.contact_id), 'picture', case when n.photo_path <> '' then true end)) || jsonb_build_object('version', n.updated_at) $$;
+create or replace function public.aix_alumni_find(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare w text[] := ai_words(a ->> 'q'); v jsonb;
+begin
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('name', d.full_name, 'graduated', d.grad_year, 'major', d.major, 'employer', d.employer, 'job', d.job_title, 'city', d.city, 'linkedin', d.linkedin, 'would_talk_about', d.mentor_topics, 'about', d.bio, 'on_the_team', d.team_roles, 'email', d.email)) order by d.grad_year desc nulls last, d.full_name), '[]') into v
+    from sgaa_directory() d where w = '{}' or ai_has(concat_ws(' ', d.full_name, d.grad_year, d.major, d.employer, d.job_title, d.city, d.mentor_topics, d.bio, d.team_roles), w);
+  return ai_list('alumni', v, a) || jsonb_build_object('note', 'Each person chose what others see here.', 'link', ai_url('sgaa/#/directory'));
+end;
+$$;
+
+-- the ask of a work item: {title, summary, why, blocker, missing, cost, neededBy, fallback, body, subsystem, kind}, as sgaa_save_ask takes it
+create or replace function public.aix_ask_fields(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select coalesce(jsonb_object_agg(f.t, case f.k when 'needed_by' then to_jsonb(coalesce(aix_day(nullif(a ->> 'needed_by', ''))::text, '')) when 'about_cost' then to_jsonb(coalesce(a ->> 'about_cost', '')) else a -> f.k end), '{}')
+  from (values ('title', 'title'), ('summary', 'summary'), ('why', 'why'), ('in_the_way', 'blocker'), ('missing', 'missing'), ('about_cost', 'cost'), ('needed_by', 'neededBy'), ('if_nobody_helps', 'fallback'), ('details', 'body'), ('subsystem', 'subsystem'), ('kind', 'kind'), ('quantity', 'quantity'), ('urgency', 'urgency')) f(k, t) where a ? f.k $$;
+/** The public words by the page's headings: what a confirm page shows and what the warnings look at. */
+create or replace function public.aix_ask_words(n jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select jsonb_build_object('Title', coalesce(n ->> 'title', ''), 'In one sentence', coalesce(n ->> 'summary', ''), 'Why it matters', coalesce(n ->> 'why', ''), 'What''s in the way', coalesce(n ->> 'blocker', ''), 'The one thing missing', coalesce(n ->> 'missing', ''), 'If nobody can help by then', coalesce(n ->> 'fallback', ''), 'More about it', coalesce(n ->> 'body', '')) $$;
+create or replace function public.aix_ask_all(n jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select aix_ask_words(n) || jsonb_build_object('Rough cost', coalesce('$' || trim_scale(nullif(regexp_replace(coalesce(n ->> 'cost', ''), '[$,\s]', '', 'g'), '')::numeric)::text, ''), 'Needed by', coalesce(n ->> 'neededBy', ''), 'Subsystem', coalesce(n ->> 'subsystem', ''), 'Kind of help', coalesce(n ->> 'kind', ''), 'How much', coalesce(n ->> 'quantity', ''), 'How urgent', coalesce(n ->> 'urgency', ''), 'Picture', case when coalesce(n ->> 'photo', '') <> '' then 'Yes, the one that is there' else '' end) $$;
+/** Rows of a first version, or of what is different. */
+create or replace function public.aix_words_rows(p_new jsonb, p_old jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select coalesce(jsonb_agg(x order by k, n), '[]') from jsonb_each_text(p_new) y(k, v), jsonb_array_elements(case when p_old is null then aix_row(k, v) when v is distinct from p_old ->> k then aix_change(k, p_old ->> k, v) else '[]' end) with ordinality z(x, n) $$;
+create or replace function public.aix_ask(p_item text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare i pm_items; v jsonb;
+begin
+  select * into i from pm_items where id = ai_item(p_item);
+  if i.id is null then raise exception 'There is no item "%".', left(p_item, 60); end if;
+  v := sgaa_ask_of(i.id);
+  if v is null then raise exception 'They can''t put % on the Alumni page. Leads of its Space, Chief Engineers, Admins and people who edit that page can.', i.key; end if;
+  return v || jsonb_build_object('item', i.id, 'key', i.key, 'item_title', i.title);
+end;
+$$;
+create or replace function public.aix_alumni_ask(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_ask(a ->> 'item'); n jsonb := aix_ask(a ->> 'item') -> 'need';
+begin
+  if jsonb_typeof(n) is distinct from 'object' then return jsonb_build_object('item', v -> 'key', 'ask', null, 'note', 'There is no ask for it yet. alumni_save_ask writes a draft nobody outside sees.'); end if;
+  return jsonb_build_object('item', v -> 'key', 'ask', ai_lean(jsonb_build_object('id', n ->> 'id', 'status', case n ->> 'status' when 'draft' then 'draft' when 'open' then 'public' else 'ended' end, 'title', n ->> 'title', 'summary', n ->> 'summary', 'why', n ->> 'why', 'in_the_way', n ->> 'blocker', 'missing', n ->> 'missing', 'about_cost', n -> 'cost', 'needed_by', n ->> 'neededBy', 'if_nobody_helps', n ->> 'fallback', 'details', n ->> 'body', 'subsystem', n ->> 'subsystem', 'kind', n ->> 'kind')),
+    'version', n -> 'seen', 'look_at', to_jsonb(aix_public_flags(aix_ask_words(n))));
+end;
+$$;
+create or replace function public.aix_alumni_save_ask(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_ask(a ->> 'item'); n jsonb; f jsonb := aix_ask_fields(a - array['quantity', 'urgency']); v_id uuid;
+begin
+  n := case when jsonb_typeof(v -> 'need') = 'object' then v -> 'need' end;
+  if n ->> 'status' <> 'draft' then raise exception 'It is on the public page already, so changing it is for alumni_publish_ask: the person confirms it on the website.'; end if;
+  if n is not null and coalesce(a ->> 'version', '') = '' then raise exception 'There is a draft. Read it with alumni_ask first and send the "version" it gives you.'; end if;
+  if f = '{}' and n is not null then raise exception 'Say what to change.'; end if;
+  v_id := sgaa_save_ask((v ->> 'item')::uuid, f || jsonb_build_object('status', 'draft') || case when n is not null then jsonb_build_object('seen', a -> 'version') else '{}' end);
+  v := aix_ask(a ->> 'item') -> 'need';
+  return ai_lean(jsonb_build_object('done', 'Draft saved. Only people who may share from this Space and who edit the Alumni page see it.', 'id', v_id, 'version', v -> 'seen', 'was', case when n is not null then (select jsonb_object_agg(k, n -> k) from jsonb_object_keys(f) k) end, 'look_at_before_it_goes_public', nullif(to_jsonb(aix_public_flags(aix_ask_words(v))), '[]'), 'link', ai_url('sgaa/#/show/' || (aix_ask(a ->> 'item') ->> 'item'))));
+end;
+$$;
+create or replace function public.aix_alumni_publish_ask(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_alumni_publish_ask_shows(a) -> 'fields'; v jsonb := aix_ask(a ->> 'item'); n jsonb;
+begin
+  n := coalesce(nullif(v -> 'need', 'null'), jsonb_build_object('title', v -> 'item_title'));
+  if (a ->> 'take_down')::boolean then perform sgaa_share_from_projects(null, (f ->> 'item')::uuid, false);
+  else perform sgaa_save_ask((f ->> 'item')::uuid, jsonb_strip_nulls(jsonb_build_object('title', n -> 'title', 'summary', n -> 'summary', 'missing', n -> 'missing')) || aix_ask_fields(a - array['quantity', 'urgency']) || jsonb_build_object('status', 'open')); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_alumni_publish_ask_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_ask(a ->> 'item'); n jsonb; x jsonb; v_off boolean := coalesce((a ->> 'take_down')::boolean, false); v_out jsonb;
+begin
+  n := case when jsonb_typeof(v -> 'need') = 'object' then v -> 'need' end;
+  v_out := jsonb_build_object('link', 'sgaa/#/show/' || (v ->> 'item'), 'record', jsonb_build_object('table', 'pm_items', 'id', v -> 'item'), 'print', n, 'fields', a || jsonb_build_object('item', v -> 'item'));
+  if v_off then
+    perform aix_not_with(a, '{title,summary,why,in_the_way,missing,about_cost,needed_by,if_nobody_helps,details,subsystem,kind}', 'take_down');
+    if n is null then raise exception 'There is no ask for that item.'; end if;
+    return v_out || jsonb_build_object('title', case when n ->> 'status' = 'draft' then 'Delete this draft for the Alumni page?' else 'Take this off the Alumni page?' end, 'yes', case when n ->> 'status' = 'draft' then 'Delete the draft' else 'Take it off' end, 'name', n ->> 'title', 'before', case n ->> 'status' when 'draft' then 'A draft' else 'On the public page' end, 'after', case n ->> 'status' when 'draft' then 'Gone' else 'Not on the page' end);
+  end if;
+  if n ->> 'status' = 'met' then raise exception 'It has ended. Opening it again is on the website.'; end if;
+  x := coalesce(n, jsonb_build_object('title', v -> 'item_title')) || aix_ask_fields(a - array['quantity', 'urgency']);
+  if btrim(coalesce(x ->> 'title', '')) = '' or btrim(coalesce(x ->> 'summary', '')) = '' or btrim(coalesce(x ->> 'missing', '')) = '' then raise exception 'It needs a title, a summary (one sentence on what is cool about it) and missing (what would help).'; end if;
+  return v_out || jsonb_build_object('title', case when n ->> 'status' = 'open' then 'Change this on the public Alumni page?' else 'Put this on the public Alumni page?' end, 'yes', case when n ->> 'status' = 'open' then 'Change it' else 'Make it public' end, 'name', x ->> 'title', 'before', case n ->> 'status' when 'open' then 'Public' when 'draft' then 'A draft' else 'Not there' end, 'after', 'Public',
+    'rows', aix_words_rows(aix_ask_all(x), case when n ->> 'status' = 'open' then aix_ask_all(n) end), 'warning', aix_public_warning(aix_ask_words(x)));
+end;
+$$;
+
+-- offers
+create or replace function public.aix_offer(p text, out o jsonb, out n jsonb)
+language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r record;
+begin
+  for r in select sgaa_offers_of(x.id) as v from sgaa_needs x where x.status in ('open', 'met') loop
+    select y into o from jsonb_array_elements(coalesce(r.v -> 'offers', '[]')) y where y ->> 'id' = p;
+    if o is not null then n := r.v - 'offers'; return; end if;
+  end loop;
+  raise exception 'There is no offer with that id that this person may answer. alumni_offers lists them.';
+end;
+$$;
+create or replace function public.aix_offer_say(o jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_lean(jsonb_build_object('id', o ->> 'id', 'from', o ->> 'name', 'email', o ->> 'email', 'alum', o -> 'alum', 'kind', o ->> 'kind', 'amount', o -> 'amount', 'what', o ->> 'detail', 'terms', o ->> 'terms', 'note', o ->> 'note', 'state', o ->> 'state', 'answer', o ->> 'answer', 'answered_by', o ->> 'answeredBy', 'day', os_day((o ->> 'at')::timestamptz), 'arrived', o -> 'arrived', 'on_sponsors_board', case when o ->> 'card' is not null then true end, 'thanked', o -> 'told')) $$;
+create or replace function public.aix_alumni_offers(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; x jsonb;
+begin
+  if a ? 'need' then
+    x := sgaa_offers_of(aix_need(a ->> 'need'));
+    if x is null then raise exception 'They can''t read the offers for that. Its contact, leads of its Space and people who read alumni messages can.'; end if;
+    return ai_list('offers', (select coalesce(jsonb_agg(aix_offer_say(o) order by n), '[]') from jsonb_array_elements(x -> 'offers') with ordinality y(o, n)), a) || ai_lean(jsonb_build_object('need', x ->> 'title', 'id', x ->> 'id', 'ended', nullif(x ->> 'outcome', ''), 'link', ai_url('sgaa/#/offers/' || (x ->> 'id'))));
+  end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('need', s.v ->> 'title', 'id', s.v ->> 'id', 'offers', jsonb_array_length(s.v -> 'offers'), 'to_answer', (select count(*) from jsonb_array_elements(s.v -> 'offers') o where o ->> 'state' = 'new'))) order by s.v ->> 'title'), '[]') into v
+    from (select sgaa_offers_of(n.id) as v from sgaa_needs n where n.status in ('open', 'met')) s where jsonb_array_length(coalesce(s.v -> 'offers', '[]')) > 0;
+  return ai_list('needs_with_offers', v, a);
+end;
+$$;
+create or replace function public.aix_alumni_answer_offer(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare r record; begin r := aix_offer(a ->> 'offer'); perform sgaa_answer_offer((r.o ->> 'id')::uuid, a ->> 'answer', coalesce(a ->> 'text', ''), r.o ->> 'state'); return '{}'; end; $$;
+create or replace function public.aix_alumni_answer_offer_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r record; k text := a ->> 'answer'; o jsonb;
+begin
+  r := aix_offer(a ->> 'offer'); o := r.o;
+  if o ->> 'state' = k and k <> 'question' then raise exception 'That is the answer already.'; end if;
+  if k = 'question' and btrim(coalesce(a ->> 'text', '')) = '' then raise exception 'Write the question in text.'; end if;
+  return jsonb_build_object('title', case k when 'yes' then 'Say yes to this offer?' when 'no' then 'Say "not now" to this offer?' else 'Ask them a question?' end, 'yes', case when (r.n ->> 'mail')::boolean and coalesce(o ->> 'email', '') <> '' then 'Send the answer' else 'Save the answer' end, 'name', (o ->> 'name') || ', for ' || (r.n ->> 'title'), 'link', 'sgaa/#/offers/' || (r.n ->> 'id'),
+    'before', case o ->> 'state' when 'new' then 'No answer yet' when 'yes' then 'Yes' when 'no' then 'Not now' else 'A question was asked' end, 'after', case k when 'yes' then 'Yes please' when 'no' then 'Not now' else 'A question' end,
+    'rows', aix_rows('To', o ->> 'email', 'They offer', concat_ws(', ', case when o ->> 'amount' is not null then '$' || (o ->> 'amount') end, o ->> 'detail', o ->> 'terms'), 'Their note', o ->> 'note', 'Your words', a ->> 'text'),
+    'warning', case when coalesce(o ->> 'email', '') = '' then 'They left no email address, so nothing is sent.' when not (r.n ->> 'mail')::boolean then 'The site''s email is turned off, so nothing is sent.' else 'An email goes to them in your name, with ' || case k when 'yes' then '"Yes please, we''d love your help"' when 'no' then 'thanks and "Not now"' else 'thanks' end || ' and your words. Answers come to your email address.' end, 'print', o, 'fields', a || jsonb_build_object('offer', o ->> 'id'));
+end;
+$$;
+create or replace function public.aix_alumni_offer_arrived(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare r record; v_on boolean := coalesce((a ->> 'arrived')::boolean, true);
+begin
+  r := aix_offer(a ->> 'offer');
+  perform sgaa_offer_arrived((r.o ->> 'id')::uuid, v_on);
+  return jsonb_build_object('done', 'Marked as ' || case when v_on then 'arrived. The public page counts it, without a name.' else 'not arrived.' end, 'link', ai_url('sgaa/#/offers/' || (r.n ->> 'id')));
+end;
+$$;
+create or replace function public.aix_alumni_offer_card(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare r record; v uuid; begin r := aix_offer(a ->> 'offer'); v := sgaa_offer_card((r.o ->> 'id')::uuid); return jsonb_build_object('done', case when r.o ->> 'card' is null then 'The offer is on the Sponsors board.' else 'It was on the Sponsors board already.' end, 'card', v, 'link', ai_url('sponsors/')); end; $$;
+create or replace function public.aix_alumni_end_need(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  if a ->> 'action' = 'end' then perform sgaa_end_need(aix_need(a ->> 'need'), a ->> 'how', coalesce(a ->> 'thanks', '')); else perform sgaa_tell_helpers(aix_need(a ->> 'need'), a ->> 'text'); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_alumni_end_need_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare n jsonb := sgaa_offers_of(aix_need(a ->> 'need')); w text := a ->> 'action'; v jsonb; v_out jsonb;
+begin
+  if n is null then raise exception 'Its contact, leads of its Space and people who read alumni messages can do that.'; end if;
+  v_out := jsonb_build_object('name', n ->> 'title', 'link', 'sgaa/#/offers/' || (n ->> 'id'), 'record', jsonb_build_object('table', 'sgaa_needs', 'id', n -> 'id'), 'print', n, 'fields', a || jsonb_build_object('need', n -> 'id'));
+  if w = 'end' then
+    perform aix_not_with(a, '{text}', 'end');
+    if not a ? 'how' then raise exception 'Say how it ended: helped, bought or dropped.'; end if;
+    if a ->> 'how' <> 'helped' then perform aix_not_with(a, '{thanks}', a ->> 'how'); end if;
+    return v_out || jsonb_build_object('title', 'Say on the Alumni page how this ended?', 'yes', 'Save how it ended', 'before', case when n ->> 'status' = 'open' then 'Open' else coalesce(nullif(n ->> 'outcome', ''), 'Sorted') end, 'after', case a ->> 'how' when 'helped' then 'An alum helped' when 'bought' then 'The team bought it' else 'Dropped, so it leaves the page' end, 'rows', aix_rows('Thanks on the page', a ->> 'thanks'), 'warning', aix_public_warning(jsonb_build_object('Thanks', coalesce(a ->> 'thanks', ''))));
+  end if;
+  perform aix_not_with(a, '{how,thanks}', 'tell_helpers');
+  if n ->> 'outcome' is distinct from 'helped' then raise exception 'First say that an alum helped (action end, how helped).'; end if;
+  if length(btrim(coalesce(a ->> 'text', ''))) < 20 then raise exception 'Write a few sentences about what their help became.'; end if;
+  if length(a ->> 'text') > 3000 then raise exception 'That holds 3,000 characters.'; end if;
+  select coalesce(jsonb_agg(distinct (o ->> 'name') || ', ' || (o ->> 'email')), '[]') into v from jsonb_array_elements(n -> 'offers') o where (o ->> 'arrived')::boolean and not (o ->> 'told')::boolean and coalesce(o ->> 'email', '') <> '';
+  if v = '[]' then raise exception 'Nobody is left to tell. Mark what arrived first.'; end if;
+  return v_out || jsonb_build_object('title', 'Email the people who helped?', 'yes', 'Send it', 'rows', aix_rows('Your words', a ->> 'text'), 'items', v, 'warning', 'An email goes to each of them in your name. It can''t be taken back.');
+end;
+$$;
+
+-- messages
+create or replace function public.aix_alumni_messages(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_list('messages', coalesce(jsonb_agg(ai_lean(jsonb_build_object('at', ai_when(m.created_at), 'from', m.from_name, 'email', m.from_email, 'to', m.to_name, 'about', m.need_title, 'subject', m.subject, 'text', ai_cut(m.body, case when m.n <= 5 then 3000 else 300 end))) order by m.n), '[]'), a) from (select x.*, row_number() over (order by created_at desc) as n from sgaa_messages x where is_member()) m $$;
+create or replace function public.aix_alumni_message(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare f jsonb := aix_alumni_message_shows(a) -> 'fields'; begin perform sgaa_send_message((f ->> 'contact')::uuid, (f ->> 'need')::uuid, coalesce(a ->> 'subject', ''), a ->> 'text'); return '{}'; end; $$;
+create or replace function public.aix_alumni_message_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb; v_need uuid := case when a ? 'need' then aix_need(a ->> 'need') end; v_title text;
+begin
+  select x into c from jsonb_array_elements(sgaa_hub() -> 'contacts') x where x ->> 'id' = a ->> 'contact' or ai_plain_key(x ->> 'title') = ai_plain_key(a ->> 'contact') or ai_plain_key(x ->> 'name') = ai_plain_key(a ->> 'contact') limit 1;
+  if c is null then raise exception 'There is no contact called "%". alumni_page with show contacts lists them.', left(a ->> 'contact', 60); end if;
+  if v_need is not null then select title into v_title from sgaa_needs where id = v_need and status in ('open', 'met'); if v_title is null then raise exception 'That isn''t on the Alumni page.'; end if; end if;
+  return jsonb_build_object('title', 'Send this message?', 'yes', 'Send it', 'name', (c ->> 'title') || ': ' || (c ->> 'name'), 'link', 'sgaa/#/messages', 'rows', aix_rows('About', v_title, 'Subject', coalesce(nullif(btrim(a ->> 'subject'), ''), v_title, 'A message from an alum'), 'Message', a ->> 'text'), 'warning', 'It goes out in your name, with your email address to answer to.', 'fields', a || jsonb_strip_nulls(jsonb_build_object('contact', c ->> 'id', 'need', v_need)));
+end;
+$$;
+create or replace function public.aix_alumni_rsvp(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid; t text; n int; v_on boolean := (a ->> 'going')::boolean;
+begin
+  select id, title into v_id, t from sgaa_events where published and (id = aix_id(a ->> 'event') or ai_plain_key(title) = ai_plain_key(a ->> 'event')) order by starts_at desc limit 1;
+  if v_id is null then raise exception 'There is no alumni event called "%".', left(a ->> 'event', 80); end if;
+  if not v_on then perform aix_not_with(a, '{guests,text}', 'not going'); end if;
+  n := sgaa_rsvp(v_id, v_on, coalesce((a ->> 'guests')::int, 0), coalesce(a ->> 'text', ''));
+  return jsonb_build_object('done', case when v_on then 'Answered: going to "' else 'Answered: not going to "' end || t || '".', 'going_in_all', n, 'link', ai_url('sgaa/'));
+end;
+$$;
+
+-- their own card
+create or replace function public.aix_alumni_my_card(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_lean(jsonb_build_object('status', p ->> 'status', 'graduated', p -> 'gradYear', 'major', p ->> 'major', 'employer', p ->> 'employer', 'job', p ->> 'jobTitle', 'city', p ->> 'city', 'linkedin', p ->> 'linkedin', 'would_talk_about', p ->> 'mentorTopics', 'about', p ->> 'bio', 'on_the_team', p ->> 'teamRoles')) || jsonb_build_object('listed', p -> 'listed', 'who_sees', p -> 'visibility', 'version', ai_version(p), 'note', 'all: the team and alumni. team: the team. hidden: nobody. Only people who left the team are in the directory.') from sgaa_my_profile() p $$;
+create or replace function public.aix_alumni_save_card(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare p jsonb := sgaa_my_profile(); f jsonb; v jsonb;
+begin
+  select coalesce(jsonb_object_agg(x.t, a -> x.k), '{}') into f from (values ('graduated', 'gradYear'), ('major', 'major'), ('employer', 'employer'), ('job', 'jobTitle'), ('city', 'city'), ('linkedin', 'linkedin'), ('would_talk_about', 'mentorTopics'), ('about', 'bio'), ('on_the_team', 'teamRoles')) x(k, t) where a ? x.k;
+  v := ai_changed(p, a ->> 'version', f, 'Their card');
+  perform sgaa_save_profile((select jsonb_object_agg(k, f -> k) from jsonb_object_keys(v -> 'was') k));
+  return jsonb_build_object('done', 'Card saved.', 'was', v -> 'was', 'who_sees', (select jsonb_object_agg(k, x) from jsonb_each(p -> 'visibility') y(k, x)), 'link', ai_url('sgaa/#/profile'));
+end;
+$$;
+create or replace function public.aix_alumni_card_privacy(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform sgaa_save_profile(case when a ? 'listed' then jsonb_build_object('listed', a -> 'listed') else '{}' end || case when a ? 'who_sees' then jsonb_build_object('visibility', a -> 'who_sees') else '{}' end); return '{}'; end; $$;
+create or replace function public.aix_alumni_card_privacy_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p jsonb := sgaa_my_profile(); r jsonb; w constant jsonb := '{"all": "The team and alumni", "team": "The team", "hidden": "Nobody"}'; f constant jsonb := '{"employer": "Employer", "job_title": "Job", "city": "City", "linkedin": "LinkedIn", "mentor_topics": "What you''d talk about", "bio": "About you", "major": "Major", "team_roles": "On the team", "email": "Email"}';
+begin
+  select coalesce(jsonb_agg(z order by k), '[]') into r from jsonb_each_text(coalesce(a -> 'who_sees', '{}')) y(k, x), jsonb_array_elements(aix_change('Who sees: ' || (f ->> k), w ->> coalesce(p -> 'visibility' ->> k, case when k = 'email' then 'hidden' else 'all' end), w ->> x)) z;
+  if a ? 'listed' then r := aix_change('In the directory', aix_yes((p ->> 'listed')::boolean), aix_yes((a ->> 'listed')::boolean)) || r; end if;
+  if r = '[]' then raise exception 'Say what to change: listed, or who_sees.'; end if;
+  return jsonb_build_object('title', 'Change who sees your alumni card?', 'yes', 'Change it', 'name', aix_name(auth.uid()), 'link', 'sgaa/#/profile', 'rows', r, 'print', p, 'fields', a);
+end;
+$$;
+
+-- for people who edit the page
+create or replace function public.aix_alumni_words(k text, a jsonb, p_id uuid)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; v_ok text[] := case k when 'need' then '{title,summary,why,in_the_way,missing,about_cost,needed_by,if_nobody_helps,details,quantity,subsystem,kind,urgency,contact}'::text[] when 'update' then '{title,text,about_need,pinned}' else '{title,text,place,start,end,places,answers_open}' end; x text;
+begin
+  select y into x from jsonb_object_keys(a) y where y not in ('what', 'id', 'version', 'note', 'action', 'made') and not y = any(v_ok) limit 1;
+  if x is not null then raise exception 'A % has no "%". It has: %.', k, x, array_to_string(v_ok, ', '); end if;
+  if k = 'need' then
+    v := aix_ask_fields(a);
+    if a ? 'contact' then v := v || jsonb_build_object('contactId', case when a ->> 'contact' = '' then '' else coalesce((select id::text from sgaa_contacts where id = aix_id(a ->> 'contact') or ai_plain_key(title) = ai_plain_key(a ->> 'contact') limit 1), 'x') end); if v ->> 'contactId' = 'x' then raise exception 'There is no contact called "%".', left(a ->> 'contact', 60); end if; end if;
+  elsif k = 'update' then v := jsonb_strip_nulls(jsonb_build_object('title', a -> 'title', 'body', a -> 'text', 'pinned', a -> 'pinned')) || case when a ? 'about_need' then jsonb_build_object('needId', case when a ->> 'about_need' = '' then '' else aix_need(a ->> 'about_need')::text end) else '{}' end;
+  else v := jsonb_strip_nulls(jsonb_build_object('title', a -> 'title', 'body', a -> 'text', 'location', a -> 'place', 'startsAt', ai_moment(a ->> 'start'), 'rsvpOpen', a -> 'answers_open')) || case when a ? 'end' then jsonb_build_object('endsAt', coalesce(ai_moment(a ->> 'end')::text, '')) else '{}' end || case when a ? 'places' then jsonb_build_object('capacity', case when a ->> 'places' = '0' then '' else a ->> 'places' end) else '{}' end; end if;
+  return v;
+end;
+$$;
+/** One of them as it is: the row, whether the public sees it, and the version. */
+create or replace function public.aix_alumni_one(k text, p text, out id uuid, out name text, out r jsonb, out public boolean)
+language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  if not sgaa_can('sgaa.edit') then raise exception 'Only people who edit the Alumni page can do that.'; end if;
+  if k = 'need' then select x.id, x.title, jsonb_build_object('title', x.title, 'summary', x.summary, 'why', x.why, 'blocker', x.blocker, 'missing', x.missing, 'cost', x.cost_estimate, 'neededBy', x.needed_by, 'fallback', x.fallback, 'body', x.body, 'quantity', x.quantity, 'subsystem', x.subsystem, 'kind', x.kind, 'urgency', x.urgency, 'contactId', x.contact_id, 'photo', x.photo_path, 'status', x.status), x.status in ('open', 'met') into id, name, r, public from sgaa_needs x where x.id = aix_need(p) and x.status <> 'archived';
+  elsif k = 'update' then select x.id, x.title, jsonb_build_object('title', x.title, 'body', x.body, 'needId', x.need_id, 'pinned', x.pinned), x.published into id, name, r, public from sgaa_updates x where x.id = aix_id(p) or ai_plain_key(x.title) = ai_plain_key(p) order by x.created_at desc limit 1;
+  else select x.id, x.title, jsonb_build_object('title', x.title, 'body', x.body, 'location', x.location, 'startsAt', x.starts_at, 'endsAt', x.ends_at, 'capacity', x.capacity, 'rsvpOpen', x.rsvp_open, 'cancelled', x.cancelled), x.published into id, name, r, public from sgaa_events x where x.id = aix_id(p) or ai_plain_key(x.title) = ai_plain_key(p) order by x.created_at desc limit 1; end if;
+  if id is null then raise exception 'There is no % like "%".', k, left(p, 80); end if;
+end;
+$$;
+create or replace function public.aix_alumni_put(k text, p_id uuid, p jsonb, p_public boolean)
+returns uuid language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  return case k when 'need' then sgaa_save_need(p_id, p || jsonb_build_object('status', case when p_public then 'open' else 'draft' end)) when 'update' then sgaa_save_update(p_id, p || jsonb_build_object('published', p_public)) else sgaa_save_event(p_id, p || jsonb_build_object('published', p_public)) end;
+end;
+$$;
+create or replace function public.aix_alumni_say(k text, p jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select case k when 'need' then aix_ask_all(p) || jsonb_build_object('Contact', coalesce((select title from sgaa_contacts where id = aix_id(p ->> 'contactId')), ''))
+  when 'update' then jsonb_build_object('Title', coalesce(p ->> 'title', ''), 'Text', coalesce(p ->> 'body', ''), 'About', coalesce((select title from sgaa_needs where id = aix_id(p ->> 'needId')), ''), 'Stays on top', coalesce(aix_yes((p ->> 'pinned')::boolean), ''))
+  else jsonb_build_object('Title', coalesce(p ->> 'title', ''), 'Text', coalesce(p ->> 'body', ''), 'Place', coalesce(p ->> 'location', ''), 'Starts', coalesce(ai_when(nullif(p ->> 'startsAt', '')::timestamptz), ''), 'Ends', coalesce(ai_when(nullif(p ->> 'endsAt', '')::timestamptz), ''), 'Places', coalesce(p ->> 'capacity', ''), 'People can answer', coalesce(aix_yes((p ->> 'rsvpOpen')::boolean), '')) end $$;
+create or replace function public.aix_alumni_save_draft(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare k text := a ->> 'what'; f jsonb; x record; v_id uuid; v_was jsonb; v_old uuid;
+begin
+  if a ? 'id' then
+    x := aix_alumni_one(k, a ->> 'id');
+    v_old := x.id;
+    if x.public then raise exception 'It is on the public page already, so changing it is for alumni_publish: the person confirms it on the website.'; end if;
+    f := aix_alumni_words(k, a, x.id);
+    if f = '{}' then raise exception 'Say what to change.'; end if;
+    if coalesce(a ->> 'version', '') = '' or a ->> 'version' <> ai_version(x.r) then raise exception 'To change a draft, send its version. It is now % and says: %', ai_version(x.r), left(ai_lean(aix_alumni_say(k, x.r))::text, 3000); end if;
+    select jsonb_object_agg(y, x.r -> y) into v_was from jsonb_object_keys(f) y;
+  else
+    if not sgaa_can('sgaa.edit') then raise exception 'Only people who edit the Alumni page can do that.'; end if;
+    if btrim(coalesce(a ->> 'title', '')) = '' then raise exception 'Give it a title.'; end if;
+    f := aix_alumni_words(k, a, null);
+  end if;
+  v_id := aix_alumni_put(k, v_old, f, false);
+  x := aix_alumni_one(k, v_id::text);
+  return ai_lean(jsonb_build_object('done', 'Draft saved. Only people who edit the Alumni page see it.', 'id', v_id, 'version', ai_version(x.r), 'was', v_was, 'look_at_before_it_goes_public', nullif(to_jsonb(aix_public_flags(case k when 'need' then aix_ask_words(x.r) else aix_alumni_say(k, x.r) end)), '[]'), 'link', ai_url('sgaa/')));
+end;
+$$;
+create or replace function public.aix_alumni_publish(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare k text := a ->> 'what'; w text := a ->> 'action'; x record; f jsonb;
+begin
+  x := aix_alumni_one(k, a ->> 'id');
+  if w = 'delete' then
+    if k = 'need' then perform sgaa_delete_need(x.id); elsif k = 'update' then perform sgaa_delete_update(x.id); else perform sgaa_delete_event(x.id); end if;
+  elsif w in ('cancel_event', 'bring_back_event') then perform sgaa_save_event(x.id, jsonb_build_object('cancelled', w = 'cancel_event'));
+  elsif w = 'take_down' then perform aix_alumni_put(k, x.id, '{}', false);
+  else
+    f := aix_alumni_words(k, a, x.id);
+    perform aix_alumni_put(k, x.id, f || case when k = 'need' and x.r ->> 'status' = 'met' then '{"status": "met"}' else '{}'::jsonb end, true);
+  end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_alumni_publish_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text := a ->> 'what'; w text := a ->> 'action'; x record; f jsonb; n jsonb; v_keys text[]; v_out jsonb;
+begin
+  x := aix_alumni_one(k, a ->> 'id'); f := aix_alumni_words(k, a, x.id);
+  if w <> 'publish' and f <> '{}' then v_keys := array(select y from jsonb_object_keys(a) y where y not in ('what', 'id', 'note', 'action')); perform aix_not_with(a, v_keys, w); end if;
+  if w in ('cancel_event', 'bring_back_event') and k <> 'event' then raise exception 'Only events can be cancelled.'; end if;
+  if w = 'cancel_event' and (x.r ->> 'cancelled')::boolean or w = 'bring_back_event' and not (x.r ->> 'cancelled')::boolean or w = 'take_down' and not x.public then raise exception 'It is already like that.'; end if;
+  if k = 'need' and x.r ->> 'status' = 'met' and w in ('publish', 'take_down') then raise exception 'It has ended. That is changed on the website.'; end if;
+  n := x.r || f;
+  if w = 'publish' and x.public and aix_alumni_say(k, n) = aix_alumni_say(k, x.r) then raise exception 'It is public already, and nothing would change.'; end if;
+  if w = 'publish' and k = 'need' and (btrim(coalesce(n ->> 'summary', '')) = '') then raise exception 'Say in one sentence what is cool about it (summary).'; end if;
+  v_out := jsonb_build_object('name', coalesce(f ->> 'title', x.name), 'link', 'sgaa/', 'before', case when (x.r ->> 'cancelled')::boolean then 'Cancelled' when x.public then 'Public' else 'A draft' end, 'record', jsonb_build_object('table', case k when 'need' then 'sgaa_needs' when 'update' then 'sgaa_updates' else 'sgaa_events' end, 'id', x.id), 'print', x.r,
+    'fields', a || jsonb_build_object('id', x.id) || case when nullif(f ->> 'contactId', '') is not null then jsonb_build_object('contact', f -> 'contactId') else '{}' end || case when nullif(f ->> 'needId', '') is not null then jsonb_build_object('about_need', f -> 'needId') else '{}' end);
+  if w = 'publish' then return v_out || jsonb_build_object('title', case when x.public then 'Change this ' else 'Put this ' end || k || ' on the public Alumni page?', 'yes', case when x.public then 'Change it' else 'Make it public' end, 'after', 'Public', 'rows', aix_words_rows(aix_alumni_say(k, n), case when x.public then aix_alumni_say(k, x.r) end), 'warning', aix_public_warning(case k when 'need' then aix_ask_words(n) else aix_alumni_say(k, n) end)); end if;
+  return v_out || jsonb_build_object('title', case w when 'delete' then 'Delete this ' when 'cancel_event' then 'Cancel this ' when 'bring_back_event' then 'Bring back this ' else 'Take this off the public page: ' end || k || '?', 'yes', case w when 'delete' then 'Delete it' when 'cancel_event' then 'Cancel the event' when 'bring_back_event' then 'Bring it back' else 'Take it off' end, 'after', case w when 'delete' then 'Gone' when 'cancel_event' then 'Cancelled' when 'bring_back_event' then 'On again' else 'A draft' end,
+    'rows', case when k = 'event' then aix_rows('Answers', (select count(*)::text from sgaa_rsvps where event_id = x.id)) else '[]' end, 'warning', case when w = 'delete' and not (k = 'need' and x.public) then 'This can''t be undone.' when w = 'cancel_event' then 'The page says so. Nobody gets an email about it.' end);
+end;
+$$;
+create or replace function public.aix_alumni_save_contact(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_alumni_save_contact_shows(a) -> 'fields';
+begin
+  if (a ->> 'remove')::boolean then perform sgaa_delete_contact((f ->> 'contact')::uuid); else perform sgaa_save_contact((f ->> 'contact')::uuid, f -> 'save'); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_alumni_save_contact_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c sgaa_contacts; f jsonb; v_off boolean := coalesce((a ->> 'remove')::boolean, false); v_new jsonb; v_old jsonb;
+begin
+  if not sgaa_can('sgaa.edit') then raise exception 'Only people who edit the Alumni page can do that.'; end if;
+  if a ? 'contact' then select * into c from sgaa_contacts where id = aix_id(a ->> 'contact') or ai_plain_key(title) = ai_plain_key(a ->> 'contact') limit 1; if c.id is null then raise exception 'There is no contact called "%".', left(a ->> 'contact', 60); end if; end if;
+  if v_off then perform aix_not_with(a, '{person,title,about,topics,active}', 'remove'); if c.id is null then raise exception 'Say which contact.'; end if; end if;
+  if c.id is null and not (a ? 'person' and a ? 'title') then raise exception 'A new contact needs a person and a title.'; end if;
+  f := jsonb_strip_nulls(jsonb_build_object('userId', case when a ? 'person' then ai_person(a ->> 'person') end, 'title', a -> 'title', 'blurb', a -> 'about', 'topics', a -> 'topics', 'active', a -> 'active'));
+  if not v_off and f = '{}' then raise exception 'Say what to change.'; end if;
+  v_old := jsonb_build_object('Person', coalesce(aix_name(c.user_id), ''), 'Title', coalesce(c.title, ''), 'About', coalesce(c.blurb, ''), 'Topics', coalesce(array_to_string(c.topics, ', '), ''), 'Shown', coalesce(aix_yes(c.active), ''));
+  v_new := v_old || jsonb_strip_nulls(jsonb_build_object('Person', aix_name(aix_id(f ->> 'userId')), 'Title', f ->> 'title', 'About', f ->> 'blurb', 'Topics', case when a ? 'topics' then coalesce((select string_agg(x, ', ') from aix_texts(a -> 'topics') x), '') end, 'Shown', aix_yes((f ->> 'active')::boolean)));
+  if not v_off and v_new = v_old then raise exception 'That is what it says already.'; end if;
+  return jsonb_build_object('title', case when v_off then 'Remove this contact from the Alumni page?' when c.id is null then 'Add this contact to the Alumni page?' else 'Change this contact on the Alumni page?' end, 'yes', case when v_off then 'Remove it' when c.id is null then 'Add it' else 'Change it' end, 'name', coalesce(c.title, a ->> 'title'), 'link', 'sgaa/', 'rows', case when v_off then aix_words_rows(v_old, null) else aix_words_rows(v_new, case when c.id is not null then v_old end) end,
+    'warning', case when not v_off then 'The title and the words are public. The name is only for the team and alumni, and their messages go to this person.' end, 'print', to_jsonb(c), 'fields', a || jsonb_strip_nulls(jsonb_build_object('contact', c.id, 'person', f -> 'userId')) || jsonb_build_object('save', f));
+end;
+$$;
+create or replace function public.aix_alumni_save_page(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform sgaa_save_settings(aix_alumni_page_fields(a)); return '{}'; end; $$;
+create or replace function public.aix_alumni_page_fields(a jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select coalesce(jsonb_object_agg(f.t, a -> f.k), '{}') from (values ('title', 'title'), ('intro', 'intro'), ('how_to_help', 'howToHelp'), ('giving_link', 'giveUrl'), ('giving_button', 'giveLabel')) f(k, t) where a ? f.k $$;
+create or replace function public.aix_alumni_save_page_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_alumni_page_fields(a); s jsonb := coalesce(sgaa_hub() -> 'settings', '{}'); l constant jsonb := '{"title": "Title", "intro": "Intro", "howToHelp": "How to help", "giveUrl": "Giving link", "giveLabel": "Giving button"}'; r jsonb;
+begin
+  if not sgaa_can('sgaa.edit') then raise exception 'Only people who edit the Alumni page can do that.'; end if;
+  if coalesce(f ->> 'giveUrl', '') <> '' and f ->> 'giveUrl' !~ '^https://' then raise exception 'The giving link has to start with https://'; end if;
+  select coalesce(jsonb_agg(x order by k, n), '[]') into r from jsonb_each_text(f) y(k, v), jsonb_array_elements(case when coalesce(s ->> k, '') is distinct from v then aix_change(l ->> k, s ->> k, v) else '[]' end) with ordinality z(x, n);
+  if r = '[]' then raise exception 'Nothing would change.'; end if;
+  return jsonb_build_object('title', 'Change the words on the Alumni page?', 'yes', 'Change them', 'name', 'Alumni page', 'link', 'sgaa/', 'rows', r, 'warning', aix_public_warning(f - 'giveUrl', case when f ? 'giveUrl' then 'The giving link is where people send money: check it letter by letter.' else '' end), 'twice', f ? 'giveUrl', 'print', (select jsonb_object_agg(k, s -> k) from jsonb_object_keys(f) k), 'fields', a);
+end;
+$$;
+create or replace function public.aix_alumni_waiting(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_list('waiting', coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', q.user_id, 'name', q.full_name, 'email', q.email, 'graduated', q.grad_year, 'on_the_team', q.team_roles, 'note', q.note, 'since', os_day(q.requested_at))) || jsonb_build_object('email_confirmed', q.confirmed) order by q.requested_at), '[]'), a) from sgaa_alumni_queue() q $$;
+create or replace function public.aix_alumni_decide(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform sgaa_review_alum((aix_alumni_decide_shows(a) -> 'fields' ->> 'person')::uuid, a ->> 'answer' = 'accept', coalesce(a ->> 'text', '')); return '{}'; end; $$;
+create or replace function public.aix_alumni_decide_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare q record; v_yes boolean := a ->> 'answer' = 'accept';
+begin
+  select * into q from sgaa_alumni_queue() x where x.user_id = aix_id(a ->> 'person') or lower(x.email) = lower(btrim(a ->> 'person')) or ai_plain_key(x.full_name) = ai_plain_key(a ->> 'person') limit 1;
+  if q.user_id is null then raise exception 'Nobody called "%" is waiting to join as an alum.', left(a ->> 'person', 60); end if;
+  if v_yes and not q.confirmed then raise exception 'They haven''t confirmed their email address yet.'; end if;
+  return jsonb_build_object('title', case when v_yes then 'Accept this person as an alum?' else 'Decline this person as an alum?' end, 'yes', case when v_yes then 'Accept' else 'Decline' end, 'name', q.full_name, 'link', 'sgaa/#/manage', 'before', 'Waiting', 'after', case when v_yes then 'Alum: opens the Alumni page and its directory' else 'Declined' end,
+    'rows', aix_rows('Email', q.email, 'Graduated', q.grad_year::text, 'On the team', q.team_roles, 'Their note', q.note, 'Your words', a ->> 'text'), 'warning', case when not v_yes and coalesce(a ->> 'text', '') <> '' then 'They can read your words.' end, 'record', jsonb_build_object('table', 'profiles', 'id', q.user_id), 'fields', a || jsonb_build_object('person', q.user_id));
+end;
+$$;
+
 -- ---- The register ------------------------------------------------------------------------------------------------------------
 
 select public.ai_abilities_add($json$[
@@ -3185,7 +3667,29 @@ select public.ai_abilities_add($json$[
  {"name":"scope_changes","app":"","kind":"read","title":"What changed on the CE Scope Map","description":"Who changed what, with the old and new words, newest first.","words":"history chief engineer responsibility","props":{"topic":{"type":"string","maxLength":100,"description":"Its name"},"before":{"type":"integer","description":"Older than this change"},"limit":{"type":"integer","min":1,"max":50}}},
  {"name":"scope_save","app":"","kind":"do","title":"Change the CE Scope Map","description":"Change a topic, a rule where divisions meet, or a division's words; or, without which, put a topic on the map. Lists are replaced whole.","words":"chief engineer responsibility owner add topic","props":{"which":{"type":"string","maxLength":100,"description":"Its name. Leave out for a topic that isn't there"},"kind":{"type":"string","enum":["topic","meeting","division"],"description":"meeting: where divisions meet. Leave out for a topic"},"version":{"type":"string","maxLength":20,"description":"From scope_open"},"name":{"type":"string","maxLength":80},"short":{"type":"string","maxLength":30,"description":"Label on the map"},"owner":{"type":"string","maxLength":60,"description":"A division, or shared"},"helps":{"type":"array","maxItems":4,"description":"Divisions"},"where":{"type":"string","maxLength":80,"description":"A division, or a meeting by its name"},"about":{"type":"string","maxLength":4000},"notes":{"type":"string","maxLength":4000},"still_to_confirm":{"type":"string","maxLength":4000},"links":{"type":"array","maxItems":20},"subsystems":{"type":"array","maxItems":20},"who_does_what":{"type":"array","maxItems":4,"items":{"props":{"division":{"type":"string"},"jobs":{"type":"array","maxItems":40,"description":"All of them"}},"required":["division","jobs"]}},"rule":{"type":"string","maxLength":4000,"description":"Only for a meeting"},"tagline":{"type":"string","maxLength":200,"description":"Only for a division"},"mission":{"type":"string","maxLength":4000,"description":"Only for a division"}},"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."},
  {"name":"scope_undo","app":"","kind":"do","title":"Undo a change on the CE Scope Map","description":"Take back one change from scope_changes.","words":"revert restore","props":{"change":{"type":"integer","description":"Its number"},"also_later":{"type":"boolean","description":"Also later changes to the same words. Ask first"}},"required":["change"],"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."},
- {"name":"scope_check","app":"","kind":"prepare","title":"Check or remove a scope topic","description":"Mark a topic of the CE Scope Map as checked by this person, take the mark off, or remove the topic.","words":"chief engineer confirm verify delete","props":{"which":{"type":"string","maxLength":100,"description":"The topic"},"action":{"type":"string","enum":["checked","not_checked","remove"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["which","action"],"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."}
+ {"name":"scope_check","app":"","kind":"prepare","title":"Check or remove a scope topic","description":"Mark a topic of the CE Scope Map as checked by this person, take the mark off, or remove the topic.","words":"chief engineer confirm verify delete","props":{"which":{"type":"string","maxLength":100,"description":"The topic"},"action":{"type":"string","enum":["checked","not_checked","remove"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["which","action"],"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."},
+ {"name":"alumni_page","app":"sgaa","kind":"read","title":"Alumni page","description":"What the public Alumni page shows: needs, updates, events, contacts, or the words about how to help. With an id, one of them in full.","words":"sgaa donate help wanted alums","props":{"show":{"type":"string","enum":["needs","updates","events","contacts","words"]},"id":{"type":"string","maxLength":40},"drafts":{"type":"boolean","description":"Drafts, for people who edit it"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"alumni_find","app":"sgaa","kind":"read","title":"Find an alum","description":"Former members by job, employer, city, major or what they would talk about, with what each chose to show.","words":"directory mentor network sgaa graduates","props":{"q":{"type":"string","maxLength":100},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"alumni_ask","app":"sgaa","kind":"read","title":"The ask of a work item","description":"What a Workbench item asks alumni for: draft or public, all words, and what to look at before it goes public.","words":"sgaa need request help","props":{"item":{"type":"string","maxLength":60,"description":"Its key, like BAT-12"}},"required":["item"]},
+ {"name":"alumni_save_ask","app":"sgaa","kind":"do","title":"Draft an ask to alumni","description":"Write or change a draft that asks alumni for help with a Workbench item. Nothing goes public. No names, prices or links in the words.","words":"sgaa need request help donation","props":{"item":{"type":"string","maxLength":60,"description":"Its key, like BAT-12"},"version":{"type":"string","maxLength":40,"description":"From alumni_ask, for a draft that is there"},"title":{"type":"string","maxLength":120},"summary":{"type":"string","maxLength":300,"description":"One sentence: what is cool about it"},"why":{"type":"string","maxLength":2000,"description":"Why it matters"},"in_the_way":{"type":"string","maxLength":1000},"missing":{"type":"string","maxLength":160,"description":"The one thing that would help"},"about_cost":{"type":"string","maxLength":14,"description":"Dollars, like 250"},"needed_by":{"type":"string","format":"date"},"if_nobody_helps":{"type":"string","maxLength":300,"description":"What the team does then"},"details":{"type":"string","maxLength":10000},"subsystem":{"type":"string","maxLength":80},"kind":{"type":"string","enum":["parts","money","expertise","other"]}},"required":["item"]},
+ {"name":"alumni_publish_ask","app":"sgaa","kind":"prepare","title":"Put an ask on the Alumni page","description":"Make a work item's ask public, change one that is, or take it down.","words":"sgaa share publish need","props":{"item":{"type":"string","maxLength":60,"description":"Its key, like BAT-12"},"take_down":{"type":"boolean"},"title":{"type":"string","maxLength":120},"summary":{"type":"string","maxLength":300,"description":"One sentence: what is cool about it"},"why":{"type":"string","maxLength":2000,"description":"Why it matters"},"in_the_way":{"type":"string","maxLength":1000},"missing":{"type":"string","maxLength":160,"description":"The one thing that would help"},"about_cost":{"type":"string","maxLength":14,"description":"Dollars, like 250"},"needed_by":{"type":"string","format":"date"},"if_nobody_helps":{"type":"string","maxLength":300,"description":"What the team does then"},"details":{"type":"string","maxLength":10000},"subsystem":{"type":"string","maxLength":80},"kind":{"type":"string","enum":["parts","money","expertise","other"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["item"]},
+ {"name":"alumni_offers","app":"sgaa","kind":"read","title":"Offers from alumni","description":"Who offered to help and with what, for one need, or which needs have offers.","words":"sgaa donations answer","props":{"need":{"type":"string","maxLength":120,"description":"Its id or title"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"alumni_answer_offer","app":"sgaa","kind":"prepare","title":"Answer an offer","description":"Say yes, not now, or ask a question. It goes out as an email in this person's name.","words":"sgaa reply donation","props":{"offer":{"type":"string","maxLength":40,"description":"Its id"},"answer":{"type":"string","enum":["yes","no","question"]},"text":{"type":"string","maxLength":2000,"description":"Their own words to add"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["offer","answer"]},
+ {"name":"alumni_offer_arrived","app":"sgaa","kind":"do","title":"Mark an offer as arrived","description":"Say that what somebody offered has arrived, or that it hasn't after all.","words":"sgaa received donation","props":{"offer":{"type":"string","maxLength":40,"description":"Its id"},"arrived":{"type":"boolean","description":"Leave out for yes"}},"required":["offer"]},
+ {"name":"alumni_offer_card","app":"sgaa","kind":"do","title":"Put an offer on the Sponsors board","description":"Fill in a sponsor card from an offer the team said yes to.","words":"sgaa donation sponsorship","props":{"offer":{"type":"string","maxLength":40,"description":"Its id"}},"required":["offer"],"permissions":["sponsors.edit"]},
+ {"name":"alumni_end_need","app":"sgaa","kind":"prepare","title":"End a need, or thank who helped","description":"Say on the page how a need ended, or email the people who helped what it became.","words":"sgaa close finished thanks","props":{"need":{"type":"string","maxLength":120,"description":"Its id or title"},"action":{"type":"string","enum":["end","tell_helpers"]},"how":{"type":"string","enum":["helped","bought","dropped"]},"thanks":{"type":"string","maxLength":300,"description":"Public words, when an alum helped"},"text":{"type":"string","maxLength":3000,"description":"The email to who helped"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["need","action"]},
+ {"name":"alumni_messages","app":"sgaa","kind":"read","title":"Messages from alumni","description":"Messages through the Alumni page that this person sent, got or may read.","words":"sgaa mail contact","props":{"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"alumni_message","app":"sgaa","kind":"prepare","title":"Write to an Alumni page contact","description":"Send a message to one of the contacts of the Alumni page, in this person's name.","words":"sgaa mail email","props":{"contact":{"type":"string","maxLength":80,"description":"Title or name"},"subject":{"type":"string","maxLength":150},"text":{"type":"string","maxLength":5000},"need":{"type":"string","maxLength":120,"description":"If it is about one"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["contact","text"]},
+ {"name":"alumni_rsvp","app":"sgaa","kind":"do","title":"Answer an alumni event","description":"Say whether this person goes to an event of the Alumni page.","words":"sgaa rsvp attend coming","props":{"event":{"type":"string","maxLength":140,"description":"Its id or title"},"going":{"type":"boolean"},"guests":{"type":"integer","min":0,"max":5},"text":{"type":"string","maxLength":300,"description":"A note for the hosts"}},"required":["event","going"]},
+ {"name":"alumni_my_card","app":"sgaa","kind":"read","title":"Their own alumni card","description":"What this person's card in the alumni directory says and who sees each line.","words":"sgaa profile privacy","props":{}},
+ {"name":"alumni_save_card","app":"sgaa","kind":"do","title":"Change their alumni card","description":"Change the words on this person's own card. Who sees them stays.","words":"sgaa profile job employer","props":{"version":{"type":"string","maxLength":20,"description":"From alumni_my_card"},"graduated":{"type":"integer","min":1990,"max":2100,"description":"Year"},"major":{"type":"string","maxLength":80},"employer":{"type":"string","maxLength":120},"job":{"type":"string","maxLength":120},"city":{"type":"string","maxLength":80},"linkedin":{"type":"string","maxLength":200},"would_talk_about":{"type":"string","maxLength":300},"about":{"type":"string","maxLength":1000},"on_the_team":{"type":"string","maxLength":200}},"required":["version"]},
+ {"name":"alumni_card_privacy","app":"sgaa","kind":"prepare","title":"Change who sees their alumni card","description":"Who sees each line of this person's card, and whether they are in the directory.","words":"sgaa profile hidden privacy","props":{"listed":{"type":"boolean"},"who_sees":{"type":"object","props":{"employer":{"type":"string","enum":["all","team","hidden"]},"job_title":{"type":"string","enum":["all","team","hidden"]},"city":{"type":"string","enum":["all","team","hidden"]},"linkedin":{"type":"string","enum":["all","team","hidden"]},"mentor_topics":{"type":"string","enum":["all","team","hidden"]},"bio":{"type":"string","enum":["all","team","hidden"]},"major":{"type":"string","enum":["all","team","hidden"]},"team_roles":{"type":"string","enum":["all","team","hidden"]},"email":{"type":"string","enum":["all","team","hidden"]}}},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}}},
+ {"name":"alumni_save_draft","app":"sgaa","kind":"do","title":"Draft for the Alumni page","description":"Write or change a draft of a need, an update or an event of the Alumni page. Nothing goes public.","words":"sgaa news post write","props":{"what":{"type":"string","enum":["need","update","event"]},"id":{"type":"string","maxLength":140,"description":"Leave out for a new one"},"version":{"type":"string","maxLength":20,"description":"For one that is there"},"title":{"type":"string","maxLength":140},"text":{"type":"string","maxLength":10000,"description":"Of an update or event"},"summary":{"type":"string","maxLength":300,"description":"Of a need, like the rest"},"why":{"type":"string","maxLength":2000,"description":"Why it matters"},"in_the_way":{"type":"string","maxLength":1000},"missing":{"type":"string","maxLength":160,"description":"The one thing that would help"},"about_cost":{"type":"string","maxLength":14,"description":"Dollars, like 250"},"needed_by":{"type":"string","format":"date"},"if_nobody_helps":{"type":"string","maxLength":300,"description":"What the team does then"},"details":{"type":"string","maxLength":10000},"subsystem":{"type":"string","maxLength":80},"kind":{"type":"string","enum":["parts","money","expertise","other"]},"quantity":{"type":"string","maxLength":80},"urgency":{"type":"string","enum":["low","normal","high"]},"contact":{"type":"string","maxLength":80,"description":"Title of a contact"},"about_need":{"type":"string","maxLength":120,"description":"Of an update"},"pinned":{"type":"boolean"},"place":{"type":"string","maxLength":200,"description":"Of an event"},"start":{"type":"string","maxLength":16,"description":"Like 2027-03-31 18:00"},"end":{"type":"string","maxLength":16},"places":{"type":"integer","min":0,"max":10000,"description":"0 for no limit"},"answers_open":{"type":"boolean"}},"required":["what"],"permissions":["sgaa.edit"]},
+ {"name":"alumni_publish","app":"sgaa","kind":"prepare","title":"Publish on the Alumni page","description":"Make a need, update or event public, change one that is, take it down, delete it, or cancel an event.","words":"sgaa news post remove","props":{"what":{"type":"string","enum":["need","update","event"]},"id":{"type":"string","maxLength":140,"description":"Its id or title"},"action":{"type":"string","enum":["publish","take_down","delete","cancel_event","bring_back_event"]},"title":{"type":"string","maxLength":140},"text":{"type":"string","maxLength":10000,"description":"Of an update or event"},"summary":{"type":"string","maxLength":300,"description":"Of a need, like the rest"},"why":{"type":"string","maxLength":2000,"description":"Why it matters"},"in_the_way":{"type":"string","maxLength":1000},"missing":{"type":"string","maxLength":160,"description":"The one thing that would help"},"about_cost":{"type":"string","maxLength":14,"description":"Dollars, like 250"},"needed_by":{"type":"string","format":"date"},"if_nobody_helps":{"type":"string","maxLength":300,"description":"What the team does then"},"details":{"type":"string","maxLength":10000},"subsystem":{"type":"string","maxLength":80},"kind":{"type":"string","enum":["parts","money","expertise","other"]},"quantity":{"type":"string","maxLength":80},"urgency":{"type":"string","enum":["low","normal","high"]},"contact":{"type":"string","maxLength":80,"description":"Title of a contact"},"about_need":{"type":"string","maxLength":120,"description":"Of an update"},"pinned":{"type":"boolean"},"place":{"type":"string","maxLength":200,"description":"Of an event"},"start":{"type":"string","maxLength":16,"description":"Like 2027-03-31 18:00"},"end":{"type":"string","maxLength":16},"places":{"type":"integer","min":0,"max":10000,"description":"0 for no limit"},"answers_open":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["what","id","action"],"permissions":["sgaa.edit"]},
+ {"name":"alumni_save_contact","app":"sgaa","kind":"prepare","title":"Change an Alumni page contact","description":"Add, change or remove somebody alumni can write to.","words":"sgaa person","props":{"contact":{"type":"string","maxLength":80,"description":"Title. Leave out for a new one"},"person":{"type":"string","maxLength":200,"description":"Full name or email"},"title":{"type":"string","maxLength":80},"about":{"type":"string","maxLength":500},"topics":{"type":"array","maxItems":12,"description":"All of them"},"active":{"type":"boolean","description":"Shown on the page"},"remove":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["sgaa.edit"]},
+ {"name":"alumni_save_page","app":"sgaa","kind":"prepare","title":"Change the Alumni page's words","description":"The title, the intro, how to help, and the giving link and button.","words":"sgaa donate text settings","props":{"title":{"type":"string","maxLength":80},"intro":{"type":"string","maxLength":1000},"how_to_help":{"type":"string","maxLength":10000},"giving_link":{"type":"string","maxLength":300},"giving_button":{"type":"string","maxLength":60},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["sgaa.edit"]},
+ {"name":"alumni_waiting","app":"sgaa","kind":"read","title":"People who want to join as alumni","description":"Who asked to be accepted as an alum.","words":"sgaa queue approve requests","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["sgaa.alumni"]},
+ {"name":"alumni_decide","app":"sgaa","kind":"prepare","title":"Accept or decline an alum","description":"Accept somebody who asked to join as an alum, or decline.","words":"sgaa approve queue","props":{"person":{"type":"string","maxLength":200,"description":"Name or email"},"answer":{"type":"string","enum":["accept","decline"]},"text":{"type":"string","maxLength":300,"description":"Words they can read"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person","answer"],"permissions":["sgaa.alumni"]}
 ]$json$);
 
 select public.migration_done(174, '174_ai_people_and_events.sql');
