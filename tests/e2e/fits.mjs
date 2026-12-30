@@ -115,6 +115,9 @@ export const clipCheck = () => {
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || scrolledAway(e, y)) continue;
     const top = document.elementFromPoint(x, y);
+    // under a phone's bottom bar, with more of the page still to scroll to: one swipe away
+    if (top?.closest('nav.os-tabs') && !e.closest('nav.os-tabs') && getComputedStyle(e).position !== 'fixed'
+      && document.documentElement.scrollHeight - innerHeight - scrollY >= r.bottom - top.closest('nav.os-tabs').getBoundingClientRect().top) continue;
     if (top && top !== e && !e.contains(top) && !top.contains(e) && !top.closest('label')?.contains(e)) say('something lies over it', e, `under ${name(top)}`);
   }
   return out;
