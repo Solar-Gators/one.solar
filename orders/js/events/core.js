@@ -3,6 +3,8 @@
  * tests/eventsModules.test.mjs.
  */
 
+/** A local calendar day key ("2026-12-08") for grouping. */
+export const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** An event with no end time counts as six hours long. */
 export const endOf = (e) => new Date(e.ends_at || new Date(new Date(e.starts_at).getTime() + 6 * 3600e3));
 export const isOver = (e, now = new Date()) => endOf(e) < now;
