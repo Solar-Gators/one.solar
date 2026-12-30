@@ -25,10 +25,18 @@ export const clipCheck = () => {
       if (as.position === 'fixed') break;
     }
   }
+  /** Scrolled out of the list it is in (the side bar's apps): one scroll away, so what stands there now does not cover it. */
+  const scrolledAway = (e, y) => {
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+      const b = a.getBoundingClientRect();
+      if (/auto|scroll/.test(getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight + 1 && (y < b.top || y > b.bottom)) return true;
+    }
+    return false;
+  };
   const controls = all.filter((e) => e.matches(control));
   for (const e of controls) {
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || scrolledAway(e, y)) continue;
     const top = document.elementFromPoint(x, y);
     if (top && top !== e && !e.contains(top) && !top.contains(e) && !top.closest('label')?.contains(e)) say('something lies over it', e, `under ${name(top)}`);
   }
