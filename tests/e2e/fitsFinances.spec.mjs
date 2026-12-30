@@ -1,11 +1,13 @@
-/** Nothing in Finances and Sponsors is cut off, off the page or covered, at every width people use (fits.mjs looks). */
-import { test, expect } from '@playwright/test';
+/** Nothing in Finances and Sponsors is cut off, off the page or covered (fits.mjs looks, and says what FITS=full adds). PICS=folder saves pictures. */
+import { expect } from '@playwright/test';
 import { watch, open, signUp, sql, stayHome } from './helpers.mjs';
-import { clipCheck } from './fits.mjs';
+import { clipCheck, FULL, once, test } from './fits.mjs';
 
 const password = 'fake-only-fits-1';
 const LONG = 'Solar Array Lamination and Encapsulation';
 const PICS = process.env.PICS;
+/** `all` in the full run, `short` in the short one. */
+const pick = (all, short) => (FULL ? all : short);
 const STEPS = [['to_submit', 'To submit', 'pipeline'], ['sent', 'Request sent to MAE', 'pipeline'], ['dept_approved', 'Approved by the department and waiting for a purchase order', 'pipeline'], ['ordered', 'Ordered', 'spent'], ['received', 'Received', 'spent'], ['cancelled', 'Cancelled', 'spent']];
 
 /** Purchases, budgets, funding and sponsors as long and big as the real ones. */
@@ -38,7 +40,7 @@ const cells = () => [...document.querySelectorAll('td, th, table')].flatMap((c) 
   return right > box.right + 2 ? [`runs out of its cell: ${c.textContent.trim().slice(0, 40)}`] : [];
 });
 /** What clipCheck finds at each width, by the page's name; pictures too when PICS says where. */
-async function look(page, name, widths = [1920, 1600, 1440, 1280, 1024, 375]) {
+async function look(page, name, widths = pick([1920, 1600, 1440, 1280, 1024, 375], [1280, 1024])) {
   const found = {};
   for (const w of widths) {
     await page.setViewportSize({ width: w, height: w < 500 ? 812 : 900 });
@@ -52,13 +54,15 @@ async function look(page, name, widths = [1920, 1600, 1440, 1280, 1024, 375]) {
   return found;
 }
 
+const tia = (page) => signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
+/** Signed in as the Treasurer of a team with a whole season in it. */
+const treasurer = (page) => once(page, async () => { await tia(page); await fill(page); await fillMore(page); await page.reload(); await page.waitForTimeout(500); });
+
 test('Purchases: every step\'s button can be read and pressed, whatever the step is called', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
-  await fill(page);
-  await page.reload();
+  await treasurer(page);
   await open(page, '/finances/#/finances/purchases', '.fp-steps');
   await expect(page.locator('[data-next]', { hasText: 'Request sent to MAE' }).first()).toBeVisible();
   const card = page.locator('.fp-card');
@@ -73,15 +77,15 @@ test('Purchases: every step\'s button can be read and pressed, whatever the step
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.locator('#ledger-sort').selectOption(sort);
     Object.assign(found, await look(page, `purchases-${sort}`));
-    for (const w of [2200, 1600, 1500, 1440, 1360, 1300, 1280, 1260, 1241, 1225, 1150, 1100, 1040, 1001, 960, 900, 830, 780]) { await page.setViewportSize({ width: w, height: 900 }); await inside(w); }
+    for (const w of pick([2200, 1600, 1500, 1440, 1360, 1300, 1280, 1260, 1241, 1225, 1150, 1100, 1040, 1001, 960, 900, 830, 780], [1600, 1241, 1150, 900])) { await page.setViewportSize({ width: w, height: 900 }); await inside(w); }
     if (!i) {   // the side bar folded, so the card is wider than at the same window with it open
       await page.setViewportSize({ width: 1600, height: 900 });
       await page.locator('[data-os-collapse]').click();
-      for (const w of [1600, 1280, 1160, 1100, 1024]) { await page.setViewportSize({ width: w, height: 900 }); await inside(w); }
+      for (const w of pick([1600, 1280, 1160, 1100, 1024], [1024])) { await page.setViewportSize({ width: w, height: 900 }); await inside(w); }
       await page.setViewportSize({ width: 1600, height: 900 });
       await page.locator('[data-os-collapse]').click();
     }
-    if (i) continue;
+    if (i || !FULL) continue;
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.locator('#ledger-body [data-open]').first().click();
     Object.assign(found, await look(page, 'purchases-panel', [1600, 1280]));
@@ -96,7 +100,7 @@ test('Purchases: every step\'s button can be read and pressed, whatever the step
 });
 
 /** Opens each window or menu from `where` at a computer's and a phone's width, looks, and closes it. openers: [name, selector, what shows it]. */
-async function windows(page, where, openers, widths = [1280, 375]) {
+async function windows(page, where, openers, widths = pick([1280, 375], [1280])) {
   const found = {};
   for (const w of widths) for (const [name, sel, shows = 'dialog[open]'] of openers) {
     await page.setViewportSize({ width: w, height: w < 500 ? 812 : 900 });
@@ -117,12 +121,21 @@ async function windows(page, where, openers, widths = [1280, 375]) {
   return found;
 }
 const folded = async (page, name) => {
+  if (!FULL) return {};
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.keyboard.press('[');
   const found = await look(page, `${name}-folded`, [1280]);
   await page.keyboard.press('[');
   return found;
 };
+/** At 1024 a long name has room: it takes at most `most` lines. (Squeezed names are not cut off, so clipCheck doesn't see them.) */
+async function roomy(page, sel, most) {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.waitForTimeout(150);
+  const lines = await page.locator(sel).evaluateAll((all) => all.map((e) => { const g = document.createRange(); g.selectNodeContents(e); return [new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size, e.textContent.trim().slice(0, 40)]; }));
+  expect(lines.length, sel).toBeGreaterThan(0);
+  expect(lines.filter(([n]) => n > most), `${sel}: names on more than ${most} lines at 1024`).toEqual([]);
+}
 /** Sources, sponsors and last season, as long and big as the real ones. */
 async function fillMore(page) {
   await sql(page, `insert into finance_funds (season, name, kind, expected, received, expected_on, notes) values
@@ -142,17 +155,15 @@ test('Funding and Budget: every page and window', async ({ page }) => {
   test.setTimeout(500_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
+  if (FULL) await tia(page); else await treasurer(page);
   const found = {}, to = async (path, mark) => { await page.setViewportSize({ width: 1280, height: 900 }); await open(page, `/finances/#/finances/${path}`, mark); };
-  for (const tab of ['funding', 'budget', 'purchases']) { await to(tab, '.fin-tabs'); Object.assign(found, await look(page, `empty-${tab}`, [1440, 1024, 375])); }
-  await fill(page);
-  await fillMore(page);
-  await page.reload();
+  for (const tab of pick(['funding', 'budget', 'purchases'], [])) { await to(tab, '.fin-tabs'); Object.assign(found, await look(page, `empty-${tab}`, [1440, 1024, 375])); }
+  if (FULL) { await fill(page); await fillMore(page); await page.reload(); }
   // [address, what only that page has, its windows]
   for (const [path, mark, openers] of [
-    ['funding', '.flow-art', []], ['sources', '.fs-table', [['add-source', '[data-add-fund]'], ['edit-source', '[data-edit-fund]'], ['money-in', '[data-money-in]']]],
-    ['budget', '.fin-pie', []], ['edit-budgets', '#budget-panel, [data-add-several]', [['several', '[data-add-several]'], ['move', '[data-move-money]']]], ['compare', '.fin-compare', []],
-    ['budget/Electrical', '.fin-cat', [['edit', '[data-edit-budget]'], ['move', '[data-move-money]']]]]) {
+    ['funding', '.flow-art', []], ['sources', '.fs-table', [['add-source', '[data-add-fund]'], ...pick([['edit-source', '[data-edit-fund]']], []), ['money-in', '[data-money-in]']]],
+    ['budget', '.fin-pie', []], ['edit-budgets', '#budget-panel, [data-add-several]', pick([['several', '[data-add-several]'], ['move', '[data-move-money]']], [])], 
+    ...pick([['compare', '.fin-compare', []], ['budget/Electrical', '.fin-cat', [['edit', '[data-edit-budget]'], ['move', '[data-move-money]']]]], [])]) {
     const name = path.replace(/\W+/g, '-');
     await to(path, mark);
     Object.assign(found, await look(page, name), await folded(page, name), await windows(page, name, openers));
@@ -166,12 +177,11 @@ test('Funding and Budget: every page and window', async ({ page }) => {
 });
 
 test('Finances: adding a purchase, several picked at once, and dark', async ({ page }) => {
+  test.skip(!FULL, 'only with FITS=full');
   test.setTimeout(240_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
-  await fill(page);
-  await page.reload();
+  await treasurer(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/finances/#/finances/purchases', '.fp-steps');
   const found = {};
@@ -190,30 +200,33 @@ test('Sponsors: the board, the list, a sponsor\'s page and their windows', async
   test.setTimeout(400_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
+  if (FULL) await tia(page); else await treasurer(page);
   const found = {};
   await open(page, '/sponsors/', '#app h1');
-  Object.assign(found, await look(page, 'sponsors-empty', [1440, 1024, 375]));
-  await fillMore(page);
-  await page.reload();
+  if (FULL) Object.assign(found, await look(page, 'sponsors-empty', [1440, 1024, 375]));
+  if (FULL) { await fillMore(page); await page.reload(); }
   await expect(page.locator('.sp-kanban')).toBeVisible();
   Object.assign(found, await look(page, 'sponsors-board'), await folded(page, 'sponsors-board'));
+  await roomy(page, '.sp-now-name', 2);
+  const [title, more] = await page.locator('.page-header').evaluate((h) => [h.querySelector('h1'), h.querySelector('.head-more')].map((e) => e.getBoundingClientRect()).map((q) => [q.top, q.bottom]));
+  expect(more[0], 'the … menu stands beside the title, not under it').toBeLessThan(title[1]);
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const mode of ['list', 'sponsors', 'again', 'promises']) {
+  for (const mode of pick(['list', 'sponsors', 'again', 'promises'], ['list', 'sponsors'])) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator(`.page-tabs [data-mode="${mode}"]`).click();
     await expect(page.locator(`.page-tabs [data-mode="${mode}"]`)).toHaveAttribute('aria-selected', 'true');
     await page.waitForTimeout(400);
     Object.assign(found, await look(page, `sponsors-${mode}`), await folded(page, `sponsors-${mode}`));
+    if (mode === 'list') await roomy(page, '.sponsor-list td:first-child a', 4);
   }
-  for (const i of [1, 2]) {
+  for (const i of pick([1, 2], [1])) {
     const [{ id }] = await sql(page, 'select id from sponsor_cards where position = $1', [i]);
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page, `/sponsors/#/sponsors/${id}`, '.sp-page');
     Object.assign(found, await look(page, `sponsor-${i}`), await folded(page, `sponsor-${i}`));
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
-  Object.assign(found, await look(page, 'sponsor-dark', [1280]));
+  if (FULL) Object.assign(found, await look(page, 'sponsor-dark', [1280]));
   expect(found).toEqual({});
   expect(problems).toEqual([]);
 });
@@ -222,34 +235,33 @@ test('A lead and a member see it whole too, and so is a season that ended', asyn
   test.setTimeout(400_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Lee Lead', email: 'lee-fits@ufl.edu', password }, ['member', 'ce']);
-  await fill(page);
-  await fillMore(page);
+  await treasurer(page);
+  const roles = async (...now) => { await sql(page, 'delete from profile_roles'); await sql(page, `insert into profile_roles (user_id, role) select p.id, r from profiles p, unnest($1::text[]) r`, [now]); };
   await sql(page, 'alter table finance_purchases disable trigger user');   // (a season that ended refuses new ones)
   await sql(page, `insert into finance_purchases (season, description, vendor, amount, category, dept_status, purchased_on)
     select (left(current_season(), 4)::int - 1) || '-' || left(current_season(), 4), 'Nomex honeycomb core 1/2 inch, 48 by 96 inch sheet, number ' || i, 'Aircraft Spruce and Specialty Company', 12345.67 * i, (array[$1, 'Electrical', 'Travel'])[1 + i % 3], 'received', make_date(left(current_season(), 4)::int - 1, 9, 10) from generate_series(1, 9) i`, [LONG]);
   await sql(page, 'alter table finance_purchases enable trigger user');
   const [{ s: season }] = await sql(page, 'select current_season() s');
   const last = `${Number(season.slice(0, 4)) - 1}-${season.slice(0, 4)}`;
-  const found = {}, sizes = [1600, 1280, 1024, 375];
+  const found = {}, sizes = pick([1600, 1280, 1024, 375], [1024]);
   for (const who of ['lead', 'treasurer', 'member']) {
-    if (who === 'treasurer') await sql(page, `insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'lee-fits@ufl.edu'`);
-    if (who === 'member') await sql(page, `delete from profile_roles where role in ('treasurer', 'ce')`);
+    await roles(...{ lead: ['member', 'ce'], treasurer: ['member', 'ce', 'treasurer'], member: ['member'] }[who]);
     await page.reload();
     const pages = who === 'treasurer' ? [['compare', '.fin-compare'], [`${last}/budget`, '.fin-pie'], [`${last}/purchases`, '.fp-table']]
       : [['funding', '#app h1, .fin-tabs'], ['budget', '#app h1, .fin-tabs'], ['purchases', '#app h1, .fin-tabs']];
-    for (const [path, mark] of pages) {
+    for (const [path, mark] of pick(pages, pages.filter(([p]) => p === { lead: 'purchases', treasurer: 'compare', member: 'budget' }[who]))) {
       await page.setViewportSize({ width: 1280, height: 900 });
       await open(page, `/finances/#/finances/${path}`, mark);
-      await page.waitForTimeout(2500);   // (what a lead or a member sees there differs, so there's no one thing to wait for)
+      await page.waitForTimeout(pick(2500, 1000));   // (what a lead or a member sees there differs, so there's no one thing to wait for)
       Object.assign(found, await look(page, `${who}-${path.replace(/\W+/g, '-')}`, sizes));
     }
-    if (who === 'treasurer') continue;
+    if (who === 'treasurer' || !FULL) continue;
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page, '/sponsors/', '#app h1');
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(pick(2500, 1000));
     Object.assign(found, await look(page, `${who}-sponsors`, sizes));
   }
+  await roles('member', 'admin', 'treasurer');
   expect(found).toEqual({});
   expect(problems).toEqual([]);
 });
@@ -258,13 +270,13 @@ test('What opens from a button or a menu, in Finances and in Sponsors', async ({
   test.setTimeout(480_000);
   const problems = await watch(page);
   await stayHome(page.context());
-  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
-  await fill(page);
-  await fillMore(page);
+  await treasurer(page);
   const [{ id }] = await sql(page, 'select id from sponsor_cards where position = 1');
   const [{ s: season }] = await sql(page, 'select current_season() s');
   const last = `${Number(season.slice(0, 4)) - 1}-${season.slice(0, 4)}`;
   const found = {}, menu = '.page-header .head-more > summary';
+  // the short run: what was broken, where it was
+  const SHORT_OPEN = { steps: [375], filter: [1024], 'board-settings': [375], tags: [375] };
   // [name, address, what the page has, what to press, one after the other]
   for (const [name, path, mark, ...press] of [
     ['season-menu', '/finances/#/finances/purchases', '.fp-steps', '.season-btn'],
@@ -290,7 +302,7 @@ test('What opens from a button or a menu, in Finances and in Sponsors', async ({
     ['sponsor-menu', `/sponsors/#/sponsors/${id}`, '.sp-page', menu],
     ['add-promise', `/sponsors/#/sponsors/${id}`, '.sp-page', '[data-promise-add], .sp-page [name="what"]'],
   ]) {
-    for (const w of ['steps', 'tags', 'board-settings'].includes(name) ? [1280, 1024, 375] : [1280, 1024]) {
+    for (const w of pick(['steps', 'tags', 'board-settings'].includes(name) ? [1280, 1024, 375] : [1280, 1024], SHORT_OPEN[name] || [])) {
       await page.setViewportSize({ width: w, height: w < 500 ? 812 : 900 });
       await page.goto('about:blank');
       await open(page, path, mark);

@@ -39,6 +39,7 @@ import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
+import { appIcon } from '../shared/icons.js';
 import { dateChip, nextCard } from '../shared/look.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
@@ -751,7 +752,7 @@ function drawAppRow(cards, shown) {
     const href = safeHref(a.href) || '#';
     const ext = isExternal(href);
     const fav = favs.includes(a.id);
-    return `<li class="app-chip${fav ? ' is-fav' : ''}"><a href="${esc(ext ? href : appUrl(href))}" title="${esc([a.blurb, a.note].filter(Boolean).join(' '))}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="app-emoji" aria-hidden="true">${esc(a.icon)}</span>${esc(a.name)}${ext ? ' <span class="app-ext" title="Opens in a new tab">↗</span>' : ''}</a><button type="button" class="fav${fav ? ' on' : ''}" data-fav="${esc(a.id)}" aria-pressed="${fav}"
+    return `<li class="app-chip${fav ? ' is-fav' : ''}"><a href="${esc(ext ? href : appUrl(href))}" title="${esc([a.blurb, a.note].filter(Boolean).join(' '))}"${ext ? ' target="_blank" rel="noopener"' : ''}>${appIcon(a)}<span class="app-chip-name">${esc(a.name)}${ext ? ' <span class="app-ext" title="Opens in a new tab">↗</span>' : ''}</span></a><button type="button" class="fav${fav ? ' on' : ''}" data-fav="${esc(a.id)}" aria-pressed="${fav}"
       aria-label="Favorite ${esc(a.name)}" title="${fav ? 'Remove from your favorites' : 'Add to your favorites (they go first)'}">${fav ? '★' : '☆'}</button></li>`;
   }).join('')}</ul>` : '<p class="muted">No apps to show for your role yet.</p>';
 }
@@ -814,7 +815,7 @@ function drawWelcome() {
         ? '<button type="button" class="link-btn" id="welcome-pick-now">Pick one now</button>' : 'They add you to it.'}</li>` : ''}
       ${next ? `<li>Next event: <a href="${esc(appUrl(safeHref(next.href) || 'events/'))}">${esc(next.title)}</a>, ${esc(whenDated(next.starts_at))}${next.location ? `, ${esc(next.location)}` : ''}.${next.going ? '' : ' Open it to say if you\'re coming.'}</li>` : ''}
       <li><a href="${esc(appUrl('help/'))}">Your first week</a> has the rest. <a href="${esc(appUrl('account/'))}">My account</a> is where you change your subsystem and choose your messages.</li>
-      <li>Something looks broken? Use <strong>Report a problem</strong>, under <strong>+ Create</strong> (or the arrow beside the orange button) at the top.</li>
+      <li>Something looks broken? Use <strong>Report a problem</strong>, at the end of the list behind the orange button at the top (<strong>+ Create</strong>, <strong>+ New</strong>, or the arrow beside it).</li>
     </ul>`;
   $('#welcome-pick-now')?.addEventListener('click', () => {
     try { localStorage.removeItem(notSureKey()); } catch {}

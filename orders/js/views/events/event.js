@@ -199,7 +199,7 @@ export async function renderEvent(el, ctx) {
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
       <div data-lead></div>` : ''}
     <div data-event-files></div>
-    <div class="card" data-event-comments></div>
+    <div class="card" data-event-comments${coming.includes(' data-next') ? ' data-white' : ''}></div>
     <div data-projects-card></div>`;
 
   bindRsvp(el, () => myRsvp, () => ctx.rerender());

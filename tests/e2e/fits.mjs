@@ -1,3 +1,61 @@
+import { test as base } from '@playwright/test';
+
+/**
+ * The fits* tests: nothing cut off, off the page or covered. They have two sizes.
+ *   short (the default, and what GitHub runs): the main pages and every page that was once broken, at a width where it was.
+ *   FITS=full: every page, window, menu, person and width, in dark too. Run it before a release that changes layouts.
+ */
+export const FULL = process.env.FITS === 'full';
+/**
+ * In the short run the tests of a file share one browser with its made-up team (filling it takes longer than looking), each on a
+ * page of its own; after a failure Playwright starts a new one. In the full run every test has its own.
+ */
+let shared, session;
+export const test = base.extend({
+  page: async ({ page, browser }, use) => {
+    if (FULL) { await use(page); return; }
+    shared ||= await browser.newContext();
+    const mine = await shared.newPage();
+    await use(mine);
+    await mine.close();
+  },
+});
+/** Fills the made-up team and signs somebody in. When this browser has it already: only signs the same person in again. */
+export async function once(page, make) {
+  const key = 'sg-orders-fake-session';
+  if (!FULL && session) {
+    // (before the app starts, and only this once: later pages may sign somebody else in, or out)
+    await page.addInitScript(([k, s]) => { if (location.protocol !== 'about:' && !sessionStorage.fitsIn) { sessionStorage.fitsIn = '1'; localStorage.setItem(k, s); } }, [key, session]);
+    await page.goto('/account/');
+    await page.locator('h1').first().waitFor();
+    return;
+  }
+  await make();
+  session = await page.evaluate((k) => localStorage.getItem(k), key);
+}
+
+/** The widths a page is looked at. `short` is { page's name: its widths in the short run }; a page that isn't in it gives [] there: skip it. */
+export const widthsOf = (short, name, all) => (FULL ? all : short[name] || []);
+
+/**
+ * Opens one page after another, for the short run: inside the same app it follows the address as a link does, instead of loading
+ * the site and its database again (that is most of the time). `from` is the address before it, or null to load it new: at the
+ * start, after a window or a menu was opened, and when somebody else signed in.
+ */
+export async function goTo(page, path, landmark, from) {
+  const [app, hash] = path.split('#');
+  if (!FULL && hash && from?.split('#')[0] === app && from !== path) {
+    // what is there now belongs to the page before: the new page has drawn its own
+    await page.evaluate((h) => { document.querySelectorAll('body *').forEach((e) => e.setAttribute('data-fits-old', '')); location.hash = h; }, hash);
+    const there = await page.locator(`:is(${landmark}):not([data-fits-old])`).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (there) { await page.waitForTimeout(400); return; }
+  }
+  await page.goto('about:blank');
+  await page.goto(path);
+  await page.locator(landmark).first().waitFor();
+  await page.waitForTimeout(500);
+}
+
 /** In the page: every visible thing that is cut off, runs off the page, or lies over another control. Put it in with page.evaluate(clipCheck). */
 export const clipCheck = () => {
   const out = [], vw = document.documentElement.clientWidth;
@@ -25,10 +83,18 @@ export const clipCheck = () => {
       if (as.position === 'fixed') break;
     }
   }
+  /** Scrolled out of the list it is in (the side bar's apps): one scroll away, so what stands there now does not cover it. */
+  const scrolledAway = (e, y) => {
+    for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
+      const b = a.getBoundingClientRect();
+      if (/auto|scroll/.test(getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight + 1 && (y < b.top || y > b.bottom)) return true;
+    }
+    return false;
+  };
   const controls = all.filter((e) => e.matches(control));
   for (const e of controls) {
     const r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight || scrolledAway(e, y)) continue;
     const top = document.elementFromPoint(x, y);
     if (top && top !== e && !e.contains(top) && !top.contains(e) && !top.closest('label')?.contains(e)) say('something lies over it', e, `under ${name(top)}`);
   }

@@ -124,7 +124,7 @@ test.describe('the look of Events', () => {
     await expect(page.locator('[data-you]')).toHaveText('You?');
     await expect(page.locator('.ev-going-rules')).toContainText('are invited. Everyone invited can see who\'s going.');
     await pause(page, 400);
-    expect(await orange()).toEqual([]);   // the question is the only orange thing
+    expect(await orange()).toEqual(['Create']);   // the three answers are white and Comment waits, so the top bar's stays orange
     await shots(page, 'mp-11');
     await page.setViewportSize({ width: 390, height: 844 });
     expect((await page.locator('[data-calendar]').boundingBox()).width).toBeGreaterThan(330);   // its own line on a phone

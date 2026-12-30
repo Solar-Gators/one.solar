@@ -5,11 +5,19 @@
  * instead of stopping at it.
  */
 import { appendFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { open, pause, signUp, sql, watch } from './helpers.mjs';
-import { clipCheck } from './fits.mjs';
+import { clipCheck, FULL, goTo, once, test, widthsOf } from './fits.mjs';
 
 const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
+/** The short run (fits.mjs): what was once broken, at a width where it was, and the main pages. Not in the list: only with FITS=full. */
+const SHORT = {
+  home: [1024], inbox: [1024], account: [1024], 'side bar folded': [1280], 'create menu': [1280], search: [1280, 375],
+  'orders-home': [1280, 375], requests: [1280, 375], 'request-waiting': [1024, 375], 'request-ordered': [1024], 'new-request': [1024], 'to-approve': [1280, 375], 'to-order': [1024, 375], excel: [1024],
+  'set-form': [1024, 375], 'set-colors': [1024], 'set-page': [1024], 'approvals-table': [1280], 'order-table': [1024], 'several-at-once': [1280],
+  shop: [1280, 1024], items: [1024, 375], part: [1024], receive: [1024, 375], place: [375], 'setup-locations': [375], 'setup-settings': [375], 'setup-import': [375], 'setup-org': [1024],
+  'admin-org': [1024], 'admin-diagnostics': [1024], 'admin-notifications': [1024], 'admin-new-season-3': [1024], 'admin-roles': [375], 'lead-home': [1024], 'member-request': [1024],
+};
 const PASS = ['fits', 'fake', 'only', 'home'].join('-');
 const LONG = 'Solar Array Lamination and Encapsulation Consumables, second batch';
 const PART = 'Encapsulant film, EVA, 0.45 mm x 1000 mm x 50 m roll, UV-stabilised, fast cure';
@@ -17,6 +25,9 @@ const WHO = 'Maximiliana Featherstonehaugh-Villanueva';
 
 /** A year of a busy team: requests in every status, a full shop, long names everywhere. */
 async function busy(page) {
+  await once(page, () => fillTeam(page));
+}
+async function fillTeam(page) {
   const q = (s, a) => sql(page, s, a);
   await signUp(page, { name: WHO, email: 'fits-home@ufl.edu', password: PASS }, ['member', 'admin']);
   await signUpQuietly(page, 'Lee Lead', ['member', 'ce']);
@@ -130,7 +141,7 @@ async function fits(page, name, { widths = WIDTHS, menus = true, window = false 
     await pause(page, 300);
     await look(w);
     if (process.env.SHOTS && [1600, 1280, 1024, 375].includes(w)) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png`, fullPage: true });
-    if (menus && (w === 1280 || w === 375)) {   // every menu, opened in turn; one of each kind
+    if (menus && (w === 1280 || (FULL && w === 375))) {   // every menu, opened in turn; one of each kind
       const n = await page.evaluate(() => {
         const kinds = new Map();
         for (const s of document.querySelectorAll('details:not([open]) > summary')) if (s.checkVisibility()) kinds.set(`${s.className}|${s.parentElement.className}`, s);
@@ -152,10 +163,13 @@ async function fits(page, name, { widths = WIDTHS, menus = true, window = false 
 }
 /** One page after another: [name, address, what is there once it is drawn, what to do first, options]. */
 async function each(page, pages) {
-  for (const [name, path, landmark, act, more] of pages) {
+  let from = null;
+  for (const [name, path, landmark, act, options] of pages) {
+    const widths = widthsOf(SHORT, name, options?.widths || WIDTHS), more = { ...options, widths };
+    if (!widths.length) continue;
     try {
-      await page.goto('about:blank');
-      await open(page, path, landmark);
+      await goTo(page, path, landmark, from);
+      from = act ? null : path;
       await act?.();
       await fits(page, name, more);
     } catch (err) {
@@ -164,7 +178,7 @@ async function each(page, pages) {
     }
   }
 }
-test.beforeEach(({ page }) => { test.setTimeout(1_200_000); page.setDefaultTimeout(20_000); });
+test.beforeEach(({ page }, { title }) => { test.skip(!FULL && title.includes('almost nothing'), 'only with FITS=full'); test.setTimeout(1_200_000); page.setDefaultTimeout(20_000); });
 
 const EDGES = { widths: [1280, 1024, 375], menus: false };
 
@@ -185,6 +199,90 @@ test('the frame, Home, Inbox, My account and Help', async ({ page }) => {
     ['create menu', '/orders/#/home', '.os-next', () => page.locator('.os-create-more, .os-create-btn').last().click(), { widths: [1280], menus: false, window: true }],
     ['search', '/orders/#/home', '.os-next', async () => { await page.click('[data-os-search]'); await page.keyboard.type('Solar Array'); await pause(page, 900); }, { widths: [1280, 1024, 375], menus: false, window: true }],
   ]);
+});
+
+/** What of the side bar is wholly in the window, and in front (not under something else). */
+const sideState = () => {
+  const seen = (e) => {
+    if (!e?.checkVisibility({ visibilityProperty: true })) return false;
+    const r = e.getBoundingClientRect(), top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && (e.contains(top) || top?.contains(e));
+  };
+  const q = (s) => document.querySelector(`.os-side ${s}`), row = (word) => [...document.querySelectorAll('.os-foot .os-row')].find((a) => a.title === word), list = q('.os-apps');
+  const said = {
+    you: seen(q('.account-link')), help: seen(row('Help')), deleted: seen(row('Recently deleted')), search: seen(q('.os-search')), today: seen(q('.os-places a[title="Today"]')),
+    app: !q('.os-app.open') || seen(q('.os-app.open > .os-row')), page: !q('.os-subnav a.active') || !q('.os-subnav a.active').checkVisibility() || seen(q('.os-subnav a.active')),
+    sideways: list.scrollWidth <= list.clientWidth + 1,
+  };
+  return Object.keys(said).filter((k) => !said[k]);
+};
+const SIZES = FULL ? [[1280, 900], [1280, 720], [1024, 700], [1600, 1000], [1280, 500]] : [[1280, 720], [1280, 500]];
+
+test('the side bar: only its list scrolls; your name, Help and the app you are in stay in sight', async ({ page }) => {
+  await watch(page);
+  await busy(page);
+  const shot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/side-${name}.png` });
+  for (const [app, path, landmark] of [['orders', '/orders/#/requests', '.request-cards'], ['workbench', '/projects/#/projects', 'h1'], ['admin', '/admin/', 'h1'], ['evals', '/evals/', 'h1, h2'], ['home', '/', '.os-next, .card'], ['help', '/help/', 'h1, h2']].filter(([app]) => FULL || ['orders', 'evals'].includes(app))) {
+    for (const mini of FULL ? [false, true] : app === 'orders' ? [true, false] : [false]) {   // (ends unfolded: the short run's next test has the same browser)
+      await page.goto('about:blank');
+      await open(page, path, landmark);
+      await expect(page.locator('.os-side .account-link')).toHaveCount(1);
+      await page.evaluate((on) => { if (document.body.classList.contains('os-side-mini') !== on) document.querySelector('[data-os-collapse]').click(); }, mini);
+      for (const scheme of FULL ? ['light', 'dark'] : ['light']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const [width, height] of SIZES) {
+          const at = `${app}-${mini ? 'folded' : 'open'}-${scheme}-${width}x${height}`;
+          await page.setViewportSize({ width, height });
+          await pause(page, 120);
+          if (app === 'orders') await shot(at);
+          expect.soft(await page.evaluate(sideState), at).toEqual([]);
+          // the end of the list can be reached
+          const last = page.locator('.os-side .os-apps .os-row').last();
+          await last.scrollIntoViewIfNeeded();
+          expect.soft(await last.evaluate((e) => { const r = e.getBoundingClientRect(), box = e.closest('.os-apps').getBoundingClientRect(); return r.bottom <= box.bottom + 0.5 && r.top >= box.top - 0.5; }), `${at}: last link`).toBe(true);
+          // the menu opens upwards, whole
+          const you = page.locator('.os-side .account-link');
+          await you.click();
+          const menu = await page.locator('.os-me .account-pop').evaluate((e) => {
+            const r = e.getBoundingClientRect(), at = (x, y) => e.contains(document.elementFromPoint(x, y));
+            return r.top >= 0 && r.left >= 0 && r.bottom <= document.querySelector('.os-side .account-link').getBoundingClientRect().top + 1 && at(r.left + 8, r.top + 8) && at(r.right - 8, r.top + 8) && at(r.right - 8, r.bottom - 8);
+          });
+          if (app === 'orders') await shot(`${at}-menu`);
+          expect.soft(menu, `${at}: the menu under your name`).toBe(true);
+          await page.keyboard.press('Escape');
+          if (await page.locator('.os-me .account-pop').isVisible()) await you.click();
+          await page.evaluate(() => { document.querySelector('.os-side .os-apps').scrollTop = 0; });
+        }
+      }
+    }
+  }
+});
+
+test('the side bar stays where it was on the next page', async ({ page }) => {
+  await watch(page);
+  await busy(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '/orders/#/requests', '.request-cards');
+  const list = page.locator('.os-side .os-apps'), top = () => list.evaluate((e) => e.scrollTop), y = (id) => page.locator(`.os-app[data-app-id="${id}"] > .os-row`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await list.evaluate((e) => { e.scrollTop = 90; });
+  expect(await top()).toBe(90);
+  // another page of the same app: not moved, as the page they are on is still in sight
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await page.waitForSelector('.os-next');
+  await pause(page, 400);
+  await list.evaluate((e) => { e.scrollTop = 20; });   // (further, and Orders itself would be out of sight: it is brought back)
+  await page.reload();
+  await page.waitForSelector('.os-next');
+  await pause(page, 400);
+  expect(await top()).toBe(20);
+  // another app: the one pressed is where it was pressed
+  const before = await y('events');
+  await page.locator('.os-app[data-app-id="events"] > .os-row').click();
+  await page.waitForSelector('.os-app.open[data-app-id="events"]');
+  await pause(page, 600);
+  const after = await y('events'), room = await list.evaluate((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  if (room) expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(sideState)).toEqual([]);
 });
 
 test('Orders: every list, a request, a new one, several at once and the settings', async ({ page }) => {
