@@ -226,6 +226,17 @@ await test('the first set: all of it or none, and marked as such', async () => {
   assert.ok((await names(member, 'vendor')).includes('Wire World'), 'on the list, so offered before the first order');
 });
 
+await test('the first set never looks through the orders for each name, or a long list takes too long', async () => {
+  await db.exec('begin');
+  try {
+    await db.exec(`create or replace function public.os_logo_where(p_keys text[]) returns text[] language plpgsql as $f$ begin raise exception 'looked through every order'; end; $f$`);
+    const many = Array.from({ length: 90 }, (_, i) => ({ name: `Made Up Shop ${i}`, also: [`mus${i}.com`, `The Shop ${i}`], look: 'icon', icon: 'truck', kinds: ['vendor'] }));
+    assert.equal(await by(admin, 'os_logo_import', many), 90);
+  } finally {
+    await db.exec('rollback');
+  }
+});
+
 await test('no order, purchase, sponsor or funding source was changed by any of it', async () => {
   assert.equal(JSON.stringify([await rows('select * from request_items order by id'), await rows('select * from requests order by id'), await rows('select * from sponsor_cards order by id'), await rows('select * from finance_funds'), await rows('select * from finance_purchases')]), before);
   const sql = readFileSync(new URL(`../supabase/migrations/${(await import('node:fs')).readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((f) => f.endsWith('_logos.sql'))}`, import.meta.url), 'utf8');
