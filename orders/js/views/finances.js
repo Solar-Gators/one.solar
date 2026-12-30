@@ -43,6 +43,7 @@ import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
 import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
+import { appTitle } from '../../../shared/icons.js';
 
 const TABS = [['funding', 'Funding'], ['budget', 'Budget'], ['purchases', 'Purchases']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
@@ -117,7 +118,7 @@ export async function renderFinances(el, ctx) {
   const purchases = await api.listPurchases();
 
   if (purchases === null) {
-    el.innerHTML = `${takeFlash()}<div class="page-header"><div><h1>Finances</h1></div></div>
+    el.innerHTML = `${takeFlash()}<div class="page-header"><div><h1>${appTitle('finances', 'Finances')}</h1></div></div>
       <div class="alert alert-info">Finances needs database update <code>018_treasurer_ledger.sql</code>.</div>`;
     return;
   }
@@ -234,7 +235,7 @@ export async function renderFinances(el, ctx) {
     ${load.note('Files attached to a purchase may not show.')}
     <div class="page-header">
       <div>
-        <div class="season-title"><h1>Finances</h1>${seasonButton({ season, now: config.season })}</div>
+        <div class="season-title"><h1>${appTitle('finances', 'Finances')}</h1>${seasonButton({ season, now: config.season })}</div>
         ${mayEdit && !introText('finances', '') ? '' : `<p class="subtitle">${[mayEdit ? '' : 'View only', introText('finances', '')].filter(Boolean).join(' · ')}</p>`}
       </div>
       <div class="card-actions">

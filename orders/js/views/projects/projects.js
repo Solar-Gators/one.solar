@@ -12,7 +12,7 @@ import { needsDatabase, loadBase, header, projectHref, personName, canCreateProj
 import { MAKE } from './car.js';
 import { updateChip, updateWords } from './updates.js';
 import { dateChip, divisionDot, face, loadDivisionColors, subsystemTile } from '../../../../shared/look.js';
-import { icon } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 import { supabase } from '../../supabase.js';
 import { cyclesOf, currentCycle, carsAt, cycleDialog, newCycleDialog } from './cycles.js';
 
@@ -55,7 +55,7 @@ export async function renderProjects(el, { config, rerender }) {
       ${progressBar(pr)}${chips ? `<div class="pm-project-chips">${chips}</div>` : ''}${updateWords(p, latest[p.id])}</a>`;
   };
 
-  el.innerHTML = `${takeFlash()}${header('Spaces', 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
+  el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Spaces'), 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
     `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}

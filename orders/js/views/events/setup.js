@@ -8,6 +8,7 @@ import { showsLine } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
 import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName, CATEGORY_TONES, categoryTone } from './kit.js';
 import { questionsEditor, bindQuestions, readQuestions, peoplePicker, bindPeoplePicker } from './form.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 export async function renderEventSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -16,7 +17,7 @@ export async function renderEventSetup(el, ctx) {
   const membersOf = (id) => listMembers.filter((m) => m.list_id === id).map((m) => m.user_id);
   const may = mayCreate();
   const cats = [...b.categories].sort((a, z) => (!!a.archived_at - !!z.archived_at) || a.sort - z.sort);
-  el.innerHTML = `${header('Settings', 'Event categories (the stats can be filtered by them), sign-in questions to reuse, and lists of people for shift roles.')}${showsLine('events')}
+  el.innerHTML = `${header(appTitle('events', 'Settings'), 'Event categories (the stats can be filtered by them), sign-in questions to reuse, and lists of people for shift roles.')}${showsLine('events')}
     <section class="card" data-spot="ev-categories"><div class="card-head"><h2>Categories</h2>${may ? '<button type="button" class="btn btn-sm" data-add-cat>+ Add a category</button>' : ''}</div>
       <ul class="ev-setup-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}" data-cat="${esc(c.id)}">
         <span class="chip-tone tone-${esc(categoryTone(c))}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}

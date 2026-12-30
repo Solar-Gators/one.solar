@@ -29,6 +29,7 @@ import { heroHtml, countsHtml, needCard, thanksRow } from './home.js';
 import { cleanPicture } from './picture.js';
 import { showPage } from './show.js';
 import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
+import { appTitle } from '../shared/icons.js';
 
 const FAKE = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('fake');
 const sb = (await import(FAKE ? '../tools/fake-supabase.js' : '../orders/js/supabase.js')).supabase;
@@ -305,7 +306,7 @@ async function renderNeeds(_, params) {
   const sorted = hub.needs.filter((n) => n.status === 'met' && n.outcome !== 'helped');
   const kinds = Object.entries(KINDS).filter(([k]) => hub.needs.some((n) => n.status === 'open' && n.kind === k));
   return `${viewerNote()}
-  <div class="page-head"><div><h1>What we need</h1><p class="muted">Parts, materials, funding and know-how the team is looking for right now. See something you can help with? Say so: you don't need an account.</p></div>${giveButton()}</div>
+  <div class="page-head"><div><h1>${appTitle('sgaa', 'What we need')}</h1><p class="muted">Parts, materials, funding and know-how the team is looking for right now. See something you can help with? Say so: you don't need an account.</p></div>${giveButton()}</div>
   ${kinds.length > 1 ? `<div class="filter-chips" role="group" aria-label="Show">
     <a class="chip${kind ? '' : ' on'}" href="#/needs">All</a>
     ${kinds.map(([k, label]) => `<a class="chip${kind === k ? ' on' : ''}" href="#/needs?kind=${k}">${esc(label)}</a>`).join('')}
@@ -367,7 +368,7 @@ async function renderShow([id]) {
 async function renderHelp() {
   const s = settings();
   return `${viewerNote()}
-  <div class="page-head"><div><h1>How to help</h1></div>${giveButton()}</div>
+  <div class="page-head"><div><h1>${appTitle('sgaa', 'How to help')}</h1></div>${giveButton()}</div>
   <div class="two-col">
     <div class="card prose">${formatText(s.howToHelp || '')}</div>
     <aside class="help-side">
@@ -381,13 +382,13 @@ async function renderHelp() {
 }
 
 async function renderUpdates() {
-  return `<div class="page-head"><div><h1>Updates</h1><p class="muted">What the team has been up to.</p></div></div>
+  return `<div class="page-head"><div><h1>${appTitle('sgaa', 'Updates')}</h1><p class="muted">What the team has been up to.</p></div></div>
   ${hub.updates.length ? hub.updates.map((u) => updateCard(u, { full: true })).join('') : '<div class="empty">No updates yet.</div>'}`;
 }
 
 async function renderEvents() {
   const { upcoming, past } = splitEvents(hub.events);
-  return `${viewerNote()}<div class="page-head"><div><h1>Events</h1><p class="muted">Alumni get-togethers, races and design reviews you can join.</p></div></div>
+  return `${viewerNote()}<div class="page-head"><div><h1>${appTitle('sgaa', 'Events')}</h1><p class="muted">Alumni get-togethers, races and design reviews you can join.</p></div></div>
   ${upcoming.length ? upcoming.map(eventCard).join('') : '<div class="empty">No events planned yet.</div>'}
   ${past.length ? `<section class="block"><div class="block-head"><h2>Past events</h2></div>${past.map(eventCard).join('')}</section>` : ''}`;
 }
@@ -455,7 +456,7 @@ async function renderMessages(_, params) {
   const list = all.filter((m) => (show === 'all' && hub.canMessages ? true : show === 'to' ? m.to_id === user.id : show === 'sent' ? m.from_id === user.id : mine(m)));
   const count = (fn) => all.filter(fn).length;
   const chip = (key, label, n) => `<a class="chip${show === key ? ' on' : ''}" href="#/messages${key === 'mine' ? '' : `?show=${key}`}">${esc(label)}${n != null ? ` (${n})` : ''}</a>`;
-  return `<div class="page-head"><div><h1>Messages</h1>
+  return `<div class="page-head"><div><h1>${appTitle('sgaa', 'Messages')}</h1>
     <p class="muted">What was sent through the Alumni page's contact form. Replies happen by email, straight between the two of you.</p></div>
     ${hub.contacts.length ? '<a class="btn btn-primary" href="#/contact">New message</a>' : ''}</div>
   <div class="filter-chips" role="group" aria-label="Show">
@@ -506,7 +507,7 @@ async function renderDirectory(_, params) {
   else if (!me.employer && !me.jobTitle && !me.city && !me.mentorTopics && !me.bio) {
     note = '<div class="alert alert-info">Your card only shows your name and class. <a href="#/profile">Add where you work, where you live and what you\'re happy to talk about</a> so other alumni and the team can find you.</div>';
   }
-  return `<div class="page-head"><div><h1>Alumni directory</h1>
+  return `<div class="page-head"><div><h1>${appTitle('sgaa', 'Alumni directory')}</h1>
       <p class="muted">Solar Gators alumni, for alumni and the team. Everyone chooses what's on their card and who sees it.</p></div>
     <a class="btn" href="#/profile">Edit my card</a></div>
   ${note}

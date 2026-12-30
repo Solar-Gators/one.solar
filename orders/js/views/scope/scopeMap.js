@@ -15,6 +15,7 @@ import { colorRule, toneOf } from '../../../../shared/look.js';
 import { OLD_KEY, readOld, differs } from '../../scope/oldCopy.js';
 import { CES, VIEW, CIRCLES, PLATES, cesOf, labelOf, widthOf, regionAt, tidy, nearest, middle } from '../../scope/shape.js';
 import { panelHtml, readForm, wordOf, valueWords } from './panel.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 const phone = () => matchMedia('(max-width: 759px)').matches;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -91,7 +92,7 @@ export async function renderScope(el, ctx) {
     $('[data-colors]').textContent = data.divisions.map((d) => colorRule(`[data-ce="${d.id}"]`, '--ce', d.color)).join('')
       + `.sm-dot.is-all{background:conic-gradient(${data.divisions.map((d, i) => `${toneOf(d.color) ? `var(--tone-${toneOf(d.color)})` : d.color} ${i * 25}% ${i * 25 + 25}%`).join(',')})}`;
     const checked = data.topics.filter((t) => t.checked).length, copy = old();
-    $('[data-head]').innerHTML = `<div class="page-header"><div><h1${view === 'map' ? '' : ` data-crumb="${{ list: 'List', rules: 'Where two meet', changes: 'Changes', old: 'The old copy' }[view]}"`}>CE Scope Map</h1><p class="subtitle">Who owns what on the car, and what happens where Chief Engineers meet.</p></div>
+    $('[data-head]').innerHTML = `<div class="page-header"><div><h1${view === 'map' ? '' : ` data-crumb="${{ list: 'List', rules: 'Where two meet', changes: 'Changes', old: 'The old copy' }[view]}"`}>${appTitle('scope', 'CE Scope Map')}</h1><p class="subtitle">Who owns what on the car, and what happens where Chief Engineers meet.</p></div>
       <div class="card-actions">${data.edit ? '<button type="button" class="btn" data-main="New topic" data-do="new">+ New topic</button>' : ''}${moreMenu([
         data.edit && '<button type="button" data-do="move">Move labels on the map</button>', data.edit && '<button type="button" data-do="tidy">Tidy up all labels</button>',
         '<button type="button" data-do="who">Who can change it</button>', '<button type="button" data-do="print">Print or save as PDF</button>'])}</div></div>

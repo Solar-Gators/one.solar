@@ -11,7 +11,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, COLUMNS, requestTable, sortRows, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { dateChip, SOON_DAYS } from '../../../shared/look.js';
-import { icon } from '../../../shared/icons.js';
+import { appTitle, icon } from '../../../shared/icons.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
@@ -68,7 +68,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     ${takeFlash()}
     <div class="page-header">
       <div>
-        <h1>To order &amp; deliveries</h1>
+        <h1>${appTitle('orders', 'To order &amp; deliveries')}</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
         ${view === 'table' ? `<p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>` : ''}
       </div>

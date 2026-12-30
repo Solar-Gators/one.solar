@@ -6,7 +6,7 @@
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
 import { levelBar } from '../../../../shared/look.js';
-import { icon } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
@@ -75,7 +75,7 @@ export async function renderInvShelf(el, ctx) {
   if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
   let q = ctx.params.query?.get('q') || '';
 
-  el.innerHTML = `${takeFlash()}<div data-made></div>${header('Inventory', '',
+  el.innerHTML = `${takeFlash()}<div data-made></div>${header(appTitle('inventory', 'Inventory'), '',
     `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
     ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}

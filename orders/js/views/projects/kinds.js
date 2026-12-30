@@ -8,6 +8,7 @@ import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { TONES } from '../../projects/core.js';
 import { needsDatabase, loadBase, invalidate, header, formDialog, canEditKinds, toast } from './kit.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 const LEVELS = [[0, 'Top: big pieces of work (like an epic)'], [1, 'Ordinary work'], [2, 'Under ordinary work (a step)'], [3, 'Deeper'], [4, 'Deeper still']];
 const TONE_HEX = { gray: '#8b93a3', blue: '#3c6fe0', green: '#2f9e5b', teal: '#25a59a', amber: '#d9a21b', orange: '#f26b3a', red: '#d9372b', pink: '#d6468f', purple: '#7c5ce0', navy: '#2c4a7a' };
@@ -42,7 +43,7 @@ export function kindDialog(b, k = null, { name = '' } = {}) {
 export async function renderKinds(el, { config, rerender }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
-  if (Number(config.schemaVersion) < 63) return void (el.innerHTML = `${header('Kinds of work', '')}<p class="alert alert-info">This needs the database update 063.</p>`);
+  if (Number(config.schemaVersion) < 63) return void (el.innerHTML = `${header(appTitle('projects', 'Kinds of work'), '')}<p class="alert alert-info">This needs the database update 063.</p>`);
   const [b, usage] = await Promise.all([loadBase(), pm.kindUsage().catch((err) => (console.error(err), null))]);
   const mayEdit = canEditKinds();
   const kinds = [...(b.kinds || [])].sort((a, z) => !!a.archived_at - !!z.archived_at || a.level - z.level || a.sort - z.sort || a.name.localeCompare(z.name));
@@ -55,7 +56,7 @@ export async function renderKinds(el, { config, rerender }) {
       <td>${u ? `${u.projects} Space${u.projects === 1 ? '' : 's'}` : '—'}</td><td>${u ? `${u.items} item${u.items === 1 ? '' : 's'}` : '—'}</td>
       <td>${mayEdit ? `<button type="button" class="btn btn-sm" data-edit-kind="${esc(k.id)}" aria-label="Change ${esc(k.name)}">Change</button>` : ''}</td></tr>`;
   };
-  el.innerHTML = `${header('Kinds of work', 'One list for the whole team: the same name, icon and color in every Space, so the timelines read the same everywhere.',
+  el.innerHTML = `${header(appTitle('projects', 'Kinds of work'), 'One list for the whole team: the same name, icon and color in every Space, so the timelines read the same everywhere.',
     mayEdit ? '<button type="button" class="btn" data-new-kind>+ New kind of work</button>' : '')}
     <section class="card">
       ${kinds.length ? `<div class="table-wrap"><table class="table pm-table pm-kinds"><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>

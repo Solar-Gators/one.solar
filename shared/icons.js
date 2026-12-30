@@ -84,3 +84,26 @@ export const ICONS = {
 };
 export const icon = (name, size = 16) =>
   `<svg class="os-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.link}"></path></svg>`;
+
+/**
+ * Each app's own mark, in the menu and beside its page titles: flat, with an outline no other app has. 24×24; the same ids as
+ * hub/apps.js. m1 the dark tone, m2 the light one, m3 a gap, m4 only a line. Colors: shared/onesolar.css and app-switcher.js.
+ */
+export const MARKS = {
+  projects: '<path class="m2" d="M5 10C6 5.5 8 3.5 11 3.5s5 2 6 6.5z"/><path class="m1" d="M0 14.5c2-3.5 6-4.900 10-4.900h14c0 4.400-1.5 7.400-5 7.400H5c-3 0-5-1-5-2.5z"/><circle class="m2" cx="6.5" cy="17.5" r="2.800"/><circle class="m2" cx="17.5" cy="17.5" r="2.800"/>',
+  orders: '<path class="m2" d="M12 2l9 4.6-9 4.6-9-4.6z"/><path class="m1" d="M3 8.3l8.2 4.2V22L3 17.8zM21 8.3l-8.2 4.2V22l8.2-4.2z"/>',
+  finances: '<ellipse class="m2" cx="9" cy="5.5" rx="7" ry="3"/><path class="m1" d="M2 8c1.5 1.5 4 2 7 2s5.5-.5 7-2v2.7c-1.5 1.5-4 2-7 2s-5.5-.5-7-2zM2 13.3c1.5 1.5 4 2 7 2h1V18H9c-3 0-5.5-.5-7-2z"/><circle class="m1" cx="17" cy="17" r="5.5"/><path class="m3" d="M16.3 13.7h1.4v6.6h-1.4z"/>',
+  inventory: '<path class="m1" d="M4 2h16v6.3H4z"/><path class="m2" d="M4 9.3h16v5.4H4z"/><path class="m1" d="M4 15.7h16V21h-2v1.5h-2V21H8v1.5H6V21H4z"/><path class="m3" d="M10 4.7h4v1.3h-4zM10 17.8h4v1.3h-4z"/><path class="m1" d="M10 11.4h4v1.3h-4z"/>',
+  events: '<path class="m1" d="M2.5 5h4V2.5h2.2V5h6.6V2.5h2.2V5h4v5h-19z"/><path class="m2" d="M2.5 11h19v10.5h-19z"/><path class="m1" d="M12 13.5h6v5h-6z"/>',
+  evals: '<path class="m2" d="M4 2h11l5 5v15H4z"/><path class="m1" d="M15 2l5 5h-5z"/><path class="m1" d="M7 10.2h10v1.3H7zM7 14.2h10v1.3H7zM7 18.2h10v1.3H7z"/><circle class="m1" cx="14.5" cy="10.8" r="1.9"/><circle class="m1" cx="9.5" cy="14.8" r="1.9"/><circle class="m1" cx="12.5" cy="18.8" r="1.9"/>',
+  sponsors: '<path class="m2" d="M7 13l-2.5 9L9 19.7l2.5 2.8L13 14zM17 13l2.5 9-4.5-2.3-2.5 2.8L11 14z"/><circle class="m1" cx="12" cy="8.7" r="7.2"/><path class="m3" d="M12 4.5l1.3 2.7 3 .4-2.2 2.1.5 3-2.6-1.4-2.6 1.4.5-3-2.2-2.1 3-.4z"/>',
+  people: '<circle class="m2" cx="16.5" cy="8" r="3.3"/><path class="m2" d="M13 13.2c5-1.8 9.5 1 9.5 7.3h-7z"/><circle class="m1" cx="8.5" cy="7" r="4.2"/><path class="m1" d="M1 21c0-5 3-8 7.5-8s7.5 3 7.5 8z"/>',
+  sgaa: '<path class="m2" d="M5.5 11v5.5c3.5 3 9.5 3 13 0V11L12 14.2z"/><path class="m1" d="M12 4L0 9.5 12 15l9.3-4.3V18h1.5V10z"/>',
+  gatorwire: '<path class="m2" d="M0 11h7v2H0zM17 8.5h7v1.6h-7zM17 14h7v1.6h-7z"/><path class="m1" d="M5 6.5h6v11H5z"/><path class="m1" d="M13 5h5.5v14H13z"/><path class="m2" d="M10.5 8.7H14v1.6h-3.5zM10.5 13.7H14v1.6h-3.5z"/>',
+  scope: '<circle class="m2" cx="8.5" cy="8.5" r="6.5"/><circle class="m2" cx="15.5" cy="15.5" r="6.5"/><path class="m1" d="M9 15.5a6.5 6.5 0 0 1 6-6.5 6.5 6.5 0 0 1-6 6.5z"/><circle class="m4" cx="15.5" cy="8.5" r="6"/><circle class="m4" cx="8.5" cy="15.5" r="6"/>',
+};
+/** An app in a list: its mark; its line icon if it has no mark; a link for anything else (added on the home screen). The name goes beside it. */
+export const appMark = (id, size = 20) => (Object.hasOwn(MARKS, id)
+  ? `<svg class="os-mark" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${MARKS[id]}</svg>` : icon(ICONS[id] ? id : 'link', size > 16 ? size - 4 : size));
+/** The title of a page in the app's menu, with the mark before it: <h1>${appTitle('events', 'My schedule')}</h1>. text: HTML. */
+export const appTitle = (id, text) => `${appMark(id, 38)}<span>${text}</span>`;

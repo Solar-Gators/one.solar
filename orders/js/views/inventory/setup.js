@@ -14,6 +14,7 @@ import { suggestClasses } from '../../inventory/reports.js';
 import { loadBase, invalidate, header, needsDatabase, can, locHref, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { setLabelSelection } from './labels.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 const TABS = [['locations', 'Locations'], ['categories', 'Categories'], ['settings', 'Settings'], ['import', 'Import a spreadsheet']];
 /** What parts are used for: the team's own list, in Admin. Inventory managers change it there too. */
@@ -26,7 +27,7 @@ export async function renderInvSetup(el, ctx) {
   if (ctx.params.id === 'org') return location.replace(ORG_PAGE());   // one page for the whole site since 146
   const tab = TABS.some(([k]) => k === ctx.params.id) ? ctx.params.id : 'locations';
   const editable = can.manage();
-  el.innerHTML = `${takeFlash()}${header('Settings', 'How the shop is laid out and how Inventory behaves.')}
+  el.innerHTML = `${takeFlash()}${header(appTitle('inventory', 'Settings'), 'How the shop is laid out and how Inventory behaves.')}
     <nav class="tabs" aria-label="Settings">${TABS.map(([k, l]) => `<a href="#/inventory/setup/${k}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${esc(l)}</a>`).join('')}${can.org() ? `<a href="${esc(ORG_PAGE())}">Divisions &amp; subsystems</a>` : ''}</nav>
     ${editable ? '' : '<p class="alert alert-info">You can look; changing these needs "Manage inventory".</p>'}
     <div data-tab></div>`;

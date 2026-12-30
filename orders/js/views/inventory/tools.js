@@ -1,6 +1,7 @@
 /** Inventory → More tools: the detailed pages, in one list, so the first page stays simple. */
 import { esc, takeFlash } from '../../ui.js';
 import { header, needsDatabase, can } from './kit.js';
+import { appTitle } from '../../../../shared/icons.js';
 
 const TOOLS = [
   ['overview', 'Overview', 'What it\'s all worth, batches to check, and what\'s due for a count.'],
@@ -15,6 +16,6 @@ const TOOLS = [
 export async function renderInvTools(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
-  el.innerHTML = `${takeFlash()}${header('More tools', 'For the occasional job. Day to day, the Inventory page is all you need.')}
+  el.innerHTML = `${takeFlash()}${header(appTitle('inventory', 'More tools'), 'For the occasional job. Day to day, the Inventory page is all you need.')}
     <ul class="inv-tools">${TOOLS.filter(([, , , ok]) => !ok || ok()).map(([to, name, what]) => `<li><a class="card" href="#/inventory/${to}"><strong>${esc(name)}</strong><span class="muted">${esc(what)}</span></a></li>`).join('')}</ul>`;
 }

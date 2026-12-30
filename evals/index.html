@@ -866,6 +866,7 @@ import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js"
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
+import { appTitle } from "../shared/icons.js";
 import { selfCard, queueOf, queueHTML, scoresHTML } from "./pictures.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
 
@@ -1688,7 +1689,7 @@ function renderAssign(){
   if (!typeById(asgView.type)) asgView.type = (types.find(t => t.settings?.assigned) || typeById("eboard") || types[0])?.id || "member";
   const ty = typeById(asgView.type), s = ty.settings, ev = lc(L(s, "evaluator")), subj = lc(L(s, "subject"));
   const rs = assignments.filter(a => a.type_id === ty.id);
-  let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)");
+  let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)", true);
   h += `<div class="setup ch-page">`;
   h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar roles: give people their roles in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
   h += chartUseHTML();
@@ -1839,7 +1840,7 @@ async function renderSummary(){
   if (!typeOptions.some(t => t.id === sumView.type)) sumView.type = typeOptions[0]?.id || "member";
   const asked = location.hash.startsWith("#/summary/evals?") ? new URLSearchParams(location.hash.split("?")[1]) : null;
   if (asked && typeOptions.some(t => t.id === asked.get("type"))) sumView.type = asked.get("type");
-  if (asked) { m.innerHTML = toolbarHTML("Summary", `<div class="meta">The evals behind one score.</div>`, "", "var(--orange)") + `<div class="sum">${sumErr ? `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>` : ""}${sumBehindHTML(asked)}</div>`; return; }
+  if (asked) { m.innerHTML = toolbarHTML("Summary", `<div class="meta">The evals behind one score.</div>`, "", "var(--orange)", true) + `<div class="sum">${sumErr ? `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>` : ""}${sumBehindHTML(asked)}</div>`; return; }
   const s = summarize(sumRows, {typeId: sumView.type});
   const divNames = [...new Set(sumRows.filter(e => (e.type_id || "member") === sumView.type).map(e => (e.division || "").trim().replace(/\s+/g, " ").toLowerCase()).filter(Boolean))].sort();
   sumColorMap = new Map(divNames.map((n, k) => [n, SUM_COLORS[k % SUM_COLORS.length]]));
@@ -1850,7 +1851,7 @@ async function renderSummary(){
   const typeSel = typeOptions.length > 1 ? `<label class="sum-ctl">Eval type <select class="sel" data-act="sumType">${typeOptions.map(t => `<option value="${esc(t.id)}"${t.id === sumView.type ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "";
   const semSel = semList.length ? `<label class="sum-ctl">Semester <select class="sel" data-act="sumSem">${semList.slice().reverse().map(x => `<option${x === sumView.sem ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>` : "";
   let h = toolbarHTML("Summary", `<div class="meta">Team-wide numbers, semester by semester. Only people whose role can “See all evals” see this page.</div>`,
-    `<button class="btn" data-act="sumReload">Refresh</button>`, "var(--orange)");
+    `<button class="btn" data-act="sumReload">Refresh</button>`, "var(--orange)", true);
   h += `<div class="sum"><div class="sum-bar"><div class="sum-tabs" role="group" aria-label="Summary view">${tabBtn("scores", "Scores")}${tabBtn("makeup", "Team makeup")}</div>${typeSel}${semSel}</div>`;
   if (sumErr) h += `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>`;
   h += sumView.tab === "makeup" ? sumMakeupHTML(allSems) : sumScoresHTML(s);
@@ -2009,8 +2010,10 @@ function renderSide(){
     </div>`;
 }
 
-function toolbarHTML(t, meta, acts, color){
-  return `<div class="tb"><div class="tb-t" style="--c:${esc(color || t?.color || "#888")}"><h2>${esc(t?.name != null ? t.name : t)}</h2>${meta}</div><div class="tb-a">${acts}</div></div>`;
+/* front: a page of the menu, not one eval or form; its title has the mark of Solar Evals */
+function toolbarHTML(t, meta, acts, color, front = false){
+  const name = esc(t?.name != null ? t.name : t);
+  return `<div class="tb"><div class="tb-t" style="--c:${esc(color || t?.color || "#888")}"><h2>${front ? appTitle("evals", name) : name}</h2>${meta}</div><div class="tb-a">${acts}</div></div>`;
 }
 function draftBanner(t){
   if (!draft || draft.trackId !== t.id) return "";
@@ -2749,7 +2752,7 @@ function renderList(){
   const sent = !!card.id && !unfinished;   // it's in: another one is possible, but not the next thing to do
   const acts = (subject && unfinished < subjectTypes().length ? `<button class="btn" data-act="newSelf"${writer || sent ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
     + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
-  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)") + queue + card.html;
+  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)", true) + queue + card.html;
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
@@ -3750,7 +3753,7 @@ function renderGroups(){
         <button class="btn btn-primary" data-act="gSave" data-g="${esc(id)}"${d.dirty ? "" : " disabled"}>Save</button></span></div></div>`;
   };
   $("#main").innerHTML = toolbarHTML("Groups", `<div class="meta">Named lists of people for “who evaluates whom”, e.g. the leads who give input on a CE's eval. Changing a group changes who fits, right away.</div>`,
-      `<button class="btn btn-primary" data-act="gNew"${groupDrafts.new ? " disabled" : ""}>+ New group</button>`, "var(--navy)")
+      `<button class="btn btn-primary" data-act="gNew"${groupDrafts.new ? " disabled" : ""}>+ New group</button>`, "var(--navy)", true)
     + `<div class="setup">${groupDrafts.new ? card("new", null) : ""}${groups.map(g => card(g.id, g)).join("") || (groupDrafts.new ? "" : `<div class="empty"><h3>No groups yet</h3><p>Make one when a role isn't enough, e.g. “Leads” or “Advisors”.</p></div>`)}</div>`;
 }
 function groupInput(t){

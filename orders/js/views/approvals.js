@@ -13,6 +13,7 @@ import { waitingOnMe } from '../workflow.js';
 import { bindPeek, bindPeekLinks } from '../peek.js';
 import { team, whatIs, waited, whereNow } from '../journey.js';
 import { row, rows, requestCard, mostUrgent, money, date, person, act, openButton, whatFrom, viewOf, viewBar, bindView } from '../requestRows.js';
+import { appTitle } from '../../../shared/icons.js';
 
 export async function renderApprovals(el, { config, rerender }) {
   const [all, who] = await Promise.all([api.listRequests(STATUS.SUBMITTED), team()]);
@@ -28,7 +29,7 @@ export async function renderApprovals(el, { config, rerender }) {
     ${takeFlash()}
     <div class="page-header">
       <div>
-        <h1>To approve</h1>
+        <h1>${appTitle('orders', 'To approve')}</h1>
         ${introText('approvals', '') ? `<p class="page-intro">${introText('approvals', '')}</p>` : ''}
         ${count ? `<p class="subtitle">${count}</p>` : ''}
       </div>

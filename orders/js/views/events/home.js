@@ -8,7 +8,7 @@
 import { auth } from '../../auth.js';
 import { esc, fmtDate, askText, takeFlash, softReads } from '../../ui.js';
 import { ev } from '../../events/api.js';
-import { icon } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 import { kindTile, ring } from '../../../../shared/look.js';
 import { phase, standing, semesterOf } from '../../events/core.js';
 import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
@@ -172,7 +172,7 @@ export async function renderEventsHome(el, ctx) {
   const rest = coming.filter((m) => !unanswered(m) && !(m.e && here.has(m.e.id)) && !(m.c && pending.has(m.c.id)));
   const allAnswered = rest.every((m) => m.e && rsvpOf.has(m.e.id));
   const season = thisSem.map((e) => ({ e, s: standing(e, recOf(e)) })).filter((x) => SQUARES[x.s]).reverse();
-  el.innerHTML = `${takeFlash()}${newEventAction()}${header('My schedule', 'Events you\'re invited to, your shifts, and anything waiting on you.',
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'My schedule'), 'Events you\'re invited to, your shifts, and anything waiting on you.',
     forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
     ${checkInNow.length ? `<section class="card ev-now os-next" data-next><h2>Check in now</h2>

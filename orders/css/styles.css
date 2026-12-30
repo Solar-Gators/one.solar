@@ -2272,6 +2272,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .season-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
 .season-btn:hover { background: var(--row-hover); }
 .season-btn span { color: var(--muted); font-size: 13px; }
+@media (max-width: 420px) { .season-btn span:not([aria-hidden]) { display: none; } }   /* "this season": no room beside the title on a phone; a season that has ended has its band */
 .season-menu { position: absolute; z-index: 45; top: calc(100% + 6px); left: 0; width: min(500px, calc(100vw - 32px)); max-height: 70vh; overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: 0 12px 32px rgba(11, 37, 69, .18); }
 .season-menu a { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; gap: 12px; align-items: center; min-height: 58px; padding: 8px 12px; border-radius: var(--r); color: var(--text); text-decoration: none; font-size: 14px; }
 .season-menu a > span { display: grid; gap: 3px; }
