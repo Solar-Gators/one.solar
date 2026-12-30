@@ -36,6 +36,7 @@ returns text language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v text := btrim(coalesce(p_said, '')); v_now text := (select value ->> 'season' from app_settings where key = 'general');
 begin
+  perform ai_team_only();
   if v in ('', v_now) then return v_now; end if;
   if v = 'all' or exists (select 1 from requests where season = v) or exists (select 1 from finance_funds where season = v) or exists (select 1 from finance_purchases where season = v) or exists (select 1 from sponsor_cards where season = v) then return v; end if;
   if v !~ '^\d{4}-\d{4}$' or right(v, 4)::int <> left(v, 4)::int + 1 then raise exception '"%" isn''t a season. They are like %.', v, v_now; end if;
@@ -112,7 +113,7 @@ $$;
 
 /** The purchasing steps as the Treasurer named them (settings "ledger", else the standard ones), like STEPS in orders/js/ledger.js. */
 create or replace function public.ai_ledger_steps_of(p jsonb)
-returns table (key text, label text, counts text, hidden boolean, n int) language sql stable set search_path = public, pg_temp
+returns table (key text, label text, counts text, hidden boolean, n int) language sql immutable set search_path = public, pg_temp
 as $$
   with std(k, label, counts, n) as (values ('to_submit', 'To submit', 'pipeline', 1), ('sent', 'Request sent', 'pipeline', 2), ('dept_approved', 'Dept approved', 'pipeline', 3), ('ordered', 'Ordered', 'spent', 4),
     ('received', 'Received', 'spent', 5), ('paid', 'Paid', 'spent', 6), ('cancelled', 'Cancelled', 'none', 7)),
@@ -123,7 +124,7 @@ as $$
 $$;
 create or replace function public.ai_ledger_steps()
 returns table (key text, label text, counts text, hidden boolean, n int) language sql stable set search_path = public, pg_temp
-as $$ select * from ai_ledger_steps_of((select value from app_settings where app_settings.key = 'ledger')) $$;
+as $$ select * from ai_ledger_steps_of((select value from app_settings where app_settings.key = 'ledger')) where ai_team_only() $$;
 
 /** A step by its name or key. */
 create or replace function public.ai_ledger_step(p text)
@@ -199,7 +200,7 @@ as $$ select r.request_number || coalesce(': ' || nullif(r.title, ''), '') from 
 
 create or replace function public.ai_order_total(p_id uuid)
 returns numeric language sql stable set search_path = public, pg_temp
-as $$ select round(coalesce(sum(order_line_total(quantity, unit_price) + coalesce(shipping_cost, 0)), 0), 2) from request_items where request_id = p_id $$;
+as $$ select case when ai_team_only() then (select round(coalesce(sum(order_line_total(quantity, unit_price) + coalesce(shipping_cost, 0)), 0), 2) from request_items where request_id = p_id) end $$;
 
 /** Whose turn it is, from one entry of requests_waiting(). */
 create or replace function public.ai_order_who(p jsonb)
@@ -269,6 +270,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); o requests; v_not jsonb := ai_not_shown(); v_form jsonb := (select value from app_settings where key = 'form'); v_line jsonb;
 begin
+  perform ai_team_only();
   select * into o from requests where id = v_id;
   if o.status in ('Approved', 'Ordered', 'Received') and (ai_fin() or has_permission('request.order')) then v_line := ai_treasurer_line(v_id); end if;
   return ai_lean(jsonb_build_object('order', o.request_number, 'state', request_state(o), 'version', ai_version(ai_order_now(v_id)), 'title', o.title, 'priority', o.priority,
@@ -292,6 +294,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare today date := os_day(now()); v_not jsonb := ai_not_shown(); v_wait jsonb := requests_waiting(); v_steps jsonb := request_steps(case when a ->> 'season' = 'all' then null else a ->> 'season' end) -> 'steps'; v_step text := case when a ? 'step' then ai_ledger_step(a ->> 'step') end; v_fin boolean := ai_fin();
 begin
+  perform ai_team_only();
   return ai_list('orders', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select o.request_number as "order", ai_cut(o.title, 120) as title, request_state(o) as state, case when ai_shows(v_not, o.created_by, 'request:requester') then o.requester end as requester, o.priority,
       case when ai_shows(v_not, o.created_by, 'request:needed_by') then o.needed_by end as needed_by, x.late as days_late, os_day(o.created_at) as asked, i.order_date as ordered_on, nullif(i.department_order_number, '') as order_number,
@@ -316,6 +319,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_by uuid := (select created_by from requests where id = v_id); v_not jsonb := ai_not_shown(); v_part boolean := v_not <> '[]' and v_by is distinct from auth.uid();
 begin
+  perform ai_team_only();
   return ai_list('history', (select jsonb_agg(ai_lean(to_jsonb(r) - 'moment') order by r.moment desc) from (
       select *, count(*) over () as "of" from (
         select e.created_at as moment, ai_when(e.created_at) as at, case when e.actor_id is distinct from v_by or v_by = auth.uid() or not v_not ? 'request:requester' then e.actor_name end as by, replace(e.kind, '_', ' ') as what, case when not v_part then nullif(e.note, '') end as note, case when not v_part then to_jsonb(e.changes) end as changes
@@ -332,6 +336,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb; v_not jsonb := ai_not_shown();
 begin
+  perform ai_team_only();
   if jsonb_array_length(a -> 'items') = 0 then raise exception 'Say which items.'; end if;
   v := request_hints((select jsonb_agg(jsonb_build_object('name', x -> 'name', 'part', coalesce(x -> 'part_number', '""'), 'link', coalesce(x -> 'link', '""'), 'vendor', coalesce(x -> 'vendor', '""'))) from jsonb_array_elements(a -> 'items') x), coalesce(a ->> 'vendor', a -> 'items' -> 0 ->> 'vendor', ''), case when a ? 'except' then ai_order(a ->> 'except') end);
   return ai_lean(jsonb_build_object('found', (select jsonb_agg(ai_lean(jsonb_build_object('item', a -> 'items' -> (x ->> 'n')::int -> 'name', 'on_the_shelf', case when ai_off('inventory') then null else (x -> 'shelf') - 'changed' end, 'other_orders', x -> 'requests', 'and_more_orders', x -> 'more'))) from jsonb_array_elements(v -> 'lines') x),
@@ -341,13 +346,18 @@ end;
 $$;
 
 create or replace function public.aix_orders_form(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select jsonb_build_object('subsystems', value -> 'subsystems', 'priorities', value -> 'priorities', 'one_vendor_per_order', coalesce(value -> 'oneVendorPerRequest', 'false'),
     'budget_lines', case when exists (select 1 from jsonb_array_elements(value -> 'requestFields') f where f ->> 'type' = 'budget' and f -> 'hidden' is distinct from 'true') then (select coalesce(jsonb_agg(distinct x), '[]') from app_settings w, jsonb_object_keys(coalesce(w.value #> '{budgets,amounts}', '{}')) x where w.key = 'workflow_open') end,
     'questions', (select jsonb_agg(ai_lean(jsonb_build_object('question', f -> 'label', 'about', t.about, 'needed', f -> 'required', 'choices', f -> 'options', 'help', f -> 'help', 'usually', f -> 'default')) order by t.o, n)
       from (values (1, 'the order', value -> 'requestFields'), (2, 'each item', value -> 'itemFields')) t(o, about, fields), jsonb_array_elements(t.fields) with ordinality y(f, n) where f -> 'hidden' is distinct from 'true' and f ->> 'type' is distinct from 'section'))
-  from app_settings where key = 'form';
+  from app_settings where key = 'form'
+  );
+end;
 $$;
 
 create or replace function public.aix_orders_approval(a jsonb)
@@ -355,6 +365,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); o requests; v_line text; v jsonb := '{}'; v_total numeric := ai_order_total(v_id);
 begin
+  perform ai_team_only();
   select * into o from requests where id = v_id;
   v := ai_lean(jsonb_build_object('order', o.request_number, 'state', o.status, 'total', v_total, 'who_decides', case when o.status = 'Submitted' then ai_order_who(requests_waiting() -> o.id::text) end, 'why_them', o.approval_plan -> 'rule'));
   if o.status in ('Draft', 'Changes Requested') then v := v || '{"note": "Who decides is worked out when it is submitted."}'; end if;
@@ -378,19 +389,29 @@ as $$
 $$;
 
 create or replace function public.aix_orders_archive(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select ai_list('orders', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select o.season, o.order_date, o.item, o.requester, o.subteam, o.status, o.cost, nullif(o.ticket, '') as ticket, (select jsonb_object_agg(k, ai_cut(v #>> '{}', 200)) from jsonb_each(case when jsonb_typeof(o.fields) = 'object' then o.fields else '{}' end) f(k, v) where coalesce(v #>> '{}', '') <> '') as row, count(*) over () as "of"
     from archive_orders o where (a ->> 'season' is null or o.season = a ->> 'season') and (a ->> 'q' is null or ai_has(concat_ws(' ', o.item, o.requester, o.subteam, o.ticket, o.fields::text), ai_words(a ->> 'q')))
     order by o.order_date desc nulls last, o.season desc, o.row_number limit 50) r), a)
-  || jsonb_build_object('imports', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'season', i.season, 'file', i.source_file, 'rows', i.row_count) order by i.season desc), '[]') from archive_imports i));
+  || jsonb_build_object('imports', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'season', i.season, 'file', i.source_file, 'rows', i.row_count) order by i.season desc), '[]') from archive_imports i))
+  );
+end;
 $$;
 
 create or replace function public.aix_orders_deleted(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select ai_list('deleted', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select d.request_number as "order", d.title, d.season, d.status as state, d.total, d.reason, d.deleted_by_name as by, ai_when(d.deleted_at) as at, count(*) over () as "of"
-    from deleted_requests d where (a ->> 'season' is null or d.season = a ->> 'season') order by d.deleted_at desc limit 50) r), a);
+    from deleted_requests d where (a ->> 'season' is null or d.season = a ->> 'season') order by d.deleted_at desc limit 50) r), a)
+  );
+end;
 $$;
 
 
@@ -399,6 +420,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := trip_mine();
 begin
+  perform ai_team_only();
   return jsonb_build_object('open_competitions', (select coalesce(jsonb_agg(jsonb_build_object('name', t -> 'name', 'from', t -> 'starts_on', 'to', t -> 'ends_on', 'kinds', t -> 'kinds')), '[]') from jsonb_array_elements(trips_open()) t))
     || ai_list('i_bought', (select jsonb_agg(ai_lean(jsonb_build_object('order', x -> 'number', 'competition', x -> 'trip', 'what', x -> 'what', 'amount', x -> 'amount', 'shop', x -> 'shop', 'kind', x -> 'kind', 'paid_on', x -> 'paid_on', 'team_card', x -> 'team_card',
         'state', case x ->> 'status' when 'Received' then 'Counted' when 'Submitted' then 'Waits for a decision' else x ->> 'status' end, 'they_said', x -> 'said', 'receipt', case when x -> 'receipt' = 'true' then 'there is one' else 'missing' end, 'owed_to_me', x -> 'owed',
@@ -445,6 +467,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_now jsonb; r jsonb; v_items jsonb; v_form jsonb := (select value from app_settings where key = 'form'); v_budget text; v_num text; v_need text[]; v_was text;
 begin
+  perform ai_team_only();
   select status into v_was from requests where id = v_id;
   if v_was not in ('Draft', 'Changes Requested') then raise exception '% is "%", so its maker can''t change all of it any more. Its wording: orders_fix_wording. To take it back first: orders_withdraw.', a ->> 'order', v_was; end if;
   v_now := ai_order_same(v_id, a ->> 'version');
@@ -473,6 +496,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_now jsonb; v_num text; o requests;
 begin
+  perform ai_team_only();
   v_now := ai_order_same(v_id, a ->> 'version');
   if v_now #>> '{request,status}' not in ('Draft', 'Changes Requested') then raise exception '% is "%", so it was submitted already.', v_now #>> '{request,request_number}', v_now #>> '{request,status}'; end if;
   v_num := save_request(v_id, ai_order_form(v_now), ai_order_lines(v_now -> 'items'), 'submit');
@@ -487,6 +511,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order');
 begin
+  perform ai_team_only();
   perform withdraw_request(v_id);
   return jsonb_build_object('done', ai_order_called(v_id) || ' was taken back. It is a draft again.', 'link', ai_url('orders/#/requests/' || (select request_number from requests where id = v_id)));
 end;
@@ -497,6 +522,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_on date := nullif(a ->> 'on', '')::date; v_ids uuid[]; n int; v_undo boolean := coalesce(a -> 'undo' = 'true', false); v_all int;
 begin
+  perform ai_team_only();
   -- the page sends whoever may put stock away to the window that adds it to inventory
   if not v_undo and (has_permission('inventory.receive') or has_permission('inventory.manage')) and a -> 'not_in_inventory' is distinct from 'true' and not ai_off('inventory') then
     raise exception 'This person can put what came into the inventory, and that marks the order too: use inventory_receive_order. If it doesn''t belong in the inventory, send "not_in_inventory": true.';
@@ -522,6 +548,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_now jsonb := ai_order_same(v_id, a ->> 'version'); n int; x jsonb; v_items jsonb := '[]';
 begin
+  perform ai_team_only();
   for x in select * from jsonb_array_elements(coalesce(a -> 'items', '[]')) loop
     if v_now -> 'items' -> ((x ->> 'line')::int - 1) is null or (x ->> 'line')::int < 1 then raise exception 'There is no line %.', x ->> 'line'; end if;
     v_items := v_items || jsonb_strip_nulls(jsonb_build_object('id', v_now -> 'items' -> ((x ->> 'line')::int - 1) -> 'id', 'item_name', x -> 'name', 'notes', x -> 'notes'));
@@ -556,6 +583,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); o requests; v_line jsonb; v_step text := case when a ? 'step' then ai_ledger_step(a ->> 'step') end;
 begin
+  perform ai_team_only();
   select * into o from requests where id = v_id;
   if v_step is null and not a ? 'note' then raise exception 'Say which "step", or the "note".'; end if;
   if o.status not in ('Approved', 'Ordered', 'Received') then raise exception '% is "%". Steps and notes are for orders that were approved.', o.request_number, o.status; end if;
@@ -574,6 +602,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_was text := (select ai_order_category(r, ai_fin(), '[]') from requests r where r.id = v_id);
 begin
+  perform ai_team_only();
   perform set_request_budget_line(v_id, case when sees_finances() then ai_budget_name(a ->> 'line') else a ->> 'line' end, coalesce(a ->> 'note', ''));
   return jsonb_build_object('done', ai_order_called(v_id) || ' counts toward ' || coalesce(nullif(a ->> 'line', ''), 'no budget line') || ' now.', 'was', v_was);
 end;
@@ -584,6 +613,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_who uuid := ai_person(a ->> 'person'); v_name text := case when v_who = auth.uid() then 'This person' else (select full_name from profiles where id = v_who) end;
 begin
+  perform ai_team_only();
   perform set_request_watch(v_id, v_who, (a ->> 'on')::boolean);
   return jsonb_build_object('done', v_name || case when (a ->> 'on')::boolean then ' gets messages about ' else ' gets no more messages about ' end || ai_order_called(v_id) || '.');
 end;
@@ -591,7 +621,7 @@ $$;
 
 create or replace function public.aix_orders_add_link(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin return ai_add_link('request', ai_order(a ->> 'order'), a); end; $$;
+as $$ begin perform ai_team_only(); return ai_add_link('request', ai_order(a ->> 'order'), a); end; $$;
 
 -- ---- Bought at a competition ---------------------------------------------------------------------------------------------------
 
@@ -623,6 +653,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_trip uuid := ai_trip_open(a ->> 'competition'); v jsonb; p jsonb; v_same text; v_token uuid;
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   p := jsonb_build_object('what', a ->> 'what', 'amount', a ->> 'amount', 'shop', coalesce(a ->> 'shop', ''), 'kind', coalesce(a ->> 'kind', ''), 'paid_on', coalesce(nullif(a ->> 'paid_on', ''), os_day(now())::text), 'team_card', coalesce(a -> 'team_card', 'false'));
   if p ->> 'kind' <> '' and not exists (select 1 from jsonb_array_elements(trips_open()) t where t ->> 'id' = v_trip::text and t -> 'kinds' ? (p ->> 'kind')) then
@@ -643,6 +674,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare x jsonb := ai_bought(a ->> 'order'); v_rows jsonb;
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   perform ai_season_open(ai_order(a ->> 'order'));
   if coalesce(a ->> 'version', '') = '' then raise exception 'Look it up first with orders_competition and send its "version".'; end if;
@@ -661,6 +693,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare x jsonb := ai_bought(a ->> 'order'); v jsonb; p jsonb;
 begin
+  perform ai_team_only();
   if coalesce(a ->> 'version', '') = '' then raise exception 'Look it up first with orders_competition and send its "version".'; end if;
   if a ->> 'version' <> ai_version(x -> 'updated_at') then raise exception 'It was changed since you read it, so nothing was saved. Look at it again.' using errcode = 'OS409'; end if;
   p := jsonb_build_object('what', coalesce(a -> 'what', x -> 'what'), 'amount', coalesce(a ->> 'amount', x ->> 'amount', ''), 'shop', coalesce(a -> 'shop', x -> 'shop'), 'kind', coalesce(a -> 'kind', x -> 'kind'), 'paid_on', coalesce(a -> 'paid_on', x -> 'paid_on'), 'team_card', coalesce(a -> 'team_card', x -> 'team_card'));
@@ -674,6 +707,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_back boolean := coalesce(a -> 'put_back' = 'true', false); o requests;
 begin
+  perform ai_team_only();
   perform ai_season_open(ai_order(a ->> 'order'));
   select * into o from requests where id = v_id;
   if o.trip_id is null or o.created_by is distinct from auth.uid() then raise exception 'This person bought nothing with the number "%" at a competition.', left(a ->> 'order', 40); end if;
@@ -687,6 +721,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order');
 begin
+  perform ai_team_only();
   if a -> 'put_back' = 'true' then
     perform trip_put_back(v_id);
     return jsonb_build_object('done', ai_order_called(v_id) || ' is back.');
@@ -717,6 +752,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_ids uuid[] := ai_orders_many(a -> 'orders');
 begin
+  perform ai_team_only();
   if v_ids is null then raise exception 'Say which orders.'; end if;
   return (select jsonb_build_object('title', case when count(*) = 1 then 'Mark this order as ordered?' else 'Mark these ' || count(*) || ' orders as ordered?' end, 'yes', 'Mark as ordered', 'name', string_agg(r.request_number, ', ' order by r.request_number), 'link', 'orders/#/queue', 'after', 'Ordered',
       'rows', jsonb_build_array(jsonb_build_array('Ordered on', coalesce(nullif(a ->> 'on', ''), 'the day you confirm')), jsonb_build_array('Ticket or order number', a ->> 'number'), jsonb_build_array('Together', ai_money(sum(ai_order_total(r.id))))),
@@ -731,6 +767,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v uuid;
 begin
+  perform ai_team_only();
   for v in select unnest(ai_orders_many(a -> 'orders')) order by 1 loop perform mark_ordered(v, nullif(a ->> 'on', '')::date, a ->> 'number', concat_ws(' ', a ->> 'note', ai_confirmed_note())); end loop;
   return '{}';
 end;
@@ -741,6 +778,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_now jsonb := ai_order_now(v_id); v_new jsonb; v_old_total numeric := ai_order_total(v_id); v_total numeric;
 begin
+  perform ai_team_only();
   perform ai_season_open(ai_order(a ->> 'order'));
   if a ->> 'version' is distinct from ai_version(v_now) then raise exception 'The order was changed since you read it, or no "version" came with it. Look it up with orders_fields and send the version it gives you.' using errcode = 'OS409'; end if;
   v_new := ai_items_merged(v_now -> 'items', a -> 'items');
@@ -762,6 +800,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v_now jsonb := ai_order_same(v_id, a ->> 'version'); v_new jsonb := ai_items_merged(v_now -> 'items', a -> 'items'); v_why text := concat_ws(' ', a ->> 'note', ai_confirmed_note());
 begin
+  perform ai_team_only();
   -- only prices and shipping: the page's own way for that, also open once it was received
   if not exists (select 1 from jsonb_array_elements(coalesce(a -> 'items', '[]')) x, jsonb_object_keys(x) k where k not in ('line', 'unit_price', 'shipping')) and not exists (select 1 from jsonb_array_elements(a -> 'items') x where x -> 'line' is null) then
     perform update_item_costs(v_id, (select jsonb_agg(jsonb_build_object('id', x -> 'id', 'unit_price', coalesce(x ->> 'unit_price', '0'), 'shipping_cost', coalesce(x ->> 'shipping_cost', ''))) from jsonb_array_elements(v_new) x), v_why);
@@ -777,6 +816,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v jsonb := ai_order_card(v_id, a); f jsonb := cancel_facts(v_id);
 begin
+  perform ai_team_only();
   perform ai_season_open(ai_order(a ->> 'order'));
   return v || jsonb_build_object('title', 'Cancel this order?', 'yes', 'Cancel the order', 'after', 'Cancelled', 'rows', (v -> 'rows') || jsonb_build_array(jsonb_build_array('Came back already', case when (f ->> 'refunded')::numeric > 0 and ai_fin() then ai_money((f ->> 'refunded')::numeric) end),
     jsonb_build_array('Already here', nullif((select string_agg(x, ', ') from jsonb_array_elements_text(f -> 'here') x), ''))), 'warning', 'Whoever asked for it is told, with the reason. Its cost doesn''t count any more.');
@@ -784,22 +824,24 @@ end;
 $$;
 create or replace function public.aix_orders_cancel(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform cancel_request(ai_order(a ->> 'order'), concat_ws(' ', a ->> 'note', ai_confirmed_note())); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform cancel_request(ai_order(a ->> 'order'), concat_ws(' ', a ->> 'note', ai_confirmed_note())); return '{}'; end; $$;
 
 create or replace function public.aix_orders_uncancel_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$ begin
+  perform ai_team_only();
   perform ai_season_open(ai_order(a ->> 'order'));
   return ai_order_card(ai_order(a ->> 'order'), a) || jsonb_build_object('title', 'Put this cancelled order back?', 'yes', 'Put it back', 'after', 'Where it was before', 'warning', 'Its cost counts again.'); end; $$;
 create or replace function public.aix_orders_uncancel(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform restore_request(ai_order(a ->> 'order')); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform restore_request(ai_order(a ->> 'order')); return '{}'; end; $$;
 
 create or replace function public.aix_orders_paid_back_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); o requests; v_undo boolean := coalesce(a -> 'undo' = 'true', false); v_owed numeric := owed_back(v_id);
 begin
+  perform ai_team_only();
   perform ai_days_ok(a, array['on']);
   if v_undo then perform ai_only(a, array['order', 'undo', 'amount'], '"undo"'); end if;
   select * into o from requests where id = v_id;
@@ -812,6 +854,7 @@ create or replace function public.aix_orders_paid_back(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   if a -> 'undo' = 'true' then
     if (select paid_back_on is null from requests where id = ai_order(a ->> 'order')) then raise exception 'It isn''t marked paid back.'; end if;
     perform undo_paid_back(ai_order(a ->> 'order'));
@@ -821,15 +864,20 @@ end;
 $$;
 
 create or replace function public.aix_orders_owner_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select ai_order_card(r.id, a) || jsonb_build_object('title', 'Change whose order this is?', 'yes', 'Change it', 'before', coalesce((select full_name from profiles where id = r.created_by), 'Nobody'), 'after', (select full_name from profiles where id = ai_person(a ->> 'person')),
     'warning', 'They can then change it, take it back and mark it received, and it is theirs in every list.', 'fields', a || jsonb_build_object('order', r.id, 'person', ai_person(a ->> 'person')))
-  from requests r where r.id = ai_order(a ->> 'order');
+  from requests r where r.id = ai_order(a ->> 'order')
+  );
+end;
 $$;
 create or replace function public.aix_orders_owner(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform set_request_owner(ai_order(a ->> 'order'), ai_person(a ->> 'person')); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform set_request_owner(ai_order(a ->> 'order'), ai_person(a ->> 'person')); return '{}'; end; $$;
 
 /** Uploaded files are taken out of storage by the page after it deletes a record. A yes to an AI's request can't do that, so those stay with the page. */
 create or replace function public.ai_no_uploads(p_kind text, p_id uuid, p_page text)
@@ -847,6 +895,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); v jsonb := ai_order_card(v_id, a); o requests;
 begin
+  perform ai_team_only();
   select * into o from requests where id = v_id;
   return v || jsonb_build_object('title', 'Delete this order for good?', 'yes', 'Delete it', 'after', 'Gone', 'twice', true, 'warning',
     case when o.status in ('Draft', 'Changes Requested') and o.created_by = auth.uid() then 'No copy is kept.' else 'Its number, title, total and your reason stay in the list of deleted orders. Everything else is gone, also from Finances. To only stop it, cancel it instead.' end);
@@ -857,6 +906,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_order(a ->> 'order'); o requests;
 begin
+  perform ai_team_only();
   select * into o from requests where id = v_id;
   perform ai_no_uploads('request', v_id, 'orders/#/requests/' || o.request_number);
   if o.status in ('Draft', 'Changes Requested') and o.created_by = auth.uid() then perform delete_request(v_id); else perform purge_request(v_id, a ->> 'note'); end if;
@@ -873,16 +923,23 @@ as $$ select jsonb_build_object('title', 'Remove this link?', 'yes', 'Remove it'
 create or replace function public.ai_link_off(a jsonb, p_page text)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$ begin perform ai_no_uploads('file', (a ->> 'id')::uuid, p_page); perform delete_attachment((a ->> 'id')::uuid); return '{}'; end; $$;
-create or replace function public.aix_orders_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('request', a) $$;
-create or replace function public.aix_orders_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'orders/#/requests'); end; $$;
+create or replace function public.aix_orders_remove_link_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin perform ai_team_only(); return (select ai_link_off_shows('request', a)); end; $$;
+create or replace function public.aix_orders_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_link_off(a, 'orders/#/requests'); end; $$;
 
 create or replace function public.aix_orders_delete_import_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('title', 'Delete these archived orders?', 'yes', 'Delete them', 'name', i.source_file || ' (' || i.season || ')', 'before', i.row_count || ' orders', 'after', 'Gone', 'twice', true, 'warning', 'Gone for good. The spreadsheet can be imported again.', 'record', jsonb_build_object('table', 'archive_imports', 'id', i.id))
-  from archive_imports i where i.id = (a ->> 'id')::uuid $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform ai_team_only();
+  return (
+  select jsonb_build_object('title', 'Delete these archived orders?', 'yes', 'Delete them', 'name', i.source_file || ' (' || i.season || ')', 'before', i.row_count || ' orders', 'after', 'Gone', 'twice', true, 'warning', 'Gone for good. The spreadsheet can be imported again.', 'record', jsonb_build_object('table', 'archive_imports', 'id', i.id))
+  from archive_imports i where i.id = (a ->> 'id')::uuid
+  );
+end;
+$$;
 create or replace function public.aix_orders_delete_import(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform delete_archive_import((a ->> 'id')::uuid); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform delete_archive_import((a ->> 'id')::uuid); return '{}'; end; $$;
 
 -- ---- Finances: what is shown ------------------------------------------------------------------------------------------------
 
@@ -959,7 +1016,7 @@ as $$
   own as (select z.* from finance_purchases z where z.request_id is null), orders as (select (x ->> 'id')::uuid as id from jsonb_array_elements(finance_refunds()) x),
   named as (select coalesce(-sum(z.amount), 0) as amount from own z, p where z.amount < 0 and z.dept_status <> 'cancelled' and z.refund_of_purchase is null and p.description <> '' and z.description = left('Refund: ' || p.description, 200) and z.id not in (select id from orders))
   select case when named.amount > 0 and (select count(*) from own z, p where z.amount > 0 and z.description = p.description) > 1 then null
-    else round(named.amount + coalesce((select -sum(z.amount) from own z where z.amount < 0 and z.dept_status <> 'cancelled' and z.refund_of_purchase = p_id), 0), 2) end from named;
+    else round(named.amount + coalesce((select -sum(z.amount) from own z where z.amount < 0 and z.dept_status <> 'cancelled' and z.refund_of_purchase = p_id), 0), 2) end from named where ai_team_only();
 $$;
 
 create or replace function public.ai_need_fin()
@@ -968,7 +1025,7 @@ as $$ begin if not sees_finances() then raise exception 'Only people who can see
 
 /** A category and everything under it, in small letters. */
 create or replace function public.ai_budget_under(p text, p_budgets jsonb)
-returns text[] language sql stable set search_path = public, pg_temp
+returns text[] language sql immutable set search_path = public, pg_temp
 as $$
   with recursive p(child, parent) as (select lower(btrim(e.key)), lower(btrim(e.value)) from jsonb_each_text(coalesce(p_budgets -> 'parents', '{}')) e),
   down(name) as (select lower(btrim($1)) union select p.child from down join p on p.parent = down.name)
@@ -981,6 +1038,7 @@ as $$
 declare v_season text := ai_season_of(a ->> 'season'); v_under text[]; v_step text; v_rows jsonb; v_sum jsonb; v_out jsonb; v_off boolean := ai_off('orders');
   v_grp text := case a ->> 'group' when 'owed_to_people' then 'owed' when 'with_department' then 'dept' when 'on_the_way' then 'way' else a ->> 'group' end;
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   -- a season that ended has the steps it had then
   if a ? 'step' then v_step := case when v_season = ai_season() then ai_ledger_step(a ->> 'step') else lower(btrim(a ->> 'step')) end; end if;
@@ -1020,6 +1078,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare p finance_purchases; l record; v_back numeric;
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   p := ai_purchase(a ->> 'purchase');
   select * into l from ai_ledger(p.season) x where x.purchase_id = p.id;
@@ -1075,6 +1134,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_season text := ai_season_of(a ->> 'season'); today date := os_day(now()); v_one uuid := case when a ? 'source' then ai_source(a ->> 'source', v_season) end;
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   return jsonb_build_object('season', v_season, 'totals', ai_money_in(v_season)) || ai_list('sources', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select s.id, s.name, s.kind, s.expected, s.received, nullif(greatest(s.expected - s.received, 0), 0) as to_come, s.expected_on, case when s.expected_on < today and s.expected > s.received and not s.gift then today - s.expected_on end as days_late, nullif(s.from_sponsors, 0) as of_that_from_sponsors, s.gift as donated_parts, ai_cut(s.notes, 1000) as notes,
@@ -1104,6 +1164,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_season text := ai_season_of(a ->> 'season');
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   if v_season !~ '^\d{4}-\d{4}$' then raise exception 'The season''s name doesn''t say its years, like 2026-2027.'; end if;
   return (select jsonb_build_object('season', v_season, 'months', jsonb_agg(ai_lean(jsonb_build_object('month', month, 'came_in', round(came_in, 2), 'went_out', round(went_out, 2), 'in_minus_out_so_far', total, 'still_expected', nullif(expected, 0))) order by month) filter (where month <> ''),
@@ -1117,6 +1178,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_season text := ai_season_of(a ->> 'season'); v_now boolean := v_season = ai_season(); v_past jsonb; v_b jsonb; v_in jsonb; v_spent numeric; v_wait numeric; n finance_seasons;
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   if not v_now then
     v_past := finished_season(v_season);
@@ -1137,6 +1199,7 @@ create or replace function public.aix_finances_budget_moves(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   return ai_list('moves', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select m.from_name as "from", m.to_name as "to", m.amount, m.note, m.moved_by_name as by, ai_when(m.moved_at) as at, count(*) over () as "of" from budget_moves m
     where m.season = ai_season_of(a ->> 'season') and (a ->> 'category' is null or lower(btrim(a ->> 'category')) in (lower(m.from_name), lower(m.to_name))) order by m.moved_at desc limit 50) r), a);
@@ -1162,6 +1225,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_one uuid := case when a ? 'competition' then ai_trip(a ->> 'competition') end;
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   return ai_list('competitions', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select t.id, t.name, t.starts_on, t.ends_on, t.closed_at is not null as closed, t.category, t.kinds, t.free_limit as nobody_approves_up_to, x.spent, greatest(t.free_limit - x.spent, 0) as left_before_approval, x.waiting,
@@ -1177,6 +1241,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := coalesce((select value from app_settings where key = 'ledger'), '{}');
 begin
+  perform ai_team_only();
   perform ai_need_fin();
   return jsonb_build_object('category_notes', coalesce(v -> 'categoryNotes', '{}'), 'steps', (select jsonb_agg(jsonb_build_object('step', label, 'counts_as', case counts when 'pipeline' then 'approved' when 'none' then 'nothing' else counts end, 'hidden', hidden) order by n) from ai_ledger_steps()),
     'who_sees_steps_in_orders', coalesce(v ->> 'showStepsInOrders', 'finances'), 'version', ai_version(v));
@@ -1217,6 +1282,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v jsonb := '{"purchased_on": ""}' || ai_purchase_fields(a); v_same uuid; r jsonb;
 begin
+  perform ai_team_only();
   if not v ? 'amount' then raise exception 'Say what it cost.'; end if;
   if v ->> 'purchased_on' = '' then v := v || jsonb_build_object('purchased_on', os_day(now())); end if;
   select id into v_same from finance_purchases p where p.request_id is null and p.season = ai_season() and lower(btrim(p.description)) = lower(btrim(v ->> 'description')) and p.amount = (v ->> 'amount')::numeric and p.purchased_on = (v ->> 'purchased_on')::date limit 1;
@@ -1315,13 +1381,14 @@ end;
 $$;
 
 create or replace function public.aix_finances_change_purchase(a jsonb)
-returns jsonb language sql set search_path = public, pg_temp
-as $$ select ai_change_purchases(jsonb_build_object('purchases', jsonb_build_array(a)), false) $$;
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select ai_change_purchases(jsonb_build_object('purchases', jsonb_build_array(a)), false)); end; $$;
 create or replace function public.aix_finances_change_many_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare x jsonb; l record; f jsonb; v_items jsonb := '[]'; v_ids jsonb := '[]'; v_seen text := '';
 begin
+  perform ai_team_only();
   if jsonb_array_length(a -> 'purchases') = 0 then raise exception 'Say which purchases.'; end if;
   for x in select * from jsonb_array_elements(a -> 'purchases') loop
     select * into l from ai_ledger(null) z where z.num = upper(btrim(x ->> 'id')) or (z.num is null and z.purchase_id::text = lower(btrim(x ->> 'id')));
@@ -1342,21 +1409,22 @@ begin
 end;
 $$;
 create or replace function public.aix_finances_change_many(a jsonb)
-returns jsonb language sql set search_path = public, pg_temp
-as $$ select ai_change_purchases(a, true) $$;
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select ai_change_purchases(a, true)); end; $$;
 
 create or replace function public.ai_gift(p_kind text)
 returns boolean language sql immutable set search_path = public, pg_temp as $$ select coalesce(p_kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)' $$;
 /** The kinds the page offers for a source, and those the team uses. */
 create or replace function public.ai_source_kinds()
 returns text[] language sql stable set search_path = public, pg_temp
-as $$ select array['University allocation', 'Donations', 'Department', 'Sponsorship', 'Grant', 'Fundraiser', 'In-kind (parts or services)', 'Other'] || array(select distinct on (lower(btrim(kind))) btrim(kind) from finance_funds where btrim(coalesce(kind, '')) <> '' and lower(btrim(kind)) not in ('university allocation', 'donations', 'department', 'sponsorship', 'grant', 'fundraiser', 'in-kind (parts or services)', 'other') order by lower(btrim(kind)), kind) $$;
+as $$ select array['University allocation', 'Donations', 'Department', 'Sponsorship', 'Grant', 'Fundraiser', 'In-kind (parts or services)', 'Other'] || array(select distinct on (lower(btrim(kind))) btrim(kind) from finance_funds where btrim(coalesce(kind, '')) <> '' and lower(btrim(kind)) not in ('university allocation', 'donations', 'department', 'sponsorship', 'grant', 'fundraiser', 'in-kind (parts or services)', 'other') order by lower(btrim(kind)), kind) where ai_team_only() $$;
 
 create or replace function public.aix_finances_source_kind_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare f finance_funds;
 begin
+  perform ai_team_only();
   if not lower(btrim(a ->> 'kind')) = any(array(select lower(k) from unnest(ai_source_kinds()) k)) then raise exception 'The kind is one of: %.', array_to_string(ai_source_kinds(), ', '); end if;
   a := a || jsonb_build_object('kind', (select k from unnest(ai_source_kinds()) k where lower(k) = lower(btrim(a ->> 'kind')) limit 1));
   select * into f from finance_funds where id = ai_source(a ->> 'source');
@@ -1367,13 +1435,14 @@ end;
 $$;
 create or replace function public.aix_finances_source_kind(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare f finance_funds; begin select * into f from finance_funds where id = ai_source(a ->> 'source'); perform save_fund_checked(f.id, jsonb_build_object('kind', btrim(a ->> 'kind')), f.updated_at); return '{}'; end; $$;
+as $$ declare f finance_funds; begin perform ai_team_only(); select * into f from finance_funds where id = ai_source(a ->> 'source'); perform save_fund_checked(f.id, jsonb_build_object('kind', btrim(a ->> 'kind')), f.updated_at); return '{}'; end; $$;
 
 create or replace function public.aix_finances_save_source(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare f finance_funds; v jsonb := jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'kind', a -> 'kind', 'expected', case when a ? 'expected' then to_jsonb(round((a ->> 'expected')::numeric, 2)::text) end, 'expected_on', a -> 'expected_on', 'notes', a -> 'notes')); x jsonb; v_id uuid;
 begin
+  perform ai_team_only();
   perform ai_days_ok(a, array['expected_on']);
   if not a ? 'source' then
     if btrim(coalesce(a ->> 'name', '')) = '' then raise exception 'Give the source a "name", or say which "source" to change.'; end if;
@@ -1395,13 +1464,14 @@ $$;
 
 create or replace function public.aix_finances_add_link(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin return ai_add_link('purchase', p.id, a); end; $$;
+as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin perform ai_team_only(); return ai_add_link('purchase', p.id, a); end; $$;
 
 create or replace function public.aix_finances_category_note(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare s app_settings; v jsonb; v_name text := ai_budget_name(a ->> 'category'); v_key text;
 begin
+  perform ai_team_only();
   if v_name = '' then raise exception 'Say which category.'; end if;
   select * into s from app_settings where key = 'ledger';
   s.value := coalesce(s.value, '{}');
@@ -1418,6 +1488,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_was text;
 begin
+  perform ai_team_only();
   perform ai_hold('season', null);
   v_was := coalesce((select notes from finance_seasons where season = ai_season()), '');
   if a ? 'add' then
@@ -1437,6 +1508,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_trip(a ->> 'competition');
 begin
+  perform ai_team_only();
   perform close_trip(v_id, (a ->> 'closed')::boolean);
   return jsonb_build_object('done', (select name from finance_trips where id = v_id) || case when (a ->> 'closed')::boolean then ' is closed: nobody can add purchases to it.' else ' is open again.' end);
 end;
@@ -1448,7 +1520,7 @@ create or replace function public.ai_purchase_card(p finance_purchases, a jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
   select jsonb_build_object('name', coalesce(nullif(p.description, ''), 'A purchase without a name'), 'link', 'finances/#/finances/purchases', 'record', jsonb_build_object('table', 'finance_purchases', 'id', p.id), 'print', ai_version(to_jsonb(p)), 'fields', a || jsonb_build_object('purchase', p.id),
-    'rows', jsonb_build_array(jsonb_build_array('Cost', ai_money(p.amount)), jsonb_build_array('Category', p.category), jsonb_build_array('Vendor', p.vendor), jsonb_build_array('Bought on', p.purchased_on)));
+    'rows', jsonb_build_array(jsonb_build_array('Cost', ai_money(p.amount)), jsonb_build_array('Category', p.category), jsonb_build_array('Vendor', p.vendor), jsonb_build_array('Bought on', p.purchased_on))) where ai_team_only();
 $$;
 
 create or replace function public.aix_finances_purchase_done_shows(a jsonb)
@@ -1456,6 +1528,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare p finance_purchases := ai_purchase(a ->> 'purchase'); v_step text := ai_ledger_step(a ->> 'step');
 begin
+  perform ai_team_only();
   if a ->> 'version' is distinct from ai_version(to_jsonb(p)) then raise exception 'It was changed since you read it, or no "version" came with it. Look it up again.' using errcode = 'OS409'; end if;
   if v_step = p.dept_status then raise exception 'It is at that step already.'; end if;
   return ai_purchase_card(p, a || jsonb_build_object('step', v_step)) || jsonb_build_object('title', 'Change the step of this purchase?', 'yes', 'Change it', 'before', (select label from ai_ledger_steps() where key = p.dept_status), 'after', (select label from ai_ledger_steps() where key = v_step));
@@ -1463,7 +1536,7 @@ end;
 $$;
 create or replace function public.aix_finances_purchase_done(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin perform save_purchase_checked(p.id, jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step')), p.updated_at); if p.amount < 0 and p.dept_status = 'cancelled' then perform ai_refund_fits(p.id); end if; return '{}'; end; $$;
+as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin perform ai_team_only(); perform save_purchase_checked(p.id, jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step')), p.updated_at); if p.amount < 0 and p.dept_status = 'cancelled' then perform ai_refund_fits(p.id); end if; return '{}'; end; $$;
 
 /** What a refund is for: the ledger line of an order or a purchase, and how much can still come back. */
 create or replace function public.ai_refund_for(a jsonb)
@@ -1492,6 +1565,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare l jsonb := ai_refund_for(a);
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   return jsonb_build_object('title', 'Record this refund?', 'yes', 'Record it', 'name', concat_ws(': ', l ->> 'num', l ->> 'description'), 'link', case when l ->> 'num' is null then 'finances/#/finances/purchases' else 'orders/#/requests/' || (l ->> 'num') end,
     'before', ai_money((l ->> 'amount')::numeric - (l ->> 'refunded')::numeric) || ' after what came back so far', 'after', ai_money((l ->> 'amount')::numeric - (l ->> 'refunded')::numeric - round((a ->> 'amount')::numeric, 2)),
@@ -1505,6 +1579,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare l jsonb := ai_refund_for(a); p finance_purchases;
 begin
+  perform ai_team_only();
   select * into p from finance_purchases where id = (l ->> 'purchase_id')::uuid;
   perform os_save_once(gen_random_uuid(), 'purchase', jsonb_build_object('fields', jsonb_build_object('season', ai_season(), 'description', left('Refund: ' || coalesce((l ->> 'num') || ' ', '') || (l ->> 'description'), 200), 'amount', (-round((a ->> 'amount')::numeric, 2))::text,
     'category', l -> 'category', 'dept', l -> 'dept', 'order_number', l -> 'order_number', 'vendor', l -> 'vendor', 'subsystem_id', coalesce(p.subsystem_id::text, ''), 'division_id', case when p.subsystem_id is null then coalesce(p.division_id::text, '') else '' end,
@@ -1515,13 +1590,14 @@ $$;
 
 create or replace function public.ai_fund_card(f finance_funds, a jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('name', f.name || ' (' || f.season || ')', 'link', 'finances/#/finances/funding', 'record', jsonb_build_object('table', 'finance_funds', 'id', f.id), 'print', ai_version(to_jsonb(f)), 'fields', a || jsonb_build_object('source', f.id)) $$;
+as $$ select jsonb_build_object('name', f.name || ' (' || f.season || ')', 'link', 'finances/#/finances/funding', 'record', jsonb_build_object('table', 'finance_funds', 'id', f.id), 'print', ai_version(to_jsonb(f)), 'fields', a || jsonb_build_object('source', f.id)) where ai_team_only() $$;
 
 create or replace function public.aix_finances_money_in_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare f finance_funds;
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   perform ai_days_ok(a, array['on']);
   select * into f from finance_funds where id = ai_source(a ->> 'source');
@@ -1531,21 +1607,29 @@ end;
 $$;
 create or replace function public.aix_finances_money_in(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform add_fund_payment(ai_source(a ->> 'source'), round((a ->> 'amount')::numeric, 2)::text, a ->> 'on', coalesce(a ->> 'note', '')); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform add_fund_payment(ai_source(a ->> 'source'), round((a ->> 'amount')::numeric, 2)::text, a ->> 'on', coalesce(a ->> 'note', '')); return '{}'; end; $$;
 
 create or replace function public.aix_finances_money_in_remove_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select ai_fund_card(f, a) || jsonb_build_object('title', 'Take this payment off?', 'yes', 'Take it off', 'before', ai_money(f.received) || ' in so far', 'after', ai_money(coalesce(f.received, 0) - y.amount), 'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(y.amount)), jsonb_build_array('Came in on', y.received_on), jsonb_build_array('Note', y.note)),
-    'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_payments', 'id', y.id), 'fields', a) from finance_payments y join finance_funds f on f.id = y.fund_id where y.id = (a ->> 'id')::uuid $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform ai_team_only();
+  return (
+  select ai_fund_card(f, a) || jsonb_build_object('title', 'Take this payment off?', 'yes', 'Take it off', 'before', ai_money(f.received) || ' in so far', 'after', ai_money(coalesce(f.received, 0) - y.amount), 'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(y.amount)), jsonb_build_array('Came in on', y.received_on), jsonb_build_array('Note', y.note)),
+    'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_payments', 'id', y.id), 'fields', a) from finance_payments y join finance_funds f on f.id = y.fund_id where y.id = (a ->> 'id')::uuid
+  );
+end;
+$$;
 create or replace function public.aix_finances_money_in_remove(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform delete_fund_payment((a ->> 'id')::uuid); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform delete_fund_payment((a ->> 'id')::uuid); return '{}'; end; $$;
 
 create or replace function public.aix_finances_delete_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare p finance_purchases; f finance_funds;
 begin
+  perform ai_team_only();
   if (a ? 'purchase') = (a ? 'source') then raise exception 'Say which "purchase" or which "source".'; end if;
   if a ? 'purchase' then
     p := ai_purchase(a ->> 'purchase');
@@ -1561,12 +1645,13 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare p finance_purchases;
 begin
+  perform ai_team_only();
   if a ? 'purchase' then p := ai_purchase(a ->> 'purchase'); perform delete_purchase(p.id); else perform delete_fund(ai_source(a ->> 'source')); end if;
   return '{}';
 end;
 $$;
-create or replace function public.aix_finances_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('purchase', a) $$;
-create or replace function public.aix_finances_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'finances/#/finances/purchases'); end; $$;
+create or replace function public.aix_finances_remove_link_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin perform ai_team_only(); return (select ai_link_off_shows('purchase', a)); end; $$;
+create or replace function public.aix_finances_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_link_off(a, 'finances/#/finances/purchases'); end; $$;
 
 -- ---- Budgets: the person confirms ----------------------------------------------------------------------------------------------------
 
@@ -1576,7 +1661,7 @@ as $$ select coalesce((select value -> 'budgets' from app_settings where key = '
 /** What every confirm page about the budgets shows and holds. */
 create or replace function public.ai_budget_card(p_name text, a jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('name', p_name, 'link', 'finances/#/finances/budget', 'record', '{"table": "app_settings", "id": "workflow", "column": "key"}'::jsonb, 'print', ai_version(ai_budgets()), 'fields', a) $$;
+as $$ select jsonb_build_object('name', p_name, 'link', 'finances/#/finances/budget', 'record', '{"table": "app_settings", "id": "workflow", "column": "key"}'::jsonb, 'print', ai_version(ai_budgets()), 'fields', a) where ai_team_only() $$;
 create or replace function public.ai_budget_amount(p text)
 returns numeric language sql stable set search_path = public, pg_temp
 as $$ select nullif(e.value, '')::numeric from jsonb_each_text(coalesce(ai_budgets() -> 'amounts', '{}')) e where lower(btrim(e.key)) = lower(btrim(p)) limit 1 $$;
@@ -1586,6 +1671,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_new boolean := not lower(btrim(a ->> 'category')) = any(array(select lower(x) from unnest(ai_budget_names()) x)); v_name text := case when v_new then btrim(a ->> 'category') else ai_budget_name(a ->> 'category') end;
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   if v_name = '' then raise exception 'Say which category.'; end if;
   if v_new and a -> 'new' is distinct from 'true' then perform ai_budget_name(v_name); end if;
@@ -1602,6 +1688,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare b jsonb; v_name text := btrim(a ->> 'category'); v_key text;
 begin
+  perform ai_team_only();
   perform ai_hold('budgets', null);
   b := ai_budgets();
   if a ? 'amount' then
@@ -1622,6 +1709,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_from text := ai_budget_name(a ->> 'from'); v_to text := ai_budget_name(a ->> 'to'); m numeric := round((a ->> 'amount')::numeric, 2);
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   return ai_budget_card(v_from || ' → ' || v_to, a || jsonb_build_object('from', v_from, 'to', v_to)) || jsonb_build_object('title', 'Move this budget?', 'yes', 'Move it', 'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(m))),
     'before', v_from || ' ' || coalesce(ai_money(ai_budget_amount(v_from)), 'none') || ', ' || v_to || ' ' || coalesce(ai_money(ai_budget_amount(v_to)), 'none'), 'warning', 'It stays in the list of moves, with your name and the note.');
@@ -1629,13 +1717,14 @@ end;
 $$;
 create or replace function public.aix_finances_budget_move(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform move_budget(a ->> 'from', a ->> 'to', (a ->> 'amount')::numeric, left(concat_ws(' ', a ->> 'note', ai_confirmed_note()), 500)); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform move_budget(a ->> 'from', a ->> 'to', (a ->> 'amount')::numeric, left(concat_ws(' ', a ->> 'note', ai_confirmed_note()), 500)); return '{}'; end; $$;
 
 create or replace function public.aix_finances_budget_rename_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_name text := ai_budget_name(a ->> 'category'); v_del boolean := coalesce(a -> 'delete' = 'true', false); v_to text := btrim(coalesce(a ->> 'to', '')); v_into boolean; v_n int; v_draft int; v_wait int; v_up text := (select x from ai_budget_over(ai_budget_name(a ->> 'category')) x limit 1); v_under text; v_trips text; v_goes text;
 begin
+  perform ai_team_only();
   if v_name = '' then raise exception 'Say which category.'; end if;
   select count(*) into v_n from ai_ledger(ai_season()) l where lower(btrim(l.category)) = lower(v_name);
   -- in every status: orders keep their category from the draft on
@@ -1661,6 +1750,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_from text := a ->> 'category'; v_to text := coalesce(a ->> 'to', ''); v_del boolean := coalesce(a -> 'delete' = 'true', false); b jsonb; s app_settings; v_key text; v_other text; v_text text; v_notes jsonb;
 begin
+  perform ai_team_only();
   -- the same steps as moveCategory() in orders/js/views/financeEditBudgets.js, here all or none
   perform ai_hold('budgets', null);
   if v_del and v_to = '' then
@@ -1691,6 +1781,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb; v_season text;
 begin
+  perform ai_team_only();
   if a ->> 'from' = 'divisions' then
     v := ai_budget_org();
     if v is null then raise exception 'Every division (with subsystems) is there already.'; end if;
@@ -1726,6 +1817,7 @@ create or replace function public.aix_finances_budget_start(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   perform ai_hold('budgets', null);
   if a ->> 'from' = 'divisions' then perform set_budgets(ai_budget_org() -> 'budgets');
   else perform copy_season_budgets((select max(season) from season_budgets where season < ai_season())); end if;
@@ -1744,6 +1836,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_fund uuid; v_name text; v_cat text;
 begin
+  perform ai_team_only();
   a := ai_cents(a) || jsonb_build_object('season', ai_season_of(a ->> 'season'));
   if a ->> 'season' >= ai_season() then raise exception 'That is for a season that ended.'; end if;
   if a ->> 'kind' = 'came_in' then
@@ -1768,16 +1861,21 @@ end;
 $$;
 create or replace function public.aix_finances_late_money(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform record_late_money(a ->> 'season', case a ->> 'kind' when 'came_in' then 'in' else a ->> 'kind' end, ai_late_fields(a), coalesce(a -> 'carry' = 'true', false)); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform record_late_money(a ->> 'season', case a ->> 'kind' when 'came_in' then 'in' else a ->> 'kind' end, ai_late_fields(a), coalesce(a -> 'carry' = 'true', false)); return '{}'; end; $$;
 create or replace function public.aix_finances_late_money_remove_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select jsonb_build_object('title', 'Take this late money off?', 'yes', 'Take it off', 'name', (a ->> 'season') || ': ' || (x ->> 'what'), 'link', 'finances/#/finances', 'before', ai_money((x ->> 'amount')::numeric) || ' on ' || (x ->> 'on'), 'after', 'Gone', 'warning', 'What was left over from the season changes back.', 'print', ai_version(x))
-  from jsonb_array_elements(finished_season(a ->> 'season') -> 'late') x where x ->> 'id' = a ->> 'id';
+  from jsonb_array_elements(finished_season(a ->> 'season') -> 'late') x where x ->> 'id' = a ->> 'id'
+  );
+end;
 $$;
 create or replace function public.aix_finances_late_money_remove(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform take_back_late_money((a ->> 'id')::bigint); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform take_back_late_money((a ->> 'id')::bigint); return '{}'; end; $$;
 
 create or replace function public.ai_trip_fields(t finance_trips, a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
@@ -1812,6 +1910,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare t finance_trips; n jsonb; w jsonb;
 begin
+  perform ai_team_only();
   if a ? 'competition' then
     select * into t from finance_trips where id = ai_trip(a ->> 'competition');
     if a ->> 'version' is distinct from ai_version(to_jsonb(t)) then raise exception 'It was changed since you read it, or no "version" came with it. Look it up with finances_competitions.' using errcode = 'OS409'; end if;
@@ -1832,17 +1931,18 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare t finance_trips;
 begin
+  perform ai_team_only();
   if a ? 'competition' then select * into t from finance_trips where id = ai_trip(a ->> 'competition'); end if;
   perform save_trip(t.id, ai_trip_fields(t, a) || case when t.id is null then '{}' else jsonb_build_object('seen', t.updated_at) end);
   return '{}';
 end;
 $$;
 create or replace function public.aix_finances_competition_delete_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('title', 'Delete this competition?', 'yes', 'Delete it', 'name', t.name, 'link', 'finances/#/finances/trips', 'before', t.starts_on || ' to ' || t.ends_on, 'after', 'Gone', 'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_trips', 'id', t.id), 'print', ai_version(to_jsonb(t)), 'fields', a || jsonb_build_object('competition', t.id)) from finance_trips t where t.id = ai_trip(a ->> 'competition') $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select jsonb_build_object('title', 'Delete this competition?', 'yes', 'Delete it', 'name', t.name, 'link', 'finances/#/finances/trips', 'before', t.starts_on || ' to ' || t.ends_on, 'after', 'Gone', 'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_trips', 'id', t.id), 'print', ai_version(to_jsonb(t)), 'fields', a || jsonb_build_object('competition', t.id)) from finance_trips t where t.id = ai_trip(a ->> 'competition')); end; $$;
 create or replace function public.aix_finances_competition_delete(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform delete_trip(ai_trip(a ->> 'competition')); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform delete_trip(ai_trip(a ->> 'competition')); return '{}'; end; $$;
 
 /** What was paid back to one person on one day for one competition: what "undo" takes back. */
 create or replace function public.ai_trip_paid(p_trip uuid, p_person uuid)
@@ -1853,6 +1953,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_trip uuid := ai_trip(a ->> 'competition'); v_who uuid; v_name text; o record; v_ids uuid[]; v_undo boolean := coalesce(a -> 'undo' = 'true', false);
 begin
+  perform ai_team_only();
   if v_undo then perform ai_only(a, array['competition', 'person', 'undo', 'amount'], '"undo"'); end if;
   -- somebody who left the team can still be owed something. Two people can have one name: then it is their email or id
   select array_agg(distinct z.id) into v_ids from (select paid_by as id from requests where trip_id = v_trip and paid_by is not null and lower(btrim(a ->> 'person')) in (paid_by::text, lower(btrim(paid_by_name)))
@@ -1879,6 +1980,7 @@ create or replace function public.aix_finances_competition_paid_back(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   if a -> 'undo' = 'true' then perform trip_pay_back_undo(ai_trip_paid((a ->> 'competition')::uuid, (a ->> 'person')::uuid));
   else perform trip_pay_back((a ->> 'competition')::uuid, (a ->> 'person')::uuid, nullif(a ->> 'on', '')::date, (a ->> 'amount')::numeric); end if;
   return '{}';
@@ -1920,6 +2022,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := ai_steps_changed(a); w jsonb := coalesce((select value from app_settings where key = 'ledger'), '{}');
 begin
+  perform ai_team_only();
   if v = w then raise exception 'It is already like that, so there is nothing to change.'; end if;
   return jsonb_build_object('title', 'Change the purchasing steps?', 'yes', 'Change them', 'name', 'Purchasing steps in Finances', 'link', 'finances/#/finances/purchases', 'before', (select string_agg(label || case when hidden then ' (hidden)' else '' end, ', ' order by n) from ai_ledger_steps()),
     'after', case when v ? 'steps' then (select string_agg((x ->> 'label') || case when x -> 'hidden' = 'true' then ' (hidden)' else '' end, ', ' order by o) from jsonb_array_elements(v -> 'steps') with ordinality y(x, o)) else 'The same steps' end,
@@ -1929,7 +2032,7 @@ end;
 $$;
 create or replace function public.aix_finances_steps(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform update_settings_checked('ledger', ai_steps_changed(a), (select updated_at from app_settings where key = 'ledger')); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform update_settings_checked('ledger', ai_steps_changed(a), (select updated_at from app_settings where key = 'ledger')); return '{}'; end; $$;
 
 -- ---- Sponsors ---------------------------------------------------------------------------------------------------------------------
 
@@ -1949,7 +2052,7 @@ $$;
 
 /** What tells sponsors apart, whatever the spelling: normalizeName() in orders/js/sponsorGroups.js, and tests/aiMoney.test.mjs compares the two. */
 create or replace function public.ai_sponsor_key(p_name text)
-returns text language sql stable set search_path = public, pg_temp
+returns text language sql immutable set search_path = public, pg_temp
 as $$
   with w as (select x, o, x = any(array['the', 'inc', 'incorporated', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'company', 'companies', 'international', 'intl', 'usa', 'us', 'america', 'americas', 'group', 'holdings', 'technologies', 'technology', 'tech',
       'engineering', 'stores', 'store', 'industries', 'manufacturing', 'mfg', 'plc', 'gmbh', 'ag', 'sa', 'of']) as filler
@@ -1980,6 +2083,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') end; v_lead uuid := case when a ? 'lead' and a ->> 'lead' <> 'none' then ai_person(a ->> 'lead') end; v_season text := ai_season_of(a ->> 'season');
 begin
+  perform ai_team_only();
   return ai_list('sponsors', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select c.id, c.name, s.label as stage, c.amount, c.kind, p.full_name as lead, c.follow_up, nullif(ai_sponsor_due(c), false) as follow_up_now, c.contacted_on as last_contact, c.priority, c.car, c.category, nullif(to_jsonb(c.tags), '[]') as tags, case when v_season = 'all' then c.season end as season, count(*) over () as "of"
     from sponsor_cards c left join ai_stages() s on s.key = c.stage left join profiles p on p.id = c.owner_id
@@ -1996,6 +2100,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c sponsor_cards; v_group text;
 begin
+  perform ai_team_only();
   select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
   v_group := ai_sponsor_group(c);
   return ai_lean(jsonb_build_object('id', c.id, 'name', c.name, 'season', c.season, 'car', c.car, 'stage', (select label from ai_stages() where key = c.stage), 'kind', c.kind, 'amount', c.amount, 'came_in_on', c.received_on, 'counts_toward', case when ai_fin() then (select name from finance_funds where id = c.fund_id) end,
@@ -2011,35 +2116,50 @@ end;
 $$;
 
 create or replace function public.aix_sponsors_promises(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   select ai_list('promises', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select p.id, c.name as sponsor, p.what, p.due_on as by, nullif(p.done_at is null and p.due_on < os_day(now()), false) as late, o.full_name as who, case when p.done_at is not null then os_day(p.done_at) end as done_on, count(*) over () as "of"
     from sponsor_promises p join sponsor_cards c on c.id = p.card_id left join profiles o on o.id = p.owner_id
     where (a -> 'done' = 'true' or p.done_at is null) and (a -> 'mine' is distinct from 'true' or p.owner_id = auth.uid()) and (a -> 'late' is distinct from 'true' or (p.done_at is null and p.due_on < os_day(now())))
-    order by p.done_at is not null, p.due_on nulls last, p.created_at limit 50) r), a);
+    order by p.done_at is not null, p.due_on nulls last, p.created_at limit 50) r), a)
+  );
+end;
 $$;
 
 create or replace function public.aix_sponsors_money(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   with v as (select ai_season_of(a ->> 'season') as season), c as (
     select coalesce(x.amount, 0) as amount, x.amount is null as blank, coalesce(x.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)' as gift, s.label, s.n, s.kind, s.kind = 'open' and concat_ws(' ', s.key, s.label) ~* 'commit|pledge|promis' as said
     from sponsor_cards x join ai_stages() s on s.key = x.stage, v where x.season = v.season)
   select jsonb_build_object('season', (select season from v), 'money_in', coalesce(sum(amount) filter (where kind in ('received', 'done') and not gift), 0), 'promised', coalesce(sum(amount) filter (where said and not gift), 0), 'asked_or_in_talks', coalesce(sum(amount) filter (where kind = 'open' and not said and not gift), 0),
     'donated_parts_in', coalesce(sum(amount) filter (where kind in ('received', 'done') and gift), 0), 'donated_parts_promised', coalesce(sum(amount) filter (where said and gift), 0), 'received_without_an_amount', count(*) filter (where kind in ('received', 'done') and blank),
-    'by_stage', (select jsonb_agg(jsonb_build_object('stage', label, 'sponsors', k, 'amount', m) order by n) from (select label, n, count(*) as k, sum(amount) as m from c group by label, n) z)) from c;
+    'by_stage', (select jsonb_agg(jsonb_build_object('stage', label, 'sponsors', k, 'amount', m) order by n) from (select label, n, count(*) as k, sum(amount) as m from c group by label, n) z)) from c
+  );
+end;
 $$;
 
 create or replace function public.aix_sponsors_past(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
+begin
+  perform ai_team_only();
+  return (
   with c as materialized (select x.*, ai_sponsor_group(x) as grp, s.kind as sk, s.label from sponsor_cards x left join ai_stages() s on s.key = x.stage),
   g as (select distinct on (grp) grp, id, name, season from c where season < ai_season() order by grp, season desc, created_at desc)
   select ai_list('sponsors', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select g.id, g.name, g.season as last_season, (select jsonb_agg(ai_lean(jsonb_build_object('season', c.season, 'car', c.car, 'stage', c.label, 'amount', c.amount)) order by c.season desc) from c where c.grp = g.grp and c.season < ai_season()) as years, t.gave, count(*) over () as "of"
     from g cross join lateral (select coalesce(sum(c.amount) filter (where c.sk in ('received', 'done')), 0) as gave from c where c.grp = g.grp) t
-    where not exists (select 1 from c where c.grp = g.grp and c.season >= ai_season()) and (a -> 'gave' is distinct from 'true' or t.gave > 0) and (a ->> 'q' is null or ai_has(g.name, ai_words(a ->> 'q'))) order by t.gave desc, g.name limit 50) r), a);
+    where not exists (select 1 from c where c.grp = g.grp and c.season >= ai_season()) and (a -> 'gave' is distinct from 'true' or t.gave > 0) and (a ->> 'q' is null or ai_has(g.name, ai_words(a ->> 'q'))) order by t.gave desc, g.name limit 50) r), a)
+  );
+end;
 $$;
 
 create or replace function public.aix_sponsors_contact(a jsonb)
@@ -2047,6 +2167,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := ai_sponsor(a ->> 'sponsor'); v_next boolean := a ? 'follow_up' and has_permission('sponsors.edit'); c sponsor_cards;
 begin
+  perform ai_team_only();
   if a ? 'follow_up' and not v_next then raise exception 'Only who may edit sponsors sets the follow-up date. Leave "follow_up" out.'; end if;
   perform log_sponsor_contact(v_id, coalesce(nullif(a ->> 'on', ''), os_day(now())::text)::date, a ->> 'note');
   if v_next then perform save_sponsor_card(v_id, jsonb_build_object('follow_up', a -> 'follow_up')); end if;
@@ -2056,10 +2177,10 @@ end;
 $$;
 create or replace function public.aix_sponsors_note(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform add_sponsor_comment(v_id, a ->> 'text'); return jsonb_build_object('done', 'The note was added to ' || (select name from sponsor_cards where id = v_id) || '. Who watches it is told.'); end; $$;
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform ai_team_only(); perform add_sponsor_comment(v_id, a ->> 'text'); return jsonb_build_object('done', 'The note was added to ' || (select name from sponsor_cards where id = v_id) || '. Who watches it is told.'); end; $$;
 create or replace function public.aix_sponsors_claim(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform claim_sponsor_card(v_id, (a ->> 'on')::boolean); return jsonb_build_object('done', case when (a ->> 'on')::boolean then 'They are reaching out to ' else 'They no longer reach out to ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform ai_team_only(); perform claim_sponsor_card(v_id, (a ->> 'on')::boolean); return jsonb_build_object('done', case when (a ->> 'on')::boolean then 'They are reaching out to ' else 'They no longer reach out to ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
 
 create or replace function public.ai_sponsor_save(a jsonb, p_sure boolean)
 returns jsonb language plpgsql set search_path = public, pg_temp
@@ -2099,13 +2220,14 @@ begin
 end;
 $$;
 create or replace function public.aix_sponsors_save(a jsonb)
-returns jsonb language sql set search_path = public, pg_temp as $$ select ai_sponsor_save(a, false) $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return (select ai_sponsor_save(a, false)); end; $$;
 
 create or replace function public.aix_sponsors_change_received_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c sponsor_cards; v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') end;
 begin
+  perform ai_team_only();
   a := ai_cents(a) || case when a ? 'season' then jsonb_build_object('season', ai_season_of(a ->> 'season')) else '{}' end;
   select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
   if not exists (select 1 from ai_stages() z where z.key = c.stage and z.kind in ('received', 'done')) then raise exception 'Its money isn''t marked as come in. Change it with sponsors_save.'; end if;
@@ -2118,13 +2240,14 @@ begin
 end;
 $$;
 create or replace function public.aix_sponsors_change_received(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_sponsor_save(a, true); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform ai_sponsor_save(a, true); return '{}'; end; $$;
 
 create or replace function public.aix_sponsors_promise(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_id uuid := (a ->> 'id')::uuid; f jsonb;
 begin
+  perform ai_team_only();
   if a ? 'off' then
     if v_id is null then raise exception 'Say which promise ("id").'; end if;
     perform remove_sponsor_promise(v_id, (a ->> 'off')::boolean);
@@ -2138,15 +2261,16 @@ begin
 end;
 $$;
 create or replace function public.aix_sponsors_add_link(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_add_link('sponsor', ai_sponsor(a ->> 'sponsor'), a); end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_add_link('sponsor', ai_sponsor(a ->> 'sponsor'), a); end; $$;
 create or replace function public.aix_sponsors_watcher(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform set_sponsor_watch(v_id, ai_person(a ->> 'person'), (a ->> 'on')::boolean); return jsonb_build_object('done', (select full_name from profiles where id = ai_person(a ->> 'person')) || case when (a ->> 'on')::boolean then ' gets messages about ' else ' gets no more messages about ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform ai_team_only(); perform set_sponsor_watch(v_id, ai_person(a ->> 'person'), (a ->> 'on')::boolean); return jsonb_build_object('done', (select full_name from profiles where id = ai_person(a ->> 'person')) || case when (a ->> 'on')::boolean then ' gets messages about ' else ' gets no more messages about ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
 create or replace function public.aix_sponsors_again_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_ids uuid[] := array(select distinct ai_sponsor(x) from jsonb_array_elements_text(a -> 'ids') x); v_season text := ai_season_of(a ->> 'season'); v_keep boolean := coalesce(a -> 'keep_amount_and_lead' = 'true', false);
 begin
+  perform ai_team_only();
   if v_ids = '{}' then raise exception 'Say which sponsors.'; end if;
   if v_keep then perform ai_only(a, array['ids', 'season', 'keep_amount_and_lead'], '"keep_amount_and_lead"'); end if;
   return jsonb_build_object('title', case when cardinality(v_ids) = 1 then 'Ask this sponsor again?' else 'Ask these sponsors again?' end, 'yes', 'Add to the board', 'name', case when cardinality(v_ids) = 1 then (select name from sponsor_cards where id = v_ids[1]) else cardinality(v_ids) || ' sponsors' end, 'link', 'sponsors/#/sponsors',
@@ -2159,6 +2283,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_ids uuid[] := array(select (x #>> '{}')::uuid from jsonb_array_elements(a -> 'ids') x); v_season text := ai_season_of(a ->> 'season'); v_bad text; n int;
 begin
+  perform ai_team_only();
   if v_season !~ '^\d{4}-\d{4}$' then raise exception 'The season is like 2026-2027.'; end if;
   if v_season < ai_season() then raise exception 'That season has ended.'; end if;
   select string_agg(c.name, ', ') into v_bad from sponsor_cards c where c.id = any(v_ids) and c.season >= v_season;
@@ -2175,6 +2300,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c sponsor_cards; o sponsor_cards; v_same boolean := (a ->> 'same')::boolean;
 begin
+  perform ai_team_only();
   select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
   if not v_same then
     perform ai_only(a, array['sponsor', 'same'], '"same": false');
@@ -2190,6 +2316,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_one sponsor_cards; v_two sponsor_cards; v_ids uuid[];
 begin
+  perform ai_team_only();
   select * into v_one from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
   if (a ->> 'same')::boolean then
     if not a ? 'as' then raise exception 'Say "as" which other sponsor.'; end if;
@@ -2206,12 +2333,13 @@ $$;
 
 create or replace function public.ai_sponsor_card(c sponsor_cards, a jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('name', c.name || ' (' || c.season || ')', 'link', 'sponsors/#/sponsors/' || c.id, 'record', jsonb_build_object('table', 'sponsor_cards', 'id', c.id), 'print', ai_version(to_jsonb(c)), 'fields', a || jsonb_build_object('sponsor', c.id)) $$;
+as $$ select jsonb_build_object('name', c.name || ' (' || c.season || ')', 'link', 'sponsors/#/sponsors/' || c.id, 'record', jsonb_build_object('table', 'sponsor_cards', 'id', c.id), 'print', ai_version(to_jsonb(c)), 'fields', a || jsonb_build_object('sponsor', c.id)) where ai_team_only() $$;
 create or replace function public.aix_sponsors_money_received_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c sponsor_cards; v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') else (select key from ai_stages() where kind = 'received' order by n limit 1) end; v_fund finance_funds; v_gift boolean;
 begin
+  perform ai_team_only();
   a := ai_cents(a);
   select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
   if not exists (select 1 from ai_stages() where key = v_stage and kind in ('received', 'done')) then raise exception 'That stage doesn''t mean that money came in. Use sponsors_save to move it.'; end if;
@@ -2233,6 +2361,7 @@ create or replace function public.aix_sponsors_money_received(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   perform save_sponsor_card((a ->> 'sponsor')::uuid, jsonb_build_object('amount', round((a ->> 'amount')::numeric, 2)::text, 'received_on', coalesce(nullif(a ->> 'on', ''), os_day(now())::text)) || case when a ? 'source' then jsonb_build_object('fund_id', a -> 'source') else '{}' end);
   perform move_sponsor_card((a ->> 'sponsor')::uuid, a ->> 'stage', null);
   return '{}';
@@ -2244,6 +2373,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_from text; v_to text := btrim(coalesce(a ->> 'to', '')); n int; m int;
 begin
+  perform ai_team_only();
   select t into v_from from sponsor_cards c, unnest(c.tags) t where lower(t) = lower(btrim(a ->> 'tag')) order by (t = btrim(a ->> 'tag')) desc limit 1;
   if v_from is null then raise exception 'No sponsor has the tag "%".', left(a ->> 'tag', 40); end if;
   if v_to = v_from then raise exception 'That is its name already.'; end if;
@@ -2253,15 +2383,15 @@ begin
 end;
 $$;
 create or replace function public.aix_sponsors_tag(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform rename_sponsor_tag(a ->> 'tag', coalesce(a ->> 'to', '')); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform rename_sponsor_tag(a ->> 'tag', coalesce(a ->> 'to', '')); return '{}'; end; $$;
 
 create or replace function public.aix_sponsors_delete_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select ai_sponsor_card(c, a) || jsonb_build_object('title', 'Delete this sponsor?', 'yes', 'Delete it', 'before', (select label from ai_stages() where key = c.stage) || coalesce(', ' || ai_money(c.amount), ''), 'after', 'Gone from the board', 'warning', 'Its notes and promises go with it. It can be put back for 90 days.') from sponsor_cards c where c.id = ai_sponsor(a ->> 'sponsor') $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select ai_sponsor_card(c, a) || jsonb_build_object('title', 'Delete this sponsor?', 'yes', 'Delete it', 'before', (select label from ai_stages() where key = c.stage) || coalesce(', ' || ai_money(c.amount), ''), 'after', 'Gone from the board', 'warning', 'Its notes and promises go with it. It can be put back for 90 days.') from sponsor_cards c where c.id = ai_sponsor(a ->> 'sponsor')); end; $$;
 create or replace function public.aix_sponsors_delete(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform delete_sponsor_card((a ->> 'sponsor')::uuid); return '{}'; end; $$;
-create or replace function public.aix_sponsors_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('sponsor', a) $$;
-create or replace function public.aix_sponsors_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'sponsors/#/sponsors'); end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform delete_sponsor_card((a ->> 'sponsor')::uuid); return '{}'; end; $$;
+create or replace function public.aix_sponsors_remove_link_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin perform ai_team_only(); return (select ai_link_off_shows('sponsor', a)); end; $$;
+create or replace function public.aix_sponsors_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_link_off(a, 'sponsors/#/sponsors'); end; $$;
 
 /** The board's settings with one change: a stage renamed, added, moved or removed, or the kinds of sponsoring. */
 create or replace function public.ai_board_changed(a jsonb)
@@ -2297,6 +2427,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := ai_board_changed(a); w jsonb := (select value from app_settings where key = 'sponsors'); v_n int := 0; v_said text;
 begin
+  perform ai_team_only();
   if v = w then raise exception 'It is already like that, so there is nothing to change.'; end if;
   if a -> 'remove' = 'true' then
     select count(*) into v_n from sponsor_cards where stage = ai_stage(a ->> 'stage');
@@ -2309,7 +2440,7 @@ begin
 end;
 $$;
 create or replace function public.aix_sponsors_settings(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform save_sponsor_settings(ai_board_changed(a)); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform save_sponsor_settings(ai_board_changed(a)); return '{}'; end; $$;
 
 -- ---- Inventory: what is shown ------------------------------------------------------------------------------------------------------
 
@@ -2345,7 +2476,7 @@ returns uuid language sql stable set search_path = public, pg_temp
 as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name)), '[]') from inventory_categories where archived_at is null or id::text = lower(btrim(p))), p, 'category') $$;
 create or replace function public.ai_places_under(p uuid)
 returns uuid[] language sql stable set search_path = public, pg_temp
-as $$ with recursive t(id) as (select p union select l.id from inventory_locations l join t on l.parent_id = t.id) select array_agg(id) from t $$;
+as $$ with recursive t(id) as (select p union select l.id from inventory_locations l join t on l.parent_id = t.id) select array_agg(id) from t where ai_team_only() $$;
 create or replace function public.ai_n(p numeric)
 returns text language sql immutable set search_path = public, pg_temp as $$ select trim_scale(p)::text $$;
 
@@ -2376,6 +2507,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_places uuid[] := case when a ? 'place' then ai_places_under(ai_place(a ->> 'place')) end; v_cat uuid := case when a ? 'category' then ai_category(a ->> 'category') end;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   return ai_list('parts', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select p.sku, p.name, p.available, nullif(p.unit, 'ea') as unit, p.state, p.days as runs_out_in_days, p.low_at, nullif(p.on_order, 0) as on_order, nullif(p.requested, 0) as asked_for_in_orders, nullif(p.coming, false) as enough_is_coming, nullif(p.set_aside, 0) as set_aside, nullif(p.expired_or_bad, 0) as expired_or_bad, p.next_expiry, nullif(p.count_due, false) as count_due, p.last_counted,
@@ -2393,6 +2525,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_id uuid; i inventory_items; p record;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_id := ai_part(a ->> 'part');
   select * into i from inventory_items where id = v_id;
@@ -2417,6 +2550,7 @@ as $$
 declare v_part uuid := case when a ? 'part' then ai_part(a ->> 'part') end; v_who uuid := case when a ? 'person' then ai_person(a ->> 'person') end; v_places uuid[] := case when a ? 'place' then ai_places_under(ai_place(a ->> 'place')) end;
   v_kinds text[] := case a ->> 'kind' when 'taken' then array['consume', 'direct_use'] when 'put_back' then array['return'] when 'added' then array['receive', 'order_receipt', 'import'] when 'moved' then array['transfer'] when 'corrected' then array['adjust', 'count'] when 'set_aside' then array['quarantine', 'release'] end;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   return ai_list('activity', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select o.id, ai_when(o.created_at) as at, o.actor_name as by, case o.kind when 'consume' then 'taken' when 'return' then 'put back' when 'order_receipt' then 'came in with an order' when 'receive' then 'added' when 'transfer' then 'moved' when 'adjust' then 'corrected' when 'quarantine' then 'set aside' when 'release' then 'released' when 'reverse' then 'undone' else o.kind end as what,
@@ -2434,6 +2568,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := inventory_usage(nullif(a ->> 'from', '')::date, nullif(a ->> 'to', '')::date); v_by text := coalesce(a ->> 'by', 'part');
 begin
+  perform ai_team_only();
   return ai_list('used', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
     select case v_by when 'part' then x ->> 'item_name' when 'subsystem' then coalesce(x ->> 'subsystem_name', x ->> 'division_name', 'General shop') when 'division' then coalesce(x ->> 'division_name', 'General shop') when 'person' then coalesce(x ->> 'used_by', '?') when 'project' then coalesce(nullif(x ->> 'project', ''), 'No project') else x ->> 'month' end as name,
       case when v_by = 'part' then sum((x ->> 'qty')::numeric) end as quantity, case when v_by = 'part' then max(x ->> 'unit') end as unit, round(sum((x ->> 'cost')::numeric), 2) as worth, case when not bool_and((x ->> 'cost_known')::boolean) then true end as some_without_a_price, sum((x ->> 'lines')::int) as times, count(*) over () as "of"
@@ -2446,6 +2581,7 @@ create or replace function public.aix_inventory_places(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   return ai_list('places', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select l.code, l.name, l.kind, u.name as inside, l.description, l.restrictions, (select count(distinct s.item_id) from inventory_stock s where s.location_id = l.id and s.qty > 0) as parts, nullif(l.archived_at is not null, false) as removed, ai_version(to_jsonb(l)) as version, count(*) over () as "of"
       from inventory_locations l left join inventory_locations u on u.id = l.parent_id where (l.archived_at is null or a -> 'removed' = 'true') order by l.sort, l.name limit 50) r), a)
@@ -2458,6 +2594,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v := ai_part(a ->> 'part');
   return ai_list('changes', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select ai_when(x.created_at) as at, x.actor_name as by, x.action as what, replace(replace(x.table_name, 'inventory_', ''), '_', ' ') as "on", case when length(x.changes::text) <= 2000 then x.changes else to_jsonb(left(x.changes::text, 2000)) end as changes, count(*) over () as "of"
@@ -2467,8 +2604,8 @@ $$;
 
 /** The lines of orders that are on their way or arrived and aren't on a shelf yet. Never the vendor, price or link: those can be "Leads only". */
 create or replace function public.aix_inventory_waiting(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select ai_list('lines', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select x ->> 'request_number' as "order", x ->> 'item_name' as item, x -> 'outstanding' as to_come, x ->> 'subsystem' as for_whom, x ->> 'ordered_on' as ordered_on, x ->> 'arrived_on' as arrived_on, x -> 'link' ->> 'name' as part, count(*) over () as "of" from jsonb_array_elements(inventory_order_lines(null, true)) with ordinality y(x, o) where not ai_off('orders') order by o limit 50) r), a) $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select ai_list('lines', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select x ->> 'request_number' as "order", x ->> 'item_name' as item, x -> 'outstanding' as to_come, x ->> 'subsystem' as for_whom, x ->> 'ordered_on' as ordered_on, x ->> 'arrived_on' as arrived_on, x -> 'link' ->> 'name' as part, count(*) over () as "of" from jsonb_array_elements(inventory_order_lines(null, true)) with ordinality y(x, o) where not ai_off('orders') order by o limit 50) r), a)); end; $$;
 
 -- ---- Inventory: stock ----------------------------------------------------------------------------------------------------------------
 
@@ -2528,6 +2665,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid(); n numeric := (a ->> 'quantity')::numeric; v_still jsonb;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part');
   w := ai_from_where(v_part, a, n);
@@ -2543,6 +2681,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare m inventory_movements; v_part uuid; v_place uuid; r jsonb; v_op uuid := gen_random_uuid(); v_out numeric; v_used uuid := nullif(a ->> 'taken', '')::uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if v_used is not null then
     select * into m from inventory_movements where op_id = v_used and kind = 'consume' and not reversal limit 1;
@@ -2565,6 +2704,7 @@ $$;
 create or replace function public.aix_inventory_undo(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$ declare o inventory_ops; begin
+  perform ai_team_only();
   select * into o from inventory_ops where id = (a ->> 'id')::uuid;
   if o.kind = 'quarantine' then raise exception 'To use again what was set aside, somebody has to have looked at it: prepare it with inventory_release.'; end if;
   if o.kind in ('import', 'count') then raise exception 'That changed many parts at once. It is undone on the website: %', ai_url('inventory/#/inventory/activity'); end if;
@@ -2577,6 +2717,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; i inventory_items; v_place uuid; v_lot uuid; r jsonb; v_op uuid := gen_random_uuid();
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part');
   select * into i from inventory_items where id = v_part;
@@ -2594,6 +2735,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; w jsonb; v_to uuid; r jsonb; v_op uuid := gen_random_uuid(); n numeric := (a ->> 'quantity')::numeric; v_status text := case when a -> 'set_aside' = 'true' then 'quarantine' else 'available' end;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part'); v_to := ai_place(a ->> 'to');
   w := ai_from_where(v_part, jsonb_strip_nulls(jsonb_build_object('place', a -> 'from', 'lot', a -> 'lot')), null, v_status);
@@ -2607,6 +2749,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid(); n numeric;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part');
   w := ai_from_where(v_part, a, null);
@@ -2620,6 +2763,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid();
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part');
   w := ai_from_where(v_part, a, null);
@@ -2647,6 +2791,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if ai_off('orders') then raise exception 'The team left Orders out for AIs.'; end if;
   v := ai_order(a ->> 'order');
@@ -2659,6 +2804,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v uuid; x record; s jsonb; i inventory_items; v_part uuid; v_place uuid; v_new boolean; v_skip boolean; n numeric; v_said jsonb := '[]'; v_done int := 0; v_bad text;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if ai_off('orders') then raise exception 'The team left Orders out for AIs.'; end if;
   v := ai_order(a ->> 'order');
@@ -2710,6 +2856,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_ids uuid[]; g record; v_num text; v_made jsonb := '[]'; r record; n int; v_items jsonb; v_link boolean := has_permission('inventory.receive') or has_permission('inventory.manage');
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if ai_off('orders') then raise exception 'The team left Orders out for AIs.'; end if;
   if a ? 'parts' then v_ids := array(select distinct ai_part(x) from jsonb_array_elements_text(a -> 'parts') x);
@@ -2744,6 +2891,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare i inventory_items; f jsonb; x jsonb; v_id uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   f := jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'sku', a -> 'sku', 'description', a -> 'description', 'category_id', case when a ->> 'category' = '' then '""'::jsonb when a ? 'category' then to_jsonb(ai_category(a ->> 'category')) end, 'manufacturer', a -> 'manufacturer', 'mpn', a -> 'part_number', 'unit', a -> 'unit', 'status', case when a -> 'removed' = 'true' then '"archived"'::jsonb when a -> 'removed' = 'false' then '"active"'::jsonb when a ? 'discontinued' then case when a -> 'discontinued' = 'true' then '"discontinued"'::jsonb else '"active"'::jsonb end end,
     'default_location_id', case when a ->> 'place' = '' then '""'::jsonb when a ? 'place' then to_jsonb(ai_place(a ->> 'place')) end, 'reorder_point', case when a -> 'no_low_level' = 'true' then '""'::jsonb else a -> 'low_at' end, 'reorder_qty', a -> 'order_quantity', 'unit_cost', a -> 'unit_cost', 'track_lots', a -> 'uses_lots', 'hazardous', a -> 'hazardous', 'hazard_classes', a -> 'hazards', 'sds_url', a -> 'safety_sheet', 'storage_notes', a -> 'storage', 'notes', a -> 'notes', 'specs', a -> 'specs'));
@@ -2767,6 +2915,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v_part uuid; z inventory_supplier_parts; x jsonb; f jsonb := jsonb_strip_nulls(jsonb_build_object('supplier', a -> 'supplier', 'supplier_pn', a -> 'part_number', 'url', a -> 'link', 'pack_qty', a -> 'pack', 'last_price', a -> 'price', 'preferred', a -> 'preferred', 'notes', a -> 'notes'));
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if not a ? 'id' then
     if not a ? 'part' or not a ? 'supplier' then raise exception 'Say which "part" and which "supplier".'; end if;
@@ -2789,6 +2938,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare l inventory_lots; f jsonb := ai_lot_fields(a); v_was text;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   select * into l from inventory_lots where id = (a ->> 'id')::uuid;
   if l.id is null then raise exception 'There is no lot with that id. Look at the part with inventory_part.'; end if;
@@ -2804,6 +2954,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare l inventory_locations; f jsonb; x jsonb; v_id uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   f := jsonb_strip_nulls(jsonb_build_object('code', a -> 'code', 'name', a -> 'name', 'parent_id', case when a ->> 'inside' = '' then '""'::jsonb when a ? 'inside' then to_jsonb(ai_place(a ->> 'inside')) end, 'kind', a -> 'kind', 'description', a -> 'description', 'restrictions', a -> 'restrictions'));
   if not a ? 'place' then
@@ -2829,6 +2980,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare c inventory_categories; v_under uuid := case when coalesce(a ->> 'under', '') <> '' then ai_category(a ->> 'under') end;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if not a ? 'category' then
     if not a ? 'name' then raise exception 'Give the category a "name", or say which "category" to change.'; end if;
@@ -2846,7 +2998,7 @@ begin
 end;
 $$;
 create or replace function public.aix_inventory_add_link(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_add_link('part', ai_part(a ->> 'part'), a); end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_add_link('part', ai_part(a ->> 'part'), a); end; $$;
 
 -- ---- Inventory: counts --------------------------------------------------------------------------------------------------------------------
 
@@ -2858,6 +3010,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c inventory_counts; v_hide boolean;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   if not a ? 'count' then
     return ai_list('counts', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select x.id, x.name, case x.status when 'review' then 'counted, to be applied' when 'closed' then 'applied' else x.status end as status, x.started_by_name as by, os_day(x.started_at) as started, (select count(*) from inventory_count_lines l where l.count_id = x.id) as lines, (select count(*) from inventory_count_lines l where l.count_id = x.id and l.counted is not null) as counted,
@@ -2876,6 +3029,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v uuid;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v := inventory_count_start(jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'location_ids', case when a ? 'place' then jsonb_build_array(ai_place(a ->> 'place')) end, 'category_id', case when a ? 'category' then ai_category(a ->> 'category') end, 'item_ids', case when a ? 'parts' then (select jsonb_agg(ai_part(x)) from jsonb_array_elements_text(a -> 'parts') x) end, 'due_only', a -> 'due')));
   return jsonb_build_object('done', 'The count is started, with ' || (select count(*) from inventory_count_lines where count_id = v) || ' lines.', 'id', v, 'next', 'Read its lines with inventory_counts. Send only numbers that the person counted.');
@@ -2886,6 +3040,7 @@ returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v uuid; x jsonb; v_line uuid; v_part uuid; v_lines uuid[] := '{}'; r jsonb; n int := 0;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v := ai_count(a ->> 'count');
   for x in select * from jsonb_array_elements(coalesce(a -> 'lines', '[]')) loop
@@ -2918,6 +3073,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v uuid := ai_count(a ->> 'count'); v_items jsonb; v_now text;
 begin
+  perform ai_team_only();
   if (select status from inventory_counts where id = v) <> 'review' then raise exception 'Submit the count before applying it.'; end if;
   -- the difference that was found is added to what is there now: something may have been taken since
   select jsonb_agg(z.t order by z.worth desc, z.name), string_agg(z.id || ':' || z.there, ',' order by z.id) into v_items, v_now from (
@@ -2930,12 +3086,12 @@ begin
 end;
 $$;
 create or replace function public.aix_inventory_count_apply(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_count_reconcile(gen_random_uuid(), (a ->> 'count')::uuid); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform inventory_count_reconcile(gen_random_uuid(), (a ->> 'count')::uuid); return '{}'; end; $$;
 create or replace function public.aix_inventory_count_cancel_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select ai_count_card(v.id, a) || jsonb_build_object('title', 'Cancel this count?', 'yes', 'Cancel the count', 'before', (select count(*) from inventory_count_lines l where l.count_id = v.id and l.counted is not null) || ' lines counted', 'after', 'Cancelled', 'warning', 'What was counted isn''t used. The stock stays as it is.') from (select ai_count(a ->> 'count') as id) v $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$ begin perform ai_team_only(); return (select ai_count_card(v.id, a) || jsonb_build_object('title', 'Cancel this count?', 'yes', 'Cancel the count', 'before', (select count(*) from inventory_count_lines l where l.count_id = v.id and l.counted is not null) || ' lines counted', 'after', 'Cancelled', 'warning', 'What was counted isn''t used. The stock stays as it is.') from (select ai_count(a ->> 'count') as id) v); end; $$;
 create or replace function public.aix_inventory_count_cancel(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_count_cancel((a ->> 'count')::uuid); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform inventory_count_cancel((a ->> 'count')::uuid); return '{}'; end; $$;
 
 -- ---- Inventory: the person confirms ---------------------------------------------------------------------------------------------------------
 
@@ -2944,6 +3100,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v_part uuid; w jsonb; n numeric; i inventory_items;
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   v_part := ai_part(a ->> 'part');
   select * into i from inventory_items where id = v_part;
@@ -2956,12 +3113,13 @@ end;
 $$;
 create or replace function public.aix_inventory_release(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ begin perform inventory_quarantine(gen_random_uuid(), jsonb_strip_nulls(jsonb_build_object('item_id', a -> 'part', 'location_id', a -> 'place', 'lot_id', a -> 'lot', 'qty', a -> 'quantity', 'release', true, 'reason', coalesce(a ->> 'note', 'Checked')))); return '{}'; end; $$;
+as $$ begin perform ai_team_only(); perform inventory_quarantine(gen_random_uuid(), jsonb_strip_nulls(jsonb_build_object('item_id', a -> 'part', 'location_id', a -> 'place', 'lot_id', a -> 'lot', 'qty', a -> 'quantity', 'release', true, 'reason', coalesce(a ->> 'note', 'Checked')))); return '{}'; end; $$;
 create or replace function public.aix_inventory_lot_ok_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare l inventory_lots; f jsonb := ai_lot_fields(a);
 begin
+  perform ai_team_only();
   perform ai_need_inv();
   select * into l from inventory_lots where id = (a ->> 'id')::uuid;
   if l.id is null then raise exception 'There is no lot with that id.'; end if;
@@ -2972,15 +3130,22 @@ begin
 end;
 $$;
 create or replace function public.aix_inventory_lot_ok(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_save_lot((a ->> 'id')::uuid, ai_lot_fields(a)); return '{}'; end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform inventory_save_lot((a ->> 'id')::uuid, ai_lot_fields(a)); return '{}'; end; $$;
 create or replace function public.aix_inventory_remove_supplier_shows(a jsonb)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select jsonb_build_object('title', 'Remove this supplier?', 'yes', 'Remove it', 'name', z.supplier || ', for ' || i.name, 'link', 'inventory/#/inventory/items/' || i.id, 'before', concat_ws(', ', nullif(z.supplier_pn, ''), ai_money(z.last_price)), 'after', 'Gone', 'warning', 'It can''t be put back.', 'record', jsonb_build_object('table', 'inventory_supplier_parts', 'id', z.id), 'print', ai_version(to_jsonb(z)))
-  from inventory_supplier_parts z join inventory_items i on i.id = z.item_id where z.id = (a ->> 'id')::uuid $$;
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform ai_team_only();
+  return (
+  select jsonb_build_object('title', 'Remove this supplier?', 'yes', 'Remove it', 'name', z.supplier || ', for ' || i.name, 'link', 'inventory/#/inventory/items/' || i.id, 'before', concat_ws(', ', nullif(z.supplier_pn, ''), ai_money(z.last_price)), 'after', 'Gone', 'warning', 'It can''t be put back.', 'record', jsonb_build_object('table', 'inventory_supplier_parts', 'id', z.id), 'print', ai_version(to_jsonb(z)))
+  from inventory_supplier_parts z join inventory_items i on i.id = z.item_id where z.id = (a ->> 'id')::uuid
+  );
+end;
+$$;
 create or replace function public.aix_inventory_remove_supplier(a jsonb)
-returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_delete_supplier_part((a ->> 'id')::uuid); return '{}'; end; $$;
-create or replace function public.aix_inventory_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('part', a) $$;
-create or replace function public.aix_inventory_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'inventory/#/inventory/items'); end; $$;
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); perform inventory_delete_supplier_part((a ->> 'id')::uuid); return '{}'; end; $$;
+create or replace function public.aix_inventory_remove_link_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin perform ai_team_only(); return (select ai_link_off_shows('part', a)); end; $$;
+create or replace function public.aix_inventory_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform ai_team_only(); return ai_link_off(a, 'inventory/#/inventory/items'); end; $$;
 
 create or replace function public.ai_inventory_changed(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
@@ -2999,6 +3164,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := ai_inventory_changed(a - 'classes'); v_classes jsonb := (select jsonb_agg(jsonb_build_object('part', ai_part(x ->> 'part'), 'class', x -> 'class')) from jsonb_array_elements(a -> 'classes') x); w jsonb := inventory_overview() -> 'settings'; v_ids uuid[] := array(select ai_part(x ->> 'part') from jsonb_array_elements(coalesce(a -> 'classes', '[]')) x);
 begin
+  perform ai_team_only();
   if v = w and v_ids = '{}' then raise exception 'It is already like that, so there is nothing to change.'; end if;
   return jsonb_build_object('title', 'Change how the inventory is counted?', 'yes', 'Change it', 'name', 'Settings of Inventory', 'link', 'inventory/#/inventory', 'before', ai_inventory_said(w), 'after', case when v = w then 'The same settings' else ai_inventory_said(v) end,
     'items', (select jsonb_agg(i.name || ': class ' || ai_was(i.count_class, x ->> 'class')) from jsonb_array_elements(v_classes) x join inventory_items i on i.id = (x ->> 'part')::uuid), 'fields', a || case when v_classes is not null then jsonb_build_object('classes', v_classes) else '{}' end, 'print', ai_version(w) || coalesce((select ai_version(jsonb_agg(i.count_class order by i.id)) from inventory_items i where i.id = any(v_ids)), ''));
@@ -3008,6 +3174,7 @@ create or replace function public.aix_inventory_settings(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 begin
+  perform ai_team_only();
   if a - 'classes' <> '{}' then perform inventory_save_settings(ai_inventory_changed(a - 'classes')); end if;
   if a ? 'classes' then perform inventory_set_count_classes((select jsonb_object_agg(ai_part(x ->> 'part'), x -> 'class') from jsonb_array_elements(a -> 'classes') x)); end if;
   return '{}';

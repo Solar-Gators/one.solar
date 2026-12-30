@@ -245,5 +245,11 @@ await test('a season that ended: the same as the page, also after names, sponsor
   await same('late money');
 });
 
+await test('every ability here, and every page before a yes, first asks whether the person is on the team', async () => {
+  const all = (await t.db.query(`select proname as name, prosrc as body from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^aix_(orders|finances|sponsors|inventory)_'`)).rows;
+  assert.ok(all.length >= 116, `${all.length} found`);
+  assert.deepEqual(all.filter((f) => !/\bbegin\s+perform ai_team_only\(\);/.test(f.body)).map((f) => f.name), []);
+});
+
 done();
 await t.db.close();
