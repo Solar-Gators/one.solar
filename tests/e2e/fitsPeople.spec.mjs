@@ -267,6 +267,66 @@ test('fits: Events', async ({ page }) => {
   await each(page, [['events-lead-mine', at(''), head], ['events-lead-all', at('/all'), head], ['events-lead-event', at(`/e/${soon}`), head]]);
 });
 
+test('fits: the shift sheet has its days side by side', async ({ page }) => {
+  test.setTimeout(150_000);
+  await watch(page);
+  const id = await crew(page), me = id[ME.name], team = NAMES.map((n) => id[n]), kofi = NAMES[12];
+  const sched = (await sql(page, `insert into ev_schedules (title, notes, location, host_id, invite, status, created_by) values ('Shop week', '', 'Shop', $1, $2, 'published', $1) returning id`, [me, { people: [...team, me] }]))[0].id;
+  await sql(page, 'insert into ev_schedule_invitees (schedule_id, user_id) select $1, unnest($2::uuid[])', [sched, [...team, me]]);
+  /** One shift: roles are [name, most people, who has it]. */
+  const shift = async (day, hour, label, roles) => {
+    const [e] = await sql(page, `insert into ev_events (title, category_id, starts_at, ends_at, location, invite, ask_rsvp, host_id, created_by, kind, schedule_id, shift_label)
+      values ('Shop shift', (select id from ev_categories where name = 'Workday'), date_trunc('day', now()) + make_interval(days => $1, hours => $2), date_trunc('day', now()) + make_interval(days => $1, hours => $2 + 2), 'NEB lab 112, behind the machine shop', $3, true, $4, $4, 'shift', $5, $6) returning id`,
+    [day, hour, { people: [...team, me] }, me, sched, label]);
+    for (const [k, [name, most, who]] of roles.entries()) {
+      const [r] = await sql(page, 'insert into ev_shift_roles (event_id, name, min_people, max_people, sort) values ($1, $2, 1, $3, $4) returning id', [e.id, name, most, k]);
+      if (who.length) await sql(page, `insert into ev_commitments (schedule_id, event_id, role_id, user_id, status, source) select $1, $2, $3, unnest($4::uuid[]), 'confirmed', 'signup'`, [sched, e.id, r.id, who]);
+    }
+  };
+  await shift(1, 15, 'Morning', [['Shift lead and key holder', 1, [id[kofi]]], ['Helper', 2, team.slice(0, 2)]]);   // mine
+  await shift(2, 15, 'Morning', [['Lead', 1, [team[3]]], ['Helper', 2, team.slice(4, 6)]]);   // no free place
+  await shift(3, 13, 'Morning', [['Lead', 1, []], ['Helper', 2, []]]);   // three shifts on one day
+  await shift(3, 16, 'Afternoon', [['Helper', 3, [team[6]]]]);
+  await shift(3, 19, 'Evening shift with the laminator', [['Helper', 3, []]]);
+  await shift(4, 15, 'Lamination', [['Array Lamination and Encapsulation lead', 1, [team[1]]], ['Machinist', 2, []], ['Driver', 1, [team[7]]], ['Safety watch', 2, []], ['Donaudampfschifffahrtsgesellschaftskapt', 3, team.slice(8, 11)]]);
+  for (const d of [5, 6, 7, 8]) await shift(d, 15, 'Morning', [['Helper', 2, d % 2 ? [team[d + 8]] : []]]);
+
+  const sheet = `/events/#/events/s/${sched}/sheet`;
+  /** Where each day stands: its row, how wide it is, and whether its shifts are under each other. */
+  const days = () => page.locator('.ev-days > div').evaluateAll((all) => all.map((d) => {
+    const r = d.getBoundingClientRect(), cards = [...d.querySelectorAll('.ev-sheet-card')].map((c) => c.getBoundingClientRect());
+    return { top: Math.round(r.top), left: Math.round(r.left), cards: cards.length, under: cards.every((c, i) => !i || (c.top >= cards[i - 1].bottom && Math.abs(c.left - cards[i - 1].left) < 1)) };
+  }));
+  for (const [who, name] of [['organizer', ME.name], ['member', kofi]]) {
+    await become(page, name);
+    await goTo(page, sheet, '.ev-days', null);
+    for (const [width, across] of [[1920, 4], [1440, 4], [1280, 4], [1024, 3], [375, 1]]) {
+      await page.setViewportSize({ width, height: width < 700 ? 812 : 900 });
+      await pause(page, 250);
+      const seen = await days(), at = `${who} at ${width}`;
+      expect(seen.map((d) => d.cards), at).toEqual([1, 1, 3, 1, 1, 1, 1, 1]);
+      expect(seen.every((d) => d.under), `${at}: shifts of one day under each other`).toBe(true);
+      // in reading order: so many in a row from left to right, then the next row
+      for (const [i, d] of seen.entries()) {
+        if (i % across) expect(d.top === seen[i - 1].top && d.left > seen[i - 1].left, `${at}: day ${i + 1} is beside day ${i}`).toBe(true);
+        else if (i) expect(d.top > seen[i - 1].top && d.left === seen[0].left, `${at}: day ${i + 1} starts a row`).toBe(true);
+      }
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/shift-days-${who}-${width}.png`, fullPage: true });
+    }
+    await fits(page, `shift-days-${who}`, { widths: [1440, 1280, 1024, 375], menus: false });
+    if (process.env.SHOTS) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
+      await pause(page, 250);
+      await page.screenshot({ path: `${process.env.SHOTS}/shift-days-${who}-1440-dark.png`, fullPage: true });
+    }
+  }
+  // a short day is as tall as what is in it, not as the longest one beside it
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tall = await page.locator('.ev-sheet-card').evaluateAll((all) => all.map((c) => c.getBoundingClientRect().height));
+  expect(tall[1]).toBeLessThan(tall[5]);
+});
+
 test('fits: Alumni', async ({ page }) => {
   await watch(page);
   const at = (h = '') => `/sgaa/?fake#/${h}`;
