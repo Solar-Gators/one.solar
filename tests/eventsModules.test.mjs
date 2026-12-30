@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
+import { threeWeeks } from '../orders/js/events/weeks.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
 import { roleFill, shiftFill, fillLabel, ruleDates, ruleShiftCount, ruleText, peopleFor, suggest, peopleLoad } from '../orders/js/events/shifts.js';
@@ -24,6 +25,31 @@ function test(name, fn) {
 
 console.log('Events modules (064)');
 const now = new Date('2026-11-20T12:00:00Z');
+
+test('threeWeeks: this week from its Monday; empty is no calendar; long ones on each day, late nights on one', () => {
+  const at = (y, m, d, h = 10) => new Date(y, m - 1, d, h).toISOString();
+  const it = (title, a, z) => ({ title, e: { starts_at: a, ends_at: z } });
+  const tue = new Date(2026, 11, 29, 19);
+  const on = (list, when = tue) => Object.fromEntries((threeWeeks(list, when) || []).flatMap((w) => w.days).filter((d) => d.items.length).map((d) => [d.key, d.items.map((x) => x.title).join('+')]));
+  assert.equal(threeWeeks([], tue), null);
+  assert.equal(threeWeeks([it('far', at(2027, 1, 18), at(2027, 1, 18, 12))], tue), null);
+  const weeks = threeWeeks([it('a', at(2026, 12, 30), at(2026, 12, 30, 12)), it('b', at(2026, 12, 30, 14), null), it('c', at(2027, 1, 17), at(2027, 1, 17, 12))], tue);
+  assert.deepEqual(weeks.map((w) => w.label), ['This week', 'Next week', 'Jan 11 to 17']);
+  assert.deepEqual(weeks.map((w) => w.days.length), [7, 7, 7]);
+  assert.deepEqual([weeks[0].days[0].key, weeks[0].days[0].past, weeks[0].days[1].today, weeks[2].days[6].key], ['2026-12-28', true, true, '2027-01-17']);
+  assert.deepEqual(weeks.flatMap((w) => w.days).filter((d) => d.near).map((d) => d.key), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04']);
+  assert.equal(weeks[0].days[2].items.length, 2);
+  assert.deepEqual(on([it('trip', at(2027, 1, 8, 15), at(2027, 1, 10, 12))]), { '2027-01-08': 'trip', '2027-01-09': 'trip', '2027-01-10': 'trip' });
+  assert.deepEqual(on([it('night', at(2027, 1, 8, 20), at(2027, 1, 9, 2)), it('no end', at(2027, 1, 8, 21), null)]), { '2027-01-08': 'night+no end' });
+  assert.deepEqual(on([it('since Monday', at(2026, 12, 28), at(2026, 12, 30, 12))]), { '2026-12-29': 'since Monday', '2026-12-30': 'since Monday' });
+  assert.deepEqual(on([it('still on', at(2026, 12, 28, 20), at(2026, 12, 29, 2))], new Date(2026, 11, 29, 1)), { '2026-12-29': 'still on' });
+  // a Sunday is the last day of its week; two months in one label; the clocks change on Mar 14, 2027
+  assert.equal(threeWeeks([it('x', at(2027, 1, 3, 12), null)], new Date(2027, 0, 3, 9))[0].days[6].today, true);
+  assert.equal(threeWeeks([it('x', at(2027, 1, 14), null)], new Date(2027, 0, 14, 9))[2].label, 'Jan 25 to 31');
+  assert.equal(threeWeeks([it('x', at(2027, 1, 20), null)], new Date(2027, 0, 20, 9))[2].label, 'Feb 1 to 7');
+  assert.equal(threeWeeks([it('x', at(2027, 1, 12), null)], new Date(2027, 0, 12, 9))[2].label, 'Jan 25 to 31');
+  assert.equal(new Set(threeWeeks([it('x', at(2027, 3, 10), null)], new Date(2027, 2, 9, 9)).flatMap((w) => w.days.map((d) => d.key))).size, 21);
+});
 
 test('endAfter: the end moves with the start; an hour later on a new event; left alone when there is none', () => {
   assert.equal(endAfter('2027-01-07T18:00', '2027-01-08T19:30', '2027-01-07T20:00'), '2027-01-08T21:30');

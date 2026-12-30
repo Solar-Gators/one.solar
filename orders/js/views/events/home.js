@@ -1,6 +1,6 @@
 /**
  * Events → My schedule: one place for what's on my plate.
- *   Check in now; then one card with every question that waits for me (am I coming, when am I free, shifts to confirm, shifts
+ *   Check in now; the next three weeks (weeks.js); then one card with every question that waits for me (am I coming, when am I free, shifts to confirm, shifts
  *   offered to me), gone when it's all answered; then what I answered, and my shifts, with clashes flagged;
  *   Open sign-ups (published schedules I'm asked on, plus shifts up for grabs); what I'm running
  *   (events, polls, schedules); and how many of this semester's I came to (the list is folded away).
@@ -17,6 +17,7 @@ import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, cat
 import { eventRow, eventTile, eventFacts, whenChip, fact } from './row.js';
 import { pollOpen } from './poll.js';
 import { joinButton } from './join.js';
+import { weeksCard } from './weeks.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
@@ -172,11 +173,28 @@ export async function renderEventsHome(el, ctx) {
   const rest = coming.filter((m) => !unanswered(m) && !(m.e && here.has(m.e.id)) && !(m.c && pending.has(m.c.id)));
   const allAnswered = rest.every((m) => m.e && rsvpOf.has(m.e.id));
   const season = thisSem.map((e) => ({ e, s: standing(e, recOf(e)) })).filter((x) => SQUARES[x.s]).reverse();
-  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'My schedule'), 'Events you\'re invited to, your shifts, and anything waiting on you.',
+  // The next three weeks: what's on my plate, by my answer. Cancelled is left out (the list says so); a poll has no day yet.
+  const answerLook = (e) => {
+    if (hostsIt(e)) return ['going', 'you\'re hosting'];
+    if (attOf.has(e.id)) return ['going', 'you checked in'];
+    if (invited.get(e.id)?.excused) return ['no', 'you\'re excused'];
+    const said = rsvpOf.get(e.id)?.answer;
+    return { yes: ['going', 'you\'re going'], maybe: ['open', 'maybe'], no: ['no', 'you can\'t make it'] }[said] || (e.ask_rsvp ? ['ask', 'not answered yet'] : ['open', 'no answer needed']);
+  };
+  const SHIFT_LOOKS = { confirmed: ['going', 'confirmed'], pending: ['ask', 'waiting for you to confirm'], requested: ['open', 'waiting for approval'], waitlisted: ['open', 'on the waitlist'] };
+  const inWeeks = [
+    ...[...hosting, ...coming.filter((m) => m.e).map((m) => m.e)].map((e) => ({ e, title: e.title, href: eventHref(e.id), looks: answerLook(e) })),
+    ...myShifts.map(({ c, x }) => ({ e: x, shift: c.schedule_id, looks: SHIFT_LOOKS[c.status] })),
+    ...offeredMe.filter((w) => shiftById.has(w.event_id)).map((w) => ({ e: shiftById.get(w.event_id), shift: w.schedule_id, looks: ['ask', 'offered to you'] })),
+  ].filter((m) => !m.e.cancelled_at).sort((a, z) => (a.e.starts_at < z.e.starts_at ? -1 : 1))
+    .map(({ looks: [look, words], shift, ...m }) => ({ ...(shift ? { title: schById.get(shift)?.title || m.e.title, href: schById.has(shift) ? scheduleHref(shift, 'sheet') : eventHref(m.e.id) } : {}), ...m, look, words }));
+  const weeks = weeksCard(b, inWeeks, now);
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'My schedule'), '',
     forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
     ${load.note()}
     ${checkInNow.length ? `<section class="card ev-now os-next" data-next><h2>Check in now</h2>
       <ul class="ev-rows">${checkInNow.map((e) => eventLine(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</ul></section>` : ''}
+    ${weeks.html}
     ${asks.length ? `<section class="card ev-needs${checkInNow.length ? '"' : ' os-next" data-next'}><div class="ev-ask-head">${kindTile('event', { name: '' })}<h2>${comes ? 'Are you coming?' : 'Waiting for your answer'} <span class="ev-count">${asks.length}</span></h2>
         <span class="muted small">The hosts plan with your answer</span></div>
       <ul class="ev-rows">${asks.slice(0, FIRST).map((x) => x.html).join('')}</ul>
@@ -212,6 +230,7 @@ export async function renderEventsHome(el, ctx) {
           <td data-label="Category">${categoryChip(b, e.category_id)}</td><td data-label="You">${standingChip(standing(e, recOf(e))) || '<span class="muted">—</span>'}</td></tr>`).join('')}
       </tbody></table></div></div>` : ''}</section>` : ''}`;
 
+  weeks.bind(el);
   bindRsvp(el, (id) => rsvpOf.get(id), () => ctx.rerender());
   el.querySelectorAll('[data-change]').forEach((x) => x.addEventListener('click', () => {
     const choices = x.closest('.ev-row').querySelector('[data-choices]');

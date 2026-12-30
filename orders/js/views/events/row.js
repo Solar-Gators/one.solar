@@ -11,7 +11,7 @@ import { dayKey, timeText, phaseChip } from './kit.js';
 
 /** A kind of event has a name the team chose; its icon goes by that. */
 const ICONS = [[/test|drive|race/i, 'flask'], [/work|build|shop/i, 'wrench'], [/outreach|visit|recruit|tabling|fair/i, 'speaker'], [/hall|meeting|social/i, 'people']];
-const kindIcon = (name) => ICONS.find(([re]) => re.test(name))?.[1] || 'events';
+export const kindIcon = (name) => ICONS.find(([re]) => re.test(name))?.[1] || 'events';
 
 export const fact = (ico, html) => `<span class="ev-fact">${icon(ico, 15)}<span>${html}</span></span>`;
 /** "🔧 Workday", or nothing without a kind. */
