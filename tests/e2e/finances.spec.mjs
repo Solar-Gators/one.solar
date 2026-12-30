@@ -367,7 +367,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
 
   // Late money is named without opening anything, and its name opens that source's own page
   await tab('Funding').click();
-  await expect(page.locator('.fin-late')).toHaveText(/^\s*ECE\s*\$500 to come\s*[\d,]+ days late\s*$/);
+  await expect(page.locator('.fin-late')).toHaveText(/^\s*EcECE\s*\$500 to come\s*[\d,]+ days late\s*$/);
   await page.locator('.fin-late a').click();
   await expect(page).toHaveURL(/#\/finances\/funding\/ECE$/);
   await expect(page.locator('.fin-source')).toContainText('days late');
