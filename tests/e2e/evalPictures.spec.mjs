@@ -174,7 +174,7 @@ test("a Chief Engineer's queue: the longest wait first, and each button does its
   await rows.filter({ hasText: 'Kira' }).locator('.btn').click();
   await expect(page.locator('#dMeet')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('#main .tb h2')).toHaveText('Kira Kaplan');
+  await expect(page.locator('.ev-about')).toContainText(`Kira Kaplan, ${SEMESTER}`);
   await page.goto('/evals/?fake#/evals');
   // Share it asks first, and then it leaves the queue
   await rows.filter({ hasText: 'Isla' }).locator('.btn').click();
@@ -241,5 +241,133 @@ test("your own shared eval as a picture; not a draft, not someone else's, not on
   await show(7);   // a draft about me stays closed, whatever my role
   await expect(page.locator('#main')).toContainText("Can't open this evaluation");
   await expect(picture).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+const SEASON = SEMESTER.split(' ')[0].toLowerCase();
+const openEval = async (page, n) => { await page.goto('about:blank'); await open(page, `/evals/?fake#/evals/${id(n)}`, '#main .tb'); };
+const letter = (page) => page.locator('.ev-letter');
+const noWider = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+test('an opened evaluation reads like a letter to the person it is about, and nothing before it is shared', async ({ page }) => {
+  test.setTimeout(300000);
+  const problems = await watch(page);
+  const me = await setUp(page, { name: 'Kofi Kessler', email: 'kofi-letter@ufl.edu' }, ['member']);
+
+  // their own self-eval: writing it, sent in
+  await self(page, 1, me, 'Kofi Kessler', { status: 'draft', answers: { q0: 'The pack' } });
+  await openEval(page, 1);
+  await expect(letter(page).locator('h2')).toHaveText(`How your ${SEASON} went, in your own words`);
+  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from you to Avery Abbott, your Chief Engineer`);
+  await expect(letter(page).locator('.qa .q')).toHaveCount(5);
+  await expect(page.locator('.ev-about .st.draft')).toBeVisible();
+  await shot(page, 'id-04-self-draft');
+  await sql(page, `update evals set status = 'final', finalized_at = now() where id = $1`, [id(1)]);
+
+  // Avery's is a draft, then finished: not to be opened, and their own self-eval page is the same to the letter
+  const seen = [];
+  for (const status of ['', 'draft', 'final']) {
+    await sql(page, 'delete from evals where id = $1', [id(2)]);
+    if (status) await evaluation(page, 2, me, 'Kofi Kessler', { status, from: id(1), ratings: [4, 5, 3, 4, 2, 4] });
+    await openEval(page, 1);
+    seen.push(await page.locator('#main').innerHTML());
+    await openEval(page, 2);
+    await expect(page.locator('#main')).toContainText("Can't open this evaluation");
+    await expect(letter(page)).toHaveCount(0);
+  }
+  expect(seen[1]).toBe(seen[0]);
+  expect(seen[2]).toBe(seen[0]);
+
+  // shared: the letter, their scores on it, and one thing to do, all on the first screen
+  await sql(page, `update evals set status = 'shared', shared_at = now() where id = $1`, [id(2)]);
+  await evaluation(page, 3, me, 'Kofi Kessler', { status: 'shared', semester: LAST, ratings: [4, 4, 3, 4, 3, 4] });
+  await openEval(page, 2);
+  await expect(page.locator('.ev-about')).toHaveText(`Kofi Kessler, ${SEMESTER} `);
+  await expect(letter(page).locator('h2')).toHaveText(`How your ${SEASON} went, Kofi`);
+  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from Avery Abbott, your Chief Engineer`);
+  await expect(letter(page).locator('.ev-scores li')).toHaveCount(6);
+  await expect(letter(page).locator('.ev-foot')).toContainText('shared');   // what the top said before is still there
+  await expect(letter(page).locator('.ev-foot')).toContainText('Shared with member · Member eval');
+  for (const [width, height] of [[1280, 720], [375, 812]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('.os-next .btn-primary')).toBeInViewport({ ratio: 1 });
+    const bottom = await page.locator('.os-next .btn-primary').evaluate((b) => b.getBoundingClientRect().bottom);
+    const bar = await page.evaluate(() => { const b = document.querySelector('.os-tabs'); return b && getComputedStyle(b).display !== 'none' ? b.getBoundingClientRect().top : innerHeight; });
+    expect(bottom, `${width} wide`).toBeLessThanOrEqual(bar);
+    await noWider(page);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await shot(page, 'id-04-shared');
+  // on paper: the form, as before
+  await page.emulateMedia({ media: 'print' });
+  await expect(letter(page)).toBeHidden();
+  await expect(page.locator('.sheets .page').first()).toBeVisible();
+  await page.emulateMedia({ media: null });
+  await openEval(page, 1);
+  await page.emulateMedia({ media: 'print' });
+  await expect(letter(page).locator('h2')).toBeVisible();   // a self-eval has no form: the letter is the page
+  await expect(page.locator('.ev-top')).toBeHidden();
+  await page.emulateMedia({ media: null });
+
+  // comments, a meeting, and a long name
+  await sql(page, `update evals set member_name = 'Maximiliana-Konstantina Featherstonehaugh-Papadopoulos', member_comments = 'Thank you', meeting_at = now() - interval '2 days', meeting_place = 'The shop' where id = $1`, [id(2)]);
+  await openEval(page, 2);
+  await expect(letter(page).locator('h2')).toHaveText(`How your ${SEASON} went, Maximiliana-Konstantina`);
+  await expect(page.locator('.os-next')).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await noWider(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await shot(page, 'id-04-long-name');
+  expect(problems).toEqual([]);
+});
+
+test('the same letter for whoever writes it, gives input, or reads another type', async ({ page }) => {
+  test.setTimeout(300000);
+  const problems = await watch(page);
+  const me = await setUp(page, { name: 'Cleo Chief', email: 'cleo-letter@ufl.edu' }, ['member', 'ce']);
+  await person(page, 5, 'Isla Ishikawa');
+  await self(page, 5, uid(5), 'Isla Ishikawa', { ce: me, answers: { q0: 'The pack' } });
+
+  // writing it, waiting for the meeting, shared: from "you", with its state beside the name
+  await evaluation(page, 6, uid(5), 'Isla Ishikawa', { by: me, status: 'draft', from: id(5), ratings: [4, 4] });
+  await openEval(page, 6);
+  await expect(letter(page).locator('h2')).toHaveText(`How Isla's ${SEASON} went`);
+  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from you`);
+  await expect(page.locator('.ev-about .st.draft')).toBeVisible();
+  await expect(page.locator('#saveState')).toContainText('All changes saved');
+  await expect(page.getByRole('button', { name: 'Mark finished' })).toBeVisible();
+  await expect(letter(page).locator('.ev-scores')).toHaveCount(0);
+  await shot(page, 'id-04-writing');
+  await sql(page, `update evals set status = 'final', meeting_at = now() + interval '3 days', meeting_place = 'The shop' where id = $1`, [id(6)]);
+  await openEval(page, 6);
+  await expect(page.locator('#main .banner.note')).toContainText('The shop');
+  await expect(page.locator('.ev-about .st.final')).toBeVisible();
+  await shot(page, 'id-04-waiting');
+  await openEval(page, 5);   // her answers, once she may read them
+  await expect(letter(page).locator('h2')).toHaveText(`How Isla's ${SEASON} went, in their own words`);
+  await shot(page, 'id-04-self-read');
+
+  // giving input on somebody else's
+  await evaluation(page, 7, uid(5), 'Isla Ishikawa', { status: 'final', semester: LAST });
+  await sql(page, 'update evals set input_ids = array[$2::uuid], lead_id = $2 where id = $1', [id(7), me]);
+  await openEval(page, 7);
+  await expect(letter(page).locator('header p')).toHaveText(`${LAST}, from Avery Abbott, their Chief Engineer`);
+  await expect(page.locator('#main .banner.note')).toContainText('asked for your input');
+
+  // the E-board's, and a type the team made itself, about me
+  await evaluation(page, 8, me, 'Cleo Chief', { status: 'shared', ratings: [4, 4, 4] });
+  await sql(page, `update evals set type_id = 'eboard', type_settings = (select settings from eval_types where id = 'eboard'), template_label = 'E-board eval · v1' where id = $1`, [id(8)]);
+  await openEval(page, 8);
+  await expect(letter(page).locator('h2')).toHaveText(`How your ${SEASON} as an E-board member went, Cleo`);
+  await expect(letter(page).locator('header p')).toHaveText(`E-board eval, ${SEMESTER}, from Avery Abbott, your evaluator`);
+  await shot(page, 'id-04-eboard');
+  await sql(page, `insert into eval_types (id, name, description, sort, settings) select 'tryout', 'Driver tryout', '', 9, jsonb_set(settings, '{labels,subject}', '"Driver"') from eval_types where id = 'member'`);
+  await sql(page, `update evals set type_id = 'tryout', type_settings = (select settings from eval_types where id = 'tryout') where id = $1`, [id(8)]);
+  await openEval(page, 8);
+  await expect(letter(page).locator('h2')).toHaveText('Your Driver tryout, Cleo');
+  // the list stays as it was
+  await list(page);
+  await expect(letter(page)).toHaveCount(0);
   expect(problems).toEqual([]);
 });
