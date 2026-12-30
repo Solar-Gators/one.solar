@@ -39,3 +39,4 @@ assert.deepEqual(order('Back', { who: undefined, status: 'Approved' }), ['M5 scr
 const kept = updateRows([line('assigned', 'A, B', null, { list: [{}, {}], href: 'projects/#/projects' }), line('assigned', 'C, D', undefined, { list: [{}, {}], href: 'projects/#/projects' })]);
 assert.deepEqual(kept.map((r) => [r.title, says(r), r.ids.length]), [['assigned: x', 'A, B', 1], ['assigned: x', 'C, D', 1]]);
 console.log('  ✓ one row per thing, who did it, and what happened in a few words');
+console.log('\n1 passed');

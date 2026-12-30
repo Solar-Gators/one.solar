@@ -32,3 +32,4 @@ assert.equal(weekHTML(weekOf([], [due('2026-12-20')], at)), '', 'nothing in two 
 assert.match(weekHTML(weekOf([], [due('2026-12-30')], at)), /Something of yours is due/);
 assert.doesNotMatch(weekHTML(weekOf([ev('<img>', '2026-12-30T20:00:00Z', { others: ['<b>'] })], [], at)), /<img>|<b><\/|title="<b>/);
 console.log('  ✓ your week: days, answers, who is going, and nothing to show');
+console.log('\n1 passed');
