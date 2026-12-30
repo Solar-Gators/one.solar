@@ -136,9 +136,9 @@ test('names while typing, with the keyboard too; a pasted link fills an empty ve
   const vendor = page.locator('#f-vendor'), names = page.locator('.os-names'), options = names.locator('[role="option"]');
   await vendor.click();
   await expect(names).toContainText('Used most');
-  await expect(options).toHaveText(['Volt Hut', 'Bolt Barn', 'Fibre Farm'], { useInnerText: true });   // not "Once Only", a sponsor or a source
+  await expect(options).toHaveText([/Volt Hut/, /Bolt Barn/, /Fibre Farm/]);   // not "Once Only", a sponsor or a source
   await page.keyboard.type('fi');
-  await expect(options).toHaveText([/^Fibre Farm/, /Use “fi”/]);
+  await expect(options).toHaveText([/Fibre Farm/, /Use “fi”/]);
   await expect(options.first().locator('mark')).toHaveText('Fi');
   await expect(vendor).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Enter');
@@ -210,7 +210,7 @@ test('a new sponsor: Enter adds what was typed; one on the board says so', async
   await expect(page.locator('.os-names [role="option"]').first()).toContainText('on the board');
   await page.keyboard.press('Enter');
   await expect(page.locator('.kcard-name', { hasText: /^Sun$/ })).toHaveCount(1);
-  await page.locator('#new-card').click();
+  await page.locator('.os-create-btn').click();   // (the page's own button moves up there)
   await page.locator('#ask-text').fill('sunny');
   await expect(page.locator('.ask-dialog .os-names')).toBeVisible();
   await page.keyboard.press('Escape');

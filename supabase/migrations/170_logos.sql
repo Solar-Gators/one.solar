@@ -77,7 +77,8 @@ as $$
     union all select 'fund', btrim(f.name), f.id::text, false from finance_funds f where (select yes from money)),
   -- each spelling is folded once
   folded as materialized (select x.name, os_logo_key(x.name) as key from (select distinct w.name from written w where w.name <> '') x)
-  select w.kind, f.key, mode() within group (order by w.name), count(distinct w.at)::int, bool_or(w.here)
+  -- the spelling used most; as often: the shortest
+  select w.kind, f.key, substr(mode() within group (order by lpad(length(w.name)::text, 4, '0') || w.name), 5), count(distinct w.at)::int, bool_or(w.here)
   from written w join folded f on f.name = w.name group by 1, 2;
 $$;
 
@@ -114,7 +115,7 @@ begin
     union all select 'vendor', m.name, 0, false, m.id::text, true from mine m where 'vendor' = any (m.kinds)
     union all select 'sponsor', m.name, 0, false, m.id::text, true from mine m where 'sponsor' = any (m.kinds) and (has_permission('sponsors.view') or has_permission('sponsors.edit'))
     union all select 'fund', m.name, 0, false, m.id::text, true from mine m where 'fund' = any (m.kinds) and (has_permission('finances.view') or has_permission('finances.edit'))),
-  joined as (select f.kind, f.one, (array_agg(f.name order by f.n desc, f.name))[1] as name, sum(f.n) as n, bool_or(f.here) as here, bool_or(f.listed) as listed from found f group by 1, 2),
+  joined as (select f.kind, f.one, (array_agg(f.name order by f.n desc, length(f.name), f.name))[1] as name, sum(f.n) as n, bool_or(f.here) as here, bool_or(f.listed) as listed from found f group by 1, 2),
   offered as (select * from joined j where j.kind <> 'vendor' or j.listed or j.n >= 2)
   select jsonb_build_object(
     'logos', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'keys', m.keys, 'look', m.look, 'icon', m.icon, 'dark', m.on_dark, 'letters', m.letters, 'color', m.color, 'v', m.version,
@@ -188,7 +189,7 @@ begin
   if not os_logo_here() or not is_admin() then raise exception 'Only an Admin can open the list of all logos, on the one.solar website.' using errcode = '42501'; end if;
   with uses as materialized (select case u.kind when 'bought' then 'vendor' else u.kind end as kind, u.key, u.name, u.n from os_logo_uses() u),
   mine as (select l.id, l.name, (select array_agg(distinct k order by k) from (select unnest(l.kinds) as k union select u.kind from uses u join os_logo_names n on n.key = u.key where n.logo_id = l.id) x) as shown from os_logos l),
-  bare as (select u.key, (array_agg(u.name order by u.n desc, u.name))[1] as name, array_agg(distinct u.kind order by u.kind) as kinds, sum(u.n) as n
+  bare as (select u.key, (array_agg(u.name order by u.n desc, length(u.name), u.name))[1] as name, array_agg(distinct u.kind order by u.kind) as kinds, sum(u.n) as n
     from uses u where not exists (select 1 from os_logo_names n where n.key = u.key) group by 1)
   select jsonb_build_object(
     'logos', coalesce((select jsonb_agg(os_logo_line(m.id) || jsonb_build_object('kinds', to_jsonb(m.shown)) order by lower(m.name)) from mine m), '[]'),

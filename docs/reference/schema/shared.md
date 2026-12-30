@@ -117,12 +117,12 @@ Read: only through functions
 - `os_delete_comment(id uuid)` → void · 082:88
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
-- `os_logo_all()` → jsonb · 170:183
-- `os_logo_import(rows jsonb)` → int · 170:331
-- `os_logo_list()` → jsonb · 170:101 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
-- `os_logo_open(name text)` → jsonb · 170:170
-- `os_logo_pictures(ids uuid[])` → jsonb · 170:130
-- `os_logo_save(p jsonb)` → jsonb · 170:319
+- `os_logo_all()` → jsonb · 170:184
+- `os_logo_import(rows jsonb)` → int · 170:332
+- `os_logo_list()` → jsonb · 170:102 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
+- `os_logo_open(name text)` → jsonb · 170:171
+- `os_logo_pictures(ids uuid[])` → jsonb · 170:131
+- `os_logo_save(p jsonb)` → jsonb · 170:320
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
 - `os_picture_file_open(path text)` → bool · 164:114
 - `os_picture_paths(pictures uuid[])` → TABLE(picture uuid, path text) · 164:119
@@ -175,13 +175,13 @@ Read: only through functions
 - `os_link_type(kind text)` → os_link_types · 068:104
 - `os_logo_here()` → bool · 170:58
 - `os_logo_key(p text)` → text · 170:53
-- `os_logo_line(id uuid)` → jsonb · 170:161
-- `os_logo_may()` → text[] · 170:140 · needs `request.order` / `sponsors.edit` / `finances.edit`
-- `os_logo_mime(p bytea)` → text · 170:201
-- `os_logo_seen()` → SETOF uuid · 170:85 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
+- `os_logo_line(id uuid)` → jsonb · 170:162
+- `os_logo_may()` → text[] · 170:141 · needs `request.order` / `sponsors.edit` / `finances.edit`
+- `os_logo_mime(p bytea)` → text · 170:202
+- `os_logo_seen()` → SETOF uuid · 170:86 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
 - `os_logo_uses()` → TABLE(kind text, key text, name text, n int, here boole… · 170:66 · needs `finances.view` / `finances.edit` / `sponsors.view` / `sponsors.edit`
-- `os_logo_where(keys text[])` → text[] · 170:149
-- `os_logo_write(p jsonb, first bool)` → uuid · 170:210
+- `os_logo_where(keys text[])` → text[] · 170:150
+- `os_logo_write(p jsonb, first bool)` → uuid · 170:211
 - `os_name_key(p text)` → text · 146:72
 - `os_picture_in(kind text, ref text, picture uuid)` → bool · 164:61
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
