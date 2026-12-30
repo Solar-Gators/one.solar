@@ -8,60 +8,98 @@
  */
 import { randomUUID } from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { gzipSync } from 'node:zlib';
 import { pack, unpack } from './fake-wire.js';
 
 const COOKIE = 'practice-db';
-/** Browsers whose database is kept. A test has one or two browsers; those of tests that are over make room. */
-const KEPT = 3;
+/**
+ * How many databases run at once: about 350 MB each. The one that wasn't asked for longest makes room, but nothing is lost: what is
+ * in it is put away (about 10 MB) and it goes on from there when its browser asks again. GitHub runs two tests at a time, and while
+ * one waits five seconds for a page to save, the other can start three browsers.
+ */
+const RUNNING = 3;
+/** What is put away is thrown out only when its browser has closed (no connection is left) and hasn't asked for this long. */
+const FORGET_AFTER = 2 * 60_000;
 
-/** `blob()` gives the ready-made database (a tarball). */
-export function databases(blob) {
-  const used = new Map();   // cookie → { ask, end }, the last used at the end
+/** `blob()` gives the ready-made database (a tarball). `clock` and `forgetAfter` are for the test. */
+export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER, clock = Date.now } = {}) {
+  const used = new Map();   // cookie → { db (running), kept (a promise of what was put away), asked, lines (its connections) }, the last asked at the end
   let spare = null;
   const forgotten = new Set();
 
-  const start = () => {
+  const start = (from) => {
     const waiting = new Map();
     let n = 0;
-    const worker = blob().then((tar) => {
+    const worker = from.then((tar) => {
       const w = new Worker(new URL(import.meta.url), { workerData: tar });
       w.on('message', ({ id, answer }) => { waiting.get(id)?.(answer); waiting.delete(id); });
       w.on('error', (e) => { for (const done of waiting.values()) done(pack({ error: { message: `The practice database stopped: ${e.message}` } })); waiting.clear(); });
       return w;
     });
     worker.catch(() => {});
+    const ask = async (question) => { const w = await worker; return new Promise((done) => { waiting.set(++n, done); w.postMessage({ id: n, question }); }); };
+    const end = () => worker.then((w) => w.terminate(), () => {});
     return {
-      ask: async (question) => { const w = await worker; return new Promise((done) => { waiting.set(++n, done); w.postMessage({ id: n, question }); }); },
-      end: () => worker.then((w) => w.terminate(), () => {}),
+      ask,
+      end,
+      /** After every question it was asked before this one: its contents. Then it stops. */
+      async putAway() {
+        const tar = await ask(null);
+        void end();
+        if (typeof tar === 'string') throw new Error(unpack(tar).error.message);
+        return tar;
+      },
     };
   };
   const nameOf = (req) => (req.headers.cookie || '').match(new RegExp(`(?:^|; )${COOKIE}=([\\w-]+)`))?.[1];
+
+  function makeRoom() {
+    const all = [...used.values()].filter((u) => u.db);
+    for (const u of all.slice(0, -running)) {
+      u.kept = u.db.putAway();
+      u.kept.catch(() => {});
+      u.db = null;
+    }
+    for (const [name, u] of used) {
+      if (u.db || u.lines.size || clock() - u.asked < forgetAfter) continue;
+      used.delete(name);
+      forgotten.add(name);
+    }
+  }
 
   return {
     /** With every page: a browser that has no name yet gets one. */
     greet(req, res) {
       if (!nameOf(req)) res.setHeader('Set-Cookie', `${COOKIE}=${randomUUID()}; Path=/; HttpOnly; SameSite=Lax`);
-      spare ||= start();
+      spare ||= start(blob());
     },
-    /** One question from tools/fake-supabase.js: { as, role, sql, params, exec, now } → { rows } or { error }. */
+    /** One question from tools/fake-supabase.js: { as, role, sql, params, now } → { rows } or { error }. */
     async ask(req, question) {
       const name = nameOf(req);
-      if (!name || forgotten.has(name)) return pack({ error: { message: `This browser's practice database is gone: only the last ${KEPT} browsers have one (tools/fake-databases.mjs).` } });
-      const db = used.get(name) || spare || start();
-      if (db === spare) spare = null;
+      if (!name || forgotten.has(name)) return pack({ error: { message: 'This browser\'s practice database is gone: it was closed for minutes (tools/fake-databases.mjs).' } });
+      const u = used.get(name) || { lines: new Set() };
+      if (!u.db && u.kept) [u.db, u.kept] = [start(u.kept), null];
+      if (!u.db) [u.db, spare] = [spare || start(blob()), null];
+      u.asked = clock();
+      if (req.socket && !u.lines.has(req.socket)) {
+        u.lines.add(req.socket);
+        req.socket.once('close', () => u.lines.delete(req.socket));
+      }
       used.delete(name);
-      used.set(name, db);
-      for (const [old, gone] of [...used].slice(0, -KEPT)) { used.delete(old); forgotten.add(old); gone.end(); }
-      const answer = await db.ask(question);
-      spare ||= start();
+      used.set(name, u);
+      const answer = u.db.ask(question);   // before making room: a question is never sent to one that is being put away
+      makeRoom();
+      spare ||= start(blob());
       return answer;
     },
     /** fakeReset(): the next question starts a new one. */
     reset(req) {
       const name = nameOf(req);
-      used.get(name)?.end();
+      used.get(name)?.db?.end();
       used.delete(name);
     },
+    /** For the test. */
+    count: () => ({ running: [...used.values()].filter((u) => u.db).length, putAway: [...used.values()].filter((u) => u.kept).length }),
   };
 }
 
@@ -81,6 +119,11 @@ if (!isMainThread && workerData) {
   parentPort.on('message', ({ id, question }) => {
     turn = turn.then(async (was) => {
       const db = await ready;
+      if (question === null) {   // putAway(): all of it, packed quickly rather than small
+        const whole = await db.dumpDataDir('none').then(async (f) => gzipSync(Buffer.from(await f.arrayBuffer()), { level: 1 })).catch((e) => pack({ error: { message: e.message } }));
+        parentPort.postMessage({ id, answer: whole });
+        return was;
+      }
       const { as, role, sql, params, now } = unpack(question);
       ahead = Math.abs(now - real()) > 2000 ? now - real() : 0;
       let answer;

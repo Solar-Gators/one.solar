@@ -64,14 +64,15 @@ async function addCar(page, bytes = boxCar([['CW Power', 'Cells', 'Modules'], ['
 const tip = (page) => page.locator('.pm-car-tip');
 const D1 = `d:${D}`;
 /** The garages stand and the picture is drawn. */
-const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 90000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]').car?.board(k), D1), { timeout: 90000 }).toBe(true); await far(page); };
+const ready = async (page) => { await expect(page.locator('.pm-car-wait')).toHaveCount(0, { timeout: 90000 }); await expect.poll(() => page.evaluate((k) => !!document.querySelector('[data-car]')?.car?.board(k), D1), { timeout: 90000 }).toBe(true); await far(page); };
 /** The middle of a division's name over its door. */
-const sign = async (page) => { const b = await page.locator('.pm-car-canvas').boundingBox(), s = await page.evaluate((k) => document.querySelector('[data-car]').car.board(k), D1); return [b.x + s.x, b.y + (s.top + s.bottom) / 2]; };
+const sign = async (page) => { const s = await (await page.waitForFunction((k) => document.querySelector('[data-car]')?.car?.board(k), D1)).jsonValue(), b = await page.locator('.pm-car-canvas').boundingBox(); return [b.x + s.x, b.y + (s.top + s.bottom) / 2]; };
 const door = (page) => page.locator('.pm-car-doors').getByRole('button', { name: 'CW Power' });
 const menu = (page) => page.locator('.pm-car-menu');
 /** How far the camera is from what it looks at, once it stands still. */
 const far = async (page) => {
-  const was = await still(page, () => document.querySelector('[data-car]').car.eye);
+  await page.waitForFunction(() => document.querySelector('[data-car]')?.car);   // the page can be drawn anew just now, after Back
+  const was = await still(page, () => document.querySelector('[data-car]')?.car?.eye ?? null);
   return Math.hypot(...[0, 1, 2].map((i) => was[i] - was[i + 3]));
 };
 const foundAt = {};   // where a name was last time: looked at first
@@ -245,7 +246,7 @@ test('the Build Space has a garage by its key, whatever it is called, and none f
   await expect(shop).toHaveAttribute('href', '#/projects/p/MAKE');
   // no sign covers another, all are in the picture, and the car is under them
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const standing = () => still(page, () => { const s = document.querySelector('[data-car]'); return [s.clientWidth, s.clientHeight, ...[...s.querySelectorAll('[data-door]')].flatMap((d) => { const b = s.car.board(d.dataset.door); return [b.x, b.top, b.bottom]; })]; });
+  const standing = () => still(page, () => { const s = document.querySelector('[data-car]'); if (!s?.car) return null; return [s.clientWidth, s.clientHeight, ...[...s.querySelectorAll('[data-door]')].flatMap((d) => { const b = s.car.board(d.dataset.door); return [b.x, b.top, b.bottom]; })]; });
   for (const [width, height] of [[1280, 800], [1920, 900], [2400, 900], [814, 842], [390, 844]]) {
     await page.setViewportSize({ width, height });
     await standing();

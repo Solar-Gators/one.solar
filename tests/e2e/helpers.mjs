@@ -116,7 +116,7 @@ export async function quiet(page) {
 /** A wait by the page's own clock: whatever the page had planned to do by then is done, however busy it is, and drawn. */
 export const pause = (page, ms) => page.evaluate((t) => new Promise((ok) => { setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => ok())), t); }), ms);
 
-/** Wait until something on the page stands still, and return it: `read` runs in the page and gives numbers or text (a list, or one). */
+/** Wait until something on the page stands still, and return it: `read` runs in the page and gives numbers or text (a list, or one), or null while it isn't there. */
 export async function still(page, read, arg) {
   const now = async () => [await page.evaluate(read, arg)].flat(3);
   let was = await now();
@@ -124,7 +124,7 @@ export async function still(page, read, arg) {
     if (i > 400) throw new Error(`It never stood still: ${JSON.stringify(was).slice(0, 200)}`);
     await pause(page, 30);
     const is = await now();
-    same = is.length === was.length && is.every((x, k) => x === was[k] || Math.abs(x - was[k]) < 0.002) ? same + 1 : 0;
+    same = !is.includes(null) && is.length === was.length && is.every((x, k) => x === was[k] || Math.abs(x - was[k]) < 0.002) ? same + 1 : 0;
     was = is;
   }
   return was;
