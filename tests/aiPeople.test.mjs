@@ -159,7 +159,7 @@ await test('handing over: never a word about evaluations, whoever they are about
   const rob = await t.person('Rob Reviewer', ['member']);
   const none = await t.refused(/can't hand over this person's work/, pia, 'people_held_work', { person: 'Rob Reviewer' });
   await db.query(`insert into evals (kind, member_id, member_name, subject_id, evaluator_id, ce_id, status, semester, rubric) values ('ce', $1, 'Pia President', $1, $2, $2, 'draft', 'Fall 2026', '[]')`, [pia, rob]);
-  assert.ok((await t.by(pia, 'hand_over_list', rob)).groups.length, 'the website shows it to who may assign');
+  await assert.rejects(t.by(pia, 'hand_over_list', rob), /can't hand over this person's work/, 'nor does the website say that there is one about them (174)');
   assert.equal(await t.refused(/./, pia, 'people_held_work', { person: 'Rob Reviewer' }), none, 'the same words as with nothing there');
   assert.equal(await t.refused(/./, pia, 'people_hand_over', { person: 'Rob Reviewer', to: 'Mel Member' }), none);
   assert.doesNotMatch(JSON.stringify(await t.look(admin, 'people_held_work', { person: 'Rob Reviewer' })), /Pia|"count"/);
