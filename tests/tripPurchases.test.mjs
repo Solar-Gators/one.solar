@@ -150,7 +150,7 @@ await test('the limit is worked out with the trip locked, so two at the same mom
   for (const fn of ['trip_add', 'trip_change', 'trip_put_back', 'save_trip', 'trip_write']) {
     const body = sql.slice(sql.indexOf(`function public.${fn}(`)).split('$$;')[0];
     const lock = body.search(/finance_trips where id = [\w.]+ for update/);
-    const adds = body.search(/trip_used\(|return trip_write\(/);
+    const adds = body.search(/trip_used\(|(return|v_out :=) trip_write\(/);
     assert.ok(lock > 0 && lock < adds, fn);
   }
 });
@@ -166,6 +166,164 @@ await test('sent twice it is one purchase, with what was sent last', async () =>
   const [p, q] = [await receipt(mel, a.id), await receipt(mel, a.id)];
   assert.equal(p, q, 'and its photo is there once');
   assert.equal((await all('select * from requests where trip_id = $1', [trip])).length, 1);
+});
+
+// ---- What the review of 172 found -----------------------------------------------------------------------------------------------
+const change = (uid, id, more, seen = null) => by(uid, 'trip_change', id, JSON.stringify({ amount: '150', what: 'Wheel', kind: 'Car parts', shop: 'Shop', paid_on: TODAY, ...more }), seen);
+const wheel = async (more = {}) => add(mel, 150, { what: 'Wheel', shop: 'Shop', ...more });   // more than the trip's amount: it waits
+const status = async (id) => (await row(id)).status;
+
+await test('approved by a person: the shop, the day, a receipt and a smaller amount keep the yes; anything else asks again', async () => {
+  await clear();
+  const w = await wheel();
+  await by(casey, 'review_request', w.id, 'approve', '');
+  await change(mel, w.id, { shop: 'The Shop', paid_on: await day(-1) });
+  await receipt(mel, w.id);
+  assert.equal((await change(mel, w.id, { amount: '140', shop: 'The Shop' })).status, 'Received');
+  for (const more of [{ what: 'A drone' }, { kind: 'Food' }, { team_card: true }, { amount: '141' }]) {
+    assert.equal((await change(mel, w.id, { amount: '140', ...more })).status, 'Submitted', JSON.stringify(more));
+    assert.ok((await by(casey, 'requests_waiting'))[w.id].mine);
+    // …and putting it back as it was, or lower, doesn't let it through either
+    assert.equal((await change(mel, w.id, { amount: '1' })).status, 'Submitted');
+    await change(mel, w.id, { amount: '140' });
+    await by(casey, 'review_request', w.id, 'approve', '');
+  }
+});
+
+await test('from the team card to their own money always asks, also one that nobody had to approve', async () => {
+  await clear();
+  const a = await add(mel, 20, { team_card: true });
+  assert.equal(a.status, 'Received');
+  assert.equal((await change(mel, a.id, { amount: '20', team_card: false })).status, 'Submitted');
+  assert.equal((await change(mel, a.id, { amount: '5', team_card: false })).status, 'Received', 'nobody decided about it yet, so the trip\'s amount does');
+});
+
+await test('one that was sent back goes back to a person, however small it gets, also after Delete and Undo or a higher limit', async () => {
+  await clear();
+  const w = await wheel();
+  await by(casey, 'review_request', w.id, 'request_changes', 'Why?');
+  assert.equal((await change(mel, w.id, { amount: '5' })).status, 'Submitted');
+  await by(mel, 'trip_remove', w.id);
+  assert.equal((await by(mel, 'trip_put_back', w.id)).status, 'Submitted');
+  await setLimit(500);
+  assert.equal(await status(w.id), 'Submitted');
+  await setLimit(100);
+});
+
+await test('the category the Treasurer picked stays, until the buyer picks another kind', async () => {
+  await clear();
+  const line = async (id) => (await row(id)).data.budget_line;
+  const a = await add(mel, 10, { kind: 'Food' });
+  await by(tia, 'set_request_budget_line', a.id, 'Competition');
+  await change(mel, a.id, { amount: '9', kind: 'Food' });
+  assert.equal(await line(a.id), 'Competition');
+  await by(mel, 'trip_remove', a.id);
+  await by(mel, 'trip_put_back', a.id);
+  assert.equal(await line(a.id), 'Competition');
+  await change(mel, a.id, { amount: '9', kind: 'Car parts' });
+  await change(mel, a.id, { amount: '9', kind: 'Food' });
+  assert.equal(await line(a.id), 'Food');
+});
+
+await test('an old try that arrives late changes nothing that was corrected or sent back since', async () => {
+  await clear();
+  const once = token();
+  const a = await add(mel, 12, {}, once);
+  await change(mel, a.id, { amount: '20', what: 'Bolts' });
+  assert.equal((await add(mel, 12, {}, once)).id, a.id);
+  assert.equal(Number((await row(a.id)).total), 20, 'the same thing again');
+  await assert.rejects(add(mel, 13, {}, once), (e) => e.code === 'OS409' && /changed since/.test(e.message));
+  assert.equal(Number((await row(a.id)).total), 20);
+  const late = token();
+  const b = await add(mel, 150, {}, late);
+  await by(casey, 'review_request', b.id, 'request_changes', 'Why?');
+  assert.equal((await add(mel, 150, {}, late)).status, 'Changes Requested');
+  assert.equal(await status(b.id), 'Changes Requested');
+});
+
+await test('put back by the Treasurer, it is decided about again: nobody approved it, it has no amount, or somebody did', async () => {
+  await clear();
+  const [w, draft, ok, small] = [await wheel(), await add(mel, '', { what: '' }), await wheel(), await add(mel, 10)];
+  await by(casey, 'review_request', ok.id, 'approve', '');
+  for (const x of [w, draft, small]) await by(mel, 'trip_remove', x.id);
+  await by(tia, 'cancel_request', ok.id, 'Oops');
+  const back = {};
+  for (const [k, x] of Object.entries({ w, draft, small, ok })) back[k] = [await by(tia, 'restore_request', x.id), await status(x.id)];
+  assert.deepEqual(back, { w: ['Submitted', 'Submitted'], draft: ['Draft', 'Draft'], small: ['Paid', 'Received'], ok: ['Paid', 'Received'] });
+  assert.ok((await by(casey, 'requests_waiting'))[w.id].mine);
+});
+
+await test('everybody takes the trip first and then the purchase, and one that was deleted a moment ago isn\'t let through', async () => {
+  // (one connection here: the order is read from the functions as they are in the database)
+  for (const fn of ['review_request', 'restore_request', 'trip_add', 'trip_change', 'trip_write', 'trip_remove', 'trip_put_back', 'trip_pay_back', 'rename_category', 'org_budget_line_renamed']) {
+    const body = (await one('select prosrc as s from pg_proc where proname = $1', [fn])).s;
+    const locks = body.search(/from finance_trips [^;]*for update/);
+    const next = body.search(/from requests where [^;()]*for update|update requests|v_field = 'budget_line'/);
+    assert.ok(locks > 0 && (next < 0 || locks < next), fn);
+  }
+  assert.match((await one(`select prosrc as s from pg_proc where proname = 'save_trip'`)).s, /status = 'Submitted'[^;]*for update loop/);
+  await clear();
+  const w = await wheel();
+  await by(mel, 'trip_remove', w.id);
+  await db.query('select trip_let_through($1)', [w.id]);
+  assert.equal(await status(w.id), 'Cancelled');
+  assert.equal((await all('select * from approvals where request_id = $1', [w.id])).length, 0);
+});
+
+await test('where people shopped on a trip is only for people who see Finances, in the list of names too', async () => {
+  await clear();
+  await add(mel, 5, { shop: 'Secret Taqueria' });
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`, [max, JSON.stringify({ sub: max })]);
+  assert.ok(!(await all('select name from os_logo_uses()')).some((x) => /taqueria/i.test(x.name)));
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`, [tia, JSON.stringify({ sub: tia })]);
+  assert.ok((await all('select name from os_logo_uses()')).some((x) => /taqueria/i.test(x.name)));
+});
+
+await test('paid back together and undone one by one: the message that said so goes too', async () => {
+  await clear();
+  const two = [await add(mel, 10), await add(mel, 12)];
+  for (const x of two) await receipt(mel, x.id);
+  await by(tia, 'trip_pay_back', trip, mel, TODAY, 22);
+  const told = async () => (await all(`select * from os_notices where user_id = $1 and kind = 'paid_back'`, [mel])).length;
+  assert.equal(await told(), 1);
+  for (const x of two) await by(tia, 'undo_paid_back', x.id);
+  assert.equal(await told(), 0);
+});
+
+await test('once paid back, its words, receipt and amount stay; one still open is only changed under "I bought something"', async () => {
+  await clear();
+  const once = token();
+  const a = await add(mel, 10, {}, once);
+  const file = await receipt(mel, a.id);
+  const fix = (uid) => by(uid, 'fix_request_wording', a.id, JSON.stringify({ title: 'A drone' }), '[]');
+  await assert.rejects(fix(mel), /I bought something/);
+  await assert.rejects(by(casey, 'set_request_owner', a.id, max), /stays with the person who bought it/);
+  await assert.rejects(by(mel, 'withdraw_request', a.id), /I bought something/);
+  const d = await add(mel, '', { what: '' });
+  await assert.rejects(by(mel, 'delete_request', d.id), /I bought something/);
+  await by(tia, 'trip_pay_back', trip, mel, TODAY, 10);
+  for (const who of [mel, tia]) await assert.rejects(fix(who), /paid back already/);
+  for (const who of [mel, tia]) await assert.rejects(by(who, 'delete_attachment', file), /paid back already/);
+  await assert.rejects(change(mel, a.id, { amount: '1' }), /paid back for this one already/);
+  // the last check is where it's written, whoever calls it (two at the same moment)
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)`, [mel, JSON.stringify({ sub: mel })]);
+  await assert.rejects(db.query('select trip_write($1, $2, false)', [a.id, JSON.stringify({ amount: '1', what: 'x' })]), /paid back for this one already/);
+  assert.equal((await add(mel, 99, {}, once)).id, a.id);
+  assert.equal(Number((await row(a.id)).total), 10);
+});
+
+await test('after the season changes, what isn\'t finished is still in the buyer\'s list; what is done isn\'t', async () => {
+  await clear();
+  const open = [await add(mel, '', { what: '' }), await wheel(), await add(mel, 10)];
+  const done = await add(mel, 11);
+  await receipt(mel, done.id);
+  await receipt(mel, open[2].id);   // owed
+  await by(tia, 'mark_paid_back', done.id, TODAY, null);
+  const card = await add(mel, 3, { team_card: true });
+  await receipt(mel, card.id);
+  await db.query(`update requests set season = 'Earlier 2001' where trip_id = $1`, [trip]);
+  assert.deepEqual((await by(mel, 'trip_mine')).map((x) => x.id).sort(), open.map((x) => x.id).sort());
+  assert.equal((await by(max, 'trip_mine')).length, 0);
 });
 
 await test('a photo is enough to start: in no total until it says how much', async () => {

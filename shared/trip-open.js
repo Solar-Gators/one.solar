@@ -7,7 +7,7 @@
  *   notSent()          how many purchases are only on this device so far (tripOutbox.js)
  */
 const KEY = 'onesolar:trips';
-const UNSENT = 'onesolar:bought-unsent';
+export const UNSENT = 'onesolar:bought-unsent';
 const LASTS = 10 * 60 * 1000;
 
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -33,4 +33,6 @@ export const forgetTrips = () => write(KEY, null);
 export const onNow = (list, today) => list.find((t) => t.starts_on <= today && new Date(Date.parse(`${t.ends_on}T12:00:00Z`) + 3 * 864e5).toISOString().slice(0, 10) >= today) || null;
 
 export const notSent = (uid) => (uid && read(UNSENT)?.[uid]) || 0;
+/** Of whoever uses this browser: forget.js keeps no others. */
+export const allNotSent = () => Object.values(read(UNSENT) || {}).reduce((t, n) => t + (Number(n) || 0), 0);
 export const sayNotSent = (uid, n) => write(UNSENT, { ...read(UNSENT), [uid]: n || undefined });

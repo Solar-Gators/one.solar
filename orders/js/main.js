@@ -27,6 +27,7 @@ import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../
 import { ask } from '../../shared/ask.js';
 import { askAhead, dropAhead } from './ahead.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
+import { maySignOut } from '../../shared/forget.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
 import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
@@ -358,6 +359,7 @@ function mainButton() {
 /** "Sign out": asks first if something isn't saved. */
 async function signOut() {
   if (unsaved() && !(await askLeave())) return;
+  if (!(await maySignOut())) return;
   releaseGuard();
   await auth.signOut();
 }

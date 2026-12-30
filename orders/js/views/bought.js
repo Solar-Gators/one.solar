@@ -65,7 +65,7 @@ function unsentHTML(row) {
   const words = busy ? 'Sending…' : row.request ? 'Its photo isn\'t sent yet' : 'Not sent yet';
   return `<li class="tb-row is-unsent" data-unsent="${esc(row.id)}"><div><span class="tb-row-text"><strong>${esc(f.what || row.name || 'A receipt')}</strong><span class="muted small">${esc([f.kind, row.file && 'with its photo'].filter(Boolean).join(' · '))}</span>${why}</span>
     <span class="tb-row-end"><span class="num">${f.amount ? fmtMoney(f.amount) : ''}</span><span class="chip-tone tone-amber">${words}</span></span></div>
-    ${busy ? '' : `<div class="tb-row-acts">${row.request && row.state === 'refused' ? '' : '<button type="button" class="btn btn-sm" data-again>Try again</button>'}${row.request ? '' : '<button type="button" class="btn btn-sm" data-change>Change</button>'}<button type="button" class="link-btn" data-throw>${row.request ? 'Leave the photo out' : 'Delete'}</button></div>`}</li>`;
+    ${busy ? '' : `<div class="tb-row-acts"><button type="button" class="btn btn-sm" data-again>Try again</button>${row.request ? '' : '<button type="button" class="btn btn-sm" data-change>Change</button>'}<button type="button" class="link-btn" data-throw>${row.request ? 'Leave the photo out' : 'Delete'}</button></div>`}</li>`;
 }
 
 export async function renderBought(el, ctx) {
@@ -91,6 +91,8 @@ export async function renderBought(el, ctx) {
   let once = kept?.once || crypto.randomUUID();
   let shot = file ? URL.createObjectURL(file) : '';
   let busy = false;
+  let picked = 0;         // which photo the form waits for: one that's ready later than the next, or than "Add it", isn't put in
+  let getting = null;     // it's being made smaller → is it in the form?
 
   const title = editing ? 'Change what you bought' : 'I bought something';
   const trip = () => trips.find((t) => t.id === values.trip);
@@ -142,6 +144,7 @@ export async function renderBought(el, ctx) {
     p.textContent = photoOnly ? 'Add the amount later. Until then it isn\'t counted.' : '';
   }
   let keeping = 0;
+  let later = 0;
   const keep = () => {
     if (editing) return;
     clearTimeout(keeping);
@@ -151,28 +154,37 @@ export async function renderBought(el, ctx) {
     const form = formBox.querySelector('form');
     suggestNames(form.elements.shop, { kinds: ['vendor', 'bought'], label: 'Shops', mark: false });
     form.addEventListener('input', () => (readValues(), says(), keep()));
-    form.addEventListener('change', async (e) => {
+    form.addEventListener('change', (e) => {
       if (e.target.matches('[name="trip"]')) return (readValues(), values.kind = '', drawForm(), keep());
       if (!e.target.matches('[data-camera]') || !e.target.files.length) return;
       errors().innerHTML = '';
-      try {
-        const { file: ready, problem } = await readyFile(e.target.files[0], { size: false });
-        if (problem) throw new Error(problem);
-        file = /^image\//.test(ready.type) ? await smaller(ready) : ready;
-        if (file.size > 10 * 1024 * 1024) throw new Error(`"${file.name}" is over 10 MB.`);
-        shot = /^image\//.test(file.type) ? URL.createObjectURL(file) : '';
-      } catch (err) {
-        file = null;
-        shot = '';
-        errors().innerHTML = errorBox(/createImageBitmap|null/.test(err.message) ? new Error('That photo couldn\'t be read. Try another one.') : err);
-      }
-      drawPhoto();
+      const work = takePhoto(e.target.files[0]).finally(() => { if (getting === work) getting = null; });
+      getting = work;
     });
     form.addEventListener('click', (e) => {
-      if (e.target.closest('[data-no-photo]')) (file = null, shot = '', drawPhoto());
+      if (e.target.closest('[data-no-photo]')) (picked += 1, file = null, shot = '', drawPhoto());
       if (e.target.closest('[data-delete]')) remove();
     });
     form.addEventListener('submit', (e) => (e.preventDefault(), submit()));
+  }
+  async function takePhoto(from) {
+    const mine = ++picked;
+    try {
+      const { file: ready, problem } = await readyFile(from, { size: false });
+      if (problem) throw new Error(problem);
+      const small = /^image\//.test(ready.type) ? await smaller(ready) : ready;
+      if (mine !== picked) return true;
+      if (small.size > 10 * 1024 * 1024) throw new Error(`"${small.name}" is over 10 MB.`);
+      file = small;
+      shot = /^image\//.test(file.type) ? URL.createObjectURL(file) : '';
+    } catch (err) {
+      if (mine !== picked) return true;
+      file = null;
+      shot = '';
+      errors().innerHTML = errorBox(/createImageBitmap|null/.test(err.message) ? new Error('That photo couldn\'t be read. Try another one.') : err);
+    }
+    drawPhoto();
+    return !!file;
   }
   function drawPhoto() {
     const has = formBox.querySelector('.tb-has');
@@ -203,11 +215,26 @@ export async function renderBought(el, ctx) {
   }
   async function submit() {
     if (busy) return;
+    const btn = formBox.querySelector('.tb-go');
+    if (getting) {   // the photo belongs to this one: wait for it
+      busy = true;
+      btn.disabled = true;
+      btn.textContent = 'Getting the photo ready…';
+      while (getting) if (!(await getting)) {   // it says why
+        busy = false;
+        btn.disabled = false;
+        btn.textContent = editing ? 'Save' : 'Add it';
+        return says();
+      }
+      busy = false;
+      btn.disabled = false;
+      btn.textContent = editing ? 'Save' : 'Add it';
+      says();
+    }
     errors().innerHTML = '';
     const fields = checked();
     if (!fields) return;
     busy = true;
-    const btn = formBox.querySelector('.tb-go');
     btn.disabled = true;
     btn.textContent = 'Saving…';
     try {
@@ -238,6 +265,7 @@ export async function renderBought(el, ctx) {
     drawMine();
     const r = await going;
     if (r.done) toast(r.saved?.status === STATUS.SUBMITTED ? 'Saved. Waiting for approval.' : row.request || !fields ? 'The photo is saved too.' : fields.amount ? `Added ${fmtMoney(fields.amount)}.` : 'Photo saved. Add the amount when you can.');
+    else if (!r.offline && r.away) toast('The site couldn\'t save it just now. It\'s kept on this device and tried again by itself.');
     else if (r.away) toast(outbox.keeps ? 'No connection. It\'s kept on this device and goes by itself later.' : 'No connection. Keep this page open: it goes by itself once you\'re online.');
     else toast(r.why, 'bad');
     await reload();
@@ -297,6 +325,7 @@ export async function renderBought(el, ctx) {
     if (e.target.closest('[data-change]')) {   // back into the form, still the same purchase
       readValues();
       if ((values.amount || values.what || file) && !(await ask({ title: 'Replace what\'s in the form?', text: 'What you typed there isn\'t added yet.', ok: 'Replace it' }))) return;
+      picked += 1;
       ({ file } = row);
       once = row.id;
       shot = file && /^image\//.test(file.type) ? URL.createObjectURL(file) : '';
@@ -310,7 +339,10 @@ export async function renderBought(el, ctx) {
   async function reload() {
     waiting = await outbox.waiting(uid);
     mine = await api.myTripPurchases().catch(() => mine);
-    if (el.isConnected) drawMine();
+    if (!el.isConnected) return;
+    drawMine();
+    clearTimeout(later);
+    if (waiting.some((r) => r.state === 'waiting')) later = setTimeout(() => el.isConnected && sendWaiting(), 30000);
   }
   async function sendWaiting() {
     if (!waiting.some((r) => r.state === 'waiting')) return;

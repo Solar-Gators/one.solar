@@ -135,12 +135,12 @@ Triggers: season_plan_money
 - `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`
-- `delete_attachment(id uuid)` → text · 156:271
-- `delete_request(id uuid)` → void · 013:111 · The requester: delete a Draft or a request with Changes Requested.
+- `delete_attachment(id uuid)` → text · 172:1219
+- `delete_request(id uuid)` → void · 172:1277 · The requester: delete a Draft or a request with Changes Requested.
 - `edit_request_items(id uuid, items jsonb, reason text)` → jsonb · 120:63 · needs `request.order` · Same as 034, plus the two parts marked v_open.
 - `edit_request_items_checked(id uuid, items jsonb, reason text, expected_updated_at timestamptz)` → jsonb · 045:111
 - `finished_season(season text)` → jsonb · 138:179 · needs `sponsors.view` / `sponsors.edit`
-- `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 019:53 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
+- `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 172:1126 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
 - `import_archive(season text, source_file text, sheet text, columns jsonb, rows jsonb)` → uuid · 008:352 · needs `seasons.manage` · Seasons & imports: same as before, now checking "seasons.manage".
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
 - `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
@@ -152,15 +152,15 @@ Triggers: season_plan_money
 - `orders_subsystem_links()` → jsonb · 146:569 · needs `settings.edit`
 - `orders_unlink_subsystem(change bigint)` → void · 146:534 · needs `settings.edit`
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
-- `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
-- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 172:218 · "reserved" is what's still needed, as inventory_reserved() has it since 122: not what was used already.
+- `rename_category(from text, to text, drop_budget bool)` → int · 172:1323 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
+- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 172:219 · "reserved" is what's still needed, as inventory_reserved() has it since 122: not what was used already.
 - `request_state(r requests)` → text · 172:104
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
 - `requests_waiting()` → jsonb · 172:82
-- `restore_request(id uuid)` → text · 149:482 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
+- `restore_request(id uuid)` → text · 172:1037 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
 - `review_request(id uuid, decision text, comment text)` → void · 172:119 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 119:64
-- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 172:364 · save_request: same as 010, plus History entries for submitting / resubmitting.
+- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 172:365 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
@@ -170,14 +170,14 @@ Triggers: season_plan_money
 - `season_undo_problem()` → text · 115:820
 - `season_welcome()` → jsonb · 115:106
 - `set_items_arrived(request uuid, items uuid[], arrived bool, date date, note text)` → int · 033:43 · needs `request.order` · Ticking items: same as 025, and a ticked item is its own arrival.
-- `set_request_owner(id uuid, user_id uuid)` → void · 012:92 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
+- `set_request_owner(id uuid, user_id uuid)` → void · 172:1106 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
 - `start_planned_season(season text)` → jsonb · 138:479
 - `undo_new_season()` → text · 138:510 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 149:513 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
-- `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
+- `withdraw_request(id uuid)` → void · 172:1254 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
 ## Helpers, only used inside the database (61)
 

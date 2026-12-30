@@ -285,3 +285,82 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   await expect(page.locator('main')).toContainText('No competition is on right now');
   expect(problems).toEqual([]);
 });
+
+test('what isn\'t sent yet: tried again, each photo with its own purchase, and signing out asks first', async ({ page }) => {
+  test.setTimeout(180000);
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, { ...TIA, email: 'tia-unsent@ufl.edu' }, ['treasurer']);
+  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await page.evaluate(async (d) => {
+    const { api } = await import('/orders/js/api.js');
+    await api.saveTrip(null, { name: 'Track day', starts_on: d, ends_on: d, category: 'Competition', free_limit: '500', kinds: [{ name: 'Car parts' }] });
+  }, today);
+  await open(page, '/orders/#/bought', '.tb-go');
+  const fail = (fn, error) => page.evaluate(async ([name, e]) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    window.realRpc ||= supabase.rpc;
+    supabase.rpc = (f, ...a) => (f === name ? Promise.resolve({ data: null, error: e }) : window.realRpc.call(supabase, f, ...a));
+  }, [fn, error]);
+
+  // "Add it" while the photo is still being made smaller: it waits, and the photo is that purchase's, not the next one's
+  await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async (...a) => { await new Promise((ok) => setTimeout(ok, 1500)); return real.apply(window, a); }; });
+  await page.fill('#tb-amount', '12');
+  await page.fill('#tb-what', 'Tape');
+  await page.setInputFiles('[data-camera]', await photo(page, 'tape', ['TAPE 12.00']));
+  await page.locator('.tb-go').click();
+  await expect(page.locator('.tb-go')).toHaveText('Getting the photo ready…');
+  await expect(page.locator('.tb-rows.card .tb-row', { hasText: 'Tape' })).toBeVisible();
+  await page.waitForTimeout(1800);
+  await expect(page.locator('.tb-shot')).toHaveCount(0);
+  await expect.poll(async () => (await sql(page, `select count(*)::int n from attachments a join requests r on r.id = a.request_id where r.title = 'Tape'`))[0].n).toBe(1);
+
+  // the purchase arrives and its photo doesn't: "Try again" is there, and sends it
+  await fail('trip_add_receipt', { message: 'The file is too large for this request.', code: 'P0001' });
+  await page.setInputFiles('[data-camera]', await photo(page, 'glue', ['GLUE 7.00']));
+  await page.fill('#tb-amount', '7');
+  await page.fill('#tb-what', 'Glue');
+  await page.locator('.tb-go').click();
+  const unsent = page.locator('[data-unsent]');
+  await expect(unsent).toContainText('Its photo isn\'t sent yet');
+  await page.evaluate(async () => { (await import('/orders/js/supabase.js')).supabase.rpc = window.realRpc; });
+  await unsent.locator('[data-again]').click();
+  await expect(unsent).toHaveCount(0);
+
+  // the server is broken for a moment: kept, not refused
+  await fail('trip_add', { message: 'JWT expired', code: 'PGRST301' });
+  for (const [amount, what] of [['3', 'Rags'], ['4', 'Tacks']]) {
+    await page.fill('#tb-amount', amount);
+    await page.fill('#tb-what', what);
+    await page.locator('.tb-go').click();
+    await expect(unsent.filter({ hasText: what })).toContainText('Not sent yet');
+    await expect(unsent.filter({ hasText: what }).locator('[data-again]')).toBeVisible();
+    await expect(page.locator('#tb-amount')).toHaveValue('');
+  }
+  await page.fill('#tb-what', 'Half typed');
+  await page.waitForTimeout(500);
+
+  // signing out asks first, in Orders and in the menu every other app has
+  await page.click('#account-btn');
+  await page.click('#menu-sign-out');
+  const asks = page.locator('.ask-dialog');
+  await expect(asks).toContainText('2 purchases aren\'t sent yet');
+  await expect(asks).toContainText('If you sign out they\'re lost.');
+  await expect(asks.getByRole('button', { name: 'Stay signed in' })).toBeFocused();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/signing-out-with-unsent.png` });
+  await page.keyboard.press('Escape');
+  await expect(unsent).toHaveCount(2);
+  await open(page, '/', '#hello');
+  await page.locator('.account-link').click();
+  await page.locator('[data-sign-out]').click();
+  await expect(asks).toContainText('2 purchases aren\'t sent yet');
+  await asks.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.locator('[data-sign-out]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => new Promise((ok, no) => {
+    const o = indexedDB.open('onesolar-bought', 1);
+    o.onerror = no;
+    o.onsuccess = () => { const all = o.result.transaction('bought').objectStore('bought').getAll(); all.onsuccess = () => ok(all.result.length); };
+  }))).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('onesolar:bought-unsent'))).toBeNull();
+  expect(problems).toEqual([]);
+});

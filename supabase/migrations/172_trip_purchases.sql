@@ -135,6 +135,7 @@ begin
     raise exception 'A comment is required when requesting changes or rejecting.';
   end if;
 
+  perform 1 from finance_trips where id = (select trip_id from requests where id = p_id) for update;   -- the trip first, then the request: everywhere the same order
   select * into v_req from requests where id = p_id for update;
   if not found then raise exception 'Request not found.'; end if;
   if v_req.status <> 'Submitted' then
@@ -585,16 +586,37 @@ returns numeric language sql stable security definer set search_path = public, p
 $$;
 revoke execute on function public.trip_used(uuid, uuid) from public, anon, authenticated;
 
-/* It counts from now on without anybody's yes. The trip's row is locked by whoever calls this. */
+/* It counts from now on without anybody's yes. The trip's row is locked by whoever calls this. Nothing happens to one that was deleted or decided a moment ago. */
 create or replace function public.trip_let_through(p_request uuid)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 begin
+  perform 1 from requests where id = p_request and status in ('Draft', 'Submitted') for update;
+  if not found then return; end if;
   insert into approvals (request_id, approver_id, approver, decision, comment)
   values (p_request, null, 'Automatic', 'approve', 'No approval was needed for this one.');
   update requests set status = 'Received', updated_at = now() where id = p_request;
 end;
 $$;
 revoke execute on function public.trip_let_through(uuid) from public, anon, authenticated;
+
+/* Did a person approve it or send it back before? From then on it's for a person to decide, not for the amount. */
+create or replace function public.trip_seen_by_person(p_request uuid)
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from approvals where request_id = p_request and (approver_id is not null or approver <> 'Automatic'));
+$$;
+revoke execute on function public.trip_seen_by_person(uuid) from public, anon, authenticated;
+
+/* It waits for a yes: the plan, and the message to whoever may give it. */
+create or replace function public.trip_ask(p_request uuid)
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_quiet text := coalesce(current_setting('sg.quiet_status', true), '');
+begin
+  perform set_config('sg.quiet_status', 'on', true);
+  update requests set status = 'Submitted', approval_plan = jsonb_build_object('type', 'trip', 'submitted_at', now()), updated_at = now() where id = p_request;
+  perform set_config('sg.quiet_status', v_quiet, true);
+end;
+$$;
+revoke execute on function public.trip_ask(uuid) from public, anon, authenticated;
 
 /* p: name, starts_on, ends_on, category, kinds [{name, line}], free_limit; seen: updated_at as the page had it. A higher amount lets waiting ones through, oldest first. */
 create or replace function public.save_trip(p_id uuid, p jsonb)
@@ -632,8 +654,8 @@ begin
   update finance_trips set name = v_name, starts_on = v_from::date, ends_on = v_to::date, category = v_cat, kinds = v_kinds,
     free_limit = round(v_limit::numeric, 2), updated_at = now() where id = p_id;
   if round(v_limit::numeric, 2) > t.free_limit then
-    for r in select id, request_total(id) as amount from requests where trip_id = p_id and status = 'Submitted' order by created_at, id loop
-      if trip_used(p_id) + r.amount <= round(v_limit::numeric, 2) then perform trip_let_through(r.id); end if;
+    for r in select id from requests where trip_id = p_id and status = 'Submitted' and not trip_seen_by_person(id) order by created_at, id for update loop
+      if trip_used(p_id) + request_total(r.id) <= round(v_limit::numeric, 2) then perform trip_let_through(r.id); end if;
     end loop;
   end if;
   return p_id;
@@ -694,7 +716,7 @@ $$;
 revoke execute on function public.trips_open() from public, anon;
 grant execute on function public.trips_open() to authenticated;
 
-/* What I bought on this season's trips, newest first. */
+/* What I bought on this season's trips, newest first; and from earlier ones what isn't finished: no amount, no answer, no receipt, or still owed. */
 create or replace function public.trip_mine()
 returns jsonb language sql stable security definer set search_path = public, pg_temp as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'number', r.request_number, 'trip_id', r.trip_id, 'trip', t.name, 'closed', t.closed_at is not null,
@@ -706,7 +728,9 @@ returns jsonb language sql stable security definer set search_path = public, pg_
                    when r.status = 'Cancelled' then (select e.note from request_events e where e.request_id = r.id and e.kind = 'cancelled' order by e.id desc limit 1) end)
     order by r.created_at desc, r.id), '[]')
   from requests r join finance_trips t on t.id = r.trip_id left join lateral (select * from request_items x where x.request_id = r.id order by x.position limit 1) i on true
-  where is_member() and r.created_by = auth.uid() and r.season = current_season()
+  where is_member() and r.created_by = auth.uid()
+    and (r.season = current_season() or r.status in ('Draft', 'Submitted', 'Changes Requested')
+      or (r.status = 'Received' and r.paid_back_on is null and (request_owed(r.id) > 0 or not has_receipt(r.id))))
     and not (r.status = 'Cancelled' and exists (select 1 from request_events e where e.request_id = r.id and e.kind = 'cancelled' and e.actor_id = r.created_by));
 $$;
 revoke execute on function public.trip_mine() from public, anon;
@@ -731,11 +755,13 @@ declare
   v_next   text;
   v_was    numeric;
   v_diff   text[] := '{}';
+  v_same   boolean;
   v_quiet  text := coalesce(current_setting('sg.quiet_status', true), '');
 begin
   select trip_id into r.trip_id from requests where id = p_id;
   select * into t from finance_trips where id = r.trip_id for update;   -- one at a time per trip, so two at the same moment can't both use what's left
   select * into r from requests where id = p_id for update;
+  if r.paid_back_on is not null then raise exception 'You were paid back for this one already, so it can''t be changed. Ask the Treasurer.'; end if;
   if v_txt <> '' then
     if v_txt !~ '^\d*\.?\d+$' or v_txt::numeric <= 0 then raise exception 'The amount must be a number above 0.'; end if;
     v_amount := round(v_txt::numeric, 2);
@@ -750,8 +776,9 @@ begin
   if v_kind <> '' and v_kind is distinct from r.trip_kind and not exists (select 1 from jsonb_array_elements(t.kinds) k where k ->> 'name' = v_kind) then
     raise exception '"%" isn''t one of this trip''s kinds any more. Pick another.', v_kind;
   end if;
-  v_line := coalesce((select nullif(k ->> 'line', '') from jsonb_array_elements(t.kinds) k where k ->> 'name' = v_kind),
-    case when not p_new and v_kind = r.trip_kind then nullif(r.data ->> v_field, '') end, t.category);
+  -- the same kind: the category stays, also one the Treasurer chose for it since
+  v_line := coalesce(case when not p_new and v_kind = r.trip_kind then nullif(r.data ->> v_field, '') end,
+    (select nullif(k ->> 'line', '') from jsonb_array_elements(t.kinds) k where k ->> 'name' = v_kind), t.category);
 
   select * into i from request_items where request_id = p_id order by position limit 1;
   v_was := i.unit_price;
@@ -764,9 +791,14 @@ begin
     if r.team_card <> v_card then v_diff := v_diff || format('Paid with: %s', case when v_card then 'the team card' else 'their own money' end); end if;
   end if;
 
-  -- what somebody paid back or approved already doesn't change by saving the same thing again
+  -- What counts already keeps counting for the same or less. Once a person decided about it, only the shop, the day and a smaller amount
+  -- change it without asking again; and one they sent back always goes back to them.
+  v_same := r.status = 'Received' and v_amount <= v_was;
   v_next := case when v_amount is null then 'Draft'
-    when r.status = 'Received' and v_amount <= v_was then 'Received'
+    when r.status <> 'Draft' and r.team_card and not v_card then 'Submitted'   -- from now on somebody is owed it
+    when trip_seen_by_person(p_id) then
+      case when v_same and i.item_name = v_what and r.trip_kind = v_kind and r.team_card = v_card then 'Received' else 'Submitted' end
+    when v_same then 'Received'
     when trip_used(t.id, p_id) + v_amount <= t.free_limit then 'Received' else 'Submitted' end;
   if not p_new and cardinality(v_diff) = 0 and r.status = v_next then return jsonb_build_object('id', r.id, 'number', r.request_number, 'status', r.status); end if;
 
@@ -787,9 +819,7 @@ begin
     if r.status <> 'Submitted' then
       insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, case when r.status = 'Changes Requested' then 'resubmitted' else 'submitted' end, auth.uid(), my_display_name());
     end if;
-    perform set_config('sg.quiet_status', 'on', true);
-    update requests set status = 'Submitted', approval_plan = jsonb_build_object('type', 'trip', 'submitted_at', now()) where id = p_id;
-    perform set_config('sg.quiet_status', v_quiet, true);
+    perform trip_ask(p_id);
     if r.status <> 'Submitted' or v_amount > coalesce(v_was, 0) then perform enqueue_notification('submitted', p_id, trip_approvers()); end if;
   elsif v_next = 'Received' and r.status <> 'Received' then
     insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, case when r.status = 'Changes Requested' then 'resubmitted' else 'submitted' end, auth.uid(), my_display_name());
@@ -802,30 +832,46 @@ end;
 $$;
 revoke execute on function public.trip_write(uuid, jsonb, boolean) from public, anon, authenticated;
 
-/* p_once: the page's own id for it. Sent again after no answer came, it's the same purchase, with what was sent last. */
+/* p_once: the page's own id for it. Sent again after no answer came, it's the same purchase. Sent again with something else, that's
+   saved too, unless it was changed or decided about since: then what's here stays (as save_request_once does, 145). */
 create or replace function public.trip_add(p_once uuid, p_trip uuid, p jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare
-  t    finance_trips;
-  r    requests;
-  v_id uuid;
+  t       finance_trips;
+  r       requests;
+  v_id    uuid;
+  v_sent  text := md5(p::text);
+  v_first os_saved_once;
+  v_out   jsonb;
 begin
   if auth.uid() is null or not is_member() then raise exception 'Only people on the team can add what they bought.' using errcode = '42501'; end if;
   if p_once is null then raise exception 'This page is out of date. Reload it and try again.'; end if;
   select * into t from finance_trips where id = p_trip for update;
-  select * into r from requests where client_token = p_once;
+  select * into r from requests where client_token = p_once for update;
   if r.id is not null then
     if r.created_by is distinct from auth.uid() or r.trip_id is distinct from p_trip then raise exception 'That was already saved as something else.'; end if;
     if r.paid_back_on is not null or r.status not in ('Draft', 'Submitted', 'Changes Requested', 'Received') then
       return jsonb_build_object('id', r.id, 'number', r.request_number, 'status', r.status);
     end if;
-    return trip_write(r.id, p, false);
-  end if;
+    select * into v_first from os_saved_once where user_id = auth.uid() and once_id = p_once and what = 'trip';
+    if v_first.once_id is null or v_first.sent = v_sent then   -- (no longer known what was sent: what's here counts)
+      return jsonb_build_object('id', r.id, 'number', r.request_number, 'status', r.status);
+    elsif (v_first.result ->> 'updated_at')::timestamptz is distinct from r.updated_at then
+      raise exception 'This one was saved on an earlier try and changed since, so this version wasn''t. Look at it under what you bought.' using errcode = 'OS409', detail = r.request_number;
+    end if;
+    v_id := r.id;
+    v_out := trip_write(v_id, p, false);
+  else
   if t.id is null then raise exception 'That trip no longer exists.'; end if;
   if t.closed_at is not null or t.season <> current_season() then raise exception '% is closed, so nothing can be added to it. Ask the Treasurer.', t.name; end if;
   insert into requests (created_by, title, requester, data, status, already_paid, paid_on, paid_by, paid_by_name, trip_id, client_token)
   values (auth.uid(), 'Something bought', my_display_name(), '{}', 'Draft', true, os_today(), auth.uid(), my_display_name(), p_trip, p_once) returning id into v_id;
-  return trip_write(v_id, p, true);
+  v_out := trip_write(v_id, p, true);
+  end if;
+  insert into os_saved_once (user_id, once_id, what, sent, result)
+  select auth.uid(), p_once, 'trip', v_sent, jsonb_build_object('updated_at', q.updated_at) from requests q where q.id = v_id
+  on conflict (user_id, once_id) do update set sent = excluded.sent, result = excluded.result, saved_at = now();
+  return v_out;
 end;
 $$;
 revoke execute on function public.trip_add(uuid, uuid, jsonb) from public, anon;
@@ -856,6 +902,7 @@ create or replace function public.trip_remove(p_id uuid)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare r requests;
 begin
+  perform 1 from finance_trips where id = (select trip_id from requests where id = p_id) for update;
   select * into r from requests where id = p_id for update;
   if r.id is null or r.trip_id is null or not is_member() or r.created_by is distinct from auth.uid() then raise exception 'Only the person who bought it can delete it.' using errcode = '42501'; end if;
   if r.paid_back_on is not null then raise exception 'You were paid back for this one already, so it can''t be deleted. Ask the Treasurer.'; end if;
@@ -984,5 +1031,409 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
 $$;
 revoke execute on function public.my_notice_updates() from public, anon;
 grant execute on function public.my_notice_updates() to authenticated;
+
+-- ---- What the rest of Orders and Finances may do with one of these --------------------------------------------------------------
+/* 149's. One that was bought on a trip is decided about again: nobody approved it if it was still waiting, or has no amount. */
+CREATE OR REPLACE FUNCTION public.restore_request(p_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_req requests;
+  v_to  text;
+  v_say approvals;
+begin
+  perform require_permission('request.order');
+  perform 1 from finance_trips where id = (select trip_id from requests where id = p_id) for update;   -- 172: the trip first
+  select * into v_req from requests where id = p_id for update;
+  if not found then raise exception 'Request not found.'; end if;
+  if v_req.status <> 'Cancelled' then
+    raise exception '% is "%", not Cancelled.', v_req.request_number, v_req.status;
+  end if;
+  if v_req.trip_id is not null then
+    select * into v_say from approvals where request_id = p_id order by created_at desc, id desc limit 1;
+    v_to := case when request_total(p_id) <= 0 then 'Draft'
+      when v_say.decision = 'approve' and (v_say.approver_id is not null or v_say.approver <> 'Automatic') and v_say.created_at >= coalesce((v_req.approval_plan ->> 'submitted_at')::timestamptz, v_say.created_at) then 'Paid'
+      when not trip_seen_by_person(p_id) and trip_used(v_req.trip_id, p_id) + request_total(p_id) <= (select free_limit from finance_trips where id = v_req.trip_id) then 'Paid'
+      else 'Submitted' end;
+  else
+  -- Back to Ordered if it had been ordered, else to Approved (To order).
+  v_to := case when v_req.already_paid then 'Paid' when exists (select 1 from order_information where request_id = p_id) then 'Ordered' else 'Approved' end;
+  end if;
+  insert into request_events (request_id, kind, actor_id, actor_name, note)
+  values (p_id, 'restored', auth.uid(), my_display_name(), v_to);
+  if v_to = 'Submitted' then
+    perform trip_ask(p_id);
+    perform enqueue_notification('submitted', p_id, trip_approvers());
+  end if;
+  perform set_config('sg.quiet_status', 'on', true);
+  update requests set status = case when v_to = 'Paid' then 'Received' else v_to end, updated_at = now() where id = p_id;
+  perform set_config('sg.quiet_status', '', true);
+  -- A "Cancelled" message that hasn't gone out yet no longer applies.
+  update notification_outbox set status = 'cancelled', error = 'The request was restored before this was sent.'
+  where request_id = p_id and event = 'cancelled' and status = 'pending';
+  return v_to;
+end;
+$function$;
+
+/* 149's. The one line for several at once (trip_pay_back) isn't true any more either. */
+CREATE OR REPLACE FUNCTION public.undo_paid_back(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare r requests;
+begin
+  perform require_permission('finances.edit');
+  select * into r from requests where id = p_id for update;
+  if r.id is null then raise exception 'Request not found.'; end if;
+  if r.paid_back_on is null then return; end if;   -- somebody undid it already
+  update requests set paid_back_on = null, paid_back_amount = null, paid_back_by = null, updated_at = now() where id = p_id;
+  delete from os_notices where kind = 'paid_back' and (ref_id = p_id or (ref_id = r.trip_id and user_id = r.paid_by));   -- 172: the trip's too
+  -- taken back within minutes, it was a slip: History needs neither line. Later, it says both.
+  if exists (select 1 from request_events where request_id = p_id and kind = 'paid_back' and actor_id = auth.uid() and created_at > now() - interval '10 minutes') then
+    delete from request_events where id = (select max(id) from request_events where request_id = p_id and kind = 'paid_back');
+  else
+    insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, 'paid_back_undone', auth.uid(), my_display_name());
+  end if;
+end;
+$function$;
+
+/* 012's. Something bought on a trip stays with whoever bought it: they are the one who's paid back. */
+CREATE OR REPLACE FUNCTION public.set_request_owner(p_id uuid, p_user_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if not (has_permission('request.review') or has_permission('request.order') or has_permission('settings.edit')) then
+    raise exception 'Your role does not allow changing whose request this is.';
+  end if;
+  if exists (select 1 from requests where id = p_id and trip_id is not null) then raise exception 'This was bought at a competition, so it stays with the person who bought it.'; end if;
+  if p_user_id is not null and not exists (select 1 from profiles where id = p_user_id) then
+    raise exception 'That person no longer has an account.';
+  end if;
+  update requests set created_by = p_user_id, owner_set_by_hand = true, updated_at = now() where id = p_id;
+  if not found then raise exception 'Request not found.'; end if;
+end;
+$function$;
+
+/* 019's. Not a way around the approval of something bought on a trip, nor for one that was paid back. */
+CREATE OR REPLACE FUNCTION public.fix_request_wording(p_id uuid, p_request jsonb, p_items jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_req     requests;
+  v_rf      jsonb := coalesce((select value -> 'requestFields' from app_settings where key = 'form'), '[]');
+  v_if      jsonb := coalesce((select value -> 'itemFields' from app_settings where key = 'form'), '[]');
+  v_keys    text[] := wording_field_keys();
+  v_changes text[] := '{}';
+  v_data    jsonb;
+  v_field   jsonb;
+  v_key     text;
+  v_label   text;
+  v_old     text;
+  v_new     text;
+  v_item    jsonb;
+  v_row     request_items;
+  v_n       int;
+  v_k       text;
+begin
+  select * into v_req from requests where id = p_id for update;
+  if not found then raise exception 'Request not found.'; end if;
+  if v_req.created_by is distinct from auth.uid() and not has_permission('request.review') and not has_permission('request.order') then
+    raise exception 'Only the person who made this request, a Chief Engineer or the Treasurer can fix its wording.';
+  end if;
+  if v_req.trip_id is not null and v_req.paid_back_on is not null then raise exception '% was paid back already, so it stays as it is.', v_req.request_number; end if;   -- 172
+  if v_req.trip_id is not null and v_req.created_by = auth.uid() then raise exception 'Change it under "I bought something".'; end if;
+  if v_req.status in ('Draft', 'Changes Requested') then
+    raise exception '% can still be edited in full: use Edit request.', v_req.request_number;
+  end if;
+  v_data := coalesce(v_req.data, '{}');
+
+  for v_field in select * from jsonb_array_elements(v_rf) loop
+    v_key := v_field ->> 'key';
+    continue when not (v_key = any(v_keys)) or p_request is null or not (p_request ? v_key);
+    v_label := coalesce(nullif(v_field ->> 'label', ''), v_key);
+    v_new := trim(coalesce(p_request ->> v_key, ''));
+    v_old := case v_key when 'title' then coalesce(v_req.title, '')
+                        when 'justification' then coalesce(v_req.justification, '')
+                        else coalesce(v_data ->> v_key, '') end;
+    continue when v_new = v_old;
+    if v_new = '' and (v_key = 'title' or (v_field -> 'required') = 'true'::jsonb) then
+      raise exception '% can''t be empty.', v_label;
+    end if;
+    if (v_field ->> 'maxLength') ~ '^\d+$' and length(v_new) > (v_field ->> 'maxLength')::int then
+      raise exception '% can be at most % characters.', v_label, v_field ->> 'maxLength';
+    end if;
+    if v_key = 'title' then
+      update requests set title = v_new where id = p_id;
+    elsif v_key = 'justification' then
+      update requests set justification = v_new where id = p_id;
+    else
+      v_data := jsonb_set(v_data, array[v_key], to_jsonb(v_new));
+    end if;
+    v_changes := array_append(v_changes, format('%s: "%s" → "%s"', v_label, left(v_old, 120), left(v_new, 120)));
+  end loop;
+  update requests set data = v_data where id = p_id and data is distinct from v_data;
+
+  -- Items: their name and notes only.
+  for v_item in select * from jsonb_array_elements(coalesce(p_items, '[]')) loop
+    select * into v_row from request_items where id = (v_item ->> 'id')::uuid and request_id = p_id;
+    continue when not found;
+    select count(*) + 1 into v_n from request_items
+      where request_id = p_id and (position, id::text) < (v_row.position, v_row.id::text);
+    foreach v_k in array array['item_name', 'notes'] loop
+      continue when not (v_item ? v_k);
+      v_new := trim(coalesce(v_item ->> v_k, ''));
+      v_old := case v_k when 'item_name' then v_row.item_name else v_row.notes end;
+      continue when v_new = v_old;
+      v_label := coalesce((select nullif(f ->> 'label', '') from jsonb_array_elements(v_if) f where f ->> 'key' = v_k),
+                          case v_k when 'item_name' then 'Item name' else 'Notes' end);
+      if v_k = 'item_name' and v_new = '' then raise exception 'Item %: % can''t be empty.', v_n, v_label; end if;
+      if v_k = 'item_name' then
+        update request_items set item_name = v_new where id = v_row.id;
+      else
+        update request_items set notes = v_new where id = v_row.id;
+      end if;
+      v_changes := array_append(v_changes, format('Item %s %s: "%s" → "%s"', v_n, case v_k when 'item_name' then 'name' else lower(v_label) end, left(v_old, 120), left(v_new, 120)));
+    end loop;
+  end loop;
+
+  if cardinality(v_changes) = 0 then return 0; end if;
+  update requests set updated_at = now() where id = p_id;
+  insert into request_events (request_id, kind, actor_id, actor_name, changes)
+  values (p_id, 'edited', auth.uid(), my_display_name(), v_changes);
+  return cardinality(v_changes);
+end;
+$function$;
+
+/* 156's. The receipt somebody was paid back on stays. */
+CREATE OR REPLACE FUNCTION public.delete_attachment(p_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_a attachments;
+begin
+  select * into v_a from attachments where id = p_id;
+  if not found then return null; end if;
+  if v_a.uploaded_by is distinct from auth.uid() and not attachment_access(attachment_kind(v_a), attachment_owner(v_a), true) then
+    raise exception 'You can''t remove this file.';
+  end if;
+  if exists (select 1 from requests where id = v_a.request_id and trip_id is not null and paid_back_on is not null) then   -- 172
+    raise exception 'This was paid back already, so its files stay.';
+  end if;
+  -- 156: a request to be paid back keeps its receipt once it's sent in
+  if v_a.request_id is not null and has_receipt(v_a.request_id) and not has_receipt(v_a.request_id, p_id)
+     and exists (select 1 from requests where id = v_a.request_id and already_paid and status not in ('Draft', 'Changes Requested', 'Cancelled', 'Rejected')) then
+    raise exception 'This is the only receipt on the request. Add the right one first, then remove this one.';
+  end if;
+  delete from attachments where id = p_id;
+  if v_a.sponsor_card_id is not null then
+    perform log_sponsor_activity(v_a.sponsor_card_id, 'file', format('Removed "%s".', coalesce(nullif(v_a.label, ''), nullif(v_a.file_name, ''), v_a.url)));
+  elsif v_a.pm_item_id is not null then
+    perform pmx_log((select project_id from pm_items where id = v_a.pm_item_id), v_a.pm_item_id, 'file',
+      format('Removed "%s"', left(coalesce(nullif(v_a.label, ''), nullif(v_a.file_name, ''), v_a.url), 120)), '{}');
+  end if;
+  if v_a.path is not null and not exists (select 1 from attachments where path = v_a.path) then return v_a.path; end if;
+  return null;
+end;
+$function$;
+
+/* 013's. What was bought on a trip is deleted under "I bought something", where it's kept as Cancelled. */
+CREATE OR REPLACE FUNCTION public.withdraw_request(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_req requests;
+begin
+  select * into v_req from requests where id = p_id for update;
+  if not found then raise exception 'Request not found.'; end if;
+  if v_req.created_by is distinct from auth.uid() then
+    raise exception 'Only the person who made % can withdraw it.', v_req.request_number;
+  end if;
+  if v_req.trip_id is not null then raise exception 'Change or delete it under "I bought something".'; end if;   -- 172
+  if v_req.status <> 'Submitted' then
+    raise exception '% is "%", not Submitted, so it can''t be withdrawn.', v_req.request_number, v_req.status;
+  end if;
+  update requests set status = 'Draft', updated_at = now() where id = p_id;
+  insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, 'withdrawn', auth.uid(), my_display_name());
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.delete_request(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_req requests;
+begin
+  select * into v_req from requests where id = p_id for update;
+  if not found then raise exception 'Request not found.'; end if;
+  if v_req.created_by is distinct from auth.uid() then
+    raise exception 'Only the person who made % can delete it.', v_req.request_number;
+  end if;
+  if v_req.trip_id is not null then raise exception 'Change or delete it under "I bought something".'; end if;   -- 172
+  if v_req.status not in ('Draft', 'Changes Requested') then
+    raise exception '% is "%". Only drafts and requests sent back for changes can be deleted.', v_req.request_number, v_req.status;
+  end if;
+  delete from requests where id = p_id;
+end;
+$function$;
+
+/* 170's. Where people shop on a trip is for whoever sees Finances. */
+CREATE OR REPLACE FUNCTION public.os_logo_uses()
+ RETURNS TABLE(kind text, key text, name text, n integer, here boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with money as materialized (select has_permission('finances.view') or has_permission('finances.edit') as yes),
+  board as materialized (select has_permission('sponsors.view') or has_permission('sponsors.edit') as yes),
+  written as (
+    select 'vendor' as kind, btrim(i.vendor) as name, i.request_id::text as at, false as here
+      from request_items i join requests r on r.id = i.request_id where r.status <> 'Draft' and (r.trip_id is null or (select yes from money))
+    union all select 'bought', btrim(p.vendor), p.id::text, false from finance_purchases p where (select yes from money)
+    union all select 'sponsor', btrim(c.name), c.id::text, c.season = current_season() from sponsor_cards c where (select yes from board)
+    union all select 'fund', btrim(f.name), f.id::text, false from finance_funds f where (select yes from money)),
+  -- each spelling is folded once
+  folded as materialized (select x.name, os_logo_key(x.name) as key from (select distinct w.name from written w where w.name <> '') x)
+  -- the spelling used most; as often: the shortest
+  select w.kind, f.key, substr(mode() within group (order by lpad(length(w.name)::text, 4, '0') || w.name), 5), count(distinct w.at)::int, bool_or(w.here)
+  from written w join folded f on f.name = w.name group by 1, 2;
+$function$;
+
+/* 138's and 146's. They rename the category on requests and then on trips (trips_follow_rename); the trips are locked first here,
+   as everywhere, so it can't get stuck with somebody adding a purchase. */
+CREATE OR REPLACE FUNCTION public.rename_category(p_from text, p_to text, p_drop_budget boolean DEFAULT false)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_from    text := trim(coalesce(p_from, ''));
+  v_to      text := trim(coalesce(p_to, ''));
+  v_b       jsonb := coalesce((select value -> 'budgets' from app_settings where key = 'workflow'), '{}');
+  v_field   text := coalesce(v_b ->> 'field', '');
+  v_amounts jsonb := coalesce(v_b -> 'amounts', '{}');
+  v_old     numeric;
+  v_new     numeric;
+  v_key     text;
+  v_order   jsonb;
+  v_moved   int := 0;
+  v_n       int;
+begin
+  if not (sees_finances() and (has_permission('request.order') or has_permission('workflow.edit'))) then
+    raise exception 'Only the Treasurer can change budgets.';
+  end if;
+  if v_from = '' or v_to = '' then raise exception 'Give the category a name.'; end if;
+  if length(v_to) > 80 then raise exception 'Category names can be at most 80 characters.'; end if;
+
+  perform 1 from finance_trips order by id for update;   -- 172
+  if v_field = 'budget_line' then
+    -- 079: the request holds its budget line, in every status.
+    update requests set data = data || jsonb_build_object('budget_line', v_to), updated_at = now()
+    where lower(trim(data ->> 'budget_line')) = lower(v_from) and not season_closed(season);
+    get diagnostics v_moved = row_count;
+  else
+    -- Requests: point their ledger line at the new category ('' when that's their own answer).
+    with moved as (
+      insert into finance_purchases (request_id, season, category, updated_by)
+      select r.id, r.season,
+             case when lower(trim(form_value(to_jsonb(r), v_field))) = lower(v_to) then '' else v_to end, auth.uid()
+      from requests r
+      where r.status in ('Approved', 'Ordered', 'Received') and not season_closed(r.season)
+        and lower(trim(request_category(r.id, v_field))) = lower(v_from)
+      on conflict (request_id) do update set category = excluded.category, updated_at = now(), updated_by = auth.uid()
+      returning 1)
+    select count(*) into v_moved from moved;
+  end if;
+  -- Purchases added on Finances.
+  update finance_purchases set category = v_to, updated_at = now(), updated_by = auth.uid()
+  where request_id is null and lower(trim(category)) = lower(v_from) and not season_closed(season);
+  get diagnostics v_n = row_count;
+  v_moved := v_moved + v_n;
+
+  -- Budgets: the old one moves over (added to the new one's if both exist).
+  select sum(value::numeric) into v_old from jsonb_each_text(v_amounts) where lower(trim(key)) = lower(v_from);
+  select sum(value::numeric) into v_new from jsonb_each_text(v_amounts) where lower(trim(key)) = lower(v_to) and lower(v_to) <> lower(v_from);
+  if p_drop_budget then v_old := null; end if;
+  for v_key in select key from jsonb_each(v_amounts) where lower(trim(key)) in (lower(v_from), lower(v_to)) loop
+    v_amounts := v_amounts - v_key;
+  end loop;
+  if v_old is not null or v_new is not null then
+    v_amounts := v_amounts || jsonb_build_object(v_to, to_char(coalesce(v_old, 0) + coalesce(v_new, 0), 'FM999999990.00'));
+  end if;
+
+  -- Order: the new name takes the old one's place (or keeps its own, when combining).
+  select coalesce(jsonb_agg(x order by i), '[]') into v_order from (
+    select distinct on (lower(x)) x, i from (
+      select case when lower(trim(v)) in (lower(v_from), lower(v_to)) then v_to else v end as x, i
+      from jsonb_array_elements_text(coalesce(v_b -> 'order', '[]')) with ordinality as t(v, i)) a
+    order by lower(x), i) b;
+
+  update app_settings set
+    value = jsonb_set(jsonb_set(value, '{budgets,amounts}', v_amounts), '{budgets,order}', v_order),
+    updated_at = now(), updated_by = auth.uid()
+  where key = 'workflow' and value ? 'budgets';
+  if lower(v_from) <> lower(v_to) then insert into category_renames (season, from_name, to_name) values (current_season(), v_from, v_to); end if;   -- 138
+  perform season_budgets_rename(v_from, v_to);   -- 097: requests of every season were renamed, so earlier seasons' budgets are too
+  return v_moved;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.org_budget_line_renamed(p_old text, p_new text, p_both boolean, p_kept jsonb DEFAULT '{}'::jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_b    jsonb;
+  v_old  text := org_budget_line_of(p_old);
+  v_word text;
+begin
+  perform 1 from finance_trips order by id for update;   -- 172
+  select value -> 'budgets' into v_b from app_settings where key = 'workflow' for update;
+  if v_old is null then return ''; end if;
+  if os_name_key(p_new) <> os_name_key(p_old) and exists (select 1 from budget_category_names() where os_name_key(name) = os_name_key(p_new)) then return ''; end if;
+  if p_both or exists (select 1 from org_divisions where archived_at is null and os_name_key(name) = os_name_key(p_old)) then
+    v_b := jsonb_set(v_b, '{parents}', coalesce(v_b -> 'parents', '{}') || jsonb_build_object(p_new, v_old));
+    v_word := 'under';
+  else
+    v_b := v_b || jsonb_build_object(
+      'amounts', coalesce((select jsonb_object_agg(case when os_name_key(key) = os_name_key(p_old) then p_new else key end, value) from jsonb_each(v_b -> 'amounts')), '{}'),
+      'parents', coalesce((select jsonb_object_agg(case when os_name_key(key) = os_name_key(p_old) then p_new else key end,
+                                                   case when os_name_key(value) = os_name_key(p_old) then p_new else value end) from jsonb_each_text(v_b -> 'parents')), '{}'),
+      'order', coalesce((select jsonb_agg(case when os_name_key(x) = os_name_key(p_old) then p_new else x end order by i)
+                         from jsonb_array_elements_text(v_b -> 'order') with ordinality t(x, i)), '[]'));
+    update requests set data = data || jsonb_build_object('budget_line', p_new) where os_name_key(data ->> 'budget_line') = os_name_key(p_old) and not season_closed(season)
+      and not coalesce(p_kept -> 'lined', '[]') ? id::text;
+    update finance_purchases set category = p_new where os_name_key(category) = os_name_key(p_old) and not season_closed(season)
+      and not coalesce(p_kept -> 'bought', '[]') ? id::text;
+    if lower(v_old) <> lower(p_new) then insert into category_renames (season, from_name, to_name) values (current_season(), v_old, p_new); end if;
+    perform season_budgets_rename(v_old, p_new);
+    v_word := 'renamed';
+  end if;
+  update app_settings set value = jsonb_set(value, '{budgets}', v_b), updated_at = now(), updated_by = auth.uid() where key = 'workflow';
+  return v_word;
+end;
+$function$;
 
 select public.migration_done(172, '172_trip_purchases.sql');

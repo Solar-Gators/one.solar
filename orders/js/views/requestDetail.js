@@ -350,7 +350,7 @@ function historyEntries(r) {
     }
     if (e.kind === 'cancelled' || e.kind === 'restored') {
       // The Treasurer cancelled it, or put it back (024; 025 says where it went back to).
-      const back = e.note === 'Paid' ? 'Put back (to be paid back)' : e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
+      const back = r.trip_id ? 'Put back' : e.note === 'Paid' ? 'Put back (to be paid back)' : e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
       events.push({
         when: e.created_at,
         text: `<strong>${e.kind === 'cancelled' ? 'Cancelled' : back}</strong> by ${esc(e.actor_name || 'unknown')}`,
@@ -861,7 +861,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         </div>
         <div id="request-files"></div>
         ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
-        ${isLead() ? ownerCard(r, people, names) : ''}
+        ${isLead() && !r.trip_id ? ownerCard(r, people, names) : ''}
         ${deleteCard(r, config)}
       </aside>
     </div>`;
@@ -936,6 +936,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   renderAttachments(el.querySelector('#request-files'), {
     kind: 'request', ownerId: r.id, framed: true,
     canEdit: r.created_by === auth.user.id || isLead(),
+    canRemove: !(r.trip_id && r.paid_back_on),   // 172: what they were paid back on stays
     hint: 'Attach a quote, receipt or spec sheet',
   }).catch(() => {});
 
@@ -1019,9 +1020,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   });
   el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
     const where = r.order ? 'Ordered (On the way)' : 'Approved (To order)';
-    if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
+    if (!(await ask({ title: `Put ${r.request_number} back?`, text: r.trip_id ? 'It counts again if it was approved, or if the trip\'s amount still allows it. Otherwise it waits for approval.' : `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
-    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, on the way' : 'in To order'}.`);
+    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Submitted' ? 'waiting for approval' : to === 'Draft' ? 'it still needs an amount' : to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, on the way' : 'in To order'}.`);
   });
 
   // ---- Treasurer: purchasing step, own notes, deleting (025) ------------------------------------
