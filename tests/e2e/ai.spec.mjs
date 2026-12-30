@@ -73,7 +73,7 @@ async function aiCalls(page, who, tool, args) {
 const first = async (page, query, params) => { const r = await sql(page, query, params); return (r.rows || r)[0]; };
 
 test('133: a member connects their own, with two levels to choose from; a guest can not', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, MEM, ['member']);
   await turnOn(page, 'act');   // as on the live site: a member doesn't see that there is a third level
@@ -106,7 +106,7 @@ test('133: a member connects their own, with two levels to choose from; a guest 
 });
 
 test('an Admin turns it on, sets the limit and leaves an app out', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await open(page, '/account/#/account', '#profile-form');
@@ -149,7 +149,7 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
 });
 
 test('connect, change the level, approve and refuse, disconnect', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await member(page);
@@ -288,7 +288,7 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
 });
 
 test('an order your AI prepared: the page shows the record, one yes each, and the order\'s history says so', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await member(page);
@@ -337,7 +337,7 @@ test('an order your AI prepared: the page shows the record, one yes each, and th
 });
 
 test('a lower limit, a page that doesn\'t load, and links that aren\'t right', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await turnOn(page, 'read');
@@ -378,7 +378,7 @@ test('a lower limit, a page that doesn\'t load, and links that aren\'t right', a
 });
 
 test('the sign-in: signed out first, a failure on either side, a used link, and an app Supabase already knows', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await turnOn(page);
@@ -448,7 +448,7 @@ test('the sign-in: signed out first, a failure on either side, a used link, and 
 });
 
 test('the sign-in: turned off in Supabase, run out half-way, another account, and inside another page', async ({ page }) => {
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['ai-app.example'] });
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await turnOn(page);

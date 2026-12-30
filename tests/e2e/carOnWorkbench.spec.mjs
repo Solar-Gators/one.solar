@@ -61,9 +61,6 @@ async function addCar(page, bytes = boxCar([['CW Power', 'Cells', 'Modules'], ['
   await sql(page, `insert into vault_parts (part, subsystem_id) values ('CW Power / Cells', '${PACK}')`);
   await putFile(page, bytes);
 }
-/** Gainesville's weather is made up: the tests don't wait for the weather service, or fail when it does. */
-const CLEAR = { properties: { textDescription: 'Clear', cloudLayers: [], presentWeather: [] } };
-test.beforeEach(({ context }) => context.route('https://api.weather.gov/**', (r) => r.fulfill({ json: CLEAR, headers: { 'access-control-allow-origin': '*' } })));
 const tip = (page) => page.locator('.pm-car-tip');
 const D1 = `d:${D}`;
 /** The garages stand and the picture is drawn. */

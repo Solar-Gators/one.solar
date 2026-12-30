@@ -9,18 +9,17 @@ export const IGNORED_CONSOLE = [
   /favicon\.ico/, // the dev server has no favicon at the site root
 ];
 
-/** Watch a page: collect errors, and block (and record) any request to the real Supabase. */
-export async function watch(page) {
+/**
+ * Watch a page: collect errors, and block (and record) any request to the real Supabase. `leave`: other sites the test answers for
+ * itself, with a page.route() of its own.
+ */
+export async function watch(page, { leave = [] } = {}) {
   const problems = [];
-  await stayHome(page.context());
+  await stayHome(page.context(), { leave, problems });
   if (process.env.LIKE_GITHUB) await likeGitHub(page);
   page.on('pageerror', (err) => problems.push(`page error: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() === 'error' && !IGNORED_CONSOLE.some((re) => re.test(msg.text()))) problems.push(`console error: ${msg.text()}`);
-  });
-  await page.route(/^https:\/\/[^/]*\.supabase\.co\//, (route) => {
-    problems.push(`request to the real Supabase: ${route.request().url()}`);
-    return route.abort();
   });
   return problems;
 }
@@ -30,21 +29,40 @@ export async function watch(page) {
  *   - the weather is made up;
  *   - code libraries (exact versions) and letters are fetched once and handed out from memory. Letters that can't be had are
  *     left out; a library is tried three times, because the pages can't be tested without it;
+ *   - the real Supabase is refused, and counts as a problem;
  *   - everything else gets an empty answer.
- * A test's own page.route() still goes first.
+ *
+ * It asks the browser itself for the https requests only. Playwright's own route() stops every request on its way, our hundred
+ * files a page too, which was half of the time a page took to load.
  */
-export const stayHome = (context) => context.route((url) => /^https?:$/.test(url.protocol) && !['localhost', '127.0.0.1'].includes(url.hostname), async (route) => {
-  const url = new URL(route.request().url());
-  const headers = { 'access-control-allow-origin': '*' };
-  if (url.hostname === 'api.weather.gov') return route.fulfill({ headers, json: { properties: { textDescription: 'Clear', cloudLayers: [], presentWeather: [] } } });
+export async function stayHome(context, { leave = [], problems = [] } = {}) {
+  const guard = async (page) => {
+    const cdp = await context.newCDPSession(page);
+    cdp.on('Fetch.requestPaused', async ({ requestId, request }) => {
+      const url = new URL(request.url);
+      const act = leave.includes(url.hostname) ? ['Fetch.continueRequest', {}]
+        : /\.supabase\.co$/.test(url.hostname) ? (problems.push(`request to the real Supabase: ${url.href}`), ['Fetch.failRequest', { errorReason: 'BlockedByClient' }])
+          : await fromHome(url, request.headers['User-Agent'] || request.headers['user-agent']);
+      await cdp.send(act[0], { requestId, ...act[1] }).catch(() => {});   // the page went on meanwhile
+    });
+    await cdp.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
+  };
+  context.on('page', (page) => guard(page).catch(() => {}));   // (a page that is closed again at once)
+  await Promise.all(context.pages().map(guard));
+}
+/** The answer to a request for another site, as the browser wants it. */
+async function fromHome(url, agent) {
+  const answer = (type, body = '', status = 200) => ['Fetch.fulfillRequest', { responseCode: status, body: Buffer.from(body).toString('base64'),
+    responseHeaders: [['access-control-allow-origin', '*'], ...(type ? [['content-type', type]] : [])].map(([name, value]) => ({ name, value })) }];
+  if (url.hostname === 'api.weather.gov') return answer('application/json', JSON.stringify({ properties: { textDescription: 'Clear', cloudLayers: [], presentWeather: [] } }));
   const letters = /^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
-  if (!letters && url.hostname !== 'cdn.jsdelivr.net') return route.fulfill({ status: 204, headers });
-  if (!fetched.has(url.href)) fetched.set(url.href, fromOutside(url.href, letters ? 1 : 3, route.request().headers()['user-agent']));
+  if (!letters && url.hostname !== 'cdn.jsdelivr.net') return answer('', '', 204);
+  if (!fetched.has(url.href)) fetched.set(url.href, fromOutside(url.href, letters ? 1 : 3, agent));
   const file = await fetched.get(url.href);
-  if (file) return route.fulfill({ headers: { ...headers, 'content-type': file.type }, body: file.body });
+  if (file) return answer(file.type, file.body);
   fetched.delete(url.href);
-  return letters ? route.fulfill({ headers: { ...headers, 'content-type': 'text/css' }, body: '' }) : route.abort();
-});
+  return letters ? answer('text/css') : ['Fetch.failRequest', { errorReason: 'Failed' }];
+}
 const fetched = new Map();
 async function fromOutside(url, tries, agent) {
   for (let i = 1; i <= tries; i++) {
@@ -68,11 +86,26 @@ async function likeGitHub(page) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW) || 2 });
 }
 
-/** Open a page, wait for its landmark, then give late scripts a moment to throw. */
+/** Open a page, wait for its landmark, then until it has everything it asked for, so late scripts have had their moment to throw. */
 export async function open(page, path, landmark) {
   await page.goto(path);
   await expect(page.locator(landmark).first()).toBeVisible();
-  await page.waitForTimeout(500);
+  await quiet(page);
+}
+
+/**
+ * The page is loaded, its database has answered every question, and for a tenth of a second nothing new was asked or fetched. At
+ * most five seconds: some pages always have something going on. A page without the practice database can't say: half a second there.
+ */
+export async function quiet(page) {
+  let was = '', since = Date.now();
+  for (const start = since; Date.now() - since < 100 && Date.now() - start < 5000;) {
+    const is = await page.evaluate(() => (window.fakeWaiting ? `${window.fakeWaiting()} ${document.readyState} ${performance.getEntriesByType('resource').length} ${location.pathname}` : 'none'))
+      .catch((e) => { if (page.isClosed()) throw e; return 'moving on'; });   // on its way to the next page (sign-in/)
+    if (is === 'none') return page.waitForTimeout(500);
+    if (is !== was || !is.startsWith('0 complete')) [was, since] = [is, Date.now()];
+    await page.waitForTimeout(20);
+  }
 }
 
 /*
