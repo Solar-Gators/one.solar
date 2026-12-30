@@ -8,6 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, answer, sql } from './helpers.mjs';
+import { demoProject } from '../support/gatorwire-demo.mjs';
 
 const TEST_PASS = ['ai', 'fake', 'mode', 'only', '4471'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'ai-admin@ufl.edu', password: TEST_PASS };
@@ -492,5 +493,43 @@ test('the sign-in: turned off in Supabase, run out half-way, another account, an
   await page.route('**/framing-test-2', (route) => route.fulfill({ contentType: 'text/html', body: '<iframe name="framed" width="900" height="600" src="/account/#/account/ai"></iframe>' }));
   await page.goto('/framing-test-2');
   await expect(page.frameLocator('iframe[name="framed"]').locator('.account-page')).toContainText("doesn't work inside another page");
+  expect(problems).toEqual([]);
+});
+
+test('173: GatorWire: a pin looked up, a wire added, and giving access only after two clicks here', async ({ page }) => {
+  const problems = await watch(page);
+  const wide = async (name) => { if (process.env.AI_SHOTS) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.AI_SHOTS}/${name}.png` }); } };
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await turnOn(page);
+  await member(page);
+  await sql(page, `insert into ai_connections (user_id, client_id, name, level) select id, $1, 'Practice Claude', 'admin' from profiles where email = $2`, [CLIENT, ADMIN.email]);
+  await sql(page, `select gw_start('Demo car', null, 'file', null, $1) from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $2), false)) who`, [JSON.stringify(demoProject()), ADMIN.email]);
+  const pin = (await aiCalls(page, ADMIN, 'look_up', { name: 'gatorwire_look', fields: { thing: 'bulkhead plug', pin: '1' } })).data;
+  expect(pin.pins[0].goes_to).toEqual(['Battery: CAN H', 'Dash: CAN H']);
+  const made = await aiCalls(page, ADMIN, 'do', { name: 'gatorwire_add_wires', fields: { version: pin.version, wires: [{ from: 'Fan plug', from_pin: '1', to: 'Fan', to_pin: '+', gauge: '18 AWG', color: 'red', length: '20 cm' }] } });
+  expect(made.data.done).toBe('Added: W-016.');
+  expect((await aiCalls(page, ADMIN, 'do', { name: 'gatorwire_give_access', fields: { person: MEM.name } })).data.waiting).toBe(true);
+
+  await open(page, '/account/#/account/ai', '[data-request]');
+  const card = page.locator('[data-request]');
+  await expect(card).toContainText('Let this person change the wiring?');
+  await expect(card).toContainText('Can change the wiring of every car');
+  await wide('your-ai-with-a-request');
+  await shot(page, '30-gatorwire-request');
+  await card.getByRole('button', { name: 'Give access' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText(MEM.name);
+  await wide('confirm-asked-again');
+  await answer(page);
+  await expect(card).toHaveCount(0);
+  expect((await first(page, 'select count(*)::int n from gw_editors')).n).toBe(1);
+  await expect(page.locator('.ai-page')).toContainText('Prepared: Give someone access to change the wiring');
+  await wide('your-ai-after-the-yes');
+
+  // The page opens what the AI saved: the new wire is there.
+  await open(page, '/gatorwire/', '.studio-shell');
+  await page.locator('.diagram-paper g[data-cell-id="cell-J-003"]').click();
+  await expect(page.locator('.gw-side')).toContainText('W-016 to Fan');
+  await wide('gatorwire-after-the-ai');
   expect(problems).toEqual([]);
 });

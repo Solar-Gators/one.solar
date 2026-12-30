@@ -178,7 +178,7 @@ export async function renderYourAi(el) {
         try {
           await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
           recount();
-          toast(yes ? 'Done. The history says your AI prepared it and you confirmed it.' : 'Nothing changed.');
+          toast(!yes ? 'Nothing changed.' : r.action === 'ability' ? 'Done. It stays listed under Earlier requests.' : 'Done. The history says your AI prepared it and you confirmed it.');
           await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
         } catch (err) {
           // the records moved while the page was open: show them as they are now
