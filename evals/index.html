@@ -3136,7 +3136,7 @@ function notesHTML(e){
 }
 
 /** The line above the letter: whose it is and from when, and what can be done with it. */
-const openTopHTML = (e, badge, acts) => `<div class="tb ev-top"><p class="ev-about">${[e.member_name || `Unnamed ${lc(L(S(e), "subject"))}`, (e.semester || "").trim()].filter(Boolean).map(esc).join(", ")}${badge} <span class="savest" id="saveState"></span></p><div class="tb-a">${acts}</div></div>`;
+const openTopHTML = (e, badge, acts, about = [e.member_name || `Unnamed ${lc(L(S(e), "subject"))}`, (e.semester || "").trim()].filter(Boolean).map(esc).join(", ")) => `<div class="tb ev-top"><p class="ev-about" data-crumb="${about}">${about}${badge} <span class="savest" id="saveState"></span></p><div class="tb-a">${acts}</div></div>`;
 /** Every type but the member eval is named in the letter's second line, unless its title is that name already. */
 const letterType = e => (e.type_id || "member") !== "member" && /\b(eval|evaluation|review)s?\b/i.test(typeName(e)) ? typeName(e) : "";
 /** 055: why someone sees an eval that isn't theirs: their role can "See every eval (troubleshooting)". */

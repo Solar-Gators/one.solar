@@ -68,7 +68,8 @@ export const isHome = (hash, home) => {
 export function linkAppName(name = document.querySelector('.topbar .brand > .brand-app')) {
   if (!name) return;
   const home = appHome();
-  const a = Object.assign(document.createElement('a'), { className: name.className, href: home, textContent: name.textContent, title: `${name.textContent}: first page` });
+  const a = Object.assign(document.createElement('a'), { className: name.className, href: home, title: `${name.textContent.trim()}: first page` });
+  a.append(...name.childNodes);   // with the app's mark, where there is one
   a.addEventListener('click', (e) => {
     if (!e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && isHome(location.hash, home)) e.preventDefault();
   });
