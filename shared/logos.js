@@ -131,8 +131,11 @@ function paint() {
   document.dispatchEvent(new CustomEvent('os-logos'));
 }
 
-/** The list is here (or can't be had: then there is nothing to offer). */
-export const logosReady = () => (ask ? load() : Promise.resolve());
+/** The list is here (or can't be had: then there is nothing to offer). The one this browser kept is enough; a newer one follows. */
+export function logosReady() {
+  const asked = ask ? load() : null;
+  return list ? Promise.resolve() : asked || Promise.resolve();
+}
 /** The logo a name has: { id, name, look, … }, or undefined. */
 export const logoOf = (name) => byKey.get(logoKey(name));
 /** The shop a pasted link belongs to, if it's on the list or among the vendors people buy from: its name, else ''. */

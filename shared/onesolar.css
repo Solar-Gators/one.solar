@@ -1395,6 +1395,7 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
 .pm-pick-opt.is-current .pm-pick-box { background: var(--orange); border-color: var(--orange); }
 .pm-pick-opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 /* Names while typing (orders/js/suggestNames.js) */
+.os-names .pm-pick-list { grid-template-columns: minmax(0, 1fr); }
 .os-names .pm-pick-opt { padding: 7px 8px; }
 .os-names-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-names mark { background: none; color: inherit; font-weight: 700; }
