@@ -78,7 +78,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Browser smoke and workflow tests
-        run: node tests/run-browser.mjs ${{ matrix.shard }}/8
+        run: node tests/run-browser.mjs ${{ matrix.shard }}/8 --workers=2
         env:
           CI: 'true'
 
