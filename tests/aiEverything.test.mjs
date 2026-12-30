@@ -148,7 +148,8 @@ await test('sixty calls a minute, all doors together', async () => {
 });
 
 await test('prepare: nothing changes until the person confirms, and they see the records, not the AI\'s words', async () => {
-  const said = await t.does(mel, 'zz_break', { lamp: 'desk', note: 'Trust me' });
+  await db.exec(`insert into zz_lamps values ('hall', 2, '')`);
+  const said = await t.does(mel, 'zz_break', { lamp: 'desk', note: 'Trust me' }, { other: { lamp: 'hall' } });
   assert.ok(said.waiting && /Nothing has changed yet/.test(said.done) && /account\/ai/.test(said.link));
   assert.equal(await bright(), 4);
   assert.equal((await t.by(mel, 'ai_log_recent')).mine[0].title, 'Prepared: Switch a lamp off for good');
@@ -201,7 +202,7 @@ await test('nothing is cut on the page the person confirms on: a long old value 
   const old = 'o'.repeat(5000);
   const next = `${'n'.repeat(5000)}\nand the end`;
   await db.query(`update zz_lamps set words = $1 where id = 'desk'`, [old]);
-  await t.does(mel, 'zz_words', { lamp: 'desk', words: next });
+  await t.does(mel, 'zz_words', { lamp: 'desk', words: next }, { other: { lamp: 'hall' } });
   assert.deepEqual((await t.waiting(mel))[0].facts.rows, [['Label', old, next]]);
   await t.confirm(mel);
   assert.equal((await one(`select words from zz_lamps where id = 'desk'`)).words, next);
@@ -213,6 +214,21 @@ await test('nothing is cut on the page the person confirms on: a long old value 
   await assert.rejects(t.does(mel, 'zz_words', { lamp: 'desk', words: 'y' }), /words \(a text of/, 'and one it cuts');
   await db.query('delete from ai_requests');
   await db.query(`update zz_lamps set bright = 7, words = '' where id = 'desk'`);
+});
+
+await test('a field the page hides is found, whatever kind it is', async () => {
+  const hides = async (name, props, fields, check = '') => {
+    await db.exec(`create or replace function aix_${name}(a jsonb) returns jsonb language sql as $$ select '{}'::jsonb $$;
+      create or replace function aix_${name}_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin ${check} return '{"title": "Do it?", "yes": "Yes", "name": "Something"}'; end $$`);
+    await db.query('select ai_abilities_add($1)', [JSON.stringify([{ name, app: 'inventory', kind: 'prepare', title: name, description: 'Only for this test.', props, required: Object.keys(props) }])]);
+    await assert.rejects(t.does(mel, name, fields), /must show these fields in full/, name);
+  };
+  await hides('zz_choice', { way: { type: 'string', enum: ['give', 'take'] } }, { way: 'give' });
+  await hides('zz_answer', { on: { type: 'boolean' } }, { on: true });
+  await hides('zz_number', { n: { type: 'integer', max: 5 } }, { n: 5 });
+  await hides('zz_day', { day: { type: 'string', format: 'date' } }, { day: '2027-12-31' });
+  await hides('zz_person', { who: { type: 'string' } }, { who: 'Eve Everyday' }, `if not exists (select 1 from profiles where full_name = a ->> 'who') then raise exception 'Nobody is called that.'; end if;`);
+  await db.query(`delete from ai_requests`);
 });
 
 await test('one function decides at which level preparing is open', async () => {

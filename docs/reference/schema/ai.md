@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (156)
+## Functions the website calls (158)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:236
 - `ai_abilities_open()` → jsonb · 173:205
@@ -113,75 +113,77 @@ Read: only through functions
 - `ai_waiting(off jsonb)` → jsonb · 168:344
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
-- `aix_gatorwire_access(a jsonb)` → jsonb · 173:1154
-- `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1469
-- `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1349
-- `aix_gatorwire_answer(a jsonb)` → jsonb · 173:1599
-- `aix_gatorwire_answer_shows(a jsonb)` → jsonb · 173:1589
-- `aix_gatorwire_ask_access(a jsonb)` → jsonb · 173:1532
-- `aix_gatorwire_checks(a jsonb)` → jsonb · 173:1118
-- `aix_gatorwire_divisions(a jsonb)` → jsonb · 173:1684
-- `aix_gatorwire_divisions_shows(a jsonb)` → jsonb · 173:1669
-- `aix_gatorwire_end_access(a jsonb)` → jsonb · 173:1573
-- `aix_gatorwire_end_access_shows(a jsonb)` → jsonb · 173:1562
-- `aix_gatorwire_find(a jsonb)` → jsonb · 173:1093
-- `aix_gatorwire_give_access(a jsonb)` → jsonb · 173:1558
-- `aix_gatorwire_give_access_shows(a jsonb)` → jsonb · 173:1546
-- `aix_gatorwire_history(a jsonb)` → jsonb · 173:1144
-- `aix_gatorwire_lock(a jsonb)` → jsonb · 173:1614
-- `aix_gatorwire_lock_shows(a jsonb)` → jsonb · 173:1603
-- `aix_gatorwire_look(a jsonb)` → jsonb · 173:962
-- `aix_gatorwire_name_version(a jsonb)` → jsonb · 173:1512
-- `aix_gatorwire_overview(a jsonb)` → jsonb · 173:940
-- `aix_gatorwire_pins(a jsonb)` → jsonb · 173:1411
-- `aix_gatorwire_remove_wires(a jsonb)` → jsonb · 173:1373
-- `aix_gatorwire_rename(a jsonb)` → jsonb · 173:1489
-- `aix_gatorwire_rename_car(a jsonb)` → jsonb · 173:1629
-- `aix_gatorwire_restore(a jsonb)` → jsonb · 173:1521
-- `aix_gatorwire_set(a jsonb)` → jsonb · 173:1320
-- `aix_gatorwire_start_car(a jsonb)` → jsonb · 173:1654
-- `aix_gatorwire_start_car_shows(a jsonb)` → jsonb · 173:1641
-- `aix_gatorwire_wires(a jsonb)` → jsonb · 173:1041
-- `aix_gw_all_pins(x jsonb, id text)` → jsonb · 173:902
-- `aix_gw_asked(p text, OUT words text[], OUT gauge text)` → record · 173:1020
-- `aix_gw_asking(p text)` → jsonb · 173:1578
+- `aix_gatorwire_access(a jsonb)` → jsonb · 173:1187
+- `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1502
+- `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1382
+- `aix_gatorwire_answer(a jsonb)` → jsonb · 173:1632
+- `aix_gatorwire_answer_shows(a jsonb)` → jsonb · 173:1622
+- `aix_gatorwire_ask_access(a jsonb)` → jsonb · 173:1565
+- `aix_gatorwire_checks(a jsonb)` → jsonb · 173:1151
+- `aix_gatorwire_divisions(a jsonb)` → jsonb · 173:1717
+- `aix_gatorwire_divisions_shows(a jsonb)` → jsonb · 173:1702
+- `aix_gatorwire_end_access(a jsonb)` → jsonb · 173:1606
+- `aix_gatorwire_end_access_shows(a jsonb)` → jsonb · 173:1595
+- `aix_gatorwire_find(a jsonb)` → jsonb · 173:1120
+- `aix_gatorwire_give_access(a jsonb)` → jsonb · 173:1591
+- `aix_gatorwire_give_access_shows(a jsonb)` → jsonb · 173:1579
+- `aix_gatorwire_history(a jsonb)` → jsonb · 173:1177
+- `aix_gatorwire_lock(a jsonb)` → jsonb · 173:1647
+- `aix_gatorwire_lock_shows(a jsonb)` → jsonb · 173:1636
+- `aix_gatorwire_look(a jsonb)` → jsonb · 173:988
+- `aix_gatorwire_name_version(a jsonb)` → jsonb · 173:1545
+- `aix_gatorwire_overview(a jsonb)` → jsonb · 173:966
+- `aix_gatorwire_pins(a jsonb)` → jsonb · 173:1444
+- `aix_gatorwire_remove_wires(a jsonb)` → jsonb · 173:1406
+- `aix_gatorwire_rename(a jsonb)` → jsonb · 173:1522
+- `aix_gatorwire_rename_car(a jsonb)` → jsonb · 173:1662
+- `aix_gatorwire_restore(a jsonb)` → jsonb · 173:1554
+- `aix_gatorwire_set(a jsonb)` → jsonb · 173:1353
+- `aix_gatorwire_start_car(a jsonb)` → jsonb · 173:1687
+- `aix_gatorwire_start_car_shows(a jsonb)` → jsonb · 173:1674
+- `aix_gatorwire_wires(a jsonb)` → jsonb · 173:1067
+- `aix_gw_all_pins(x jsonb, id text)` → jsonb · 173:928
+- `aix_gw_asked(p text, OUT words text[], OUT gauge text)` → record · 173:1046
+- `aix_gw_asking(p text)` → jsonb · 173:1611
+- `aix_gw_between(x jsonb, from jsonb, to text[], most int)` → TABLE(from_node text, from_pin text, node text, pin text, s… · 173:871
 - `aix_gw_boxes(ds jsonb, drawing text)` → jsonb · 173:788
-- `aix_gw_car(car text)` → jsonb · 173:1170
-- `aix_gw_cycle(p text)` → uuid · 173:1619
-- `aix_gw_done(x jsonb, version int, words text, more jsonb)` → jsonb · 173:1228
-- `aix_gw_end(x jsonb, thing text, pin text)` → jsonb · 173:1242
+- `aix_gw_car(car text)` → jsonb · 173:1203
+- `aix_gw_cycle(p text)` → uuid · 173:1652
+- `aix_gw_done(x jsonb, version int, words text, more jsonb)` → jsonb · 173:1261
+- `aix_gw_end(x jsonb, thing text, pin text)` → jsonb · 173:1275
 - `aix_gw_facts()` → TABLE(list text, field text, key text, place text, type tex… · 173:732
-- `aix_gw_find(x jsonb, name text, kinds text[])` → TABLE(id text, name text, kind text, list text) · 173:860
-- `aix_gw_find_pin(x jsonb, id text, pin text, any bool)` → text · 173:910
-- `aix_gw_fits(wire text, a_words text, a_pin text, b_words text, b_pin text, signal text, s jsonb, words text[], gauge text, color text, q text)` → bool · 173:1032
-- `aix_gw_fresh(x jsonb, said int, ids text[], wires bool)` → void · 173:1197
-- `aix_gw_gauge(p text)` → text · 173:1016
-- `aix_gw_harness(x jsonb, name text)` → text · 173:1082
-- `aix_gw_has(p text, words text[])` → bool · 173:1028
-- `aix_gw_in()` → bool · 173:1165
-- `aix_gw_key(p text)` → text · 173:898
-- `aix_gw_line(p text)` → text · 173:1240
-- `aix_gw_lines(x jsonb)` → TABLE(id text, a text, b text) · 173:1003
-- `aix_gw_may_change()` → bool · 173:1166
-- `aix_gw_may_give()` → bool · 173:1167
-- `aix_gw_new_harness(x jsonb, name text)` → jsonb · 173:1309
-- `aix_gw_next(list jsonb, prefix text)` → text · 173:1233
+- `aix_gw_find(x jsonb, name text, kinds text[])` → TABLE(id text, name text, kind text, list text) · 173:886
+- `aix_gw_find_pin(x jsonb, id text, pin text, any bool)` → text · 173:936
+- `aix_gw_fits(wire text, a_words text, a_pin text, b_words text, b_pin text, signal text, s jsonb, words text[], gauge text, color text, q text)` → bool · 173:1058
+- `aix_gw_fresh(x jsonb, said int, ids text[], wires bool)` → void · 173:1230
+- `aix_gw_gauge(p text)` → text · 173:1042
+- `aix_gw_harness(x jsonb, name text)` → text · 173:1109
+- `aix_gw_has(p text, words text[])` → bool · 173:1054
+- `aix_gw_in()` → bool · 173:1198
+- `aix_gw_key(p text)` → text · 173:924
+- `aix_gw_line(p text)` → text · 173:1273
+- `aix_gw_lines(x jsonb)` → TABLE(id text, a text, b text) · 173:1029
+- `aix_gw_may_change()` → bool · 173:1199
+- `aix_gw_may_give()` → bool · 173:1200
+- `aix_gw_new_harness(x jsonb, name text)` → jsonb · 173:1342
+- `aix_gw_next(list jsonb, prefix text)` → text · 173:1266
 - `aix_gw_node(end jsonb)` → text · 173:803
 - `aix_gw_open(car text)` → jsonb · 173:771
-- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 173:927
-- `aix_gw_part(ds jsonb, ids text[], wires bool)` → jsonb · 173:1211
+- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 173:953
+- `aix_gw_part(ds jsonb, ids text[], wires bool)` → jsonb · 173:1244
 - `aix_gw_pin(end jsonb)` → text · 173:804
-- `aix_gw_pin_renamed(ds jsonb, kind text, id text, pins jsonb, old text, new text)` → jsonb · 173:1392
-- `aix_gw_reach(x jsonb, from jsonb)` → TABLE(from_node text, from_pin text, node text, pin text, k… · 173:842
+- `aix_gw_pin_renamed(ds jsonb, kind text, id text, pins jsonb, old text, new text)` → jsonb · 173:1425
+- `aix_gw_reach(x jsonb, from jsonb)` → TABLE(from_node text, from_pin text, node text, pin text, k… · 173:857
 - `aix_gw_read(record jsonb, key text, place text, parts jsonb)` → jsonb · 173:747
 - `aix_gw_said(record jsonb, list text, parts jsonb, harnesses jsonb)` → jsonb · 173:758
-- `aix_gw_save(x jsonb, ds jsonb, drawio text)` → int · 173:1219
+- `aix_gw_save(x jsonb, ds jsonb, drawio text)` → int · 173:1252
+- `aix_gw_steps(x jsonb)` → TABLE(a text, ap text, b text, bp text, how text) · 173:842
 - `aix_gw_things(x jsonb)` → TABLE(id text, name text, kind text, list text, box text, b… · 173:807
-- `aix_gw_top(x jsonb)` → jsonb · 173:936
+- `aix_gw_top(x jsonb)` → jsonb · 173:962
 - `aix_gw_wire_row(x jsonb, id text, from text, to text, record jsonb)` → jsonb · 173:832
 - `aix_gw_wires(x jsonb)` → TABLE(id text, a_node text, a_pin text, a_words text, b_nod… · 173:821
-- `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1255
-- `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1297
+- `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1288
+- `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1330
 
 ## Helpers, only used inside the database (21)
 

@@ -711,15 +711,15 @@ begin
   return c.version + 1;
 end;
 $$;
--- 134's, and: the rows of AIs are counted by themselves, so a busy AI can't push somebody's own work out
+-- 134's, and: the rows of AIs are counted by themselves, for each day and week too, so a busy AI can't push somebody's own work out
 create or replace function public.gwx_thin(p_car uuid)
 returns void language sql security definer set search_path = public, pg_temp
 as $$
   with r as (
     select id, kind, name, version, saved_at,
       row_number() over (partition by by_ai order by version desc) as n,
-      row_number() over (partition by os_day(saved_at) order by version desc) as in_day,
-      row_number() over (partition by date_trunc('week', os_day(saved_at)::timestamp) order by version desc) as in_week
+      row_number() over (partition by by_ai, os_day(saved_at) order by version desc) as in_day,
+      row_number() over (partition by by_ai, date_trunc('week', os_day(saved_at)::timestamp) order by version desc) as in_week
     from gw_versions where car_id = p_car)
   delete from gw_versions v using r, gw_cars c
   where v.id = r.id and c.id = p_car and r.version <> c.version and r.name = '' and r.kind not in ('blank', 'copy', 'file')
@@ -838,22 +838,48 @@ as $$
   from (select aix_gw_said(p_record, 'segments', x -> 'parts', x -> 'harnesses') as s) y
 $$;
 
-/** Everything that hangs together with each of these pins ([{node, pin}]): through connectors, splices and halves plugged into each other, up to and including the items at the far ends. */
-create or replace function public.aix_gw_reach(x jsonb, p_from jsonb)
-returns table (from_node text, from_pin text, node text, pin text, kind text) language sql immutable set search_path = public, pg_temp
+/** Every step from one pin to the next: along a wire, into the half that is plugged in, or inside a splice. runs.js goes the same ways. */
+create or replace function public.aix_gw_steps(x jsonb)
+returns table (a text, ap text, b text, bp text, how text) language sql immutable set search_path = public, pg_temp
 as $$
-  with recursive t as materialized (select t.id, t.kind, t.pins, t.record from aix_gw_things(x) t where t.kind <> 'box'),
-  w as materialized (select a_node as a, a_pin, b_node as b, b_pin from aix_gw_wires(x) where a_node is not null and b_node is not null),
+  with t as materialized (select t.id, t.kind, t.pins, t.record from aix_gw_things(x) t where t.kind <> 'box'),
+  w as materialized (select id, a_node as a, a_pin, b_node as b, b_pin from aix_gw_wires(x) where a_node is not null and b_node is not null),
   mates as (select m, a.pins as pa, b.pins as pb from jsonb_array_elements(x #> '{ds,matings}') m join t a on a.id = m ->> 'connector_a' join t b on b.id = m ->> 'connector_b'),
   joined as (select m ->> 'connector_a' as a, p ->> 'pin' as ap, m ->> 'connector_b' as b, p ->> 'pin' as bp from mates, jsonb_array_elements(pa) p where m #>> '{mapping,kind}' = 'identity' and pb @> jsonb_build_array(jsonb_build_object('pin', p ->> 'pin'))
     union all select m ->> 'connector_a', p ->> 'a', m ->> 'connector_b', p ->> 'b' from mates, jsonb_array_elements(case when jsonb_typeof(m #> '{mapping,pairs}') = 'array' then m #> '{mapping,pairs}' else '[]' end) p where m #>> '{mapping,kind}' is distinct from 'identity'),
   splice as (select t.id as a, p ->> 'pin' as ap, t.id as b, q ->> 'pin' as bp from t, jsonb_array_elements(pins) p, jsonb_array_elements(pins) q where t.kind = 'splice' and record #>> '{bonding,kind}' = 'all_common'
     union all select t.id, p, t.id, q from t, jsonb_array_elements(case when jsonb_typeof(record #> '{bonding,groups}') = 'array' then record #> '{bonding,groups}' else '[]' end) g, jsonb_array_elements_text(g) p, jsonb_array_elements_text(g) q
-      where t.kind = 'splice' and record #>> '{bonding,kind}' is distinct from 'all_common'),
-  steps as materialized (select a, a_pin as ap, b, b_pin as bp from w union select b, b_pin, a, a_pin from w union select a, ap, b, bp from joined union select b, bp, a, ap from joined union select a, ap, b, bp from splice where ap <> bp),
+      where t.kind = 'splice' and record #>> '{bonding,kind}' is distinct from 'all_common')
+  select a, a_pin, b, b_pin, id from w union select b, b_pin, a, a_pin, id from w union select a, ap, b, bp, 'mate' from joined union select b, bp, a, ap, 'mate' from joined union select a, ap, b, bp, 'splice' from splice where ap <> bp
+$$;
+
+/** Everything that hangs together with each of these pins ([{node, pin}]): through connectors, splices and halves plugged into each other, up to and including the items at the far ends. */
+create or replace function public.aix_gw_reach(x jsonb, p_from jsonb)
+returns table (from_node text, from_pin text, node text, pin text, kind text) language sql immutable set search_path = public, pg_temp
+as $$
+  with recursive t as materialized (select t.id, t.kind from aix_gw_things(x) t where t.kind <> 'box'),
+  steps as materialized (select distinct a, ap, b, bp from aix_gw_steps(x)),
   r as (select f ->> 'node' as fn, f ->> 'pin' as fp, f ->> 'node' as n, f ->> 'pin' as p, true as go from jsonb_array_elements(p_from) f
     union select r.fn, r.fp, s.b, s.bp, t.kind <> 'item' from r join steps s on s.a = r.n and s.ap = r.p join t on t.id = s.b where r.go)
   select distinct r.fn, r.fp, r.n, r.p, t.kind from r join t on t.id = r.n where (r.n, r.p) is distinct from (r.fn, r.fp)
+$$;
+
+/**
+ * The plugs and splices between these pins and each pin of p_to, only those on a way there and not what hangs off to the side: armsFrom in runs.js.
+ * No wire twice on one way, and no pin arrived at twice. Splices in a loop can't make it hang: it stops after p_most steps ("cut").
+ */
+create or replace function public.aix_gw_between(x jsonb, p_from jsonb, p_to text[], p_most int default 20000)
+returns table (from_node text, from_pin text, node text, pin text, stops text[], cut boolean) language sql immutable set search_path = public, pg_temp
+as $$
+  with recursive t as materialized (select t.id, t.kind from aix_gw_things(x) t where t.kind <> 'box'),
+  steps as materialized (select * from aix_gw_steps(x)),
+  r as (select f ->> 'node' as fn, f ->> 'pin' as fp, f ->> 'node' as n, f ->> 'pin' as p, true as go, false as inside, array[(f ->> 'node') || E'\n' || (f ->> 'pin')] as seen, '{}'::text[] as used, '{}'::text[] as via from jsonb_array_elements(p_from) f
+    union all select r.fn, r.fp, s.b, s.bp, t.kind <> 'item', s.how = 'splice', case when s.how = 'splice' then r.seen else r.seen || (s.b || E'\n' || s.bp) end, case when s.how in ('splice', 'mate') then r.used else r.used || s.how end, case when s.how = 'splice' then r.via else r.via || s.b end
+      from r join steps s on s.a = r.n and s.ap = r.p join t on t.id = s.b
+      where r.go and case when s.how = 'splice' then not r.inside else not s.how = any (r.used) and not (s.b || E'\n' || s.bp) = any (r.seen) end),
+  ways as materialized (select * from r limit p_most)
+  select fn, fp, n, p, array(select distinct v from ways o, unnest(o.via) v where (o.fn, o.fp, o.n, o.p) = (ways.fn, ways.fp, ways.n, ways.p) and v not in (ways.fn, ways.n)), (select count(*) from ways) >= p_most
+  from ways where n = any (p_to) group by fn, fp, n, p
 $$;
 
 /** The one thing somebody means, by its id, its name, or words from its name. p_kinds: 'item', 'connector', 'splice', 'box', 'wire'. Not sure: it says what there is instead of guessing. */
@@ -1066,9 +1092,10 @@ begin
   if v_one is not null and v_two is not null and v ->> 'total' = '0' and coalesce(a ->> 'q', '') || coalesce(a ->> 'missing', '') || coalesce(a ->> 'gauge', '') || coalesce(a ->> 'color', '') || coalesce(a ->> 'harness', '') = '' then
     with t as materialized (select t.id, t.called, t.kind from aix_gw_things(x) t where t.kind <> 'box'),
     r as materialized (select r.* from aix_gw_reach(x, (select coalesce(jsonb_agg(jsonb_build_object('node', o, 'pin', p ->> 'pin')), '[]') from unnest(v_one) o, jsonb_array_elements(aix_gw_all_pins(x, o)) p)) r),
-    j as (select ta.called || ': ' || r.from_pin as a, tb.called || ': ' || r.pin as b, r.from_node, r.from_pin, row_number() over (order by ta.called, r.from_pin, tb.called, r.pin) as n, count(*) over () as total
-      from r join t ta on ta.id = r.from_node join t tb on tb.id = r.node where r.node = any (v_two) and not r.node = any (v_one))
-    select jsonb_agg(ai_lean(jsonb_build_object('from', j.a, 'to', j.b, 'goes_through', (select jsonb_agg(distinct t.called) from r join t on t.id = r.node where r.from_node = j.from_node and r.from_pin = j.from_pin and r.kind <> 'item' and not r.node = any (v_two)), 'of', j.total)) order by j.n)
+    j as (select ta.called || ': ' || r.from_pin as a, tb.called || ': ' || r.pin as b, r.from_node, r.from_pin, r.node, r.pin, row_number() over (order by ta.called, r.from_pin, tb.called, r.pin) as n, count(*) over () as total
+      from r join t ta on ta.id = r.from_node join t tb on tb.id = r.node where r.node = any (v_two) and not r.node = any (v_one)),
+    s as materialized (select * from aix_gw_between(x, (select jsonb_agg(distinct jsonb_build_object('node', from_node, 'pin', from_pin)) from j where n <= 30), v_two))
+    select jsonb_agg(ai_lean(jsonb_build_object('from', j.a, 'to', j.b, 'goes_through', (select jsonb_agg(distinct t.called) from s join t on t.id = any (s.stops) where (s.from_node, s.from_pin, s.node, s.pin) = (j.from_node, j.from_pin, j.node, j.pin)), 'not_every_way_followed', nullif((select bool_or(cut) from s), false), 'of', j.total)) order by j.n)
     into v_near from j where j.n <= 30;
     v := v || case when v_near is null then '{"says": "Nothing joins them: no wire goes straight between them, and none through plugs and splices either."}'::jsonb
       else jsonb_build_object('says', 'No wire goes straight between them, but these pins are joined through the plugs and splices on the way. gatorwire_look with a pin shows its wires.',
@@ -1093,7 +1120,7 @@ $$;
 create or replace function public.aix_gatorwire_find(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-declare x jsonb := aix_gw_open(a ->> 'car'); f record; q record; v_box text; v_q text[]; v jsonb;
+declare x jsonb := aix_gw_open(a ->> 'car'); f record; q record; v_box text; v_key text; v_q text[]; v jsonb;
 begin
   select * into q from aix_gw_asked(a ->> 'q');
   v_q := ai_words(a ->> 'q');
@@ -1107,9 +1134,15 @@ begin
       and (cardinality(v_q) = 0 or ai_has(concat_ws(' ', t.id, t.name, (select string_agg(value, ' ') from jsonb_each_text(s - 'missing'))), v_q))), a, 30);
   if cardinality(v_q) > 0 and coalesce(a ->> 'kind', '') = '' then   -- the words can also be a pin's name or be on a wire
     v := v || ai_lean(jsonb_build_object(
-      'pins', (select jsonb_agg(p) from (select t.called || ': ' || (p ->> 'pin') as p from aix_gw_things(x) t, jsonb_array_elements(t.pins) p where (ai_has(concat_ws(' ', p ->> 'pin', p ->> 'label'), v_q) or (length(aix_gw_key(a ->> 'q')) > 2 and strpos(aix_gw_key(p ->> 'pin'), aix_gw_key(a ->> 'q')) > 0)) and (v_box is null or t.box = v_box) order by 1 limit 25) y),
-      'wires', (select jsonb_agg(w) from (select aix_gw_wire_row(x, w.id, w.a_words, w.b_words, w.record) as w from aix_gw_wires(x) w where v_box is null
-          and aix_gw_fits(w.id, null, null, null, null, null, aix_gw_said(w.record, 'segments', x -> 'parts', x -> 'harnesses'), q.words, q.gauge, null, null) order by w.o limit 15) y)));
+      'pins', (select jsonb_agg(p order by n) filter (where n <= 25) || case when count(*) > 25 then jsonb_build_array(jsonb_build_object('all', count(*))) else '[]' end from (select row_number() over (order by t.called || ': ' || (p ->> 'pin')) as n, t.called || ': ' || (p ->> 'pin') as p from aix_gw_things(x) t, jsonb_array_elements(t.pins) p where (ai_has(concat_ws(' ', p ->> 'pin', p ->> 'label'), v_q) or (length(aix_gw_key(a ->> 'q')) > 2 and strpos(aix_gw_key(p ->> 'pin'), aix_gw_key(a ->> 'q')) > 0)) and (v_box is null or t.box = v_box) ) y),
+      'wires', (select jsonb_agg(case when n <= 15 then aix_gw_wire_row(x, id, a_words, b_words, record) end order by n) filter (where n <= 15) || case when count(*) > 15 then jsonb_build_array(jsonb_build_object('all', count(*))) else '[]' end from (select w.*, row_number() over (order by w.o) as n from aix_gw_wires(x) w where v_box is null
+          and aix_gw_fits(w.id, null, null, null, null, null, aix_gw_said(w.record, 'segments', x -> 'parts', x -> 'harnesses'), q.words, q.gauge, null, null)) y)));
+    -- how many there are in all, when not every one is shown
+    foreach v_key in array array['pins', 'wires'] loop
+      if v -> v_key -> -1 ? 'all' then
+        v := v || jsonb_build_object(v_key || '_total', v -> v_key -> -1 -> 'all', 'more', true, 'to_see_more', 'Not every pin and wire that fits is shown. Use more words, or a box; gatorwire_wires lists every wire.') || jsonb_build_object(v_key, (v -> v_key) - -1);
+      end if;
+    end loop;
   end if;
   return v;
 end;
