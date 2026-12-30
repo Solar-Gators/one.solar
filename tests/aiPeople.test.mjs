@@ -290,6 +290,11 @@ await test('New season: answers, the plan and its steps', async () => {
   assert.deepEqual([c.choices.leavers, c.choices.orders, Object.keys(c.choices.outside), Object.keys(c.done)], [{ [lee]: mel }, { drafts: 'move', approved: 'keep', ordered: 'ask', submitted: 'leave' }, ['github'], ['1']]);
   await t.refused(/hasn't started/, admin, 'season_finish_people');
   await t.refused(/once the season has started/, admin, 'season_money', { copy_budgets: true });
+  // unfinished work, Space by Space
+  for (const [name, key] of [['Shop', 'SHO'], ['Trailer', 'TRA']]) { const p = await t.by(admin, 'pm_save_project', null, JSON.stringify({ name, key })); await t.by(admin, 'pm_create_item', null, JSON.stringify({ project_id: p.id, type_id: (await one('select id from pm_types where project_id = $1 and archived_at is null order by sort limit 1', [p.id])).id, title: 'Left ' + name })); }
+  await t.does(admin, 'season_work', { space: 'Shop', choice: 'archive', note: 'x' }, { other: { space: 'Trailer' } });
+  await t.confirm(admin);
+  assert.ok((await t.look(admin, 'season_plan', { show: 'spaces' })).spaces.some((x) => x.space === 'Shop' && x.decided === 'archive'));
   // last season's purchases and money still to come, the ones the page asks about
   const from = (await one("select value ->> 'season' as s from app_settings where key = 'general'")).s;
   await db.exec(`insert into finance_purchases (season, description, amount, dept_status, category) values ('${from}', 'Glue', 20, 'to_submit', 'Shell'), ('${from}', 'Tape', null, 'sent', 'Shell'), ('${from}', 'Paid', 7.5, 'paid', 'Shell'), ('${from}', 'Off', 9, 'cancelled', 'Shell');
