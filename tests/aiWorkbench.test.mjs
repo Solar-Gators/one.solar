@@ -695,6 +695,14 @@ await test('the history leaves out links to apps the team left out', async () =>
   assert.deepEqual(await said(['files']), ['ORD-77', 'QX-1', 'Data sheet']);
 });
 
+await test('only for people on the team: every ability here, and every page before a yes, refuses a guest and a former member', async () => {
+  const former = await t.person('Fay Former', ['alumni']);
+  const mine = [...new Set([...readFileSync(new URL('../supabase/migrations/174_ai_workbench.sql', import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
+  assert.ok(mine.length > 90);
+  for (const who of [guest, former]) for (const name of mine) await assert.rejects(t.raw(who, name, {}), undefined, name);   // in these words, or already because it finds no such Space
+  assert.deepEqual((await all("select proname from pg_proc where proname = any($1) and prosrc not like '%perform ai_team_only();%'", [mine.map((x) => 'aix_' + x)])).map((x) => x.proname), []);
+});
+
 await test('everything an AI prepares: each field it passes is on the page in full, or refused', async () => {
   // One call that works for each ability, then every field on its own with a value that can be found again: [value, what the page says], or a pattern: refused in these words.
   await by(admin, 'pm_save_project', pack.id, { visibility: 'team', team_role_id: (await one("select id from pm_roles where project_id = $1 and key = 'viewer'", [pack.id])).id });
