@@ -9,7 +9,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc, errorBox } from '../../ui.js';
-import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, level, levelChoices, aiName } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, level, levelChoices, offered, aiName } from './core.js';
 
 const card = (title, html) => `<section class="card ai-consent"><h1 tabindex="-1">${title}</h1>${html}</section>`;
 const back = '<a class="btn" href="#/account/ai">Go to Your AI</a>';
@@ -88,7 +88,7 @@ export async function renderAiConnect(el, { params }) {
     <p class="muted small">The AI gave its name itself, so check the address. Go on only if you just started this from your own AI${to.here ? ' on this device' : ''}. Not you? Choose Don't allow, sign out, and start again from your AI.</p>
     ${already ? `<p class="alert alert-info">It's connected already, as "${esc(level(already.level).label)}". Allowing it again changes that to what you pick here.</p>` : ''}
     <form novalidate>
-      <fieldset class="ai-choices"><legend>What may it do?</legend>${levelChoices('level', 'read', { highest: home.highest, ceiling: home.ceiling, lists: true })}</fieldset>
+      <fieldset class="ai-choices"><legend>What may it do?</legend>${levelChoices('level', 'read', { highest: offered(home), ceiling: home.ceiling, lists: true })}</fieldset>
       <p class="muted small">What it looks up is sent to the company that makes it. You can change this or disconnect it any time, on Your AI.</p>
       <div data-errors></div>
       ${actions('<button type="button" class="btn" data-no>Don\'t allow</button><button type="submit" class="btn btn-primary">Allow</button>')}

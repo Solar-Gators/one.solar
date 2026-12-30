@@ -99,8 +99,6 @@ export async function seed(db) {
     if (r.status !== 200) throw new Error(`Practice data: ${fn}: ${r.body.message}`);
     return r.body;
   };
-  // The third level (asking for role, setting and order changes) is put away on the live site (133). Here it's there, so it stays tried.
-  await db.exec("create or replace function public.ai_highest() returns text language sql immutable set search_path = public, pg_temp as $$ select 'admin' $$; revoke execute on function public.ai_highest() from public, anon, authenticated");
   const people = {};
   for (const [key, [name, roles]] of Object.entries(PEOPLE)) {
     people[key] = `00000000-0000-4000-8000-${String(Object.keys(people).length + 1).padStart(12, '0')}`;
@@ -198,7 +196,7 @@ Going around the AI server, with the same tokens (JSON arguments by name; nearly
   POST ${address}/rest/<function>     GET ${address}/rest/<table>
 The same person on the website, for example to approve a request (ai_home lists them):
   POST ${address}/site/ai_home            {}
-  POST ${address}/site/ai_request_decide  {"p_id": "…", "p_yes": true}
+  POST ${address}/site/ai_request_confirm  {"p_id": "…", "p_seen": "facts.seen from /site/ai_home"}
 `;
 
 export async function start({ port = PORT } = {}) {

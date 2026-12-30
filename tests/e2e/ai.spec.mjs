@@ -76,7 +76,7 @@ test('133: a member connects their own, with two levels to choose from; a guest 
   const problems = await watch(page);
   await page.setViewportSize(LAPTOP);
   await signUp(page, MEM, ['member']);
-  await turnOn(page);
+  await turnOn(page, 'act');   // as on the live site: a member doesn't see that there is a third level
   await open(page, '/account/#/account', '#profile-form');
   await page.getByRole('link', { name: 'Open Your AI' }).click();
   await expect(page.locator('#ai-address')).toBeVisible();
@@ -139,7 +139,7 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await expect(page.locator('.os-toast')).toContainText('Solar Evals is left out');
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Everyday changes', exact: true })).toBeChecked();
-  await expect(page.locator('[name="ceiling"]')).toHaveCount(2);   // the third is put away (133)
+  await expect(page.locator('[name="ceiling"]')).toHaveCount(3);   // the Admin sees the third, and it isn't chosen (168)
   await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
   await shot(page, '05b-admin-on');
   await page.getByRole('link', { name: 'Connect yours on Your AI' }).click();
@@ -153,8 +153,6 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
   await member(page);
-  // the third level is put away (133): here it's back, so approving and refusing stay tried
-  await sql(page, `create or replace function public.ai_highest() returns text language sql immutable set search_path = public, pg_temp as $$ select 'admin' $$`);
   await turnOn(page);
   await open(page, '/account/#/account/ai', '#ai-address');
   await expect(page.locator('#ai-address')).toHaveValue(/\/functions\/v1\/ai$/);
@@ -213,8 +211,8 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   const card = (text) => page.locator('[data-request]', { hasText: text });
   await expect(page.locator('[data-request]')).toHaveCount(2);
   await expect(card('Milo Member')).toContainText('Treasurer');
-  await expect(card('Milo Member')).toContainText('Asked by Practice Claude');
-  await expect(card('Change the setting “team name (Team settings)”')).toHaveCount(1);
+  await expect(card('Milo Member')).toContainText('Prepared by Practice Claude');
+  await expect(card('Change this setting?')).toContainText('team name (Team settings)');
   const did = page.locator('.ai-log li');
   await expect(did.first()).toContainText('Asked you to change a setting');
   await expect(page.locator('.ai-log')).toContainText('Tried to ask for a role change');
@@ -243,10 +241,10 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   // Turned off: it can be refused, not approved.
   await sql(page, `update app_settings set value = value || '{"on": false}' where key = 'ai'`);
   await again(page, '[data-request]');
-  await expect(card('Milo Member').getByRole('button', { name: 'Approve' })).toBeDisabled();
+  await expect(card('Milo Member').getByRole('button', { name: 'Change the roles' })).toBeDisabled();
   await expect(card('Milo Member')).toContainText('Turned off');
   await shot(page, '10d-off');
-  await card('team name').getByRole('button', { name: 'Refuse' }).click();
+  await card('team name').getByRole('button', { name: "Don't do this" }).click();
   await expect(page.locator('.os-toast')).toContainText('Nothing changed');
   await expect(card('team name')).toHaveCount(0);
   expect((await first(page, `select value ->> 'teamName' t from app_settings where key = 'general'`)).t).not.toBe('Sun Gators');
@@ -254,14 +252,14 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await again(page, '[data-request]');
 
   const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
-  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await card('Milo Member').getByRole('button', { name: 'Change the roles' }).click();
   await expect(page.locator('.ask-dialog')).toBeVisible();
   await shot(page, '11-approve-twice');
   await answer(page, false);
   expect(await roles()).toBe('member');
-  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await card('Milo Member').getByRole('button', { name: 'Change the roles' }).click();
   expect(await answer(page)).toContain('Treasurer');
-  await expect(page.locator('.os-toast')).toContainText('Approved and done');
+  await expect(page.locator('.os-toast')).toContainText('you confirmed it');
   expect(await roles()).toBe('treasurer');
   await expect(page.locator('[data-os-inbox-count]:visible')).toHaveCount(0);   // nothing waits any more
 
@@ -272,9 +270,10 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await again(page, '[data-request]');
   await expect(page.locator('.ai-past', { hasText: 'Moon Gators' })).toContainText('Expired');
   await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = $1 on conflict do nothing`, [MEM.email]);
-  await card('Milo Member').getByRole('button', { name: 'Approve' }).click();
+  await card('Milo Member').getByRole('button', { name: 'Change the roles' }).click();
   await answer(page);
-  await expect(card('Milo Member').getByRole('alert')).toContainText('nothing was done');
+  await expect(card('Milo Member')).toContainText('changed after your AI prepared it');
+  await expect(card('Milo Member').getByRole('button', { name: 'Change the roles' })).toBeDisabled();
   await shot(page, '12-changed-since');
 
   await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
@@ -285,6 +284,55 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(page.locator('#ai-connected')).toBeFocused();
   expect((await aiCalls(page, ADMIN, 'whoami', {})).code).toBe('not_connected');
   expect(await grants(page), 'Supabase forgot it too').toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('an order your AI prepared: the page shows the record, one yes each, and the order\'s history says so', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await member(page);
+  await turnOn(page);
+  await sql(page, `insert into ai_connections (user_id, client_id, name, level) select id, $2, 'Practice Claude', 'admin' from profiles where email = $1`, [ADMIN.email, CLIENT]);
+  await sql(page, `update app_settings set value = value || '{"budgets": {"field": "budget_line", "amounts": {"Battery": "3000"}, "parents": {}, "block": true}}' where key = 'workflow'`);
+  const order = async (num, title, items) => {
+    await sql(page, `insert into requests (request_number, title, status, season, requester, subsystem, needed_by, justification, data, created_by)
+      select $1, $2, 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), full_name, 'Battery', '2027-02-01', 'For the next pack', '{"budget_line": "Battery"}', id from profiles where email = $3`, [num, title, MEM.email]);
+    for (const [i, [name, quantity, price]] of items.entries()) await sql(page, `insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, $2, $3, 'Example Metals', $4, $5 from requests where request_number = $1`, [num, i + 1, name, quantity, price]);
+  };
+  await order('EX-101', 'Nickel strip and cell holders', [['Nickel strip 0.2 mm', 4, 12.5], ['Cell holder 4x5', 30, 1.1]]);
+  await order('EX-102', 'Bigger spot welder', [['Spot welder', 1, 3400]]);
+  await order('EX-103', 'Heat shrink', [['Heat shrink 30 mm', 10, 4]]);
+  for (const args of [{ order: 'EX-103', decision: 'approve' }, { order: 'EX-102', decision: 'reject', note: 'We can borrow one from the lab this season.' }, { order: 'EX-101', decision: 'approve' }]) {
+    const said = await aiCalls(page, ADMIN, 'request_order_decision', args);
+    expect(said.error, JSON.stringify(said)).toBeUndefined();
+  }
+  const status = async (num) => (await first(page, 'select status from requests where request_number = $1', [num])).status;
+  await open(page, '/account/#/account/ai', '[data-request]');
+  const card = (text) => page.locator('[data-request]', { hasText: text });
+  await expect(page.locator('[data-request]')).toHaveCount(3);
+  await expect(card('EX-101')).toContainText('Approve this order?');
+  await expect(card('EX-101')).toContainText('$83.00');
+  await expect(card('EX-101')).toContainText('After this: $2,917.00 left.');
+  await expect(card('EX-101')).toContainText('4 × Nickel strip 0.2 mm, $50.00');
+  await expect(card('EX-102')).toContainText('your AI wrote');
+  await expect(page.getByRole('button', { name: /all/i })).toHaveCount(0);
+  await shot(page, '20-confirm-orders', { dark: true });
+  // the order moves while the page is open: nothing happens, and the page shows it
+  await sql(page, `update request_items set quantity = 40 where item_name = 'Heat shrink 30 mm'`);
+  await card('EX-103').getByRole('button', { name: 'Approve the order' }).click();
+  await expect(card('EX-103')).toContainText('changed after your AI prepared it');
+  await expect(card('EX-103').getByRole('button', { name: 'Approve the order' })).toBeDisabled();
+  await shot(page, '21-confirm-changed', { dark: true });
+  expect(await status('EX-103')).toBe('Submitted');
+  await card('EX-102').getByRole('button', { name: 'Reject the order' }).click();
+  await expect(card('EX-102')).toHaveCount(0);
+  await card('EX-101').getByRole('button', { name: 'Approve the order' }).click();
+  await expect(card('EX-101')).toHaveCount(0);
+  expect([await status('EX-101'), await status('EX-102'), await status('EX-103')]).toEqual(['Approved', 'Rejected', 'Submitted']);
+  await open(page, '/orders/#/requests/EX-101', '.timeline');
+  await expect(page.locator('.timeline')).toContainText('Prepared by their AI, confirmed by Ada Admin.');
+  await shot(page, '22-history', { dark: true });
   expect(problems).toEqual([]);
 });
 

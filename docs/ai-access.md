@@ -11,8 +11,8 @@ see and nothing more. Guests and former members can't connect one.
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Everyday changes (`act`) | Also comment, make and change Workbench items, and add Vault folders and file links, where you may |
-| Changes and admin requests (`admin`): **put away for now**, see [Who may](#who-may-and-the-third-level) | Also *ask* for role, setting and order decisions. Nothing happens until you press Approve on the website, within 24 hours. A waiting request is in your Inbox and on Today |
+| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, save an order as your own draft, and add Vault folders and file links, where you may |
+| Changes and admin requests (`admin`): **closed until an Admin raises the team's limit**, see [Who may](#who-may-and-the-third-level) | Also *prepare* a decision on an order (approve, send back, reject, mark as ordered), a role change or a simple setting. Nothing happens until you confirm it on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
@@ -27,7 +27,27 @@ An AI reads every earlier answer again with each new question, so many small loo
 - **Search by separate words**, also in what an order contains: "M5 bolts" finds "Bolt, M5x20".
 - **Tables:** lists of three or more go out as `columns` and `rows` (`compact` in `ai-mcp.js`), and Amazon links without their tracking.
 
+- **Since 168:** lists give 15 rows and the total (`limit` up to 50), what is the same in every row is said once (`same`), and empty things are left out.
+  An app may keep the tool list for five minutes; a tool that was turned off since is still refused.
+
 When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat.
+
+### The same as you, and never more (migration 168)
+
+- **Long texts.** One item or order opened by itself comes whole. Several at once are cut, say so, and leave out the version that a new
+  description needs. A text that is only the beginning of what is there is refused.
+- **Two people at once.** A change to a description or to answers needs the version the AI read. If somebody changed the item since, nothing is saved and the AI hears
+  who changed what. For one value (a date, a name, a move) the version is optional, and the answer says what it was before.
+- **Fields the team shows to leads only** (Admin → Request page) are left out for the same people as on the page, also in search, filters and sums.
+- **An app left out** in Admin → AI access is left out of every answer, not only of its own tools.
+- **Moves:** `get_item` lists only those this person can make, and what a move asks for. Moves that need an approval are named, never made.
+- **Events:** an answer to an invitation goes through `ev_rsvp`, like the buttons on the event's page. Only somebody invited, not after it is over or cancelled.
+- **CE Scope Map:** `scope_map` reads it for anyone on the team, as its page does (`ai_scope_map`), and says it is preliminary. 162's own functions, which also change it, stay closed to AIs.
+- **Solar Evals:** `evals` reads through the same read rules as the pages. On top of them, nobody's AI says that an eval about them exists before
+  they may read it as its subject, even if a role lets them read every eval. Nothing is written or shared. Admin → AI access → Solar Evals turns it on and off.
+- **Orders:** `create_order_draft` only ever saves a draft (new, or from an earlier order like "Order again"). The person opens the link, adds what is missing (a
+  receipt for a refund) and submits it. The same draft asked for twice in a day is saved once.
+- **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.
 
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
@@ -40,8 +60,11 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 - `ai_run` checks every call again: may you use this, are you still on the team, is it switched on, is this app still connected, does the
   level cover it, is the app left out, too many calls? Then it runs with your own rights.
 - What a role allows is written down when an AI asks to give it to somebody. If that changed before you approve, nothing is done.
-- An AI can't approve its own request: approving needs the website's sign-in, and the summary you read there is written by
-  the database from the real records.
+- **An AI prepares, its person confirms** (`ai_request_confirm`). That needs the website's sign-in. The page shows what the records say at that moment (`ai_request_facts`): the
+  order with its items, total and budget, or the person with their roles before and after. The AI's own words are only its note, marked as such.
+  - The yes carries a fingerprint of what was shown. If any of it changed, or the order or roles aren't as they were when it was prepared, nothing happens.
+  - One yes for each. There is no "approve all", at most 20 can wait, and a newer one about the same record takes the place of the last.
+  - It runs through the same functions as the site's own buttons, with the rights you have when you press. The history says "Prepared by their AI, confirmed by" and your name.
 - **The server checks the gate itself** before it serves a tool: with the AI's own sign-in it tries to read a table and to list files. If the table isn't
   refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
@@ -57,7 +80,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   that isn't connected here. Disconnecting makes it forget that one. Don't use this Supabase project's OAuth server for anything else.
 
 ## Trying it on this computer
-`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the third level is on too). Open that address for the practice sign-ins and the
+`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is at the third level). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
 Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
@@ -163,8 +186,11 @@ The check runs before **every** request, the website's too. If it is what fails,
 ## Who may, and the third level
 Migration 130 let only Admins connect one. Since 133 everyone on the team may (`ai_who_may`), with two levels. Guests and former members can't.
 
-`Changes and admin requests` is put away, not removed: `ai_highest()` says `act`, so nobody can choose it, a connection that has it counts as `act`,
-and an AI isn't shown its tools. To bring it back, a new migration returns `admin` from that function; the pages and tests follow by themselves.
+`Changes and admin requests` was put away in 133 and is back since 168, but closed. Opening it takes two steps, both on the site:
+1. An Admin raises the limit: **Admin → AI access → The most any AI may do**. Until then only Admins see that the level exists.
+2. Each person chooses it for their own AI under **My account → Your AI**. Nobody gets it by themselves.
+
+Lowering the limit closes it at once, also for what was already waiting. To put it away again, a new migration returns `act` from `ai_highest()`.
 **To close it to Admins again** (say, after a problem), a new migration puts 130's `ai_who_may` back. Faster: turn it off in Admin → AI access.
 
 ## About the signing key
