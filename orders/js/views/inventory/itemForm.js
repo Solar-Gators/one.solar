@@ -8,6 +8,7 @@ import { guardLeaving, changedSince, releaseGuard } from '../../leaveGuard.js';
 import { inv } from '../../inventory/api.js';
 import { HAZARDS } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions } from './kit.js';
+import { suggestNames } from '../../suggestNames.js';
 
 const field = (id, label, input, hint = '', span = 'span-2') =>
   `<div class="field ${span}"><label for="${id}">${label}</label>${input}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
@@ -106,6 +107,7 @@ export async function renderInvItemForm(el, ctx) {
       el.querySelector('[data-dup-box]').hidden = id || !found.some((m) => m.reasons.some((r) => /^Same (manufacturer|supplier|name)/.test(r)));
     }, 300);
   };
+  if (form.supplier) suggestNames(form.supplier, { kinds: ['vendor'], label: 'Suppliers' });
   ['name', 'mpn', 'supplier_pn'].forEach((n) => form[n]?.addEventListener('input', lookup));
   if (!id && (it.name || it.mpn)) lookup();
   guardLeaving(form, changedSince(form));

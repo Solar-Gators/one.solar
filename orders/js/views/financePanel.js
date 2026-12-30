@@ -14,6 +14,7 @@ import { orgOptions, orgFields } from './financeAdd.js';
 import { suggestNames } from '../suggestNames.js';
 import { endedBand } from '../seasonMenu.js';
 import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack } from './financePurchases.js';
+import { companyName, vendorTile } from '../../../shared/look.js';
 
 const SHORT = { sent: 'Sent', dept_approved: 'Approved' };
 const input = (f, value, attrs = '') => `<input data-f="${f}" value="${esc(value ?? '')}" ${attrs}>`;
@@ -77,7 +78,7 @@ export function panelHTML(l, s) {
       ${line('Refunded so far', refundedSoFar(l))}
       ${line('Category', category)}
       ${line('For', own ? org : esc(l.request.subsystem || ''))}
-      ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
+      ${line('Vendor', mine && schema >= 137 ? `<span class="os-tile-in">${l.vendor ? vendorTile(l.vendor, { size: 'sm', name: '' }) : ''}${input('vendor', l.vendor, 'maxlength="120" placeholder="Who sold it" aria-label="Vendor"')}</span>` : companyName(l.kind === 'request' ? l.request.vendors?.[0] : l.vendor, esc(vendorOf(l))))}
       ${own ? '' : line(l.pay ? 'Paid by' : 'Asked by', esc((l.pay && l.request.paid_by_name) || l.request.requester || ''))}
       ${line(l.pay ? 'Paid on' : 'Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
       ${l.pay ? '' : line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}

@@ -5,7 +5,7 @@ import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
 import { shownStatus } from '../../shared/shown-words.js';
 import { whoAsks, leftSince } from './whoAsked.js';
-import { dateChip, daysTo, face, initials, teamToday, SOON_DAYS } from '../../shared/look.js';
+import { dateChip, daysTo, face, initials, teamToday, SOON_DAYS, companyName } from '../../shared/look.js';
 
 export { howItWorks, helpOpen } from '../../shared/help.js';
 /**
@@ -350,7 +350,7 @@ export const COLUMNS = {
     sort: (r) => r.needed_by,
     dirLabels: { asc: 'soonest first', desc: 'latest first' },
   },
-  vendors: { label: 'Vendor', cell: (r) => esc(r.vendors.join(', ') || '—'), sort: (r) => r.vendors[0] },
+  vendors: { label: 'Vendor', cell: (r) => companyName(r.vendors[0], esc(r.vendors.join(', '))) || '—', sort: (r) => r.vendors[0] },
   approvedOn: {
     label: 'Approved',
     cell: (r) => listDate(r.latest_approval?.created_at),

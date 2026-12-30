@@ -112,6 +112,8 @@ export function vendorTile(vendor, { size = 'md', name = vendor || 'No vendor ye
   const logo = vendor && logoFor?.(vendor, SIZES[size][1]);
   return tileHtml(logo ? logo.inner : esc(vendorLetters(vendor)), logo ? logo.cls : 'is-vendor', size, name, logoFor && vendor ? ` data-logo="${esc(vendor)}"${logo?.style ? ` style="${esc(logo.style)}"` : ''}` : '');
 }
+/** A company's name in a list or a line, its tile in front. html: the name as a link or with more in it. The one way to write such a name (tests/logoPlaces.test.mjs). */
+export const companyName = (name, html = esc(name)) => (name ? `<span class="os-company">${vendorTile(name, { size: 'sm', name: '' })}<span>${html}</span></span>` : '');
 let logoFor = null;
 /** logos.js: what stands in a company's tile, (name, icon size) → { inner, cls, style } or null. */
 export function useLogos(fn) {

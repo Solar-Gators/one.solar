@@ -11,6 +11,7 @@
  */
 import { esc, fmtMoney, fmtPrice, errorBox } from '../ui.js';
 import { importableFields, readItemFile, parsePasted, findHeaderRow, guessMapping, guessByContent, toItems, byVendor, downloadItemTemplate } from '../itemImport.js';
+import { companyName } from '../../../shared/look.js';
 
 const colName = (n) => {
   let s = '';
@@ -209,7 +210,7 @@ export function openItemImport({ config, oneVendor, hasItems, currentVendor = ''
         <tbody>${result.found.map(({ row, item: i, dnp: off, on }) => `<tr class="${on ? '' : 'is-muted'}"><td><input type="checkbox" id="imp-row-${row}" data-row="${row}" ${on ? 'checked' : ''} aria-label="Import ${esc(i.item_name)}"></td>
           <td>${esc(i.item_name)}${off ? ' <span class="muted small">(do not fit)</span>' : ''}${i.part_number && i.part_number !== i.item_name ? `<div class="muted small">${esc(i.part_number)}</div>` : ''}</td><td class="num">${esc(i.quantity)}</td>
           ${i.unit_price ? `<td class="num">${fmtPrice(Number(i.unit_price))}</td><td class="num">${fmtMoney(Number(i.unit_price) * Number(i.quantity))}</td>`
-            : '<td class="num" colspan="2"><span class="item-needs small">needs a price</span></td>'}${hasVendor ? `<td>${esc(i.vendor || '')}</td>` : ''}</tr>`).join('')}</tbody>
+            : '<td class="num" colspan="2"><span class="item-needs small">needs a price</span></td>'}${hasVendor ? `<td>${companyName(i.vendor)}</td>` : ''}</tr>`).join('')}</tbody>
         <tfoot><tr><td colspan="4"><strong>${noPrice ? 'Total so far' : 'Total'}</strong> <span class="muted small">(before shipping${noPrice ? `; ${noPrice} without a price ${noPrice === 1 ? "isn't" : "aren't"} counted` : ''})</span></td><td class="num"><strong>${noPrice && noPrice === result.items.length ? '—' : fmtMoney(result.items.reduce((s, i) => s + Number(i.unit_price || 0) * Number(i.quantity), 0))}</strong></td>${hasVendor ? '<td></td>' : ''}</tr></tfoot>
       </table></div>` : ''}
 

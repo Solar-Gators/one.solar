@@ -14,6 +14,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Kind**: an icon in a tinted square | `kindTile('request', { size: 'sm' / 'md' / 'lg', name })`. `name: ''` where the words stand beside it |
 | A Workbench kind of work | `kindTile(workKind(type), { name: type.name })` |
 | **A company** (vendor, sponsor, funding source): its logo or icon, else two letters on white | `vendorTile('Volt Hut', { size, name })`. `name: ''` where the name stands beside it. Logos come from [`shared/logos.js`](../shared/logos.js), on every page of the Orders code; Home keeps letters |
+| The same **in a list or a line, with its name** | `companyName(name)`, or `companyName(name, linkHtml)`. `tests/logoPlaces.test.mjs` fails when a page writes a vendor, sponsor or funding source without one, and lists the places left out and why |
 | **Names to pick from while typing**, with their logo | `suggestNames(input, { kinds: ['vendor'] })` in `orders/js/suggestNames.js` |
 | **Status in a list** | `statusPill({ name, color, category, fill })`. In Workbench: `statusChip(status)`, which knows the fill |
 | The shape alone, and how full each step is | `statusShape(fill, { size, name })`, or `statusMark(status)` for a Workbench status; `stepFills(steps)` |

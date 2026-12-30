@@ -1133,6 +1133,7 @@ export async function renderRequestForm(el, ctx) {
     renderRequestForm(el, ctx);
   });
   if (oneVendor) suggestNames(vendorInput, { kinds: ['vendor'], label: 'Vendors' });
+  else form.addEventListener('focusin', (e) => e.target.matches('[data-ifield="vendor"]:not([role])') && suggestNames(e.target, { kinds: ['vendor'], label: 'Vendors' }));
 
   drawShared();
   renderRows();

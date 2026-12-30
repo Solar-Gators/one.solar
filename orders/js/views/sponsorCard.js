@@ -8,7 +8,7 @@
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
-import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath, vendorTile } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath, vendorTile, companyName } from '../../../shared/look.js';
 import { pressToChange } from '../logoPages.js';
 import { icon } from '../../../shared/icons.js';
 import { isInKind } from '../ledger.js';
@@ -125,7 +125,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       pick: (at) => pickSponsorPerson(at, card.owner_id, 'Lead', 'Nobody yet') },
     { key: 'follow_up', label: 'Follow up', html: dateChip(card.follow_up, { what: 'Follow up', done: !working }), pick: (at) => pickDate(at, card.follow_up, { label: 'Follow up' }) },
     { key: 'kind', label: 'Type', html: esc(card.kind), pick: pick(same([...kinds, card.kind]), 'None') },
-    fundsOn && (funds.length || card.fund_id) && { key: 'fund_id', label: 'Counts toward', hint: 'On Finances, if this money is part of a bigger source, like a donation drive', html: esc(funds.find((f) => f.id === card.fund_id)?.name || ''),
+    fundsOn && (funds.length || card.fund_id) && { key: 'fund_id', label: 'Counts toward', hint: 'On Finances, if this money is part of a bigger source, like a donation drive', html: companyName(funds.find((f) => f.id === card.fund_id)?.name),
       pick: pick(funds.map((f) => ({ value: f.id, label: f.name })), 'Nothing, it\'s on its own') },
     Number(config.schemaVersion) >= 104 && (card.received_on || ['received', 'done'].includes(stages.find((s) => s.key === card.stage)?.kind)) && { key: 'received_on', label: 'Came in on', hint: 'The day the money came in. Finances uses it for cash flow.', html: card.received_on ? fmtDate(card.received_on) : '', pick: (at) => pickDate(at, card.received_on, { label: 'Came in on' }) },
     { key: 'car', label: 'Car', html: esc(card.car), attrs: 'maxlength="40" placeholder="e.g. Blaze"', list: carsOf(cards) },

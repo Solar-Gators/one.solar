@@ -19,7 +19,7 @@ import { appUrl, getTheme, setTheme } from './onesolar.js';
 import { typedCommands } from './commands-list.js';
 import { rememberResults } from './way-back.js';
 import { ICONS, icon } from './icons.js';
-import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track } from './look.js';
+import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track, vendorTile } from './look.js';
 import { requestWay } from './open-requests.js';
 import { recentVisits } from './recent.js';
 
@@ -121,6 +121,7 @@ function foundRow(r) {
     return { ...row, side: `${low ? `<b class="os-pal-low${n.left <= 0 ? ' is-out' : ''}">${low}</b>` : ''}<span>${esc(Number(n.left).toLocaleString('en-US'))}${n.unit && n.unit !== 'ea' ? ` ${esc(n.unit)}` : ''} left</span>` };
   }
   if (r.kind === 'event' && n.at) return { ...row, under: new Date(n.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).replace(':00', ''), side: dateChip(n.at, { what: 'On', done: daysTo(n.at) < 0 }) };
+  if (r.kind === 'sponsor') return { ...row, tile: vendorTile(named, { name: '' }) };
   if (r.kind === 'person') return { ...row, tile: face(r.title, { size: 'lg', alone: false }) };
   if (r.kind === 'project') return { ...row, under: n.division_name || r.sub, tile: n.division ? subsystemTile({ name: n.subsystem, icon: n.icon, division_id: n.division }) : row.tile };
   return row;
@@ -237,7 +238,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     };
     const here = location.href.split('#')[0];
     // nothing typed yet: what you opened last, else where you can go
-    const lately = q ? [] : recentVisits().slice(0, 7).map((v) => ({ title: v.title, under: /\d/.test(v.id) ? v.id : '', tile: kindTile(VISITED[v.app] || 'update', { name: '' }), href: appUrl(v.href) }));
+    const lately = q ? [] : recentVisits().slice(0, 7).map((v) => ({ title: v.title, under: /\d/.test(v.id) ? v.id : '', tile: v.app === 'sponsors' ? vendorTile(v.title, { name: '' }) : kindTile(VISITED[v.app] || 'update', { name: '' }), href: appUrl(v.href) }));
     if (lately.length) groups.push(['Visited last', lately]);
     else add('Go to', pageLinks().map((p) => ({ ...p, icon: 'arrow' })), q ? 6 : 8);
     // Pages of the other apps, for apps that haven't put them forward themselves (Today, Solar Evals): once you type

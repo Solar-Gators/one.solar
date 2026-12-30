@@ -1962,6 +1962,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-top > :first-child { min-width: 0; }
 .fin-top > :is(.btn, .card-actions) { flex: none; }
 .fin-top h2 { display: inline; margin-right: 18px; font-size: 21px; }
+.fin-top h2.fo-name { display: inline-flex; align-items: center; gap: 12px; vertical-align: middle; }
 .fin-edit-head { margin: 0 0 14px; align-items: center; }
 .fin-edit-head h2 { display: inline; margin-right: 12px; font-size: var(--fs-lg); }
 .is-late { color: var(--amber); font-weight: 600; }

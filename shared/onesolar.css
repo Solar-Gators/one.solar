@@ -1584,6 +1584,9 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-tile-change.has-pencil { border-radius: 14px; }
 .os-tile-pencil { position: absolute; right: -7px; bottom: -7px; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
 /* A tile inside a text box, before the name */
+.os-company { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; vertical-align: middle; }
+.os-company > .os-tile { flex: none; }
+.os-company > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .os-tile-in { position: relative; }
 .os-tile-in > .os-tile { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .os-tile-in > .os-tile + input { padding-left: 42px; }

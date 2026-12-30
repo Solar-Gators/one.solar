@@ -22,7 +22,7 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO, sortRows, sortSelect, bindSorting } from '../ui.js';
-import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track, vendorTile } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track, vendorTile, companyName } from '../../../shared/look.js';
 import { suggestNames } from '../suggestNames.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { whole } from './financeParts.js';
@@ -366,7 +366,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <thead><tr><th>Sponsor</th><th>Cars &amp; seasons</th><th class="num">Given in all</th><th>Latest</th><th>Tags</th></tr></thead>
           <tbody>${rows
             .map(({ list, latest, gave }) => `<tr class="clickable" data-href="#/sponsors/${esc(latest.id)}">
-              <td class="cell-primary" data-label=""><a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>${
+              <td class="cell-primary" data-label="">${companyName(latest.name, `<a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>`)}${
                 list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time">Tips</span>' : ''}</td>
               <td data-label="Cars &amp; seasons">${list.map((c) => `<a class="chip" href="#/sponsors/${esc(c.id)}">${esc(whenOf(c))}</a>`).join(' ')}</td>
               <td class="num" data-label="Given in all">${gave ? fmtMoney(gave) : '—'}</td>
@@ -392,7 +392,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <thead><tr><th>What we promised</th><th>Sponsor</th><th>By</th><th>Who</th></tr></thead>
           <tbody>${rows.map(({ p, c }) => `<tr>
               <td class="cell-primary" data-label="">${canTick(p) ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
-              <td data-label="Sponsor"><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${esc(whenOf(c))}</span></td>
+              <td data-label="Sponsor">${companyName(c.name, `<a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>`)} <span class="muted small">${esc(whenOf(c))}</span></td>
               <td data-label="By">${dateChip(p.due_on, { what: 'Promised by', done: !!p.done_at }) || '—'}</td>
               <td data-label="Who">${esc(nameOf(p.owner_id) || '—')}</td>
             </tr>`).join('')}</tbody></table></div>`
@@ -805,7 +805,7 @@ function openImport(box, { config, cards, cars, rerender, onDone }) {
         const note = onBoard(c) ? 'Already on the board; will be skipped' : r.junk || '';
         return `<tr class="${r.on ? '' : 'is-muted'}">
           <td class="item-tick"><input type="checkbox" data-imp-row="${i}" ${r.on ? 'checked' : ''} aria-label="Import ${esc(c.name)}"></td>
-          <td class="cell-primary" data-label="">${esc(c.name)}${note ? ` <span class="muted small">· ${esc(note)}</span>` : ''}</td>
+          <td class="cell-primary" data-label="">${companyName(c.name)}${note ? ` <span class="muted small">· ${esc(note)}</span>` : ''}</td>
           ${sheets ? `<td data-label="Sheet">${esc(r.sheet)}</td>` : ''}
           <td data-label="Type">${esc(c.kind || '—')}</td>
           <td class="num" data-label="Amount">${c.amount ? fmtMoney(c.amount) : '—'}</td>

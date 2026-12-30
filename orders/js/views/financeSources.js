@@ -10,7 +10,7 @@ import { toast } from '../../../shared/toast.js';
 import { pickDialog } from '../pickDialog.js';
 import { pressToChange } from '../logoPages.js';
 import { suggestNames } from '../suggestNames.js';
-import { kindTile, vendorTile } from '../../../shared/look.js';
+import { kindTile, vendorTile, companyName } from '../../../shared/look.js';
 import { fundAmounts, isInKind } from '../ledger.js';
 import { BOARD, sourceKey } from '../financeMath.js';
 import { whole, plural } from './financeParts.js';
@@ -129,7 +129,7 @@ export function drawSources(box, s) {
       ${canEdit ? `<td class="fs-acts">${actions}</td>` : ''}</tr>
       ${more ? `<tr class="fs-more"${open ? '' : ' hidden'}><td colspan="${canEdit ? 6 : 5}">${list.length ? `<ul class="fund-pays">${list.join('')}</ul>` : ''}${notes ? `<p class="fund-note">${esc(notes)}</p>` : ''}</td></tr>` : ''}</tbody>`;
   };
-  const cardLine = (c, paidWord) => `<li><span><a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted">${c.paid ? (c.received_on ? fmtDate(c.received_on) : paidWord) : 'promised'}${c.inKind ? ', donated parts' : ''}</span></span><span>${fmtMoney(Number(c.amount) || 0)}</span></li>`;
+  const cardLine = (c, paidWord) => `<li><span>${companyName(c.name, `<a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>`)} <span class="muted">${c.paid ? (c.received_on ? fmtDate(c.received_on) : paidWord) : 'promised'}${c.inKind ? ', donated parts' : ''}</span></span><span>${fmtMoney(Number(c.amount) || 0)}</span></li>`;
   const sourceRow = (f) => {
     const a = fundAmounts(f);
     const paid = paymentsOf(f);
