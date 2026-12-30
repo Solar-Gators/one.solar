@@ -58,11 +58,11 @@ export function definitions() {
 }
 
 export async function build() {
-  // 114 edited the dates inside functions written before it, so the text to look for in the older files is from just before.
+  // 114 and 174 changed a few words inside functions written before them, so the text to look for in the older files is from just before.
   const written = new Map();
   const db = await freshDb({ before: async (d, file) => {
-    if (!file.endsWith('_florida_time.sql')) return;
-    for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, r.prosrc);
+    if (!/_(florida_time|ai_money_and_parts)\.sql$/.test(file)) return;
+    for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, [...(written.get(r.id) || []), r.prosrc]);
   } });
   const rows = async (sql) => (await db.query(sql)).rows;
   const tables = await rows(`select c.oid::int, c.relname as name from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by c.relname`);
@@ -96,7 +96,7 @@ export async function build() {
     if (!found.has(f)) {
       const find = (src) => (at[f.name] || []).findLast((d) => { const t = d.file < '040' ? d.text().replaceAll('OneSolar', 'one.solar') : d.text(); const i = t.indexOf(src.replace(/\r/g, '')); return i > 0 && !/\$\w*\$[^]*\$\w*\$/.test(t.slice(0, i)); });
       const before = written.get(`${f.name}(${f.args})`);
-      const hit = find(f.src) || (before && find(before));
+      const hit = find(f.src) || before?.map(find).findLast(Boolean);
       if (!hit) lost.push(f.name);
       found.set(f, hit);
     }
