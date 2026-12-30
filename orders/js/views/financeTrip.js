@@ -11,7 +11,7 @@ import { esc, fmtMoney, fmtDate, todayISO, moreMenu, setFlash, STATUS } from '..
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { icon } from '../../../shared/icons.js';
-import { bar, emptyPage, face } from '../../../shared/look.js';
+import { bar, emptyPage, face, kindTile } from '../../../shared/look.js';
 import { forgetTrips } from '../../../shared/trip-open.js';
 import { pickDialog } from '../pickDialog.js';
 import { touched } from '../../../shared/half-filled.js';
@@ -25,7 +25,7 @@ const today = () => todayISO();
 const standing = (t, over) => (over || !isOpen(t) ? ['Closed', 'gray'] : t.starts_on > today() ? [`Starts ${fmtDate(t.starts_on).replace(/, \d{4}$/, '')}`, 'blue'] : t.ends_on < today() ? ['Over, still open', 'amber'] : ['On now', 'blue']);
 
 /** One line above the tabs of Finances, only while a trip is open. */
-export const openTripLine = (trips) => trips.filter(isOpen).map((t) => `<p class="ft-line"><span aria-hidden="true">🧾</span> <a href="${at(`trips/${t.id}`)}" data-go-trip="${esc(t.id)}"><strong>${esc(t.name)}</strong></a> <span class="muted">${esc(tripDays(t.starts_on, t.ends_on))} · what people buy there themselves</span></p>`).join('');
+export const openTripLine = (trips) => trips.filter(isOpen).map((t) => `<p class="ft-line">${kindTile('purchase', { size: 'sm', name: '' })} <a href="${at(`trips/${t.id}`)}" data-go-trip="${esc(t.id)}"><strong>${esc(t.name)}</strong></a> <span class="muted">${esc(tripDays(t.starts_on, t.ends_on))} · what people buy there themselves</span></p>`).join('');
 
 /** What this trip took of its category, beside what else counts there. */
 function headline(t, s, list) {
@@ -62,8 +62,8 @@ function owedHTML(list, s) {
   if (!people.length && !back.length) return '';
   return `<section class="ft-owed"><div class="ft-title"><h3>Owed to people</h3>${people.length ? `<span class="muted num">${fmtMoney(sumOf(people, (x) => x.amount + x.missingAmount))}</span>` : ''}</div>
     ${people.length ? `<ul class="card ft-rows">${people.map((x, n) => `<li class="ft-row"><div>${face(x.name, { size: 'lg', alone: false })}
-      <span class="ft-what"><strong>${esc(x.name)}</strong><span class="muted small">${plural(x.ready.length + x.missing.length, 'purchase')}</span></span>
-      <span class="ft-chips">${x.missing.length ? `<span class="chip-tone tone-amber" title="${esc(x.missing.map((p) => p.what).join(', '))}">${x.ready.length ? `${x.missing.length} more without a receipt, ${fmtMoney(x.missingAmount)}` : `No receipt yet for ${fmtMoney(x.missingAmount)}`}</span>` : ''}</span>
+      <span class="ft-what"><strong>${esc(x.name)}</strong><span class="muted small">${x.ready.length ? plural(x.ready.length, 'purchase') : 'Nothing to pay back yet'}</span></span>
+      <span class="ft-chips">${x.missing.length ? `<span class="chip-tone tone-amber" title="${esc(x.missing.map((p) => p.what).join(', '))}">${x.ready.length ? `${x.missing.length} more without a receipt, ${fmtMoney(x.missingAmount)}` : `${plural(x.missing.length, 'purchase')} without a receipt, ${fmtMoney(x.missingAmount)}`}</span>` : ''}</span>
       <span class="num ft-amount">${x.amount ? fmtMoney(x.amount) : ''}</span>
       ${s.mayPay && x.ready.length ? `<button type="button" class="btn btn-sm" data-pay="${n}" aria-label="${esc(`Mark ${x.name} paid back`)}">Mark paid back</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">Everyone is paid back.</p>'}
     ${back.length ? `<p class="muted small">${fmtMoney(sumOf(back, (p) => p.paid_back_amount))} paid back so far, for ${plural(back.length, 'purchase')}.</p>` : ''}</section>`;

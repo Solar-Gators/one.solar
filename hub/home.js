@@ -41,7 +41,7 @@ import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
 import { appIcon } from '../shared/icons.js';
-import { dateChip, nextCard } from '../shared/look.js';
+import { dateChip, kindTile, nextCard } from '../shared/look.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
 import { moreMenu } from '../shared/more-menu.js';
@@ -313,7 +313,7 @@ function drawTrip() {
   const n = me.user && !me.guest ? notSent(me.user.id) : 0;
   box.hidden = editing || !(trip || n);
   if (box.hidden) return;
-  box.innerHTML = `<span aria-hidden="true">🧾</span><span>${n ? `${n === 1 ? '1 purchase' : `${n} purchases`} on this device ${n === 1 ? 'isn\'t' : 'aren\'t'} sent yet.` : `<strong>${esc(trip.name)}</strong> <span class="muted">Bought something yourself?</span>`}</span><a class="btn btn-sm" href="${esc(appUrl('orders/#/bought'))}">${n ? 'Send now' : 'I bought something'}</a>`;
+  box.innerHTML = `${kindTile('purchase', { name: '' })}<span>${n ? `${n === 1 ? '1 purchase' : `${n} purchases`} on this device ${n === 1 ? 'isn\'t' : 'aren\'t'} sent yet.` : `<strong>${esc(trip.name)}</strong> <span class="muted">Bought something yourself?</span>`}</span><a class="btn btn-sm" href="${esc(appUrl('orders/#/bought'))}">${n ? 'Send now' : 'I bought something'}</a>`;
 }
 
 function drawToday() {

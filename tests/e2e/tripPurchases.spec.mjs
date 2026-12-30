@@ -100,7 +100,13 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   await page.setViewportSize(PHONE);
   await open(page, '/', '#trip-line:visible');
   await fits(page);
+  expect((await page.locator('#trip-line .os-tile').boundingBox()).width).toBe(32);   // as large as the other lines' icons
   await shot(page, 'home-during-the-trip');
+  if (process.env.SHOTS) {
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await shot(page, 'home-during-the-trip-dark');
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  }
   await page.locator('#trip-line a').click();
   await expect(page.locator('.tb-go')).toBeVisible();
   await fits(page);
@@ -235,13 +241,16 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   // everything of one person in one go; what has no receipt stays
   const owes = (name) => page.locator('.ft-owed .ft-row', { hasText: name });
   await expect(owes('Mel Rivera')).toContainText('$93.55');
+  await expect(owes('Mel Rivera').locator('.ft-what')).toContainText('3 purchases');   // what can be paid back now, like the amount and the window
   await expect(owes('Mel Rivera')).toContainText('1 more without a receipt, $14.50');
   await owes('Mel Rivera').getByRole('button', { name: /paid back/ }).click();
   const pay = page.locator('dialog[open]');
   await expect(pay).toContainText('$93.55 for 3 purchases');
   await shot(page, 'mark-paid-back');
   await pay.getByRole('button', { name: 'Mark paid back' }).click();
-  await expect(owes('Mel Rivera')).toContainText('No receipt yet for $14.50');
+  await expect(owes('Mel Rivera')).toContainText('1 purchase without a receipt, $14.50');
+  await expect(owes('Mel Rivera')).toContainText('Nothing to pay back yet');
+  await expect(owes('Mel Rivera').getByRole('button')).toHaveCount(0);
   await expect(page.locator('.ft-owed')).toContainText('$93.55 paid back so far, for 3 purchases');
   expect((await sql(page, 'select sum(paid_back_amount)::float n from requests where paid_back_on is not null'))[0].n).toBe(93.55);
   await page.locator('.os-toast button, .toast button').filter({ hasText: 'Undo' }).click();
