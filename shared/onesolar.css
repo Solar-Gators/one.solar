@@ -1039,7 +1039,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   body.os-side-mini .os-brand { padding: 0; }
   body.os-side-mini .os-search { justify-content: center; padding: 0; }
   body.os-side-mini .os-row { justify-content: center; padding: 0; position: relative; }
-  body.os-side-mini .os-row .os-count { position: absolute; top: -3px; right: -2px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
+  body.os-side-mini .os-row .os-count { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
   body.os-side-mini details.os-more > summary { display: block; text-align: center; margin: 10px 0 4px; font-size: 0; }
   body.os-side-mini details.os-more > summary::after { font-size: 12px; content: "\22EF"; }
   body.os-side-mini details.os-more[open] > summary::after { display: block; height: 1px; margin: 0 8px; background: var(--border); content: ""; }
