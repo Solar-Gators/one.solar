@@ -1708,6 +1708,43 @@ begin
 end;
 $$;
 
+create or replace function public.aix_people_fill_places(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform person_org_fill_from_evals(); return '{}'; end; $$;
+/** Who has no place is no secret. Who gets one is not said: it would say about whom there is an evaluation. */
+create or replace function public.aix_people_fill_places_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform aix_need_app('evals');
+  return jsonb_build_object('title', 'Fill in missing subsystems from evaluations?', 'yes', 'Fill them in', 'name', 'Everyone without a subsystem or division', 'link', 'admin/#/admin/users',
+    'rows', aix_rows('Who has none now', coalesce((select string_agg(aix_name(p.id), ', ' order by aix_name(p.id)) from profiles p where p.deleted_at is null and not aix_roles_of(p.id) && '{guest,alumni}' and not exists (select 1 from person_org o where o.user_id = p.id)), 'Nobody')),
+    'warning', 'Someone whose evaluation names a subsystem is put there. Being in one opens its Space. Nobody who has a place is moved, and leads are left for you to place.');
+end;
+$$;
+create or replace function public.aix_people_remove(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare u uuid := aix_anyone(a ->> 'person'); begin perform remove_person(u, case when 'alumni' = any(aix_roles_of(u)) then 'Deleted (former member)' else 'Deleted (guest)' end); return '{}'; end; $$;
+create or replace function public.aix_people_remove_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person'); v_roles text[] := aix_roles_of(aix_anyone(a ->> 'person')); v_former boolean; v_held jsonb; p profiles;
+begin
+  if not 'admin' = any(aix_roles_of(auth.uid())) then raise exception 'Only an Admin can delete an account.'; end if;
+  if u = auth.uid() then raise exception 'You can''t delete your own account here.'; end if;
+  v_former := 'alumni' = any(v_roles);
+  if not v_former and v_roles <> '{guest}' then raise exception '% is on the team. Take them off first (people_leave): that keeps their history.', aix_name(u); end if;
+  select * into p from profiles where id = u;
+  v_held := case when v_former then aix_held(u) end;
+  return jsonb_build_object('title', 'Delete this account for good?', 'yes', 'Delete permanently', 'name', aix_name(u), 'link', 'people/#/people/' || u,
+    'rows', aix_rows('Email', p.email, 'They are', case when v_former then 'a former member' else 'a guest who never joined' end, 'Still holds', (select nullif(string_agg((g ->> 'n') || ' ' || replace(aix_held_word(g ->> 'kind'), '_', ' '), ', '), '') from jsonb_array_elements(coalesce((v_held -> 'groups') || (v_held -> 'others'), '[]')) g)),
+    'items', case when v_former then jsonb_build_array('Deleted: their login, settings, notifications, Space memberships, watch lists, private Workbench views, AI connections, Alumni page details and place in past seasons'' team lists.',
+      'Kept, with their name: what they did for the team, like orders, approvals, comments, evaluations and attendance.', 'Boards they shared go to someone who can manage them. What they still hold has nobody after this, so hand it over first.', 'Their email address is kept for one year, in the list of removed people, in the role history and on their evaluations, then cleared.')
+      else jsonb_build_array('Deleted: their account with everything in it.', 'Their email address is kept for one year, in the list of removed people and in the role history, then cleared.') end || jsonb_build_array('If they sign up again with that address within the year, they are flagged.'),
+    'warning', 'This can''t be undone.', 'twice', true, 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(jsonb_build_array(v_roles, v_held)), 'fields', a || jsonb_build_object('person', u));
+end;
+$$;
+
 -- divisions and subsystems
 create or replace function public.aix_place(p_kind text, p text, p_in text default null)
 returns uuid language plpgsql stable set search_path = public, pg_temp
@@ -1728,6 +1765,7 @@ declare k text := a ->> 'kind'; v uuid := case when a ? 'which' then aix_place(a
 begin
   if k = 'division' then select * into d from org_divisions where id = v; else select * into s from org_subsystems where id = v; end if;
   case a ->> 'action'
+    when 'icon' then perform org_subsystem_icon(v, case when a ->> 'icon' = 'fits_its_name' then '' else a ->> 'icon' end);
     when 'add' then if k = 'division' then perform org_save_division(null, a ->> 'name', null); else perform org_save_subsystem(null, aix_place('division', a ->> 'division'), a ->> 'name', null); end if;
     when 'rename' then if k = 'division' then perform org_save_division(v, a ->> 'name', null); else perform org_save_subsystem(v, s.division_id, a ->> 'name', null); end if;
     when 'move' then perform org_save_subsystem(v, aix_place('division', a ->> 'division'), s.name, null);
@@ -1745,9 +1783,11 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare k text := a ->> 'kind'; w text := a ->> 'action'; v uuid; v_name text; v_div text; v_off boolean; v_people int; f jsonb := a; v_table text := case a ->> 'kind' when 'division' then 'org_divisions' else 'org_subsystems' end;
 begin
-  perform aix_not_with(a, array(select x from unnest('{name,division,after,which}'::text[]) x where not case x when 'name' then w in ('add', 'rename') when 'division' then w = 'move' or w = 'add' and k = 'subsystem' when 'after' then w = 'put_after' else w <> 'add' end), w || ' ' || k);
+  perform aix_not_with(a, array(select x from unnest('{name,division,after,which,icon}'::text[]) x where not case x when 'icon' then w = 'icon' when 'name' then w in ('add', 'rename') when 'division' then w = 'move' or w = 'add' and k = 'subsystem' when 'after' then w = 'put_after' else w <> 'add' end), w || ' ' || k);
   if w in ('add', 'rename') and coalesce(btrim(a ->> 'name'), '') = '' then raise exception 'Give the % a name.', k; end if;
   if w = 'move' and k = 'division' then raise exception 'Only a subsystem can move to another division.'; end if;
+  if w = 'icon' and k = 'division' then raise exception 'Only a subsystem has an icon.'; end if;
+  if w = 'icon' and not a ? 'icon' then raise exception 'Say which icon.'; end if;
   if (w = 'move' or w = 'add' and k = 'subsystem') and not a ? 'division' then raise exception 'Say which division.'; end if;
   if w <> 'add' then
     if not a ? 'which' then raise exception 'Say which %.', k; end if;
@@ -1758,9 +1798,9 @@ begin
   end if;
   if a ? 'division' then f := f || jsonb_build_object('division', aix_place('division', a ->> 'division')); end if;
   if coalesce(a ->> 'after', '') <> '' then f := f || jsonb_build_object('after', aix_place(k, a ->> 'after')); end if;
-  return jsonb_build_object('title', case w when 'add' then 'Add this ' when 'rename' then 'Rename this ' when 'move' then 'Move this ' when 'archive' then 'Archive this ' when 'bring_back' then 'Bring back this ' else 'Change the place in the list of this ' end || k || '?', 'yes', case w when 'add' then 'Add it' when 'rename' then 'Rename it' when 'move' then 'Move it' when 'archive' then 'Archive it' when 'bring_back' then 'Bring it back' else 'Change the order' end,
-    'name', coalesce(v_name, a ->> 'name'), 'link', 'admin/#/admin/org', 'before', case w when 'add' then 'Not there' when 'rename' then v_name when 'move' then v_div when 'put_after' then 'Order now: ' || case k when 'division' then (select string_agg(name, ', ' order by sort, name) from org_divisions where archived_at is null) else (select string_agg(name, ', ' order by sort, name) from org_subsystems where archived_at is null and division_id = (select division_id from org_subsystems where id = v)) end else case when v_off then 'Archived' else 'In use' end end,
-    'after', case w when 'add' then a ->> 'name' when 'rename' then a ->> 'name' when 'move' then (select name from org_divisions where id = (f ->> 'division')::uuid) when 'archive' then 'Archived' when 'bring_back' then 'In use' else case when coalesce(a ->> 'after', '') = '' then 'First' else 'After ' || coalesce((select name from org_divisions where id::text = f ->> 'after'), (select name from org_subsystems where id::text = f ->> 'after')) end end,
+  return jsonb_build_object('title', case w when 'add' then 'Add this ' when 'rename' then 'Rename this ' when 'move' then 'Move this ' when 'archive' then 'Archive this ' when 'bring_back' then 'Bring back this ' when 'icon' then 'Change the icon of this ' else 'Change the place in the list of this ' end || k || '?', 'yes', case w when 'add' then 'Add it' when 'rename' then 'Rename it' when 'move' then 'Move it' when 'archive' then 'Archive it' when 'bring_back' then 'Bring it back' when 'icon' then 'Change the icon' else 'Change the order' end,
+    'name', coalesce(v_name, a ->> 'name'), 'link', 'admin/#/admin/org', 'before', case w when 'add' then 'Not there' when 'icon' then (select coalesce(icon, 'fits its name') from org_subsystems where id = v) when 'rename' then v_name when 'move' then v_div when 'put_after' then 'Order now: ' || case k when 'division' then (select string_agg(name, ', ' order by sort, name) from org_divisions where archived_at is null) else (select string_agg(name, ', ' order by sort, name) from org_subsystems where archived_at is null and division_id = (select division_id from org_subsystems where id = v)) end else case when v_off then 'Archived' else 'In use' end end,
+    'after', case w when 'icon' then replace(a ->> 'icon', '_', ' ') when 'add' then a ->> 'name' when 'rename' then a ->> 'name' when 'move' then (select name from org_divisions where id = (f ->> 'division')::uuid) when 'archive' then 'Archived' when 'bring_back' then 'In use' else case when coalesce(a ->> 'after', '') = '' then 'First' else 'After ' || coalesce((select name from org_divisions where id::text = f ->> 'after'), (select name from org_subsystems where id::text = f ->> 'after')) end end,
     'rows', aix_rows('Division', case when w = 'add' and k = 'subsystem' then (select name from org_divisions where id = (f ->> 'division')::uuid) end, 'People in it', v_people::text), 'warning', case when w in ('rename', 'move', 'archive') then 'Spaces, budgets, events and evaluations follow.' end)
     || case when v is not null then jsonb_build_object('record', jsonb_build_object('table', v_table, 'id', v)) else '{}' end || jsonb_build_object('fields', f);
 end;
@@ -1908,6 +1948,12 @@ begin
       perform aix_need_app('orders');
       select coalesce(jsonb_agg(ai_lean(jsonb_build_object('number', x -> 'number', 'title', x -> 'title', 'who', x -> 'requester', 'status', x -> 'status', 'season', x -> 'season', 'total', ai_money((x ->> 'total')::numeric), 'own_choice', p -> 'choices' -> 'orders' -> 'one' -> (x ->> 'id'))) order by x ->> 'number'), '[]') into v from jsonb_array_elements(p -> 'requests') x;
       return ai_list('orders', v, a) || jsonb_build_object('season', p -> 'season', 'choices', coalesce((p -> 'choices' -> 'orders') - array['one', 'purchases', 'funds'], '{}'));
+    when 'money' then
+      perform aix_need_app('finances');
+      if not sees_finances() then raise exception 'Only people who can see Finances can see this.'; end if;
+      if jsonb_typeof(p -> 'started') = 'object' then raise exception 'The season has started, so these were already carried out.'; end if;
+      select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', m.id, 'kind', case m.kind when 'funds' then 'money_to_come' else 'purchase' end, 'name', m.name, 'about', m.says, 'choice', case p -> 'choices' -> 'orders' -> m.kind ->> m.id::text when 'drop' then 'not_buying' when 'gone' then 'not_coming' else p -> 'choices' -> 'orders' -> m.kind ->> m.id::text end)) order by m.kind desc, m.name), '[]') into v from aix_season_open_money(p ->> 'from') m;
+      return ai_list('money', v, a) || jsonb_build_object('season', p -> 'season');
     when 'spaces' then
       perform aix_need_app('projects');
       select coalesce(jsonb_agg(ai_lean(jsonb_build_object('space', x -> 'name', 'open', x -> 'open', 'late', x -> 'late', 'without_an_owner', nullif(x ->> 'unowned', '0')::int, 'decided', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'choice', 'by', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'by', 'this_person_may_decide', x -> 'mine'))), '[]') into v from jsonb_array_elements(p -> 'spaces') x;
@@ -1916,7 +1962,7 @@ begin
       return ai_lean(jsonb_build_object('season', p -> 'season', 'after', p -> 'from', 'started', case when jsonb_typeof(p -> 'started') = 'object' then jsonb_build_object('on', os_day((p -> 'started' ->> 'at')::timestamptz), 'by', p -> 'started' -> 'by', 'cannot_be_undone_because', nullif(p -> 'started' ->> 'undo_problem', '')) end,
         'steps', (select jsonb_agg(ai_lean(jsonb_build_object('step', n, 'what', v_steps[n], 'done', case when n = 5 then jsonb_typeof(p -> 'started') = 'object' else p -> 'done' ? n::text end, 'by', p -> 'done' -> n::text -> 'by'))) from generate_series(1, 7) n),
         'answers', (select jsonb_object_agg(k, c) from (select case coalesce(x ->> 'answer', '') when 'back' then 'coming_back' when '' then 'no_answer' else x ->> 'answer' end as k, count(*) as c from jsonb_array_elements(p -> 'people') x group by 1) y),
-        'orders_open', case when aix_on('orders') then nullif(jsonb_array_length(p -> 'requests'), 0) end, 'spaces_undecided', (select nullif(count(*), 0) from jsonb_array_elements(p -> 'spaces') x where p -> 'choices' -> 'work' -> (x ->> 'id') is null),
+        'orders_open', case when aix_on('orders') then nullif(jsonb_array_length(p -> 'requests'), 0) end, 'money_to_decide', case when jsonb_typeof(p -> 'started') <> 'object' and aix_on('finances') and sees_finances() then (select nullif(count(*), 0) from aix_season_open_money(p ->> 'from')) end, 'spaces_undecided', (select nullif(count(*), 0) from jsonb_array_elements(p -> 'spaces') x where p -> 'choices' -> 'work' -> (x ->> 'id') is null),
         'no_treasurer_next', not exists (select 1 from aix_season_leads(p) l where l.role = 'treasurer' and l.gets is not null), 'open_items_without_an_owner', case when aix_on('projects') then (select jsonb_agg(x -> 'key') from jsonb_array_elements(coalesce(p -> 'started' -> 'unowned', '[]')) x) end, 'link', ai_url('admin/#/admin/new-season/1')))
         || jsonb_build_object('note', 'Starting the season, and undoing it, is only on the website.');
   end case;
@@ -1941,12 +1987,57 @@ end;
 $$;
 
 /** What New season saves for a step, from words, on top of what is saved now: {choices, done, seen, says}. */
+/** Does the money a sponsor or a source of this kind gives come as things? As isInKind in orders/js/ledger.js. */
+create or replace function public.aix_gift(p_kind text) returns boolean language sql immutable set search_path = public, pg_temp as $$ select coalesce(p_kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)' $$;
+/** Sponsor cards that count as money, as countedCards in orders/js/seasonMath.js: paid, or promised. */
+create or replace function public.aix_counted_cards(p_cards jsonb, p_stages jsonb)
+returns table(id text, fund text, amount numeric, gift boolean, paid boolean) language sql immutable set search_path = public, pg_temp
+as $$
+  select c ->> 'id', c ->> 'fund_id', coalesce((c ->> 'amount')::numeric, 0), aix_gift(c ->> 'kind'), s.kind in ('received', 'done')
+  from jsonb_array_elements(coalesce(p_cards, '[]')) c join lateral (select coalesce(nullif(s ->> 'kind', ''), 'open') as kind, concat_ws(' ', s ->> 'key', s ->> 'label') as says from jsonb_array_elements(case when jsonb_typeof(p_stages) = 'array' then p_stages else '[]' end) s where s ->> 'key' = c ->> 'stage' limit 1) s on true
+  where s.kind in ('received', 'done') or s.kind = 'open' and s.says ~* 'commit|pledge|promis';
+$$;
+/** The purchasing steps that count as spent, as SPENT in orders/js/ledger.js. */
+create or replace function public.aix_spent_steps(p_ledger jsonb)
+returns setof text language sql immutable set search_path = public, pg_temp
+as $$
+  select unnest('{ordered,received,paid}'::text[]) union select s ->> 'key' from jsonb_array_elements(case when jsonb_typeof(p_ledger -> 'steps') = 'array' then p_ledger -> 'steps' else '[]' end) s where s ->> 'counts' = 'spent' and s ->> 'key' not in ('to_submit', 'sent', 'dept_approved', 'cancelled');
+$$;
+/** What step 2 asks about in Finances: purchases never ordered, and money still to come. As unfinished() in orders/js/seasonMath.js. */
+create or replace function public.aix_season_open_money(p_from text)
+returns table(kind text, id uuid, name text, amount numeric, says text) language sql stable set search_path = public, pg_temp
+as $$
+  with aside as (select (x ->> 'id')::uuid as id from jsonb_array_elements(finance_refunds()) x where x ->> 'status' not in ('Approved', 'Ordered', 'Received')),
+  cards as (select * from aix_counted_cards((select jsonb_agg(to_jsonb(c)) from sponsor_cards c where c.season = p_from), (select value -> 'stages' from app_settings where key = 'sponsors')))
+  select 'purchases', p.id, coalesce(nullif(p.description, ''), 'No name'), p.amount, coalesce(ai_money(p.amount), 'No cost yet') || ', never ordered' from finance_purchases p
+  where p.season = p_from and p.request_id is null and p.dept_status <> 'cancelled' and p.dept_status not in (select * from aix_spent_steps((select value from app_settings where key = 'ledger'))) and p.id not in (select a.id from aside a)
+  union all
+  select 'funds', f.id, f.name, f.expected - f.came - f.due, ai_money(f.expected - f.came - f.due) || ' of ' || ai_money(f.expected) || ' still to come'
+  from (select f.id, f.name, coalesce(f.expected, 0) as expected, coalesce(f.received, 0) as received, coalesce(f.received, 0) + coalesce((select sum(c.amount) from cards c where c.fund = f.id::text and c.paid and not c.gift), 0) as came, coalesce((select sum(c.amount) from cards c where c.fund = f.id::text and not c.paid and not c.gift), 0) as due
+    from finance_funds f where f.season = p_from and not aix_gift(f.kind)) f where f.expected - f.came - f.due > 0 and f.expected > f.received;
+$$;
+/** What a season took in and spent, and what is left: as leftOver() in orders/js/views/financeSeason.js, compared in tests/aiPeople.test.mjs. */
+create or replace function public.aix_season_left(p_from text)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with f as materialized (select finished_season(p_from) as j), k as materialized (select case when jsonb_typeof(j -> 'kept') = 'object' then j -> 'kept' end as k, j -> 'cards' as cards from f),
+  here as (select r.id::text as id, r.status, (select sum(order_line_total(i.quantity, i.unit_price) + coalesce(i.shipping_cost, 0)) from request_items i where i.request_id = r.id) as total from requests r where r.season = p_from and r.status in ('Approved', 'Ordered', 'Received', 'Cancelled')),
+  orders as (select * from here union all select x ->> 'id', x ->> 'status', (x ->> 'total')::numeric from k, jsonb_array_elements(k.k -> 'requests') x where not exists (select 1 from here h where h.id = x ->> 'id')),   -- one deleted since was still paid
+  aside as (select x ->> 'id' as id from jsonb_array_elements(finance_refunds()) x where x ->> 'status' not in ('Approved', 'Ordered', 'Received') and not exists (select 1 from orders o where o.id = x ->> 'request_id' and o.status in ('Approved', 'Ordered', 'Received'))),
+  steps as (select x as step from aix_spent_steps(coalesce((select k.k -> 'ledger' from k), (select value from app_settings where key = 'ledger'))) x),
+  spent as (select coalesce((select sum(round(total, 2)) from orders where status in ('Ordered', 'Received')), 0) + coalesce((select sum(p.amount) from finance_purchases p where p.season = p_from and p.request_id is null and p.dept_status in (select step from steps) and p.id::text not in (select id from aside)), 0) as n),
+  paid_then as (select c.* from k, aix_counted_cards(k.k -> 'cards', k.k -> 'stages') c where c.paid),
+  paid as (select * from paid_then union all select c.* from k, aix_counted_cards(k.cards, (select value -> 'stages' from app_settings where key = 'sponsors')) c where c.paid and c.id not in (select id from paid_then)),
+  came as (select coalesce((select sum(coalesce(f.received, 0)) from finance_funds f where f.season = p_from and not aix_gift(f.kind)), 0)
+    + coalesce((select sum(c.amount) from paid c where not c.gift and not exists (select 1 from finance_funds f where f.id::text = c.fund and f.season = p_from and aix_gift(f.kind))), 0) as n)
+  select jsonb_build_object('received', round(came.n, 2), 'spent', round(spent.n, 2), 'left', round(came.n - spent.n, 2)) from came, spent;
+$$;
 create or replace function public.aix_season_step(a jsonb, p jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c jsonb := p -> 'choices'; v jsonb; v_seen jsonb; v_says text[] := '{}'; x jsonb; u uuid; r record; k text; v_done boolean := coalesce((a ->> 'done')::boolean, false); v_id text; v_opts jsonb := '{"approved":["keep","move","cancel"],"ordered":["ask","leave"],"drafts":["move","delete","leave"],"submitted":["leave","move"]}';
 begin
-  perform aix_not_with(a, array(select w from unnest('{work_goes_to,orders,one_by_one,leads,accounts_done,done}'::text[]) w where not case a ->> 'step' when 'leavers' then w in ('work_goes_to', 'done') when 'orders' then w in ('orders', 'one_by_one', 'done') when 'leads' then w in ('leads', 'done') when 'accounts' then w = 'accounts_done' else false end), 'the step ' || (a ->> 'step'));
+  perform aix_not_with(a, array(select w from unnest('{work_goes_to,orders,one_by_one,purchases,money_to_come,leads,accounts_done,done}'::text[]) w where not case a ->> 'step' when 'leavers' then w in ('work_goes_to', 'done') when 'orders' then w in ('orders', 'one_by_one', 'purchases', 'money_to_come', 'done') when 'leads' then w in ('leads', 'done') when 'accounts' then w = 'accounts_done' else false end), 'the step ' || (a ->> 'step'));
   case a ->> 'step'
     when 'leavers' then
       select coalesce(jsonb_object_agg(l.k, l.x), '{}') into v_seen from jsonb_each(coalesce(c -> 'leavers', '{}')) l(k, x) where exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = l.k and y ->> 'answer' in ('graduating', 'leaving'));
@@ -1971,6 +2062,17 @@ begin
         if not coalesce(v_opts -> r.g ? (x ->> 'choice'), false) then raise exception 'For % the choices are: %.', r.nr, (select string_agg(o, ', ') from jsonb_array_elements_text(v_opts -> r.g) o); end if;
         v := v || jsonb_build_object('one', coalesce(v -> 'one', '{}') || jsonb_build_object(r.id, x ->> 'choice')); v_says := v_says || (r.nr || ': ' || (x ->> 'choice'));
       end loop;
+      if a ?| array['purchases', 'money_to_come'] then
+        perform aix_need_app('finances');
+        if not has_permission('finances.edit') then raise exception 'Only the Treasurer can choose what happens to last season''s money.'; end if;
+        for k, x in select 'purchases', y from jsonb_array_elements(coalesce(a -> 'purchases', '[]')) y union all select 'funds', y from jsonb_array_elements(coalesce(a -> 'money_to_come', '[]')) y loop
+          if (select count(*) from aix_season_open_money(p ->> 'from') m where m.kind = k and ai_plain_key(m.name) = ai_plain_key(x ->> 'which')) > 1 then raise exception 'More than one is called "%". Use its id, from season_plan with show money.', left(x ->> 'which', 60); end if;
+          select m.* into r from aix_season_open_money(p ->> 'from') m where m.kind = k and (m.id = aix_id(x ->> 'which') or ai_plain_key(m.name) = ai_plain_key(x ->> 'which'));
+          if not found then raise exception '"%" isn''t one of those to decide about. season_plan with show money lists them.', left(x ->> 'which', 60); end if;
+          v := v || jsonb_build_object(k, coalesce(v -> k, '{}') || jsonb_build_object(r.id, case x ->> 'choice' when 'not_buying' then 'drop' when 'not_coming' then 'gone' when 'move' then 'move' else 'leave' end));
+          v_says := v_says || (r.name || ' (' || r.says || '): ' || replace(x ->> 'choice', '_', ' '));
+        end loop;
+      end if;
     when 'leads' then
       select coalesce(jsonb_agg(jsonb_build_object('role', l -> 'role', 'sub', coalesce(l ->> 'sub', ''), 'from', coalesce(l ->> 'from', ''), 'to', coalesce(l ->> 'to', ''))), '[]') into v_seen from jsonb_array_elements(coalesce(c -> 'leads', '[]')) l;
       v := v_seen;
@@ -2067,9 +2169,15 @@ as $$
 declare v jsonb := aix_season_money_shows(a) -> 'fields'; v_season text := season_questions() ->> 'season'; v_car text;
 begin
   if (a ->> 'copy_budgets')::boolean then perform copy_season_budgets(v ->> 'from'); end if;
+  if (a ->> 'left_over')::boolean then
+    perform save_fund(aix_id(v ->> 'late'), jsonb_build_object('season', v_season, 'name', 'Left over from ' || (v ->> 'from'), 'kind', 'Other', 'expected', v ->> 'left', 'received', v ->> 'left', 'notes', 'Added on the New season page'));
+  end if;
   if jsonb_array_length(coalesce(v -> 'ids', '[]')) > 0 then
     select car into v_car from sponsor_cards where car <> '' order by created_at desc limit 1;
     perform ask_sponsors_again(array(select jsonb_array_elements_text(v -> 'ids')::uuid), v_season, coalesce(v_car, ''));
+  end if;
+  if (a ->> 'done')::boolean then
+    perform save_season_step_seen(v_season, 6, jsonb_build_object('budgets', case when (a ->> 'copy_budgets')::boolean then 'copy' else '' end, 'left', case when (a ->> 'left_over')::boolean then 'in' else 'out' end, 'sponsors', case when (a ->> 'all_sponsors')::boolean then 'all' when a ? 'sponsors' then 'some' else 'none' end), true, null);
   end if;
   return '{}';
 end;
@@ -2077,9 +2185,11 @@ $$;
 create or replace function public.aix_season_money_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-declare q jsonb := season_questions(); v_from text; v_ids jsonb := '[]'; v_names jsonb := '[]'; v_b jsonb; t text;
+declare q jsonb := season_questions(); p jsonb := season_plan(); v_from text; v_ids jsonb := '[]'; v_names jsonb := '[]'; v_b jsonb; t text; v_left jsonb; v_late uuid; v_undo boolean;
 begin
   if (q ->> 'open')::boolean then raise exception 'This opens once the season has started.'; end if;
+  if p -> 'done' ? '6' then raise exception '% set up the money already. Finances has it.', coalesce(nullif(p -> 'done' -> '6' ->> 'by', ''), 'Someone'); end if;
+  if not (has_permission('finances.edit') and has_permission('request.order')) then raise exception 'This part is for the Treasurer.'; end if;
   select from_season into v_from from season_changes where undone_at is null order by id desc limit 1;
   if coalesce((a ->> 'copy_budgets')::boolean, false) then
     select season, budgets into v_from, v_b from season_budgets where season = v_from;
@@ -2090,10 +2200,21 @@ begin
     for t in select * from aix_texts(a -> 'sponsors') loop if not exists (select 1 from aix_season_again(v_from, q ->> 'season') s where ai_plain_key(s.name) = ai_plain_key(t)) then raise exception '"%" isn''t a sponsor to ask again. There are: %.', left(t, 60), coalesce((select left(string_agg(name, ', '), 500) from aix_season_again(v_from, q ->> 'season')), 'none'); end if; end loop;
     select coalesce(jsonb_agg(s.id order by s.name), '[]'), coalesce(jsonb_agg(s.name order by s.name), '[]') into v_ids, v_names from aix_season_again(v_from, q ->> 'season') s where (a ->> 'all_sponsors')::boolean or exists (select 1 from aix_texts(a -> 'sponsors') x where ai_plain_key(x) = ai_plain_key(s.name));
   end if;
-  if v_b is null and v_ids = '[]' then raise exception 'Say what to do: copy_budgets, or which sponsors to ask again.'; end if;
+  if (a ->> 'left_over')::boolean then
+    perform aix_need_app('finances'); perform aix_need_app('sponsors');
+    t := (select from_season from season_changes where undone_at is null order by id desc limit 1);
+    select id into v_late from finance_funds where season = q ->> 'season' and name = 'Left over from ' || t and notes = 'Came after ' || t || ' ended' order by position limit 1;
+    if exists (select 1 from finance_funds where season = q ->> 'season' and name = 'Left over from ' || t and id is distinct from v_late) then raise exception 'What was left over is in Finances already.'; end if;
+    v_left := aix_season_left(t);
+    if (v_left ->> 'left')::numeric = 0 then raise exception 'Nothing was left over.'; end if;
+    v_undo := coalesce(p -> 'started' ->> 'undo_problem', '') = '';
+  end if;
+  if v_b is null and v_ids = '[]' and v_left is null and not coalesce((a ->> 'done')::boolean, false) then raise exception 'Say what to do: copy_budgets, left_over, which sponsors to ask again, or done.'; end if;
   return jsonb_build_object('title', 'Set up the new season''s money?', 'yes', 'Set it up', 'name', q ->> 'season', 'link', 'admin/#/admin/new-season/6',
-    'rows', aix_rows('Budgets', case when v_b is not null then 'Copy ' || (select count(*) from jsonb_object_keys(coalesce(v_b -> 'amounts', '{}'))) || ' categories from ' || v_from || '. One that has an amount now keeps it' end, 'Sponsors to ask again', nullif(jsonb_array_length(v_ids), 0)::text), 'items', v_names,
-    'warning', 'Bringing in what was left over, and ticking the step, is on the website.', 'print', ai_version(jsonb_build_array(v_b, v_ids)), 'fields', a || jsonb_build_object('from', v_from, 'ids', v_ids));
+    'rows', aix_rows('Budgets', case when v_b is not null then 'Copy ' || (select count(*) from jsonb_object_keys(coalesce(v_b -> 'amounts', '{}'))) || ' categories from ' || v_from || '. One that has an amount now keeps it' end, 'Sponsors to ask again', nullif(jsonb_array_length(v_ids), 0)::text, case when v_left ->> 'left' like '-%' then 'Too much spent in ' else 'Left over from ' end || t, 'took in ' || ai_money((v_left ->> 'received')::numeric) || ', spent ' || ai_money((v_left ->> 'spent')::numeric) || ': ' || replace(ai_money((v_left ->> 'left')::numeric), '$-', '-$'),
+      'It becomes', case when v_left is not null then 'A funding source, received' || case when v_late is not null then '. It takes the place of the one for money that came late' else '' end end, 'Sponsors'' money', case when v_left is not null and not (has_permission('sponsors.view') or has_permission('sponsors.edit')) then 'Not counted: you don''t see the Sponsors board' end,
+      'Marked as done', case when (a ->> 'done')::boolean then 'Yes. This step closes, and leaves your Inbox' end), 'items', v_names,
+    'warning', case when v_undo then 'With what was left over brought in, starting the season can''t be undone any more.' end, 'print', ai_version(jsonb_build_array(v_b, v_ids, v_left, v_late)), 'fields', a || jsonb_build_object('from', v_from, 'ids', v_ids) || case when v_left is not null then jsonb_build_object('from', t, 'late', v_late, 'left', v_left ->> 'left') else '{}' end);
 end;
 $$;
 
@@ -4082,16 +4203,18 @@ select public.ai_abilities_add($json$[
  {"name":"people_leave","app":"people","kind":"prepare","title":"Someone leaves or comes back","description":"Graduated (becomes an alum), left (off the team), back (on the team again), or change the alum mark of someone who left.","words":"graduate deactivate reactivate alumni remove","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"what":{"type":"string","enum":["graduated","left","back","alum","not_alum"]},"roles":{"type":"array","description":"For back, besides Member"},"note_for_the_log":{"type":"string","maxLength":300},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person","what"],"permissions":["users.manage"]},
  {"name":"people_removed","app":"people","kind":"read","title":"People who were removed","description":"People who were turned away or removed from the site, with the reason, and whether the mark was cleared.","words":"deleted turned away","props":{"q":{"type":"string","maxLength":100,"description":"Name or email"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["users.manage"]},
  {"name":"people_clear_mark","app":"people","kind":"prepare","title":"Clear a \"removed before\" mark","description":"So someone who was removed can sign up again without the warning.","words":"removed flag","props":{"email":{"type":"string","maxLength":200},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["email"],"permissions":["users.manage"]},
- {"name":"people_save_place","app":"people","kind":"prepare","title":"Change divisions and subsystems","description":"Add, rename, archive, bring back or reorder a division or subsystem, or move a subsystem to another division.","words":"org structure new subsystem","props":{"kind":{"type":"string","enum":["division","subsystem"]},"action":{"type":"string","enum":["add","rename","move","archive","bring_back","put_after"]},"which":{"type":"string","maxLength":80,"description":"Its name or id. Not for add"},"name":{"type":"string","maxLength":80,"description":"The new name"},"division":{"type":"string","maxLength":80,"description":"For a new subsystem, or to move to"},"after":{"type":"string","maxLength":80,"description":"For put_after. Leave out for first"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["kind","action"],"permissions":["settings.edit","inventory.manage"]},
+ {"name":"people_save_place","app":"people","kind":"prepare","title":"Change divisions and subsystems","description":"Add, rename, archive, bring back or reorder a division or subsystem, change a subsystem's icon, or move a subsystem to another division.","words":"org structure new subsystem","props":{"kind":{"type":"string","enum":["division","subsystem"]},"action":{"type":"string","enum":["add","rename","move","archive","bring_back","put_after","icon"]},"which":{"type":"string","maxLength":80,"description":"Its name or id. Not for add"},"name":{"type":"string","maxLength":80,"description":"The new name"},"division":{"type":"string","maxLength":80,"description":"For a new subsystem, or to move to"},"after":{"type":"string","maxLength":80,"description":"For put_after. Leave out for first"},"icon":{"type":"string","enum":["battery","sun","motor","chip","code","antenna","sliders","bolt","route","wing","frame","spring","disc","wheel","seat","wrench","printer","gauge","shield","chart","finances","sponsors","camera","speaker","people","orders","fits_its_name"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["kind","action"],"permissions":["settings.edit","inventory.manage"]},
+ {"name":"people_fill_places","app":"people","kind":"prepare","title":"Fill in subsystems from evaluations","description":"Put everyone who has no subsystem yet in the one their evaluation names.","words":"missing division place","props":{"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["users.manage"]},
+ {"name":"people_remove","app":"people","kind":"prepare","title":"Delete someone's account","description":"Delete the account of a former member or a guest for good. Only an Admin. People on the team leave first, with people_leave.","words":"remove person erase","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person"],"permissions":["users.manage"]},
  {"name":"account_settings","app":"","kind":"read","title":"This person's own settings","description":"Their name, roles, hours a week, and which messages they get in the Inbox, by email and on Teams.","words":"notifications preferences my account","props":{}},
  {"name":"account_messages","app":"","kind":"do","title":"Turn their messages on or off","description":"Choose which messages this person gets, by place. \"off for the team\" can't be changed here.","words":"notifications email teams inbox mute","props":{"changes":{"type":"array","maxItems":30,"items":{"props":{"message":{"type":"string","maxLength":40,"description":"From account_settings"},"where":{"type":"string","enum":["inbox","email","teams","email_and_teams"]},"on":{"type":"boolean"}},"required":["message","where","on"]}},"all_email":{"type":"boolean"},"all_teams":{"type":"boolean"}}},
  {"name":"account_save","app":"","kind":"do","title":"Change their name or hours","description":"Change this person's own name, or the hours a week they have for the team.","words":"profile rename availability","props":{"name":{"type":"string","maxLength":80},"hours_a_week":{"type":"number","min":0,"max":168},"no_hours":{"type":"boolean","description":"Empty it"}}},
  {"name":"season_answer","app":"","kind":"do","title":"Answer: back next season?","description":"Say if this person is coming back, graduating or leaving. People who plan the season can answer for somebody who told them.","words":"new season returning graduating","props":{"answer":{"type":"string","enum":["coming_back","graduating","leaving","no_answer"]},"person":{"type":"string","maxLength":200,"description":"Leave out for themselves"}},"required":["answer"]},
- {"name":"season_plan","app":"","kind":"read","title":"The plan for the new season","description":"What is done and left for the new season: steps, who comes back, leads, last season's orders, unfinished work by Space.","words":"next year transition returning","props":{"show":{"type":"string","enum":["steps","people","leads","orders","spaces"]},"answer":{"type":"string","enum":["coming_back","graduating","leaving","no_answer"],"description":"With people"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["seasons.manage"]},
+ {"name":"season_plan","app":"","kind":"read","title":"The plan for the new season","description":"What is done and left for the new season: steps, who comes back, leads, last season's orders, unfinished work by Space.","words":"next year transition returning","props":{"show":{"type":"string","enum":["steps","people","leads","orders","money","spaces"],"description":"money: purchases never ordered and money still to come"},"answer":{"type":"string","enum":["coming_back","graduating","leaving","no_answer"],"description":"With people"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["seasons.manage"]},
  {"name":"season_work","app":"","kind":"prepare","title":"Decide about unfinished work","description":"For the new season: carry on with a Space's open work, archive all of it, or leave it.","words":"new season space archive","props":{"space":{"type":"string","maxLength":100},"choice":{"type":"string","enum":["carry_on","archive","leave"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["space","choice"]},
- {"name":"season_save_step","app":"","kind":"prepare","title":"Save a step of the new season","description":"Who takes the work of people who leave, what happens to last season's orders, who gets which role, ask the leads about open work, or tick accounts handed over. What you leave out stays.","words":"transition leaders treasurer","props":{"step":{"type":"string","enum":["leavers","orders","leads","ask_leads","accounts"]},"work_goes_to":{"type":"array","maxItems":100,"description":"For leavers","items":{"props":{"from":{"type":"string"},"to":{"type":"string","description":"Or nobody"}},"required":["from","to"]}},"orders":{"type":"object","props":{"approved":{"type":"string","enum":["keep","move","cancel"]},"ordered":{"type":"string","enum":["ask","leave"]},"drafts":{"type":"string","enum":["move","delete","leave"]},"submitted":{"type":"string","enum":["leave","move"]}}},"one_by_one":{"type":"array","maxItems":100,"items":{"props":{"order":{"type":"string","description":"Its number"},"choice":{"type":"string","description":"Of the same choices"}},"required":["order","choice"]}},"leads":{"type":"array","maxItems":60,"items":{"props":{"role":{"type":"string","description":"Like Treasurer, or Battery lead"},"to":{"type":"string"},"instead_of":{"type":"string","description":"If several have it"}},"required":["role","to"]}},"accounts_done":{"type":"array","description":"supabase, github, email, gmail"},"done":{"type":"boolean","description":"Tick the step as done"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["step"],"permissions":["seasons.manage"]},
+ {"name":"season_save_step","app":"","kind":"prepare","title":"Save a step of the new season","description":"Who takes the work of people who leave, what happens to last season's orders and money, who gets which role, ask the leads about open work, or tick accounts handed over. What you leave out stays.","words":"transition leaders treasurer","props":{"step":{"type":"string","enum":["leavers","orders","leads","ask_leads","accounts"]},"work_goes_to":{"type":"array","maxItems":100,"description":"For leavers","items":{"props":{"from":{"type":"string"},"to":{"type":"string","description":"Or nobody"}},"required":["from","to"]}},"orders":{"type":"object","props":{"approved":{"type":"string","enum":["keep","move","cancel"]},"ordered":{"type":"string","enum":["ask","leave"]},"drafts":{"type":"string","enum":["move","delete","leave"]},"submitted":{"type":"string","enum":["leave","move"]}}},"one_by_one":{"type":"array","maxItems":100,"items":{"props":{"order":{"type":"string","description":"Its number"},"choice":{"type":"string","description":"Of the same choices"}},"required":["order","choice"]}},"purchases":{"type":"array","maxItems":100,"items":{"props":{"which":{"type":"string","description":"From season_plan, money"},"choice":{"type":"string","enum":["not_buying","move","leave"]}},"required":["which","choice"]}},"money_to_come":{"type":"array","maxItems":100,"items":{"props":{"which":{"type":"string"},"choice":{"type":"string","enum":["still_waiting","not_coming"]}},"required":["which","choice"]}},"leads":{"type":"array","maxItems":60,"items":{"props":{"role":{"type":"string","description":"Like Treasurer, or Battery lead"},"to":{"type":"string"},"instead_of":{"type":"string","description":"If several have it"}},"required":["role","to"]}},"accounts_done":{"type":"array","description":"supabase, github, email, gmail"},"done":{"type":"boolean","description":"Tick the step as done"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["step"],"permissions":["seasons.manage"]},
  {"name":"season_finish_people","app":"","kind":"prepare","title":"Finish the people changes","description":"After the season started: carry out who leaves and who gets a role, as far as it still waits.","words":"transition alumni roles","props":{"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["seasons.manage"]},
- {"name":"season_money","app":"","kind":"prepare","title":"Set up the new season's money","description":"After the season started: copy last season's budgets and put last season's sponsors on the board to ask again.","words":"budgets sponsors treasurer","props":{"copy_budgets":{"type":"boolean"},"all_sponsors":{"type":"boolean"},"sponsors":{"type":"array","description":"Only these"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["finances.edit","request.order","sponsors.edit"]},
+ {"name":"season_money","app":"","kind":"prepare","title":"Set up the new season's money","description":"After the season started: copy last season's budgets, bring in what was left over, put last season's sponsors on the board to ask again, and tick the step.","words":"budgets sponsors treasurer","props":{"copy_budgets":{"type":"boolean"},"left_over":{"type":"boolean","description":"Bring it in as a funding source"},"done":{"type":"boolean","description":"Nothing more to do here"},"all_sponsors":{"type":"boolean"},"sponsors":{"type":"array","description":"Only these"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["finances.edit"]},
  {"name":"season_past","app":"","kind":"read","title":"How a season ended","description":"Budgets, sponsors and notes kept from a season that ended, and money that came or went after it.","words":"last year previous history finances","props":{"season":{"type":"string","maxLength":9,"description":"Like 2025-2026. Leave out for the last one"}},"may":"sees_finances"},
  {"name":"evals_my_self_eval","app":"evals","kind":"read","title":"Their own self-eval","description":"This person's self-eval: the questions with hints, what they wrote, who evaluates them. Or, if there is none yet, what they can start.","words":"self evaluation questions answers","props":{"id":{"type":"string","maxLength":40,"description":"An older one"}}},
  {"name":"evals_save_self","app":"evals","kind":"do","title":"Write in their self-eval","description":"Start a self-eval or save answers in the draft, in their own words. Never replaces an answer unless you send the old words as \"was\".","words":"self evaluation answer questions","props":{"id":{"type":"string","maxLength":40,"description":"Leave out for the open draft, or to start one"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"subsystem":{"type":"string","maxLength":80},"evaluator":{"type":"string","maxLength":200,"description":"Who evaluates them"},"input_from":{"type":"array","maxItems":3,"description":"Like their subsystem lead"},"answers":{"type":"array","maxItems":20,"items":{"props":{"n":{"type":"integer","min":1,"max":20,"description":"The question's number"},"answer":{"type":"string","maxLength":4000},"was":{"type":"string","description":"What it says now, to replace it"}},"required":["n","answer"]}}}},

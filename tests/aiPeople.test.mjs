@@ -6,6 +6,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { normalizeName } from '../orders/js/sponsorGroups.js';
+import { seasonNumbers, unfinished, countedCards, endedSeason } from '../orders/js/seasonMath.js';
+import { SUBSYSTEM_ICONS } from '../shared/look.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
 
 const t = await aiTeam();
@@ -27,6 +29,7 @@ const guest = async (name) => {
 const org = async (id) => (await all('select coalesce(s.name, d.name) as name, o.main from person_org o join org_divisions d on d.id = o.division_id left join org_subsystems s on s.id = o.subsystem_id where o.user_id = $1 order by 1', [id])).map((o) => o.name + (o.main ? '*' : ''));
 const roles = async (id) => (await all('select role from profile_roles where user_id = $1 order by 1', [id])).map((r) => r.role);
 
+const text = (x) => JSON.stringify(x);
 await test('a person\'s page: attendance only for themselves and people who may see it', async () => {
   await db.query(`insert into ev_events (title, starts_at, ends_at, invite, host_id) values ('Old', now() - interval '3 days', null, '{"all": true}', $1)`, [cee]);
   await db.query(`insert into ev_invitees (event_id, user_id) select id, $1 from ev_events where title = 'Old'`, [mel]);
@@ -287,12 +290,39 @@ await test('New season: answers, the plan and its steps', async () => {
   assert.deepEqual([c.choices.leavers, c.choices.orders, Object.keys(c.choices.outside), Object.keys(c.done)], [{ [lee]: mel }, { drafts: 'move', approved: 'keep', ordered: 'ask', submitted: 'leave' }, ['github'], ['1']]);
   await t.refused(/hasn't started/, admin, 'season_finish_people');
   await t.refused(/once the season has started/, admin, 'season_money', { copy_budgets: true });
+  // last season's purchases and money still to come, the ones the page asks about
+  const from = (await one("select value ->> 'season' as s from app_settings where key = 'general'")).s;
+  await db.exec(`insert into finance_purchases (season, description, amount, dept_status, category) values ('${from}', 'Glue', 20, 'to_submit', 'Shell'), ('${from}', 'Tape', null, 'sent', 'Shell'), ('${from}', 'Paid', 7.5, 'paid', 'Shell'), ('${from}', 'Off', 9, 'cancelled', 'Shell');
+    insert into finance_funds (season, name, kind, expected, received, position) values ('${from}', 'Student gov', 'Grant', 1000, 400, 1), ('${from}', 'All in', 'Grant', 50, 50, 2), ('${from}', 'Free parts', 'In-kind', 500, 0, 3), ('${from}', 'Drive', 'Donation', 300, 100, 4)`);
+  const drive = (await one("select id from finance_funds where name = 'Drive'")).id;
+  await db.query("insert into sponsor_cards (name, stage, season, position, amount, fund_id) values ('Gave', 'received', $1, 1, 150, $2), ('Gift', 'received', $1, 2, 30, null)", [from, drive]);
+  await db.query("insert into sponsor_cards (name, stage, season, position, amount, kind) values ('Things', 'received', $1, 3, 99, 'In-kind')", [from]);
+  const page = await moneyOf(from);
+  const open = unfinished(page), said = (await t.look(admin, 'season_plan', { show: 'money' }));
+  assert.deepEqual(said.money.map((x) => [x.kind, x.name]).sort(), [...open.purchases.map((l) => ['purchase', l.description]), ...open.funds.map((f) => ['money_to_come', f.name])].sort());
+  assert.deepEqual((await all('select id::text, amount::float as amount from aix_season_open_money($1) where kind = $2', [from, 'funds'])).map((x) => [x.id, x.amount]).sort(), open.funds.map((f) => [f.id, f.toCome]).sort());
+  await t.refused(/isn't one of those/, admin, 'season_save_step', { step: 'orders', purchases: [{ which: 'Paid', choice: 'leave' }] });
+  await t.does(admin, 'season_save_step', { step: 'orders', purchases: [{ which: 'Glue', choice: 'not_buying' }], money_to_come: [{ which: 'Student gov', choice: 'not_coming' }] }, { other: { 'purchases.0.which': 'Tape', 'purchases.0.choice': 'move', 'money_to_come.0.which': 'Drive', 'money_to_come.0.choice': 'still_waiting' } });
+  await t.confirm(admin);
+  assert.deepEqual(Object.values((await one("select choices -> 'orders' -> 'purchases' as p from season_plans")).p), ['drop']);
   // a choice saved by somebody else in the meantime stops it
   await t.does(admin, 'season_save_step', { step: 'orders', orders: { drafts: 'delete' } });
   await db.query(`update season_plans set choices = jsonb_set(choices, '{orders}', '{"drafts": "leave"}')`);
   await assert.rejects(t.confirm(admin), /changed after your AI asked/);
 });
 
+/** A season as Finances adds it up, from the same rows. */
+async function moneyOf(season) {
+  const stages = (await one("select value -> 'stages' as s from app_settings where key = 'sponsors'")).s;
+  const refunds = new Map((await t.by(admin, 'finance_refunds')).map((x) => [x.id, x]));
+  const num = (x) => ({ ...x, id: String(x.id) });
+  const requests = (await all("select r.*, (select coalesce(sum(round(quantity * unit_price, 2) + coalesce(shipping_cost, 0)), 0) from request_items i where i.request_id = r.id) as total from requests r where season = $1 and status in ('Approved', 'Ordered', 'Received', 'Cancelled')", [season])).map(num);
+  const purchases = (await all('select * from finance_purchases order by created_at')).map((p) => ({ ...p, refund: refunds.get(p.id) }));
+  const funds = await all('select * from finance_funds where season = $1 order by position', [season]);
+  const past = await t.by(admin, 'finished_season', season);
+  const rows = { season, requests, purchases, funds, counted: countedCards(past.cards, stages), budgets: {} };
+  return seasonNumbers(past.kept ? endedSeason(past, { ...rows, stages }) : rows);
+}
 await test('after the start: people changes, sponsors and what is kept', async () => {
   const { season } = await t.look(admin, 'season_plan');
   for (const x of ['The Café Group, Inc.', 'Fusion Filaments', 'AT&T (Florida)', 'Glass & Boss', 'Tech Co', 'Ford', '--']) assert.equal((await one(`select aix_season_sponsor_key('', $1) as k`, [x])).k || '', normalizeName(x), x);
@@ -303,6 +333,35 @@ await test('after the start: people changes, sponsors and what is kept', async (
   await t.does(admin, 'season_finish_people', { note: 'x' });
   assert.ok((await t.waiting(admin))[0].facts.items.some((x) => /Rob Reviewer is taken off/.test(x)));
   await t.confirm(admin);
+  // what was left over, the sum the page makes
+  const old = (await one('select from_season as s from season_changes')).s, sums = async () => {
+    const { funding, table } = await moneyOf(old), sql = await one('select aix_season_left($1) as x', [old]);
+    return [sql.x, { received: funding.received, spent: table.total.spent, left: funding.onHand }];
+  };
+  assert.deepEqual(...await sums());
+  // what came later, another meaning of "paid", an order deleted since, a refund
+  await db.exec("select set_config('onesolar.season_fix', 'on', false)");
+  await db.query("insert into finance_purchases (season, description, amount, dept_status) values ($1, 'Refund: Paid', -2.25, 'received')", [old]);
+  await db.query("update sponsor_cards set stage = 'received', amount = 12 where name = 'Fiat'");
+  await db.query("update season_kept set finances = jsonb_set(jsonb_set(finances, '{requests}', finances -> 'requests' || $2::jsonb), '{ledger}', '{\"steps\": [{\"key\": \"own\", \"label\": \"Own\", \"counts\": \"spent\"}]}') where season = $1", [old, JSON.stringify([{ id: '00000000-0000-4000-8000-000000000001', status: 'Ordered', total: 33.33 }, { id: '00000000-0000-4000-8000-000000000002', status: 'Approved', total: 5 }])]);
+  await db.exec("select set_config('onesolar.season_fix', '', false)");
+  const [ours, theirs] = await sums();
+  assert.deepEqual(ours, theirs);
+  assert.ok(theirs.spent >= 33.33 && theirs.received > 0, JSON.stringify(theirs));
+  // each works alone too
+  await t.does(admin, 'season_money', { left_over: true });
+  await t.by(admin, 'ai_request_decide', (await t.waiting(admin))[0].id, false);
+  await t.does(admin, 'season_money', { done: true });
+  await t.by(admin, 'ai_request_decide', (await t.waiting(admin))[0].id, false);
+  await t.does(admin, 'season_money', { left_over: true, done: true });
+  assert.match(text(await t.waiting(admin)), /can't be undone any more/);
+  await t.confirm(admin);
+  assert.deepEqual(await one("select expected::float as e, received::float as r, season from finance_funds where name = 'Left over from ' || $1", [old]), { e: theirs.left, r: theirs.left, season });
+  await t.refused(/set up the money already/, admin, 'season_money', { left_over: true });
+  await db.exec("update season_plans set done = done - '6'");
+  await db.query("update sponsor_cards set stage = 'prospect' where name = 'Fiat'");
+  await db.query("update sponsor_cards set stage = 'prospect' where name in ('Gave', 'Gift', 'Things')");
+  await t.refused(/in Finances already/, admin, 'season_money', { left_over: true });
   await t.refused(/isn't a sponsor to ask again. There are: Ford\./, admin, 'season_money', { sponsors: ['Fiat'] });
   await db.query(`insert into sponsor_cards (name, stage, season, position) select 'Zinc', stage, season, 3 from sponsor_cards where name = 'Ford'`);
   await t.does(admin, 'season_money', { sponsors: ['Ford'], note: 'x' }, { other: { sponsors: ['Zinc'] } });
@@ -324,6 +383,27 @@ await test('an app the team left out for AIs is left out here too', async () => 
   await t.refused(/left this app out/, admin, 'season_plan', { show: 'orders' });
   await db.query(`update app_settings set value = value || '{"apps_off": []}' where key = 'ai'`);
   assert.ok((await look()).person);
+});
+await test('an icon, places from evaluations, and deleting an account', async () => {
+  const listed = fs.readFileSync(new URL('../supabase/migrations/' + fs.readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((f) => /_ai_people_and_events/.test(f)), import.meta.url), 'utf8');
+  assert.ok(listed.includes('[' + [...SUBSYSTEM_ICONS.map(([k]) => k), 'fits_its_name'].map((k) => JSON.stringify(k)).join(',') + ']') || listed.includes('[' + [...SUBSYSTEM_ICONS.map(([k]) => k), 'fits_its_name'].map((k) => JSON.stringify(k)).join(', ') + ']'), 'the icons are those of SUBSYSTEM_ICONS');
+  const subs = await all('select id, name from org_subsystems where archived_at is null order by name limit 2');
+  await t.does(admin, 'people_save_place', { kind: 'subsystem', action: 'icon', which: subs[0].id, icon: 'camera', note: 'x' }, { other: { which: subs[1].id } });
+  await t.confirm(admin);
+  assert.equal((await one('select icon from org_subsystems where id = $1', [subs[0].id])).icon, 'camera');
+  await t.does(admin, 'people_fill_places', { note: 'x' });
+  assert.ok(!/\d+ evaluation/.test(text(await t.waiting(admin))));
+  await t.confirm(admin);
+  await t.refused(/./, mel, 'people_fill_places');
+  // deleting: guests and former members, by an Admin only
+  await t.refused(/is on the team/, admin, 'people_remove', { person: 'Mel Member' });
+  for (const n of ['Gil Guest', 'Gia Guest']) await t.setRoles(await t.person(n, ['member'], { level: null }), ['guest']);
+  await t.does(admin, 'people_remove', { person: 'Gil Guest', note: 'x' }, { other: { person: 'Gia Guest' } });
+  const f = (await t.waiting(admin))[0].facts;
+  assert.equal(f.twice, true);
+  assert.match(text(f), /kept for one year/);
+  await t.confirm(admin);
+  assert.equal(await one("select id from profiles where full_name = 'Gil Guest' and deleted_at is null"), undefined);
 });
 await db.close();
 done();
