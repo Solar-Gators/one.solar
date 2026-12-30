@@ -80,6 +80,16 @@ await test('one that the server can\'t take doesn\'t hold up the others; without
   }
 });
 
+await test('what keeps going wrong is tried less and less often, and says why', async () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map((n) => outbox.waitFor(n) / 1000), [30, 60, 120, 300, 300]);
+  await outbox.addToOutbox(one('a'));
+  for (const [message, why] of [['mime type image/bmp is not supported', /not supported/], ['TypeError: Failed to fetch', /^$/]]) {
+    api.addTripPurchase = fail(message);
+    await outbox.sendAll('mel');
+    assert.match((await outbox.waiting('mel'))[0].why, why);
+  }
+});
+
 await test('when only the photo didn\'t arrive, only the photo is sent again', async () => {
   let added = 0;
   api.addTripPurchase = async () => { added += 1; return { id: 'r1' }; };

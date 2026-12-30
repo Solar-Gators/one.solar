@@ -149,7 +149,19 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   expect(problems).toEqual([]);
 });
 
-test('connect, change the level, approve and refuse, disconnect', async ({ page }) => {
+/** An Admin whose AI is connected already, and a member; for the tests that aren't about connecting. */
+async function connected(page, level = 'admin') {
+  const problems = await watch(page);
+  await page.setViewportSize(LAPTOP);
+  await signUp(page, ADMIN, ['admin']);
+  await member(page);
+  await turnOn(page);
+  await sql(page, `insert into ai_connections (user_id, client_id, name, level) select id, $2, 'Practice Claude', $3 from profiles where email = $1`, [ADMIN.email, CLIENT, level]);
+  return problems;
+}
+const waitingFor = (page) => (text) => page.locator('[data-request]', { hasText: text });
+
+test('the steps for each app, connect, change the level, disconnect', async ({ page }) => {
   const problems = await watch(page);
   await page.setViewportSize(LAPTOP);
   await signUp(page, ADMIN, ['admin']);
@@ -203,13 +215,28 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(page.getByLabel('What Practice Claude may do')).toBeFocused();
   expect((await first(page, 'select level from ai_connections')).level).toBe('admin');
 
-  // It asks for two things. Refusing changes nothing; approving a role is asked twice and then happens.
+  await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('You connected it');
+  await shot(page, '13-disconnect');
+  await answer(page);
+  await expect(page.locator('[data-client]')).toHaveCount(0);
+  await expect(page.locator('#ai-connected')).toBeFocused();
+  expect((await aiCalls(page, ADMIN, 'whoami', {})).code).toBe('not_connected');
+  expect(await grants(page), 'Supabase forgot it too').toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test('what an AI asks for waits: on its page, in the Inbox and on Today; turned off, it can only be refused', async ({ page }) => {
+  const problems = await connected(page, 'read');
+  const card = waitingFor(page);
+  await open(page, '/account/#/account/ai', '[data-client]');
+  await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });   // refused at this level: the list of what it did says it tried
+  await sql(page, `update ai_connections set level = 'admin'`);
   const asked = await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });
   expect(asked.error, JSON.stringify(asked)).toBeUndefined();
   const setting = await aiCalls(page, ADMIN, 'request_setting_change', { key: 'general.teamName', value: 'Sun Gators' });
   expect(setting.error, JSON.stringify(setting)).toBeUndefined();
   await again(page, '[data-request]');
-  const card = (text) => page.locator('[data-request]', { hasText: text });
   await expect(page.locator('[data-request]')).toHaveCount(2);
   await expect(card('Milo Member')).toContainText('Treasurer');
   await expect(card('Milo Member')).toContainText('Prepared by Practice Claude');
@@ -220,7 +247,6 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   for (const tool of ['whoami', 'my_work', 'list_orders', 'search']) await aiCalls(page, ADMIN, tool, tool === 'search' ? { q: 'pack' } : {});
   await again(page, '[data-request]');
   await expect(did).toHaveCount(5);
-  if (await page.locator('.os-toast button').count()) await page.locator('.os-toast button').last().click();
   await shot(page, '10-waiting', { dark: true });
   await page.getByRole('button', { name: 'Show more' }).click();
   expect(await did.count()).toBeGreaterThan(5);
@@ -249,9 +275,14 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(page.locator('.os-toast')).toContainText('Nothing changed');
   await expect(card('team name')).toHaveCount(0);
   expect((await first(page, `select value ->> 'teamName' t from app_settings where key = 'general'`)).t).not.toBe('Sun Gators');
-  await turnOn(page);
-  await again(page, '[data-request]');
+  expect(problems).toEqual([]);
+});
 
+test('approving a role is asked twice and then happens; one that ran out or changed meanwhile does nothing', async ({ page }) => {
+  const problems = await connected(page);
+  const card = waitingFor(page);
+  await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });
+  await open(page, '/account/#/account/ai', '[data-request]');
   const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
   await card('Milo Member').getByRole('button', { name: 'Change the roles' }).click();
   await expect(page.locator('.ask-dialog')).toBeVisible();
@@ -276,15 +307,6 @@ test('connect, change the level, approve and refuse, disconnect', async ({ page 
   await expect(card('Milo Member')).toContainText('changed after your AI prepared it');
   await expect(card('Milo Member').getByRole('button', { name: 'Change the roles' })).toBeDisabled();
   await shot(page, '12-changed-since');
-
-  await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
-  await expect(page.locator('.ask-dialog')).toContainText('You connected it');
-  await shot(page, '13-disconnect');
-  await answer(page);
-  await expect(page.locator('[data-client]')).toHaveCount(0);
-  await expect(page.locator('#ai-connected')).toBeFocused();
-  expect((await aiCalls(page, ADMIN, 'whoami', {})).code).toBe('not_connected');
-  expect(await grants(page), 'Supabase forgot it too').toEqual([]);
   expect(problems).toEqual([]);
 });
 

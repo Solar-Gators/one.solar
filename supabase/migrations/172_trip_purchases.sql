@@ -599,24 +599,26 @@ end;
 $$;
 revoke execute on function public.trip_let_through(uuid) from public, anon, authenticated;
 
-/* Did a person approve it or send it back before? From then on it's for a person to decide, not for the amount. */
+/* Did a person approve it or send it back before, or does it have to be one (own money after all, trip_write)? From then on it's for a person to decide, not for the amount. */
 create or replace function public.trip_seen_by_person(p_request uuid)
 returns boolean language sql stable security definer set search_path = public, pg_temp as $$
-  select exists (select 1 from approvals where request_id = p_request and (approver_id is not null or approver <> 'Automatic'));
+  select exists (select 1 from approvals where request_id = p_request and (approver_id is not null or approver <> 'Automatic'))
+    or exists (select 1 from requests where id = p_request and approval_plan ? 'person');
 $$;
 revoke execute on function public.trip_seen_by_person(uuid) from public, anon, authenticated;
 
-/* It waits for a yes: the plan, and the message to whoever may give it. */
-create or replace function public.trip_ask(p_request uuid)
+/* It waits for a yes. p_person: from now on only a person's will do. */
+create or replace function public.trip_ask(p_request uuid, p_person boolean default false)
 returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_quiet text := coalesce(current_setting('sg.quiet_status', true), '');
 begin
   perform set_config('sg.quiet_status', 'on', true);
-  update requests set status = 'Submitted', approval_plan = jsonb_build_object('type', 'trip', 'submitted_at', now()), updated_at = now() where id = p_request;
+  update requests set status = 'Submitted', approval_plan = jsonb_build_object('type', 'trip', 'submitted_at', now())
+    || case when p_person or approval_plan ? 'person' then '{"person": true}' else '{}'::jsonb end, updated_at = now() where id = p_request;
   perform set_config('sg.quiet_status', v_quiet, true);
 end;
 $$;
-revoke execute on function public.trip_ask(uuid) from public, anon, authenticated;
+revoke execute on function public.trip_ask(uuid, boolean) from public, anon, authenticated;
 
 /* p: name, starts_on, ends_on, category, kinds [{name, line}], free_limit; seen: updated_at as the page had it. A higher amount lets waiting ones through, oldest first. */
 create or replace function public.save_trip(p_id uuid, p jsonb)
@@ -819,7 +821,7 @@ begin
     if r.status <> 'Submitted' then
       insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, case when r.status = 'Changes Requested' then 'resubmitted' else 'submitted' end, auth.uid(), my_display_name());
     end if;
-    perform trip_ask(p_id);
+    perform trip_ask(p_id, r.status <> 'Draft' and r.team_card and not v_card);
     if r.status <> 'Submitted' or v_amount > coalesce(v_was, 0) then perform enqueue_notification('submitted', p_id, trip_approvers()); end if;
   elsif v_next = 'Received' and r.status <> 'Received' then
     insert into request_events (request_id, kind, actor_id, actor_name) values (p_id, case when r.status = 'Changes Requested' then 'resubmitted' else 'submitted' end, auth.uid(), my_display_name());
@@ -1318,6 +1320,132 @@ AS $function$
   from written w join folded f on f.name = w.name group by 1, 2;
 $function$;
 
+/* 119's, what the page calls to decide, and 168's, for what somebody's AI prepared. The trip first here too: they lock the request themselves
+   before review_request does. */
+CREATE OR REPLACE FUNCTION public.review_request_checked(p_id uuid, p_decision text, p_comment text, p_expected_updated_at timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  r         requests;
+  v_changes text[];
+begin
+  perform 1 from finance_trips where id = (select trip_id from requests where id = p_id) for update;   -- 172
+  select * into r from requests where id = p_id for update;
+  -- Not waiting any more, or not a member: review_request says so in its own words.
+  if found and r.status = 'Submitted' and p_expected_updated_at is not null and is_member() then
+    v_changes := request_changes_since(p_id, p_expected_updated_at);
+    if v_changes is not null then
+      raise exception using errcode = 'OS409',
+        message = format('%s changed after you opened it, so your decision was not saved. Check the new version, then decide again.', r.request_number),
+        detail = array_to_string(v_changes, E'\n');
+    end if;
+  end if;
+  perform review_request(p_id, p_decision, p_comment);
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.ai_do(p_action text, a jsonb, p_basis jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare s app_settings; v_last bigint; v_said text := 'Prepared by their AI, confirmed by ' || coalesce(nullif(my_display_name(), ''), 'this person'); v_moved constant text := 'This changed after your AI asked, so nothing was done. Say no to this one and have your AI prepare it again.';
+begin
+  if p_action = 'role_change' then
+    perform 1 from profiles where id = (a ->> 'user')::uuid for update;
+    if to_jsonb(roles_of((a ->> 'user')::uuid)) is distinct from p_basis -> 'roles' then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if ai_roles_allow(array(select jsonb_array_elements_text(a -> 'roles'))) is distinct from p_basis -> 'allow' then
+      raise exception 'What these roles allow has changed since your AI asked, so nothing was done. Say no to this one and have your AI prepare it again.' using errcode = 'OS409';
+    end if;
+    select coalesce(max(id), 0) into v_last from role_changes;
+    perform set_user_roles((a ->> 'user')::uuid, array(select jsonb_array_elements_text(a -> 'roles')));
+    update role_changes set note = concat_ws('. ', nullif(note, ''), v_said) where id > v_last and target_id = (a ->> 'user')::uuid and actor_id = auth.uid();
+  elsif p_action = 'setting_change' then
+    select * into s from app_settings where key = a ->> 'group' for update;
+    if s.value -> (a ->> 'field') is distinct from p_basis then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    select coalesce(max(id), 0) into v_last from settings_history;
+    perform update_settings_checked(s.key, s.value || jsonb_build_object(a ->> 'field', a -> 'value'), s.updated_at);
+    update settings_history set note = concat_ws('. ', nullif(note, ''), v_said) where id > v_last and key = s.key and changed_by = auth.uid();
+  elsif p_action = 'order_decision' then
+    perform 1 from finance_trips where id = (select trip_id from requests where id = (a ->> 'order')::uuid) for update;   -- 172
+    perform 1 from requests where id = (a ->> 'order')::uuid for update;
+    if ai_order_print((a ->> 'order')::uuid) is distinct from p_basis ->> 'print' then raise exception '%', v_moved using errcode = 'OS409'; end if;
+    if a ->> 'decision' = 'ordered' then perform mark_ordered((a ->> 'order')::uuid, (a ->> 'on')::date, a ->> 'number', a ->> 'note');
+    else perform review_request((a ->> 'order')::uuid, a ->> 'decision', a ->> 'note'); end if;
+    insert into request_events (request_id, kind, actor_id, actor_name, note) values ((a ->> 'order')::uuid, 'by_ai', auth.uid(), my_display_name(), v_said || '.');
+  end if;
+end;
+$function$;
+
+/* 150's. What somebody bought on a trip isn't handed to a successor: they are the one who's paid back. */
+CREATE OR REPLACE FUNCTION public.hand_over_lines(p_user uuid)
+ RETURNS TABLE(kind text, id uuid, space uuid, code text, title text, day date, status text, may boolean, except_id uuid, stays text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  with me as (select auth.uid() as id, is_admin() as admin, is_former_member(p_user) or not is_member(p_user) as gone,
+                has_permission('sponsors.edit') as sponsors, has_permission('evals.assign') as evals,
+                has_permission('request.review') or has_permission('request.order') or has_permission('settings.edit') as orders, pm_visible() as spaces),
+  caps as (select p.id, pmx_caps_for(p.id, auth.uid()) as c from pm_projects p
+    where p.archived_at is null and (p.lead_id = p_user or exists (select 1 from pm_items i where i.project_id = p.id and i.owner_id = p_user)
+      or exists (select 1 from pm_builders b where b.project_id = p.id and b.user_id = p_user)))
+  -- a request in a making Space (148) is 'making': only a builder can carry on with it
+  select case when pmx_is_process(i.type_id) then 'making' else 'item' end, i.id, i.project_id, i.key, i.title, i.due_date, i.category, x.may, null::uuid, ''
+  from pm_items i join caps c on c.id = i.project_id cross join me
+  cross join lateral (select coalesce(i.project_id = any(me.spaces) and 'assign' = any(c.c) and pmx_may_edit(i), false) as may) x
+  where i.owner_id = p_user and i.archived_at is null and i.category <> 'done'
+  union all
+  select 'space', p.id, p.id, p.key, p.name, null, '', coalesce(p.id = any(me.spaces) and array['configure', 'members'] <@ c.c and pmx_lead_caps() <@ c.c, false), null, ''
+  from pm_projects p join caps c on c.id = p.id cross join me where p.lead_id = p_user
+  union all
+  select 'builder', t.id, t.project_id, '', t.name, null, '', coalesce(t.project_id = any(me.spaces) and 'members' = any(c.c), false), null, ''
+  from pm_builders b join pm_types t on t.id = b.type_id join caps c on c.id = t.project_id cross join me where b.user_id = p_user and t.archived_at is null
+  union all
+  select 'sponsor', s.id, null, '', s.name, s.follow_up, 'card', me.sponsors, null, ''
+  from sponsor_cards s cross join me
+  where s.owner_id = p_user and (sponsor_stage_kind(s.stage) = 'open' or s.follow_up >= os_today() or (sponsor_stage_kind(s.stage) = 'won' and s.season = current_season()))
+  union all
+  select 'promise', q.id, null, s.name, q.what, q.due_on, 'promise', me.sponsors, null, ''
+  from sponsor_promises q join sponsor_cards s on s.id = q.card_id cross join me
+  where q.owner_id = p_user and q.done_at is null and q.removed_at is null
+  union all
+  select 'request', r.id, null, r.request_number, r.title, r.needed_by, r.status, me.orders and request_visible(r.id), null, ''
+  from requests r cross join me where r.created_by = p_user and r.trip_id is null and r.status in ('Draft', 'Changes Requested', 'Submitted', 'Approved', 'Ordered')
+  union all
+  -- an evaluation to write: a draft of theirs, or a self-evaluation sent to them that they haven't started from
+  select 'eval', e.id, null, '',
+    case when me.id = p_user or me.evals then e.member_name else '' end,
+    e.review_date, e.semester, me.evals, case when e.kind = 'self' then e.evaluator_id else coalesce(e.subject_id, e.member_id) end,
+    case when hand_over_eval_words(e) or exists (select 1 from evals o where o.id = e.self_eval_id and hand_over_eval_words(o)) then 'started' else '' end
+  from evals e cross join me
+  where (e.kind <> 'self' and e.evaluator_id = p_user and e.status = 'draft')
+     or (e.kind = 'self' and e.ce_id = p_user and not exists (select 1 from evals o where o.self_eval_id = e.id and o.kind <> 'self'))
+  union all
+  -- finished, and nobody else can share it
+  select 'finished', e.id, null, '', case when me.id = p_user or (me.admin and me.gone) then e.member_name else '' end, null, e.semester,
+    me.admin and me.gone and x.subject is distinct from me.id, null, case when not me.gone then 'here' when me.admin and x.subject = me.id then 'yours' else '' end
+  from evals e cross join me cross join lateral (select eval_subject_account(e) as subject) x
+  where e.kind <> 'self' and e.evaluator_id = p_user and e.status = 'final'
+    and coalesce(e.type_settings, eval_default_settings()) -> 'visibility' -> 'eval' ->> 'subject' = 'shared'
+    and not coalesce(is_admin(e.keeper_id) and e.keeper_id is not null, false)
+  union all
+  select 'event', v.id, null, '', case when ev_sees(v.id) then v.title else '' end, os_day(v.starts_at), '', ev_runs(v.id), null, ''
+  from ev_events v where v.host_id = p_user and v.kind <> 'shift' and v.cancelled_at is null and coalesce(v.ends_at, v.starts_at + interval '6 hours') > now()
+  union all
+  select 'schedule', s.id, null, '', case when ev_sees_schedule(s.id) then s.title else '' end, n.day, '', ev_runs_schedule(s.id), null, ''
+  from ev_schedules s cross join lateral (select os_day(min(v.starts_at) filter (where v.starts_at > now())) as day, count(*) as n from ev_events v where v.schedule_id = s.id and v.cancelled_at is null) n
+  where s.host_id = p_user and not s.is_template and s.status <> 'closed' and (n.day is not null or n.n = 0)
+  union all
+  select 'poll', l.id, null, '', case when ev_sees_poll(l.id) then l.title else '' end, os_day(l.deadline), '', ev_runs_poll(l.id), null, ''
+  from ev_polls l where l.host_id = p_user and l.closed_at is null and (l.deadline is null or l.deadline > now())
+    and (cardinality(l.dates) = 0 or os_today() <= (select max(d) from unnest(l.dates) d));
+$function$;
+
 /* 138's and 146's. They rename the category on requests and then on trips (trips_follow_rename); the trips are locked first here,
    as everywhere, so it can't get stuck with somebody adding a purchase. */
 CREATE OR REPLACE FUNCTION public.rename_category(p_from text, p_to text, p_drop_budget boolean DEFAULT false)
@@ -1433,6 +1561,106 @@ begin
   end if;
   update app_settings set value = jsonb_set(value, '{budgets}', v_b), updated_at = now(), updated_by = auth.uid() where key = 'workflow';
   return v_word;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.org_orders_rename(p_kind text, p_sub uuid, p_old text, p_new text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_trips int := (select count(*) from (select 1 from finance_trips order by id for update) x);   -- 172: before the settings and the requests below
+  v_form  jsonb := (select value from app_settings where key = 'form' for update);
+  v_flow  jsonb := (select value from app_settings where key = 'workflow' for update);
+  v_look  jsonb := (select value from app_settings where key = 'appearance' for update);
+  v_reqs  jsonb;
+  v_colors jsonb;
+  v_budget text;
+  v_id    bigint;
+  v_both  boolean := os_name_key(p_old) <> os_name_key(p_new)
+                     and exists (select 1 from org_subsystems where id <> p_sub and archived_at is null and os_name_key(name) = os_name_key(p_old));
+  v_map   jsonb;
+  v_last  org_name_changes;   -- the rename that gave it the name it has now
+  v_kept  jsonb := '{}';
+  v_back  boolean;
+  v_exact boolean;
+  v_line  text;
+  k       text;
+begin
+  if p_old = p_new then return null; end if;
+  if v_form is null or jsonb_typeof(v_form -> 'subsystems') <> 'array' then return null; end if;
+  -- (back to the name Orders still has for it, after a rename Orders didn't follow: nothing there is joined)
+  if os_name_key(p_old) <> os_name_key(p_new) and org_rules_tell_apart(v_flow, p_old, p_new)
+     and not (exists (select 1 from org_subsystem_names n where n.subsystem_id = p_sub and os_name_key(n.name_key) = os_name_key(p_new))
+              and not exists (select 1 from jsonb_array_elements_text(v_form -> 'subsystems') x where os_name_key(x) = os_name_key(p_old)))
+     and (exists (select 1 from jsonb_array_elements_text(v_form -> 'subsystems') x where os_name_key(x) = os_name_key(p_new))
+          or org_rules_tell_apart(v_flow, p_new, chr(1))) then
+    raise exception 'Orders already has "%", and an approval rule treats it differently from "%". Make those rules the same first (Orders → Settings → Approval rules).', p_new, p_old;
+  end if;
+
+  if p_kind = 'renamed' then
+    select * into v_last from org_name_changes where subsystem_id = p_sub and kind = 'renamed' and undone_at is null order by id desc limit 1;
+    if v_last.new_name is distinct from p_old then v_last := null; end if;
+  end if;
+  v_kept  := coalesce(v_last.before -> 'kept', '{}');
+  v_back  := v_last.id is not null and v_last.old_name = p_new;
+  v_exact := v_back and v_last.after_hash = org_settings_hash();
+
+  perform set_config('onesolar.org_rename', 'on', true);
+  if os_name_key(p_old) <> os_name_key(p_new) then
+    v_line := org_budget_line_of(p_new);   -- a budget line already: what is on it belongs there
+    v_kept := jsonb_build_object('was', v_kept,
+      'named', (select coalesce(jsonb_agg(id), '[]') from requests where os_name_key(subsystem) = os_name_key(p_new) and subsystem_id is null),
+      'lined', (select coalesce(jsonb_agg(id), '[]') from requests where os_name_key(data ->> 'budget_line') = os_name_key(p_new) and v_line is null),
+      'bought', (select coalesce(jsonb_agg(id), '[]') from finance_purchases where os_name_key(category) = os_name_key(p_new) and v_line is null));
+  else
+    v_kept := jsonb_build_object('was', v_kept) || v_kept;   -- only capitals or spaces: still the same ones
+  end if;
+  with hit as (select id, subsystem, subsystem_id from requests
+               where os_name_key(subsystem) = os_name_key(p_old) and (subsystem_id = p_sub or (p_kind = 'linked' and subsystem_id is null))
+                 and not coalesce(v_kept #> '{was,named}', '[]') ? id::text for update),
+       done as (update requests r set subsystem = p_new, subsystem_id = p_sub from hit where r.id = hit.id)
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', subsystem, 'sub', subsystem_id)), '[]') into v_reqs from hit;
+  if v_back then   -- as each one had it ("Solar  array")
+    update requests r set subsystem = x.name from jsonb_to_recordset(v_last.before -> 'requests') x(id uuid, name text), jsonb_to_recordset(v_reqs) h(id uuid)
+    where r.id = x.id and r.id = h.id and r.subsystem <> x.name and os_name_key(x.name) = os_name_key(p_new);
+    update org_name_changes set undone_at = now() where id = v_last.id;
+  end if;
+
+  if not v_exact or v_last.before ->> 'budget' = 'renamed' then
+    v_budget := org_budget_line_renamed(p_old, p_new, v_both and not v_exact, v_kept -> 'was');
+  end if;
+  if v_exact then
+    foreach k in array array['workflow', 'appearance'] loop
+      update app_settings set value = (v_last.before -> k) #- '{budgets,rev}', updated_at = now(), updated_by = auth.uid()
+      where key = k and jsonb_typeof(v_last.before -> k) = 'object' and value #- '{budgets,rev}' <> (v_last.before -> k) #- '{budgets,rev}';
+    end loop;
+  else
+    update app_settings set value = org_rules_renamed(value, p_old, p_new, v_both), updated_at = now(), updated_by = auth.uid()
+      where key = 'workflow' and value <> org_rules_renamed(value, p_old, p_new, v_both);
+
+    v_colors := v_look #> '{optionColors,subsystem}';
+    if v_colors ? p_old and not v_colors ? p_new then
+      update app_settings set value = jsonb_set(value, '{optionColors,subsystem}', (case when v_both then v_colors else v_colors - p_old end) || jsonb_build_object(p_new, v_colors -> p_old)),
+        updated_at = now(), updated_by = auth.uid() where key = 'appearance';
+    end if;
+  end if;
+
+  -- saved filters and links in browsers still have the old name: this says what it is now
+  v_map := coalesce(v_form -> 'renamedSubsystems', '{}');
+  v_map := coalesce((select jsonb_object_agg(key, case when value = p_old then p_new else value end) from jsonb_each_text(v_map)), '{}') - p_new;
+  if not v_both then v_map := v_map || jsonb_build_object(p_old, p_new); end if;
+  update app_settings set value = case when v_exact then v_last.before -> 'form' else org_form_renamed(value, p_old, p_new, v_both) end || jsonb_build_object('renamedSubsystems', v_map),
+    updated_at = now(), updated_by = auth.uid() where key = 'form';
+  perform set_config('onesolar.org_rename', '', true);
+
+  insert into org_name_changes (kind, subsystem_id, old_name, new_name, changed_by, changed_by_name, before, after_hash)
+  values (p_kind, p_sub, p_old, p_new, auth.uid(), coalesce(my_display_name(), ''),
+          jsonb_build_object('requests', v_reqs, 'form', v_form, 'workflow', v_flow, 'appearance', v_look, 'budget', coalesce(v_budget, ''), 'kept', v_kept - 'was'), org_settings_hash())
+  returning id into v_id;
+  return v_id;
 end;
 $function$;
 
