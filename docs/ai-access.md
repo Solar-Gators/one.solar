@@ -70,6 +70,8 @@ The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind 
 - **Names:** `workbench_…` for Spaces and items, `inbox_…`, `my_week`, `first_week`, and `record_…`, `watching`, `recently_deleted` for what every app has. `workbench_item`, `workbench_items`,
   `workbench_create_items` and `workbench_change_item` are the fuller versions of `get_item`, `list_items`, `create_item` and `update_item`.
 - **Asked for, or decided:** an AI may ask for an approval (`ask_approval`), never when its person could give it themselves. Approving, access, settings, deleting and more than 25 items at once wait for the person.
+- **On the confirm page**: every field the AI passes is there in full, old → new, or it is refused. `tests/aiWorkbench.test.mjs` tries each field of each prepared ability; a new ability or field needs a line there.
+- **Many at once**: the page lists which items stay as they are and why (`ai_work_cannot`). If the change itself refuses any other, nothing is changed.
 - **Copies of a page's rule**, each held against the page's code in `tests/aiWorkbench.test.mjs`: "On schedule?" (`ai_work_on_schedule`), the workload, repeating dates (`ai_work_days`) and what a copy of an item takes along.
 - **Only on the website:** states and moves, importing a set-up, uploading and removing files, sharing a view, how a page looks, the forecast and critical path, deleted evaluations.
 

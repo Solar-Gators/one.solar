@@ -52,10 +52,11 @@ await test('any detail of an item changes, and it says what was there', async ()
   assert.equal(r.was.priority, 'medium');
   let i = await row(cell.key);
   assert.deepEqual([i.priority, Number(i.estimate_hours), i.blocked, i.blocked_reason, i.labels], ['urgent', 4, true, 'Vendor quote', ['cells']]);
-  await t.does(mel, 'workbench_change_item', { id: cell.key, changes: { stuck_on: '', remove_steps: ['Pay'], remove_labels: ['Cells'], remove_helpers: ['Sam Second'] } });
+  await t.does(mel, 'workbench_change_item', { id: cell.key, changes: { stuck_on: '', remove_steps: ['pay'], remove_labels: ['Cells'], remove_helpers: ['Sam Second'] } });
   i = await row(cell.key);
   assert.deepEqual([i.blocked, i.blocked_reason, i.labels], [false, '', []]);
   assert.deepEqual((await all('select text from pm_checklist where item_id = $1', [i.id])).map((x) => x.text), ['Call']);
+  await t.refused(/not its number/, mel, 'workbench_change_item', { id: cell.key, changes: { remove_steps: ['1'] } });
   await t.refused(plain, sam, 'workbench_change_item', { id: cell.key, changes: { priority: 'low' } });
   await t.refused(/no item/, mel, 'workbench_change_item', { id: secret.key, changes: { priority: 'low' } });
 });
@@ -222,10 +223,16 @@ await test('updates, undoing a move, comments and pins', async () => {
   const c = (await t.look(mel, 'workbench_comments', { item: i.key })).comments[0];
   await t.refused(/as "was"/, mel, 'workbench_comment_change', { id: c.id, text: 'First', was: 'Something else' });
   await t.does(mel, 'workbench_comment_change', { id: c.id, text: 'First', was: 'Frist' });
-  await t.refused(/somebody else's/, lea, 'workbench_comment_change', { id: c.id, remove: true });
+  await t.refused(/somebody else's/, lea, 'workbench_comment_change', { id: c.id, text: 'Mine', was: 'First' });
+  await t.refused(/isn't something this takes/, mel, 'workbench_comment_change', { id: c.id, text: '', was: 'First', remove: true });
   await t.does(mel, 'workbench_pin', { comment: c.id, on: true });
   await t.refused(plain, sam, 'workbench_pin', { comment: c.id, on: false });
-  assert.match((await t.does(mel, 'workbench_comment_change', { id: c.id, remove: true })).done, /First/);
+  await t.refused(plain, lea, 'workbench_remove_comment', { id: c.id });
+  await t.does(mel, 'workbench_remove_comment', { id: c.id });
+  assert.equal((await t.waiting(mel))[0].facts.before, 'First');
+  assert.equal((await one('select deleted_at from pm_comments where id = $1', [c.id])).deleted_at, null);
+  await t.confirm(mel);
+  assert.ok((await one('select deleted_at from pm_comments where id = $1', [c.id])).deleted_at);
 });
 
 await test('archiving takes up to five along, and comes back', async () => {
@@ -260,7 +267,17 @@ await test('dates of a Space and of the team, sprints, order, views, copies and 
   await t.does(lea, 'workbench_sprint', { sprint: 'S1', step: 'start' });
   await t.does(lea, 'workbench_change_item', { id: cell.key, changes: { sprint: 'S1' } });
   assert.equal((await t.look(mel, 'workbench_sprints')).sprints[0].items, 1);
-  await t.refused(/aren't finished/, lea, 'workbench_sprint', { sprint: 'S1', step: 'close' });
+  for (const step of ['close', 'delete']) await t.refused(/should be one of: save, start/, lea, 'workbench_sprint', { sprint: 'S1', step });
+  await t.does(lea, 'workbench_sprint', { sprint: 'S0' });
+  const planned = await make(pack.id, 'Planned');
+  await t.does(lea, 'workbench_change_item', { id: planned.key, changes: { sprint: 'S0' } });
+  await t.refused(plain, mel, 'workbench_delete_sprint', { sprint: 'S0' });
+  await t.refused(/hasn't started/, lea, 'workbench_delete_sprint', { sprint: 'S1' });
+  await t.does(lea, 'workbench_delete_sprint', { sprint: 'S0' });
+  assert.deepEqual((await t.waiting(lea))[0].facts.rows.at(-1), ['Items that lose their sprint', '1']);
+  assert.ok((await row(planned.key)).sprint_id);
+  await t.confirm(lea);
+  assert.equal((await row(planned.key)).sprint_id, null);
   await t.refused(plain, sam, 'workbench_sprint', { space: pack.key, sprint: 'Mine' });
   await t.does(lea, 'workbench_close_sprint', { sprint: 'S1' });
   await t.confirm(lea);
@@ -553,6 +570,190 @@ await test('a kind of the whole team changes everywhere, for who may', async () 
   assert.ok(await one(`select 1 from pm_types where project_id = $1 and name = 'Errand'`, [pack.id]));
   await t.refused(/kind of the whole team/, lea, 'workbench_save_kind', { space: pack.key, kind: 'Errand', name: 'Run' });
   await t.refused(plain, mel, 'workbench_save_kind', { whole_team: true, kind: 'Errand', archived: true });
+});
+
+await test('many at once: the page says before the yes which stay as they are, and names are kept as who was meant', async () => {
+  const [a, b, c] = [await make(pack.id, 'Bulk 1'), await make(pack.id, 'Bulk 2'), await make(pack.id, 'Bulk 3', { start_date: await day(9), due_date: await day(12) })];
+  await by(admin, 'pm_archive_item', b.id, true);
+  const ids = [a.key, b.key, c.key];
+  await t.does(lea, 'workbench_change_more', { ids, changes: { assignee: 'Sam Second' } });
+  const f = (await t.waiting(lea))[0].facts;
+  assert.equal(f.title, 'Change 2 of 3 items?');
+  assert.match(f.items.at(-1), /Bulk 2: stays as it is, it is archived/);
+  assert.match(f.warning, /^No emails are sent\. Whoever gets an item sees it in their Inbox\.$/);
+  const fay = await t.person('Fay Second', ['member']);
+  await db.query("update profiles set full_name = case id when $1 then 'Sam Old' else 'Sam Second' end where id in ($1, $2)", [sam, fay]);
+  await assert.rejects(t.confirm(lea), /changed after your AI asked/);   // the page would say another name now
+  await db.query("update profiles set full_name = case id when $1 then 'Sam Second' else 'Fay Second' end where id in ($1, $2)", [sam, fay]);
+  await db.query('delete from pm_notifications where user_id = $1', [sam]);
+  await t.confirm(lea);
+  assert.deepEqual([(await row(a.key)).owner_id, (await row(b.key)).owner_id, (await row(c.key)).owner_id], [sam, null, sam]);
+  assert.equal((await one('select count(*)::int n from pm_notifications where user_id = $1', [sam])).n, 2);   // so "nobody is told" would be untrue
+  await t.refused(/Leave these out.*start date is after/, lea, 'workbench_change_more', { ids, changes: { due: await day(1) , priority: 'high' } });
+  await t.refused(/None of these can be changed.*is archived/, lea, 'workbench_change_more', { ids: [b.key], changes: { priority: 'high' } });
+  // the forecast says for each person what the change itself says
+  await by(admin, 'pm_set_member', pack.id, mel, (await one("select id from pm_roles where project_id = $1 and key = 'contributor'", [pack.id])).id);
+  const own = await make(pack.id, 'Of Mel', { owner_id: mel });
+  const said = [a, b, c, own, cell, weld].map((x) => x.id);
+  for (const who of [mel, sam, lea, admin]) for (const p of [{ priority: 'urgent' }, { due_date: await day(30) }, { owner_id: lea }, { owner_id: who }, { sprint_id: null }, { parent_id: null }, { blocked: false }]) {
+    const no = Object.keys(await by(who, 'ai_work_cannot', said, p)).sort();
+    await db.exec('begin');
+    const did = await by(who, 'pm_bulk_update', said, p);
+    await db.exec('rollback');
+    assert.deepEqual(did.failed.map((x) => x.id).sort(), no, JSON.stringify([who, p, did.failed]));
+  }
+});
+
+await test('each setting of a Space alone, a sprint and a subsystem by name', async () => {
+  const lines = { name: ['Pack space 3', 'Name', 'Pack space 3'], lead: ['Lea Leads', 'Lead', 'Lea Leads'], car: ['Glow', 'Car', 'Glow'], sprints: [true, 'Plans in sprints', 'yes'], sprint_days: [9, 'Days in a sprint', '9'], hidden_tabs: [['list'], 'Hidden tabs', 'list'],
+    days_off: [['2027-12-25', '2027-12-26'], 'Days off', '2027-12-25, 2027-12-26'], order_days: [4, 'Warn about orders, days before', '4'], budget: [500, 'Budget', '500'], who_sees: ['added', 'Who sees it', 'only people added'], whole_team: ['works', 'The whole team', 'works there too'], subsystem: ['Q Pack', 'Belongs to', 'Q Pack'] };
+  assert.deepEqual(Object.keys((await one("select takes -> 'props' p from ai_abilities where name = 'workbench_space_settings'")).p).filter((k) => k !== 'space').sort(), Object.keys(lines).sort());
+  for (const [k, [value, label, words]] of Object.entries(lines)) {
+    await db.query('delete from ai_requests');
+    await t.does(admin, 'workbench_space_settings', { space: pack.key, [k]: value });
+    const { rows } = (await t.waiting(admin))[0].facts;
+    assert.equal(rows.length, 1, k);
+    assert.equal(rows[0][0], label);
+    assert.ok(rows[0][1].endsWith(' → ' + words), k + ': ' + rows[0][1]);
+  }
+  await db.query('delete from ai_requests');
+  await db.query("update pm_projects set settings = settings || jsonb_build_object('holidays', (select jsonb_agg(d::date) from generate_series(date '2027-01-01', date '2027-03-30', '1 day') d)) where id = $1", [pack.id]);
+  await t.does(admin, 'workbench_space_settings', { space: pack.key, days_off: ['2028-12-25'] });
+  assert.match((await t.waiting(admin))[0].facts.rows[0][1], /cut here.* → 2028-12-25$/);   // a long old value doesn't push the new one off the page
+  await db.query('delete from ai_requests');
+  await t.does(admin, 'workbench_space_settings', { space: pack.key, budget: 700, hidden_tabs: ['calendar'] });
+  await t.confirm(admin);
+  assert.deepEqual((await one("select settings -> 'budget' b, settings -> 'hidden_tabs' h from pm_projects where id = $1", [pack.id])), { b: 700, h: ['calendar'] });
+});
+
+await test('a rule turned on is shown as it is stored, and a field or question as what it was and becomes', async () => {
+  await db.query('delete from ai_requests');
+  await by(lea, 'pm_save_automation', pack.id, null, { name: 'Helper', enabled: false, trigger: 'updated', actions: [{ type: 'notify', to: 'watchers', message: 'Pay {now}, please' }] });
+  for (const f of [{ name: 'Nice' }, { when: 'comment' }, { when_exactly: { days: 1 } }, { does: [{ type: 'add_label', label: 'harmless' }] }]) for (const step of ['on', 'off', 'delete']) await t.refused(/takes nothing else/, lea, 'workbench_rule', { space: pack.key, rule: 'Helper', step, ...f });
+  await t.does(lea, 'workbench_rule', { space: pack.key, rule: 'Helper', step: 'on' });
+  let f = (await t.waiting(lea))[0].facts;
+  assert.deepEqual([f.rows, f.items], [[['When', 'updated']], ['type: notify, message: “Pay {now}, please”, to: watchers']]);
+  await t.does(lea, 'workbench_rule', { space: pack.key, rule: 'Helper', when: 'comment', does: [{ type: 'add_label', label: 'seen' }] });
+  f = (await t.waiting(lea))[0].facts;
+  assert.deepEqual([f.rows, f.items], [[['When', 'updated → comment'], ['Did until now', 'type: notify, message: “Pay {now}, please”, to: watchers']], ['type: add_label, label: seen']]);
+  const [k1, k2] = (await all('select name from pm_types where project_id = $1 and archived_at is null order by sort limit 2', [pack.id])).map((x) => x.name);
+  const on = async (fields) => { await t.does(lea, 'workbench_save_field', { space: pack.key, ...fields }); const r = (await t.waiting(lea))[0].facts.rows.find((x) => x[0] === 'Only on')?.[1]; await t.confirm(lea); return r; };
+  assert.equal(await on({ name: 'Mat', type: 'text', only_on: [k1] }), k1);
+  assert.equal(await on({ field: 'Mat', only_on: [k2] }), k1 + ' → ' + k2);
+  assert.equal(await on({ field: 'Mat', only_on: [] }), k2 + ' → every kind');
+  assert.deepEqual((await one("select type_ids from pm_fields where name = 'Mat'")).type_ids, []);
+  await t.refused(/type can't change/, lea, 'workbench_save_field', { space: pack.key, field: 'Mat', type: 'date' });
+  const q = { space: 'QBLD', process: 'Waterjet' };
+  await t.does(admin, 'workbench_question', { ...q, name: 'Grain', type: 'select', choices: ['Up', 'Down'], hint: 'Which way' });
+  assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Question', 'Grain'], ['Type', 'select'], ['Hint', 'Which way'], ['Choices', 'Up, Down'], ['Need', 'optional']]);
+  await t.confirm(admin);
+  await t.does(admin, 'workbench_question', { ...q, question: 'Grain', name: 'Grain side', hint: '', choices: ['Up'], need: 'required' });
+  assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Question', 'Grain → Grain side'], ['Type', 'select'], ['Hint', 'Which way → none'], ['Choices', 'Up, Down → Up'], ['Need', 'optional → required']]);
+  await t.confirm(admin);
+  await t.refused(/type can't change/, admin, 'workbench_question', { ...q, question: 'Grain side', type: 'text' });
+  await t.refused(/takes nothing else/, admin, 'workbench_question', { ...q, question: 'Grain side', remove: true, hint: 'x' });
+});
+
+await test('the history leaves out links to apps the team left out', async () => {
+  const i = await make(pack.id, 'With links', { owner_id: mel });
+  const season = (await one("select value ->> 'season' s from app_settings where key = 'general'")).s;
+  const order = (await one("insert into requests (request_number, title, status, season, requester, created_by, updated_at) values ('ORD-77', 'Bolts', 'Approved', $1, 'Oli', $2, now()) returning id", [season, mel])).id;
+  const part = (await one("select id from inventory_items where sku = 'QX-1'")).id;
+  await by(admin, 'pm_add_ref', i.id, 'order', order, '');
+  await by(admin, 'pm_add_ref', i.id, 'inventory', part, '');
+  await db.query("insert into pm_events (project_id, item_id, actor_name, kind, summary, data) values ($1, $2, 'Old', 'link', 'Removed the link to ORD-77 · Bolts', '{}')", [pack.id, i.id]);
+  await by(admin, 'pm_add_resource', { item_id: i.id, url: 'https://uflorida.sharepoint.com/x', title: 'Team sheet' });
+  await by(admin, 'pm_add_resource', { item_id: i.id, url: 'https://example.com/x', title: 'Data sheet' });
+  const said = async (off) => { await t.team(off); const r = (await t.look(mel, 'workbench_history', { item: i.key })).history.map((x) => x.what).join(' | '); await t.team(); return ['ORD-77', 'QX-1', 'Team sheet', 'Data sheet'].filter((x) => r.includes(x)); };
+  assert.deepEqual(await said([]), ['ORD-77', 'QX-1', 'Team sheet', 'Data sheet']);
+  assert.deepEqual(await said(['orders']), ['QX-1', 'Team sheet', 'Data sheet']);
+  assert.deepEqual(await said(['inventory']), ['ORD-77', 'Team sheet', 'Data sheet']);
+  assert.deepEqual(await said(['files']), ['ORD-77', 'QX-1', 'Data sheet']);
+});
+
+await test('everything an AI prepares: each field it passes is on the page in full, or refused', async () => {
+  // One call that works for each ability, then every field on its own with a value that can be found again: [value, what the page says], or a pattern: refused in these words.
+  await by(admin, 'pm_save_project', pack.id, { visibility: 'team', team_role_id: (await one("select id from pm_roles where project_id = $1 and key = 'viewer'", [pack.id])).id });
+  const last = (n, tail = 'zz') => tail.padStart(n, 'word ');   // as long as it may be, with an end that is easy to lose
+  const kind = (await one("select name from pm_types where project_id = $1 and level = 1 and archived_at is null and kind_id is null order by sort limit 1", [pack.id]))?.name ?? 'Chore';
+  if (kind === 'Chore') await db.query("update pm_types set archived_at = null where project_id = $1 and name = 'Chore'", [pack.id]);
+  const state = await one("select s.name from pm_statuses s join pm_types t on t.workflow_id = s.workflow_id where t.id = $1 and s.category = 'doing' limit 1", [await typeOf(pack.id)]);
+  const [i, j, top] = [await make(pack.id, 'Marked one', { owner_id: mel, start_date: await day(1), due_date: await day(3) }), await make(pack.id, 'Marked two', { due_date: await day(3) }),
+    await by(admin, 'pm_create_item', null, { project_id: pack.id, type_id: (await one('select id from pm_types where project_id = $1 and name = $2', [pack.id, upper])).id, title: 'Marked top' })];
+  const old = await make(pack.id, 'Marked old'); await by(admin, 'pm_archive_item', old.id, true);
+  const doneItem = await make(pack.id, 'Marked done', { owner_id: mel });
+  await db.query("update pm_items set category = 'done', status_id = (select id from pm_statuses s where s.workflow_id = (select workflow_id from pm_types where id = pm_items.type_id) and category = 'done' limit 1) where id = $1", [doneItem.id]);
+  const accepted = await make(pack.id, 'Marked accepted'); await db.query('update pm_items set accepted_at = now(), accepted_by = $2 where id = $1', [accepted.id, lea]);
+  const move = await one('select t.id, t.to_status from pm_transitions t join pm_types y on y.workflow_id = t.workflow_id where y.id = $1 order by t.from_status nulls first limit 1', [await typeOf(pack.id)]);
+  await db.query("insert into pm_approvals (project_id, item_id, transition_id, requested_by, status, payload) values ($1, $2, $3, $4, 'pending', '{}')", [pack.id, i.id, move.id, mel]);
+  for (const s of ['MSprint', 'MOther']) await by(lea, 'pm_save_sprint', pack.id, null, { name: s });
+  await by(lea, 'pm_save_baseline', pack.id, 'MBase');
+  await by(mel, 'pm_comment', j.id, 'Marked words', []); const comment = (await one("select id from pm_comments where body = 'Marked words'")).id;
+  await by(mel, 'os_add_comment', 'part', (await one("select id from inventory_items where sku = 'QX-1'")).id, 'Marked note'); const note = (await one("select id from os_comments where body like '%Marked note%'")).id;
+  const gone = await make(other.id, 'Marked gone'); await by(admin, 'pm_delete_item', gone.id, false);
+  const deleted = (await t.look(admin, 'recently_deleted', { q: 'marked gone' })).deleted[0].id;
+  await db.query("delete from pm_access_requests"); await by(sam, 'pm_ask_access', pack.key, 'works', 'Please');
+  const space = [pack.key, (await one('select name from pm_projects where id = $1', [pack.id])).name]; const shop = ['QBLD', 'Shop'];
+  const item = [i.key, i.key]; const both = [[i.key, j.key], [i.key, j.key]]; const text60 = last(60);
+  const does = { type: [[{ type: 'add_label', label: 'zqlabel' }], 'type: add_label, label: zqlabel'], status: [[{ type: 'set_status', status: state.name }], 'status: '], user: [[{ type: 'assign', user: 'Sam Second' }], 'Sam Second'], to: [[{ type: 'notify', to: 'Sam Second', message: 'x' }], 'to: Sam Second'],
+    message: [[{ type: 'notify', to: 'owner', message: last(500) }], last(500)], field: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], 'field: blocked_reason'], value: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], last(200)],
+    text: [[{ type: 'comment', text: last(1000) }], last(1000)], title: [[{ type: 'create_item', title: last(200), kind }], last(200)], kind: [[{ type: 'create_item', title: 'x', kind }], 'kind: ' + kind], label: [[{ type: 'add_label', label: 'zqlabel' }], 'label: zqlabel'] };
+  const cases = {
+    workbench_change_more: [{ ids: [i.key, j.key], changes: { priority: 'low' } }, { ids: both,
+      changes: { priority: ['urgent', 'urgent'], assignee: ['Sam Second', 'Sam Second'], due: [await day(40), await day(40)], start: [await day(2), await day(2)], sprint: ['MSprint', 'MSprint'], parent: [top.key, 'Marked top'], subsystem: ['Q Pack', 'Q Pack'], add_labels: [Array.from({ length: 9 }, (_, n) => 'label ' + n + ' ' + 'y'.repeat(30)), 'label 8 ' + 'y'.repeat(30)], stuck: [true, 'Stuck,yes'] } }],
+    workbench_shift_more: [{ ids: [i.key], days: 1 }, { ids: both, days: [-9, '9 days earlier'], note: [last(300), last(300)] }],
+    workbench_archive_many: [{ items: [i.key] }, { items: both, restore: [true, 'Bring back', { items: [old.key] }] }],
+    workbench_decide: [{ item: i.key, approve: true }, { item, approve: [false, 'Send this back?', { note: 'x' }], note: [last(900), last(900)] }, admin],
+    workbench_accept: [{ item: doneItem.key }, { item: [doneItem.key, doneItem.key], accepted: [false, 'Take the acceptance back?', { item: accepted.key }] }],
+    workbench_remove_comment: [{ id: comment }, { id: [comment, 'Marked words'] }, mel],
+    workbench_move_item: [{ item: i.key, space: 'QO' }, { item, space: ['QO', 'Other space'], kind: [upper, 'Becomes a,' + upper], state: [state.name, 'State there,' + state.name] }, admin],
+    workbench_delete_item: [{ item: i.key }, { item }, admin],
+    workbench_answer_access: [{ space: pack.key, person: 'Sam Second', allow: true }, { space, person: ['Sam Second', 'Sam Second'], allow: [false, 'Say not now?'] }],
+    workbench_set_person: [{ space: pack.key, person: 'Sam Second', level: 'sees' }, { space, person: ['Sam Second', 'Sam Second'], level: ['runs', 'Runs it'] }, admin],
+    workbench_set_builder: [{ space: 'QBLD', process: 'Waterjet', person: 'Mel Member', on: false }, { space: shop, process: ['Waterjet', 'Waterjet'], person: ['Mel Member', 'Mel Member'], on: [false, 'Take this builder off'] }, admin],
+    workbench_close_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'], move_to: ['MOther', 'MOther'] }],
+    workbench_delete_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'] }],
+    workbench_new_space: [{ name: 'Zq', key: 'ZQA' }, { name: [last(120), last(120)], key: ['zqb', '(ZQB)'], template: ['Like the pack', 'Like the pack'], subsystem: ['Q Pack', 'Q Pack'], who_sees: ['added', 'Only people added to it'] }, admin],
+    workbench_space_settings: [{ space: pack.key, budget: 5 }, { space, name: [last(120), last(120)], lead: ['Mel Member', 'Mel Member'], car: [last(80), last(80)], subsystem: ['Q Electrical', 'Q Electrical'], who_sees: ['added', '→ only people added'], whole_team: ['works', '→ works there too'], sprints: [true, 'Plans in sprints'], sprint_days: [13, '→ 13'],
+      hidden_tabs: [['list', 'backlog'], '→ list, backlog'], days_off: [Array.from({ length: 90 }, (_, n) => new Date(Date.UTC(2027, 1, n)).toISOString().slice(0, 10)), '2027-04-30'], order_days: [17, '→ 17'], budget: [812, '→ 812'] }, admin],
+    workbench_archive_space: [{ space: pack.key }, { space, restore: [true, 'Bring this Space back?', { space: 'NEW' }] }, admin],
+    workbench_car_cycle: [{ name: 'Car 11' }, { car: ['Car 9', 'Car 9', { name: undefined, about: 'x' }], name: [last(80), last(80)], number: [last(80), last(80)], about: [last(1000), last(1000)], from: [await day(50), await day(50)], to: [await day(51), await day(51)], current: [true, 'The current one,yes'], archived: [true, 'no → yes', { car: 'Car 9' }] }, admin],
+    workbench_delete_baseline: [{ space: pack.key, name: 'MBase' }, { space, name: ['MBase', 'MBase'] }],
+    workbench_save_kind: [{ space: pack.key, name: 'Zq kind' }, { space, whole_team: [true, 'in every Space', { space: undefined }], kind: [kind, kind, { name: 'Other' }], name: [last(40), last(40)], about: [last(500), last(500)], icon: ['🦎', '🦎'], color: ['teal', 'teal'], milestone: [true, 'A milestone,yes'], level: [2, 'Level,2'], archived: [true, 'no → yes', { kind }] }, admin],
+    workbench_save_field: [{ space: pack.key, name: 'Zq field', type: 'select', choices: ['a'] }, { space, field: ['Mat', 'Mat', { type: undefined, choices: undefined }], name: [text60, text60], type: ['multiselect', 'multiselect'], hint: [last(500), last(500)], choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], only_on: [[kind], 'Only on,' + kind], archived: [true, 'no → yes', { field: 'Mat', type: undefined, choices: undefined }] }],
+    workbench_question: [{ space: 'QBLD', process: 'Waterjet', name: 'Zq question', type: 'select', choices: ['a'] }, { space: shop, process: ['Waterjet', 'Waterjet'], question: ['Grain side', 'Grain side', { name: 'New words', type: undefined }], name: [text60, text60], type: ['files', 'files', { choices: ['STL'] }], hint: [last(500), last(500)],
+      choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], need: ['required', 'Need,required'], remove: [true, 'Stop asking this?', { question: 'Grain side', name: undefined, type: undefined, choices: undefined }] }, admin],
+    workbench_rule: [{ space: pack.key, name: 'Zq rule', when: 'created', does: does.label[0] }, { space, rule: ['Helper', 'Helper'], step: ['on', 'Turn this rule on?', { rule: 'Helper', name: undefined, when: undefined, does: undefined }], name: [last(80), last(80)], when: ['due_soon', 'due soon'], when_exactly: [{ days: 3, words: last(300) }, last(300)], does }],
+    workbench_save_template: [{ space: pack.key, name: 'Zq template' }, { space, name: [last(80), last(80)], about: [last(500), last(500)], items: [true, 'yes, as starter items'] }, admin],
+    workbench_add_process: [{ space: 'QBLD', name: 'Zq process', copy_from: 'Waterjet' }, { space: shop, name: [last(40), last(40)], icon: ['🦎', '🦎'], copy_from: ['Waterjet', 'Asks the same as,Waterjet'] }, admin],
+    record_delete_comment: [{ id: note }, { id: [note, 'Marked note'] }, mel],
+    record_put_back_many: [{ ids: [deleted] }, { ids: [[deleted], 'Marked gone'] }, admin],
+  };
+  const register = await all("select name, takes from ai_abilities where kind = 'prepare' and (name like 'workbench\\_%' or name like 'record\\_%') order by name");
+  assert.deepEqual(register.map((x) => x.name), Object.keys(cases).sort(), 'an ability without a case here');
+  const words = (f) => [f.title, f.yes, f.name, f.before, f.after, f.note, f.warning, ...(f.rows ?? []).map(String), ...(f.items ?? [])].join('\n');
+  const wrong = [];
+  for (const { name, takes } of register) {
+    const [base, fields, who = lea] = cases[name];
+    const nested = (k, s) => (k === 'changes' ? s.props : k === 'does' ? s.items.props : null);
+    for (const [k, s] of Object.entries(takes.props)) {
+      const inner = nested(k, s);
+      if (inner) assert.deepEqual(Object.keys(fields[k]).sort(), Object.keys(inner).sort(), name + '.' + k + ': a field without a case here');
+      for (const [sub, c] of inner ? Object.entries(fields[k]) : [[null, fields[k]]]) {
+        const at = [name, k, sub].filter(Boolean).join('.');
+        assert.ok(c, at + ' has no case here');
+        const args = JSON.parse(JSON.stringify({ ...base, [k]: k === 'changes' ? { [sub]: c[0] } : c[0], ...c[2] }));
+        await db.query('delete from ai_requests');
+        const r = await t.tool(who, 'do', { name, fields: args });
+        if (r.error) { wrong.push(at + ' refused: ' + r.error); continue; }
+        const facts = (await t.waiting(who))[0].facts;
+        if (facts.rows?.some((x) => x[1].length >= 600)) facts.rows = (await t.raw(who, name + '_shows', args)).rows;   // how much of a long row the page takes is 173's, for every ability
+        const page = words(facts);
+        for (const w of [c[1]].flat()) if (!page.includes(w)) wrong.push(at + ' is not on the page: ' + String(w).slice(-60) + '\n' + page.slice(0, 700));
+      }
+    }
+  }
+  assert.equal(wrong.join('\n\n'), '');
 });
 
 await db.close();

@@ -484,6 +484,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "ai_work_cannot": {
+  "args": "p_ids uuid[], p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_work_car": {
   "args": "p_name text",
   "returns": "uuid",
@@ -514,6 +519,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_event_off": {
+  "args": "e pm_events, p_off jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_work_field": {
   "args": "p_project uuid, p_name text",
   "returns": "uuid",
@@ -532,6 +542,11 @@
  "ai_work_kind_changes": {
   "args": "a jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_kinds": {
+  "args": "p_types uuid[]",
+  "returns": "text",
   "anon": false
  },
  "ai_work_level": {
@@ -559,6 +574,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_work_named": {
+  "args": "a jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "ai_work_off": {
   "args": "",
   "returns": "jsonb",
@@ -572,6 +592,11 @@
  "ai_work_one_space": {
   "args": "p_items uuid[]",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_org": {
+  "args": "p text",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_work_plain": {
