@@ -20,10 +20,12 @@ const chip = (b, m) => `<span class="ev-wk-chip is-${m.look}">${icon(m.e.kind ==
 
 function dayHtml(b, day) {
   const { items } = day;
+  // Two are drawn: one that waits for an answer is never the one left out.
+  const drawn = [...items].sort((a, z) => (z.look === 'ask') - (a.look === 'ask')).slice(0, 2);
   const cls = `ev-wk-day${day.today ? ' is-today' : ''}${day.past ? ' is-past' : ''}${day.near ? ' is-near' : ''}`;
   const more = items.length > 2 ? `<span class="ev-wk-more">+${items.length - 2}</span>` : '';
   const seen = `<b class="ev-wk-name">${day.date.toLocaleDateString('en-US', { weekday: 'short' })}</b><span class="ev-wk-n">${day.date.getDate()}</span>${more}${
-    items.length ? `<span class="ev-wk-chips">${items.slice(0, 2).map((m) => chip(b, m)).join('')}</span>` : ''}`;
+    items.length ? `<span class="ev-wk-chips">${drawn.map((m) => chip(b, m)).join('')}</span>` : ''}`;
   const name = `${longDay(day.date)}${day.today ? ', today' : ''}`;
   if (!items.length) return `<div role="listitem" class="${cls}"><span class="visually-hidden">${esc(name)}: nothing</span><span aria-hidden="true">${seen}</span></div>`;
   const label = `${name}: ${items.length > 1 ? `${items.length} things. ` : ''}${items.map((m) => says(m, day)).join('. ')}`;

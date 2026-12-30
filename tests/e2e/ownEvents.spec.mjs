@@ -20,7 +20,7 @@ test.describe('the next three weeks', () => {
       return [a.toISOString(), new Date(+a + n * 36e5).toISOString()];
     }, [days, hour, hours]);
     const [row] = await sql(page, `insert into ev_events (title, category_id, starts_at, ends_at, location, invite, ask_rsvp, host_id, created_by, kind, schedule_id)
-      values ($1, (select id from ev_categories where name = $2), $3, $4, 'Shop', '{}', $5, $6, $6, $7, $8) returning id`, [title, category, ...at, ask, host, schedule ? 'shift' : 'event', schedule]);
+      values ($1, (select id from ev_categories where name = $2), $3, $4, 'Shop', $9, $5, $6, $6, $7, $8) returning id`, [title, category, ...at, ask, host, schedule ? 'shift' : 'event', schedule, { people: host === me ? [other] : [me] }]);
     if (host !== me) await sql(page, 'insert into ev_invitees (event_id, user_id, excused) values ($1, $2, $3) on conflict do nothing', [row.id, me, more === 'excused']);
     if (answer) await sql(page, 'insert into ev_rsvps (event_id, user_id, answer) values ($1, $2, $3)', [row.id, me, answer]);
     if (more === 'cancelled') await sql(page, 'update ev_events set cancelled_at = now() where id = $1', [row.id]);
@@ -107,6 +107,8 @@ test.describe('the next three weeks', () => {
   test('several on a day, over several days, hosted, excused, maybe, nothing asked, cancelled, shifts', async () => {
     await add('Paint the shell', 1, 'Workday', { hour: 14, answer: 'no' });
     await add('Movie night', 1, 'Social', { hour: 19, answer: 'maybe' });
+    for (const [title, hour] of [['Early', 8], ['Midday', 12]]) await add(title, 5, 'Social', { hour, answer: 'yes' });
+    await add('Evening', 5, 'Social', { hour: 18 });
     await add('Race weekend', 3, 'Testing day', { hours: 50, answer: 'yes' });
     await add('Wiring help', 6, 'Workday', { host: me });
     await add('Town hall', 10, 'Town hall', { ask: false });
@@ -122,8 +124,10 @@ test.describe('the next three weeks', () => {
     const looks = async (n) => (await cell(n)).locator('.ev-wk-chip').evaluateAll((l) => l.map((x) => x.className.replace('ev-wk-chip is-', '')));
     await expect(await cell(1)).toContainText('+1');
     expect(await looks(1)).toEqual(['going', 'no']);
-    expect([await looks(2), await looks(3), await looks(4), await looks(5), await looks(6), await looks(8), await looks(10), await looks(11)])
-      .toEqual([['ask'], ['going'], ['going'], ['going'], ['going'], ['going'], ['open'], ['no']]);
+    expect([await looks(2), await looks(3), await looks(4), await looks(6), await looks(8), await looks(10), await looks(11)])
+      .toEqual([['ask'], ['going'], ['going'], ['going'], ['going'], ['open'], ['no']]);
+    expect(await looks(5)).toEqual(['ask', 'going']);   // four that day: the one that waits is drawn
+    await expect(await cell(5)).toContainText('+2');
     await expect(await cell(12)).toHaveCount(0);
     await expect(await cell(4)).toHaveAttribute('aria-label', /Race weekend since \w+, \w+ \d+, you're going$/);
     await expect(await cell(6)).toHaveAttribute('aria-label', /you're hosting$/);

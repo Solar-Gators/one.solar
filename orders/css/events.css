@@ -71,7 +71,7 @@ body.os-framed:has(main .card.os-next) .os-create .btn-primary:hover { backgroun
 .ev-wk-chip > span { overflow: hidden; text-overflow: ellipsis; }
 .ev-wk-chip.is-going, .ev-wk-key .is-going { background: var(--navy); color: var(--surface); }
 .ev-wk-chip.is-ask, .ev-wk-key .is-ask { border-style: dashed; }
-.ev-wk-chip.is-no { position: relative; border-color: var(--border); color: var(--muted); text-decoration: line-through; }
+.ev-wk-chip.is-no { position: relative; overflow: hidden; border-color: var(--border); color: var(--muted); text-decoration: line-through; }
 /* Crossed out without its name too: beside another one, on a phone, and in the key */
 .ev-wk-grid, .ev-wk-key { --ev-wk-cross: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
 .ev-wk-key .is-no { background: var(--ev-wk-cross); }
@@ -92,7 +92,7 @@ body.os-framed:has(main .card.os-next) .os-create .btn-primary:hover { backgroun
   .ev-wk-day > span:not(.visually-hidden), .ev-wk-press { padding: 5px 2px; text-align: center; }
   .ev-wk-name { display: block; color: var(--muted); font-weight: 500; }
   .is-today .ev-wk-n { margin: 0; }
-  .ev-wk-more { top: 23px; right: 1px; font-size: 11px; }
+  .ev-wk-more { top: 26px; right: 1px; font-size: 11px; line-height: 14px; }
   .ev-wk-chip { flex: 1; justify-content: center; padding: 0; }
   .ev-wk-chip > span { display: none; }
   .ev-wk-chip.is-no::after { content: ''; position: absolute; inset: 0; background: var(--ev-wk-cross); }
