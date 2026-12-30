@@ -549,9 +549,11 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-pick span { display: grid; }
 .ev-pick.is-off { opacity: .55; cursor: not-allowed; }
 
-/* Sign-up sheet (members) */
-.ev-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-.ev-sheet-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); display: grid; gap: 6px; align-content: start; }
+/* Sign-up sheet (members): the days side by side, at most four, each with its shifts under each other */
+.ev-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 214px), (100% - 48px) / 4), 1fr)); gap: 16px; align-items: start; }
+.ev-days > * { min-width: 0; }
+.ev-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ev-sheet-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; overflow-wrap: anywhere; }
 .ev-sheet-card.is-mine { border-color: var(--navy); }
 .ev-sheet-card.is-cancelled { opacity: .6; }
 .ev-sheet-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
