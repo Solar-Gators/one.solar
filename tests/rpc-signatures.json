@@ -244,8 +244,28 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_eval_check_kind": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_eval_kinds": {
+  "args": "",
+  "returns": "TABLE(id text, name text, settings jsonb, writes boolean, self_eval boolean)",
+  "anon": false
+ },
  "ai_eval_ok": {
   "args": "e evals",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_eval_pairs": {
+  "args": "p_type text",
+  "returns": "TABLE(subject uuid, evaluator uuid, assigned boolean)",
+  "anon": false
+ },
+ "ai_eval_rule_fits": {
+  "args": "r jsonb",
   "returns": "boolean",
   "anon": false
  },
@@ -299,6 +319,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "ai_going": {
+  "args": "p_event uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_has": {
   "args": "p text, p_words text[]",
   "returns": "boolean",
@@ -332,6 +357,11 @@
  "ai_inventory_said": {
   "args": "v jsonb",
   "returns": "text",
+  "anon": false
+ },
+ "ai_invite_names": {
+  "args": "p_invite jsonb, p_not uuid[]",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_item": {
@@ -444,6 +474,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_moment": {
+  "args": "p text",
+  "returns": "timestamp with time zone",
+  "anon": false
+ },
  "ai_money": {
   "args": "p numeric",
   "returns": "text",
@@ -461,6 +496,11 @@
  },
  "ai_moves": {
   "args": "p_item uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_my_hand_overs": {
+  "args": "",
   "returns": "jsonb",
   "anon": false
  },
@@ -744,9 +784,29 @@
   "returns": "void",
   "anon": false
  },
+ "ai_scope_changes": {
+  "args": "p_before bigint, p_topic text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_do": {
+  "args": "p_what text, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_edits": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_scope_map": {
   "args": "p_q text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_records": {
+  "args": "p_kind text",
+  "returns": "TABLE(id text, name text, body jsonb, meets text[], places jsonb)",
   "anon": false
  },
  "ai_season": {

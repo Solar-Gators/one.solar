@@ -76,6 +76,9 @@ const FOR_EVERYONE = new Set([
   'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
   'ai_may',                                                                   // the caller's own rights against the description it is given: an empty one asks for nothing
   'aix_gw_done', 'aix_gw_top',                                                // what they are given, with the site's address
+  'aix_ev_invited', 'aix_ev_poll_says', 'aix_ev_standing', 'aix_places_say', 'aix_role_names', 'aix_public_warning',    // put what they are given into words, names only as far as the caller may read them
+  'aix_eval_kind_words', 'aix_eval_rule', 'aix_eval_problems', 'aix_eval_state', 'aix_eval_opens_own',                   // the same for an evaluation or its settings, handed over by the caller; none is looked up
+  'aix_eval_semester', 'aix_lead_role', 'aix_on', 'aix_told',                 // the semester of today, the key of the lead role, and what the settings the caller may read say
   'ai_has', 'ai_link', 'ai_plain_key', 'ai_words', 'ai_same_vendor', 'ai_vendor_key', 'os_plain_text', 'os_picture_words', 'os_pictures_back', 'attachment_kind',   // only change the text they are given
 ]);
 
