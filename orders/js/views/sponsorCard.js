@@ -8,7 +8,8 @@
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { noteVisit } from '../../../shared/recent.js';
-import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath, vendorTile } from '../../../shared/look.js';
+import { pressToChange } from '../logoPages.js';
 import { icon } from '../../../shared/icons.js';
 import { isInKind } from '../ledger.js';
 import { toast } from '../../../shared/toast.js';
@@ -262,7 +263,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     ${takeFlash()}
     <p class="sp-crumb muted"><a href="#/sponsors">Sponsors</a> / ${esc(card.name)}</p>
     <div class="page-header sp-head">
-      <div class="sp-top">${kindTile('sponsors', { size: 'lg', name: '' })}<div>
+      <div class="sp-top">${vendorTile(card.name, { size: 'xl', name: '' })}<div>
         <h1 data-crumb="${esc(card.name)}">${esc(card.name)}</h1>
         <p class="subtitle">${facts}
           ${others.length ? '<span class="chip chip-return">↺ Returning sponsor</span>' : ''}
@@ -364,6 +365,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </aside>
     </div>`;
 
+  pressToChange(el.querySelector('.sp-top'), card.name, 'sponsor', { pencil: true });
   relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'sponsor', refId: card.id });   // the shared Related panel
   watchPanel(el.querySelector('#card-watch'), { kind: 'sponsor', id: card.id, hint: 'Get an email / Teams message when this card moves or gets a note' });
   renderAttachments(el.querySelector('#card-files'), {

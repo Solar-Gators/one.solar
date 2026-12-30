@@ -1589,6 +1589,36 @@
   "returns": "jsonb",
   "anon": false
  },
+ "os_logo_all": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "os_logo_import": {
+  "args": "p_rows jsonb",
+  "returns": "integer",
+  "anon": false
+ },
+ "os_logo_list": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "os_logo_open": {
+  "args": "p_name text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "os_logo_pictures": {
+  "args": "p_ids uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "os_logo_save": {
+  "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "os_mentions_seen": {
   "args": "p_kind text, p_id uuid",
   "returns": "void",

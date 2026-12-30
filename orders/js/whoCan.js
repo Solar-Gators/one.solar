@@ -56,6 +56,7 @@ const EXTRA = [
   { id: 'make-admin', app: 'People', can: 'make someone an Admin', role: 'admin', words: ['give admin', 'admin access', 'take away admin', 'new admin', 'change an admin'] },
   { id: 'delete-account', app: 'People', can: 'delete an account for good', role: 'admin', words: ['delete a user', 'delete someone', 'erase an account'] },
   { id: 'sign-up', app: 'People', can: 'choose who may sign up', role: 'admin', needs: [['settings.edit']], words: ['email domains', 'gmail sign up', 'who can make an account', 'open sign ups'] },
+  { id: 'vendor-logo', app: 'Orders', can: 'change a vendor\'s logo', role: 'admin', needs: [['request.order']], words: ['vendor logo', 'company logo', 'logos and icons', 'pictures of vendors'], notes: ['A sponsor\'s logo: whoever may edit sponsors. A funding source\'s: whoever may edit Finances. The list of all of them is for Admins.'] },
   { id: 'admins', app: 'People', can: 'do everything (Admins)', role: 'admin', words: ['admin', 'who has admin', 'administrator', 'admins', 'in charge of the site'] },
   { id: 'leads', app: 'Workbench', can: 'run a subsystem\'s Space', custom: 'spaces', words: ['subsystem lead', 'who leads', 'lead', 'leads', 'run a project', 'project lead', 'space settings', 'chief engineer', 'edit tasks', 'change a board', 'approve work'] },
   { id: 'ask', app: 'Orders', can: 'ask for parts', everyone: true, words: ['make a request', 'submit a request', 'request parts', 'order something', 'new request', 'see requests', 'export', 'search the archive'] },

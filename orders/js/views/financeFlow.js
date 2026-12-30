@@ -7,15 +7,17 @@
  * The numbers are moneyFlow() in js/financeMath.js.
  */
 import { esc, fmtMoney, fmtDate } from '../ui.js';
-import { moneyFlow } from '../financeMath.js';
+import { BOARD, moneyFlow } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { at } from './financeState.js';
 import { whole, shortMoney, showSubs, subsSwitch } from './financeParts.js';
+import { kindTile, vendorTile } from '../../../shared/look.js';
 
 const MID = 10;    // how wide the middle and the ends are
 const NODE = 7;
 const ROW = 38;    // a name and its amount
 const KID = 19;    // a subcategory: one line
+const TILE = 28;   // a source's logo, beside its name
 const TURN = 700;  // narrower than this, it's turned; with subcategories, which need a column more, sooner
 const TURN_SUBS = 900;
 
@@ -44,6 +46,11 @@ function fit(text, room, font) {
   let n = text.length;
   while (n > 1 && pen.measureText(`${text.slice(0, n)}…`).width > room) n -= 1;
   return `${text.slice(0, n).trimEnd()}…`;
+}
+/** How wide a text is drawn. */
+function wideOf(text, font) {
+  fit('', 0, font);
+  return pen.measureText(text).width;
 }
 /** The first of these that fits: an amount goes short ("$2.6K") before it would be cut. */
 const fits = (list, room, font) => list.find((x) => fit(x, room, font) === x) || fit(list.at(-1), room, font);
@@ -84,6 +91,9 @@ export function drawFlow(box, s) {
   const tone = (x) => (x.owed ? 'is-owed' : `pie-${x.tone}`);
   const n1 = (v) => v.toFixed(1);
   const rect = (cls, x, y, w, h) => `<rect class="${cls}" x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(Math.max(1.5, h))}"/>`;
+  /** A source's logo. Money that came back to a category isn't from a company, so it has none. */
+  const logo = (x, left, mid) => (x.refund ? '' : `<foreignObject x="${n1(left)}" y="${n1(mid - TILE / 2)}" width="${TILE}" height="${TILE}" aria-hidden="true">${
+    x.key === BOARD ? kindTile('sponsors', { name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(x.name, { name: '' })}</foreignObject>`);
   const hit = (x, y, w, h) => `<rect class="is-hit" x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="4"/>`;
 
   const sized = (x) => x.amount + (x.next || 0);
@@ -139,7 +149,9 @@ export function drawFlow(box, s) {
       const art = `${x.due ? band('is-next', xIn + NODE, a + tg, xMid, due, td) + rect('is-next', xIn, a + tg, NODE, td) : ''}${x.got ? band('is-money', xIn + NODE, a, xMid, got, tg) + rect('is-money', xIn, a, NODE, tg) : ''}`;
       got += tg;
       due += td;
-      return link(x, 'in', hit(0, y, xIn + NODE, h) + art + label(room, a + t / 2, x.name, sub.in(x), room - 4, true));
+      const width = room - 4 - TILE - 8;
+      const words = Math.max(wideOf(fit(x.name, width, fonts.name), fonts.name), wideOf(fits(sub.in(x), width, fonts.sum), fonts.sum));
+      return link(x, 'in', hit(0, y, xIn + NODE, h) + art + logo(x, Math.max(0, room - words - 10 - TILE), a + t / 2) + label(room, a + t / 2, x.name, sub.in(x), width, true));
     }).join('');
     let at = yMid;
     const right = outs.map((r) => {
@@ -189,7 +201,7 @@ export function drawFlow(box, s) {
     const xT = W - thick;             // the money running down
     const xR = xT - 26;               // where a name's room ends
     const row = (t) => Math.max(46, t + 10);
-    const text = (y, name, under) => `<text x="13" y="${n1(y - 3)}"><tspan class="is-name">${esc(fit(name, xR - 24, fonts.name))}</tspan><tspan class="is-sum" x="13" dy="17">${esc(fits(under, xR - 24, fonts.sum))}</tspan></text>`;
+    const text = (y, name, under, x = 13) => `<text x="${x}" y="${n1(y - 3)}"><tspan class="is-name">${esc(fit(name, xR - x - 11, fonts.name))}</tspan><tspan class="is-sum" x="${x}" dy="17">${esc(fits(under, xR - x - 11, fonts.sum))}</tspan></text>`;
     // from (xR, y) over and down to x at y1, or, going out, from x at y1 down and over to (xR, y)
     const turn = (cls, y, x, t, y1, out) => {
       const w = Math.max(1.5, t);
@@ -212,7 +224,7 @@ export function drawFlow(box, s) {
       got -= tg;
       due -= td;
       const a = mid - (tg + td) / 2;
-      return link(x, 'in', `${hit(0, y0, xR, h)}${td ? turn('is-next', a + td / 2, due, td, yMid) : ''}${tg ? turn('is-money', a + td + tg / 2, got, tg, yMid) : ''}${rect(x.got ? 'is-money' : 'is-next', 0, y0 + 5, 4, h - 10)}${text(mid, x.name, sub.in(x))}`);
+      return link(x, 'in', `${hit(0, y0, xR, h)}${td ? turn('is-next', a + td / 2, due, td, yMid) : ''}${tg ? turn('is-money', a + td + tg / 2, got, tg, yMid) : ''}${rect(x.got ? 'is-money' : 'is-next', 0, y0 + 5, 4, h - 10)}${logo(x, 11, mid)}${text(mid, x.name, sub.in(x), x.refund ? 13 : 48)}`);
     }).join('');
     y = yMid + MID + 40;
     const labelOut = y - 8;

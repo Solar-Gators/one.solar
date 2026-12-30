@@ -8,6 +8,9 @@ import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, moreMenu, setFlash } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { pickDialog } from '../pickDialog.js';
+import { pressToChange } from '../logoPages.js';
+import { suggestNames } from '../suggestNames.js';
+import { kindTile, vendorTile } from '../../../shared/look.js';
 import { fundAmounts, isInKind } from '../ledger.js';
 import { BOARD, sourceKey } from '../financeMath.js';
 import { whole, plural } from './financeParts.js';
@@ -45,8 +48,9 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
     const old = f ? before(f) : 0;
     const val = (v) => esc(v ?? '');
     const done = await pickDialog({ title: f ? `Edit ${f.name}` : 'Add a source', ok: f ? 'Save' : 'Add it',
+      onOpen: (form) => suggestNames(form.elements.name, { kinds: ['fund'], label: 'Funding sources' }),
       body: `<div class="form-grid">
-        <div class="field span-2"><label for="fd-name">Where it comes from</label><input id="fd-name" name="name" required maxlength="120" value="${val(f?.name)}" placeholder="e.g. Student Government"></div>
+        <div class="field span-2"><label for="fd-name">Where it comes from</label><div class="os-tile-in">${f?.name ? vendorTile(f.name, { size: 'sm', name: '' }) : ''}<input id="fd-name" name="name" required maxlength="120" value="${val(f?.name)}" placeholder="e.g. Student Government"></div></div>
         <div class="field"><label for="fd-kind">Type</label><input id="fd-kind" name="kind" maxlength="40" list="fd-kinds" value="${val(f?.kind)}" placeholder="e.g. Donations"><datalist id="fd-kinds">${[...FUND_KINDS, 'In-kind (parts or services)'].map((k) => `<option value="${esc(k)}">`).join('')}</datalist></div>
         <div class="field"><label for="fd-expected">How much we expect ($)</label><input id="fd-expected" name="expected" inputmode="decimal" value="${f?.expected === null || !f ? '' : val(Number(f.expected).toFixed(2))}"></div>
         <div class="field"><label for="fd-by">Expected by</label><input id="fd-by" name="by" type="date" value="${val(f?.expected_on)}"></div>
@@ -117,7 +121,7 @@ export function drawSources(box, s) {
     const open = name.toLowerCase() === String(s.view.source).toLowerCase();
     const more = list.length ? plural(list.length, word) : notes ? 'Note' : '';
     return `<tbody data-fund="${esc(id)}" data-name="${esc(name)}" aria-label="${esc(name)}"${open ? ' class="is-picked"' : ''}><tr>
-      <td class="fp-name"><strong>${sourceLink(isBoard ? name : sourceKey(funds.find((f) => f.id === id), funds), name)}</strong><span>${[esc(kind), gift ? 'donated parts, not money' : '', more ? `<button type="button" class="link-btn" data-pays="1" aria-expanded="${open}">${more}</button>` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span></td>
+      <td class="fp-name has-tile"><span class="fp-tile">${isBoard ? kindTile('sponsors', { name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(name, { name: '' })}</span><strong>${sourceLink(isBoard ? name : sourceKey(funds.find((f) => f.id === id), funds), name)}</strong><span>${[esc(kind), gift ? 'donated parts, not money' : '', more ? `<button type="button" class="link-btn" data-pays="1" aria-expanded="${open}">${more}</button>` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</span></td>
       <td class="fs-bar">${expected > 0 ? `<span class="fin-bar is-money"><i style="width:${Math.max(0, Math.min(100, (received / expected) * 100))}%"></i></span>` : ''}</td>
       <td class="num fs-in"><strong title="${esc(fmtMoney(received))}">${whole(received)}</strong>${expected ? ` <span class="muted">of ${whole(expected)}</span>` : ''}</td>
       <td class="num fs-due">${expected > received ? `<strong title="${esc(fmtMoney(expected - received))}">${whole(expected - received)}</strong>` : ''}</td>
@@ -149,6 +153,7 @@ export function drawSources(box, s) {
       ${funds.map(sourceRow).join('')}${board}
       <tfoot><tr><td><strong>Total</strong></td><td class="fs-bar"></td><td class="num fs-in"><strong title="${esc(fmtMoney(funding.received))}">${whole(funding.received)}</strong> <span class="muted">of ${whole(funding.expected)}</span></td><td class="num fs-due"><strong title="${esc(fmtMoney(toCome))}">${whole(toCome)}</strong></td><td colspan="${canEdit ? 2 : 1}" class="muted small">${funding.inKindExpected ? `Not counting ${whole(funding.inKindExpected)} in donated parts` : ''}</td></tr></tfoot></table></section>`
       : `<p class="muted fin-none">No funding sources yet${canEdit ? '. Add the university allocation, donations, or money from a department.' : '.'}</p>`}`;
+  if (canEdit) for (const f of funds) pressToChange(box.querySelector(`[data-fund="${CSS.escape(f.id)}"] .fp-tile`), f.name, 'fund');
   if (s.view.source) box.querySelector('.is-picked')?.scrollIntoView({ block: 'center' });
 
   box.addEventListener('click', (e) => {

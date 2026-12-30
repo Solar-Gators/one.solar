@@ -75,6 +75,8 @@ All of this can be changed in **Admin → one.solar → Roles & permissions**, a
 
 If the Chief Engineer requests changes, the request appears at the top of **Requests** under **Needs your action** (the Requests tab shows a count), with their comment. Click **Edit request**, fix it, and resubmit; the History then lists exactly what you changed.
 
+**Picking a vendor:** press the empty vendor box for the shops used most, or type and pick one (arrow keys, Enter). Tab keeps what you typed, so a new shop is as quick as before. Pasting a product link of a shop the team knows fills in an empty vendor, with **Undo**.
+
 **Typo after submitting?** Open the request and click **Fix wording** (next to Details). You can fix the title, the justification, other text answers, and item names and notes, at any point after submitting. Nothing that changes the order can be changed this way (vendor, links, part numbers, quantities, prices, dropdowns, dates), and neither can a field an approval rule or budget looks at. Every fix is listed in the request's History. Chief Engineers and the Treasurer can fix wording too.
 
 **Picked it up yourself?** If you collect your package from the receiving room, open the request. Under **Is it here?** say where it is now (e.g. "MAE receiving room"; this is required) and press **All of it is here**. Only some came? Press the circle in front of each item that did: it's saved at once, and pressing it again takes it back. The day is today; to change it, press the date under the item. The card is highlighted from 3 days before the date you need it.
@@ -277,6 +279,12 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
   - **Request page:** which fields show in a request's Details box and Items table, and in what order. Also: fields only leads see, who gets copy buttons, and whether Items comes first.
   - **Excel templates:** your own columns and headings, one row per item or per request, an optional status filter, and a file name.
 - **Statuses & colors:** rename how statuses are shown (e.g. "Ordered" → "Purchased") and pick their colors, plus priority colors and colors for dropdown answers (e.g. one per Cost center). Only the display changes; the workflow stays the same. Finances shows the same statuses.
+- **Logos and icons** (one.solar section, Admins): one picture for each company, wherever its name stands: on orders, purchases, the Sponsors board and in Funding. It can be a picture (PNG, JPG or
+  WebP), one of our icons, or up to four letters on a color. **Also written as** joins other spellings ("Volt Hut", "volthut.com"); no order or sponsor is changed by it. Without a picture a company keeps its two letters.
+  - **On the pages themselves:** press the picture on a request (whoever may order parts), on a sponsor's page (whoever may edit sponsors), or beside a source in **Edit funding** (whoever may edit Finances).
+    A company that is both a vendor and a sponsor can be changed by either. The window says who changed it last, and the notice after saving has **Undo**.
+  - **Add many at once:** choose the pictures and a `list.csv` together. It shows what it will do with each line, and changes nothing until you confirm.
+  - **Who sees them:** everyone on the team sees vendors' pictures. A company that is only a sponsor or a funding source shows its picture only to people who can open that page.
 - **Page intros** (one.solar section): your own intro line under the title of each Orders page (including Home), and of Finances and Sponsors.
 - **Import old orders:**
   - A **past season** goes into the Archive with every column kept.

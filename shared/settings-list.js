@@ -110,6 +110,8 @@ export const SETTINGS = [
       { line: 'The picture at the top left of every page', spot: 'logo-file', words: ['logo', 'change the logo', 'upload a logo'] },
       { line: 'The main color of buttons and links', spot: 'accent', words: ['button color', 'accent color', 'main color', 'orange'] },
     ] },
+  { id: 'logos', name: 'Logos and icons', line: 'Pictures of vendors, sponsors and funding', group: 'look', app: 'Admin', href: 'admin/#/admin/logos', need: ['site.admin'],
+    words: ['vendor logo', 'sponsor logo', 'company logo', 'shop picture', 'vendor icon', 'funding icon', 'piggy bank', 'add a logo', 'change a logo', 'spelling of a vendor'] },
   { id: 'intros', name: 'Page intros', line: 'The line under a page title', group: 'look', app: 'Admin', href: 'admin/#/admin/intros', need: ['site.customize'],
     words: ['subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
 

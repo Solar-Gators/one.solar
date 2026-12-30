@@ -34,6 +34,7 @@ const { renderDisplay, renderTextBanner, renderIntros } = pageCode(() => import(
 const { renderHomeScreen, renderOtherApps } = pageCode(() => import('./views/adminApps.js'));
 const { renderWorkflow, renderNotifications } = pageCode(() => import('./views/adminWorkflow.js'));
 const { renderDiagnostics } = pageCode(() => import('./views/diagnostics.js'));
+const { renderAdminLogos } = pageCode(() => import('./views/adminLogos.js'));
 const { renderAdminSharepoint } = pageCode(() => import('./views/adminSharepoint.js'));
 const { renderYourAi } = pageCode(() => import('./views/ai/yourAi.js'));
 const { renderAiConnect } = pageCode(() => import('./views/ai/connect.js'));
@@ -294,6 +295,7 @@ const ROUTES = [
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },
   { pattern: /^\/admin\/diagnostics$/, nav: 'admin', view: renderDiagnostics, perm: tabPerms('diagnostics') },
+  { pattern: /^\/admin\/logos$/, nav: 'admin', view: renderAdminLogos, perm: tabPerms('logos') },
   { pattern: /^\/admin\/sharepoint$/, nav: 'admin', view: renderAdminSharepoint, perm: tabPerms('sharepoint') },
   { pattern: /^\/admin\/ai$/, nav: 'admin', view: renderAdminAi, perm: tabPerms('ai') },   // 130
   { pattern: /^\/help$/, nav: 'help', view: renderHelp },

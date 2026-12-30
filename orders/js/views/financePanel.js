@@ -10,7 +10,8 @@ import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
 import { whole, useBar, plural } from './financeParts.js';
-import { orgOptions, orgFields, vendorsOf } from './financeAdd.js';
+import { orgOptions, orgFields } from './financeAdd.js';
+import { suggestNames } from '../suggestNames.js';
 import { endedBand } from '../seasonMenu.js';
 import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack } from './financePurchases.js';
 
@@ -76,7 +77,7 @@ export function panelHTML(l, s) {
       ${line('Refunded so far', refundedSoFar(l))}
       ${line('Category', category)}
       ${line('For', own ? org : esc(l.request.subsystem || ''))}
-      ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'list="fin-vendors" maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
+      ${line('Vendor', mine && schema >= 137 ? input('vendor', l.vendor, 'maxlength="120" placeholder="Who sold it" aria-label="Vendor"') : esc(vendorOf(l)))}
       ${own ? '' : line(l.pay ? 'Paid by' : 'Asked by', esc((l.pay && l.request.paid_by_name) || l.request.requester || ''))}
       ${line(l.pay ? 'Paid on' : 'Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
       ${l.pay ? '' : line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
@@ -87,7 +88,7 @@ export function panelHTML(l, s) {
     ${mayAttach(l, s) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'a file'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
     ${refunds || mine ? `<div class="ledger-panel-foot">${refunds ? '<button type="button" class="btn btn-sm" data-refund>Record a refund…</button>' : ''}${mine ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-delete>Delete</button>' : ''}</div>` : ''}
     ${canEdit ? `<datalist id="fin-depts">${DEPTS.map(([k, x]) => `<option value="${k}">${esc(x)}</option>`).join('')}</datalist>
-      <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist><datalist id="fin-vendors">${vendorsOf(s.lines).map((x) => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`;
+      <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}`;
 }
 
 /** Any step, from the panel: the ones this purchase can have, and for a request what's done on the request itself. */
@@ -147,6 +148,8 @@ const settled = (box) => new Promise((done) => {
 
 export function bindPanel(box, s, { lineOf, redraw, close }) {
   const side = box.querySelector('#ledger-panel');
+  // (the panel is drawn again for every purchase, so the box is a new one each time)
+  side.addEventListener('focusin', (e) => e.target.matches('[data-f="vendor"]:not([role])') && suggestNames(e.target, { kinds: ['vendor', 'bought'], label: 'Vendors' }));
   side.addEventListener('change', async (e) => {
     const t = e.target;
     const { f } = t.dataset;
