@@ -68,7 +68,7 @@ export function factInner(b, item, field, { ownerWord = 'Owner' } = {}) {
 export function stepsFact(steps) {
   if (!steps.length) return '';
   const done = steps.filter((c) => c.done).length, next = steps.find((c) => !c.done);
-  return `${ring(done, steps.length, { size: 36, what: 'steps done' })}<span class="pm-fact-words" aria-hidden="true"><b>${done} of ${steps.length} step${steps.length === 1 ? '' : 's'}</b><small>${next ? `Next: ${esc(next.text)}` : 'All done'}</small></span>${next ? `<span class="sr-only">, next: ${esc(next.text)}</span>` : ''}`;
+  return `${ring(done, steps.length, { size: 36, what: 'steps done' })}<span class="pm-fact-words" aria-hidden="true"><b>${done} of ${steps.length} step${steps.length === 1 ? '' : 's'}</b><small${next ? ` title="${esc(next.text)}"` : ''}>${next ? `Next: ${esc(next.text)}` : 'All done'}</small></span>${next ? `<span class="sr-only">, next: ${esc(next.text)}</span>` : ''}`;
 }
 
 const link = (o) => (o ? `<a href="${itemHref(o.key)}">${esc(o.title)}</a>` : 'an item you can\'t see');

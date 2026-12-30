@@ -62,7 +62,7 @@ function toActOn(b, project, all, counts) {
     return `<span class="pm-act-who"><span class="pm-faces">${who.slice(0, FACES).map((n) => face(n)).join('')}</span>${who.length > FACES ? `<span class="muted">+${who.length - FACES}</span>` : ''}</span>`;
   };
   const card = (quick, n, ico, word, about, end, bad) => (n ? `<a class="pm-act${bad ? ' is-bad' : ''}" href="${projectHref(project.key, 'list')}?quick=${quick}"><span class="pm-act-ico" aria-hidden="true">${icon(ico, 18)}</span>
-      <strong>${n}</strong> <span class="pm-act-word">${word} ${about ? `<small>${esc(about)}</small>` : ''}</span> ${end}</a>` : '');
+      <strong>${n}</strong> <span class="pm-act-word">${word} ${about ? `<small title="${esc(about)}">${esc(about)}</small>` : ''}</span> ${end}</a>` : '');
   const cards = card('late', counts.late, 'clock', 'late', late[0] && `oldest: ${late[0].title}`, faces(late), true)
     + card('blocked', counts.blocked, 'hourglass', 'waiting on something', often, faces(stuck), true)
     + card('noowner', counts.noowner, 'hand', 'free to take', 'nobody has them yet', '<span class="pm-act-who"><span class="btn btn-sm">See them</span></span>');

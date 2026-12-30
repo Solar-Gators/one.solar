@@ -820,7 +820,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
   /* A page with a "⋯": the name and its buttons stay on one line, the description goes under both */
   .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) { flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) > div:first-child { display: contents; }
-  .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) h1 { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+  .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) h1 { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }   /* the buttons go under it before it is squeezed */
   .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) > .card-actions { width: auto; flex-wrap: nowrap; }
   .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) > .card-actions > .btn { flex: none; }
   .page-header:has(> .card-actions :is(.head-more, .btn:only-child)) :is(.subtitle, .page-intro) { order: 3; flex-basis: 100%; }
