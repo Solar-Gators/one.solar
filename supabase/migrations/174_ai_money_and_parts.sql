@@ -1936,14 +1936,702 @@ $$;
 create or replace function public.aix_sponsors_settings(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform save_sponsor_settings(ai_board_changed(a)); return '{}'; end; $$;
 
---@@INVENTORY
+-- ---- Inventory: what is shown ------------------------------------------------------------------------------------------------------
+
+/** Why a lot can't be used today, or null: the database's own rule, for who sees Inventory. */
+create or replace function public.ai_lot_problem(p_lot uuid)
+returns text language sql stable security definer set search_path = public, pg_temp
+as $$ select nullif(inv_lot_problem(l), '') from inventory_lots l where l.id = p_lot and inv_can_view() $$;
+create or replace function public.ai_lot_name(l inventory_lots)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select coalesce(nullif(concat_ws(', ', nullif(l.lot_code, ''), nullif(l.container, '')), ''), 'from ' || l.received_on, left(l.id::text, 8)) $$;
+create or replace function public.ai_need_inv()
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$ begin if not coalesce(inv_can_view(), false) then raise exception 'This person can''t see the inventory.' using errcode = '42501'; end if; end; $$;
+
+/** A part by id, SKU or name. One that was removed only by id or SKU. */
+create or replace function public.ai_part(p text)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid;
+begin
+  select id into v from inventory_items where id::text = lower(btrim(p)) or upper(sku) = upper(btrim(p)) limit 1;
+  return coalesce(v, ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'also', nullif(mpn, ''))), '[]') from inventory_items where status <> 'archived'), p, 'part'));
+end;
+$$;
+create or replace function public.ai_place(p text)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'also', code)), '[]') from inventory_locations where archived_at is null or id::text = lower(btrim(p)) or code = upper(btrim(p))), p, 'place') $$;
+create or replace function public.ai_lot(p_part uuid, p text)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select case when btrim(coalesce(p, '')) <> '' then ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', l.id, 'name', ai_lot_name(l), 'also', nullif(l.lot_code, ''))), '[]') from inventory_lots l where l.item_id = p_part), p, 'lot of this part') end $$;
+create or replace function public.ai_category(p text)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name)), '[]') from inventory_categories where archived_at is null or id::text = lower(btrim(p))), p, 'category') $$;
+create or replace function public.ai_places_under(p uuid)
+returns uuid[] language sql stable set search_path = public, pg_temp
+as $$ with recursive t(id) as (select p union select l.id from inventory_locations l join t on l.parent_id = t.id) select array_agg(id) from t $$;
+create or replace function public.ai_n(p numeric)
+returns text language sql immutable set search_path = public, pg_temp as $$ select trim_scale(p)::text $$;
+
+/** In how many days each part runs out at the pace of the last 90 days: forecast() in orders/js/inventory/simple.js. Nothing for a part without enough uses. */
+create or replace function public.ai_part_runs()
+returns table (item_id uuid, days int) language sql stable set search_path = public, pg_temp
+as $$
+  with m as (select x.item_id, x.kind, x.qty, x.occurred_on, x.reversal from inventory_movements x where x.kind in ('consume', 'return', 'direct_use') and x.occurred_on >= os_day(now()) - 90),
+  g as (select m.item_id, -sum(qty) as used, sum(case when kind = 'return' then 0 when reversal then -1 else 1 end) as times, os_day(now()) - min(occurred_on) filter (where kind <> 'return' and not reversal) as span from m group by m.item_id)
+  select g.item_id, floor(greatest(ai_part_usable(g.item_id), 0) / (used / span))::int from g where times >= 3 and used > 0 and span >= 14;
+$$;
+/** Out, Low, Low soon, Last one or Good: level() in the same file. */
+create or replace function public.ai_part_level(p_have numeric, p_point numeric, p_days int)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case when coalesce(p_have, 0) <= 0 then 'Out' when p_have <= p_point then 'Low' when p_days <= 21 then 'Low soon' when p_point is null and p_have <= 1 then 'Last one' else 'Good' end $$;
+create or replace function public.ai_parts()
+returns table (id uuid, sku text, name text, unit text, status text, category_id uuid, place uuid, available numeric, set_aside numeric, expired_or_bad numeric, on_order numeric, requested numeric, low_at numeric, order_qty numeric, state text, coming boolean, days int, count_due boolean, last_counted date, next_expiry date)
+language sql stable set search_path = public, pg_temp
+as $$
+  select (x ->> 'id')::uuid, x ->> 'sku', x ->> 'name', x ->> 'unit', x ->> 'status', (x ->> 'category_id')::uuid, (x ->> 'default_location_id')::uuid, v.have, (x ->> 'quarantined')::numeric, (x ->> 'unusable')::numeric, v.ordered, (x ->> 'requested')::numeric, v.point, (x ->> 'reorder_qty')::numeric,
+    ai_part_level(v.have, v.point, r.days), v.ordered > 0 and (v.point is null or v.have + v.ordered > v.point), r.days, (x ->> 'count_due')::boolean, os_day((x ->> 'last_counted')::timestamptz), (x ->> 'next_expiry')::date
+  from jsonb_array_elements(inventory_overview() -> 'items') x left join ai_part_runs() r on r.item_id = (x ->> 'id')::uuid
+    cross join lateral (select (x ->> 'available')::numeric as have, (x ->> 'on_order')::numeric as ordered, (x ->> 'reorder_point')::numeric as point) v;
+$$;
+
+create or replace function public.aix_inventory_list(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_places uuid[] := case when a ? 'place' then ai_places_under(ai_place(a ->> 'place')) end; v_cat uuid := case when a ? 'category' then ai_category(a ->> 'category') end;
+begin
+  perform ai_need_inv();
+  return ai_list('parts', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select p.sku, p.name, p.available, nullif(p.unit, 'ea') as unit, p.state, p.days as runs_out_in_days, p.low_at, nullif(p.on_order, 0) as on_order, nullif(p.requested, 0) as asked_for_in_orders, nullif(p.coming, false) as enough_is_coming, nullif(p.set_aside, 0) as set_aside, nullif(p.expired_or_bad, 0) as expired_or_bad, p.next_expiry, nullif(p.count_due, false) as count_due, p.last_counted,
+      case when v_places is not null then (select coalesce(sum(s.qty), 0) from inventory_stock s where s.item_id = p.id and s.location_id = any(v_places)) end as in_this_place,
+      (select string_agg(distinct l.name, ', ') from inventory_stock s join inventory_locations l on l.id = s.location_id where s.item_id = p.id and s.qty > 0) as places, nullif(p.status, 'active') as status, count(*) over () as "of"
+    from ai_parts() p where (a -> 'low' is distinct from 'true' or p.state in ('Out', 'Low', 'Low soon')) and (a -> 'low' is distinct from 'true' or p.status = 'active') and (a -> 'nobody_ordered' is distinct from 'true' or not p.coming) and (a -> 'on_order' is distinct from 'true' or p.on_order > 0) and (a -> 'count_due' is distinct from 'true' or p.count_due)
+      and (a -> 'bad_lots' is distinct from 'true' or p.expired_or_bad > 0 or p.set_aside > 0 or p.next_expiry <= os_day(now()) + 30) and (v_cat is null or p.category_id = v_cat) and (a ->> 'q' is null or ai_has(p.name || ' ' || p.sku, ai_words(a ->> 'q')))
+      and (v_places is null or p.place = any(v_places) or exists (select 1 from inventory_stock s where s.item_id = p.id and s.qty > 0 and s.location_id = any(v_places)))
+    order by case when a -> 'low' = 'true' then array_position(array['Out', 'Low', 'Low soon'], p.state) end, p.name offset greatest(coalesce((a ->> 'skip')::int, 0), 0) limit 50) r), a);
+end;
+$$;
+
+create or replace function public.aix_inventory_part(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_id uuid; i inventory_items; p record;
+begin
+  perform ai_need_inv();
+  v_id := ai_part(a ->> 'part');
+  select * into i from inventory_items where id = v_id;
+  select * into p from ai_parts() x where x.id = v_id;
+  return ai_lean(jsonb_build_object('id', i.id, 'sku', i.sku, 'name', i.name, 'description', ai_cut(i.description, 2000), 'category', (select name from inventory_categories where id = i.category_id), 'manufacturer', i.manufacturer, 'mpn', i.mpn, 'specs', nullif(i.specs, '{}'), 'unit', i.unit, 'status', i.status, 'state', p.state,
+      'available', coalesce(p.available, 0), 'set_aside', nullif(p.set_aside, 0), 'expired_or_bad', nullif(p.expired_or_bad, 0), 'on_order', nullif(p.on_order, 0), 'asked_for_in_orders', nullif(p.requested, 0), 'runs_out_in_days', p.days, 'low_at', i.reorder_point, 'order_quantity', i.reorder_qty, 'unit_cost', i.unit_cost,
+      'usual_place', (select name from inventory_locations where id = i.default_location_id), 'last_counted', p.last_counted, 'count_class', i.count_class, 'uses_lots', i.track_lots, 'storage', i.storage_notes, 'notes', i.notes))
+    || case when i.hazardous then jsonb_build_object('safety', ai_lean(jsonb_build_object('hazardous', true, 'hazards', to_jsonb(i.hazard_classes), 'safety_sheet', i.sds_url))) else '{}' end
+    || ai_lean(jsonb_build_object('stock', (select jsonb_agg(ai_lean(jsonb_build_object('place', l.name, 'code', l.code, 'quantity', s.qty, 'set_aside', nullif(s.status = 'quarantine', false), 'lot', case when o.id is not null then ai_lot_name(o) end, 'lot_id', o.id, 'expires', o.expires_on, 'cannot_be_used', ai_lot_problem(o.id), 'warning', l.restrictions)) order by s.status, o.expires_on nulls last, s.qty desc)
+        from inventory_stock s join inventory_locations l on l.id = s.location_id left join inventory_lots o on o.id = s.lot_id where s.item_id = v_id and s.qty <> 0),
+      'suppliers', (select jsonb_agg(ai_lean(jsonb_build_object('id', z.id, 'supplier', z.supplier, 'part_number', z.supplier_pn, 'link', z.url, 'pack', nullif(z.pack_qty, 1), 'last_price', z.last_price, 'preferred', nullif(z.preferred, false), 'notes', z.notes, 'version', ai_version(to_jsonb(z)))) order by z.preferred desc, z.supplier) from inventory_supplier_parts z where z.item_id = v_id),
+      'reserved', (select jsonb_agg(ai_lean(jsonb_build_object('quantity', x -> 'qty', 'for', coalesce(concat_ws(' ', x ->> 'key', x ->> 'title'), ''), 'space', x -> 'project', 'from', x -> 'start'))) from jsonb_array_elements(inventory_reserved(array[v_id]) -> v_id::text -> 'items') x),
+      'comments', (select jsonb_agg(to_jsonb(c)) from (select k.id, k.author_name as by, ai_when(k.created_at) as at, ai_cut(k.body, 1000) as text from os_comments k where k.kind = 'part' and k.ref_id = v_id and k.deleted_at is null order by k.created_at desc limit 15) c),
+      'files', ai_files('part', v_id), 'recent', aix_inventory_activity(jsonb_build_object('part', v_id, 'limit', 5)) -> 'activity'))
+    || jsonb_build_object('version', ai_version(to_jsonb(i)), 'link', ai_url('inventory/#/inventory/items/' || v_id));
+end;
+$$;
+
+create or replace function public.aix_inventory_activity(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_part uuid := case when a ? 'part' then ai_part(a ->> 'part') end; v_who uuid := case when a ? 'person' then ai_person(a ->> 'person') end; v_places uuid[] := case when a ? 'place' then ai_places_under(ai_place(a ->> 'place')) end;
+  v_kinds text[] := case a ->> 'kind' when 'taken' then array['consume', 'direct_use'] when 'put_back' then array['return'] when 'added' then array['receive', 'order_receipt', 'import'] when 'moved' then array['transfer'] when 'corrected' then array['adjust', 'count'] when 'set_aside' then array['quarantine', 'release'] end;
+begin
+  perform ai_need_inv();
+  return ai_list('activity', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select o.id, ai_when(o.created_at) as at, o.actor_name as by, case o.kind when 'consume' then 'taken' when 'return' then 'put back' when 'order_receipt' then 'came in with an order' when 'receive' then 'added' when 'transfer' then 'moved' when 'adjust' then 'corrected' when 'quarantine' then 'set aside' when 'release' then 'released' when 'reverse' then 'undone' else o.kind end as what,
+      (select jsonb_agg(ai_lean(jsonb_build_object('part', i.name, 'sku', i.sku, 'quantity', x.q, 'place', l.name, 'for', coalesce(x.subsystem_name, x.division_name, case when x.use_for = 'general' then 'General shop' end), 'project', x.project)))
+        from (select m.item_id, m.location_id, m.subsystem_name, m.division_name, m.use_for, m.project, sum(m.qty) as q from inventory_movements m where m.op_id = o.id and (v_part is null or m.item_id = v_part) group by 1, 2, 3, 4, 5, 6 having sum(m.qty) <> 0 or o.kind <> 'quarantine' limit 10) x join inventory_items i on i.id = x.item_id left join inventory_locations l on l.id = x.location_id) as parts,
+      ai_cut(o.note, 300) as note, nullif(o.reversed_by is not null, false) as undone, count(*) over () as "of"
+    from inventory_ops o where (v_who is null or o.actor_id = v_who) and (a -> 'mine' is distinct from 'true' or o.actor_id = auth.uid()) and (v_kinds is null or o.kind = any(v_kinds)) and (nullif(a ->> 'from', '') is null or os_day(o.created_at) >= (a ->> 'from')::date) and (nullif(a ->> 'to', '') is null or os_day(o.created_at) <= (a ->> 'to')::date)
+      and (v_part is null or exists (select 1 from inventory_movements m where m.op_id = o.id and m.item_id = v_part)) and (v_places is null or exists (select 1 from inventory_movements m where m.op_id = o.id and m.location_id = any(v_places)))
+    order by o.created_at desc offset greatest(coalesce((a ->> 'skip')::int, 0), 0) limit 50) r), a);
+end;
+$$;
+
+create or replace function public.aix_inventory_use_report(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := inventory_usage(nullif(a ->> 'from', '')::date, nullif(a ->> 'to', '')::date); v_by text := coalesce(a ->> 'by', 'part');
+begin
+  return ai_list('used', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select case v_by when 'part' then x ->> 'item_name' when 'subsystem' then coalesce(x ->> 'subsystem_name', x ->> 'division_name', 'General shop') when 'division' then coalesce(x ->> 'division_name', 'General shop') when 'person' then coalesce(x ->> 'used_by', '?') when 'project' then coalesce(nullif(x ->> 'project', ''), 'No project') else x ->> 'month' end as name,
+      case when v_by = 'part' then sum((x ->> 'qty')::numeric) end as quantity, case when v_by = 'part' then max(x ->> 'unit') end as unit, round(sum((x ->> 'cost')::numeric), 2) as worth, case when not bool_and((x ->> 'cost_known')::boolean) then true end as some_without_a_price, sum((x ->> 'lines')::int) as times, count(*) over () as "of"
+    from jsonb_array_elements(v) x where (a ->> 'part' is null or x ->> 'item_id' = ai_part(a ->> 'part')::text) and (a ->> 'subsystem' is null or ai_has(concat_ws(' ', x ->> 'subsystem_name', x ->> 'division_name'), ai_words(a ->> 'subsystem')))
+    group by 1 order by case when v_by = 'month' then 1 end, case when v_by = 'month' then min(x ->> 'month') end, sum((x ->> 'cost')::numeric) desc nulls last, 1 limit 50) r), a);
+end;
+$$;
+
+create or replace function public.aix_inventory_places(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform ai_need_inv();
+  return ai_list('places', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select l.code, l.name, l.kind, u.name as inside, l.description, l.restrictions, (select count(distinct s.item_id) from inventory_stock s where s.location_id = l.id and s.qty > 0) as parts, nullif(l.archived_at is not null, false) as removed, ai_version(to_jsonb(l)) as version, count(*) over () as "of"
+      from inventory_locations l left join inventory_locations u on u.id = l.parent_id where (l.archived_at is null or a -> 'removed' = 'true') order by l.sort, l.name limit 50) r), a)
+    || jsonb_build_object('categories', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('name', c.name, 'under', u.name, 'parts', (select count(*) from inventory_items i where i.category_id = c.id and i.status <> 'archived'))) order by c.sort, c.name), '[]') from inventory_categories c left join inventory_categories u on u.id = c.parent_id where c.archived_at is null));
+end;
+$$;
+
+create or replace function public.aix_inventory_changes(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid;
+begin
+  perform ai_need_inv();
+  v := ai_part(a ->> 'part');
+  return ai_list('changes', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select ai_when(x.created_at) as at, x.actor_name as by, x.action as what, replace(replace(x.table_name, 'inventory_', ''), '_', ' ') as "on", case when length(x.changes::text) <= 2000 then x.changes else to_jsonb(left(x.changes::text, 2000)) end as changes, count(*) over () as "of"
+    from inventory_audit x where x.record_id = v or x.record_id in (select id from inventory_lots where item_id = v union all select id from inventory_supplier_parts where item_id = v) order by x.created_at desc limit 50) r), a);
+end;
+$$;
+
+/** The lines of orders that are on their way or arrived and aren't on a shelf yet. Never the vendor, price or link: those can be "Leads only". */
+create or replace function public.aix_inventory_waiting(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_list('lines', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select x ->> 'request_number' as "order", x ->> 'item_name' as item, x -> 'outstanding' as to_come, x ->> 'subsystem' as for_whom, x ->> 'ordered_on' as ordered_on, x ->> 'arrived_on' as arrived_on, x -> 'link' ->> 'name' as part, count(*) over () as "of" from jsonb_array_elements(inventory_order_lines(null, true)) with ordinality y(x, o) order by o limit 50) r), a) $$;
+
+-- ---- Inventory: stock ----------------------------------------------------------------------------------------------------------------
+
+/** Who something is used by, as the stock functions take it. */
+create or replace function public.ai_used_by(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare o jsonb;
+begin
+  if a ? 'item' then return jsonb_build_object('work_item_id', ai_item(a ->> 'item')); end if;
+  if not a ? 'for_whom' then raise exception 'Say "for_whom": a subsystem, a division or "General shop". Or the Workbench "item" it is for.'; end if;
+  if lower(btrim(a ->> 'for_whom')) in ('general', 'general shop', 'shop') then return '{"use_for": "general"}'; end if;
+  o := ai_org(a ->> 'for_whom');
+  return case when o ? 'division' then jsonb_build_object('use_for', 'division', 'division_id', o -> 'division') else jsonb_build_object('use_for', 'subsystem', 'subsystem_id', o -> 'subs' -> 0) end;
+end;
+$$;
+
+/** What can be taken, in the order to take it: soonest expiry first, then the usual place. takeFrom() in orders/js/inventory/simple.js. */
+create or replace function public.ai_take_from(p_part uuid)
+returns table (location_id uuid, lot_id uuid, qty numeric, place text, lot text, n bigint) language sql stable set search_path = public, pg_temp
+as $$
+  select s.location_id, s.lot_id, s.qty, l.name, case when o.id is not null then ai_lot_name(o) end, row_number() over (order by least(o.expires_on, o.retest_on) nulls last, coalesce(o.received_on::text, ''), (s.location_id is not distinct from i.default_location_id) desc, s.id)
+  from inventory_stock s join inventory_items i on i.id = s.item_id join inventory_locations l on l.id = s.location_id left join inventory_lots o on o.id = s.lot_id
+  where s.item_id = p_part and s.status = 'available' and s.qty > 0 and (o.id is null or ai_lot_problem(o.id) is null) order by 6;
+$$;
+
+/** Which stock is meant: { place, lot, there }. Asks when the part is in more than one place and none was named. */
+create or replace function public.ai_from_where(p_part uuid, a jsonb, p_qty numeric, p_status text default 'available')
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_place uuid := case when a ? 'place' then ai_place(a ->> 'place') end; v_lot uuid := ai_lot(p_part, a ->> 'lot'); v jsonb; n int; v_all text;
+begin
+  if v_place is null or (v_lot is null and exists (select 1 from inventory_items where id = p_part and track_lots)) then
+    if p_status = 'available' and p_qty is not null then
+      select count(distinct t.location_id), string_agg(ai_n(t.qty) || ' in ' || t.place || coalesce(' (lot ' || t.lot || ')', ''), '; ' order by t.n) into n, v_all from ai_take_from(p_part) t where (v_place is null or t.location_id = v_place) and (v_lot is null or t.lot_id = v_lot);
+      select jsonb_build_object('place', t.location_id, 'lot', t.lot_id, 'there', t.qty) into v from ai_take_from(p_part) t where (v_place is null or t.location_id = v_place) and (v_lot is null or t.lot_id = v_lot) order by t.n limit 1;
+    else
+      select count(*), string_agg(ai_n(s.qty) || ' in ' || l.name || coalesce(' (lot ' || ai_lot_name(o) || ')', ''), '; ') into n, v_all from inventory_stock s join inventory_locations l on l.id = s.location_id left join inventory_lots o on o.id = s.lot_id where s.item_id = p_part and s.status = p_status and s.qty > 0 and (v_place is null or s.location_id = v_place) and (v_lot is null or s.lot_id = v_lot);
+      select jsonb_build_object('place', s.location_id, 'lot', s.lot_id, 'there', s.qty) into v from inventory_stock s where s.item_id = p_part and s.status = p_status and s.qty > 0 and (v_place is null or s.location_id = v_place) and (v_lot is null or s.lot_id = v_lot) limit 1;
+    end if;
+    if n = 0 then raise exception 'There is none of it%.', case when p_status = 'quarantine' then ' set aside' else ' that can be used' end || case when v_place is null and v_lot is null then '' else ' there' end; end if;
+    if n > 1 then raise exception 'It is in more than one place. Ask which, and send "place"%: %.', case when p_status = 'available' and p_qty is not null then '' else ' (and "lot")' end, left(v_all, 700); end if;
+    if p_qty > (v ->> 'there')::numeric then raise exception 'There aren''t % in one place or lot: %. Take them one place or lot at a time.', ai_n(p_qty), left(v_all, 700); end if;
+    return v;
+  end if;
+  return jsonb_build_object('place', v_place, 'lot', v_lot, 'there', coalesce((select sum(qty) from inventory_stock where item_id = p_part and location_id = v_place and lot_id is not distinct from v_lot and status = p_status), 0));
+end;
+$$;
+create or replace function public.ai_stock_done(p_part uuid, p_done text, r jsonb, p_op uuid)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_lean(jsonb_build_object('done', p_done, 'left', ai_part_usable(p_part), 'low', nullif(ai_part_level(ai_part_usable(p_part), i.reorder_point, null) in ('Out', 'Low'), false), 'undo', p_op)) from inventory_items i where i.id = p_part $$;
+
+create or replace function public.aix_inventory_take(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid(); n numeric := (a ->> 'quantity')::numeric; v_still jsonb;
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part');
+  w := ai_from_where(v_part, a, n);
+  -- for a work item: if somebody else used it meanwhile, the database says so instead of taking twice
+  if a ? 'item' then select to_jsonb((x ->> 'qty')::numeric::text) into v_still from jsonb_array_elements(inventory_reserved(array[v_part]) -> v_part::text -> 'items') x where (x ->> 'item')::uuid = ai_item(a ->> 'item'); end if;
+  r := inventory_consume(v_op, ai_used_by(a) || jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'qty', n, 'location_id', w -> 'place', 'lot_id', w -> 'lot', 'project', a -> 'project', 'note', a -> 'note', 'still', v_still)));
+  return ai_stock_done(v_part, 'Taken: ' || ai_n(n) || ' of ' || (select name from inventory_items where id = v_part) || ' from ' || (select name from inventory_locations where id = (w ->> 'place')::uuid) || '.', r, v_op);
+end;
+$$;
+
+create or replace function public.aix_inventory_put_back(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare m inventory_movements; v_part uuid; v_place uuid; r jsonb; v_op uuid := gen_random_uuid(); v_used uuid := nullif(a ->> 'taken', '')::uuid;
+begin
+  perform ai_need_inv();
+  if v_used is not null then
+    select * into m from inventory_movements where op_id = v_used and kind = 'consume' and not reversal limit 1;
+    if m.id is null then raise exception 'That isn''t something that was taken. Use an id from inventory_activity.'; end if;
+    v_part := m.item_id;
+  else
+    if not a ? 'part' then raise exception 'Say which "taken" (from inventory_activity), or the "part".'; end if;
+    v_part := ai_part(a ->> 'part');
+  end if;
+  v_place := case when a ? 'place' then ai_place(a ->> 'place') else coalesce(m.location_id, (select default_location_id from inventory_items where id = v_part)) end;
+  if v_place is null then raise exception 'Say in which "place" it goes.'; end if;
+  r := inventory_return(v_op, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'qty', (a ->> 'quantity')::numeric, 'location_id', v_place, 'lot_id', ai_lot(v_part, a ->> 'lot'), 'returns_op', v_used, 'note', a -> 'note')) || case when v_used is null then ai_used_by(a - 'item') else '{}' end);
+  return ai_stock_done(v_part, 'Put back: ' || (a ->> 'quantity') || ' of ' || (select name from inventory_items where id = v_part) || ' in ' || (select name from inventory_locations where id = v_place) || '.', r, v_op);
+end;
+$$;
+
+create or replace function public.aix_inventory_undo(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare o inventory_ops; begin
+  select * into o from inventory_ops where id = (a ->> 'id')::uuid;
+  if o.kind in ('import', 'count') then raise exception 'That changed many parts at once. It is undone on the website: %', ai_url('inventory/#/inventory/activity'); end if;
+  perform inventory_reverse(gen_random_uuid(), (a ->> 'id')::uuid, a ->> 'reason');
+  return jsonb_build_object('done', 'Undone.');
+end; $$;
+
+create or replace function public.aix_inventory_add_stock(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; i inventory_items; v_place uuid; v_lot uuid; r jsonb; v_op uuid := gen_random_uuid();
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part');
+  select * into i from inventory_items where id = v_part;
+  v_place := case when a ? 'place' then ai_place(a ->> 'place') else coalesce(i.default_location_id, (select s.location_id from inventory_stock s where s.item_id = v_part and s.status = 'available' order by s.qty desc, s.id limit 1)) end;
+  if v_place is null then raise exception 'Say in which "place" it goes.'; end if;
+  v_lot := ai_lot(v_part, a ->> 'lot');
+  if i.track_lots and v_lot is null and not a ? 'expires' and not a ? 'new_lot' then raise exception '% is kept by lot. Send "expires" (or "new_lot"), or the "lot" it adds to.', i.name; end if;
+  r := inventory_receive(v_op, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'location_id', v_place, 'qty', (a ->> 'quantity')::numeric, 'unit_cost', a -> 'unit_cost', 'source', a -> 'from', 'note', a -> 'note', 'date', a -> 'on', 'lot_id', v_lot,
+    'lot', case when i.track_lots and v_lot is null then jsonb_build_object('lot_code', coalesce(a ->> 'new_lot', 'In ' || os_day(now()) || coalesce(', exp ' || nullif(a ->> 'expires', ''), '')), 'expires_on', coalesce(a ->> 'expires', '')) end)));
+  return ai_stock_done(v_part, 'Added: ' || (a ->> 'quantity') || ' of ' || i.name || ' in ' || (select name from inventory_locations where id = v_place) || '.', r, v_op);
+end;
+$$;
+create or replace function public.aix_inventory_move(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; w jsonb; v_to uuid; r jsonb; v_op uuid := gen_random_uuid(); n numeric := (a ->> 'quantity')::numeric; v_status text := case when a -> 'set_aside' = 'true' then 'quarantine' else 'available' end;
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part'); v_to := ai_place(a ->> 'to');
+  w := ai_from_where(v_part, jsonb_strip_nulls(jsonb_build_object('place', a -> 'from', 'lot', a -> 'lot')), null, v_status);
+  n := coalesce(n, (w ->> 'there')::numeric);
+  r := inventory_transfer(v_op, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'from_id', w -> 'place', 'to_id', v_to, 'lot_id', w -> 'lot', 'qty', n, 'status', v_status, 'note', a -> 'note')));
+  return ai_stock_done(v_part, 'Moved: ' || ai_n(n) || ' of ' || (select name from inventory_items where id = v_part) || ' to ' || (select name from inventory_locations where id = v_to) || '.', r, v_op);
+end;
+$$;
+create or replace function public.aix_inventory_set_aside(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid(); n numeric;
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part');
+  w := ai_from_where(v_part, a, null);
+  n := coalesce((a ->> 'quantity')::numeric, (w ->> 'there')::numeric);
+  r := inventory_quarantine(v_op, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'location_id', w -> 'place', 'lot_id', w -> 'lot', 'qty', n, 'reason', a -> 'reason')));
+  return ai_stock_done(v_part, 'Set aside: ' || ai_n(n) || ' of ' || (select name from inventory_items where id = v_part) || '. Nobody can take them now.', r, v_op);
+end;
+$$;
+create or replace function public.aix_inventory_correct(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; w jsonb; r jsonb; v_op uuid := gen_random_uuid();
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part');
+  w := ai_from_where(v_part, a, null);
+  if (w ->> 'there')::numeric = (a ->> 'now')::numeric and (a ->> 'was')::numeric = (a ->> 'now')::numeric then return jsonb_build_object('done', 'There are ' || (a ->> 'now') || ' already, so nothing was changed.'); end if;
+  r := inventory_adjust(v_op, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'location_id', w -> 'place', 'lot_id', w -> 'lot', 'set_to', (a ->> 'now')::numeric, 'expected', (a ->> 'was')::numeric, 'reason', a -> 'reason')));
+  return ai_stock_done(v_part, (select name from inventory_items where id = v_part) || ': ' || (a ->> 'was') || ' is now ' || (a ->> 'now') || ' there.', r, v_op);
+end;
+$$;
+
+-- ---- Inventory: an order arrives, and ordering what is low -----------------------------------------------------------------------------
+
+/** What the page has ticked and matched already when an order arrives (matchLine, unitsPer and putInto in orders/js/inventory/simple.js). */
+create or replace function public.ai_arrival(p_request uuid)
+returns table (n int, line jsonb, part uuid, per numeric, place uuid) language sql stable set search_path = public, pg_temp
+as $$
+  select k.n, x, m.part, coalesce(nullif(case when x #>> '{link,item_id}' = m.part::text then (x #>> '{link,units_per}')::numeric else (select (s ->> 'pack_qty')::numeric from jsonb_array_elements(case when jsonb_typeof(x -> 'suggest') = 'array' then x -> 'suggest' else '[]' end) s where s ->> 'item_id' = m.part::text) end, 0), 1),
+    coalesce((select i.default_location_id from inventory_items i where i.id = m.part), (select s.location_id from inventory_stock s where s.item_id = m.part and s.status = 'available' order by s.qty desc, s.id limit 1))
+  from jsonb_array_elements(inventory_order_lines(p_request, true)) x join (select i.id, (row_number() over (order by i.position, i.id::text))::int as n from request_items i where i.request_id = p_request) k on k.id = (x ->> 'line_id')::uuid
+    cross join lateral (select btrim(regexp_replace(lower(coalesce(x ->> 'item_name', '')), '[^a-z0-9]+', ' ', 'g')) as plain) q
+    cross join lateral (select coalesce((x #>> '{link,item_id}')::uuid, case when jsonb_typeof(x -> 'suggest') = 'array' and jsonb_array_length(x -> 'suggest') = 1 then (x #>> '{suggest,0,item_id}')::uuid end,
+      (select (array_agg(i.id))[1] from inventory_items i where q.plain <> '' and i.status <> 'archived' and btrim(regexp_replace(lower(i.name), '[^a-z0-9]+', ' ', 'g')) = q.plain having count(*) = 1)) as part) m;
+$$;
+create or replace function public.aix_inventory_arrival(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid;
+begin
+  perform ai_need_inv();
+  v := ai_order(a ->> 'order');
+  return jsonb_build_object('order', (select request_number from requests where id = v), 'status', (select status from requests where id = v), 'lines', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('line', x.n, 'item', x.line ->> 'item_name', 'to_come', x.line -> 'outstanding', 'part', i.name, 'sku', i.sku, 'pack_of', nullif(x.per, 1), 'goes_in', l.name, 'uses_lots', nullif(i.track_lots, false),
+      'ask', case when i.id is null then 'Not in the inventory yet: is it a new part (and in which place), one we have, or not to keep track of?' when l.id is null then 'In which place does it go?' end)) order by x.n), '[]') from ai_arrival(v) x left join inventory_items i on i.id = x.part left join inventory_locations l on l.id = x.place));
+end;
+$$;
+create or replace function public.aix_inventory_receive_order(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v uuid; x record; s jsonb; i inventory_items; v_part uuid; v_place uuid; v_new boolean; v_skip boolean; n numeric; v_said jsonb := '[]'; v_done int := 0; v_bad text;
+begin
+  perform ai_need_inv();
+  v := ai_order(a ->> 'order');
+  if a ? 'lines' then
+    select string_agg(y ->> 'line', ', ') into v_bad from jsonb_array_elements(a -> 'lines') y where not exists (select 1 from ai_arrival(v) z where z.n = (y ->> 'line')::int);
+    if v_bad is not null then raise exception 'Nothing is still to come on line %. Look at inventory_arrival.', v_bad; end if;
+    if (select count(distinct y ->> 'line') from jsonb_array_elements(a -> 'lines') y) <> jsonb_array_length(a -> 'lines') then raise exception 'Send each line once.'; end if;
+  end if;
+  for x in select * from ai_arrival(v) z order by z.n loop
+    s := case when a ? 'lines' then (select y from jsonb_array_elements(a -> 'lines') y where (y ->> 'line')::int = x.n) else '{}' end;
+    continue when s is null;
+    v_new := coalesce(s -> 'new_part' = 'true', false); v_skip := coalesce(s -> 'not_kept' = 'true', false);
+    n := coalesce((s ->> 'quantity')::numeric, (x.line ->> 'outstanding')::numeric);
+    v_part := case when v_new or v_skip then null when s ? 'part' then ai_part(s ->> 'part') else x.part end;
+    if v_part is null and not v_new and not v_skip then raise exception 'Line % (%) isn''t in the inventory yet, so nothing was added. Ask whether it is a new part ("new_part", with "place"), one we have ("part"), or not kept ("not_kept").', x.n, x.line ->> 'item_name'; end if;
+    if v_skip then
+      perform inventory_receive_order(gen_random_uuid(), jsonb_build_object('line_id', x.line -> 'line_id', 'qty', n, 'destination', 'non_inventory'));
+      v_said := v_said || to_jsonb((x.line ->> 'item_name') || ': arrived, not kept track of');
+    else
+      select * into i from inventory_items where id = v_part;
+      v_place := case when s ? 'place' then ai_place(s ->> 'place') when v_new and a ? 'place' then ai_place(a ->> 'place') when v_new then null when v_part = x.part then x.place else (select coalesce(i.default_location_id, (select k.location_id from inventory_stock k where k.item_id = v_part and k.status = 'available' order by k.qty desc, k.id limit 1))) end;
+      v_place := coalesce(v_place, case when a ? 'place' then ai_place(a ->> 'place') end);
+      if v_place is null then raise exception 'Say in which "place" line % (%) goes. Nothing was added.', x.n, x.line ->> 'item_name'; end if;
+      if v_new then
+        v_part := inventory_save_item(null, jsonb_strip_nulls(jsonb_build_object('name', x.line -> 'item_name', 'unit', coalesce(s ->> 'unit', 'ea'), 'decimals', 2, 'hazardous', coalesce(s -> 'chemical' = 'true', false), 'track_lots', coalesce(s -> 'chemical' = 'true', false) and coalesce(s ->> 'expires', '') <> '', 'default_location_id', v_place, 'unit_cost', x.line -> 'unit_price',
+          'supplier', case when coalesce(x.line ->> 'vendor', '') <> '' then jsonb_strip_nulls(jsonb_build_object('supplier', x.line -> 'vendor', 'supplier_pn', x.line -> 'part_number', 'url', case when x.line ->> 'product_link' ~ '^https?://\S+$' then x.line -> 'product_link' end, 'last_price', x.line -> 'unit_price')) end)));
+        select * into i from inventory_items where id = v_part;
+      end if;
+      if i.track_lots and not s ? 'expires' and not s ? 'lot' then raise exception '% is kept by lot. Say on line % when it "expires" (empty if it doesn''t say). Nothing was added.', i.name, x.n; end if;
+      if x.line #>> '{link,item_id}' is distinct from v_part::text or s ? 'pack_of' then
+        perform inventory_link_order_line((x.line ->> 'line_id')::uuid, v_part, coalesce((s ->> 'pack_of')::numeric, case when v_part = x.part then x.per else (select z.pack_qty from inventory_supplier_parts z where z.item_id = v_part and z.supplier_pn <> '' and lower(btrim(z.supplier_pn)) = lower(btrim(x.line ->> 'part_number')) limit 1) end, 1));
+      end if;
+      perform inventory_receive_order(gen_random_uuid(), jsonb_build_object('line_id', x.line -> 'line_id', 'qty', n, 'destination', 'stock', 'location_id', v_place)
+        || case when i.track_lots and s ? 'lot' then jsonb_build_object('lot_id', ai_lot(v_part, s ->> 'lot')) when i.track_lots then jsonb_build_object('lot', jsonb_build_object('lot_code', 'In ' || os_day(now()) || coalesce(', exp ' || nullif(s ->> 'expires', ''), ''), 'expires_on', coalesce(s ->> 'expires', ''))) else '{}' end);
+      v_said := v_said || to_jsonb(ai_n(n) || ' × ' || i.name || ' in ' || (select name from inventory_locations where id = v_place));
+    end if;
+    v_done := v_done + 1;
+  end loop;
+  if v_done = 0 then
+    if a ? 'lines' then raise exception 'Say which lines arrived.'; end if;
+    perform inventory_finish_order(v);
+  end if;
+  return jsonb_build_object('done', (select request_number || ' is in the inventory' || case when status = 'Received' then '. The order is Received.' else '. Some of it is still to come.' end from requests where id = v), 'added', v_said, 'undo', 'Each line by itself, with inventory_undo and its id from inventory_activity.');
+end;
+$$;
+
+create or replace function public.aix_inventory_restock(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_ids uuid[]; g record; v_num text; v_made jsonb := '[]'; r record; n int; v_items jsonb; v_link boolean := has_permission('inventory.receive') or has_permission('inventory.manage');
+begin
+  perform ai_need_inv();
+  if ai_off('orders') then raise exception 'The team left Orders out for AIs.'; end if;
+  if a ? 'parts' then v_ids := array(select distinct ai_part(x) from jsonb_array_elements_text(a -> 'parts') x);
+  else v_ids := array(select p.id from ai_parts() p where p.status = 'active' and p.low_at is not null and p.available <= p.low_at and not p.coming and p.requested = 0 order by p.name limit 30); end if;
+  if v_ids = '{}' then raise exception 'Nothing is low that isn''t asked for or on order already.'; end if;
+  -- as startRestockRequests() in orders/js/views/inventory/restock.js: one draft for each supplier, filled in from the part
+  for g in
+    select coalesce(s.supplier, '') as supplier, jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'sku', p.sku, 'unit', p.unit, 'have', p.available, 'low_at', p.low_at, 'pn', coalesce(nullif(s.supplier_pn, ''), i.mpn), 'url', coalesce(s.url, ''), 'price', s.last_price, 'pack', coalesce(s.pack_qty, 1),
+      'packs', greatest(1, ceil(case when p.order_qty > 0 then p.order_qty else greatest(ceil(coalesce(p.low_at, 0) * 2 - p.available - p.on_order), 1) end / coalesce(nullif(s.pack_qty, 0), 1)))) order by p.name) as lines
+    from ai_parts() p join inventory_items i on i.id = p.id left join lateral (select * from inventory_supplier_parts z where z.item_id = p.id order by z.preferred desc, z.created_at limit 1) s on true where p.id = any(v_ids) group by 1 order by 1
+  loop
+    n := jsonb_array_length(g.lines);
+    v_items := (select jsonb_agg(jsonb_build_object('item_name', x -> 'name', 'vendor', g.supplier, 'part_number', x -> 'pn', 'product_link', x -> 'url', 'quantity', x ->> 'packs', 'unit_price', coalesce(x ->> 'price', ''), 'notes', (x ->> 'sku') || case when (x ->> 'pack')::numeric > 1 then ', pack of ' || ai_n((x ->> 'pack')::numeric) || ' ' || (x ->> 'unit') else '' end) order by o) from jsonb_array_elements(g.lines) with ordinality y(x, o));
+    v_num := save_request_once(md5(auth.uid() || ' ai restock ' || os_day(now()) || v_items::text)::uuid, jsonb_build_object('requester', (select full_name from profiles where id = auth.uid()), 'data', '{}'::jsonb,
+      'title', left('Restock: ' || (select string_agg(x ->> 'name', ', ' order by o) from jsonb_array_elements(g.lines) with ordinality y(x, o) where o <= 3) || case when n > 3 then ' and ' || (n - 3) || ' more' else '' end, 200),
+      'justification', 'Low in Inventory: ' || (select string_agg((x ->> 'name') || ' (' || (x ->> 'sku') || ') has ' || ai_n((x ->> 'have')::numeric) || ' ' || (x ->> 'unit') || ' available' || coalesce(', reorder point ' || ai_n((x ->> 'low_at')::numeric), ''), '; ' order by o) from jsonb_array_elements(g.lines) with ordinality y(x, o)) || '.'), v_items, 'draft');
+    if v_link then
+      for r in select ri.id, (g.lines -> (row_number() over (order by ri.position, ri.id) - 1)::int) as x from request_items ri join requests q on q.id = ri.request_id where q.request_number = v_num loop
+        perform inventory_link_order_line(r.id, (r.x ->> 'id')::uuid, (r.x ->> 'pack')::numeric);
+      end loop;
+    end if;
+    v_made := v_made || jsonb_build_object('order', v_num, 'supplier', coalesce(nullif(g.supplier, ''), 'No supplier yet'), 'parts', (select jsonb_agg((x ->> 'packs') || ' × ' || (x ->> 'name')) from jsonb_array_elements(g.lines) x), 'link', ai_url('orders/#/requests/' || v_num || '/edit'));
+  end loop;
+  return jsonb_build_object('done', 'Saved as drafts. They are NOT submitted: the person checks them first.', 'drafts', v_made);
+end;
+$$;
+
+-- ---- Inventory: the catalog -------------------------------------------------------------------------------------------------------------
+
+create or replace function public.aix_inventory_save_part(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare i inventory_items; f jsonb; x jsonb; v_id uuid;
+begin
+  perform ai_need_inv();
+  f := jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'sku', a -> 'sku', 'description', a -> 'description', 'category_id', case when a ->> 'category' = '' then '""'::jsonb when a ? 'category' then to_jsonb(ai_category(a ->> 'category')) end, 'manufacturer', a -> 'manufacturer', 'mpn', a -> 'part_number', 'unit', a -> 'unit', 'status', case when a -> 'removed' = 'true' then '"archived"'::jsonb when a -> 'removed' = 'false' then '"active"'::jsonb when a ? 'discontinued' then case when a -> 'discontinued' = 'true' then '"discontinued"'::jsonb else '"active"'::jsonb end end,
+    'default_location_id', case when a ->> 'place' = '' then '""'::jsonb when a ? 'place' then to_jsonb(ai_place(a ->> 'place')) end, 'reorder_point', case when a -> 'no_low_level' = 'true' then '""'::jsonb else a -> 'low_at' end, 'reorder_qty', a -> 'order_quantity', 'unit_cost', a -> 'unit_cost', 'track_lots', a -> 'uses_lots', 'hazardous', a -> 'hazardous', 'hazard_classes', a -> 'hazards', 'sds_url', a -> 'safety_sheet', 'storage_notes', a -> 'storage', 'notes', a -> 'notes', 'specs', a -> 'specs'));
+  if not a ? 'part' then
+    if btrim(coalesce(a ->> 'name', '')) = '' then raise exception 'Give the part a "name", or say which "part" to change.'; end if;
+    -- a likely double is refused in the database's own words; only the person can say on the website that it's another one
+    v_id := inventory_save_item(null, f || case when a ? 'supplier' then jsonb_build_object('supplier', jsonb_strip_nulls(jsonb_build_object('supplier', a -> 'supplier', 'supplier_pn', a -> 'supplier_part_number', 'url', a -> 'supplier_link', 'last_price', a -> 'unit_cost'))) else '{}' end);
+    return jsonb_build_object('done', (a ->> 'name') || ' was added to the catalog. There is no stock of it yet.', 'sku', (select sku from inventory_items where id = v_id), 'id', v_id);
+  end if;
+  if a ? 'supplier' or a ? 'supplier_part_number' or a ? 'supplier_link' then raise exception 'Suppliers of a part that is there are changed with inventory_save_supplier.'; end if;
+  v_id := ai_part(a ->> 'part');
+  perform ai_hold('part', v_id);
+  select * into i from inventory_items where id = v_id;
+  x := ai_changed(to_jsonb(i), a ->> 'version', case when f ->> 'reorder_point' = '' then f || '{"reorder_point": null}' else f end || case when f ->> 'category_id' = '' then '{"category_id": null}' else '{}' end::jsonb || case when f ->> 'default_location_id' = '' then '{"default_location_id": null}' else '{}' end::jsonb, 'The part ' || i.name);
+  perform inventory_save_item(v_id, x -> 'save');
+  return jsonb_build_object('done', i.name || case when a -> 'removed' = 'true' then ' was taken out of the catalog. "removed": false brings it back.' else ' was changed.' end, 'was', x -> 'was');
+end;
+$$;
+create or replace function public.aix_inventory_save_supplier(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_part uuid; z inventory_supplier_parts; x jsonb; f jsonb := jsonb_strip_nulls(jsonb_build_object('supplier', a -> 'supplier', 'supplier_pn', a -> 'part_number', 'url', a -> 'link', 'pack_qty', a -> 'pack', 'last_price', a -> 'price', 'preferred', a -> 'preferred', 'notes', a -> 'notes'));
+begin
+  perform ai_need_inv();
+  if not a ? 'id' then
+    if not a ? 'part' or not a ? 'supplier' then raise exception 'Say which "part" and which "supplier".'; end if;
+    v_part := ai_part(a ->> 'part');
+    if a -> 'preferred' = 'true' and not has_permission('inventory.manage') and exists (select 1 from inventory_supplier_parts where item_id = v_part and preferred) then raise exception 'Only an inventory manager changes which supplier is preferred.'; end if;
+    return jsonb_build_object('done', (a ->> 'supplier') || ' was added as a supplier.', 'id', inventory_save_supplier_part(null, v_part, f));
+  end if;
+  select * into z from inventory_supplier_parts where id = (a ->> 'id')::uuid;
+  if z.id is null then raise exception 'That supplier isn''t there any more.'; end if;
+  x := ai_changed(to_jsonb(z), a ->> 'version', f, 'The supplier ' || z.supplier);
+  perform inventory_save_supplier_part(z.id, z.item_id, x -> 'save');
+  return jsonb_build_object('done', z.supplier || ' was changed.', 'was', x -> 'was');
+end;
+$$;
+create or replace function public.ai_lot_fields(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_strip_nulls(jsonb_build_object('lot_code', a -> 'name', 'container', a -> 'container', 'expires_on', a -> 'expires', 'retest_on', a -> 'retest_on', 'opened_on', a -> 'opened_on', 'condition', a -> 'condition', 'notes', a -> 'notes')) $$;
+create or replace function public.aix_inventory_save_lot(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare l inventory_lots; f jsonb := ai_lot_fields(a); v_was text;
+begin
+  perform ai_need_inv();
+  select * into l from inventory_lots where id = (a ->> 'id')::uuid;
+  if l.id is null then raise exception 'There is no lot with that id. Look at the part with inventory_part.'; end if;
+  if f = '{}' then raise exception 'Say what to change.'; end if;
+  v_was := ai_lot_problem(l.id);
+  perform inventory_save_lot(l.id, f);
+  if v_was is not null and ai_lot_problem(l.id) is null then raise exception 'That would make a lot usable again that %. Somebody has to have checked it: prepare it with inventory_lot_ok.', v_was; end if;
+  return jsonb_build_object('done', 'The lot was changed.', 'was', (select jsonb_object_agg(k, to_jsonb(l) -> k) from jsonb_object_keys(f) k), 'cannot_be_used', ai_lot_problem(l.id));
+end;
+$$;
+create or replace function public.aix_inventory_save_place(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare l inventory_locations; f jsonb; x jsonb; v_id uuid;
+begin
+  perform ai_need_inv();
+  f := jsonb_strip_nulls(jsonb_build_object('code', a -> 'code', 'name', a -> 'name', 'parent_id', case when a ->> 'inside' = '' then '""'::jsonb when a ? 'inside' then to_jsonb(ai_place(a ->> 'inside')) end, 'kind', a -> 'kind', 'description', a -> 'description', 'restrictions', a -> 'restrictions'));
+  if not a ? 'place' then
+    if btrim(coalesce(a ->> 'name', '')) = '' then raise exception 'Give the place a "name", or say which "place" to change.'; end if;
+    if exists (select 1 from inventory_locations where archived_at is null and lower(btrim(name)) = lower(btrim(a ->> 'name'))) then raise exception 'There is a place called "%" already.', a ->> 'name'; end if;
+    v_id := inventory_save_location(null, case when a ? 'code' then '{}' else jsonb_build_object('code', btrim(left(replace(upper(btrim(regexp_replace(lower(a ->> 'name'), '[^a-z0-9]+', ' ', 'g'))), ' ', '-'), 24), '-')) end || f);
+    return jsonb_build_object('done', (a ->> 'name') || ' was added.', 'code', (select code from inventory_locations where id = v_id));
+  end if;
+  v_id := ai_place(a ->> 'place');
+  select * into l from inventory_locations where id = v_id;
+  if a ? 'removed' then
+    if f <> '{}' then raise exception 'Send "removed" by itself.'; end if;
+    perform inventory_archive_location(v_id, (a ->> 'removed')::boolean);
+    return jsonb_build_object('done', l.name || case when (a ->> 'removed')::boolean then ' was taken off the list. "removed": false brings it back.' else ' is back.' end);
+  end if;
+  x := ai_changed(to_jsonb(l), a ->> 'version', case when f ->> 'parent_id' = '' then f || '{"parent_id": null}' else f end, 'The place ' || l.name);
+  perform inventory_save_location(v_id, x -> 'save');
+  return jsonb_build_object('done', l.name || ' was changed.', 'was', x -> 'was');
+end;
+$$;
+create or replace function public.aix_inventory_save_category(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare c inventory_categories; v_under uuid := case when coalesce(a ->> 'under', '') <> '' then ai_category(a ->> 'under') end;
+begin
+  perform ai_need_inv();
+  if not a ? 'category' then
+    if not a ? 'name' then raise exception 'Give the category a "name", or say which "category" to change.'; end if;
+    perform inventory_save_category(null, a ->> 'name', v_under);
+    return jsonb_build_object('done', (a ->> 'name') || ' was added.');
+  end if;
+  select * into c from inventory_categories where id = ai_category(a ->> 'category');
+  if a ? 'removed' then
+    if a ? 'name' or a ? 'under' then raise exception 'Send "removed" by itself.'; end if;
+    perform inventory_archive_category(c.id, (a ->> 'removed')::boolean);
+    return jsonb_build_object('done', c.name || case when (a ->> 'removed')::boolean then ' was taken off the list.' else ' is back.' end, 'id', c.id);
+  end if;
+  perform inventory_save_category(c.id, coalesce(a ->> 'name', c.name), case when a ? 'under' then v_under else c.parent_id end);
+  return jsonb_build_object('done', c.name || ' was changed.', 'was', jsonb_build_object('name', c.name, 'under', (select name from inventory_categories where id = c.parent_id)));
+end;
+$$;
+create or replace function public.aix_inventory_add_link(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_add_link('part', ai_part(a ->> 'part'), a); end; $$;
+
+-- ---- Inventory: counts --------------------------------------------------------------------------------------------------------------------
+
+create or replace function public.ai_count(p text)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name)), '[]') from inventory_counts c where c.status in ('open', 'review') or c.id::text = lower(btrim(p))), p, 'count') $$;
+create or replace function public.aix_inventory_counts(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c inventory_counts; v_hide boolean;
+begin
+  perform ai_need_inv();
+  if not a ? 'count' then
+    return ai_list('counts', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select x.id, x.name, case x.status when 'review' then 'counted, to be applied' when 'closed' then 'applied' else x.status end as status, x.started_by_name as by, os_day(x.started_at) as started, (select count(*) from inventory_count_lines l where l.count_id = x.id) as lines, (select count(*) from inventory_count_lines l where l.count_id = x.id and l.counted is not null) as counted,
+        nullif(x.status = 'review' and x.needs_approval, false) as needs_a_manager, count(*) over () as "of" from inventory_counts x where a -> 'finished' = 'true' or x.status in ('open', 'review') order by x.started_at desc limit 50) r), a) || jsonb_build_object('parts_due_for_a_count', (select count(*) from ai_parts() p where p.count_due));
+  end if;
+  select * into c from inventory_counts where id = ai_count(a ->> 'count');
+  v_hide := c.blind and c.status = 'open';
+  return jsonb_build_object('id', c.id, 'name', c.name, 'status', c.status) || case when v_hide then '{"blind": "What the site expects is hidden until the count is submitted."}'::jsonb else '{}' end
+    || ai_list('lines', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select l.id, i.name as part, i.sku, p.name as place, case when o.id is not null then ai_lot_name(o) end as lot, case when not v_hide then coalesce(l.system_qty, l.expected) end as expected, l.counted, case when not v_hide and l.counted is not null then l.counted - l.system_qty end as difference, nullif(l.recount, false) as count_again, l.counted_by_name as by, l.note, count(*) over () as "of"
+      from inventory_count_lines l join inventory_items i on i.id = l.item_id join inventory_locations p on p.id = l.location_id left join inventory_lots o on o.id = l.lot_id
+      where l.count_id = c.id and (a -> 'to_count' is distinct from 'true' or l.counted is null) and (a -> 'different' is distinct from 'true' or (not v_hide and l.counted <> l.system_qty)) order by p.name, i.name offset greatest(coalesce((a ->> 'skip')::int, 0), 0) limit 50) r), a);
+end;
+$$;
+create or replace function public.aix_inventory_count_start(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v uuid;
+begin
+  perform ai_need_inv();
+  v := inventory_count_start(jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'location_ids', case when a ? 'place' then jsonb_build_array(ai_place(a ->> 'place')) end, 'category_id', case when a ? 'category' then ai_category(a ->> 'category') end, 'item_ids', case when a ? 'parts' then (select jsonb_agg(ai_part(x)) from jsonb_array_elements_text(a -> 'parts') x) end, 'due_only', a -> 'due')));
+  return jsonb_build_object('done', 'The count is started, with ' || (select count(*) from inventory_count_lines where count_id = v) || ' lines.', 'id', v, 'next', 'Read its lines with inventory_counts. Send only numbers that the person counted.');
+end;
+$$;
+create or replace function public.aix_inventory_count(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v uuid; x jsonb; v_line uuid; v_part uuid; v_lines uuid[] := '{}'; r jsonb; n int := 0;
+begin
+  perform ai_need_inv();
+  v := ai_count(a ->> 'count');
+  for x in select * from jsonb_array_elements(coalesce(a -> 'lines', '[]')) loop
+    if x ? 'line' then
+      select id into v_line from inventory_count_lines where id = (x ->> 'line')::uuid and count_id = v;
+      if v_line is null then raise exception 'That line isn''t in this count.'; end if;
+    else
+      if not x ? 'part' or not x ? 'place' then raise exception 'For something that isn''t on the list send its "part" and "place".'; end if;
+      v_part := ai_part(x ->> 'part');
+      v_line := inventory_count_add_line(v, jsonb_strip_nulls(jsonb_build_object('item_id', v_part, 'location_id', ai_place(x ->> 'place'), 'lot_id', ai_lot(v_part, x ->> 'lot'))));
+    end if;
+    if x -> 'again' = 'true' then perform inventory_count_recount(v_line);
+    elsif x ? 'counted' then perform inventory_count_record(v_line, (x ->> 'counted')::numeric, x ->> 'note');
+    else raise exception 'Say how many were "counted".'; end if;
+    n := n + 1;
+  end loop;
+  if a -> 'submit' = 'true' then
+    r := inventory_count_submit(v);
+    return jsonb_build_object('done', 'The count is submitted. Nothing in the inventory changed yet.', 'differences', (select count(*) from inventory_count_lines where count_id = v and counted <> system_qty), 'next', case when r -> 'needs_approval' = 'true' then 'An inventory manager applies it: some differences are large.' else 'inventory_count_apply prepares changing the stock.' end);
+  end if;
+  if n = 0 then raise exception 'Send the "lines" that were counted, or "submit".'; end if;
+  return jsonb_build_object('done', n || case when n = 1 then ' line' else ' lines' end || ' saved.', 'still_to_count', (select count(*) from inventory_count_lines where count_id = v and counted is null));
+end;
+$$;
+create or replace function public.ai_count_card(p uuid, a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('name', c.name, 'link', 'inventory/#/inventory/counts/' || c.id, 'record', jsonb_build_object('table', 'inventory_counts', 'id', c.id), 'print', ai_version(to_jsonb(c)) || coalesce((select ai_version(jsonb_agg(jsonb_build_array(l.id, l.counted, l.system_qty) order by l.id)) from inventory_count_lines l where l.count_id = c.id), ''), 'fields', a || jsonb_build_object('count', c.id)) from inventory_counts c where c.id = p $$;
+create or replace function public.aix_inventory_count_apply_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid := ai_count(a ->> 'count'); n int;
+begin
+  if (select status from inventory_counts where id = v) <> 'review' then raise exception 'Submit the count before applying it.'; end if;
+  select count(*) into n from inventory_count_lines where count_id = v and counted <> system_qty;
+  return ai_count_card(v, a) || jsonb_build_object('title', 'Change the stock to what was counted?', 'yes', 'Change it', 'rows', jsonb_build_array(jsonb_build_array('Parts that change', n)),
+    'items', (select jsonb_agg(t) from (select i.name || ', ' || p.name || ': ' || ai_n(l.system_qty) || ' to ' || ai_n(l.counted) as t from inventory_count_lines l join inventory_items i on i.id = l.item_id join inventory_locations p on p.id = l.location_id where l.count_id = v and l.counted <> l.system_qty order by abs(l.counted - l.system_qty) * coalesce(i.unit_cost, 0) desc, i.name limit 50) z),
+    'warning', case when n > 50 then 'Only the first 50 are listed here. Look at the count for all of them.' end);
+end;
+$$;
+create or replace function public.aix_inventory_count_apply(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_count_reconcile(gen_random_uuid(), (a ->> 'count')::uuid); return '{}'; end; $$;
+create or replace function public.aix_inventory_count_cancel_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_count_card(v.id, a) || jsonb_build_object('title', 'Cancel this count?', 'yes', 'Cancel the count', 'before', (select count(*) from inventory_count_lines l where l.count_id = v.id and l.counted is not null) || ' lines counted', 'after', 'Cancelled', 'warning', 'What was counted isn''t used. The stock stays as it is.') from (select ai_count(a ->> 'count') as id) v $$;
+create or replace function public.aix_inventory_count_cancel(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_count_cancel((a ->> 'count')::uuid); return '{}'; end; $$;
+
+-- ---- Inventory: the person confirms ---------------------------------------------------------------------------------------------------------
+
+create or replace function public.aix_inventory_release_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_part uuid; w jsonb; n numeric; i inventory_items;
+begin
+  perform ai_need_inv();
+  v_part := ai_part(a ->> 'part');
+  select * into i from inventory_items where id = v_part;
+  w := ai_from_where(v_part, a, null, 'quarantine');
+  n := coalesce((a ->> 'quantity')::numeric, (w ->> 'there')::numeric);
+  return jsonb_build_object('title', 'Can these be used again?', 'yes', 'Yes, release them', 'name', ai_n(n) || ' × ' || i.name, 'link', 'inventory/#/inventory/items/' || v_part, 'before', 'Set aside', 'after', 'Anybody can take them', 'rows', jsonb_build_array(jsonb_build_array('Place', (select name from inventory_locations where id = (w ->> 'place')::uuid)), jsonb_build_array('Lot', (select ai_lot_name(l) from inventory_lots l where l.id = (w ->> 'lot')::uuid)),
+      jsonb_build_array('Why set aside', (select m.reason from inventory_movements m where m.item_id = v_part and m.kind = 'quarantine' and m.status = 'quarantine' and m.qty > 0 order by m.id desc limit 1))),
+    'warning', 'Say yes only if somebody looked at them.', 'record', jsonb_build_object('table', 'inventory_items', 'id', v_part), 'print', ai_n((w ->> 'there')::numeric), 'fields', a || jsonb_build_object('part', v_part, 'place', w -> 'place', 'quantity', n) || case when w ->> 'lot' is not null then jsonb_build_object('lot', w -> 'lot') else '{}' end);
+end;
+$$;
+create or replace function public.aix_inventory_release(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform inventory_quarantine(gen_random_uuid(), jsonb_strip_nulls(jsonb_build_object('item_id', a -> 'part', 'location_id', a -> 'place', 'lot_id', a -> 'lot', 'qty', a -> 'quantity', 'release', true, 'reason', coalesce(a ->> 'note', 'Checked')))); return '{}'; end; $$;
+create or replace function public.aix_inventory_lot_ok_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare l inventory_lots; f jsonb := ai_lot_fields(a);
+begin
+  perform ai_need_inv();
+  select * into l from inventory_lots where id = (a ->> 'id')::uuid;
+  if l.id is null then raise exception 'There is no lot with that id.'; end if;
+  if f = '{}' then raise exception 'Say what to change.'; end if;
+  return jsonb_build_object('title', 'Can this lot be used again?', 'yes', 'Yes, change it', 'name', (select name from inventory_items where id = l.item_id) || ', lot ' || ai_lot_name(l), 'link', 'inventory/#/inventory/items/' || l.item_id, 'before', coalesce(ai_lot_problem(l.id), 'It can be used now'),
+    'rows', (select jsonb_agg(jsonb_build_array(case k when 'lot_code' then 'Name' when 'expires_on' then 'Expires' when 'retest_on' then 'Test again on' when 'opened_on' then 'Opened on' else initcap(k) end, coalesce(nullif(to_jsonb(l) ->> k, ''), 'none') || ' to ' || coalesce(nullif(v, ''), 'none'))) from jsonb_each_text(f) y(k, v)), 'warning', 'Say yes only if somebody checked it.', 'record', jsonb_build_object('table', 'inventory_lots', 'id', l.id), 'print', ai_version(to_jsonb(l)));
+end;
+$$;
+create or replace function public.aix_inventory_lot_ok(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_save_lot((a ->> 'id')::uuid, ai_lot_fields(a)); return '{}'; end; $$;
+create or replace function public.aix_inventory_remove_supplier_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('title', 'Remove this supplier?', 'yes', 'Remove it', 'name', z.supplier || ', for ' || i.name, 'link', 'inventory/#/inventory/items/' || i.id, 'before', concat_ws(', ', nullif(z.supplier_pn, ''), ai_money(z.last_price)), 'after', 'Gone', 'warning', 'It can''t be put back.', 'record', jsonb_build_object('table', 'inventory_supplier_parts', 'id', z.id), 'print', ai_version(to_jsonb(z)))
+  from inventory_supplier_parts z join inventory_items i on i.id = z.item_id where z.id = (a ->> 'id')::uuid $$;
+create or replace function public.aix_inventory_remove_supplier(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform inventory_delete_supplier_part((a ->> 'id')::uuid); return '{}'; end; $$;
+create or replace function public.aix_inventory_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('part', a) $$;
+create or replace function public.aix_inventory_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'inventory/#/inventory/items'); end; $$;
+
+create or replace function public.ai_inventory_changed(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := inventory_overview() -> 'settings';
+begin
+  v := jsonb_set(v, '{countDays}', coalesce(v -> 'countDays', '{}') || jsonb_strip_nulls(jsonb_build_object('A', a -> 'days_class_a', 'B', a -> 'days_class_b', 'C', a -> 'days_class_c')));
+  return v || jsonb_strip_nulls(jsonb_build_object('approvalValue', a -> 'manager_from_dollars', 'approvalPct', a -> 'manager_from_percent', 'expiryWarnDays', a -> 'warn_days_before_expiry', 'blindCounts', a -> 'blind_counts'));
+end;
+$$;
+create or replace function public.ai_inventory_said(v jsonb)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select 'Count every ' || concat_ws(' / ', v #>> '{countDays,A}', v #>> '{countDays,B}', v #>> '{countDays,C}') || ' days (class A / B / C). A manager applies differences from $' || coalesce(v ->> 'approvalValue', '?') || ' or ' || coalesce(v ->> 'approvalPct', '?') || '%. Warn ' || coalesce(v ->> 'expiryWarnDays', '?') || ' days before expiry. Blind counts ' || case when v -> 'blindCounts' = 'true' then 'on' else 'off' end || '.' $$;
+create or replace function public.aix_inventory_settings_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := ai_inventory_changed(a - 'classes'); w jsonb := inventory_overview() -> 'settings'; v_ids uuid[] := array(select ai_part(x ->> 'part') from jsonb_array_elements(coalesce(a -> 'classes', '[]')) x);
+begin
+  if v = w and v_ids = '{}' then raise exception 'It is already like that, so there is nothing to change.'; end if;
+  return jsonb_build_object('title', 'Change how the inventory is counted?', 'yes', 'Change it', 'name', 'Settings of Inventory', 'link', 'inventory/#/inventory', 'before', ai_inventory_said(w), 'after', case when v = w then 'The same settings' else ai_inventory_said(v) end,
+    'items', (select jsonb_agg((select name from inventory_items where id = ai_part(x ->> 'part')) || ': class ' || (x ->> 'class')) from jsonb_array_elements(a -> 'classes') x), 'print', ai_version(w) || coalesce((select ai_version(jsonb_agg(i.count_class order by i.id)) from inventory_items i where i.id = any(v_ids)), ''));
+end;
+$$;
+create or replace function public.aix_inventory_settings(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  if a - 'classes' <> '{}' then perform inventory_save_settings(ai_inventory_changed(a - 'classes')); end if;
+  if a ? 'classes' then perform inventory_set_count_classes((select jsonb_object_agg(ai_part(x ->> 'part'), x -> 'class') from jsonb_array_elements(a -> 'classes') x)); end if;
+  return '{}';
+end;
+$$;
 
 -- ---- The register ----------------------------------------------------------------------------------------------------------
 
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_off', 'ai_fin', 'ai_season', 'ai_hold', 'ai_one', 'ai_files', 'ai_add_link', 'ai_ledger_steps', 'ai_ledger_step', 'ai_budget_names', 'ai_budget_name', 'ai_order_now', 'ai_order_same', 'ai_order_called', 'ai_order_total', 'ai_order_who', 'ai_order_more', 'ai_part_usable', 'ai_budget_over', 'ai_deleted_list', 'ai_put_back', 'ai_items_merged', 'ai_order_form', 'ai_order_lines', 'ai_bought', 'ai_trip_open', 'ai_order_card', 'ai_orders_many', 'ai_item_line', 'ai_no_uploads', 'ai_link_off_shows', 'ai_link_off', 'ai_ledger', 'ai_need_fin', 'ai_budget_under', 'ai_purchase', 'ai_sponsor_money', 'ai_sources', 'ai_source', 'ai_money_in', 'ai_months', 'ai_trip', 'ai_trip_owed', 'ai_purchase_fields', 'ai_purchase_card', 'ai_refund_for', 'ai_fund_card', 'ai_budgets', 'ai_budget_card', 'ai_budget_amount', 'ai_budget_org', 'ai_late_fields', 'ai_trip_fields', 'ai_trip_paid', 'ai_steps_changed', 'ai_stages', 'ai_stage', 'ai_sponsor_key', 'ai_sponsor_group', 'ai_sponsor', 'ai_sponsor_due', 'ai_sponsor_card', 'ai_board_changed']) loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_off', 'ai_fin', 'ai_season', 'ai_hold', 'ai_one', 'ai_files', 'ai_add_link', 'ai_ledger_steps', 'ai_ledger_step', 'ai_budget_names', 'ai_budget_name', 'ai_order_now', 'ai_order_same', 'ai_order_called', 'ai_order_total', 'ai_order_who', 'ai_order_more', 'ai_part_usable', 'ai_budget_over', 'ai_deleted_list', 'ai_put_back', 'ai_items_merged', 'ai_order_form', 'ai_order_lines', 'ai_bought', 'ai_trip_open', 'ai_order_card', 'ai_orders_many', 'ai_item_line', 'ai_no_uploads', 'ai_link_off_shows', 'ai_link_off', 'ai_ledger', 'ai_need_fin', 'ai_budget_under', 'ai_purchase', 'ai_sponsor_money', 'ai_sources', 'ai_source', 'ai_money_in', 'ai_months', 'ai_trip', 'ai_trip_owed', 'ai_purchase_fields', 'ai_purchase_card', 'ai_refund_for', 'ai_fund_card', 'ai_budgets', 'ai_budget_card', 'ai_budget_amount', 'ai_budget_org', 'ai_late_fields', 'ai_trip_fields', 'ai_trip_paid', 'ai_steps_changed', 'ai_stages', 'ai_stage', 'ai_sponsor_key', 'ai_sponsor_group', 'ai_sponsor', 'ai_sponsor_due', 'ai_sponsor_card', 'ai_board_changed', 'ai_lot_problem', 'ai_lot_name', 'ai_need_inv', 'ai_part', 'ai_place', 'ai_lot', 'ai_category', 'ai_places_under', 'ai_n', 'ai_part_runs', 'ai_part_level', 'ai_parts', 'ai_used_by', 'ai_take_from', 'ai_from_where', 'ai_stock_done', 'ai_arrival', 'ai_lot_fields', 'ai_count', 'ai_count_card', 'ai_inventory_changed', 'ai_inventory_said']) loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;
@@ -2037,7 +2725,40 @@ select public.ai_abilities_add($json$[
  {"name":"sponsors_tag","app":"sponsors","kind":"prepare","title":"Rename or remove a tag","description":"Prepare renaming a tag on every sponsor, combining it with another, or removing it (without \"to\").","words":"merge label","props":{"tag":{"type":"string","maxLength":40},"to":{"type":"string","maxLength":40}},"required":["tag"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
  {"name":"sponsors_delete","app":"sponsors","kind":"prepare","title":"Delete a sponsor","description":"Prepare deleting a sponsor from the board.","words":"remove","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"}},"required":["sponsor"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
  {"name":"sponsors_remove_link","app":"sponsors","kind":"prepare","title":"Remove a link from a sponsor","description":"Prepare removing a link. An uploaded file is removed on its page.","props":{"id":{"type":"string","format":"uuid","description":"From sponsors_open"}},"required":["id"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
- {"name":"sponsors_settings","app":"sponsors","kind":"prepare","title":"Change the Sponsors board","description":"Prepare renaming, adding, moving or removing one stage, or changing the kinds of sponsoring.","words":"stages columns","props":{"stage":{"type":"string","maxLength":60},"name":{"type":"string","maxLength":60,"description":"Its new name"},"add":{"type":"string","maxLength":60,"description":"Name of a new stage"},"after":{"type":"string","maxLength":60,"description":"The stage before it"},"means":{"type":"string","enum":["open","money_received","done","lost"]},"remove":{"type":"boolean"},"kinds":{"type":"array","maxItems":20,"description":"All kinds"}},"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."}
+ {"name":"sponsors_settings","app":"sponsors","kind":"prepare","title":"Change the Sponsors board","description":"Prepare renaming, adding, moving or removing one stage, or changing the kinds of sponsoring.","words":"stages columns","props":{"stage":{"type":"string","maxLength":60},"name":{"type":"string","maxLength":60,"description":"Its new name"},"add":{"type":"string","maxLength":60,"description":"Name of a new stage"},"after":{"type":"string","maxLength":60,"description":"The stage before it"},"means":{"type":"string","enum":["open","money_received","done","lost"]},"remove":{"type":"boolean"},"kinds":{"type":"array","maxItems":20,"description":"All kinds"}},"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"inventory_list","app":"inventory","kind":"read","title":"Parts by place, category or what is low","description":"Parts with how many can be used, filtered: low or running out, in a place, in a category, on order, due for a count, with expired or bad stock. To find one by its name: inventory_find.","words":"stock shelf cabinet restock running out reorder","props":{"low":{"type":"boolean","description":"Low, out, or out within 3 weeks"},"nobody_ordered":{"type":"boolean","description":"With \"low\": not enough on order"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"category":{"type":"string","maxLength":120},"on_order":{"type":"boolean"},"count_due":{"type":"boolean"},"bad_lots":{"type":"boolean","description":"Expired, set aside or soon expired"},"q":{"type":"string","maxLength":100},"skip":{"type":"integer"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_part","app":"inventory","kind":"read","title":"One part","description":"Everything about a part: where it is, lots and expiry, safety, suppliers, what is reserved, comments, files and last uses.","words":"chemical msds sds lot supplier","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"}},"required":["part"],"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_activity","app":"inventory","kind":"read","title":"Who took or added what","description":"What happened to the stock, newest first, with the id to put something back or undo it.","words":"history movements used log","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"person":{"type":"string","description":"Full name or email"},"mine":{"type":"boolean"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"kind":{"type":"string","enum":["taken","put_back","added","moved","corrected","set_aside"]},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"skip":{"type":"integer"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_use_report","app":"inventory","kind":"read","title":"What was used","description":"How much was used and what it was worth, by part, subsystem, division, person, project or month.","words":"usage consumption report cost","props":{"by":{"type":"string","enum":["part","subsystem","division","person","project","month"]},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"subsystem":{"type":"string","maxLength":120},"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_waiting","app":"inventory","kind":"read","title":"Ordered and not on a shelf","description":"Lines of orders that are on the way, or arrived and weren't put into the inventory.","words":"arriving incoming delivery","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_arrival","app":"inventory","kind":"read","title":"Before an order goes in","description":"What each line of an order would become in the inventory: which part, pack size and place, and what has to be asked. Look here before inventory_receive_order.","words":"arrived received delivery","props":{"order":{"type":"string","maxLength":60,"description":"Its number"}},"required":["order"],"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_counts","app":"inventory","kind":"read","title":"Stock counts","description":"Counts that are open, or one count with its lines and differences.","words":"stocktake audit","props":{"count":{"type":"string","maxLength":120,"description":"Its name or id"},"to_count":{"type":"boolean","description":"Only lines nobody counted"},"different":{"type":"boolean","description":"Only lines that differ"},"finished":{"type":"boolean"},"skip":{"type":"integer"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_places","app":"inventory","kind":"read","title":"Places and categories","description":"All places of the inventory, with what is inside what, and the categories.","words":"locations cabinets shelves","props":{"removed":{"type":"boolean"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_changes","app":"inventory","kind":"read","title":"Changes to a part's record","description":"Who changed a part, its lots or suppliers, and what.","words":"audit edited","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"limit":{"type":"integer","min":1,"max":50}},"required":["part"],"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_take","app":"inventory","kind":"do","title":"Take parts out","description":"Take parts out of the inventory for a subsystem, the shop or a Workbench item. If the answer lists several places, ask which.","words":"use consume grab remove","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"for_whom":{"type":"string","maxLength":120,"description":"A subsystem, a division or \"General shop\""},"item":{"type":"string","maxLength":60,"description":"Or a Workbench item, like BAT-12"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"project":{"type":"string","maxLength":120},"note":{"type":"string","maxLength":500}},"required":["part","quantity"],"permissions":["inventory.use","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_put_back","app":"inventory","kind":"do","title":"Put parts back","description":"Put back parts that were taken. Best with \"taken\", so the report stays right.","words":"return","props":{"taken":{"type":"string","format":"uuid","description":"From inventory_activity"},"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"for_whom":{"type":"string","maxLength":120,"description":"A subsystem, a division or \"General shop\""},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"note":{"type":"string","maxLength":500}},"required":["quantity"],"permissions":["inventory.use","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_undo","app":"inventory","kind":"do","title":"Undo a stock change","description":"Undo one stock change: their own within a day, or any for an inventory manager.","words":"reverse mistake","props":{"id":{"type":"string","format":"uuid","description":"From inventory_activity, or \"undo\" in an answer"},"reason":{"type":"string","maxLength":300}},"required":["id","reason"],"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_receive_order","app":"inventory","kind":"do","title":"Put an order into the inventory","description":"Put an order that arrived into the inventory: all of it, or only the \"lines\" sent. Look at inventory_arrival first and ask what it says to ask. All or nothing.","words":"arrived delivery received","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"place":{"type":"string","maxLength":120,"description":"For lines without a place of their own"},"lines":{"type":"array","maxItems":50,"items":{"props":{"line":{"type":"integer","min":1},"quantity":{"type":"number","min":0.0001},"part":{"type":"string","maxLength":200,"description":"A part we have"},"new_part":{"type":"boolean"},"not_kept":{"type":"boolean","description":"Arrived, but not kept track of"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"pack_of":{"type":"number","min":0.0001,"description":"Pieces in one ordered unit"},"unit":{"type":"string","maxLength":20,"description":"For a new part: ea, bottle, can, m …"},"chemical":{"type":"boolean","description":"For a new part"},"expires":{"type":"string","maxLength":10,"description":"Like 2027-05-01. Empty if it doesn't say"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"}},"required":["line"]}}},"required":["order"],"permissions":["inventory.receive","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_add_stock","app":"inventory","kind":"do","title":"Add stock without an order","description":"Add parts that didn't come through Orders, like a gift or something found.","words":"receive donated found","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"unit_cost":{"type":"number","min":0},"from":{"type":"string","maxLength":200,"description":"Where it came from"},"on":{"type":"string","format":"date"},"expires":{"type":"string","maxLength":10,"description":"For a new lot, like 2027-05-01"},"new_lot":{"type":"string","maxLength":60,"description":"Name of a new lot"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"note":{"type":"string","maxLength":500}},"required":["part","quantity"],"permissions":["inventory.receive","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_move","app":"inventory","kind":"do","title":"Move stock","description":"Move parts to another place: all of them there, or a quantity.","words":"transfer relocate","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"from":{"type":"string","maxLength":120,"description":"Its name or code"},"to":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"set_aside":{"type":"boolean","description":"Move what was set aside"},"note":{"type":"string","maxLength":500}},"required":["part","to"],"permissions":["inventory.receive","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_set_aside","app":"inventory","kind":"do","title":"Set stock aside","description":"Set damaged or expired stock aside, so nobody takes it.","words":"quarantine damaged broken expired","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"reason":{"type":"string","maxLength":300}},"required":["part","reason"],"permissions":["inventory.receive","inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_correct","app":"inventory","kind":"do","title":"Correct a quantity","description":"Correct how many are in a place. \"was\": what the site says now, \"now\": what the person counted. Never guess these.","words":"adjust wrong fix count","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"was":{"type":"number","min":0},"now":{"type":"number","min":0},"reason":{"type":"string","maxLength":300}},"required":["part","was","now","reason"],"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_restock","app":"inventory","kind":"do","title":"Order what is low, as drafts","description":"Make draft orders for parts that are low, one for each supplier. Without \"parts\": all that are low and not on order. The person checks and submits them.","words":"reorder buy refill","props":{"parts":{"type":"array","maxItems":30,"description":"Names or SKUs"}},"permissions":["inventory.view","inventory.use","inventory.receive","inventory.count","inventory.manage"]},
+ {"name":"inventory_save_part","app":"inventory","kind":"do","title":"Add or change a part","description":"Add a part to the catalog, or change one: only what is given changes. Without \"part\" it is a new one. \"removed\" takes one without stock out of the catalog, or brings it back.","words":"catalog new edit reorder level archive","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"version":{"type":"string","description":"From inventory_part. Not for a new one"},"name":{"type":"string","maxLength":120},"sku":{"type":"string","maxLength":32},"description":{"type":"string","maxLength":2000},"category":{"type":"string","maxLength":120},"place":{"type":"string","maxLength":120,"description":"Its usual place"},"low_at":{"type":"number","min":0,"description":"Low at this many"},"no_low_level":{"type":"boolean"},"order_quantity":{"type":"number","min":0},"unit":{"type":"string","maxLength":20,"description":"ea, bottle, can, m …"},"unit_cost":{"type":"number","min":0},"manufacturer":{"type":"string","maxLength":120},"part_number":{"type":"string","maxLength":80,"description":"The maker's"},"uses_lots":{"type":"boolean"},"hazardous":{"type":"boolean"},"hazards":{"type":"array","maxItems":10,"description":"flammable, oxidizer, corrosive, toxic, health_hazard, irritant, compressed_gas, explosive, environmental, lithium_battery"},"safety_sheet":{"type":"string","maxLength":500,"description":"Link"},"storage":{"type":"string","maxLength":500},"notes":{"type":"string","maxLength":2000},"specs":{"type":"object","free":true,"description":"All its specifications"},"discontinued":{"type":"boolean"},"removed":{"type":"boolean"},"supplier":{"type":"string","maxLength":80,"description":"Only for a new part"},"supplier_part_number":{"type":"string","maxLength":80},"supplier_link":{"type":"string","maxLength":2000}},"permissions":["inventory.receive","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_save_supplier","app":"inventory","kind":"do","title":"Supplier of a part","description":"Add where a part can be bought, or change that.","words":"vendor pack price","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"id":{"type":"string","format":"uuid","description":"To change one, from inventory_part"},"version":{"type":"string","description":"From the look-up"},"supplier":{"type":"string","maxLength":80},"part_number":{"type":"string","maxLength":80},"link":{"type":"string","maxLength":2000},"pack":{"type":"number","min":0.0001,"description":"Pieces in a pack"},"price":{"type":"number","min":0,"description":"For a pack"},"preferred":{"type":"boolean"},"notes":{"type":"string","maxLength":500}},"permissions":["inventory.receive","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_save_lot","app":"inventory","kind":"do","title":"Change a lot","description":"Change a lot: expiry, day to test it again, condition, container or notes.","words":"batch expiry date","props":{"id":{"type":"string","format":"uuid","description":"\"lot_id\" from inventory_part"},"name":{"type":"string","maxLength":60},"container":{"type":"string","maxLength":60},"expires":{"type":"string","maxLength":10,"description":"Like 2027-05-01. Empty for none"},"retest_on":{"type":"string","maxLength":10},"opened_on":{"type":"string","maxLength":10},"condition":{"type":"string","enum":["good","damaged","suspect","expired"]},"notes":{"type":"string","maxLength":500}},"required":["id"],"permissions":["inventory.receive","inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_save_place","app":"inventory","kind":"do","title":"Add or change a place","description":"Add a place like a cabinet or shelf, change it, or take an empty one off the list (\"removed\").","words":"location cabinet shelf","props":{"place":{"type":"string","maxLength":120,"description":"To change one"},"version":{"type":"string","description":"From inventory_places, to change one"},"name":{"type":"string","maxLength":80},"code":{"type":"string","maxLength":24,"description":"For labels. Made from the name if left out"},"inside":{"type":"string","maxLength":120,"description":"The place it is in"},"kind":{"type":"string","enum":["shop","room","cabinet","shelf","bin","other"]},"description":{"type":"string","maxLength":500},"restrictions":{"type":"string","maxLength":300,"description":"Like \"Flammables only\""},"removed":{"type":"boolean"}},"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_save_category","app":"inventory","kind":"do","title":"Add or change a category","description":"Add a category of parts, rename or move it, or take it off the list (\"removed\").","props":{"category":{"type":"string","maxLength":120,"description":"To change one"},"name":{"type":"string","maxLength":80},"under":{"type":"string","maxLength":120},"removed":{"type":"boolean"}},"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_add_link","app":"inventory","kind":"do","title":"Add a link to a part","description":"Add a web address to a part, like a datasheet. Files are added on its page.","words":"datasheet attach","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"link":{"type":"string","maxLength":2000,"description":"Starts with https://"},"name":{"type":"string","maxLength":120}},"required":["part","link"],"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_count_start","app":"inventory","kind":"do","title":"Start a stock count","description":"Start counting a place, a category, some parts, or what is due.","words":"stocktake","props":{"name":{"type":"string","maxLength":120},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"category":{"type":"string","maxLength":120},"parts":{"type":"array","maxItems":50},"due":{"type":"boolean","description":"Only what is due for a count"}},"permissions":["inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_count","app":"inventory","kind":"do","title":"Write down what was counted","description":"Save the numbers a person counted, add something found, ask to count a line again, or submit the count. Only numbers from the person: never the expected ones.","words":"stocktake record","props":{"count":{"type":"string","maxLength":120,"description":"Its name or id"},"lines":{"type":"array","maxItems":50,"items":{"props":{"line":{"type":"string","format":"uuid","description":"From inventory_counts"},"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"counted":{"type":"number","min":0},"again":{"type":"boolean"},"note":{"type":"string","maxLength":500}}}},"submit":{"type":"boolean"}},"required":["count"],"permissions":["inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_count_apply","app":"inventory","kind":"prepare","title":"Apply a count","description":"Prepare changing the stock to what a submitted count found.","words":"reconcile stocktake","props":{"count":{"type":"string","maxLength":120,"description":"Its name or id"}},"required":["count"],"permissions":["inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_count_cancel","app":"inventory","kind":"prepare","title":"Cancel a count","description":"Prepare cancelling a count. The stock stays as it is.","words":"stop","props":{"count":{"type":"string","maxLength":120,"description":"Its name or id"}},"required":["count"],"permissions":["inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_release","app":"inventory","kind":"prepare","title":"Release what was set aside","description":"Prepare releasing stock that was set aside, after somebody looked at it.","words":"quarantine good","props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"quantity":{"type":"number","min":0.0001},"place":{"type":"string","maxLength":120,"description":"Its name or code"},"lot":{"type":"string","maxLength":120,"description":"Its name or id"},"note":{"type":"string","maxLength":300}},"required":["part"],"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_lot_ok","app":"inventory","kind":"prepare","title":"Let a bad lot be used again","description":"Prepare a change that makes an expired or damaged lot usable again, after somebody checked it.","words":"expired retest","props":{"id":{"type":"string","format":"uuid","description":"\"lot_id\" from inventory_part"},"name":{"type":"string","maxLength":60},"container":{"type":"string","maxLength":60},"expires":{"type":"string","maxLength":10,"description":"Like 2027-05-01. Empty for none"},"retest_on":{"type":"string","maxLength":10},"opened_on":{"type":"string","maxLength":10},"condition":{"type":"string","enum":["good","damaged","suspect","expired"]},"notes":{"type":"string","maxLength":500}},"required":["id"],"permissions":["inventory.receive","inventory.count","inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_remove_supplier","app":"inventory","kind":"prepare","title":"Remove a supplier of a part","description":"Prepare removing a supplier from a part.","words":"vendor delete","props":{"id":{"type":"string","format":"uuid","description":"From inventory_part"}},"required":["id"],"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_remove_link","app":"inventory","kind":"prepare","title":"Remove a link from a part","description":"Prepare removing a link. An uploaded file is removed on its page.","props":{"id":{"type":"string","format":"uuid","description":"From inventory_part"}},"required":["id"],"permissions":["inventory.manage"],"instead":"An inventory manager does this."},
+ {"name":"inventory_settings","app":"inventory","kind":"prepare","title":"Change how the inventory is counted","description":"Prepare changing how often parts are counted, blind counts, which differences a manager applies, the expiry warning, or the count class of parts.","words":"settings","props":{"days_class_a":{"type":"integer","min":1,"max":730,"description":"Count class A every this many days"},"days_class_b":{"type":"integer","min":1,"max":730},"days_class_c":{"type":"integer","min":1,"max":730},"blind_counts":{"type":"boolean"},"manager_from_dollars":{"type":"number","min":0},"manager_from_percent":{"type":"number","min":0,"max":100},"warn_days_before_expiry":{"type":"integer","min":0,"max":999},"classes":{"type":"array","maxItems":50,"items":{"props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"class":{"type":"string","enum":["A","B","C"]}},"required":["part","class"]}}},"permissions":["inventory.manage"],"instead":"An inventory manager does this."}
 ]$json$);
 
 select public.migration_done(174, '174_ai_money_and_parts.sql');

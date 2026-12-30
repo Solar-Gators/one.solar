@@ -79,6 +79,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_arrival": {
+  "args": "p_request uuid",
+  "returns": "TABLE(n integer, line jsonb, part uuid, per numeric, place uuid)",
+  "anon": false
+ },
  "ai_ask": {
   "args": "p_tool text, a jsonb",
   "returns": "jsonb",
@@ -139,6 +144,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_category": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
  "ai_changed": {
   "args": "p_now jsonb, p_said text, p_changes jsonb, p_name text, p_at text[]",
   "returns": "jsonb",
@@ -177,6 +187,16 @@
  "ai_connect": {
   "args": "p_client text, p_name text, p_level text",
   "returns": "void",
+  "anon": false
+ },
+ "ai_count": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_count_card": {
+  "args": "p uuid, a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_create_item": {
@@ -239,6 +259,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_from_where": {
+  "args": "p_part uuid, a jsonb, p_qty numeric, p_status text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_fund_card": {
   "args": "f finance_funds, a jsonb",
   "returns": "jsonb",
@@ -272,6 +297,16 @@
  "ai_inbox": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_inventory_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_inventory_said": {
+  "args": "v jsonb",
+  "returns": "text",
   "anon": false
  },
  "ai_item": {
@@ -349,6 +384,26 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_lot": {
+  "args": "p_part uuid, p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_lot_fields": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_lot_name": {
+  "args": "l inventory_lots",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_lot_problem": {
+  "args": "p_lot uuid",
+  "returns": "text",
+  "anon": false
+ },
  "ai_may": {
   "args": "b jsonb",
   "returns": "boolean",
@@ -379,12 +434,22 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_n": {
+  "args": "p numeric",
+  "returns": "text",
+  "anon": false
+ },
  "ai_need": {
   "args": "p_tool text",
   "returns": "jsonb",
   "anon": false
  },
  "ai_need_fin": {
+  "args": "",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_need_inv": {
   "args": "",
   "returns": "void",
   "anon": false
@@ -514,14 +579,44 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_part": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_part_level": {
+  "args": "p_have numeric, p_point numeric, p_days integer",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_part_runs": {
+  "args": "",
+  "returns": "TABLE(item_id uuid, days integer)",
+  "anon": false
+ },
  "ai_part_usable": {
   "args": "p_id uuid",
   "returns": "numeric",
   "anon": false
  },
+ "ai_parts": {
+  "args": "",
+  "returns": "TABLE(id uuid, sku text, name text, unit text, status text, category_id uuid, place uuid, available numeric, set_aside numeric, expired_or_bad numeric, on_order numeric, requested numeric, low_at numeric, order_qty numeric, state text, coming boolean, days integer, count_due boolean, last_counted date, next_expiry date)",
+  "anon": false
+ },
  "ai_person": {
   "args": "p_who text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_place": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_places_under": {
+  "args": "p uuid",
+  "returns": "uuid[]",
   "anon": false
  },
  "ai_plain": {
@@ -704,6 +799,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_stock_done": {
+  "args": "p_part uuid, p_done text, r jsonb, p_op uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_take_from": {
+  "args": "p_part uuid",
+  "returns": "TABLE(location_id uuid, lot_id uuid, qty numeric, place text, lot text, n bigint)",
+  "anon": false
+ },
  "ai_takes": {
   "args": "p jsonb",
   "returns": "jsonb",
@@ -747,6 +852,11 @@
  "ai_url": {
   "args": "p_path text",
   "returns": "text",
+  "anon": false
+ },
+ "ai_used_by": {
+  "args": "a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_vendor_key": {
