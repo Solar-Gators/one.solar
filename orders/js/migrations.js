@@ -174,4 +174,5 @@ export const MIGRATIONS = [
   '172_trip_purchases.sql',
   '173_ai_does_what_you_can.sql',
   '174_eval_own_stage.sql',
+  '175_ai_workbench.sql',
 ];

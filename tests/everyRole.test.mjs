@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { freshDb } from './support/supabase-stub.mjs';
 
-const db = await freshDb();
+let db = await freshDb();
 let passed = 0;
 async function test(name, fn) {
   try {
@@ -112,10 +112,19 @@ const value = (type, made) => (!made ? null : type === 'uuid' ? SOMEONE : type =
   : type === 'text[]' ? ['x'] : type === 'boolean' ? true : /int|numeric|double/.test(type) ? 1 : type === 'date' ? '2026-01-01' : null);
 const empty = (v) => v === null || v === undefined || v === '' || v === false || v === 0 || v === '0' || (Array.isArray(v) ? v.every(empty) : typeof v === 'object' && Object.values(v).every(empty));
 
+/** The test database gives up ("stack depth limit exceeded") after some 3000 refusals, so the many tries below run on a copy, and on a new one after each 500 functions. */
+const first = db;
+async function newCopy() {
+  if (db !== first) await db.close();
+  db = await first.clone();
+}
+
 for (const [who, id] of [['a guest', guest], ['a former member', former]]) {
   await test(`${who} gets nothing from any function (${functions.filter((f) => f.signed_in).length} tried)`, async () => {
     const gave = [];
-    for (const f of functions.filter((x) => x.signed_in && !FOR_EVERYONE.has(x.name) && !plain.has(x.sig))) {
+    const tried = functions.filter((x) => x.signed_in && !FOR_EVERYONE.has(x.name) && !plain.has(x.sig));
+    for (const [i, f] of tried.entries()) {
+      if (i % 500 === 0) await newCopy();
       for (const made of [true, false]) {
         if (!f.args.length && !made) continue;
         const got = await as(id, async () => {
@@ -129,6 +138,8 @@ for (const [who, id] of [['a guest', guest], ['a former member', former]]) {
     assert.deepEqual([...new Set(gave)], []);
   });
 }
+await db.close();
+db = first;
 
 await test('no role but Admin can make itself, or anyone, an Admin, or change what roles may do', async () => {
   const may = async (role, permission) => (await rows('select 1 from role_permissions where role = $1 and permission = $2', [role, permission])).length > 0;

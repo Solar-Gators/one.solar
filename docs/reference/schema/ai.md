@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (158)
+## Functions the website calls (308)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -45,7 +45,7 @@ Read: only through functions
 - `ai_confirm_own(id uuid, seen text)` → jsonb · 173:433 · 168's ai_request_confirm, for the three kinds it knows
 - `ai_confirmed_note()` → text · 173:428
 - `ai_connect(client text, name text, level text)` → void · 130:828
-- `ai_create_item(a jsonb)` → jsonb · 168:733
+- `ai_create_item(a jsonb)` → jsonb · 175:363
 - `ai_cut(p text, max int)` → text · 168:8
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_draft_needs(request jsonb, items jsonb, paid bool)` → text[] · 168:897
@@ -105,14 +105,61 @@ Read: only through functions
 - `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:302 · 144's, with the category and fields as above
 - `ai_steps(item uuid, said jsonb)` → uuid[] · 168:699
 - `ai_takes(p jsonb)` → jsonb · 173:192
+- `ai_team_only()` → bool · 175:9
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
-- `ai_update_item(a jsonb)` → jsonb · 168:772
+- `ai_update_item(a jsonb)` → jsonb · 175:392 · 168's, and: priority, start, hours, what done means, labels, helpers, parent, sprint, stuck, adding and remov…
 - `ai_url(path text)` → text · 168:32
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_version(p jsonb)` → text · 173:326
 - `ai_waiting(off jsonb)` → jsonb · 168:344
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
+- `ai_work_actions(space uuid, p jsonb)` → jsonb · 175:2221
+- `ai_work_around(it pm_items, many bool)` → jsonb · 175:157
+- `ai_work_asks(type uuid)` → jsonb · 175:2155
+- `ai_work_asks_with(type uuid, a jsonb)` → jsonb · 175:2167
+- `ai_work_can(project uuid, cap text)` → bool · 175:19
+- `ai_work_cannot(ids uuid[], p jsonb)` → jsonb · 175:1596
+- `ai_work_car(name text)` → uuid · 175:2003
+- `ai_work_car_changes(a jsonb)` → jsonb · 175:2014
+- `ai_work_create_one(a jsonb)` → jsonb · 175:319 · 168's, for one item: priority, start, what done means, labels, helpers, parent and steps in the same call
+- `ai_work_days(starts date, ends date, repeat text, until date, from date, to date)` → TABLE(day date, end_day date) · 175:122
+- `ai_work_deleted(id text)` → jsonb · 175:1515
+- `ai_work_diff(now jsonb, new jsonb)` → jsonb · 175:2062
+- `ai_work_event_off(e pm_events, off jsonb)` → bool · 175:251
+- `ai_work_field(project uuid, name text)` → uuid · 175:89
+- `ai_work_field_changes(space uuid, a jsonb)` → jsonb · 175:2108
+- `ai_work_items(said jsonb)` → uuid[] · 175:37
+- `ai_work_kind_changes(a jsonb)` → jsonb · 175:2094
+- `ai_work_kinds(types uuid[])` → text · 175:2122
+- `ai_work_level(key text)` → text · 175:1789
+- `ai_work_line(i pm_items)` → jsonb · 175:115
+- `ai_work_many(ids uuid[], c jsonb)` → jsonb · 175:1041
+- `ai_work_many_do(ids uuid[], p jsonb)` → jsonb · 175:1068
+- `ai_work_name(user uuid)` → text · 175:23
+- `ai_work_named(a jsonb)` → void · 175:246
+- `ai_work_off()` → jsonb · 175:14
+- `ai_work_on_schedule(projects uuid[], today date)` → TABLE(project uuid, answer text, why text) · 175:134
+- `ai_work_one_space(items uuid[])` → uuid · 175:52
+- `ai_work_org(p text)` → jsonb · 175:236
+- `ai_work_plain(p jsonb)` → text · 175:262
+- `ai_work_record(kind text, said text)` → jsonb · 175:940
+- `ai_work_rule(space uuid, said text)` → pm_automations · 175:2237
+- `ai_work_said(p jsonb)` → jsonb · 175:1582
+- `ai_work_settings(a jsonb)` → jsonb · 175:1938
+- `ai_work_shift(a jsonb)` → jsonb · 175:1262
+- `ai_work_space(said text)` → uuid · 175:629
+- `ai_work_sprint(project uuid, name text)` → uuid · 175:64
+- `ai_work_state_known(state text, space uuid)` → void · 175:296
+- `ai_work_status(status uuid)` → text · 175:32
+- `ai_work_status_of(project uuid, name text)` → uuid · 175:101
+- `ai_work_steps(item uuid, said jsonb)` → uuid[] · 175:280
+- `ai_work_template(name text)` → uuid · 175:1903
+- `ai_work_told(user uuid)` → text · 175:28
+- `ai_work_type(project uuid, name text)` → uuid · 175:77
+- `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
+- `ai_work_waits(item uuid)` → jsonb · 175:307
+- `aix_first_week(a jsonb)` → jsonb · 175:927
 - `aix_gatorwire_access(a jsonb)` → jsonb · 173:1188
 - `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1503
 - `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1383
@@ -184,6 +231,109 @@ Read: only through functions
 - `aix_gw_wires(x jsonb)` → TABLE(id text, a_node text, a_pin text, a_words text, b_nod… · 173:822
 - `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1289
 - `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1331
+- `aix_inbox_mark_read(a jsonb)` → jsonb · 175:1488
+- `aix_inbox_updates(a jsonb)` → jsonb · 175:913
+- `aix_inbox_waiting(a jsonb)` → jsonb · 175:899
+- `aix_my_week(a jsonb)` → jsonb · 175:996
+- `aix_recently_deleted(a jsonb)` → jsonb · 175:983
+- `aix_record_comments(a jsonb)` → jsonb · 175:957
+- `aix_record_delete_comment(a jsonb)` → jsonb · 175:2315
+- `aix_record_delete_comment_shows(a jsonb)` → jsonb · 175:2301
+- `aix_record_put_back(a jsonb)` → jsonb · 175:1526
+- `aix_record_put_back_many(a jsonb)` → jsonb · 175:2329
+- `aix_record_put_back_many_shows(a jsonb)` → jsonb · 175:2319
+- `aix_record_watch(a jsonb)` → jsonb · 175:1503
+- `aix_watching(a jsonb)` → jsonb · 175:968
+- `aix_workbench_about(a jsonb)` → jsonb · 175:1472
+- `aix_workbench_accept(a jsonb)` → jsonb · 175:1725
+- `aix_workbench_accept_shows(a jsonb)` → jsonb · 175:1711
+- `aix_workbench_add_link(a jsonb)` → jsonb · 175:1141
+- `aix_workbench_add_process(a jsonb)` → jsonb · 175:2343
+- `aix_workbench_add_process_shows(a jsonb)` → jsonb · 175:2333
+- `aix_workbench_answer_access(a jsonb)` → jsonb · 175:1807
+- `aix_workbench_answer_access_shows(a jsonb)` → jsonb · 175:1793
+- `aix_workbench_archive(a jsonb)` → jsonb · 175:1245
+- `aix_workbench_archive_many(a jsonb)` → jsonb · 175:1675
+- `aix_workbench_archive_many_shows(a jsonb)` → jsonb · 175:1662
+- `aix_workbench_archive_space(a jsonb)` → jsonb · 175:1999
+- `aix_workbench_archive_space_shows(a jsonb)` → jsonb · 175:1987
+- `aix_workbench_ask_access(a jsonb)` → jsonb · 175:1382
+- `aix_workbench_board(a jsonb)` → jsonb · 175:749
+- `aix_workbench_calendar(a jsonb)` → jsonb · 175:728
+- `aix_workbench_car_cycle(a jsonb)` → jsonb · 175:2036
+- `aix_workbench_car_cycle_shows(a jsonb)` → jsonb · 175:2020
+- `aix_workbench_cars(a jsonb)` → jsonb · 175:837
+- `aix_workbench_change_item(a jsonb)` → jsonb · 175:561
+- `aix_workbench_change_link(a jsonb)` → jsonb · 175:1158
+- `aix_workbench_change_many(a jsonb)` → jsonb · 175:1078
+- `aix_workbench_change_more(a jsonb)` → jsonb · 175:1625
+- `aix_workbench_change_more_shows(a jsonb)` → jsonb · 175:1610
+- `aix_workbench_close_sprint(a jsonb)` → jsonb · 175:1875
+- `aix_workbench_close_sprint_shows(a jsonb)` → jsonb · 175:1861
+- `aix_workbench_comment_change(a jsonb)` → jsonb · 175:1211
+- `aix_workbench_comments(a jsonb)` → jsonb · 175:778
+- `aix_workbench_copy_item(a jsonb)` → jsonb · 175:1422 · What comes along is what copyDialog() in orders/js/views/projects/item.js takes; a test compares the fields.
+- `aix_workbench_create_items(a jsonb)` → jsonb · 175:552
+- `aix_workbench_date(a jsonb)` → jsonb · 175:1295
+- `aix_workbench_decide(a jsonb)` → jsonb · 175:1701
+- `aix_workbench_decide_shows(a jsonb)` → jsonb · 175:1684
+- `aix_workbench_delete_baseline(a jsonb)` → jsonb · 175:2052
+- `aix_workbench_delete_baseline_shows(a jsonb)` → jsonb · 175:2040
+- `aix_workbench_delete_item(a jsonb)` → jsonb · 175:1783
+- `aix_workbench_delete_item_shows(a jsonb)` → jsonb · 175:1771
+- `aix_workbench_delete_sprint(a jsonb)` → jsonb · 175:1896
+- `aix_workbench_delete_sprint_shows(a jsonb)` → jsonb · 175:1882
+- `aix_workbench_history(a jsonb)` → jsonb · 175:789
+- `aix_workbench_item(a jsonb)` → jsonb · 175:179
+- `aix_workbench_items(a jsonb)` → jsonb · 175:195 · 168's part of ai_read, with more filters: archived, label, sprint, parent, finished between two days. A state…
+- `aix_workbench_link_items(a jsonb)` → jsonb · 175:1090
+- `aix_workbench_link_record(a jsonb)` → jsonb · 175:1107
+- `aix_workbench_links(a jsonb)` → jsonb · 175:801
+- `aix_workbench_money(a jsonb)` → jsonb · 175:883
+- `aix_workbench_move_item(a jsonb)` → jsonb · 175:1767
+- `aix_workbench_move_item_shows(a jsonb)` → jsonb · 175:1746
+- `aix_workbench_new_space(a jsonb)` → jsonb · 175:1927
+- `aix_workbench_new_space_shows(a jsonb)` → jsonb · 175:1915
+- `aix_workbench_order(a jsonb)` → jsonb · 175:1361
+- `aix_workbench_people(a jsonb)` → jsonb · 175:763
+- `aix_workbench_pin(a jsonb)` → jsonb · 175:1227
+- `aix_workbench_post_update(a jsonb)` → jsonb · 175:1190
+- `aix_workbench_question(a jsonb)` → jsonb · 175:2209
+- `aix_workbench_question_shows(a jsonb)` → jsonb · 175:2191
+- `aix_workbench_remove_comment(a jsonb)` → jsonb · 175:1742
+- `aix_workbench_remove_comment_shows(a jsonb)` → jsonb · 175:1729
+- `aix_workbench_review(a jsonb)` → jsonb · 175:669
+- `aix_workbench_rule(a jsonb)` → jsonb · 175:2270
+- `aix_workbench_rule_shows(a jsonb)` → jsonb · 175:2247
+- `aix_workbench_rule_test(a jsonb)` → jsonb · 175:870
+- `aix_workbench_save_baseline(a jsonb)` → jsonb · 175:1438
+- `aix_workbench_save_field(a jsonb)` → jsonb · 175:2147
+- `aix_workbench_save_field_shows(a jsonb)` → jsonb · 175:2126
+- `aix_workbench_save_kind(a jsonb)` → jsonb · 175:2097
+- `aix_workbench_save_kind_shows(a jsonb)` → jsonb · 175:2069
+- `aix_workbench_save_template(a jsonb)` → jsonb · 175:2295
+- `aix_workbench_save_template_shows(a jsonb)` → jsonb · 175:2284
+- `aix_workbench_set_builder(a jsonb)` → jsonb · 175:1855
+- `aix_workbench_set_builder_shows(a jsonb)` → jsonb · 175:1843
+- `aix_workbench_set_person(a jsonb)` → jsonb · 175:1832
+- `aix_workbench_set_person_shows(a jsonb)` → jsonb · 175:1817
+- `aix_workbench_setup(a jsonb)` → jsonb · 175:849
+- `aix_workbench_shift_dates(a jsonb)` → jsonb · 175:1282
+- `aix_workbench_shift_more(a jsonb)` → jsonb · 175:1651
+- `aix_workbench_shift_more_shows(a jsonb)` → jsonb · 175:1639
+- `aix_workbench_space(a jsonb)` → jsonb · 175:633
+- `aix_workbench_space_settings(a jsonb)` → jsonb · 175:1983
+- `aix_workbench_space_settings_shows(a jsonb)` → jsonb · 175:1965
+- `aix_workbench_sprint(a jsonb)` → jsonb · 175:1341
+- `aix_workbench_sprints(a jsonb)` → jsonb · 175:812
+- `aix_workbench_team_date(a jsonb)` → jsonb · 175:1319
+- `aix_workbench_timeline(a jsonb)` → jsonb · 175:705
+- `aix_workbench_undo_move(a jsonb)` → jsonb · 175:1201
+- `aix_workbench_updates(a jsonb)` → jsonb · 175:656
+- `aix_workbench_view(a jsonb)` → jsonb · 175:1393
+- `aix_workbench_views(a jsonb)` → jsonb · 175:825
+- `aix_workbench_what_if(a jsonb)` → jsonb · 175:1450
+- `aix_workbench_workload(a jsonb)` → jsonb · 175:688
 
 ## Helpers, only used inside the database (21)
 

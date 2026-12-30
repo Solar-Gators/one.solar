@@ -81,6 +81,17 @@ The first app behind them. Every rule about who may look, change, give access or
 
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 
+### Workbench, the Inbox and around any record (migration 175)
+
+- **Names:** `workbench_…` for Spaces and items, `inbox_…`, `my_week`, `first_week`, and `record_…`, `watching`, `recently_deleted` for what every app has. `workbench_item`, `workbench_items`,
+  `workbench_create_items` and `workbench_change_item` are the fuller versions of `get_item`, `list_items`, `create_item` and `update_item`.
+- **The everyday tools**: `update_item` also takes priority, stuck, steps and labels, `get_item` says what an item waits on, and `list_items` says which states there are when one is asked for that nobody has.
+- **Asked for, or decided:** an AI may ask for an approval (`ask_approval`), never when its person could give it themselves. Approving, access, settings, deleting and more than 25 items at once wait for the person.
+- **On the confirm page**: every field the AI passes is there in full, with what is there now, or it is refused. `tests/aiWorkbench.test.mjs` tries each field of each prepared ability; a new ability or field needs a line there.
+- **Many at once**: the page lists which items stay as they are and why (`ai_work_cannot`). If the change itself refuses any other, nothing is changed.
+- **Copies of a page's rule**, each held against the page's code in `tests/aiWorkbench.test.mjs`: "On schedule?" (`ai_work_on_schedule`), the workload, repeating dates (`ai_work_days`) and what a copy of an item takes along.
+- **Only on the website:** states and moves, importing a set-up, uploading and removing files, sharing a view, how a page looks, the forecast and critical path, deleted evaluations.
+
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other
@@ -88,7 +99,7 @@ The first app behind them. Every rule about who may look, change, give access or
 - `ai_who_may` says who may use this at all: everyone on the team. Every function here asks it, so someone taken off the team loses
   their AI at the next call. (Back on the team, the same connection works again.)
 - An AI never makes a Workbench move that needs an approval, even if you could approve it yourself, and nothing it does may set off a Space's rule
-  that makes one or drops an approval somebody is waiting for. Those are for a person, on the website.
+  that makes one or drops an approval somebody is waiting for. Those are for a person, on the website (an AI can ask for the approval, or prepare the decision).
 - `ai_run` checks every call again: may you use this, are you still on the team, is it switched on, is this app still connected, does the
   level cover it, is the app left out, too many calls? Then it runs with your own rights.
 - What a role allows is written down when an AI asks to give it to somebody. If that changed before you approve, nothing is done.
