@@ -154,6 +154,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_cents": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_change_purchases": {
   "args": "a jsonb, p_sure boolean",
   "returns": "jsonb",
@@ -180,7 +185,7 @@
   "anon": false
  },
  "ai_confirm_end": {
-  "args": "p_id uuid",
+  "args": "p_id uuid, p_said text",
   "returns": "jsonb",
   "anon": false
  },
@@ -272,6 +277,11 @@
  "ai_from_where": {
   "args": "p_part uuid, a jsonb, p_qty numeric, p_status text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_full": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_fund_card": {
@@ -689,9 +699,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_refund_fits": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
  "ai_refund_for": {
   "args": "a jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_refunds_of": {
+  "args": "p finance_purchases",
+  "returns": "SETOF finance_purchases",
   "anon": false
  },
  "ai_request_confirm": {
@@ -701,6 +721,11 @@
  },
  "ai_request_decide": {
   "args": "p_id uuid, p_yes boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_row": {
+  "args": "p_label text, p_old text, p_new text",
   "returns": "jsonb",
   "anon": false
  },
@@ -734,6 +759,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_season_of": {
+  "args": "p_said text",
+  "returns": "text",
+  "anon": false
+ },
  "ai_season_open": {
   "args": "p_request uuid",
   "returns": "void",
@@ -762,6 +792,11 @@
  "ai_source": {
   "args": "p text, p_season text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_source_kinds": {
+  "args": "",
+  "returns": "text[]",
   "anon": false
  },
  "ai_sources": {

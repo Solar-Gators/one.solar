@@ -54,6 +54,16 @@ test('lines: the Treasurer can move a request to another category; blank follows
   assert.equal(budgetTable(lines, { Competition: '500' }).rows.find((r) => r.category === 'Competition').spent, 50);
 });
 
+test('what came back for a purchase: refunds that say which one it was, whatever they are called or whichever season; older ones by the name', () => {
+  const own = (id, description, amount, extra = {}) => ({ id, season: '2026-2027', description, amount: String(amount), dept_status: 'received', created_at: '2026-09-01', ...extra });
+  const back = (list) => Object.fromEntries(ledgerLines({ purchases: list, season: '2026-2027' }).map((l) => [l.key.slice(2), l.refunded]));
+  const glue = [own('g1', 'Glue', 10), own('g2', 'Glue', 10)];
+  assert.deepEqual(back([...glue, own('r', 'Refund: Glue', -4, { refund_of_purchase: 'g2' })]), { g1: 0, g2: 4, r: 0 }, 'two of one name');
+  assert.deepEqual(back([...glue, own('r', 'Refund: Glue', -4)]), { g1: 0, g2: 0, r: 0 }, 'without saying which: neither');
+  assert.deepEqual(back([own('m', 'Motor, big', 300), own('r', 'Refund: Motor', -20, { refund_of_purchase: 'm' }), own('s', 'Refund: Motor, big', -5), own('x', 'Refund: Motor', -9, { refund_of_purchase: 'm', dept_status: 'cancelled' })]), { m: 25, r: 0, s: 0, x: 0 }, 'renamed on the page; an older one by name; a cancelled one not');
+  assert.equal(back([own('m', 'Motor', 300), own('r', 'Refund: Motor', -20, { refund_of_purchase: 'm', season: '2027-2028' })]).m, 20, 'came back in a later season');
+});
+
 test("budget table: the Treasurer's order first, then budgeted, then the rest", () => {
   const lines = ledgerLines({ requests, purchases, field: 'c_cc', season: '2026-2027' });
   const { rows } = budgetTable(lines, { Aero: '1000', Powertrain: '40' }, ['extraneous', 'Powertrain']);

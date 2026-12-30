@@ -26,10 +26,12 @@ async function order(title, price, how = 'Ordered') {
   if (how !== 'Approved') await t.by(tia, 'mark_ordered', await idOf(n), today, 'T-1', '');
   return n;
 }
-const yes = async (name, f, who = tia) => { await t.does(who, name, f); return t.confirm(who); };
+/** Prepared and confirmed. That each field is on the page is proved in aiMoney and aiOrders, so it isn't tried again here. */
+const asks = async (name, f, who = tia) => { const a = await t.as(who, () => t.call('ai_run', 'do', J({ name, fields: f })), 'client-ai'); await t.db.query('delete from ai_log'); assert.equal(a.error, undefined, `${name}: ${a.error}`); };
+const yes = async (name, f, who = tia) => { await asks(name, f, who); return t.confirm(who); };
 const buy = async (f) => (await t.does(tia, 'finances_add_purchase', f)).id;
 const one = (id) => t.look(tia, 'finances_purchase', { purchase: id });
-const totals = async (s = season) => { const x = await t.look(tia, 'finances_season', { season: s }); return { in: x.came_in, gifts: x.donated_parts, spent: x.spent }; };
+const totals = async (s = season) => { const x = await t.look(tia, 'finances_season', { season: s }); return { in: x.came_in, gifts: x.donated_parts, spent: x.spent, waiting: x.approved_not_ordered, expected: x.expected, budgets: Object.fromEntries((x.budgets ?? []).map((b) => [b.category, Number(b.budget)])) }; };
 
 const ford = (await t.does(tia, 'sponsors_save', { name: 'Ford', amount: 700 })).id;
 await yes('sponsors_money_received', { sponsor: ford, amount: 700 });
@@ -53,51 +55,58 @@ await test('every "do" on something that counts already leaves the totals alone,
   const s = async (id, f) => ({ sponsor: id, version: (await t.look(tia, 'sponsors_open', { sponsor: id })).version, ...f });
   const src = async (f) => ({ source: grant, version: (await t.look(tia, 'finances_funding', { source: grant })).sources[0].version, ...f });
   const tries = {
-    orders_change_draft: async () => [{ order: bars, version: (await ver(bars)).version, items: [{ line: 1, unit_price: 99 }] }],
-    orders_submit: async () => [{ order: bars, version: (await ver(bars)).version }], orders_withdraw: async () => [{ order: bars }, { order: waits }],
+    orders_change_draft: async () => [{ order: bars, version: (await ver(bars)).version, items: [{ line: 1, unit_price: 99 }] }, { order: waits, version: (await ver(waits)).version, items: [{ line: 1, unit_price: 99 }] }],
+    orders_submit: async () => [{ order: bars, version: (await ver(bars)).version }, { order: waits, version: (await ver(waits)).version }], orders_withdraw: async () => [{ order: bars }, { order: waits }],
     orders_arrived: async () => [{ order: bars, note: 'Shelf 1' }, { order: bars, undo: true }],
     orders_fix_wording: async () => [{ order: bars, version: (await ver(bars)).version, title: 'Copper bars' }, { order: bars, version: (await ver(bars)).version, items: [{ line: 1, unit_price: 1 }] }],
     orders_step: async () => [{ order: bars, version: (await ver(bars)).treasurer.version, step: 'To submit' }, { order: waits, version: (await ver(waits)).treasurer.version, step: 'Paid' }, { order: waits, version: (await ver(waits)).treasurer.version, step: 'Ordered' }, { order: bars, version: (await ver(bars)).treasurer.version, note: 'x' }],
     orders_budget_line: async () => [{ order: bars, line: 'Travel' }, { order: bars, line: '' }],
     orders_add_link: async () => [{ order: bars, link: 'https://example.org/a' }], orders_watcher: async () => [{ order: bars, person: 'Cam Chief', on: true }],
     finances_change_purchase: async () => [await p(motor, { amount: 9000 }), await p(motor, { step: 'To submit' }), await p(motor, { step: 'Cancelled' }), await p(motor, { category: 'Travel', notes: 'x', vendor: 'V' }), await p(back, { amount: 1 }), await p(back, { step: 'To submit' }), await p(back, { step: 'Cancelled' }), await p(back, { description: 'x' }),
-      await p(later, { step: 'Ordered' }), await p(later, { step: 'Received' }), await p(later, { amount: 41 }), { id: bars, version: (await ver(bars)).treasurer.version, step: 'To submit' }, { id: waits, version: (await ver(waits)).treasurer.version, step: 'Ordered' }, { id: bars, version: (await ver(bars)).treasurer.version, amount: 1 }],
-    finances_save_source: async () => [await src({ expected: 900 }), await src({ kind: 'In-kind (parts or services)' }), await src({ name: 'The grant' }), { name: 'Another', expected: 5 }],
+      await p(later, { step: 'Ordered' }), await p(later, { step: 'Received' }), { id: bars, version: (await ver(bars)).treasurer.version, step: 'To submit' }, { id: waits, version: (await ver(waits)).treasurer.version, step: 'Ordered' }, { id: bars, version: (await ver(bars)).treasurer.version, amount: 1 }],
+    finances_save_source: async () => [await src({ notes: 'x' }), await src({ kind: 'In-kind (parts or services)' }), await src({ name: 'The grant' }), { name: 'Another' }],
     finances_add_link: async () => [{ purchase: motor, link: 'https://example.org/a' }], finances_category_note: async () => [{ category: 'Battery', note: 'x', version: (await t.look(tia, 'finances_settings')).version }],
     finances_season_note: async () => [{ add: 'x' }], finances_competition_close: async () => [{ competition: 'FSGP', closed: true }, { competition: 'FSGP', closed: false }],
     sponsors_contact: async () => [{ sponsor: ford, note: 'Called' }], sponsors_note: async () => [{ sponsor: ford, text: 'x' }], sponsors_claim: async () => [{ sponsor: ford, on: true }, { sponsor: ford, on: false }],
     sponsors_save: async () => [await s(ford, { amount: 50000 }), await s(ford, { stage: 'Prospect' }), await s(ford, { season: next }), await s(ford, { season: `${y - 1}-${y}` }), await s(ford, { kind: 'In-kind (parts or services)' }), await s(ford, { stage: 'Thanked' }), await s(ford, { priority: 1, category: 'Cars', contact_name: 'Hank' }), { name: 'New Co', amount: 5 }],
     sponsors_promise: async () => [{ sponsor: ford, what: 'Logo' }], sponsors_add_link: async () => [{ sponsor: ford, link: 'https://example.org/a' }], sponsors_watcher: async () => [{ sponsor: ford, person: 'Cam Chief', on: true }],
   };
+  const MAKER = ['orders_change_draft', 'orders_submit', 'orders_withdraw', 'orders_fix_wording'];
   const adds = ['finances_add_purchase', 'orders_bought_add'];   // something new that the person says they bought: it can be taken off again
   const all = (await t.all(`select name from ai_abilities where kind = 'do' and app in ('orders', 'finances', 'sponsors') and name ~ '^(orders|finances|sponsors)_' order by name`)).map((x) => x.name);
   assert.deepEqual(all.filter((n) => !tries[n] && !adds.includes(n)), [], 'a new "do" needs a try here');
   const start = await totals();
-  assert.deepEqual(start, { in: 980, gifts: 0, spent: 320 });
+  assert.deepEqual(start, { in: 980, gifts: 0, spent: 320, waiting: 54, expected: 1280, budgets: { Battery: 100, Cells: 40, Travel: 50, Old: 5 } });
   let went = 0;
   for (const name of all.filter((n) => tries[n])) {
     for (const f of await tries[name]()) {
-      if ('version' in f && name !== 'finances_season_note') Object.assign(f, (await tries[name]()).find((x) => J({ ...x, version: 0 }) === J({ ...f, version: 0 })) ?? {});
-      const who = name.startsWith('orders_') && f.order === lunch ? mel : tia;
+      // something before it changed the record: read it again, as an AI would
+      if ('version' in f) f.version = (await tries[name]()).find((x) => J({ ...x, version: 0 }) === J({ ...f, version: 0 }))?.version ?? f.version;
+      const who = MAKER.includes(name) || f.order === lunch ? mel : tia;   // the one the page would let
       const r = await t.use(who, name, f);
       if (!r.error) went++;
       else assert.doesNotMatch(r.error, /changed since/, `${name} ${J(f)}: refused for another reason`);
       assert.deepEqual(await totals(), start, `${name} ${J(f)} → ${J(r).slice(0, 200)}`);
     }
   }
+  // what nobody spent or got yet may change at once, and only that is different
+  await t.does(tia, 'finances_save_source', await src({ expected: 510 }));
+  assert.deepEqual(await totals(), { ...start, expected: 1290 });
+  await t.does(tia, 'finances_change_purchase', await p(later, { amount: 41 }));
+  assert.deepEqual(await totals(), { ...start, expected: 1290, waiting: 55 });
   assert.ok(went >= 20, `${went} went through: the rest was refused`);
 });
 
 await test('what counts is changed with a yes, and the page for the yes shows old and new', async () => {
   await t.refused(/finances_change_many/, tia, 'finances_change_purchase', { id: motor, version: (await one(motor)).version, amount: 310 });
-  await t.does(tia, 'finances_change_many', { purchases: [{ id: motor, version: (await one(motor)).version, amount: 310 }] });
+  await asks('finances_change_many', { purchases: [{ id: motor, version: (await one(motor)).version, amount: 310 }] });
   assert.match(J((await t.waiting(tia))[0].facts), /\$300\.00 → \$310\.00/);
   await t.confirm(tia);
   assert.equal((await totals()).spent, 330);
   const v = (await t.look(tia, 'sponsors_open', { sponsor: ford })).version;
   await t.refused(/sponsors_change_received/, tia, 'sponsors_save', { sponsor: ford, version: v, amount: 750 });
-  await t.does(tia, 'sponsors_change_received', { sponsor: ford, version: v, amount: 750 });
-  assert.match(J((await t.waiting(tia))[0].facts), /\$700\.00 → \$750\.00/);
+  await asks('sponsors_change_received', { sponsor: ford, version: v, amount: 750 });
+  assert.match(J((await t.waiting(tia))[0].facts), /"\$700\.00","\$750\.00"/);
   await t.confirm(tia);
   assert.equal((await totals()).in, 1030);
   await yes('finances_source_kind', { source: grant, kind: 'In-kind (parts or services)' });
@@ -109,7 +118,8 @@ await test('what counts is changed with a yes, and the page for the yes shows ol
   await yes('orders_bought_change', { order: lunch, version: (await t.look(mel, 'orders_competition')).i_bought[0].version, amount: 20 }, mel);
   await t.refused(/year ahead/, tia, 'finances_add_purchase', { description: 'Far', amount: 1, on: '2099-01-01' });
   await t.refused(/year ahead/, tia, 'finances_money_in', { source: grant, amount: 1, on: '2099-01-01' });
-  await t.refused(/twice/, tia, 'finances_change_many', { purchases: [{ id: later, version: 'x', amount: 1 }, { id: later, version: 'x', amount: 2 }] });
+  const lv = (await one(later)).version;
+  await t.refused(/twice/, tia, 'finances_change_many', { purchases: [1, 2].map((amount) => ({ id: later, version: lv, amount })) });
 });
 
 await test('refunds: counted by the purchase, whatever it is called; by the name only when it is the only one', async () => {
@@ -143,7 +153,7 @@ await test('names, limits and what a deleted category takes along', async () => 
   await t.refused(/too long/, tia, 'finances_add_purchase', { description: 'x', amount: 1, vendor: 'V'.repeat(121) });
   await t.db.query(`update requests set data = data || '{"budget_line": "Old"}' where request_number = $1`, [await order('Not approved yet', '3', 'Submitted')]);
   await t.refused(/1 orders that wait/, tia, 'finances_budget_rename', { category: 'Old', delete: true });
-  await t.does(tia, 'finances_budget_rename', { category: 'Old', delete: true, to: 'Travel' });
+  await asks('finances_budget_rename', { category: 'Old', delete: true, to: 'Travel' });
   assert.match(J((await t.waiting(tia))[0].facts), /waiting for approval","1 → Travel/);
 });
 
@@ -172,6 +182,8 @@ await test('a step without the note, a note nobody overwrites unseen, and Orders
 await test('a season that ended: the same as the page, also after names, sponsors and orders changed', async () => {
   const gone = await order('Deleted later', '100');
   await t.does(tia, 'finances_season_note', { add: 'Good year' });
+  const sentBack = await order('Sent back, deleted later', '50');
+  await yes('finances_refund', { order: sentBack, amount: 30 });
   const before = await totals();
   for (const step of [1, 2]) await t.by(t.admin, 'save_season_step', next, step, J(step === 1 ? {} : { approved: 'keep', ordered: 'leave', drafts: 'leave', submitted: 'leave', one: {}, purchases: {}, funds: {} }), true);
   await t.by(t.admin, 'start_planned_season', next);
@@ -188,14 +200,14 @@ await test('a season that ended: the same as the page, also after names, sponsor
     const s = seasonNumbers(then);
     const sum = (k) => Math.round(s.lines.filter((l) => countsIn(l) === k).reduce((n, l) => n + Number(l.amount || 0), 0) * 100) / 100;
     setLedgerSettings(then.ledger);
-    const out = { in: s.funding.received, gifts: s.funding.inKind, spent: sum('spent'), lines: s.lines, expected: s.funding.expected };
+    const out = { in: s.funding.received, gifts: s.funding.inKind, spent: sum('spent'), waiting: sum('pipeline'), lines: s.lines, expected: s.funding.expected, budgets: Object.fromEntries(Object.entries(then.budgets.amounts).filter(([, v]) => v !== '').map(([k, v]) => [k, Number(v)])) };
     return out;
   }
   const same = async (label) => {
     const p = await page(); const a = await totals(season);
-    assert.deepEqual(a, { in: p.in, gifts: p.gifts, spent: p.spent }, label);
-    const mine = await t.as(tia, () => t.all('select num, description, amount::float8 as amount, category, status, place from ai_ledger($1)', [season]));
-    const key = (l) => `${l.num ?? l.number ?? ''}|${l.description}|${Number(l.amount)}|${l.category}|${l.status}`;
+    assert.deepEqual(a, { in: p.in, gifts: p.gifts, spent: p.spent, waiting: p.waiting, expected: p.expected, budgets: p.budgets }, label);
+    const mine = await t.as(tia, () => t.all('select num, description, amount::float8 as amount, category, status, place, refunded::float8 as refunded from ai_ledger($1)', [season]));
+    const key = (l) => `${l.num ?? l.number ?? ''}|${l.description}|${Number(l.amount)}|${l.category}|${l.status}|${Number(l.refunded || 0)}`;
     assert.deepEqual(mine.map(key).sort(), p.lines.map(key).sort(), label);
     const months = await t.look(tia, 'finances_months', { season });
     const sum = (k) => Math.round([...months.months, months.without_a_date ?? {}].reduce((n, m) => n + Number(m[k] || 0), 0) * 100) / 100;
@@ -210,7 +222,7 @@ await test('a season that ended: the same as the page, also after names, sponsor
   await t.refused(/has ended/, tia, 'orders_cancel', { order: bars, note: 'x' });
   await t.refused(/has ended/, mel, 'orders_bought_remove', { order: lunch });
   await t.db.query('update sponsor_cards set amount = 9000 where id = $1', [ford]);
-  await yes('orders_delete', { order: gone, note: 'A double' });
+  for (const n of [gone, sentBack]) await yes('orders_delete', { order: n, note: 'A double' });
   await yes('sponsors_delete', { sponsor: parts });
   await yes('finances_steps', { version: (await t.look(tia, 'finances_settings')).version, step: 'Paid', name: 'All paid' });
   await setting('sponsors', { stages: (await t.one(`select value from app_settings where key = 'sponsors'`)).value.stages.map((x) => (x.kind === 'received' ? { ...x, label: 'Money is in' } : x)) });

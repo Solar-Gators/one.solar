@@ -334,6 +334,7 @@ test('what isn\'t sent yet: tried again, each photo with its own purchase, and s
     await page.fill('#tb-what', what);
     await page.locator('.tb-go').click();
     await expect(unsent.filter({ hasText: what })).toContainText('Not sent yet');
+    await expect(unsent.filter({ hasText: what }).locator('.tb-said')).not.toBeEmpty();   // why
     await expect(unsent.filter({ hasText: what }).locator('[data-again]')).toBeVisible();
     await expect(page.locator('#tb-amount')).toHaveValue('');
   }
@@ -352,6 +353,16 @@ test('what isn\'t sent yet: tried again, each photo with its own purchase, and s
   await page.keyboard.press('Escape');
   await expect(unsent).toHaveCount(2);
   await open(page, '/', '#hello');
+  // an app with something unsaved (Solar Evals) says "stay": nothing this browser keeps for them is cleared
+  await page.evaluate(async () => {
+    const { renderAccount } = await import('/shared/account-menu.js');
+    const box = document.body.appendChild(document.createElement('div'));
+    renderAccount(box, { user: { email: 'x' }, beforeSignOut: async () => false, onSignOut: () => { window.signedOut = true; } });
+    box.querySelector('[data-sign-out]').click();
+    await new Promise((ok) => setTimeout(ok, 300));
+    box.remove();
+  });
+  expect(await page.evaluate(() => [window.signedOut || false, !!localStorage.getItem('onesolar:person'), !!localStorage.getItem('onesolar:bought-unsent')])).toEqual([false, true, true]);
   await page.locator('.account-link').click();
   await page.locator('[data-sign-out]').click();
   await expect(asks).toContainText('2 purchases aren\'t sent yet');

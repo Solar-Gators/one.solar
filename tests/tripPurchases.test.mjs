@@ -195,7 +195,12 @@ await test('from the team card to their own money always asks, also one that nob
   const a = await add(mel, 20, { team_card: true });
   assert.equal(a.status, 'Received');
   assert.equal((await change(mel, a.id, { amount: '20', team_card: false })).status, 'Submitted');
-  assert.equal((await change(mel, a.id, { amount: '5', team_card: false })).status, 'Received', 'nobody decided about it yet, so the trip\'s amount does');
+  assert.equal((await change(mel, a.id, { amount: '5', team_card: false })).status, 'Submitted', 'saved again it still asks');
+  await setLimit(500);
+  assert.equal(await status(a.id), 'Submitted');
+  await setLimit(100);
+  await by(casey, 'review_request_checked', a.id, 'approve', '', null);
+  assert.equal(await status(a.id), 'Received');
 });
 
 await test('one that was sent back goes back to a person, however small it gets, also after Delete and Undo or a higher limit', async () => {
@@ -261,6 +266,24 @@ await test('everybody takes the trip first and then the purchase, and one that w
     const next = body.search(/from requests where [^;()]*for update|update requests|v_field = 'budget_line'/);
     assert.ok(locks > 0 && (next < 0 || locks < next), fn);
   }
+  // …and nobody who locks a request first ends up in a function that locks a trip, however many calls away
+  const every = (await all(`select proname as n, prosrc as s from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'`))
+    .map((f) => ({ n: f.n, s: f.s.replace(/--.*/g, '').replace(/\/\*[^]*?\*\//g, '') }));
+  const locksTrip = /from finance_trips\b[^;]*for update|update finance_trips\b|insert into category_renames\b/;
+  const first = new Map();   // function → where it first gets to a trip
+  for (let more = true; more;) {
+    more = false;
+    for (const f of every) {
+      const at = [f.s.search(locksTrip), ...[...first.keys()].filter((n) => n !== f.n).map((n) => f.s.search(new RegExp(`\\b${n}\\s*\\(`)))].filter((i) => i >= 0);
+      if (at.length && first.get(f.n) !== Math.min(...at)) (first.set(f.n, Math.min(...at)), more = true);
+    }
+  }
+  for (const n of ['review_request_checked', 'ai_do', 'org_orders_rename', 'trip_pay_back']) assert.ok(first.has(n), n);
+  const late = every.filter((f) => first.has(f.n) && f.n !== 'trips_follow_rename').filter((f) => {
+    const request = f.s.search(/\b(from|join) requests\b[^;]*for update|\bupdate requests\b/);
+    return request >= 0 && request < first.get(f.n);
+  });
+  assert.deepEqual(late.map((f) => f.n), []);
   assert.match((await one(`select prosrc as s from pg_proc where proname = 'save_trip'`)).s, /status = 'Submitted'[^;]*for update loop/);
   await clear();
   const w = await wheel();

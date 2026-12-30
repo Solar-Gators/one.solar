@@ -306,5 +306,125 @@ await test('what is sent is shown before the yes, or refused: never left out wit
   assert.deepEqual(await costs(), [9, 9]);
 });
 
+/** Prepared again with a clean list, so each field is proved on its page (tests/support/ai-team.mjs). */
+const shown = async (who, name, f, more) => { await t.db.query('delete from ai_requests'); return t.does(who, name, f, more); };
+await test('every field of what is prepared in Finances is on the page for the yes', async () => {
+  const div = (await t.one(`insert into org_divisions (name) values ('Q Division') returning id`)).id;
+  for (const n of ['Battery Box', 'Electrical two']) await t.db.query('insert into org_subsystems (name, division_id) values ($1, $2)', [n, div]);
+  const v = async (id) => (await one(id)).version;
+  const rope = (await buy({ description: 'Rope', amount: 12 })).id, cord = (await buy({ description: 'Cord', amount: 13 })).id;
+  await shown(tia, 'finances_change_many', { purchases: [{ id: rope, version: await v(rope), on: '2026-12-01', step: 'Request sent', vendor: 'Uline', for_whom: 'Battery Box', category: 'Travel', description: 'Rope, long', order_number: 'T-5', notes: 'n', amount: 14 }] },
+    { other: { 'purchases.0.id': cord, 'purchases.0.step': 'Dept approved', 'purchases.0.for_whom': 'Electrical two', 'purchases.0.category': 'Battery' }, with: { 'purchases.0.id': { 'purchases.0.version': await v(cord) } } });
+  await shown(tia, 'finances_purchase_done', { purchase: rope, step: 'Received', version: await v(rope) }, { other: { purchase: cord, step: 'Paid' }, with: { purchase: { version: await v(cord) } } });
+  await shown(tia, 'finances_delete', { purchase: rope }, { other: { purchase: cord } });
+  const srcs = [];
+  for (const name of ['Bake sale', 'Raffle']) srcs.push((await t.does(tia, 'finances_save_source', { name, kind: 'Fundraiser', expected: 50 })).id);
+  await shown(tia, 'finances_delete', { source: 'Bake sale' }, { other: { source: 'Raffle' } });
+  await shown(tia, 'finances_money_in', { source: 'Bake sale', amount: 5, on: '2026-12-01', note: 'Cash box' }, { other: { source: 'Raffle' } });
+  const pays = [];
+  for (const [i, id] of srcs.entries()) { await t.by(tia, 'add_fund_payment', id, String(5 + i), '2026-12-01', ''); pays.push((await t.one('select id from finance_payments where fund_id = $1', [id])).id); }
+  await shown(tia, 'finances_money_in_remove', { id: pays[0] }, { other: { id: pays[1] } });
+  await shown(tia, 'finances_source_kind', { source: 'Bake sale', kind: 'grant' }, { other: { source: 'Raffle', kind: 'In-kind (parts or services)' } });
+  await t.refused(/one of: University allocation, Donations.*Other/, tia, 'finances_source_kind', { source: 'Bake sale', kind: 'zzz' });
+  for (const id of [rope, cord]) await yes('finances_purchase_done', { purchase: id, step: 'Paid', version: await v(id) });
+  await shown(tia, 'finances_refund', { purchase: rope, amount: 3, on: '2026-12-02', note: 'Half' }, { other: { purchase: cord } });
+  const [a, b] = [await order({ title: 'One' }), await order({ title: 'Two' })];
+  for (const n of [a, b]) await receive(n);
+  await shown(tia, 'finances_refund', { order: a, amount: 3 }, { other: { order: b } });
+  for (const [name, amount] of [['Glass', 20], ['Wheels', 30]]) await yes('finances_budget', { category: name, amount, new: true });
+  await shown(tia, 'finances_budget_move', { from: 'Travel', to: 'Battery', amount: 1.005, note: 'x' }, { other: { from: 'Glass', to: 'Wheels' } });
+  assert.match(J((await t.waiting(tia))[0].facts.rows), /\$1\.01/);
+  await shown(tia, 'finances_budget_rename', { category: 'Glass', to: 'Windows' }, { other: { category: 'Wheels' } });
+  await shown(tia, 'finances_budget_rename', { category: 'Glass', to: 'Travel', delete: true }, { other: { to: 'Wheels' } });
+  const cv = async (name) => (await t.look(tia, 'finances_competitions')).competitions.find((c) => c.name === name);
+  const cup = await cv('Undo Cup');
+  await yes('finances_competition', { name: 'Other Cup', category: 'Travel', limit_without_approval: 5, from: '2027-04-01', to: '2027-04-03' });
+  await shown(tia, 'finances_competition', { competition: 'Undo Cup', version: cup.version, name: 'Cup', from: '2027-03-02', to: '2027-03-04', category: 'Wheels', limit_without_approval: 21, kinds: [{ name: 'Gas', category: 'Glass' }] },
+    { other: { competition: 'Other Cup', category: 'Battery', 'kinds.0.category': 'Wheels' }, with: { competition: { version: (await cv('Other Cup')).version } } });
+  await shown(tia, 'finances_competition_delete', { competition: 'Undo Cup' }, { other: { competition: 'Other Cup' } });
+  // two people who bought something at two competitions
+  await t.db.query("update finance_trips set starts_on = '2026-12-01', closed_at = null where name in ('Undo Cup', 'Other Cup')");
+  for (const who of [mel, oli]) for (const cupName of ['Undo Cup', 'Other Cup']) {
+    const o = await t.does(who, 'orders_bought_add', { competition: cupName, what: `Snack ${cupName}`, amount: who === mel ? 3 : 4, paid_on: '2026-12-05' });
+    await t.db.query(`insert into attachments (request_id, path, file_name, mime) values ($1, $2, 'x.pdf', 'application/pdf')`, [await idOf(o.order), `r/${o.order}.pdf`]);
+  }
+  await shown(tia, 'finances_competition_paid_back', { competition: 'Undo Cup', person: 'Mel Member', on: '2026-12-20' }, { other: { competition: 'Other Cup', person: 'Oli Other' } });
+  await t.confirm(tia);
+  await shown(tia, 'finances_competition_paid_back', { competition: 'Undo Cup', person: 'Mel Member', undo: true });
+  const set = async () => (await t.look(tia, 'finances_settings')).version;
+  await shown(tia, 'finances_steps', { version: await set(), step: 'Request sent', name: 'Sent off' }, { other: { step: 'Dept approved' } });
+  await shown(tia, 'finances_steps', { version: await set(), step: 'Request sent', hidden: true });
+  await yes('finances_steps', { version: await set(), add: 'Not used', after: 'Request sent' });
+  await shown(tia, 'finances_steps', { version: await set(), step: 'Not used', remove: true });
+  await shown(tia, 'finances_steps', { version: await set(), add: 'On a card', after: 'Request sent', counts_as: 'spent' }, { other: { after: 'Paid' } });
+  await shown(tia, 'finances_steps', { version: await set(), who_sees_steps_in_orders: 'team' });
+  const last = `${y - 1}-${y}`, older = `${y - 2}-${y - 1}`;
+  await t.db.query(`insert into sponsor_cards (name, season, stage) values ('Oldest', $1, 'lost')`, [older]);
+  await shown(tia, 'finances_late_money', { season: last, kind: 'bill', amount: 5.005, on: `${y}-10-01`, description: 'Fuel', vendor: 'Shell', category: 'Travel', note: 'x' }, { other: { category: 'Wheels', season: older, kind: 'refund' } });
+  await shown(tia, 'finances_late_money', { season: last, kind: 'came_in', amount: 5, on: `${y}-10-01`, source: 'ECE', carry: true });
+  for (const f of [{ season: last, amount: 5 }, { season: last, amount: 6 }, { season: older, amount: 7 }]) await yes('finances_late_money', { kind: 'bill', on: `${y}-10-01`, description: `Bill ${f.amount}`, ...f });
+  const late = async (s) => (await t.look(tia, 'finances_season', { season: s })).came_late;
+  const [l1, l2] = await late(last);
+  await shown(tia, 'finances_late_money_remove', { season: last, id: l1.id }, { other: { id: l2.id, season: older }, with: { season: { id: (await late(older))[0].id } } });
+  await t.db.query(`insert into season_budgets (season, budgets) values ($1, '{"amounts": {"Paint": "15"}}') on conflict (season) do update set budgets = excluded.budgets`, [last]);
+  await shown(tia, 'finances_budget_start', { from: 'last_season' });
+  assert.match(J((await t.waiting(tia))[0].facts.items), /Paint: \$15\.00/);
+  await t.confirm(tia);
+  assert.equal(Number(await amount('Paint')), 15);
+  await yes('finances_budget_start', { from: 'divisions' });
+  assert.match(J(await t.look(tia, 'finances_settings')), /Battery Box/);
+  for (const link of ['https://example.org/a', 'https://example.org/b']) await t.does(tia, 'finances_add_link', { purchase: rope, link });
+  const files = (await one(rope)).files;
+  await shown(tia, 'finances_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
+  await t.db.query('delete from ai_requests');
+});
+
+await test('every field of what is prepared in Sponsors is on the page for the yes', async () => {
+  for (const name of ['Bus pass', 'Car wash']) await t.does(tia, 'finances_save_source', { name });
+  const add = async (f) => (await t.does(bea, 'sponsors_save', { stage: 'Contacted', ...f })).id;
+  const v = async (id) => (await t.look(bea, 'sponsors_open', { sponsor: id })).version;
+  const acme = await add({ name: 'Acme', amount: 10, tags: ['red'] }), bolt = await add({ name: 'Boltco', amount: 20, tags: ['blue'] });
+  const board = async (f, more) => shown(bea, 'sponsors_settings', f, more);
+  await yes('sponsors_settings', { add: 'Money landed', after: 'Received', means: 'money_received' }, bea);
+  await shown(bea, 'sponsors_money_received', { sponsor: acme, amount: 10.005, on: '2026-12-03', source: 'Bus pass', stage: 'Money landed' }, { other: { sponsor: bolt, source: 'Car wash', stage: 'Received' } });
+  assert.match(J((await t.waiting(bea))[0].facts), /\$10\.01/);
+  await shown(bea, 'sponsors_tag', { tag: 'red', to: 'green' }, { other: { tag: 'blue' } });
+  await shown(bea, 'sponsors_delete', { sponsor: acme }, { other: { sponsor: bolt } });
+  const next = `${y + 1}-${y + 2}`;
+  await shown(bea, 'sponsors_again', { ids: [acme], season: next, car: 'Car 9' }, { other: { ids: [bolt] } });
+  await shown(bea, 'sponsors_again', { ids: [acme], season: next, keep_amount_and_lead: true });
+  await t.refused(/too far ahead/, bea, 'sponsors_again', { ids: [acme], season: '2090-2091' });
+  await t.refused(/isn't a season/, bea, 'sponsors_save', { sponsor: acme, version: await v(acme), season: '2090-2095' });
+  await shown(bea, 'sponsors_same', { sponsor: acme, same: true, as: bolt }, { other: { sponsor: 'Altium', as: 'Altium' } });
+  await t.confirm(bea);
+  await shown(bea, 'sponsors_same', { sponsor: acme, same: false });
+  for (const id of [acme, bolt]) await yes('sponsors_money_received', { sponsor: id, amount: 10 }, bea);
+  await shown(bea, 'sponsors_change_received', { sponsor: acme, version: await v(acme), amount: 12.345, season: next, kind: 'Donation', stage: 'Contacted' }, { other: { sponsor: bolt, kind: 'Grant', stage: 'In talks', season }, with: { sponsor: { version: await v(bolt) } } });
+  for (const link of ['https://example.org/a', 'https://example.org/b']) await t.does(bea, 'sponsors_add_link', { sponsor: acme, link });
+  const files = (await t.look(bea, 'sponsors_open', { sponsor: acme })).files;
+  await shown(bea, 'sponsors_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
+  await board({ add: 'Signed', after: 'In talks', means: 'done' }, { other: { after: 'Contacted' } });
+  await board({ stage: 'In talks', name: 'Talking', means: 'open' }, { other: { stage: 'Contacted' } });
+  await board({ stage: 'In talks', remove: true });
+  await board({ kinds: ['Sponsorship', 'Donation', 'Prize'] }, { other: { kinds: ['Sponsorship'] } });
+  await t.db.query('delete from ai_requests');
+});
+
+await test('a cancelled refund is put back only while the sum stays within the cost', async () => {
+  const v = async (id) => (await one(id)).version;
+  const m = (await buy({ description: 'Motor', amount: 300, step: 'Ordered' })).id;
+  await yes('finances_refund', { purchase: m, amount: 20 });
+  const back = (await t.one(`select id from finance_purchases where description = 'Refund: Motor'`)).id;
+  await yes('finances_purchase_done', { purchase: back, step: 'Cancelled', version: await v(back) });
+  await yes('finances_refund', { purchase: m, amount: 290 });
+  await t.refused(/would have come back for something that cost \$300/, tia, 'finances_purchase_done', { purchase: back, step: 'Received', version: await v(back) });
+  await t.refused(/would have come back/, tia, 'finances_change_many', { purchases: [{ id: back, version: await v(back), step: 'Received' }] });
+  await t.refused(/would have come back/, tia, 'finances_change_purchase', { id: back, version: await v(back), step: 'To submit' });
+  await t.does(tia, 'finances_change_many', { purchases: [{ id: m, version: await v(m), description: 'Motor, big' }] });
+  assert.match(J((await t.waiting(tia))[0].facts.items), /Renamed with it: Refund: Motor → Refund: Motor, big/);
+  await t.db.query('delete from ai_requests');
+  assert.match((await t.does(tia, 'finances_change_purchase', { id: m, version: await v(m), description: 'Motor, big' })).done, /2 refunds were renamed too/);
+});
+
 done();
 await t.db.close();

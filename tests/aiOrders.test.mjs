@@ -294,5 +294,41 @@ await test('archive, requests a new season removed, and guests and former member
   await assert.rejects(t.by(null, 'ai_part_usable', part), /permission denied/);
 });
 
+await test('every field of what is prepared is on the page for the yes', async () => {
+  const shown = async (who, name, f, more) => { await t.db.query('delete from ai_requests'); return t.does(who, name, f, more); };
+  const ver = async (who, n) => (await fields(who, n)).version;
+  const two = [ITEM, { ...ITEM, item_name: 'Tape', quantity: '3' }];
+  const a = await approved({ title: 'First' }, two), b = await approved({ title: 'Second' }, two);
+  await shown(tia, 'orders_mark_ordered', { orders: [a], number: 'T-1', on: '2026-12-02', note: 'By phone' }, { other: { orders: [b] } });
+  await shown(tia, 'orders_change_items', { order: a, version: await ver(tia, a), note: 'x', items: [{ line: 1, name: 'Bar', vendor: 'Uline', part_number: 'P-9', link: 'https://x.com/q', quantity: 4, unit_price: 2.5, shipping: 1.25, notes: 'soft' }] },
+    { other: { order: b, 'items.0.line': 2, 'items.0.link': 'https://x.com/r' }, with: { order: { version: await ver(tia, b) } } });
+  await shown(tia, 'orders_change_items', { order: a, version: await ver(tia, a), note: 'x', items: [{ line: 1, remove: true }] });
+  await shown(tia, 'orders_cancel', { order: a, note: 'x' }, { other: { order: b } });
+  await shown(cam, 'orders_owner', { order: a, person: 'Oli Other' }, { other: { order: b } });
+  await shown(tia, 'orders_delete', { order: a, note: 'x' }, { other: { order: b } });
+  for (const n of [a, b]) for (const link of ['https://x.com/1', 'https://x.com/2']) await t.does(mel, 'orders_add_link', { order: n, link: `${link}${n}` });
+  const file = (await t.good(mel, 'get_order', { id: a })).files;
+  await shown(mel, 'orders_remove_link', { id: file[0].id }, { other: { id: file[1].id } });
+  for (const n of [a, b]) await t.by(tia, 'cancel_request', await idOf(n), 'x');
+  await shown(tia, 'orders_uncancel', { order: a }, { other: { order: b } });
+  const got = async (what) => (await t.look(mel, 'orders_competition')).i_bought.find((x) => x.what === what);
+  await t.does(mel, 'orders_bought_add', { what: 'Rope', amount: 2, paid_on: '2026-12-05' });
+  await t.does(mel, 'orders_bought_add', { what: 'Gas can', amount: 3, paid_on: '2026-12-05' });
+  await t.db.query(`update finance_trips set kinds = kinds || '[{"name": "Gas", "line": "Battery"}]' where name = 'FSGP'`);
+  const rope = await got('Rope'), can = await got('Gas can');
+  await shown(mel, 'orders_bought_change', { order: rope.order, version: rope.version, amount: 4.005, what: 'Long rope', shop: 'Lowes', kind: 'Food', paid_on: '2026-12-06', team_card: true }, { other: { order: can.order, kind: 'Gas' }, with: { order: { version: can.version } } });
+  assert.match(J((await t.waiting(mel))[0].facts.rows), /"Cost","\$2\.00","\$4\.01"/, 'now, after, in whole cents');
+  await shown(mel, 'orders_bought_remove', { order: rope.order }, { other: { order: can.order } });
+  const owed = (await t.look(tia, 'orders_queue', { to_be_paid_back: true })).orders.map((o) => o.order).filter((n) => ![rope.order, can.order].includes(n));
+  const c = await order(mel, 'draft', { title: 'Also paid', already_paid: true, paid_on: '2026-12-05', needed_by: '', priority: '' });
+  await t.by(mel, 'add_attachment', 'request', await idOf(c), `request/${await idOf(c)}/r.pdf`, null, 'r.pdf', 10, 'application/pdf', '');
+  await t.does(mel, 'orders_submit', { order: c, version: await ver(mel, c) });
+  await t.by(cam, 'review_request', await idOf(c), 'approve', '');
+  await shown(tia, 'orders_paid_back', { order: c, on: '2026-12-20' }, { other: { order: owed[0] } });
+  const imp = [];
+  for (const y of ['2018-2019', '2017-2018']) imp.push((await t.one(`insert into archive_imports (season, source_file, row_count) values ($1, $2, 1) returning id`, [y, `${y}.xlsx`])).id);
+  await shown(t.admin, 'orders_delete_import', { id: imp[0] }, { other: { id: imp[1] } });
+});
+
 await t.db.close();
 done();

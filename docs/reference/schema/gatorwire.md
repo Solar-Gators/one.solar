@@ -20,7 +20,7 @@ id uuid pk, user_id uuid! → profiles, car_id uuid → gw_cars, note text!, sta
 Read: only through functions
 
 ### gw_versions
-id bigint pk, car_id uuid! → gw_cars, version int!, kind text!, name text!, summary text!, body text!, counts jsonb!, by_id uuid → profiles, by_name text!, started_at timestamptz!, saved_at timestamptz!
+id bigint pk, car_id uuid! → gw_cars, version int!, kind text!, name text!, summary text!, body text!, counts jsonb!, by_id uuid → profiles, by_name text!, started_at timestamptz!, saved_at timestamptz!, by_ai bool!
 
 Read: only through functions
 
@@ -60,10 +60,10 @@ Read: only through functions
 - `gwx_name(user uuid)` → text · 134:127
 - `gwx_need_give()` → void · 134:117
 - `gwx_need_member()` → void · 134:110
-- `gwx_put(car uuid, kind text, text text, note text)` → int · 134:219
+- `gwx_put(car uuid, kind text, text text, note text)` → int · 173:680
 - `gwx_summary(old jsonb, new jsonb)` → text · 134:181
 - `gwx_tell(user uuid, title text, body text)` → void · 134:445
-- `gwx_thin(car uuid)` → void · 134:202
+- `gwx_thin(car uuid)` → void · 173:715 · 134's, and: the rows of AIs are counted by themselves, for each day and week too, so a busy AI can't push som…
 
 ## Trigger functions (1)
 

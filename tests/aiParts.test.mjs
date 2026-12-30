@@ -199,6 +199,38 @@ await test('counting: blind stays blind, only the person\'s numbers, and nothing
   assert.equal((await t.one(`select value -> 'expiryWarnDays' v from app_settings where key = 'inventory'`)).v, 20);
 });
 
+await test('every field of what is prepared is on the page for the yes', async () => {
+  const shown = async (name, f, more) => { await t.db.query('delete from ai_requests'); return t.does(ina, name, f, more); };
+  await t.does(ina, 'inventory_save_part', { name: 'Resin', unit: 'tube', uses_lots: true, place: 'Shelf 1' });
+  for (const lot of ['R1', 'R2']) { await add({ part: 'Resin', quantity: 3, place: 'Shelf 1', expires: '2020-01-01', new_lot: lot }); await add({ part: 'Resin', quantity: 3, place: 'Office', expires: '2099-01-01', new_lot: `${lot} good` }); }
+  const lots = async () => (await part(ina, 'Resin')).stock;
+  const id = async (n) => (await lots()).find((x) => x.lot === n).lot_id;
+  await shown('inventory_lot_ok', { id: await id('R1'), name: 'R1b', expires: '2099-01-01', retest_on: '2099-02-01', opened_on: '2026-12-01', container: 'Can', condition: 'good', notes: 'Looked at it' }, { other: { id: await id('R2') } });
+  await t.does(ina, 'inventory_save_part', { name: 'Clip', place: 'Office' });
+  await t.does(ina, 'inventory_save_part', { name: 'Pin', place: 'Office' });
+  for (const p of ['Clip', 'Pin']) for (const place of ['Office', 'Shelf 1']) { await add({ part: p, quantity: 5, place }); await t.does(ina, 'inventory_set_aside', { part: p, quantity: 3, place, reason: 'Bent' }); }
+  await shown('inventory_release', { part: 'Clip', place: 'Office', quantity: 2, note: 'Straight again' }, { other: { part: 'Pin', place: 'Shelf 1' } });
+  for (const lot of ['R1 good', 'R2 good']) await t.does(ina, 'inventory_set_aside', { part: 'Resin', quantity: 2, place: 'Office', lot, reason: 'Dented' });
+  await shown('inventory_release', { part: 'Resin', place: 'Office', lot: 'R1 good', quantity: 1 }, { other: { lot: 'R2 good' } });
+  const counts = [];
+  for (const [i, p] of ['Clip', 'Pin'].entries()) {
+    const c = await t.does(ina, 'inventory_count_start', { parts: [p], name: `Count ${p}` });
+    const lines = (await t.look(ina, 'inventory_counts', { count: c.id })).lines.map((l) => ({ line: l.id, counted: 9 + i }));
+    await t.does(ina, 'inventory_count', { count: c.id, lines, submit: true });
+    counts.push(c.id);
+  }
+  await shown('inventory_count_apply', { count: counts[0] }, { other: { count: counts[1] } });
+  await shown('inventory_count_cancel', { count: counts[0] }, { other: { count: counts[1] } });
+  await shown('inventory_settings', { classes: [{ part: 'Clip', class: 'B' }] }, { other: { 'classes.0.part': 'Pin' } });
+  const sup = [];
+  for (const supplier of ['Uline', 'Grainger']) sup.push((await t.does(ina, 'inventory_save_supplier', { part: 'Clip', supplier })).id);
+  await shown('inventory_remove_supplier', { id: sup[0] }, { other: { id: sup[1] } });
+  for (const link of ['https://example.org/1', 'https://example.org/2']) await t.does(ina, 'inventory_add_link', { part: 'Clip', link });
+  const files = (await part(ina, 'Clip')).files;
+  await shown('inventory_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
+  for (const c of counts) { await t.db.query('delete from ai_requests'); await yes('inventory_count_cancel', { count: c }); }
+});
+
 await test('suppliers, links, places and parts are taken off, and the app can be left out', async () => {
   const s = await t.does(ina, 'inventory_save_supplier', { part: 'Washer', supplier: 'Uline', pack: 10 });
   await yes('inventory_remove_supplier', { id: s.id });

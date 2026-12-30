@@ -6,6 +6,7 @@
  *   node tests/aiEverything.test.mjs
  */
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { aiTeam, tests } from './support/ai-team.mjs';
 
 const t = await aiTeam();
@@ -36,9 +37,9 @@ await db.exec(`
   declare v jsonb; begin
     v := ai_changed((select to_jsonb(l) from zz_lamps l where id = a ->> 'lamp'), a ->> 'version', jsonb_build_object('words', a -> 'words'), 'The lamp ' || (a ->> 'lamp'));
     perform zz_save(v -> 'save'); return jsonb_build_object('done', 'Saved.', 'was', v -> 'was'); end $$;
-  create function aix_zz_break(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform zz_set(a ->> 'lamp', coalesce((a ->> 'bright')::int, 0)); return '{}'; end $$;
+  create function aix_zz_break(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform zz_set(a ->> 'lamp', coalesce((a ->> 'bright')::int, 0)); return '{"done": "Switched off 1 lamp."}'; end $$;
   create function aix_zz_break_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$
-    select jsonb_build_object('title', 'Switch this lamp off?', 'yes', 'Switch it off', 'name', l.id, 'before', 'Brightness ' || l.bright, 'after', 'Off', 'rows', jsonb_build_array(jsonb_build_array('Label', l.words)),
+    select jsonb_build_object('title', 'Switch this lamp off?', 'yes', 'Switch it off', 'name', l.id, 'before', 'Brightness ' || l.bright, 'after', case when coalesce((a ->> 'bright')::int, 0) = 0 then 'Off' else 'Brightness ' || (a ->> 'bright') end, 'rows', jsonb_build_array(jsonb_build_array('Label', l.words)),
       'record', jsonb_build_object('table', 'zz_lamps', 'id', l.id)) from zz_lamps l where l.id = a ->> 'lamp' $$;
   create function zz_not_mel() returns boolean language sql stable set search_path = public, pg_temp as $$ select auth.uid() <> '${mel}' $$;
   create function aix_zz_other(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select '{"done": "ok"}'::jsonb $$;
@@ -147,7 +148,8 @@ await test('sixty calls a minute, all doors together', async () => {
 });
 
 await test('prepare: nothing changes until the person confirms, and they see the records, not the AI\'s words', async () => {
-  const said = await t.does(mel, 'zz_break', { lamp: 'desk', note: 'Trust me' });
+  await db.exec(`insert into zz_lamps values ('hall', 2, '')`);
+  const said = await t.does(mel, 'zz_break', { lamp: 'desk', note: 'Trust me' }, { other: { lamp: 'hall' } });
   assert.ok(said.waiting && /Nothing has changed yet/.test(said.done) && /account\/ai/.test(said.link));
   assert.equal(await bright(), 4);
   assert.equal((await t.by(mel, 'ai_log_recent')).mine[0].title, 'Prepared: Switch a lamp off for good');
@@ -159,7 +161,8 @@ await test('prepare: nothing changes until the person confirms, and they see the
   await assert.rejects(t.by(t.admin, 'ai_request_confirm', r.id, r.facts.seen), /isn't yours/);
   await assert.rejects(t.by(mel, 'ai_request_confirm', r.id, 'made up'), /Something shown here changed/);
   assert.equal((await t.by(mel, 'my_inbox')).filter((x) => x.kind === 'ai_request').length, 1);
-  await t.by(mel, 'ai_request_confirm', r.id, r.facts.seen);
+  assert.deepEqual(await t.by(mel, 'ai_request_confirm', r.id, r.facts.seen), { state: 'done', said: 'Switched off 1 lamp.' });
+  assert.equal((await t.by(mel, 'ai_home')).requests[0].result, 'Switched off 1 lamp.', 'its own words, for Earlier requests');
   assert.equal(await bright(), 0);
   await assert.rejects(t.by(mel, 'ai_request_confirm', r.id, r.facts.seen), /already dealt with/);
 });
@@ -189,6 +192,45 @@ await test('prepare: refused at once when the person couldn\'t do it, and void o
   await assert.rejects(t.by(mel, 'ai_request_confirm', old.id, 'x'), /more than a day old/);
 });
 
+await test('nothing is cut on the page the person confirms on: a long old value can\'t hide the new one, and what doesn\'t fit is refused', async () => {
+  await db.query('delete from ai_requests');
+  await db.exec(`
+    create function aix_zz_words(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform zz_save(jsonb_build_object('id', a ->> 'lamp', 'bright', coalesce(a -> 'bright', '4'), 'words', a ->> 'words')); return '{}'; end $$;
+    create function aix_zz_words_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$
+      select jsonb_build_object('title', 'Change the label?', 'yes', 'Change it', 'name', l.id, 'rows', jsonb_build_array(jsonb_build_array('Label', l.words, a ->> 'words'))) from zz_lamps l where l.id = a ->> 'lamp' $$;
+    select ai_abilities_add('[{"name": "zz_words", "app": "inventory", "kind": "prepare", "title": "Change a label", "description": "Change the words on a lamp.", "props": {"lamp": {"type": "string"}, "bright": {"type": "integer"}, "words": {"type": "string", "maxLength": 100000}}, "required": ["lamp"]}]')`);
+  const old = 'o'.repeat(5000);
+  const next = `${'n'.repeat(5000)}\nand the end`;
+  await db.query(`update zz_lamps set words = $1 where id = 'desk'`, [old]);
+  await t.does(mel, 'zz_words', { lamp: 'desk', words: next }, { other: { lamp: 'hall' } });
+  assert.deepEqual((await t.waiting(mel))[0].facts.rows, [['Label', old, next]]);
+  await t.confirm(mel);
+  assert.equal((await one(`select words from zz_lamps where id = 'desk'`)).words, next);
+  await t.does(mel, 'zz_words', { lamp: 'desk', words: '' });
+  assert.deepEqual((await t.waiting(mel))[0].facts.rows, [['Label', next, '']], 'a text that is emptied is a change too');
+  await t.refused(/too much to check on one page/, mel, 'zz_words', { lamp: 'desk', words: 'w'.repeat(70000) });
+  await assert.rejects(t.does(mel, 'zz_words', { lamp: 'desk', words: 'x', bright: 9 }), /must show these fields in full[^]*bright/, 'a field the page keeps quiet about is found by every test that prepares something');
+  await db.exec(`create or replace function aix_zz_words_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select jsonb_build_object('title', 'Change the label?', 'yes', 'Change it', 'name', a ->> 'lamp', 'after', left(a ->> 'words', 500)) $$`);
+  await assert.rejects(t.does(mel, 'zz_words', { lamp: 'desk', words: 'y' }), /words \(a text of/, 'and one it cuts');
+  await db.query('delete from ai_requests');
+  await db.query(`update zz_lamps set bright = 7, words = '' where id = 'desk'`);
+});
+
+await test('a field the page hides is found, whatever kind it is', async () => {
+  const hides = async (name, props, fields, check = '') => {
+    await db.exec(`create or replace function aix_${name}(a jsonb) returns jsonb language sql as $$ select '{}'::jsonb $$;
+      create or replace function aix_${name}_shows(a jsonb) returns jsonb language plpgsql stable set search_path = public, pg_temp as $$ begin ${check} return '{"title": "Do it?", "yes": "Yes", "name": "Something"}'; end $$`);
+    await db.query('select ai_abilities_add($1)', [JSON.stringify([{ name, app: 'inventory', kind: 'prepare', title: name, description: 'Only for this test.', props, required: Object.keys(props) }])]);
+    await assert.rejects(t.does(mel, name, fields), /must show these fields in full/, name);
+  };
+  await hides('zz_choice', { way: { type: 'string', enum: ['give', 'take'] } }, { way: 'give' });
+  await hides('zz_answer', { on: { type: 'boolean' } }, { on: true });
+  await hides('zz_number', { n: { type: 'integer', max: 5 } }, { n: 5 });
+  await hides('zz_day', { day: { type: 'string', format: 'date' } }, { day: '2027-12-31' });
+  await hides('zz_person', { who: { type: 'string' } }, { who: 'Eve Everyday' }, `if not exists (select 1 from profiles where full_name = a ->> 'who') then raise exception 'Nobody is called that.'; end if;`);
+  await db.query(`delete from ai_requests`);
+});
+
 await test('one function decides at which level preparing is open', async () => {
   assert.equal((await one('select ai_prepare_level() as r')).r, 'admin');
   await db.exec(`create or replace function ai_prepare_level() returns text language sql immutable as $$ select 'act' $$`);
@@ -207,6 +249,9 @@ await test('the register refuses an ability that would skip the person\'s rights
   await db.exec(`create function aix_zz_new(a jsonb) returns jsonb language sql security definer as $$ select '{}'::jsonb $$`);
   await assert.rejects(add({}), /security definer/);
   await assert.rejects(add({ name: 'zz_dim', kind: 'prepare' }), /aix_zz_dim_shows/);
+  await db.exec(`create or replace function aix_zz_new(a jsonb) returns jsonb language sql as $$ select '{}'::jsonb $$; create function aix_zz_new_shows(a jsonb) returns jsonb language sql as $$ select '{}'::jsonb $$`);
+  await assert.rejects(add({}), /aix_zz_new\(jsonb\) must be "stable"/);
+  await assert.rejects(add({ kind: 'prepare' }), /aix_zz_new_shows\(jsonb\) must be "stable"/);
   await assert.rejects(add({ name: 'comment' }), /already a tool/);
   await assert.rejects(add({ name: 'zz_dim', prop: {} }), /something unknown/);
   for (const uid of [mel, t.admin]) await assert.rejects(t.by(uid, 'ai_abilities_add', '[]'), /permission denied/);
@@ -243,6 +288,11 @@ await test('…and none is open to a guest, a former member, a lower level, or w
   await t.team(APPS);
   for (const b of real) if (b.app) await t.refused(/left this app out/, mel, b.name);
   await t.team();
+});
+
+await test('…and each one to prepare is prepared in a test, which tries every field: shown in full to the person, or refused (showsAll in support/ai-team.mjs)', () => {
+  const text = readdirSync(new URL('.', import.meta.url)).filter((f) => /^ai.*\.test\.mjs$/.test(f)).map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
+  assert.deepEqual(real.filter((b) => b.kind === 'prepare' && !text.includes(`'${b.name}'`)).map((b) => b.name), []);
 });
 
 await db.close();
