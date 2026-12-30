@@ -15,7 +15,8 @@ const MOST = 6;
 const fold = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 let made = 0;
 
-/** The names that fit what was typed, the ones that start with it first; each part keeps its order (most used first). */
+/** The names that fit what was typed, the ones that start with it first; each part keeps its order (most used first).
+ *  One or two letters only look at the start of a word: "fo" is Ford, not every name with "fo" somewhere in it. */
 export function matches(names, typed) {
   const t = fold(typed);
   if (!t) return names.slice(0, MOST);
@@ -23,7 +24,7 @@ export function matches(names, typed) {
   for (const n of names) {
     const all = [fold(n[0]), ...spellings(n[0])];
     if (all.some((k) => k.startsWith(t))) starts.push(n);
-    else if (all[0].includes(t)) inside.push(n);
+    else if (t.length > 2 ? all[0].includes(t) : n[0].split(/[^\p{L}\p{N}]+/u).some((w) => fold(w).startsWith(t))) inside.push(n);
   }
   return [...starts, ...inside].slice(0, MOST);
 }

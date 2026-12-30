@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { letteredTile, logoKey } from '../shared/logos.js';
 import { readRows, planImport } from '../shared/logo-files.js';
+import { matches } from '../orders/js/suggestNames.js';
 
 const db = await freshDb();
 let passed = 0;
@@ -229,6 +230,14 @@ await test('no order, purchase, sponsor or funding source was changed by any of 
   assert.equal(JSON.stringify([await rows('select * from request_items order by id'), await rows('select * from requests order by id'), await rows('select * from sponsor_cards order by id'), await rows('select * from finance_funds'), await rows('select * from finance_purchases')]), before);
   const sql = readFileSync(new URL(`../supabase/migrations/${(await import('node:fs')).readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((f) => f.endsWith('_logos.sql'))}`, import.meta.url), 'utf8');
   assert.doesNotMatch(sql, /(update|insert into|delete from)\s+(public\.)?(request|sponsor|finance)/i);
+});
+
+await test('names while typing: one or two letters look at the start of a word, three anywhere', () => {
+  const list = [['Calafort'], ['Volt Hut'], ['Hut of Forks'], ['Fort Parts']];
+  const found = (typed) => matches(list, typed).map(([name]) => name);
+  assert.deepEqual(found('fo'), ['Fort Parts', 'Hut of Forks']);
+  assert.deepEqual(found('for'), ['Fort Parts', 'Calafort', 'Hut of Forks']);
+  assert.deepEqual(found('volth'), ['Volt Hut']);
 });
 
 await test('list.csv: quotes, commas, several spellings; and what adding it will do is said first', () => {
