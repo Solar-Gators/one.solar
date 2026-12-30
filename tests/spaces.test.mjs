@@ -394,4 +394,19 @@ await test('upgrading to levels (159): people, moves, earlier versions and the t
   assert.ok((await q(`select snapshot from pm_workflow_versions where project_id = ${P}`))[0].snapshot.transitions[0].role_ids.every((x) => x === t.id));
 });
 
+console.log('Moving an item out of a Space');
+
+await test('someone who works in a Space but doesn\'t run it can\'t archive somebody else\'s item by moving it to a Space they run', async () => {
+  const s = await space(battery);
+  const task = async (id) => (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [id])).id;
+  const mine = await by(admin, 'pm_save_project', null, { key: 'MINE', name: 'Run by Bea', lead_id: batt, visibility: 'team' });
+  const item = await by(admin, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await task(s.id), title: 'Somebody else\'s work' });
+  await rejects(by(batt, 'pm_archive_item', item.id, true), /Only whoever runs this Space/);
+  const way = await by(batt, 'pm_move_item', item.id, { project_id: mine.id, type_id: await task(mine.id) })
+    .then(() => by(batt, 'pm_archive_item', item.id, true)).then(() => 'moved, then archived', (e) => e.message);
+  assert.match(way, /Only whoever runs this Space/);
+  const now = await one(`select project_id, archived_at from pm_items where id = $1`, [item.id]);
+  assert.deepEqual(now, { project_id: s.id, archived_at: null }, 'it is still where it was');
+});
+
 console.log(`\n${passed} spaces tests passed`);
