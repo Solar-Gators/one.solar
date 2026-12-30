@@ -278,12 +278,18 @@ label.offer-kind b, label.offer-kind .small { display: block; }
   .counts { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
   .counts a { border: 0; background: none; padding: 9px 16px; }
 }
-/* On a phone: every Manage tab in reach, tables that slide instead of one word per line, and the logo beside your name */
+/* On a phone: every Manage tab in reach, rows with the name on its own line, and the logo beside your name */
 @media (max-width: 640px) {
   .tabs { overflow-x: auto; scrollbar-width: none; }
   .tabs a { flex: none; margin-bottom: 0; padding: 8px 11px; }
-  .table-wrap > .table { min-width: 540px; }
-  .table-wrap > .table :is(th, td):first-child { min-width: 180px; }
+  .table-wrap > .table, .table-wrap > .table > tbody { display: block; }
+  .table-wrap > .table > thead { display: none; }
+  .table-wrap > .table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px; border-top: 1px solid var(--border-soft); }
+  .table-wrap > .table tr:first-child { border-top: 0; }
+  .table-wrap > .table td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  .table-wrap > .table td:first-child { flex: 1 1 100%; }
+  .table-wrap > .table td:empty { display: none; }
+  .table-wrap > .table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
   .topbar .account-name { max-width: 130px; }
 }
 @media (max-width: 420px) { .topbar .brand > .brand-logo ~ * { display: none; } }

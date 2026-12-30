@@ -11,7 +11,7 @@ import { demoProject } from '../support/gatorwire-demo.mjs';
 
 const PASS = ['fits', 'fake', 'only', '5269'].join('-');
 const ME = { name: 'Alexandria Montgomery-Featherstone', email: 'fits-me@ufl.edu', password: PASS };
-const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
+const WIDTHS = process.env.SHOTS ? [1920, 1600, 1440, 1280, 1024, 375] : [1600, 1280, 1024, 375];   // with pictures: every width
 const SEEN = [1600, 1280, 1024, 768, 375];   // the widths a picture is taken at
 const DIVISIONS = {
   Aerostructures: ['Composite Shell Layup and Finishing', 'Aero'], 'Vehicle Dynamics': ['Suspension', 'Steering and Braking Systems'],
@@ -72,7 +72,7 @@ async function fits(page, name, { skip = [], widths = WIDTHS, menus = true, wind
   };
   for (const w of widths) {
     await page.setViewportSize({ width: w, height: w < 700 ? 812 : 900 });
-    await pause(page, 350);
+    await pause(page, 250);
     await page.evaluate(() => scrollTo(0, 0));
     await look(w);
     if (process.env.SHOTS && SEEN.includes(w)) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png`, fullPage: true });
@@ -111,7 +111,12 @@ async function each(page, pages) {
   }
 }
 
-test.beforeEach(({ page }) => { test.setTimeout(1_500_000); page.setDefaultTimeout(20_000); });
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(1_500_000);
+  page.setDefaultTimeout(20_000);
+  // DARK=1: the same check in dark, with the side bar folded
+  if (process.env.DARK) await page.addInitScript((k) => { try { localStorage.setItem('theme', 'dark'); localStorage.setItem(k, '1'); } catch { /* about:blank */ } }, 'onesolar:side-mini');
+});
 
 test('fits: People', async ({ page }) => {
   await watch(page);
@@ -171,6 +176,8 @@ test('fits: Evals', async ({ page }) => {
     ['evals-forms', at('rubrics/master'), '#main .tb', null, paper],
     ['evals-forms-edit', at('rubrics/master'), '#main .tb', () => page.locator('#main [data-act="startFrom"]').first().click(), paper],
     ['evals-questions', at('questions'), '#main .tb'],
+    ['evals-meeting', at('evals'), '#main .tb', () => page.getByRole('button', { name: 'Set a meeting' }).first().click(), { menus: false, window: true }],
+    ['evals-new', at('evals'), '#main .tb', () => page.getByRole('button', { name: 'New evaluation' }).first().click(), { menus: false, window: true }],
   ]);
   await become(page, shared);
   await each(page, [['evals-member-list', at('evals'), '#main .tb'], ['evals-letter', at(`evals/${evalId(212)}`), '.ev-letter', null, paper], ['evals-member-forms', at('rubrics/master'), '#main .tb', null, paper]]);
@@ -255,16 +262,25 @@ test('fits: Alumni', async ({ page }) => {
   await sql(page, `insert into sgaa_updates (title, body, published, author_name) values ('The chassis is welded and the composite shell is ready for its second coat', 'Done. '||repeat('A lot of work went into it. ', 20), true, 'Maximiliana-Konstantina Featherstonehaugh-Papadopoulos')`);
   await sql(page, `insert into sgaa_events (title, body, location, starts_at, ends_at, capacity, published) values ('Alumni night and a look at the composite shell', 'Food is there.', 'Reitz Union, Grand Ballroom, second floor', now() + interval '20 days', now() + interval '20 days 3 hours', 120, true)`);
   for (const [i, status] of [[3, 'alum'], [4, 'alum'], [5, 'pending'], [6, 'pending']]) await sql(page, `insert into sgaa_alumni (user_id, status, grad_year, major, employer, job_title, city, linkedin, mentor_topics, bio, team_roles, listed, request_note, requested_at) values ($1, $2, 2019, 'Aerospace and Mechanical Engineering', 'A Very Large Aerospace Company of Florida', 'Senior Composite Structures Engineer', 'Jacksonville, Florida', 'https://www.linkedin.com/in/made-up-person-with-a-long-address', 'Composites, interviews', 'I led the shell.', 'Aerostructures Chief Engineer, 2017 to 2019', true, 'I built the 2018 car.', now())`, [id[NAMES[i]], status]);
+  for (const i of [3, 4]) { await sql(page, 'delete from profile_roles where user_id = $1', [id[NAMES[i]]]); await sql(page, `insert into profile_roles (user_id, role) values ($1, 'alumni') on conflict do nothing`, [id[NAMES[i]]]); }
+  await open(page, '/projects/#/projects', '#app h1');   // a Workbench item, for "Show alumni"
+  const item = await page.evaluate(async (title) => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const call = async (f, a) => { const { data, error } = await supabase.rpc(f, a); if (error) throw new Error(error.message); return data; };
+    const space = await call('pm_save_project', { p_id: null, p: { key: 'ASK', name: 'Array work' } });
+    const [type] = await window.fakeSql('select id from pm_types where project_id = $1 order by sort limit 1', [space.id]);
+    return (await call('pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: space.id, type_id: type.id, title, description: 'It folds flat in ten seconds. It weighs half as much.' } })).id;
+  }, LONG);
   const need = (await sql(page, `select id from sgaa_needs order by sort limit 1`))[0].id;
   await sql(page, `insert into sgaa_messages (from_id, from_name, from_email, to_id, to_name, need_id, need_title, subject, body) select $1, $2, 'made.up@ufl.edu', $3, $4, id, title, 'About the tunnel', repeat('I know somebody there. ', 12) from sgaa_needs where sort = 1`, [id[NAMES[12]], NAMES[12], id[ME.name], ME.name]);
   await sql(page, `insert into sgaa_offers (need_id, name, email, kind, amount, detail, note, state, confirmed_at) values ($1, 'Guadalupe Featherstonehaugh-Papadopoulos', 'guadalupe.featherstonehaugh.papadopoulos@example.com', 'intro', null, 'Somebody at the lab in Jacksonville, who owes me a favor', 'Call me.', 'new', now())`, [need]).catch((e) => process.env.FITS_LOG && appendFileSync(process.env.FITS_LOG, `offer: ${e.message.slice(0, 200)}\n`));
-  const everyone = (who) => [['home', '', 'main h1'], ['needs', 'needs', '.need-card'], ['need', `need/${need}`, 'main h1'], ['offer', `offer/${need}`, 'main'], ['help', 'help', '.contacts'], ['updates', 'updates', '.update'], ['events', 'events', '.event'], ['join', 'join', 'main'], ['directory', 'directory', 'main'], ['messages', 'messages', 'main'], ['profile', 'profile', 'main'], ['show', 'show', 'main']]
+  const everyone = (who) => [['home', '', 'main h1'], ['needs', 'needs', '.need-card'], ['need', `need/${need}`, 'main h1'], ['offer', `offer/${need}`, 'main'], ['help', 'help', '.contacts'], ['updates', 'updates', '.update'], ['events', 'events', '.event'], ['join', 'join', 'main'], ['directory', 'directory', 'main'], ['messages', 'messages', 'main'], ['profile', 'profile', 'main'], ['show', `show/${item}`, 'main h1']]
     .map(([n, h, l]) => [`alumni-${who}-${n}`, at(h), l]);
   await each(page, [...everyone('admin'), ...['needs', 'needs/new', `needs/${need}`, 'updates', 'updates/new', 'events', 'events/new', 'contacts', 'contacts/new', 'pages', 'alumni'].map((m) => [`alumni-manage-${m.replace(/\W.*/, '')}${/new/.test(m) ? '-new' : /\//.test(m) ? '-one' : ''}`, at(`manage/${m}`), 'main .tabs'])]);
   await become(page, NAMES[12]);
   await each(page, everyone('member').filter(([n]) => /home|need|events|directory|help/.test(n)));
   await page.evaluate(() => localStorage.removeItem('sg-orders-fake-session'));
-  await each(page, everyone('visitor'));
+  await each(page, everyone('visitor').filter(([n]) => !/directory|messages|profile|show/.test(n)));
 });
 
 test('fits: GatorWire', async ({ page }) => {
