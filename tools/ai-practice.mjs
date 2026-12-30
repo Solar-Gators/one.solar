@@ -19,7 +19,7 @@ import { freshDb } from '../tests/support/supabase-stub.mjs';
 import { MAX_BODY, aiGate, handleMcp, readLimited, refusal } from '../supabase/functions/_shared/ai-mcp.js';
 
 const PORT = 5230;
-const LEVELS = { read: 'look things up', act: 'also make everyday changes', admin: 'also ask for roles, settings and order decisions' };
+const LEVELS = { read: 'look things up', act: 'also make everyday changes, and prepare order decisions, roles and settings', admin: 'the same as act (the third level from before 173)' };
 const PEOPLE = {
   guest: ['Gus Guest', ['guest'], 'signed up, not accepted to the team yet'],
   member: ['Mel Member', ['member'], 'a member of Battery'],
