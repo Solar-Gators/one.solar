@@ -652,6 +652,408 @@ begin
 end $$;
 revoke execute on function public.ai_abilities_add(jsonb), public.ai_prepare_level(), public.ai_level_for(text), public.ai_catalog(), public.ai_schema(jsonb), public.ai_args_problem(jsonb, jsonb) from public, anon, authenticated;
 
+-- ======== GatorWire: the team's wiring =====================================================================================
+-- A car's project is one text (134): the page reads it whole with gw_open and saves it whole with gw_save. An AI never gets or sends that text: these
+-- functions open it with the page's own function, as the person, and answer with the few lines asked for. Which wire goes where follows the same rules as
+-- tools/gatorwire/runs.js and facts.js (tests/aiGatorwire.test.mjs compares the two on made-up cars).
 
+/** What can be written down about each kind of thing, as FACTS in tools/gatorwire/facts.js. `field` is the word an AI uses for it. */
+create or replace function public.aix_gw_facts()
+returns table (list text, field text, key text, place text, type text, needed boolean, label text) language sql immutable set search_path = public, pg_temp
+as $$
+  values ('segments', 'gauge', 'gauge', 'overrides', 'gauge', true, 'gauge'), ('segments', 'color', 'color', 'overrides', '', true, 'color'), ('segments', 'length', 'length_mm', 'field', 'length', true, 'length'),
+    ('segments', 'wire_type', 'wire_spec', 'overrides', '', false, 'wire type'), ('segments', 'harness', 'harness_id', '', 'harness', false, 'harness'), ('segments', 'printed_label', 'wire_label', '', '', false, 'printed label'),
+    ('segments', 'notes', 'notes', '', '', false, 'notes'),
+    ('connectors', 'connector_type', 'family', 'overrides', '', true, 'connector type'), ('connectors', 'pin_count', 'cavity_count', 'overrides', 'pins', false, 'pins'), ('connectors', 'pins_or_sockets', 'gender', 'overrides', '', false, 'pins or sockets'),
+    ('connectors', 'maker', 'manufacturer', 'overrides', '', false, 'maker'), ('connectors', 'part_number', 'mpn', 'overrides', '', true, 'part number'), ('connectors', 'link', 'link', '', 'link', false, 'link'), ('connectors', 'notes', 'notes', '', '', false, 'notes'),
+    ('components', 'part_name', 'part_name', '', '', false, 'part name'), ('components', 'maker', 'manufacturer', 'overrides', '', false, 'maker'), ('components', 'part_number', 'mpn', 'overrides', '', true, 'part number'),
+    ('components', 'link', 'link', '', 'link', false, 'link'), ('components', 'notes', 'notes', '', '', false, 'notes'),
+    ('junctions', 'part_name', 'part_name', '', '', false, 'splice part'), ('junctions', 'maker', 'manufacturer', 'overrides', '', false, 'maker'), ('junctions', 'part_number', 'mpn', 'overrides', '', false, 'part number'),
+    ('junctions', 'link', 'link', '', 'link', false, 'link'), ('junctions', 'notes', 'notes', '', '', false, 'notes')
+$$;
+
+/** One fact as {state, value}: set on the thing itself, or else from its part in the project's parts list. The same as read() in facts.js. */
+create or replace function public.aix_gw_read(p_record jsonb, p_key text, p_place text, p_parts jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  select case when p_place = '' then case when coalesce(p_record ->> p_key, '') = '' then '{"state": "UNSET"}'::jsonb else jsonb_build_object('state', 'VALUE', 'value', p_record -> p_key) end
+    when jsonb_typeof(own) = 'object' and own ->> 'state' is distinct from 'UNSET' then own
+    when p_place = 'overrides' and p_parts #>> array[p_record ->> 'part_id', p_key, 'state'] = 'VALUE' then p_parts #> array[p_record ->> 'part_id', p_key]
+    else '{"state": "UNSET"}' end
+  from (select case p_place when 'overrides' then p_record #> array['overrides', p_key] else p_record -> p_key end as own) x
+$$;
+
+/** Everything written down about one thing, by field, in words; and "missing": what still has to be filled in (missingOf in facts.js). */
+create or replace function public.aix_gw_said(p_record jsonb, p_list text, p_parts jsonb, p_harnesses jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  with v as (select f.*, aix_gw_read(p_record, f.key, f.place, p_parts) as v from aix_gw_facts() f where f.list = p_list),
+  said as (select field, case v ->> 'state' when 'TBD' then 'To be decided' when 'UNKNOWN' then 'Not known' when 'NA' then 'Doesn''t apply'
+      when 'VALUE' then case type when 'gauge' then case when v ->> 'value' ~* '^\s*[\d/]+\s*(awg)?\s*$' then btrim(regexp_replace(v ->> 'value', 'awg', '', 'i')) || ' AWG' else v ->> 'value' end
+        when 'length' then (v ->> 'value') || ' mm' when 'harness' then coalesce(p_harnesses ->> (v ->> 'value'), v ->> 'value') else v ->> 'value' end end as t from v),
+  lacks as (select coalesce(jsonb_agg(label), '[]') as l from v where needed and v ->> 'state' not in ('VALUE', 'NA') and not (list = 'components' and coalesce(p_record ->> 'part_name', '') <> ''))
+  select coalesce((select jsonb_object_agg(field, ai_cut(t, 600)) from said where coalesce(t, '') <> ''), '{}')
+    || jsonb_build_object('missing', case when p_list = 'segments' and 'open' in (p_record #>> '{end_a,kind}', p_record #>> '{end_b,kind}') then '["one end"]'::jsonb else '[]' end || (select l from lacks))
+$$;
+
+/** The car somebody means (the current one when none is named), opened with the page's own function: {id, name, version, …, ds: the wiring, parts, harnesses, boxes: thing → box}. */
+create or replace function public.aix_gw_open(p_car text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(p_car); o jsonb; p jsonb; ds jsonb; v_drawn text;
+begin
+  o := gw_open((c ->> 'id')::uuid, null);
+  p := (o ->> 'text')::jsonb;
+  ds := p -> 'dataset';
+  v_drawn := split_part(p #>> '{diagram,drawio}', '</diagram>', 1);   -- the first page, as GatorWire
+  return (o - 'text') || jsonb_build_object('id', c ->> 'id', 'current', c -> 'current', 'counts', c -> 'counts', 'ds', ds, 'rest', p - 'dataset',
+    'parts', (select coalesce(jsonb_object_agg(x ->> 'id', x), '{}') from jsonb_array_elements(ds -> 'parts') x),
+    'harnesses', (select coalesce(jsonb_object_agg(x ->> 'id', coalesce(x ->> 'name', x ->> 'id')), '{}') from jsonb_array_elements(ds -> 'harnesses') x),
+    'boxes', aix_gw_boxes(ds, v_drawn));
+end;
+$$;
+
+/** Which box each thing is in: the smallest one around it on the drawing, or else what its record says. The page looks at it the same way. */
+create or replace function public.aix_gw_boxes(ds jsonb, p_drawing text)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with cells as (select substring(m[1] from '\mentity_id="([^"]*)"') as id, substring(m[3] from '\sx="(-?[\d.]+)"')::numeric as x, substring(m[3] from '\sy="(-?[\d.]+)"')::numeric as y,
+      coalesce(substring(m[3] from '\swidth="([\d.]+)"')::numeric, 0) as w, coalesce(substring(m[3] from '\sheight="([\d.]+)"')::numeric, 0) as h
+    from regexp_matches(p_drawing, '<(?:object|UserObject)\M([^>]*)>\s*<mxCell\M([^>]*)>\s*<mxGeometry\M([^>]*)>', 'g') m where m[2] ~ '\mvertex="1"'),
+  zones as (select x ->> 'id' as id from jsonb_array_elements(ds -> 'enclosures') x),
+  recorded as (select x ->> 'id' as id, x ->> 'location_id' as box from jsonb_array_elements((ds -> 'components') || (ds -> 'junctions')) x
+    union all select x ->> 'id', x #>> '{owner,id}' from jsonb_array_elements(ds -> 'connectors') x),
+  drawn as (select distinct on (c.id) c.id, z.id as box from cells c join cells z on z.id in (select id from zones) and z.id <> c.id and z.w > 0 and z.h > 0
+      and c.x >= z.x and c.y >= z.y and c.x + c.w <= z.x + z.w and c.y + c.h <= z.y + z.h
+    where c.id is not null order by c.id, z.w * z.h)
+  select coalesce(jsonb_object_agg(r.id, coalesce(d.box, r.box)) filter (where coalesce(d.box, r.box) in (select id from zones)), '{}') from recorded r left join drawn d using (id)
+$$;
+
+create or replace function public.aix_gw_node(p_end jsonb) returns text language sql immutable set search_path = public, pg_temp as $$ select coalesce(p_end ->> 'component', p_end ->> 'connector', p_end ->> 'junction') $$;
+create or replace function public.aix_gw_pin(p_end jsonb) returns text language sql immutable set search_path = public, pg_temp as $$ select coalesce(p_end ->> 'pin', p_end ->> 'cavity', p_end ->> 'port') $$;
+
+/** Items, connectors, splices and boxes, one row each. `pins`: [{pin, label}] in their order. */
+create or replace function public.aix_gw_things(x jsonb)
+returns table (id text, name text, kind text, list text, box text, box_name text, pins jsonb, record jsonb, o bigint) language sql immutable set search_path = public, pg_temp
+as $$
+  with z as (select e ->> 'id' as id, coalesce(e ->> 'name', e ->> 'id') as name, e, n from jsonb_array_elements(x #> '{ds,enclosures}') with ordinality y(e, n)),
+  t as (select k.kind, k.list, e, n, k.pins, k.pin from (values ('item', 'components', 'pins', 'pin'), ('connector', 'connectors', 'cavities', 'cavity'), ('splice', 'junctions', 'ports', 'port')) k(kind, list, pins, pin),
+      jsonb_array_elements(x #> array['ds', k.list]) with ordinality y(e, n))
+  select t.e ->> 'id', coalesce(t.e ->> 'name', t.e ->> 'id'), t.kind, t.list, z.id, z.name,
+    (select coalesce(jsonb_agg(jsonb_build_object('pin', p ->> t.pin, 'label', p ->> 'hardware_label') order by i), '[]') from jsonb_array_elements(case when jsonb_typeof(t.e -> t.pins) = 'array' then t.e -> t.pins else '[]' end) with ordinality q(p, i)), t.e, t.n
+  from t left join z on z.id = x #>> array['boxes', t.e ->> 'id']
+  union all select z.id, z.name, 'box', 'enclosures', z.id, z.name, '[]', z.e, z.n from z
+$$;
+
+/** The wires, with both ends in words: "Battery plug: 3". */
+create or replace function public.aix_gw_wires(x jsonb)
+returns table (id text, a_node text, a_pin text, a_words text, b_node text, b_pin text, b_words text, record jsonb, o bigint) language sql immutable set search_path = public, pg_temp
+as $$
+  with t as materialized (select t.id, t.name from aix_gw_things(x) t where t.kind <> 'box'),
+  w as (select e, n, aix_gw_node(e -> 'end_a') as a, aix_gw_pin(e -> 'end_a') as ap, aix_gw_node(e -> 'end_b') as b, aix_gw_pin(e -> 'end_b') as bp from jsonb_array_elements(x #> '{ds,segments}') with ordinality y(e, n))
+  select e ->> 'id', w.a, w.ap, case when w.a is null then 'not connected' else coalesce(ta.name, w.a) || ': ' || coalesce(w.ap, '?') end,
+    w.b, w.bp, case when w.b is null then 'not connected' else coalesce(tb.name, w.b) || ': ' || coalesce(w.bp, '?') end, w.e, w.n
+  from w left join t ta on ta.id = w.a left join t tb on tb.id = w.b
+$$;
+
+/** One wire as a short row. */
+create or replace function public.aix_gw_wire_row(x jsonb, p_id text, p_from text, p_to text, p_record jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  select ai_lean(jsonb_build_object('wire', p_id, 'from', p_from, 'to', p_to, 'gauge', s -> 'gauge', 'color', s -> 'color', 'length', s -> 'length', 'wire_type', s -> 'wire_type', 'harness', s -> 'harness', 'printed_label', s -> 'printed_label',
+    'signal', nullif(concat_ws(' ', coalesce(p_record ->> 'signal_class_override', p_record ->> 'signal_class'), p_record ->> 'polarity', p_record ->> 'power_domain'), ''),
+    'missing', (select string_agg(m, ', ') from jsonb_array_elements_text(s -> 'missing') m)))
+  from (select aix_gw_said(p_record, 'segments', x -> 'parts', x -> 'harnesses') as s) y
+$$;
+
+/** Everything that hangs together with each of these pins ([{node, pin}]): through connectors, splices and halves plugged into each other, up to and including the items at the far ends. */
+create or replace function public.aix_gw_reach(x jsonb, p_from jsonb)
+returns table (from_node text, from_pin text, node text, pin text, kind text) language sql immutable set search_path = public, pg_temp
+as $$
+  with recursive t as materialized (select t.id, t.kind, t.pins, t.record from aix_gw_things(x) t where t.kind <> 'box'),
+  w as materialized (select a_node as a, a_pin, b_node as b, b_pin from aix_gw_wires(x) where a_node is not null and b_node is not null),
+  mates as (select m, a.pins as pa, b.pins as pb from jsonb_array_elements(x #> '{ds,matings}') m join t a on a.id = m ->> 'connector_a' join t b on b.id = m ->> 'connector_b'),
+  joined as (select m ->> 'connector_a' as a, p ->> 'pin' as ap, m ->> 'connector_b' as b, p ->> 'pin' as bp from mates, jsonb_array_elements(pa) p where m #>> '{mapping,kind}' = 'identity' and pb @> jsonb_build_array(jsonb_build_object('pin', p ->> 'pin'))
+    union all select m ->> 'connector_a', p ->> 'a', m ->> 'connector_b', p ->> 'b' from mates, jsonb_array_elements(case when jsonb_typeof(m #> '{mapping,pairs}') = 'array' then m #> '{mapping,pairs}' else '[]' end) p where m #>> '{mapping,kind}' is distinct from 'identity'),
+  splice as (select t.id as a, p ->> 'pin' as ap, t.id as b, q ->> 'pin' as bp from t, jsonb_array_elements(pins) p, jsonb_array_elements(pins) q where t.kind = 'splice' and record #>> '{bonding,kind}' = 'all_common'
+    union all select t.id, p, t.id, q from t, jsonb_array_elements(case when jsonb_typeof(record #> '{bonding,groups}') = 'array' then record #> '{bonding,groups}' else '[]' end) g, jsonb_array_elements_text(g) p, jsonb_array_elements_text(g) q
+      where t.kind = 'splice' and record #>> '{bonding,kind}' is distinct from 'all_common'),
+  steps as materialized (select a, a_pin as ap, b, b_pin as bp from w union select b, b_pin, a, a_pin from w union select a, ap, b, bp from joined union select b, bp, a, ap from joined union select a, ap, b, bp from splice where ap <> bp),
+  r as (select f ->> 'node' as fn, f ->> 'pin' as fp, f ->> 'node' as n, f ->> 'pin' as p, true as go from jsonb_array_elements(p_from) f
+    union select r.fn, r.fp, s.b, s.bp, t.kind <> 'item' from r join steps s on s.a = r.n and s.ap = r.p join t on t.id = s.b where r.go)
+  select distinct r.fn, r.fp, r.n, r.p, t.kind from r join t on t.id = r.n where (r.n, r.p) is distinct from (r.fn, r.fp)
+$$;
+
+/** The one thing somebody means, by its id, its name, or words from its name. p_kinds: 'item', 'connector', 'splice', 'box', 'wire'. Not sure: it says what there is instead of guessing. */
+create or replace function public.aix_gw_find(x jsonb, p_name text, p_kinds text[])
+returns table (id text, name text, kind text, list text) language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text := lower(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'))); v_words text[]; v_rows jsonb; v_hit jsonb; v_near text;
+begin
+  v := regexp_replace(v, '^the ', '');
+  if v = '' then raise exception 'Say which one, by its name.'; end if;
+  v_words := regexp_split_to_array(v, '[\s,;:()_-]+');
+  select jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name, 'kind', t.kind, 'list', t.list) order by t.kind = 'box', t.name) into v_rows from aix_gw_things(x) t where t.kind = any (p_kinds);
+  if 'wire' = any (p_kinds) then
+    select coalesce(v_rows, '[]') || coalesce(jsonb_agg(jsonb_build_object('id', e ->> 'id', 'name', e ->> 'id', 'also', e ->> 'wire_label', 'kind', 'wire', 'list', 'segments')), '[]') into v_rows from jsonb_array_elements(x #> '{ds,segments}') e;
+  end if;
+  select jsonb_agg(r) into v_hit from jsonb_array_elements(v_rows) r where lower(r ->> 'id') = v;
+  if v_hit is null then select jsonb_agg(r) into v_hit from jsonb_array_elements(v_rows) r where v in (lower(btrim(r ->> 'name')), lower(btrim(r ->> 'also'))); end if;
+  if v_hit is null then
+    select jsonb_agg(r) into v_hit from jsonb_array_elements(v_rows) r where r ->> 'kind' <> 'wire' and not exists (select 1 from unnest(v_words) q where q <> '' and strpos(lower(r ->> 'name'), q) = 0);
+  end if;
+  if v_hit is null then
+    select string_agg(ai_cut(n, 60), ', ') into v_near from (select (r ->> 'name') || ' (' || (r ->> 'kind') || ')' as n from jsonb_array_elements(v_rows) r
+      where r ->> 'kind' <> 'wire' and exists (select 1 from unnest(v_words) q where length(q) > 2 and strpos(lower(r ->> 'name'), q) > 0) order by r ->> 'name' limit 12) y;
+    raise exception 'Nothing in % is called "%".%', x ->> 'name', left(p_name, 80), case when v_near is null then ' gatorwire_find lists what there is.' else ' Close: ' || v_near || '.' end;
+  end if;
+  if jsonb_array_length(v_hit) > 1 then
+    raise exception 'More than one thing fits "%": %. Use the full name, or the id in brackets.', left(p_name, 80),
+      (select string_agg(n, ', ') from (select ai_cut(r ->> 'name', 60) || ' (' || (r ->> 'kind') || ', ' || (r ->> 'id') || ')' as n from jsonb_array_elements(v_hit) r limit 12) y);
+  end if;
+  return query select v_hit -> 0 ->> 'id', v_hit -> 0 ->> 'name', v_hit -> 0 ->> 'kind', v_hit -> 0 ->> 'list';
+end;
+$$;
+
+/** A thing's pin as it is written there: "can h" finds "CAN H". */
+create or replace function public.aix_gw_find_pin(x jsonb, p_id text, p_pin text)
+returns text language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text := lower(btrim(coalesce(p_pin, ''))); v_hit text[]; t record;
+begin
+  select * into t from aix_gw_things(x) y where y.id = p_id;
+  select array_agg(p ->> 'pin') into v_hit from jsonb_array_elements(t.pins) p where p ->> 'pin' = btrim(p_pin);
+  if v_hit is null then select array_agg(p ->> 'pin') into v_hit from jsonb_array_elements(t.pins) p where v in (lower(p ->> 'pin'), lower(p ->> 'label')); end if;
+  if v_hit is null then select array_agg(p ->> 'pin') into v_hit from jsonb_array_elements(t.pins) p where lower(p ->> 'pin') = regexp_replace(v, '^(pin|cavity|port)\s+', ''); end if;
+  if cardinality(v_hit) = 1 then return v_hit[1]; end if;
+  raise exception '% has no pin "%". %', t.name, left(p_pin, 60), case when jsonb_array_length(t.pins) = 0 then 'It has no pins yet.' else 'Its pins: ' || (select string_agg(p ->> 'pin', ', ' order by n) from jsonb_array_elements(t.pins) with ordinality q(p, n) where n <= 80) || '.' end;
+end;
+$$;
+
+/** Rows as a page of them: "skip" and "limit". */
+create or replace function public.aix_gw_page(p_key text, p_rows jsonb, a jsonb, p_most int)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  with n as (select coalesce((a ->> 'skip')::int, 0) as skip, coalesce((a ->> 'limit')::int, p_most) as most, coalesce(jsonb_array_length(p_rows), 0) as total)
+  select jsonb_build_object(p_key, coalesce((select jsonb_agg(e order by o) from jsonb_array_elements(p_rows) with ordinality x(e, o) where o > n.skip and o <= n.skip + n.most), '[]'), 'total', n.total)
+    || case when n.total > n.skip + n.most then jsonb_build_object('more', true, 'next', 'Ask again with skip ' || (n.skip + n.most)) else '{}' end from n
+$$;
+
+/** What every answer about a car starts with. */
+create or replace function public.aix_gw_top(x jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_lean(jsonb_build_object('car', x -> 'name', 'version', x -> 'version', 'locked', x ->> 'locked' is not null, 'link', ai_url('gatorwire/'))) $$;
+
+create or replace function public.aix_gatorwire_overview(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h jsonb := gw_home(); x jsonb; v jsonb;
+begin
+  if not (h ->> 'member')::boolean then raise exception 'The team''s wiring is only for people on the team.'; end if;
+  v := jsonb_build_object('link', ai_url('gatorwire/'), 'you', ai_lean(jsonb_build_object('can_change', h -> 'edit', 'can_give_access', h -> 'give', 'waiting_for_your_answer', nullif(h ->> 'waiting', '0'),
+      'your_request', case when jsonb_typeof(h -> 'request') = 'object' then ai_lean(jsonb_build_object('state', case h #>> '{request,state}' when 'declined' then 'not now' else 'waiting' end, 'asked', ai_when((h #>> '{request,at}')::timestamptz),
+        'answered_by', h #>> '{request,by}', 'can_ask_again', ai_when((h #>> '{request,again}')::timestamptz))) end, 'who_can_give_access', h -> 'askable')),
+    'cars', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('car', c -> 'name', 'current', c -> 'current', 'version', c -> 'version', 'saved', ai_when((c ->> 'saved')::timestamptz), 'by', c -> 'by', 'locked', c ->> 'locked' is not null)
+        || coalesce(case when jsonb_typeof(c -> 'counts') = 'object' then c -> 'counts' end, '{}')) order by n), '[]') from jsonb_array_elements(h -> 'cars') with ordinality y(c, n)));
+  if jsonb_array_length(h -> 'cars') = 0 then return v; end if;
+  x := aix_gw_open(a ->> 'car');
+  return v || jsonb_build_object('car', jsonb_build_object('car', x -> 'name', 'version', x -> 'version',
+    'boxes', (select coalesce(jsonb_agg(jsonb_build_object('box', name, 'things', n) order by name), '[]') from (select b.name, (select count(*) from aix_gw_things(x) t where t.kind <> 'box' and t.box = b.id) as n from aix_gw_things(x) b where b.kind = 'box') q),
+    'harnesses', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('harness', coalesce(e ->> 'name', e ->> 'id'), 'state', e -> 'status', 'wires', (select count(*) from jsonb_array_elements(x #> '{ds,segments}') s where s ->> 'harness_id' = e ->> 'id'))) order by e ->> 'name'), '[]')
+      from jsonb_array_elements(x #> '{ds,harnesses}') e),
+    'still_to_fill_in', (select coalesce(jsonb_object_agg(l, n), '{}') from (select 'wires without ' || m as l, count(*) as n from jsonb_array_elements(x #> '{ds,segments}') s, jsonb_array_elements_text(aix_gw_said(s, 'segments', x -> 'parts', x -> 'harnesses') -> 'missing') m group by 1
+      union all select t.kind || 's without ' || m, count(*) from aix_gw_things(x) t, jsonb_array_elements_text(aix_gw_said(t.record, t.list, x -> 'parts', x -> 'harnesses') -> 'missing') m where t.kind <> 'box' group by 1) q)));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_look(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); f record; t record; w record; v_pin text; v_from jsonb; v jsonb;
+begin
+  select * into f from aix_gw_find(x, a ->> 'thing', array['item', 'connector', 'splice', 'box', 'wire']);
+  if f.kind = 'wire' then
+    select * into w from aix_gw_wires(x) y where y.id = f.id;
+    v_from := (select coalesce(jsonb_agg(jsonb_build_object('node', n, 'pin', p)), '[]') from (values (w.a_node, w.a_pin), (w.b_node, w.b_pin)) e(n, p) where n is not null);
+    return aix_gw_top(x) || jsonb_build_object('wire', aix_gw_wire_row(x, w.id, w.a_words, w.b_words, w.record) || ai_lean(jsonb_build_object('notes', ai_cut(w.record ->> 'notes', 2000), 'state', w.record -> 'resolution', 'state_note', w.record -> 'resolution_note'))
+      || ai_lean(jsonb_build_object('connects', (select jsonb_agg(distinct s.name || ': ' || q.pin) from (select r.node, r.pin from aix_gw_reach(x, v_from) r union select e ->> 'node', e ->> 'pin' from jsonb_array_elements(v_from) e) q join aix_gw_things(x) s on s.id = q.node where s.kind = 'item'),
+        'goes_through', (select jsonb_agg(distinct s.name) from (select r.node from aix_gw_reach(x, v_from) r union select e ->> 'node' from jsonb_array_elements(v_from) e) q join aix_gw_things(x) s on s.id = q.node where s.kind in ('connector', 'splice')))));
+  end if;
+  if f.kind = 'box' then
+    return aix_gw_top(x) || jsonb_build_object('box', f.name,
+        'inside', (select coalesce(jsonb_agg(y.name || ' (' || y.kind || ')' order by y.kind, y.name), '[]') from aix_gw_things(x) y where y.kind <> 'box' and y.box = f.id))
+      || aix_gw_page('wires', (select jsonb_agg(aix_gw_wire_row(x, y.id, y.a_words, y.b_words, y.record) || case when ina and inb then '{}' else '{"leaves_the_box": true}'::jsonb end order by ina and inb, y.o)
+        from (select z.*, coalesce(x #>> array['boxes', z.a_node] = f.id, false) as ina, coalesce(x #>> array['boxes', z.b_node] = f.id, false) as inb from aix_gw_wires(x) z) y where ina or inb), a, 60);
+  end if;
+  select * into t from aix_gw_things(x) y where y.id = f.id;
+  if a ? 'pin' and btrim(a ->> 'pin') <> '' then v_pin := aix_gw_find_pin(x, f.id, a ->> 'pin'); end if;
+  v_from := (select coalesce(jsonb_agg(jsonb_build_object('node', f.id, 'pin', p ->> 'pin')), '[]') from jsonb_array_elements(t.pins) p where v_pin is null or p ->> 'pin' = v_pin);
+  with ends as materialized (select r.from_pin, r.node, r.pin, r.kind, s.name from aix_gw_reach(x, v_from) r join aix_gw_things(x) s on s.id = r.node),
+  touch as materialized (select y.id, y.o, y.record, y.a_pin as here, y.b_words as away from aix_gw_wires(x) y where y.a_node = f.id
+    union all select y.id, y.o, y.record, y.b_pin, y.a_words from aix_gw_wires(x) y where y.b_node = f.id),
+  rows as (select n, p, (select jsonb_agg(aix_gw_wire_row(x, q.id, null, q.away, q.record) order by q.o) from touch q where q.here = p ->> 'pin') as wires,
+      (select jsonb_agg(distinct e.name || ': ' || e.pin) from ends e where e.from_pin = p ->> 'pin' and e.kind = 'item') as goes_to,
+      (select count(*) from touch q where q.here = p ->> 'pin') as wires_n, exists (select 1 from ends e where e.from_pin = p ->> 'pin') as any_end
+    from jsonb_array_elements(t.pins) with ordinality y(p, n) where v_pin is null or p ->> 'pin' = v_pin)
+  select jsonb_build_object('pins', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('pin', p -> 'pin', 'label', p -> 'label', 'wires', wires, 'goes_to', goes_to,
+        'note', case when v_pin is not null and wires is null and not any_end then 'Nothing is connected to this pin.' when goes_to is null and any_end then 'No item at the far end yet.' when f.kind = 'connector' and wires_n = 1 and jsonb_array_length(x #> '{ds,matings}') = 0 then 'Only one side is connected so far.' end)) order by n), '[]')
+      from rows where v_pin is not null or wires is not null or any_end))
+    || ai_lean(jsonb_build_object('empty_pins', (select jsonb_agg(p -> 'pin' order by n) from rows where v_pin is null and wires is null and not any_end))) into v;
+  return aix_gw_top(x) || jsonb_build_object('thing', ai_lean(jsonb_build_object('id', f.id, 'name', t.name, 'kind', t.kind, 'box', t.box_name) || case when v_pin is null then aix_gw_said(t.record, t.list, x -> 'parts', x -> 'harnesses') else '{}' end)) || v
+    || case when v_pin is null then ai_lean(jsonb_build_object('drawn_but_no_wire_recorded', (select jsonb_agg(distinct s.name) from aix_gw_lines(x) l join aix_gw_things(x) s on s.id = case when l.a = f.id then l.b else l.a end
+      where f.id in (l.a, l.b) and not exists (select 1 from aix_gw_reach(x, v_from) r where r.node = s.id)))) else '{}' end;
+end;
+$$;
+
+/** The lines on the drawing that join two things. */
+create or replace function public.aix_gw_lines(x jsonb)
+returns table (id text, a text, b text) language sql immutable set search_path = public, pg_temp
+as $$
+  with d as (select split_part(x #>> '{rest,diagram,drawio}', '</diagram>', 1) as s),
+  cells as materialized (select substring(m[1] from '(?:^|\s)id="([^"]*)"') as cell, substring(m[1] from '\mentity_id="([^"]*)"') as id, m[2] as c from d, regexp_matches(d.s, '<(?:object|UserObject)\M([^>]*)>\s*<mxCell\M([^>]*)>', 'g') m),
+  t as (select y.id from aix_gw_things(x) y where y.kind <> 'box'),
+  -- a line nobody opened in GatorWire yet has no number of its own: then the id is the tag's own
+  lines as (select id, c from cells where c ~ '\medge="1"' union all select null, m[1] from d, regexp_matches(d.s, '<mxCell\M([^>]*\medge="1"[^>]*)>', 'g') m)
+  select max(l.id), a.id, b.id from lines l join cells a on a.cell = substring(l.c from '\msource="([^"]*)"') join cells b on b.cell = substring(l.c from '\mtarget="([^"]*)"')
+  where a.id in (select t.id from t) and b.id in (select t.id from t) and a.id <> b.id group by a.id, b.id
+$$;
+
+create or replace function public.aix_gatorwire_wires(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); f record; g record; v_one text[]; v_two text[]; v_harness text; v_q text[] := ai_words(a ->> 'q'); v_skip int := coalesce((a ->> 'skip')::int, 0); v_limit int := coalesce((a ->> 'limit')::int, 60);   -- only the rows asked for are put into words
+begin
+  if coalesce(a ->> 'thing', '') <> '' then
+    select * into f from aix_gw_find(x, a ->> 'thing', array['item', 'connector', 'splice', 'box']);
+    v_one := (select array_agg(t.id) from aix_gw_things(x) t where t.kind <> 'box' and (t.id = f.id or (f.kind = 'box' and t.box = f.id)));
+    v_one := coalesce(v_one, '{}');
+  end if;
+  if coalesce(a ->> 'and', '') <> '' then
+    select * into g from aix_gw_find(x, a ->> 'and', array['item', 'connector', 'splice', 'box']);
+    v_two := (select array_agg(t.id) from aix_gw_things(x) t where t.kind <> 'box' and (t.id = g.id or (g.kind = 'box' and t.box = g.id)));
+    v_two := coalesce(v_two, '{}');
+  end if;
+  if coalesce(a ->> 'harness', '') <> '' then v_harness := aix_gw_harness(x, a ->> 'harness'); end if;
+  return aix_gw_top(x) || aix_gw_page('wires', (select jsonb_agg(case when n > v_skip and n <= v_skip + v_limit then aix_gw_wire_row(x, z.id, z.a_words, z.b_words, z.record) end order by n) from (select w.*, row_number() over (order by w.o) as n from aix_gw_wires(x) w,
+      lateral (select case when cardinality(v_q) = 0 and coalesce(a ->> 'missing', '') = '' then '{}'::jsonb else aix_gw_said(w.record, 'segments', x -> 'parts', x -> 'harnesses') end as s) q
+    where (v_one is null or w.a_node = any (v_one) or w.b_node = any (v_one))
+      and (v_two is null or (v_one is null and (w.a_node = any (v_two) or w.b_node = any (v_two))) or (w.a_node = any (v_one) and w.b_node = any (v_two)) or (w.b_node = any (v_one) and w.a_node = any (v_two)))
+      and (v_harness is null or w.record ->> 'harness_id' = v_harness)
+      and (coalesce(a ->> 'missing', '') = '' or (a ->> 'missing' = 'anything' and s -> 'missing' <> '[]') or s -> 'missing' ? (a ->> 'missing'))
+      and (cardinality(v_q) = 0 or ai_has(concat_ws(' ', w.id, w.a_words, w.b_words, (select string_agg(value, ' ') from jsonb_each_text(s - 'missing')), w.record ->> 'signal_class'), v_q))) z), a, 60);
+end;
+$$;
+
+/** A harness by its name or id. */
+create or replace function public.aix_gw_harness(x jsonb, p_name text)
+returns text language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text;
+begin
+  select key into v from jsonb_each_text(x -> 'harnesses') where lower(btrim(p_name)) in (lower(btrim(value)), lower(key)) order by key limit 1;
+  if v is null then raise exception 'There is no harness called "%". There are: %.', left(p_name, 80), coalesce((select string_agg(ai_cut(value, 60), ', ' order by value) from jsonb_each_text(x -> 'harnesses')), 'none yet'); end if;
+  return v;
+end;
+$$;
+
+create or replace function public.aix_gatorwire_find(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); f record; v_box text; v_q text[] := ai_words(a ->> 'q'); v jsonb;
+begin
+  if coalesce(a ->> 'box', '') <> '' then select * into f from aix_gw_find(x, a ->> 'box', array['box']); v_box := f.id; end if;
+  v := aix_gw_top(x) || aix_gw_page('things', (with n as materialized (select e, count(*) as n from (select unnest(array[y.a_node, y.b_node]) as e from aix_gw_wires(x) y) q group by e)
+    select jsonb_agg(ai_lean(jsonb_build_object('id', t.id, 'name', t.name, 'kind', t.kind, 'box', case when t.kind <> 'box' then t.box_name end, 'part', coalesce(s ->> 'part_name', s ->> 'connector_type'), 'part_number', s -> 'part_number',
+        'pins', nullif(jsonb_array_length(t.pins), 0), 'wires', n.n, 'missing', (select string_agg(m, ', ') from jsonb_array_elements_text(s -> 'missing') m))) order by t.kind, t.name)
+    from aix_gw_things(x) t left join n on n.e = t.id, lateral (select case when t.kind = 'box' then '{"missing": []}'::jsonb else aix_gw_said(t.record, t.list, x -> 'parts', x -> 'harnesses') end as s) y
+    where (coalesce(a ->> 'kind', '') = '' or t.kind = a ->> 'kind') and (v_box is null or (t.kind <> 'box' and t.box = v_box))
+      and (not coalesce((a ->> 'missing')::boolean, false) or s -> 'missing' <> '[]')
+      and (cardinality(v_q) = 0 or ai_has(concat_ws(' ', t.id, t.name, (select string_agg(value, ' ') from jsonb_each_text(s - 'missing'))), v_q))), a, 40);
+  if cardinality(v_q) > 0 and coalesce(a ->> 'kind', '') = '' then   -- the words can also be a pin's name or be on a wire
+    v := v || ai_lean(jsonb_build_object(
+      'pins', (select jsonb_agg(p) from (select t.name || ': ' || (p ->> 'pin') as p from aix_gw_things(x) t, jsonb_array_elements(t.pins) p where ai_has(concat_ws(' ', p ->> 'pin', p ->> 'label'), v_q) and (v_box is null or t.box = v_box) order by 1 limit 25) q),
+      'wires', (select jsonb_agg(w) from (select aix_gw_wire_row(x, w.id, w.a_words, w.b_words, w.record) as w from aix_gw_wires(x) w where v_box is null
+          and ai_has(concat_ws(' ', w.id, (select string_agg(value, ' ') from jsonb_each_text(aix_gw_said(w.record, 'segments', x -> 'parts', x -> 'harnesses') - 'missing'))), v_q) order by w.o limit 15) q)));
+  end if;
+  return v;
+end;
+$$;
+
+create or replace function public.aix_gatorwire_checks(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); v_from jsonb;
+begin
+  v_from := (select coalesce(jsonb_agg(jsonb_build_object('node', t.id, 'pin', p ->> 'pin')), '[]') from aix_gw_things(x) t, jsonb_array_elements(t.pins) p where t.kind <> 'box');
+  return aix_gw_top(x) || (with t as materialized (select t.id, t.name, t.kind, t.pins, aix_gw_said(t.record, t.list, x -> 'parts', x -> 'harnesses') -> 'missing' as missing from aix_gw_things(x) t where t.kind <> 'box'),
+    w as materialized (select w.*, aix_gw_said(w.record, 'segments', x -> 'parts', x -> 'harnesses') -> 'missing' as missing from aix_gw_wires(x) w),
+    r as materialized (select from_node, from_pin, node, kind from aix_gw_reach(x, v_from)),
+    sides as (select n, p, count(*) as c from (select a_node as n, a_pin as p from w union all select b_node, b_pin from w) q where n is not null group by 1, 2)
+    select jsonb_build_object('wires', jsonb_array_length(x #> '{ds,segments}'), 'wires_with_everything', (select count(*) from w where missing = '[]'),
+      'wires_missing', (select coalesce(jsonb_object_agg(m, n), '{}') from (select m, count(*) as n from w, jsonb_array_elements_text(missing) m group by m) q),
+      'things_missing', (select coalesce(jsonb_agg(q.l order by q.l), '[]') from (select t.name || ' (' || t.kind || '): ' || (select string_agg(m, ', ') from jsonb_array_elements_text(missing) m) as l from t where missing <> '[]' order by 1 limit 60) q),
+      'wires_with_a_loose_end', (select coalesce(jsonb_agg(id order by o), '[]') from w where a_node is null or b_node is null),
+      'only_one_side_connected', (select coalesce(jsonb_agg(l), '[]') from (select t.name || ': ' || s.p as l from sides s join t on t.id = s.n where t.kind = 'connector' and s.c = 1 and jsonb_array_length(x #> '{ds,matings}') = 0 order by 1 limit 60) q),
+      'nothing_connected', (select coalesce(jsonb_agg(t.name || ' (' || t.kind || ')' order by t.name), '[]') from t where not exists (select 1 from sides s where s.n = t.id)),
+      'drawn_but_no_wire_recorded', (select coalesce(jsonb_agg(l), '[]') from (select ta.name || ' - ' || tb.name as l from aix_gw_lines(x) l join t ta on ta.id = l.a join t tb on tb.id = l.b
+        where not exists (select 1 from r where r.from_node = l.a and r.node = l.b) and not exists (select 1 from r where r.from_node = l.b and r.node = l.a) order by 1 limit 60) q)));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_history(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(a ->> 'car');
+begin
+  return jsonb_build_object('car', c -> 'name', 'version', c -> 'version') || aix_gw_page('versions', (select jsonb_agg(ai_lean(jsonb_build_object('id', v -> 'id', 'version', v -> 'version', 'name', v -> 'name', 'what', v -> 'summary', 'by', v -> 'by',
+      'saved', ai_when((v ->> 'at')::timestamptz), 'in_use', v -> 'version' = c -> 'version')) order by n) from jsonb_array_elements(gw_history((c ->> 'id')::uuid)) with ordinality y(v, n)), a, 15);
+end;
+$$;
+
+create or replace function public.aix_gatorwire_access(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('chief_engineers_and_leads', (select coalesce(jsonb_agg(l -> 'name'), '[]') from jsonb_array_elements(v -> 'leads') l),
+    'given_access', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('name', e -> 'name', 'by', e -> 'by', 'since', ai_when((e ->> 'at')::timestamptz)))), '[]') from jsonb_array_elements(v -> 'editors') e),
+    'asking', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', r -> 'id', 'name', r -> 'name', 'why', r -> 'note', 'asked', ai_when((r ->> 'at')::timestamptz)))), '[]') from jsonb_array_elements(v -> 'waiting') r),
+    'divisions', (select coalesce(jsonb_agg(d -> 'name'), '[]') from jsonb_array_elements(v -> 'divisions') d where (d ->> 'on')::boolean), 'note', 'Admins can always change the wiring too.')
+  from (select gw_access() as v) x
+$$;
+
+/** Whether this person is on the team, may change the wiring, may give access: what the page asks too. */
+create or replace function public.aix_gw_in() returns boolean language sql stable set search_path = public, pg_temp as $$ select coalesce((gw_home() ->> 'member')::boolean, false) $$;
+create or replace function public.aix_gw_may_change() returns boolean language sql stable set search_path = public, pg_temp as $$ select coalesce((gw_home() ->> 'edit')::boolean, false) $$;
+create or replace function public.aix_gw_may_give() returns boolean language sql stable set search_path = public, pg_temp as $$ select coalesce((gw_home() ->> 'give')::boolean, false) $$;
+
+/** The car somebody means, without its wiring: {id, name, version, current, …} from gw_home. */
+create or replace function public.aix_gw_car(p_car text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_cars jsonb := gw_home() -> 'cars'; v_name text := lower(btrim(coalesce(p_car, ''))); c jsonb;
+begin
+  if coalesce(jsonb_array_length(v_cars), 0) = 0 then raise exception 'There is no car in GatorWire yet.'; end if;
+  if v_name = '' then return v_cars -> 0; end if;
+  select x into c from jsonb_array_elements(v_cars) with ordinality y(x, n) where lower(x ->> 'name') = v_name or x ->> 'id' = v_name or strpos(lower(x ->> 'name'), v_name) > 0
+  order by (lower(x ->> 'name') = v_name) desc, n limit 1;
+  if c is null then raise exception 'There is no car called "%" in GatorWire. There are: %.', left(p_car, 80), (select string_agg(x ->> 'name', ', ') from jsonb_array_elements(v_cars) x); end if;
+  return c;
+end;
+$$;
+
+select public.ai_abilities_add($json$[
+ {"name": "gatorwire_overview", "app": "gatorwire", "kind": "read", "title": "The team's wiring at a glance", "description": "The cars in GatorWire, and for one of them its boxes, its harnesses with their state, and how much is still to fill in. Also whether this person can change the wiring, their request, and who can give access.", "words": "cars harness access edit link address page start", "may": "aix_gw_in",
+  "props": {"car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}},
+ {"name": "gatorwire_look", "app": "gatorwire", "kind": "read", "title": "One thing in the wiring", "description": "One item, connector, splice, box or wire. For a thing: its part, and pin by pin which wire is there and where it ends up, through every plug on the way. With pin: just that pin. For a box (the battery box): what is inside and every wire that goes there. For a wire: both ends and all its details.", "words": "what is on pin of the plug connector pinout wires go to box component part cavity splice gauge length color follow trace connected", "may": "aix_gw_in",
+  "props": {"thing": {"type": "string", "maxLength": 120, "description": "Its name, words from it, or a wire's number: Bulkhead plug, battery box, W-012"}, "pin": {"type": "string", "maxLength": 60, "description": "Like 4 or CAN H"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}, "limit": {"type": "integer", "min": 1, "max": 200, "description": "Wires of a box"}, "skip": {"type": "integer", "max": 5000}}, "required": ["thing"]},
+ {"name": "gatorwire_wires", "app": "gatorwire", "kind": "read", "title": "A list of wires", "description": "Wires with both ends, gauge, color, length, harness and what is missing: all of them, those of one thing or box, those between two, those of a harness, those without a length, or by words.", "words": "wire list between from to harness gauge missing length color signal cable", "may": "aix_gw_in",
+  "props": {"thing": {"type": "string", "maxLength": 120, "description": "An item, connector, splice or box"}, "and": {"type": "string", "maxLength": 120, "description": "Only wires between thing and this"}, "harness": {"type": "string", "maxLength": 120}, "missing": {"type": "string", "enum": ["anything", "gauge", "color", "length", "one end"]}, "q": {"type": "string", "maxLength": 120, "description": "Words, like red or CAN"}, "car": {"type": "string", "maxLength": 80}, "limit": {"type": "integer", "min": 1, "max": 200}, "skip": {"type": "integer", "max": 5000}}},
+ {"name": "gatorwire_find", "app": "gatorwire", "kind": "read", "title": "Find in the wiring", "description": "Items, connectors, splices and boxes with their part, how many pins and wires, and what is missing. With words it also finds pins and wires. Without anything it lists everything.", "words": "search parts list components boxes connectors splices part number pin signal", "may": "aix_gw_in",
+  "props": {"q": {"type": "string", "maxLength": 120}, "kind": {"type": "string", "enum": ["item", "connector", "splice", "box"]}, "box": {"type": "string", "maxLength": 120, "description": "Only what is in this box"}, "missing": {"type": "boolean", "description": "Only what still misses something"}, "car": {"type": "string", "maxLength": 80}, "limit": {"type": "integer", "min": 1, "max": 200}, "skip": {"type": "integer", "max": 5000}}},
+ {"name": "gatorwire_checks", "app": "gatorwire", "kind": "read", "title": "What is unfinished in the wiring", "description": "What still has to be done on a car: wires without a gauge, color or length, loose ends, connectors where only one side is connected, things with nothing connected, and lines on the drawing without a wire.", "words": "check state status missing unfinished to do errors problems complete", "may": "aix_gw_in",
+  "props": {"car": {"type": "string", "maxLength": 80}}},
+ {"name": "gatorwire_history", "app": "gatorwire", "kind": "read", "title": "Older versions of the wiring", "description": "The versions that are kept: who saved, when, and what changed in a few words. The id is what gatorwire_restore and gatorwire_name_version take.", "words": "changes who changed versions undo", "may": "aix_gw_in",
+  "props": {"car": {"type": "string", "maxLength": 80}, "limit": {"type": "integer", "min": 1, "max": 100}, "skip": {"type": "integer", "max": 5000}}},
+ {"name": "gatorwire_access", "app": "gatorwire", "kind": "read", "title": "Who can change the wiring", "description": "Everyone who can change the wiring and why, and who is asking. For the Chief Engineers and leads who look after it, and Admins.", "words": "permission edit access requests asking", "may": "aix_gw_may_give", "instead": "gatorwire_overview says who can give access."}
+]$json$);
 
 select public.migration_done(173, '173_ai_does_what_you_can.sql');
