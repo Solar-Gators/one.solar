@@ -1,0 +1,55 @@
+# Every night: is anything cut off, on any page, window, menu, kind of person and width (from 1920 to 375 px, FITS=full)?
+# Too slow for every pull request, which run the short version (docs/RELEASING.md). Nothing waits for this and it publishes nothing:
+# when it fails, GitHub emails whoever changed this file last, and the pictures are kept with the run.
+#
+# Start it by hand: Actions → Nightly layout check → Run workflow.
+name: Nightly layout check
+
+on:
+  schedule:
+    - cron: '17 8 * * *'   # 3:17 AM in Gainesville (4:17 in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  fits:
+    name: Nothing cut off (${{ matrix.pages }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        pages: [fitsFinances, fitsHome, fitsPeople, fitsWorkbench]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Every page, window, menu, person and width
+        run: npx playwright test tests/e2e/${{ matrix.pages }}.spec.mjs
+        env:
+          CI: 'true'
+          FITS: full
+
+      - name: Keep the report when it fails
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-${{ matrix.pages }}
+          path: playwright-report/
+          retention-days: 7

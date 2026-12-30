@@ -5,10 +5,10 @@
  *
  * One waiting: { id, uid, trip, tripName, fields, file, request, state, why, at }
  *   request   it's saved, as this request; only its photo is still to go
- *   state     'waiting', or 'refused' (the site itself said no: `why`). Anything else that goes wrong is tried again.
+ *   state     'waiting', or 'refused' (the site itself said no: `why`). Anything else that goes wrong is tried again (`why` too, unless it's only the connection).
  */
 import { api } from './api.js';
-import { isNoAnswer } from './messages.js';
+import { friendlyMessage, isNoAnswer } from './messages.js';
 import { sayNotSent } from '../../shared/trip-open.js';
 import { openBought, STORE } from '../../shared/bought-store.js';
 import { isHere } from '../../shared/forget.js';
@@ -88,10 +88,11 @@ export function send(row) {
       await takeOut(now);
       return { saved, done: true };
     } catch (err) {
-      const away = !isRefusal(err);
-      await put({ ...now, state: away ? 'waiting' : 'refused', why: away ? '' : err.message });
+      const away = !isRefusal(err), offline = isNoAnswer(err);
+      const why = offline ? '' : friendlyMessage(err);
+      await put({ ...now, state: away ? 'waiting' : 'refused', why });
       await waiting(now.uid);
-      return { saved, done: false, away, offline: isNoAnswer(err), why: err.message };
+      return { saved, done: false, away, offline, why };
     } finally {
       sending.delete(row.id);
     }
@@ -99,6 +100,8 @@ export function send(row) {
   sending.set(row.id, work);
   return work;
 }
+/** How long until the next try, after this many that sent nothing. */
+export const waitFor = (tries) => [30, 60, 120, 300][Math.min(tries, 3)] * 1000;
 /** All that wait, one after the other. Stops at the first when there is no connection: the others won't get through either. */
 export async function sendAll(uid) {
   let sent = 0;

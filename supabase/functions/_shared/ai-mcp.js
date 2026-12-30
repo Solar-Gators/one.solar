@@ -278,7 +278,7 @@ export async function handleMcp(request, { rpcFor, gate = async () => {}, metada
         await gate(token);
         const answer = await rpc('ai_run', { p_tool: name, p_args: args });
         // A refusal the database wanted to write down comes back as an answer: raising it would undo the note.
-        if (typeof answer?.error === 'string') return ok({ content: [{ type: 'text', text: answer.error }], isError: true });
+        if (typeof answer?.error === 'string') return ok({ content: [{ type: 'text', text: [answer.error, answer.note].filter(Boolean).join('\n') }], isError: true });
         return ok({ content: [{ type: 'text', text: JSON.stringify(compact(answer ?? null)) }], isError: false });
       } catch (e) {
         if (e?.signIn) throw e;

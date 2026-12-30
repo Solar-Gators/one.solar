@@ -71,19 +71,18 @@ $$;
 create or replace function public.aix_clock(p int)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select lpad((p / 60)::text, 2, '0') || ':' || lpad((p % 60)::text, 2, '0') $$;
-/** A row for a confirm page. The page cuts a row at 600 characters, and nobody may say yes to words they didn't see: a longer text takes several. */
+/** A row for a confirm page, or none without a text. */
 create or replace function public.aix_row(p_label text, p_text text)
 returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select coalesce(jsonb_agg(jsonb_build_array(p_label || case when i = 0 then '' else ', continued' end, substr(p_text, i * 550 + 1, 550)) order by i), '[]') from generate_series(0, (length(p_text) - 1) / 550) i where coalesce(p_text, '') <> '' $$;
+as $$ select case when coalesce(p_text, '') = '' then '[]' else jsonb_build_array(jsonb_build_array(p_label, p_text)) end $$;
 /** Labels and texts by turns, as rows: those with a text. */
 create or replace function public.aix_rows(variadic p text[])
 returns jsonb language sql immutable set search_path = public, pg_temp
 as $$ select coalesce(jsonb_agg(x order by i, n), '[]') from generate_series(1, cardinality(p) - 1, 2) i, jsonb_array_elements(aix_row(p[i], p[i + 1])) with ordinality y(x, n) $$;
-/** What a value was and will be: on one row, or below each other when long. '' is "Nothing". Nothing at all when neither is given. */
+/** What a value was and will be: a row of three, which the page shows one under the other. Nothing at all when neither is given. */
 create or replace function public.aix_change(p_label text, p_old text, p_new text)
 returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select case when coalesce(p_old, '') = coalesce(p_new, '') then aix_row(p_label || ', stays', p_new) when length(coalesce(p_old, '') || coalesce(p_new, '')) <= 400 then aix_row(p_label, coalesce(nullif(p_old, ''), 'Nothing') || ' → ' || coalesce(nullif(p_new, ''), 'Nothing'))
-  else aix_row(p_label || ' now', coalesce(nullif(p_old, ''), 'Nothing')) || aix_row(p_label || ' then', coalesce(nullif(p_new, ''), 'Nothing')) end $$;
+as $$ select case when coalesce(p_old, '') = coalesce(p_new, '') then aix_row(p_label || ', stays', p_new) else jsonb_build_array(jsonb_build_array(p_label, coalesce(p_old, ''), coalesce(p_new, ''))) end $$;
 /** Fields that would be left aside are refused, so what somebody says yes to is all that was asked for. */
 create or replace function public.aix_not_with(a jsonb, p_keys text[], p_what text)
 returns void language plpgsql immutable set search_path = public, pg_temp

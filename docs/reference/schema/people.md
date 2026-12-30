@@ -156,7 +156,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `former_members_blocked()` → bool · 044:111
 - `hand_over_builds(type uuid, to uuid)` → bool · 150:190
 - `hand_over_eval_words(e evals)` → bool · 150:116
-- `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 150:127 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
+- `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 172:1385 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
 - `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
 - `hand_over_stamp(kind text, id uuid)` → text · 150:318
 - `hand_over_suggest(user uuid, kind text, space uuid, sub uuid)` → jsonb · 150:211
@@ -172,7 +172,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_is_chief_engineer()` → bool · 154:19
 - `org_may_change_orders(name text)` → bool · 146:175 · needs `settings.edit` / `workflow.edit` / `request.order`
 - `org_named_apart(sub uuid, name text)` → bool · 146:344
-- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 146:237
+- `org_orders_rename(kind text, sub uuid, old text, new text)` → bigint · 172:1567
 - `org_reorder_050(kind text, ids uuid[])` → void · 050:969 · needs `inventory.manage` / `settings.edit`
 - `org_rules_renamed(workflow jsonb, old text, new text, both bool)` → jsonb · 146:142
 - `org_rules_tell_apart(workflow jsonb, old text, new text)` → bool · 146:152
