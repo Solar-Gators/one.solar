@@ -65,7 +65,9 @@ that says from the records what would happen; the yes counts only for exactly th
 
 - An eval may be about the reader, so everything goes through `ai_eval_ok`, and evals are never named in handing over work or in the list of sent messages. `aix_eval()` has one refusal for "no such eval" and "not yours to know".
 - A page function that refuses AIs has its work in a closed `…_do` function. The page's function and the AI's door (`ai_…`) each check, then call it.
-- `aix_rows()` splits a long text over several rows, since one row of the confirm page holds 600 characters. `aix_change()` says old → new. `aix_not_with()` refuses a field that would be ignored. `aix_on()` asks if an app is left out for AIs.
+- `aix_rows()` makes rows [label, text] of what isn't empty; `aix_change()` one of [label, old, new], or "stays". Nothing is cut on the confirm page.
+- What the page adds up itself is written again in SQL only with a test that compares the two: what was left over (`aix_season_left` with orders/js/seasonMath.js), the cards of the home screen (`aix_home_apps` with hub/apps.js), the map's colors (`aix_tones` with shared/look.js).
+- `ai_eval_check_kind()` runs the database's check of a kind's settings before the person is asked. `aix_people_fill_places` says who has no place now, never who gets one: that would say about whom there is an evaluation. `aix_not_with()` refuses a field that would be ignored. `aix_on()` asks if an app is left out for AIs.
 - Words that go on the public Alumni page get the page's own warnings (`aix_public_flags`, compared with `sgaa/idea.js` in `tests/aiAlumni.test.mjs`).
 
 The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind on a made-up table, and goes through every real one.

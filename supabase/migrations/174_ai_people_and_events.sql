@@ -1465,7 +1465,8 @@ create or replace function public.aix_people_waiting(a jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
   select ai_list('waiting', coalesce((select jsonb_agg(ai_lean(jsonb_build_object('person', w.full_name, 'email', w.email, 'since', os_day(w.created_at))) || jsonb_build_object('email_confirmed', w.email_confirmed)
-      || ai_lean(jsonb_build_object('removed_before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null))) order by w.created_at desc) from waiting_people() w), '[]'), a);
+      || ai_lean(jsonb_build_object('removed_before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null))) order by w.created_at desc) from waiting_people() w), '[]'), a)
+    || case when exists (select 1 from waiting_people() w where not w.email_confirmed) then jsonb_build_object('note', 'The message to confirm an email address can be sent again on the website: Home, "Resend email" next to the person.') else '{}' end;
 $$;
 create or replace function public.aix_people_accept(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
@@ -4165,6 +4166,101 @@ end;
 $$;
 
 -- a link on the home screen
+/** The cards of the home screen as they come: APPS and SECTIONS in hub/apps.js, compared in tests/aiAdmin.test.mjs. */
+create or replace function public.aix_home_apps()
+returns table(n int, id text, name text, blurb text, icon text, section text) language sql immutable set search_path = public, pg_temp
+as $$ select * from (values
+  (1, 'orders', 'Orders', 'Request parts and follow them through approval, ordering and delivery.', '📦', 'apps'),
+  (2, 'inventory', 'Inventory', 'What we have in the shop. Used one up? Tap −. Something arrived? One tap adds it.', '🧰', 'apps'),
+  (3, 'sponsors', 'Sponsors', 'Sponsorships and donations from first contact to thank-you, for every car.', '🤝', 'apps'),
+  (4, 'finances', 'Finances', 'Budgets, purchases and funding: what we have and what we spent.', '💵', 'apps'),
+  (5, 'projects', 'Workbench', 'Plan and track the work: your tasks, boards, timelines with dependencies, milestones and documents, in a Space for each subsystem.', '📋', 'apps'),
+  (6, 'vault', 'PLM Vault', 'Each subsystem''s projects: CAD, boards, parts lists and drawings, in folders its leads set up.', '🗄️', 'apps'),
+  (7, 'events', 'Events', 'Town halls, testing days and other team events: RSVP, check in with a QR code, and see who came.', '📅', 'apps'),
+  (8, 'evals', 'Solar Evals', 'Semester member reviews: CE rubrics and evaluations, filled out online.', '📝', 'apps'),
+  (9, 'gatorwire', 'GatorWire', 'The wiring of the car: every wire, connector and splice, on the drawing. The team works on it together.', '🔌', 'tools'),
+  (10, 'scope', 'CE Scope Map', 'Who owns what: Chief Engineer responsibilities and where their scopes overlap.', '🗺️', 'tools'),
+  (11, 'admin', 'Admin', 'Settings for all of one.solar (people, roles, the season, logo, notifications) and for each app.', '⚙️', 'apps'),
+  (12, 'website', 'Solar Gators website', 'Our official site: the team, the cars, our sponsors and how to join.', '🌐', 'links'),
+  (13, 'sgaa', 'Alumni', 'For Solar Gators alumni: what the team needs, how to help, updates and events.', '🎓', 'apps')) x $$;
+create or replace function public.aix_home_sections(s jsonb)
+returns table(n bigint, id text, name text) language sql immutable set search_path = public, pg_temp
+as $$ select n, x ->> 'id', x ->> 'name' from jsonb_array_elements(case when jsonb_typeof(s -> 'sections') = 'array' and s -> 'sections' <> '[]' then s -> 'sections' else '[{"id":"apps","name":"Team apps"},{"id":"tools","name":"Engineering tools"},{"id":"links","name":"Links"}]'::jsonb end) with ordinality y(x, n) $$;
+/** Every card with what was changed about it, in the order of the page (cardsOf in hub/home.js). */
+create or replace function public.aix_home_cards(s jsonb)
+returns table(n bigint, id text, name text, blurb text, icon text, section text, added boolean) language sql immutable set search_path = public, pg_temp
+as $$
+  with a as (select x.n::bigint as n, x.id, x.name, x.blurb, x.icon, x.section, false as added from aix_home_apps() x
+    union all select 100 + i, x ->> 'id', x ->> 'name', coalesce(x ->> 'blurb', ''), coalesce(x ->> 'icon', '🔗'), 'links', true from jsonb_array_elements(coalesce(s -> 'links', '[]')) with ordinality y(x, i))
+  select row_number() over (order by coalesce(array_position(array(select jsonb_array_elements_text(coalesce(s -> 'order', '[]'))), a.id), 1000 + a.n)), a.id, coalesce(nullif(o.o ->> 'name', ''), a.name), coalesce(o.o ->> 'blurb', a.blurb), coalesce(nullif(o.o ->> 'icon', ''), a.icon), coalesce(nullif(o.o ->> 'section', ''), a.section), a.added
+  from a cross join lateral (select coalesce(s -> 'cards' -> a.id, '{}') as o) o;
+$$;
+create or replace function public.aix_home_card_say(p_id text, s jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('Name', c.name, 'Words under it', c.blurb, 'Sign', c.icon, 'Section', coalesce((select x.name from aix_home_sections(s) x where x.id = c.section), c.section),
+    'Who sees it', case s -> 'cards' -> c.id ->> 'show' when 'everyone' then 'Everyone, even signed out' when 'signedIn' then 'Anyone signed in' when 'hidden' then 'Nobody' when 'roles' then 'Only ' || coalesce((select string_agg(coalesce(r.label, k), ', ' order by r.sort, k) from jsonb_array_elements_text(s -> 'cards' -> c.id -> 'roles') k left join roles r on r.key = k), 'nobody') else 'As it comes: who may open it' end,
+    'Place', coalesce('After ' || (select y.name from aix_home_cards(s) y where y.section = c.section and y.n < c.n order by y.n desc limit 1), 'First'))
+  from aix_home_cards(s) c where c.id = p_id;
+$$;
+create or replace function public.aix_admin_home_card(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform aix_put_settings('onesolar', aix_admin_home_card_shows(a) -> 'print' -> 'then'); return '{}'; end; $$;
+create or replace function public.aix_admin_home_card_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare s jsonb := coalesce((select value from app_settings where key = 'onesolar'), '{}'); c record; b record; o jsonb; v jsonb; v_ids text[]; v_after text; v_roles text[]; v_section text; f jsonb := '{}';
+begin
+  perform aix_admin_only('site.customize', 'change the home screen');
+  select * into c from aix_home_cards(s) x where x.id = lower(btrim(a ->> 'which')) or ai_plain_key(x.name) = ai_plain_key(a ->> 'which') order by x.id <> lower(btrim(a ->> 'which')) limit 1;
+  if c.id is null then raise exception 'There is no card called "%". There are: %.', left(a ->> 'which', 60), (select string_agg(name, ', ' order by n) from aix_home_cards(s)); end if;
+  f := jsonb_build_object('which', c.id); o := coalesce(s -> 'cards' -> c.id, '{}');
+  if (a ->> 'as_it_came')::boolean then
+    perform aix_not_with(a, '{name,words,sign,section,who_sees,positions,after}', 'as_it_came');
+    if c.added then raise exception 'That is a link somebody added. admin_home_link changes or removes it.'; end if;
+    if o = '{}' then raise exception 'It is as it came already.'; end if;
+    o := '{}';
+  else
+    if not a ?| array['name', 'words', 'sign', 'section', 'who_sees', 'positions', 'after'] then raise exception 'Say what to change.'; end if;
+    if c.added and a ?| array['name', 'words', 'sign'] then raise exception 'That is a link somebody added. admin_home_link changes its words.'; end if;
+    if a ? 'name' and btrim(a ->> 'name') = '' then raise exception 'Give it a name.'; end if;
+    if a ? 'positions' and coalesce(a ->> 'who_sees', '') <> 'positions' then raise exception '"positions" goes with who_sees "positions".'; end if;
+    if a ->> 'who_sees' = 'positions' then
+      v_roles := array(select distinct aix_role(x) from aix_texts(a -> 'positions') x); f := f || jsonb_build_object('positions', to_jsonb(v_roles));
+      if v_roles = '{}' then raise exception 'Say which positions.'; end if;
+    end if;
+    select x.* into b from aix_home_apps() x where x.id = c.id;
+    -- as the page keeps them: only what isn't as it came
+    if a ? 'name' then o := o - 'name' || case when btrim(a ->> 'name') <> b.name then jsonb_build_object('name', btrim(a ->> 'name')) else '{}' end; end if;
+    if a ? 'words' then o := o - 'blurb' || case when btrim(a ->> 'words') <> b.blurb then jsonb_build_object('blurb', btrim(a ->> 'words')) else '{}' end; end if;
+    if nullif(btrim(a ->> 'sign'), '') is not null then o := o - 'icon' || case when btrim(a ->> 'sign') <> b.icon then jsonb_build_object('icon', btrim(a ->> 'sign')) else '{}' end; elsif a ? 'sign' then raise exception 'Give it a sign, like an emoji.'; end if;
+    if a ? 'who_sees' then o := o - '{show,roles}'::text[] || case a ->> 'who_sees' when 'as_it_comes' then '{}' when 'positions' then jsonb_build_object('show', 'roles', 'roles', to_jsonb(v_roles)) else jsonb_build_object('show', case a ->> 'who_sees' when 'signed_in' then 'signedIn' when 'nobody' then 'hidden' else 'everyone' end) end; end if;
+    if a ? 'section' then
+      select x.id into v_section from aix_home_sections(s) x where x.id = a ->> 'section' or ai_plain_key(x.name) = ai_plain_key(a ->> 'section') limit 1;
+      if v_section is null then raise exception 'There is no section called "%". There are: %.', left(a ->> 'section', 60), (select string_agg(name, ', ' order by n) from aix_home_sections(s)); end if;
+      f := f || jsonb_build_object('section', v_section);
+      o := o - 'section' || case when v_section <> coalesce(b.section, 'links') then jsonb_build_object('section', v_section) else '{}' end;
+    end if;
+  end if;
+  v := s || jsonb_build_object('cards', coalesce(s -> 'cards', '{}') - c.id || case when o <> '{}' then jsonb_build_object(c.id, o) else '{}' end);
+  if a ? 'after' then
+    v_section := (select x.section from aix_home_cards(v) x where x.id = c.id);
+    if btrim(a ->> 'after') <> '' then
+      select x.id into v_after from aix_home_cards(v) x where x.section = v_section and x.id <> c.id and (x.id = a ->> 'after' or ai_plain_key(x.name) = ai_plain_key(a ->> 'after')) limit 1;
+      if v_after is null then raise exception '"%" isn''t another card in the same section.', left(a ->> 'after', 60); end if;
+      f := f || jsonb_build_object('after', v_after);
+    end if;
+    v_ids := array(select x.id from aix_home_cards(v) x where x.id <> c.id order by x.n);
+    v_ids := case when v_after is null then coalesce(v_ids[:coalesce((select min(i) from generate_subscripts(v_ids, 1) i join aix_home_cards(v) x on x.id = v_ids[i] where x.section = v_section), 1) - 1], '{}') || c.id || v_ids[coalesce((select min(i) from generate_subscripts(v_ids, 1) i join aix_home_cards(v) x on x.id = v_ids[i] where x.section = v_section), 1):]
+      else v_ids[:array_position(v_ids, v_after)] || c.id || v_ids[array_position(v_ids, v_after) + 1:] end;
+    v := v || jsonb_build_object('order', to_jsonb(v_ids));
+  end if;
+  if aix_home_card_say(c.id, v) = aix_home_card_say(c.id, s) then raise exception 'It is like that already.'; end if;
+  return jsonb_build_object('title', 'Change this card on the home screen?', 'yes', 'Change it', 'name', c.name, 'rows', (select coalesce(jsonb_agg(jsonb_build_array(k, coalesce(w.x, ''), z.x) order by array_position('{Name,Words under it,Sign,Section,Who sees it,Place}', k)), '[]') from jsonb_each_text(aix_home_card_say(c.id, v)) z(k, x) join jsonb_each_text(aix_home_card_say(c.id, s)) w(k, x) using (k) where w.x is distinct from z.x),
+    'warning', 'For everyone on the team. It only tidies the home screen: who can open an app stays as it is.', 'print', jsonb_build_object('now', s, 'then', v), 'fields', a || f);
+end;
+$$;
+
 create or replace function public.aix_admin_home_link(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$ begin perform aix_put_settings('onesolar', aix_admin_home_link_shows(a) -> 'print' -> 'then'); return '{}'; end; $$;
@@ -4180,7 +4276,7 @@ begin
     if exists (select 1 from jsonb_array_elements(coalesce(s -> 'links', '[]')) x where x ->> 'id' = v_id or ai_plain_key(x ->> 'name') = ai_plain_key(a ->> 'name')) then raise exception 'There is a link with that name already.'; end if;
   else
     select x into o from jsonb_array_elements(coalesce(s -> 'links', '[]')) x where x ->> 'id' = a ->> 'which' or ai_plain_key(x ->> 'name') = ai_plain_key(a ->> 'which') limit 1;
-    if o is null then raise exception 'There is no added link called "%". There are: %. The app cards are changed on the website.', left(a ->> 'which', 60), coalesce((select string_agg(x ->> 'name', ', ') from jsonb_array_elements(coalesce(s -> 'links', '[]')) x), 'none'); end if;
+    if o is null then raise exception 'There is no added link called "%". There are: %. admin_home_card changes the cards of the apps.', left(a ->> 'which', 60), coalesce((select string_agg(x ->> 'name', ', ') from jsonb_array_elements(coalesce(s -> 'links', '[]')) x), 'none'); end if;
     v_id := o ->> 'id';
   end if;
   if w = 'add' then perform aix_not_with(a, '{which}', w); end if;
@@ -4506,6 +4602,7 @@ select public.ai_abilities_add($json$[
  {"name":"admin_restore_settings","app":"","kind":"prepare","title":"Go back to earlier settings","description":"Put back an earlier version of one group of settings. Not for approval rules, the order form or how pages look.","words":"admin undo revert","props":{"id":{"type":"integer","description":"From admin_settings_history"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id"]},
  {"name":"admin_list_line","app":"","kind":"prepare","title":"Change a list on the order form","description":"Add, rename or remove one choice of a dropdown on the order form, like a priority.","words":"admin option dropdown vendor unit","props":{"list":{"type":"string","maxLength":80,"description":"The field, like Priority"},"action":{"type":"string","enum":["add","rename","remove"]},"line":{"type":"string","maxLength":120},"new_name":{"type":"string","maxLength":120},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["list","action","line"],"permissions":["settings.edit"]},
  {"name":"admin_home_link","app":"","kind":"prepare","title":"Change a link on the home screen","description":"Add, change or remove a link card on the home screen.","words":"admin hub card website","props":{"action":{"type":"string","enum":["add","change","remove"]},"which":{"type":"string","maxLength":80,"description":"The link that is there"},"name":{"type":"string","maxLength":60},"address":{"type":"string","maxLength":500,"description":"https://…, or a folder of this site"},"words":{"type":"string","maxLength":200},"sign":{"type":"string","maxLength":8,"description":"An emoji"},"for_everyone":{"type":"boolean","description":"Also people who aren't signed in"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action"],"permissions":["site.customize"]},
+ {"name":"admin_home_card","app":"","kind":"prepare","title":"Change a card on the home screen","description":"Rename an app's card, change its words, sign, section or place, choose who sees it, or put it back as it came.","words":"admin hub customize hide app","props":{"which":{"type":"string","maxLength":80,"description":"The card, like Orders"},"name":{"type":"string","maxLength":40},"words":{"type":"string","maxLength":140},"sign":{"type":"string","maxLength":8,"description":"An emoji"},"section":{"type":"string","maxLength":60,"description":"Like Team apps"},"who_sees":{"type":"string","enum":["as_it_comes","everyone","signed_in","positions","nobody"]},"positions":{"type":"array","description":"With who_sees positions"},"after":{"type":"string","maxLength":80,"description":"The card before it in its section. Empty for first"},"as_it_came":{"type":"boolean","description":"Undo every change to it"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["which"],"permissions":["site.customize"]},
  {"name":"admin_message","app":"","kind":"prepare","title":"Change a message the site sends","description":"The subject and text of one kind of email, and whether it goes out by email or to Teams.","words":"admin notification template wording","props":{"message":{"type":"string","maxLength":40,"description":"Like approved, from admin_settings notifications"},"subject":{"type":"string","maxLength":200},"body":{"type":"string","maxLength":4000,"description":"The whole text. Words like {title} are filled in"},"by_email":{"type":"boolean"},"to_teams":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["message"],"permissions":["site.admin"]},
  {"name":"admin_sent","app":"","kind":"read","title":"Messages that were sent or failed","description":"Emails and Teams posts the site sent, that wait, or that failed and why.","words":"admin notification outbox delivery","props":{"show":{"type":"string","enum":["problems","waiting","all"]},"limit":{"type":"integer","min":1,"max":50}},"permissions":["site.admin"]},
  {"name":"admin_send_again","app":"","kind":"prepare","title":"Send failed messages again","description":"Try messages again that failed.","words":"admin notification retry","props":{"ids":{"type":"array","maxItems":20,"description":"From admin_sent"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["ids"],"permissions":["site.admin"]},

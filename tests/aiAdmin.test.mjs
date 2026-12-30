@@ -132,6 +132,25 @@ await test('SharePoint folders', async () => {
   await t.confirm(admin);
   assert.equal((await t.look(admin, 'admin_sharepoint')).folders.find((f) => f.folder === 'Zeta stuff').goes_to, 'Zeta One');
 });
+await test('the cards of the home screen', async () => {
+  const { APPS, SECTIONS } = await import('../hub/apps.js');
+  assert.deepEqual((await all('select id, name, blurb, icon, section from aix_home_apps() order by n')), APPS.map(({ id, name, blurb, icon, section }) => ({ id, name, blurb, icon, section: section || 'apps' })));
+  assert.deepEqual((await all("select id, name from aix_home_sections('{}') order by n")), SECTIONS);
+  const cards = async () => (await value('onesolar')).cards?.orders, no = async () => t.by(admin, 'ai_request_decide', (await t.waiting(admin))[0].id, false);
+  await t.does(admin, 'admin_home_card', { which: 'Orders', name: 'Buying', words: 'Buy things.', sign: '🛒', section: 'Links', who_sees: 'positions', positions: ['Treasurer'], after: '', note: 'x' }, { other: { which: 'Events', section: 'Engineering tools', positions: ['Admin'], after: 'Solar Gators website' } });
+  await t.confirm(admin);
+  assert.deepEqual(await cards(), { name: 'Buying', blurb: 'Buy things.', icon: '🛒', section: 'links', show: 'roles', roles: ['treasurer'] });
+  assert.equal((await all("select id from aix_home_cards((select value from app_settings where key = 'onesolar')) where section = 'links' order by n"))[0].id, 'orders');
+  await t.refused(/like that already/, admin, 'admin_home_card', { which: 'orders', name: 'Buying' });
+  await t.does(admin, 'admin_home_card', { which: 'Buying', as_it_came: true });
+  await t.confirm(admin);
+  assert.equal(await cards(), undefined);
+  await t.does(admin, 'admin_home_card', { which: 'Events', after: 'Inventory' });
+  await t.confirm(admin);
+  const ids = (await all("select id from aix_home_cards((select value from app_settings where key = 'onesolar')) order by n")).map((x) => x.id);
+  assert.equal(ids[ids.indexOf('events') - 1], 'inventory');
+  await t.refused(/./, mel, 'admin_home_card', { which: 'Events', who_sees: 'nobody' });
+});
 await test('every field somebody says yes to is on the page', async () => {
   const no = async () => t.by(admin, 'ai_request_decide', (await t.waiting(admin))[0].id, false);
   const label = (k) => one('select label from permissions where key = $1', [k]).then((r) => r.label);

@@ -18,25 +18,25 @@ Triggers: scopex_tone
 ## Functions the website calls (9)
 
 - `division_colors()` → jsonb · 165:35
-- `scope_add(body jsonb)` → jsonb · 174:2836
-- `scope_changes(before bigint, topic text)` → jsonb · 174:2925
-- `scope_check(id text, on bool, version int)` → jsonb · 174:2865
+- `scope_add(body jsonb)` → jsonb · 174:3258
+- `scope_changes(before bigint, topic text)` → jsonb · 174:3347
+- `scope_check(id text, on bool, version int)` → jsonb · 174:3287
 - `scope_home()` → jsonb · 162:401
 - `scope_places(places jsonb)` → jsonb · 162:327
-- `scope_remove(id text)` → jsonb · 174:2848
-- `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 174:2819
-- `scope_undo(change bigint, later bool)` → jsonb · 174:2912
+- `scope_remove(id text)` → jsonb · 174:3270
+- `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 174:3241
+- `scope_undo(change bigint, later bool)` → jsonb · 174:3334
 
 ## Helpers, only used inside the database (20)
 
-- `scopex_add_do(body jsonb)` → jsonb · 174:2822
+- `scopex_add_do(body jsonb)` → jsonb · 174:3244
 - `scopex_ces(p text)` → text[] · 162:85
-- `scopex_changes_do(before bigint, topic text)` → jsonb · 174:2915
-- `scopex_check_do(id text, on bool, version int)` → jsonb · 174:2851
+- `scopex_changes_do(before bigint, topic text)` → jsonb · 174:3337
+- `scopex_check_do(id text, on bool, version int)` → jsonb · 174:3273
 - `scopex_chiefs(ce text)` → uuid[] · 162:180
 - `scopex_clean(kind text, key text, value jsonb)` → jsonb · 162:90
 - `scopex_edits(user uuid)` → bool · 162:48
-- `scopex_get(kind text, id text)` → scope_records · 174:2791 · The page's functions refuse an AI on purpose (162). Each body moves, word for word, to a closed function with…
+- `scopex_get(kind text, id text)` → scope_records · 174:3213 · The page's functions refuse an AI on purpose (162). Each body moves, word for word, to a closed function with…
 - `scopex_hold(kind text, id text)` → scope_records · 162:253
 - `scopex_me()` → text · 162:70
 - `scopex_name(kind text, body jsonb)` → text · 162:162
@@ -44,10 +44,10 @@ Triggers: scopex_tone
 - `scopex_need_look()` → void · 162:55
 - `scopex_part(body jsonb, key text)` → jsonb · 162:77
 - `scopex_put(kind text, id text, new jsonb, text text, takes_back bigint)` → bigint · 162:218
-- `scopex_remove_do(id text)` → jsonb · 174:2839
-- `scopex_save_do(kind text, id text, set jsonb, was jsonb)` → jsonb · 174:2802
+- `scopex_remove_do(id text)` → jsonb · 174:3261
+- `scopex_save_do(kind text, id text, set jsonb, was jsonb)` → jsonb · 174:3224
 - `scopex_tell(kind text, id text, before jsonb, after jsonb, text text)` → void · 162:192
-- `scopex_undo_do(change bigint, later bool)` → jsonb · 174:2868
+- `scopex_undo_do(change bigint, later bool)` → jsonb · 174:3290
 - `scopex_words(keys text[])` → text · 162:153
 
 ## Trigger functions (1)

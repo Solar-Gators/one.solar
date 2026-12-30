@@ -149,6 +149,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_eval_check_kind": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "ai_eval_kinds": {
   "args": "",
   "returns": "TABLE(id text, name text, settings jsonb, writes boolean, self_eval boolean)",

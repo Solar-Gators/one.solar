@@ -111,7 +111,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
 - `eval_self_submit(id uuid, submit bool)` → void · 036:969
 - `eval_set_status(id uuid, status text)` → void · 150:37 · 036's, with the keeper: may share it and stop sharing it, never take it back to a draft.
-- `eval_stage_reads(status text, s jsonb, who text)` → bool · 174:2396 · signed-out too
+- `eval_stage_reads(status text, s jsonb, who text)` → bool · 174:2589 · signed-out too
 - `eval_start_review(self uuid)` → uuid · 036:1023
 - `eval_template_remove(id uuid)` → void · 036:1363 · needs `evals.templates`
 - `eval_template_save(track text, label text, note text, based_on uuid, rubric jsonb)` → uuid · 036:1339 · needs `evals.templates` · Rubrics (Edit eval rubrics)
