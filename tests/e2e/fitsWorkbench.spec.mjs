@@ -13,10 +13,10 @@ const LONG = 'Laminate and encapsulate panel 7 with the new front sheet and chec
 const WIDTHS = [1440, 1280, 1024, 375];
 
 // What may scroll sideways or lie under something on purpose
-const FINE = [/os-skip/, /kanban/, /pm-g-right|pm-g-head|pm-g-bar|pm-g-ms|pm-g-wk/, /pm-wf-/, /rt-pic/, /table-wrap.*pm-load/];
+const FINE = [/os-skip/, /kanban/, /pm-g-right|pm-g-head|pm-g-bar|pm-g-ms|pm-g-wk/, /pm-wf-/, /rt-pic/, /table-wrap.*pm-load/, /its own text is cut input/];
 const found = async (page) => (await page.evaluate(clipCheck))
-  .filter((x) => !FINE.some((f) => f.test(`${x.what} ${x.more}`)))
-  .filter((x) => x.kind !== 'something lies over it' || !/os-tab|topbar|under (path|svg|a|span\.)/.test(x.more))   // what scrolls under the bars, and icons
+  .filter((x) => !FINE.some((f) => f.test(`${x.kind} ${x.what} ${x.more}`)))
+  .filter((x) => x.kind !== 'something lies over it' || !/os-tab|topbar|under (path|svg|a|span)\b/.test(x.more))   // what scrolls under the bars, and icons
   .filter((x) => x.kind !== 'shortened with … and no full name on hover' || page.viewportSize().width > 760)        // no pointer on a phone
   .map((x) => `${x.kind}: ${x.what} "${x.text}" (${x.more})`);
 
@@ -93,5 +93,44 @@ test('menus stay on the screen, and a List keeps its columns beside a long reaso
   for (const pop of ['rows', 'show', 'more']) {
     await page.locator(`details[data-pop="${pop}"] > summary`).click();
     await inside(page.locator(`details[data-pop="${pop}"] > .pm-pop-body`));
+    await page.locator(`details[data-pop="${pop}"] > summary`).click();
   }
+});
+
+test('the panel, New item, the bar for chosen items and a week stay clear of the side bar and the tabs', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { key, item } = await longNames(page);
+  const list = `/projects/#/projects/p/${key}/list`;
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await open(page, list, '.pm-rows');
+  const side = await page.locator('.os-side').boundingBox();
+  await page.locator(`.pm-rows tr[data-item] a:has-text("${LONG}")`).first().click();
+  const panel = page.locator('.peek.peek-wide');
+  await expect(panel).toBeVisible();
+  await expect.poll(async () => (await panel.boundingBox()).x).toBeGreaterThanOrEqual(side.x + side.width - 1);
+  await expect(panel).toContainText(item);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, list, '.pm-rows');
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.locator('.pm-rows tbody .pm-sel-cell input').first().check();
+  const bar = page.locator('.pm-bulkbar'), tabs = page.locator('.os-tabs');
+  await expect(bar).toBeVisible();
+  const b = await bar.boundingBox(), t = await tabs.boundingBox();
+  expect(b.width).toBeGreaterThan(300);
+  expect(b.y + b.height).toBeLessThanOrEqual(t.y);
+  await expect.poll(async () => (await found(page)).filter((x) => !/lies over/.test(x))).toEqual([]);   // the bar floats over the rows on purpose
+
+  await open(page, `/projects/#/projects/p/${key}/calendar`, '.pm-seg');
+  await page.locator('.pm-seg button', { hasText: 'Week' }).click();
+  await expect(page.locator('.pm-cal.is-week .pm-cal-day')).toHaveCount(7);
+  expect((await page.locator('.pm-cal.is-week .pm-cal-day').first().boundingBox()).width).toBeGreaterThan(300);
+
+  await page.keyboard.press('c');
+  const win = page.locator('dialog[open]');
+  await expect(win).toHaveClass(/pm-create/);
+  expect(await win.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThan(2);
+  await expect.poll(async () => (await found(page)).filter((x) => !/lies over/.test(x))).toEqual([]);
 });

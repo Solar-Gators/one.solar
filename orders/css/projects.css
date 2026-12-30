@@ -74,10 +74,11 @@
 .pm-mine { table-layout: fixed; }
 .pm-mine td { height: 40px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 641px) { .pm-mine td:is(.pm-mine-title, .pm-mine-space) { padding-block: 8px; white-space: normal; overflow-wrap: break-word; } }
-.pm-mine th.pm-mine-space { width: max(15%, 134px); }
+.pm-mine th.pm-mine-space { width: 15%; }
 .pm-mine th.pm-mine-wait { width: 15%; }
 .pm-mine th.pm-mine-due { width: 118px; }
 .pm-mine th.pm-mine-status { width: 150px; }
+@media (min-width: 641px) and (max-width: 1140px) { .pm-mine th.pm-mine-space { width: 140px; } .pm-mine th.pm-mine-wait { width: 88px; } .pm-mine th.pm-mine-status { width: 132px; } }
 .pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
 .pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
 /* 151: who waits for this item, and jobs nobody has */
@@ -157,7 +158,7 @@
   .pm-rows td[data-col="title"] { flex: 1 0 100%; width: 100%; }
   .pm-rows .pm-tree-row.pm-tree-row td[data-col="title"] { padding-left: calc(var(--depth, 0) * 16px); }
   .is-picking .pm-rows td.pm-sel-cell { display: block; width: 24px; }
-  .is-picking .pm-rows td[data-col="title"] { flex: 1 1 calc(100% - 40px); width: auto; }
+  .is-picking .pm-rows td[data-col="title"] { flex: 1 1 0; width: auto; min-width: calc(100% - 44px); max-width: calc(100% - 34px); }
   .pm-rows .pm-t { flex-wrap: wrap; gap: 4px 10px; }
   .pm-rows .pm-t .pm-t-stuck { flex: 1 1 100%; min-width: 0; max-width: 100%; margin: 0; padding-left: 34px; justify-content: flex-start; }
   .pm-rows .pm-t > .pm-t-main.pm-t-main { flex: 1 1 60%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
@@ -496,7 +497,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-bl-owner { flex: none; width: clamp(150px, 15vw, 270px); font-size: 13.5px; overflow-wrap: anywhere; }
 @media (min-width: 641px) and (max-width: 1140px) {   /* the title has the line, the rest goes under it */
   .pm-bl-row { flex-wrap: wrap; gap: 4px 10px; }
-  .pm-bl-main { flex: 1 1 calc(100% - 40px); }
+  .pm-bl-main { flex: 1 1 0; min-width: calc(100% - 70px); }
   .pm-bl-est { margin-left: 30px; }
   .pm-bl-owner { flex: 1; width: auto; }
 }
@@ -718,7 +719,11 @@ a.pm-project:hover { border-color: var(--orange); }
   .pm-cal.is-month .is-today > .pm-cal-num { flex: 0 0 auto; margin-right: 50%; }
   .pm-cal.is-month .pm-cal-item { position: relative; width: 20px; }
   .pm-cal.is-month .pm-cal-words { position: absolute; width: 1px; height: 1px; padding: 0; }
-  .pm-cal.is-week .pm-cal-item { flex-direction: column; gap: 1px; font-size: 11px; }
+  /* a week: the days under each other, seven columns were too narrow for words */
+  .pm-cal.is-week .pm-cal-dow { display: none; }
+  .pm-cal.is-week .pm-cal-week { grid-template-columns: minmax(0, 1fr); }
+  .pm-cal.is-week .pm-cal-day { min-height: 44px; padding: 8px 10px; border-left: 0; }
+  .pm-cal.is-week .pm-cal-day:first-child { border-top: 0; }
   .pm-cal-late > strong { flex: 1 1 0; min-width: 0; }
   .pm-cal-late > span { flex: 1 0 100%; order: 1; }
 }
@@ -782,6 +787,8 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-ie.is-saving { opacity: .6; cursor: progress; }
 .pm-ie.is-saving::after { content: ""; width: 10px; height: 10px; border: 2px solid var(--muted); border-right-color: transparent; border-radius: 50%; animation: pm-spin .7s linear infinite; }
 .pm-ie progress { width: 80px; }
+.pm-ie:has(> progress) { white-space: nowrap; }
+.pm-side-card .pm-ie progress { width: 60px; }
 .pm-ie-ro { display: inline-flex; align-items: center; gap: 6px; }
 .pm-ie-ro.is-ask { border: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: help; }
 .pm-ie-ro.is-ask:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
@@ -803,8 +810,10 @@ tr.is-picked td { background: color-mix(in srgb, var(--orange) 7%, var(--surface
 .pm-bulkbar { position: fixed; z-index: 990; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
   padding: 8px 10px 8px 16px; max-width: calc(100vw - 32px); background: var(--surface); color: var(--text); border: 1px solid var(--orange); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .2); }
 .pm-bulkbar[hidden] { display: none; }
+@media (min-width: 1024px) { .pm-bulkbar { left: calc(50% + var(--side-w, 0px) / 2); width: max-content; max-width: calc(100vw - var(--side-w, 0px) - 32px); } }   /* in the middle of the page, not of the window: the side bar covered its start */
 .pm-bulkbar-x { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 6px; }
 body:has(.pm-bulkbar:not([hidden])) .pm-toast { bottom: 84px; }
+@media (max-width: 759px) { .pm-bulkbar.pm-bulkbar { bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 8px); } }   /* above the tabs along the bottom */
 
 /* quick add */
 .pm-qa { display: flex; gap: 6px; align-items: center; margin: 8px 0; }
@@ -868,7 +877,7 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 
 @media (max-width: 860px) {
   .pm-qa-more, .kcard .pm-pickbox, .pm-g-label .pm-pickbox, .pm-bl-row .pm-pickbox { opacity: 1; }
-  .pm-bulkbar { bottom: 10px; padding: 8px; }
+  .pm-bulkbar { left: 8px; right: 8px; bottom: 10px; max-width: none; padding: 8px; transform: none; }
   .pm-g-panel-row { grid-template-columns: 64px minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1311,7 +1320,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
   .pm-t:has(> .pm-t-stuck) { flex-wrap: wrap; row-gap: 4px; }
   .pm-t:has(> .pm-t-stuck) > .pm-t-main { min-width: 60px; }
   .pm-t > .pm-t-stuck.pm-t-stuck { flex: 1 1 100%; max-width: 100%; margin: 0; padding-left: 34px; justify-content: flex-start; }
-  .pm-t-stuck.pm-t-stuck > span { max-width: 200px; }
+  .pm-t-stuck.pm-t-stuck > span { max-width: 150px; }
 }
 @media (min-width: 761px) and (max-width: 1240px) { .pm-rows :is(th, td) { padding-inline: 6px; } }
 .pm-t-main > a { color: var(--text); font-weight: 600; text-decoration: none; }
