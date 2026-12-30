@@ -1,0 +1,112 @@
+/**
+ * Admin through an AI: reading, and changes that wait for the person's press, one at a time with what it was.
+ *
+ *   node tests/aiAdmin.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { aiTeam, tests } from './support/ai-team.mjs';
+
+const t = await aiTeam();
+const { db, one, all, admin } = t;
+const { test, done } = tests('Admin, through an AI');
+const mel = await t.person('Mel Member', ['member']), tia = await t.person('Tia Treasurer', ['treasurer', 'member']);
+const value = async (key) => (await one('select value from app_settings where key = $1', [key]))?.value;
+const text = (x) => JSON.stringify(x);
+// workflow.js itself loads the Supabase library from the web, so its list is read from the file
+const page = readFileSync(new URL('../orders/js/workflow.js', import.meta.url), 'utf8').split('export const PLACEHOLDERS = [')[1].split('\n];')[0];
+const words = [...page.matchAll(/^\s*\['(\w+)'/gm)].map((m) => m[1]);
+
+await test('settings and their history: read as the page allows, back to a version', async () => {
+  assert.match(text(await t.look(mel, 'admin_settings', { group: 'general', q: 'season' })), /2026-2027|season/);
+  await t.does(admin, 'admin_home_link', { action: 'add', name: 'Rules', address: 'https://example.org/rules', words: 'The rulebook' });
+  assert.match(text(await t.waiting(admin)), /https:\/\/example\.org\/rules/);
+  await t.confirm(admin);
+  const link = (await value('onesolar')).links.find((l) => l.name === 'Rules');
+  assert.deepEqual([link.href, (await value('onesolar')).cards[link.id].show], ['https://example.org/rules', 'signedIn']);
+  await t.does(admin, 'admin_home_link', { action: 'change', which: 'Rules', words: 'All rules' });
+  assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Words under it', 'The rulebook → All rules']]);
+  await t.confirm(admin);
+  const v = (await t.look(admin, 'admin_settings_history', { group: 'onesolar' })).versions;
+  await t.does(admin, 'admin_restore_settings', { id: v[1].id });
+  assert.match(text(await t.waiting(admin)), /All rules → The rulebook/);
+  await t.confirm(admin);
+  assert.equal((await value('onesolar')).links[0].blurb, 'The rulebook');
+  await t.refused(/must start with https/, admin, 'admin_home_link', { action: 'add', name: 'x', address: 'javascript:alert(1)' });
+  await t.refused(/isn't used with remove/, admin, 'admin_home_link', { action: 'remove', which: 'Rules', words: 'x' });
+  await t.refused(/./, mel, 'admin_home_link', { action: 'remove', which: 'Rules' });
+  await db.query(`insert into settings_history (key, value) values ('workflow', '{"rules": []}')`);
+  await t.refused(/on the website only/, admin, 'admin_restore_settings', { id: (await one('select max(id)::int as id from settings_history')).id });
+});
+
+await test('one line of a list on the order form', async () => {
+  await t.refused(/./, mel, 'admin_list_line', { list: 'Priority', action: 'add', line: 'Later' });
+  await t.does(admin, 'admin_list_line', { list: 'Priority', action: 'add', line: 'Later' });
+  await t.confirm(admin);
+  assert.deepEqual((await value('form')).priorities, ['Normal', 'High', 'Urgent', 'Later']);
+  await t.does(admin, 'admin_list_line', { list: 'Priority', action: 'rename', line: 'Normal', new_name: 'Usual' });
+  assert.match(text(await t.waiting(admin)), /It was the usual one/);
+  await t.confirm(admin);
+  assert.deepEqual([(await value('form')).priorities[0], (await value('form')).defaultPriority], ['Usual', 'Usual']);
+  await t.refused(/people_save_place/, admin, 'admin_list_line', { list: 'Subsystem', action: 'add', line: 'x' });
+});
+
+await test('messages: the words, what failed, never one about an evaluation', async () => {
+  assert.ok(words.length > 20);
+  assert.deepEqual((await one('select aix_message_words() as w')).w, words);
+  await t.refused(/isn't a word a message can fill in/, admin, 'admin_message', { message: 'approved', subject: 'Yes: {titel}' });
+  await t.does(admin, 'admin_message', { message: 'approved', subject: 'Yes: {title}', to_teams: false });
+  assert.match(text(await t.waiting(admin)), /Approved: \{title\} → Yes: \{title\}.*Yes → No/);
+  await t.confirm(admin);
+  const n = await value('notifications');
+  assert.deepEqual([n.templates.approved.subject, n.events.approved, !!n.templates.approved.body], ['Yes: {title}', { email: true, teams: false }, true]);
+  const add = async (event, status, payload = {}) => (await one(`insert into notification_outbox (event, recipient_id, email, channel, payload, status, failed_at, attempts) values ($1, $2, 'a@ufl.edu', 'email', $3, $4, now(), 3) returning id::int as id`, [event, admin, payload, status])).id;
+  const ok = await add('approved', 'failed', { title: 'Bolts' }), secret = await add('eval_update', 'failed', { what: 'eval shared', app_path: 'evals/#/evals/1' });
+  const r = await t.look(admin, 'admin_sent');
+  assert.deepEqual([r.messages.map((m) => m.id), r.total], [[ok], 1]);
+  assert.match(await t.refused(/There is no message/, admin, 'admin_send_again', { ids: [String(secret)] }), new RegExp(`no message ${secret} here`));
+  await t.does(admin, 'admin_send_again', { ids: [String(ok)] });
+  await t.confirm(admin);
+  assert.equal((await one('select status from notification_outbox where id = $1', [ok])).status, 'pending');
+  await t.does(admin, 'admin_test_message');
+  assert.equal((await one(`select recipient_id from notification_outbox where event = 'test'`)).recipient_id, admin);
+  await t.refused(/./, tia, 'admin_sent');
+});
+
+await test('problems: reported by anyone, read and solved by Admins', async () => {
+  await t.does(mel, 'report_problem', { text: 'The button does nothing.', page: 'orders/' });
+  const r = (await t.look(admin, 'admin_problems', { reports_only: true })).problems[0];
+  assert.deepEqual([r.what, r.who], ['The button does nothing.', 'Mel Member']);
+  await t.refused(/./, mel, 'admin_problems');
+  await t.does(admin, 'admin_solve_problem', { id: r.id });
+  assert.equal((await one('select status from client_errors where id = $1', [r.id])).status, 'resolved');
+});
+
+await test('roles: one permission at a time, the others stay', async () => {
+  const label = (k) => one('select label from permissions where key = $1', [k]).then((r) => r.label);
+  await t.refused(/./, tia, 'admin_position', { action: 'allow', position: 'Member', permission: await label('site.admin') });
+  const before = (await all(`select permission from role_permissions where role = 'treasurer' order by 1`)).map((x) => x.permission);
+  await t.does(admin, 'admin_position', { action: 'allow', position: 'Treasurer', permission: await label('site.customize') });
+  await t.confirm(admin);
+  assert.deepEqual((await all(`select permission from role_permissions where role = 'treasurer' order by 1`)).map((x) => x.permission), [...before, 'site.customize'].sort());
+  await t.does(admin, 'admin_position', { action: 'add', new_name: 'Photographer' });
+  await t.confirm(admin);
+  await t.does(admin, 'admin_position', { action: 'rename', position: 'Photographer', new_name: 'Media' });
+  await t.confirm(admin);
+  await t.setRoles(mel, ['member', 'photographer']);
+  await t.does(admin, 'admin_position', { action: 'delete', position: 'Media' });
+  assert.match(text(await t.waiting(admin)), /Mel Member/);
+  await t.confirm(admin);
+  assert.equal(await one(`select 1 as x from roles where label = 'Media'`), undefined);
+  await t.refused(/isn't used with rename/, admin, 'admin_position', { action: 'rename', position: 'Treasurer', new_name: 'x', permission: 'y' });
+});
+
+await test('SharePoint folders', async () => {
+  await db.exec(`insert into org_divisions (name, sort) values ('Zeta', 91); insert into org_subsystems (division_id, name) select id, 'Zeta One' from org_divisions where name = 'Zeta'; insert into sharepoint_channels (library, folder, guessed) values ('Docs', 'Zeta stuff', true)`);
+  await t.refused(/./, mel, 'admin_sharepoint');
+  await t.does(admin, 'admin_set_sharepoint', { folder: 'Zeta stuff', goes_to: 'Zeta One' });
+  await t.confirm(admin);
+  assert.equal((await t.look(admin, 'admin_sharepoint')).folders.find((f) => f.folder === 'Zeta stuff').goes_to, 'Zeta One');
+});
+await db.close();
+done();

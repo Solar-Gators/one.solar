@@ -245,5 +245,14 @@ await test('after the start: people changes, sponsors and what is kept', async (
   assert.deepEqual((await all('select name from sponsor_cards where season = $1', [season])).map((x) => x.name), ['Ford']);
   assert.ok((await t.look(admin, 'season_past')).season < season);
 });
+await test('an app the team left out for AIs is left out here too', async () => {
+  const look = () => t.look(admin, 'people_open', { person: 'Ada Admin' });
+  await db.query(`insert into app_settings (key, value) values ('ai', '{"on": true, "ceiling": "admin", "apps_off": ["projects", "orders"]}') on conflict (key) do update set value = app_settings.value || '{"apps_off": ["projects", "orders"]}'`);
+  const r = await look();
+  assert.deepEqual([r.open_work, r.requests], [undefined, undefined]);
+  await t.refused(/left this app out/, admin, 'season_plan', { show: 'orders' });
+  await db.query(`update app_settings set value = value || '{"apps_off": []}' where key = 'ai'`);
+  assert.ok((await look()).person);
+});
 await db.close();
 done();

@@ -149,9 +149,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_eval_kinds": {
+  "args": "",
+  "returns": "TABLE(id text, name text, settings jsonb, writes boolean, self_eval boolean)",
+  "anon": false
+ },
  "ai_eval_ok": {
   "args": "e evals",
   "returns": "boolean",
+  "anon": false
+ },
+ "ai_eval_pairs": {
+  "args": "p_type text",
+  "returns": "TABLE(subject uuid, evaluator uuid, assigned boolean)",
   "anon": false
  },
  "ai_evals": {
@@ -252,7 +262,7 @@
  "ai_moment": {
   "args": "p text",
   "returns": "timestamp with time zone",
-  "anon": true
+  "anon": false
  },
  "ai_money": {
   "args": "p numeric",
@@ -394,9 +404,29 @@
   "returns": "void",
   "anon": false
  },
+ "ai_scope_changes": {
+  "args": "p_before bigint, p_topic text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_do": {
+  "args": "p_what text, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_edits": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_scope_map": {
   "args": "p_q text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_records": {
+  "args": "p_kind text",
+  "returns": "TABLE(id text, name text, body jsonb, meets text[], places jsonb)",
   "anon": false
  },
  "ai_set_level": {
@@ -1078,6 +1108,11 @@
   "args": "p_id uuid, p_status text",
   "returns": "void",
   "anon": false
+ },
+ "eval_stage_reads": {
+  "args": "p_status text, s jsonb, p_who text",
+  "returns": "boolean",
+  "anon": true
  },
  "eval_start_review": {
   "args": "p_self uuid",

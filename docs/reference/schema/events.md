@@ -136,7 +136,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_delete_schedule(schedule uuid)` → void · 075:849
 - `ev_delete_series(series uuid)` → void · 075:1209
 - `ev_delete_shift(event uuid)` → void · 075:1006
-- `ev_going(event uuid)` → jsonb · 174:114
+- `ev_going(event uuid)` → jsonb · 174:143
 - `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 158:185 · 064's; new: with p_late said once the event is over, the time is the start: nobody knows the real one, and it…
 - `ev_invite_link(kind text, id uuid, new bool)` → text · 076:213
 - `ev_join_link(token text)` → jsonb · 076:253
@@ -199,7 +199,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_delete_event_075(id uuid)` → void · 075:1956
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
 - `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
-- `evx_going(event uuid)` → jsonb · 174:99 · Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person…
+- `evx_going(event uuid)` → jsonb · 174:128 · Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person…
 - `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 158:32
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71

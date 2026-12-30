@@ -42,7 +42,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 - **An app left out** in Admin → AI access is left out of every answer, not only of its own tools.
 - **Moves:** `get_item` lists only those this person can make, and what a move asks for. Moves that need an approval are named, never made.
 - **Events:** an answer to an invitation goes through `ev_rsvp`, like the buttons on the event's page. Only somebody invited, not after it is over or cancelled.
-- **CE Scope Map:** `scope_map` reads it for anyone on the team, as its page does (`ai_scope_map`), and says it is preliminary. 162's own functions, which also change it, stay closed to AIs.
+- **CE Scope Map:** `scope_map` reads it for anyone on the team, as its page does (`ai_scope_map`), and says it is preliminary. 162's own functions stay closed to AIs; changes go through doors of their own (`scope_save`, `scope_undo` and more), with the same checks.
 - **Solar Evals:** `evals` reads through the same read rules as the pages. On top of them, nobody's AI says that an eval about them exists before
   they may read it as its subject, even if a role lets them read every eval. Nothing is written or shared. Admin → AI access → Solar Evals turns it on and off.
 - **Orders:** `create_order_draft` only ever saves a draft (new, or from an earlier order like "Order again"). The person opens the link, adds what is missing (a
@@ -61,6 +61,13 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 **Adding an ability.** One row in the register `ai_abilities` and one function `aix_<name>(fields jsonb)`, in the app's own migration, ending with `select ai_abilities_add('[…]')`.
 The function is never `security definer`: it runs as the person and calls the function the page uses, never a copy of its rules. A *prepare* one has a second function, `aix_<name>_shows`,
 that says from the records what would happen; the yes counts only for exactly that (`ai_request_confirm`). Changing one thing in a record that is saved whole goes through `ai_changed`, which asks for the version.
+**Events, people, evals, the scope map, the Alumni page, the new season and Admin** are in `ai_people_and_events`:
+
+- An eval may be about the reader, so everything goes through `ai_eval_ok`, and evals are never named in handing over work or in the list of sent messages. `aix_eval()` has one refusal for "no such eval" and "not yours to know".
+- A page function that refuses AIs has its work in a closed `…_do` function. The page's function and the AI's door (`ai_…`) each check, then call it.
+- `aix_rows()` splits a long text over several rows, since one row of the confirm page holds 600 characters. `aix_change()` says old → new. `aix_not_with()` refuses a field that would be ignored. `aix_on()` asks if an app is left out for AIs.
+- Words that go on the public Alumni page get the page's own warnings (`aix_public_flags`, compared with `sgaa/idea.js` in `tests/aiAlumni.test.mjs`).
+
 The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind on a made-up table, and goes through every real one.
 
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `admin` now, so nobody's AI prepares anything until an Admin raises the team's limit.

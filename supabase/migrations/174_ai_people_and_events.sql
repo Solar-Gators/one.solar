@@ -114,6 +114,14 @@ $$;
 revoke execute on function public.ai_moment(text) from public, anon;
 grant execute on function public.ai_moment(text) to authenticated;
 
+/** Is an app open to AIs? One the team left out (Admin → AI access) is left out of every answer, so abilities that reach into another app ask here. */
+create or replace function public.aix_on(p_app text)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select not coalesce((select value -> 'apps_off' ? p_app from app_settings where key = 'ai'), false) $$;
+create or replace function public.aix_need_app(p_app text)
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$ begin if not aix_on(p_app) then raise exception 'The team left this app out for AIs. Its page on the website still works.'; end if; end; $$;
+
 -- ---- Events ------------------------------------------------------------------------------------------------------------------
 
 -- Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person the same way and lets their AI read what the page shows.
@@ -1300,14 +1308,14 @@ declare p profiles; v_season text := (select value ->> 'season' from app_setting
 begin
   select * into p from profiles where id = aix_anyone(a ->> 'person');
   v_roles := aix_roles_of(p.id);
-  if is_member(p.id) and (p.id = auth.uid() or has_permission('events.attendance') or has_permission('site.admin')) then v_att := aix_events_rates(jsonb_build_object('person', p.id)) -> 'rates' -> 0; end if;
+  if aix_on('events') and is_member(p.id) and (p.id = auth.uid() or has_permission('events.attendance') or has_permission('site.admin')) then v_att := aix_events_rates(jsonb_build_object('person', p.id)) -> 'rates' -> 0; end if;
   return ai_lean(jsonb_build_object('person', aix_name(p.id), 'email', p.email, 'state', case when 'alumni' = any(v_roles) then 'not on the team any more' when not is_member(p.id) then 'waiting to join' end,
     'roles', aix_role_names(v_roles), 'subsystems', aix_places(p.id), 'joined', os_day(coalesce(p.accepted_at, p.created_at)),
-    'open_work', (select ai_lean(jsonb_build_object('count', count(*), 'overdue', count(*) filter (where due_date < os_day(now())), 'next', (select jsonb_agg(ai_lean(jsonb_build_object('key', key, 'title', title, 'due', due_date)) order by due_date nulls last, key) from (select key, title, due_date from pm_items where owner_id = p.id and archived_at is null and category <> 'done' order by due_date nulls last, key limit 5) x)))
-      from pm_items where owner_id = p.id and archived_at is null and category <> 'done'),
-    'requests', (select ai_lean(jsonb_build_object('count', count(*), 'this_season', count(*) filter (where season = v_season), 'last', (select jsonb_agg(jsonb_build_object('number', request_number, 'title', title, 'status', status) order by created_at desc) from (select * from requests where created_by = p.id order by created_at desc limit 5) x))) from requests where created_by = p.id),
-    'shifts_coming', (select jsonb_agg(jsonb_build_object('shift', e.title, 'when', ai_when(e.starts_at)) order by e.starts_at) from ev_commitments c join ev_events e on e.id = c.event_id where c.user_id = p.id and c.status = 'confirmed' and e.cancelled_at is null and e.starts_at > now()),
-    'attendance', v_att - 'person', 'parts_used', (select jsonb_agg(ai_lean(jsonb_build_object('part', i.name, 'how_many', m.qty, 'on', m.occurred_on)) order by m.created_at desc) from (select * from inventory_movements where actor_id = p.id and kind in ('consume', 'direct_use') and not reversal order by created_at desc limit 5) m join inventory_items i on i.id = m.item_id),
+    'open_work', case when aix_on('projects') then (select ai_lean(jsonb_build_object('count', count(*), 'overdue', count(*) filter (where due_date < os_day(now())), 'next', (select jsonb_agg(ai_lean(jsonb_build_object('key', key, 'title', title, 'due', due_date)) order by due_date nulls last, key) from (select key, title, due_date from pm_items where owner_id = p.id and archived_at is null and category <> 'done' order by due_date nulls last, key limit 5) x)))
+      from pm_items where owner_id = p.id and archived_at is null and category <> 'done') end,
+    'requests', case when aix_on('orders') then (select ai_lean(jsonb_build_object('count', count(*), 'this_season', count(*) filter (where season = v_season), 'last', (select jsonb_agg(jsonb_build_object('number', request_number, 'title', title, 'status', status) order by created_at desc) from (select * from requests where created_by = p.id order by created_at desc limit 5) x))) from requests where created_by = p.id) end,
+    'shifts_coming', case when aix_on('events') then (select jsonb_agg(jsonb_build_object('shift', e.title, 'when', ai_when(e.starts_at)) order by e.starts_at) from ev_commitments c join ev_events e on e.id = c.event_id where c.user_id = p.id and c.status = 'confirmed' and e.cancelled_at is null and e.starts_at > now()) end,
+    'attendance', v_att - 'person', 'parts_used', case when aix_on('inventory') then (select jsonb_agg(ai_lean(jsonb_build_object('part', i.name, 'how_many', m.qty, 'on', m.occurred_on)) order by m.created_at desc) from (select * from inventory_movements where actor_id = p.id and kind in ('consume', 'direct_use') and not reversal order by created_at desc limit 5) m join inventory_items i on i.id = m.item_id) end,
     'link', ai_url('people/#/people/' || p.id)));
 end;
 $$;
@@ -1480,11 +1488,14 @@ declare v jsonb;
 begin
   begin v := hand_over_list(p_user);
   exception when insufficient_privilege then raise exception 'You can''t hand over this person''s work.'; end;
-  v := v || jsonb_build_object('groups', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'groups') g where g ->> 'kind' not in ('eval', 'finished')), 'others', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'others') g where g ->> 'kind' not in ('eval', 'finished')));
+  v := v || jsonb_build_object('groups', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'groups') g where g ->> 'kind' not in ('eval', 'finished') and aix_on(aix_held_app(g ->> 'kind'))), 'others', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'others') g where g ->> 'kind' not in ('eval', 'finished') and aix_on(aix_held_app(g ->> 'kind'))));
   if p_user <> auth.uid() and v -> 'groups' = '[]' and not has_permission('users.manage') then raise exception 'You can''t hand over this person''s work.'; end if;
   return v;
 end;
 $$;
+create or replace function public.aix_held_app(p text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case when p in ('item', 'space', 'builder', 'making') then 'projects' when p in ('sponsor', 'promise') then 'sponsors' when p = 'request' then 'orders' when p = 'event' then 'events' else '' end $$;
 create or replace function public.aix_held_word(p text)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select case p when 'item' then 'items' when 'space' then 'spaces' when 'builder' then 'builder_lists' when 'making' then 'things_to_make' when 'sponsor' then 'sponsors' when 'request' then 'orders' when 'event' then 'events' else p end $$;
@@ -1849,17 +1860,19 @@ begin
       select coalesce(jsonb_agg(ai_lean(jsonb_build_object('role', l.label, 'has_it', aix_name(l.has), 'gets_it', aix_name(l.gets), 'needs_an_admin', l.problem))), '[]') into v from aix_season_leads(p) l;
       return ai_list('leads', v, a) || jsonb_build_object('season', p -> 'season');
     when 'orders' then
+      perform aix_need_app('orders');
       select coalesce(jsonb_agg(ai_lean(jsonb_build_object('number', x -> 'number', 'title', x -> 'title', 'who', x -> 'requester', 'status', x -> 'status', 'season', x -> 'season', 'total', ai_money((x ->> 'total')::numeric), 'own_choice', p -> 'choices' -> 'orders' -> 'one' -> (x ->> 'id'))) order by x ->> 'number'), '[]') into v from jsonb_array_elements(p -> 'requests') x;
       return ai_list('orders', v, a) || jsonb_build_object('season', p -> 'season', 'choices', coalesce((p -> 'choices' -> 'orders') - array['one', 'purchases', 'funds'], '{}'));
     when 'spaces' then
+      perform aix_need_app('projects');
       select coalesce(jsonb_agg(ai_lean(jsonb_build_object('space', x -> 'name', 'open', x -> 'open', 'late', x -> 'late', 'without_an_owner', nullif(x ->> 'unowned', '0')::int, 'decided', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'choice', 'by', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'by', 'this_person_may_decide', x -> 'mine'))), '[]') into v from jsonb_array_elements(p -> 'spaces') x;
       return ai_list('spaces', v, a) || jsonb_build_object('season', p -> 'season');
     else
       return ai_lean(jsonb_build_object('season', p -> 'season', 'after', p -> 'from', 'started', case when jsonb_typeof(p -> 'started') = 'object' then jsonb_build_object('on', os_day((p -> 'started' ->> 'at')::timestamptz), 'by', p -> 'started' -> 'by', 'cannot_be_undone_because', nullif(p -> 'started' ->> 'undo_problem', '')) end,
         'steps', (select jsonb_agg(ai_lean(jsonb_build_object('step', n, 'what', v_steps[n], 'done', case when n = 5 then jsonb_typeof(p -> 'started') = 'object' else p -> 'done' ? n::text end, 'by', p -> 'done' -> n::text -> 'by'))) from generate_series(1, 7) n),
         'answers', (select jsonb_object_agg(k, c) from (select case coalesce(x ->> 'answer', '') when 'back' then 'coming_back' when '' then 'no_answer' else x ->> 'answer' end as k, count(*) as c from jsonb_array_elements(p -> 'people') x group by 1) y),
-        'orders_open', nullif(jsonb_array_length(p -> 'requests'), 0), 'spaces_undecided', (select nullif(count(*), 0) from jsonb_array_elements(p -> 'spaces') x where p -> 'choices' -> 'work' -> (x ->> 'id') is null),
-        'no_treasurer_next', not exists (select 1 from aix_season_leads(p) l where l.role = 'treasurer' and l.gets is not null), 'open_items_without_an_owner', (select jsonb_agg(x -> 'key') from jsonb_array_elements(coalesce(p -> 'started' -> 'unowned', '[]')) x), 'link', ai_url('admin/#/admin/new-season/1')))
+        'orders_open', case when aix_on('orders') then nullif(jsonb_array_length(p -> 'requests'), 0) end, 'spaces_undecided', (select nullif(count(*), 0) from jsonb_array_elements(p -> 'spaces') x where p -> 'choices' -> 'work' -> (x ->> 'id') is null),
+        'no_treasurer_next', not exists (select 1 from aix_season_leads(p) l where l.role = 'treasurer' and l.gets is not null), 'open_items_without_an_owner', case when aix_on('projects') then (select jsonb_agg(x -> 'key') from jsonb_array_elements(coalesce(p -> 'started' -> 'unowned', '[]')) x) end, 'link', ai_url('admin/#/admin/new-season/1')))
         || jsonb_build_object('note', 'Starting the season, and undoing it, is only on the website.');
   end case;
 end;
@@ -1874,6 +1887,7 @@ as $$
 declare p pm_projects; v_open int; q jsonb := season_questions();
 begin
   select * into p from pm_projects where archived_at is null and (id = aix_id(a ->> 'space') or lower(key) = lower(btrim(a ->> 'space')) or ai_plain_key(name) = ai_plain_key(a ->> 'space')) limit 1;
+  perform aix_need_app('projects');
   if p.id is null then raise exception 'There is no Space called "%" that this person can see.', left(a ->> 'space', 60); end if;
   select count(*) into v_open from pm_items where project_id = p.id and archived_at is null and category <> 'done';
   return jsonb_build_object('title', 'Decide about this Space''s unfinished work?', 'yes', 'Save the decision', 'name', p.name, 'link', 'projects/#/projects/' || p.key, 'after', case a ->> 'choice' when 'carry_on' then 'Carry on with it in ' || (q ->> 'season') when 'archive' then 'Archive all of it' else 'Leave it as it is' end,
@@ -2045,6 +2059,8 @@ declare v_season text := coalesce(a ->> 'season', (select from_season from seaso
 begin
   if v_season is null then raise exception 'No season has ended on one.solar yet.'; end if;
   v := finished_season(v_season); k := v -> 'kept';
+  if not aix_on('finances') then k := '{}'; v := v || '{"late": []}'; end if;
+  if not aix_on('sponsors') then v := v || '{"cards": []}'; end if;
   return ai_lean(jsonb_build_object('season', v_season, 'ended', os_day((v ->> 'ended')::timestamptz), 'kept', jsonb_typeof(k) = 'object',
     'budgets', (select jsonb_agg(jsonb_build_object('category', e.k, 'budget', ai_money(e.x::numeric)) order by e.k) from jsonb_each_text(coalesce(k -> 'budgets' -> 'amounts', '{}')) e(k, x) where e.x ~ '^\d+(\.\d+)?$'), 'notes', ai_cut(k ->> 'notes', 2000),
     'sponsors', (select jsonb_agg(ai_lean(jsonb_build_object('sponsor', x -> 'name', 'stage', x -> 'stage', 'amount', ai_money((x ->> 'amount')::numeric))) order by x ->> 'name') from jsonb_array_elements(v -> 'cards') x),
@@ -3197,6 +3213,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare i pm_items; v jsonb;
 begin
+  perform aix_need_app('projects');
   select * into i from pm_items where id = ai_item(p_item);
   if i.id is null then raise exception 'There is no item "%".', left(p_item, 60); end if;
   v := sgaa_ask_of(i.id);
@@ -3274,7 +3291,7 @@ end;
 $$;
 create or replace function public.aix_offer_say(o jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select ai_lean(jsonb_build_object('id', o ->> 'id', 'from', o ->> 'name', 'email', o ->> 'email', 'alum', o -> 'alum', 'kind', o ->> 'kind', 'amount', o -> 'amount', 'what', o ->> 'detail', 'terms', o ->> 'terms', 'note', o ->> 'note', 'state', o ->> 'state', 'answer', o ->> 'answer', 'answered_by', o ->> 'answeredBy', 'day', os_day((o ->> 'at')::timestamptz), 'arrived', o -> 'arrived', 'on_sponsors_board', case when o ->> 'card' is not null then true end, 'thanked', o -> 'told')) $$;
+as $$ select ai_lean(jsonb_build_object('id', o ->> 'id', 'from', o ->> 'name', 'email', o ->> 'email', 'alum', o -> 'alum', 'kind', o ->> 'kind', 'amount', o -> 'amount', 'what', o ->> 'detail', 'terms', o ->> 'terms', 'note', o ->> 'note', 'state', o ->> 'state', 'answer', o ->> 'answer', 'answered_by', o ->> 'answeredBy', 'day', os_day((o ->> 'at')::timestamptz), 'arrived', o -> 'arrived', 'on_sponsors_board', case when o ->> 'card' is not null and aix_on('sponsors') then true end, 'thanked', o -> 'told')) $$;
 create or replace function public.aix_alumni_offers(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -3319,7 +3336,7 @@ end;
 $$;
 create or replace function public.aix_alumni_offer_card(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
-as $$ declare r record; v uuid; begin r := aix_offer(a ->> 'offer'); v := sgaa_offer_card((r.o ->> 'id')::uuid); return jsonb_build_object('done', case when r.o ->> 'card' is null then 'The offer is on the Sponsors board.' else 'It was on the Sponsors board already.' end, 'card', v, 'link', ai_url('sponsors/')); end; $$;
+as $$ declare r record; v uuid; begin perform aix_need_app('sponsors'); r := aix_offer(a ->> 'offer'); v := sgaa_offer_card((r.o ->> 'id')::uuid); return jsonb_build_object('done', case when r.o ->> 'card' is null then 'The offer is on the Sponsors board.' else 'It was on the Sponsors board already.' end, 'card', v, 'link', ai_url('sponsors/')); end; $$;
 create or replace function public.aix_alumni_end_need(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
@@ -3576,6 +3593,344 @@ begin
 end;
 $$;
 
+-- ---- Admin -------------------------------------------------------------------------------------------------------------------------
+
+/** A settings value as lines: {a: {b: 1}} is "a.b" and "1"; a list of plain values is one line. */
+create or replace function public.aix_flat(p jsonb, p_at text default '')
+returns table(k text, v text) language plpgsql immutable set search_path = public, pg_temp
+as $$
+declare n text; x jsonb; i int := 0;
+begin
+  if jsonb_typeof(p) = 'object' then for n, x in select * from jsonb_each(p) loop return query select * from aix_flat(x, concat_ws('.', nullif(p_at, ''), n)); end loop;
+  elsif jsonb_typeof(p) = 'array' and exists (select 1 from jsonb_array_elements(p) e where jsonb_typeof(e) in ('object', 'array')) then
+    for x in select * from jsonb_array_elements(p) loop i := i + 1; return query select * from aix_flat(x, p_at || '.' || i); end loop;
+  else return query select p_at, case when jsonb_typeof(p) = 'array' then coalesce((select string_agg(e, ', ' order by e) from jsonb_array_elements_text(p) e), '') else coalesce(p #>> '{}', '') end; end if;
+end;
+$$;
+create or replace function public.aix_admin_only(p_perm text, p_what text)
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$ begin if not (is_member() and has_permission(p_perm)) then raise exception 'Only people who may % can do that.', p_what using errcode = 'OS403'; end if; end; $$;
+create or replace function public.aix_settings_app(p_key text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case when p_key in ('workflow', 'workflow_open', 'form', 'lists', 'exports', 'layout') then 'orders' when p_key = 'ledger' then 'finances' when p_key in ('sponsors', 'inventory', 'gatorwire', 'sgaa') then p_key else '' end $$;
+create or replace function public.aix_admin_settings(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; s app_settings; w text[] := ai_words(a ->> 'q');
+begin
+  if a ? 'group' then
+    select * into s from app_settings where key = lower(btrim(a ->> 'group')) and aix_on(aix_settings_app(key));
+    if s.key is null then raise exception 'There is no group of settings called "%" that this person can read. There are: %.', left(a ->> 'group', 40), (select string_agg(key, ', ' order by key) from app_settings where aix_on(aix_settings_app(key))); end if;
+    select coalesce(jsonb_agg(jsonb_build_object('setting', f.k, 'value', ai_cut(coalesce((select aix_name(p.id) from profiles p where p.id = aix_id(f.v)), f.v), 600)) order by f.k), '[]') into v from aix_flat(s.value - 'logo') f where w = '{}' or ai_has(f.k || ' ' || f.v, w);
+    return ai_list('settings', v, a) || jsonb_build_object('group', s.key, 'changed', ai_when(s.updated_at), 'link', ai_url('admin/#/admin'));
+  end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('group', key, 'changed', ai_when(updated_at), 'by', aix_name(updated_by))) order by key), '[]') into v from app_settings where aix_on(aix_settings_app(key));
+  return jsonb_build_object('groups', v, 'workflow', 'Approval rules and budgets', 'form', 'The order form', 'onesolar', 'The home screen', 'notifications', 'Messages: which are sent, and their words', 'link', ai_url('admin/#/admin'));
+end;
+$$;
+create or replace function public.aix_admin_settings_history(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h settings_history; v jsonb; v_now jsonb;
+begin
+  if a ? 'id' then
+    select * into h from settings_history where id = (a ->> 'id')::bigint and aix_on(aix_settings_app(key));
+    if h.id is null then raise exception 'There is no version with that number.'; end if;
+    return ai_list('different_from_now', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('setting', d.k, 'then', ai_cut(d.v_then, 400), 'now', ai_cut(d.v_now, 400))) order by d.k), '[]') from aix_settings_diff(h.key, h.value) d), a) || jsonb_build_object('group', h.key, 'saved', ai_when(h.changed_at), 'by', h.changed_by_name);
+  end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', x.id, 'group', x.key, 'saved', ai_when(x.changed_at), 'by', x.changed_by_name, 'note', x.note)) order by x.id desc), '[]') into v from (select * from settings_history where (not a ? 'group' or key = lower(btrim(a ->> 'group'))) and aix_on(aix_settings_app(key)) order by id desc limit 50) x;
+  return ai_list('versions', v, a);
+end;
+$$;
+create or replace function public.aix_settings_now(p_key text)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select case when p_key = 'permissions' then (select jsonb_object_agg(r.key, (select coalesce(jsonb_agg(p.permission order by p.permission), '[]') from role_permissions p where p.role = r.key)) from roles r) else (select value from app_settings where key = p_key) end $$;
+create or replace function public.aix_settings_diff(p_key text, p_then jsonb)
+returns table(k text, v_then text, v_now text) language sql stable set search_path = public, pg_temp
+as $$ select coalesce(t.k, n.k), t.v, n.v from aix_flat(p_then) t full join aix_flat(aix_settings_now(p_key)) n on n.k = t.k where coalesce(t.v, '') <> coalesce(n.v, '') and coalesce(t.k, n.k) not in ('schemaVersion', 'season', 'seasonPrefix', 'seasonStarted') and (p_key <> 'permissions' or split_part(coalesce(t.k, n.k), '.', 1) in (select key from roles) and t.k is not null) $$;
+create or replace function public.aix_admin_restore_settings(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform restore_settings_version((a ->> 'id')::bigint); return '{}'; end; $$;
+create or replace function public.aix_admin_restore_settings_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h settings_history; v jsonb; n int;
+begin
+  select * into h from settings_history where id = (a ->> 'id')::bigint;
+  if h.id is null then raise exception 'There is no version with that number.'; end if;
+  if h.key in ('workflow', 'form', 'layout', 'exports', 'appearance') then raise exception 'Going back to an earlier "%" is on the website only: one wrong save there can stop orders for everyone, or has to be looked at.', h.key; end if;
+  select coalesce(jsonb_agg(x order by d.k, y.n), '[]'), count(distinct d.k) into v, n from aix_settings_diff(h.key, h.value) d, jsonb_array_elements(aix_change(d.k, d.v_now, d.v_then)) with ordinality y(x, n);
+  if n = 0 then raise exception 'That version says the same as now.'; end if;
+  if n > 40 then raise exception 'That would change % settings at once. Do it on the website, where each can be looked at.', n; end if;
+  return jsonb_build_object('title', 'Go back to an earlier version of these settings?', 'yes', 'Go back to it', 'name', h.key || ', saved ' || ai_when(h.changed_at) || ' by ' || coalesce(nullif(h.changed_by_name, ''), 'somebody'), 'link', 'admin/#/admin', 'rows', v, 'warning', 'What was changed since then in this group is replaced, for the whole team.', 'twice', h.key = 'permissions', 'print', ai_version(aix_settings_now(h.key)), 'fields', a);
+end;
+$$;
+
+/** One group of settings with some keys changed, saved the way the page does: never over somebody's newer save. */
+create or replace function public.aix_put_settings(p_key text, p_value jsonb)
+returns void language plpgsql set search_path = public, pg_temp
+as $$ begin perform update_settings_checked(p_key, p_value, (select updated_at from app_settings where key = p_key)); end; $$;
+
+-- one line of a dropdown on the order form
+create or replace function public.aix_form_list(p text, out key text, out label text, out at text[], out lines jsonb)
+language plpgsql stable set search_path = public, pg_temp
+as $$
+declare f jsonb := (select value from app_settings where app_settings.key = 'form'); r record; v_all text[] := '{Priority}';
+begin
+  if ai_plain_key(p) in ('priority', 'priorities') then key := 'priorities'; label := 'Priority'; at := '{priorities}'; lines := f -> 'priorities'; return; end if;
+  for r in select g, (n - 1)::text as i, x from unnest('{requestFields,itemFields}'::text[]) g, jsonb_array_elements(coalesce(f -> g, '[]')) with ordinality y(x, n) where jsonb_typeof(x -> 'options') = 'array' and coalesce(x ->> 'key', '') not in ('subsystem', 'priority') loop
+    v_all := v_all || (r.x ->> 'label');
+    if ai_plain_key(r.x ->> 'label') = ai_plain_key(p) or r.x ->> 'key' = p then key := r.x ->> 'key'; label := r.x ->> 'label'; at := array[r.g, r.i, 'options']; lines := r.x -> 'options'; return; end if;
+  end loop;
+  if ai_plain_key(p) in ('subsystem', 'subsystems') then raise exception 'Subsystems on the order form follow the team''s divisions and subsystems: people_save_place changes those.'; end if;
+  raise exception 'The order form has no list called "%". There are: %.', left(p, 60), array_to_string(v_all, ', ');
+end;
+$$;
+create or replace function public.aix_admin_list_line(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare l record; f jsonb := (select value from app_settings where key = 'form'); v jsonb := aix_admin_list_line_shows(a) -> 'print' -> 'then';
+begin
+  l := aix_form_list(a ->> 'list'); f := jsonb_set(f, l.at, v);
+  if l.key = 'priorities' and not v ? coalesce(f ->> 'defaultPriority', '') then f := f || jsonb_build_object('defaultPriority', v -> 0); end if;
+  perform aix_put_settings('form', f);
+  return '{}';
+end;
+$$;
+create or replace function public.aix_admin_list_line_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare l record; w text := a ->> 'action'; x text := btrim(a ->> 'line'); y text := btrim(coalesce(a ->> 'new_name', '')); v jsonb; v_has boolean;
+begin
+  perform aix_admin_only('settings.edit', 'change the order form''s settings');
+  l := aix_form_list(a ->> 'list'); v_has := l.lines ? x;
+  if w <> 'rename' then perform aix_not_with(a, '{new_name}', w); elsif y = '' then raise exception 'Give the new_name.'; end if;
+  if x = '' or x ~ '[\r\n]' or y ~ '[\r\n]' then raise exception 'One line of text, please.'; end if;
+  if w = 'add' and v_has or w = 'rename' and l.lines ? y then raise exception 'That is on the list already.'; end if;
+  if w <> 'add' and not v_has then raise exception '"%" isn''t on that list. It has: %.', left(x, 60), (select string_agg(z, ', ') from jsonb_array_elements_text(l.lines) z); end if;
+  if w = 'add' then v := l.lines || to_jsonb(x); else select coalesce(jsonb_agg(case when z = x then y else z end order by n), '[]') into v from jsonb_array_elements_text(l.lines) with ordinality q(z, n) where w = 'rename' or z <> x; end if;
+  if v = '[]' then raise exception 'A list on the order form needs at least one line.'; end if;
+  return jsonb_build_object('title', case w when 'add' then 'Add this to a list on the order form?' when 'rename' then 'Rename this on the order form?' else 'Take this off a list on the order form?' end, 'yes', case w when 'add' then 'Add it' when 'rename' then 'Rename it' else 'Take it off' end, 'name', l.label || ': ' || x, 'link', 'orders/#/settings/dropdowns', 'before', (select string_agg(z, ', ') from jsonb_array_elements_text(l.lines) z), 'after', (select string_agg(z, ', ') from jsonb_array_elements_text(v) z),
+    'warning', case when w = 'rename' then 'Orders that have the old name keep it.' when w = 'remove' then 'Orders that have it keep it.' end || case when w <> 'add' and l.key = 'priorities' and (select value ->> 'defaultPriority' from app_settings where key = 'form') = x then ' It was the usual one: "' || (v ->> 0) || '" is from then on.' else '' end, 'print', jsonb_build_object('now', l.lines, 'then', v), 'fields', a || jsonb_build_object('list', l.key, 'line', x));
+end;
+$$;
+
+-- a link on the home screen
+create or replace function public.aix_admin_home_link(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform aix_put_settings('onesolar', aix_admin_home_link_shows(a) -> 'print' -> 'then'); return '{}'; end; $$;
+create or replace function public.aix_admin_home_link_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare s jsonb := coalesce((select value from app_settings where key = 'onesolar'), '{}'); w text := a ->> 'action'; o jsonb; n jsonb; v jsonb; v_id text;
+begin
+  perform aix_admin_only('site.customize', 'change the home screen');
+  if w = 'add' then
+    if not (a ? 'name' and a ? 'address') then raise exception 'A link needs a name and an address.'; end if;
+    v_id := 'link-' || left(md5(lower(a ->> 'name') || (a ->> 'address')), 8);
+    if exists (select 1 from jsonb_array_elements(coalesce(s -> 'links', '[]')) x where x ->> 'id' = v_id or ai_plain_key(x ->> 'name') = ai_plain_key(a ->> 'name')) then raise exception 'There is a link with that name already.'; end if;
+  else
+    select x into o from jsonb_array_elements(coalesce(s -> 'links', '[]')) x where x ->> 'id' = a ->> 'which' or ai_plain_key(x ->> 'name') = ai_plain_key(a ->> 'which') limit 1;
+    if o is null then raise exception 'There is no added link called "%". There are: %. The app cards are changed on the website.', left(a ->> 'which', 60), coalesce((select string_agg(x ->> 'name', ', ') from jsonb_array_elements(coalesce(s -> 'links', '[]')) x), 'none'); end if;
+    v_id := o ->> 'id';
+  end if;
+  if w = 'add' then perform aix_not_with(a, '{which}', w); end if;
+  if w = 'remove' then perform aix_not_with(a, '{name,address,words,sign,for_everyone}', w); v := s || jsonb_build_object('links', (select coalesce(jsonb_agg(x order by i), '[]') from jsonb_array_elements(s -> 'links') with ordinality y(x, i) where x ->> 'id' <> v_id), 'cards', coalesce(s -> 'cards', '{}') - v_id, 'order', coalesce(s -> 'order', '[]') - v_id);
+  else
+    n := coalesce(o, jsonb_build_object('id', v_id, 'icon', '🔗', 'blurb', '')) || jsonb_strip_nulls(jsonb_build_object('name', nullif(btrim(a ->> 'name'), ''), 'href', btrim(a ->> 'address'), 'blurb', btrim(a ->> 'words'), 'icon', nullif(btrim(a ->> 'sign'), '')));
+    if n ->> 'href' !~* '^https://[^\s"''<>\\]+$' and n ->> 'href' !~ '^[a-z0-9][a-z0-9/_-]*/$' then raise exception 'The address must start with https://, or be a folder of this site such as inventory/.'; end if;
+    v := s || jsonb_build_object('links', case when o is null then coalesce(s -> 'links', '[]') || jsonb_build_array(n) else (select jsonb_agg(case when x ->> 'id' = v_id then n else x end order by i) from jsonb_array_elements(s -> 'links') with ordinality y(x, i)) end);
+    if o is null or a ? 'for_everyone' then v := jsonb_set(v || jsonb_build_object('cards', coalesce(v -> 'cards', '{}')), array['cards', v_id], coalesce(v -> 'cards' -> v_id, '{"roles": [], "section": "links"}') || jsonb_build_object('show', case when (a ->> 'for_everyone')::boolean then 'everyone' else 'signedIn' end)); end if;
+    if o is null and jsonb_typeof(s -> 'order') = 'array' and s -> 'order' <> '[]' then v := v || jsonb_build_object('order', (s -> 'order') || to_jsonb(v_id)); end if;
+  end if;
+  if v = s then raise exception 'It is like that already.'; end if;
+  return jsonb_build_object('title', case w when 'add' then 'Put this link on the home screen?' when 'remove' then 'Take this link off the home screen?' else 'Change this link on the home screen?' end, 'yes', case w when 'add' then 'Add the link' when 'remove' then 'Take it off' else 'Change it' end, 'name', coalesce(o ->> 'name', n ->> 'name'),
+    'rows', case w when 'remove' then aix_rows('Address', o ->> 'href') else aix_words_rows(aix_home_link_say(n, v), case when o is not null then aix_home_link_say(o, s) end) end, 'warning', case when w <> 'remove' then 'People press it trusting the team: check the address.' end, 'print', jsonb_build_object('now', s, 'then', v), 'fields', a || case when o is not null then jsonb_build_object('which', v_id) else '{}' end);
+end;
+$$;
+create or replace function public.aix_home_link_say(l jsonb, s jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select jsonb_build_object('Name', coalesce(l ->> 'name', ''), 'Address', coalesce(l ->> 'href', ''), 'Words under it', coalesce(l ->> 'blurb', ''), 'Sign', coalesce(l ->> 'icon', ''), 'Who sees it', case s -> 'cards' -> (l ->> 'id') ->> 'show' when 'everyone' then 'Everyone, signed in or not' when 'roles' then 'Some positions' when 'hidden' then 'Nobody' when 'signedIn' then 'People who are signed in' else 'As usual for links' end) $$;
+
+-- messages
+/** The words in { } a message may use: PLACEHOLDERS in orders/js/workflow.js (compared in tests/aiAdmin.test.mjs). */
+create or replace function public.aix_message_words()
+returns text[] language sql immutable set search_path = public, pg_temp
+as $$ select '{request_number,title,requester,first_name,total,vendor,approver,comment,ticket,where,received_by,status,changes,step,rule,link,sponsor,stage,what,actor,details,member,semester,from_name,from_kind,need}'::text[] $$;
+create or replace function public.aix_admin_message(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform aix_put_settings('notifications', aix_admin_message_shows(a) -> 'print' -> 'then'); return '{}'; end; $$;
+create or replace function public.aix_admin_message_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare s jsonb := (select value from app_settings where key = 'notifications'); k text; t jsonb; e jsonb; v jsonb; x text;
+begin
+  perform aix_admin_only('site.admin', 'change the team''s messages');
+  select y into k from (select jsonb_object_keys(s -> 'events') union select jsonb_object_keys(s -> 'templates')) z(y) where y = lower(replace(btrim(a ->> 'message'), ' ', '_'));
+  if k is null then raise exception 'There is no message called "%". There are: %.', left(a ->> 'message', 60), (select string_agg(y, ', ' order by y) from jsonb_object_keys(s -> 'events') y); end if;
+  t := coalesce(s -> 'templates' -> k, '{}'); e := coalesce(s -> 'events' -> k, '{}');
+  for x in select m[1] from regexp_matches(concat_ws(' ', a ->> 'subject', a ->> 'body'), '\{([^{}]*)\}', 'g') m loop
+    if not x = any(aix_message_words()) then raise exception '{%} isn''t a word a message can fill in. There are: %.', left(x, 40), (select string_agg('{' || y || '}', ', ') from unnest(aix_message_words()) y); end if;
+  end loop;
+  if a ? 'subject' and btrim(a ->> 'subject') = '' or a ? 'body' and btrim(a ->> 'body') = '' then raise exception 'A message needs a subject and a text.'; end if;
+  v := s || jsonb_build_object('templates', coalesce(s -> 'templates', '{}') || case when a ?| array['subject', 'body'] then jsonb_build_object(k, t || jsonb_strip_nulls(jsonb_build_object('subject', a -> 'subject', 'body', a -> 'body'))) else '{}' end,
+    'events', coalesce(s -> 'events', '{}') || case when a ?| array['by_email', 'to_teams'] then jsonb_build_object(k, e || jsonb_strip_nulls(jsonb_build_object('email', a -> 'by_email', 'teams', a -> 'to_teams'))) else '{}' end);
+  if v = s then raise exception 'It is like that already.'; end if;
+  return jsonb_build_object('title', 'Change this message of the team''s?', 'yes', 'Change it', 'name', replace(k, '_', ' '), 'link', 'admin/#/admin/notifications', 'rows', case when a ? 'subject' then aix_change('Subject', t ->> 'subject', a ->> 'subject') else '[]' end || case when a ? 'body' then aix_change('Text', t ->> 'body', a ->> 'body') else '[]' end
+    || case when a ? 'by_email' then aix_change('Sent by email', aix_yes((e ->> 'email')::boolean), aix_yes((a ->> 'by_email')::boolean)) else '[]' end || case when a ? 'to_teams' then aix_change('Posted in Teams', aix_yes((e ->> 'teams')::boolean), aix_yes((a ->> 'to_teams')::boolean)) else '[]' end,
+    'warning', 'Everyone who gets this message gets it like this from then on.' || case when a -> 'by_email' = 'false' or a -> 'to_teams' = 'false' then ' People may count on the one you switch off.' else '' end, 'print', jsonb_build_object('now', s, 'then', v), 'fields', a || jsonb_build_object('message', k));
+end;
+$$;
+/** Messages this may talk about: never one about an evaluation, since its person may be the reader. */
+create or replace function public.aix_outbox_ok(m notification_outbox)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select m.event !~* 'eval' and coalesce(m.payload ->> 'app_path', '') !~* '^/?evals' and aix_on(case when m.request_id is not null then 'orders' when m.event ~ '^sponsor' then 'sponsors' when m.event ~ '^event' then 'events' when m.event ~ '^project' then 'projects' when m.event ~ '^sgaa' then 'sgaa' else '' end) $$;
+create or replace function public.aix_admin_sent(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; w text := coalesce(a ->> 'show', 'problems');
+begin
+  perform aix_admin_only('site.admin', 'read the list of messages');
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', m.id, 'kind', replace(m.event, '_', ' '), 'to', coalesce(aix_name(m.recipient_id), m.email), 'by', m.channel, 'state', m.status, 'about', coalesce(m.payload ->> 'title', m.payload ->> 'what', (select request_number from requests where id = m.request_id)), 'made', ai_when(m.created_at), 'sent', ai_when(m.sent_at), 'tries', nullif(m.attempts, 0), 'problem', ai_cut(m.error, 300), 'may_have_arrived', case when m.maybe_arrived then true end, 'of', m.n)) order by m.id desc), '[]') into v
+  from (select o.*, count(*) over () as n from notification_outbox o where aix_outbox_ok(o) and case w when 'problems' then o.status = 'failed' or o.status = 'pending' and o.attempts > 0 when 'waiting' then o.status = 'pending' else true end order by o.id desc limit 50) m;
+  return ai_list('messages', v, a) || jsonb_build_object('switched_on', coalesce((select value -> 'enabled' from app_settings where key = 'notifications'), 'false'), 'note', 'Messages about evaluations are never listed here, and aren''t counted.', 'link', ai_url('admin/#/admin/notifications'));
+end;
+$$;
+create or replace function public.aix_admin_send_again(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare x text; begin for x in select * from aix_texts(a -> 'ids') loop perform retry_notification(x::bigint); end loop; return '{}'; end; $$;
+create or replace function public.aix_admin_send_again_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; x text; m notification_outbox; v_items jsonb := '[]'; v_seen jsonb := '[]';
+begin
+  perform aix_admin_only('site.admin', 'send messages again');
+  if not exists (select 1 from aix_texts(a -> 'ids')) then raise exception 'Say which: their ids, from admin_sent.'; end if;
+  for x in select * from aix_texts(a -> 'ids') loop
+    if x !~ '^\d{1,18}$' then raise exception '"%" isn''t the id of a message.', left(x, 30); end if;
+    select * into m from notification_outbox o where o.id = x::bigint and aix_outbox_ok(o);
+    if m.id is null then raise exception 'There is no message % here.', x; end if;
+    if m.status <> 'failed' then raise exception 'Message % didn''t fail: it is %.', x, m.status; end if;
+    v_items := v_items || to_jsonb(replace(m.event, '_', ' ') || ' to ' || coalesce(aix_name(m.recipient_id), m.email) || ', of ' || ai_when(m.created_at)); v_seen := v_seen || to_jsonb(m.status || m.attempts || coalesce(m.failed_at::text, ''));
+  end loop;
+  return jsonb_build_object('title', 'Send these messages again?', 'yes', 'Send again', 'name', jsonb_array_length(v_items) || case jsonb_array_length(v_items) when 1 then ' message' else ' messages' end, 'link', 'admin/#/admin/notifications', 'items', v_items, 'print', v_seen, 'fields', a);
+end;
+$$;
+create or replace function public.aix_admin_test_message(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform queue_test_notification('email'); return jsonb_build_object('done', 'A test email to this person''s own address is waiting to go out. admin_sent with show all says if it went.'); end; $$;
+
+-- problems
+create or replace function public.aix_admin_problems(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; w text := coalesce(a ->> 'show', 'new');
+begin
+  perform aix_admin_only('site.admin', 'read the problem reports');
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('id', c.id, 'kind', case c.kind when 'report' then 'written by a person' else 'error' end, 'what', case when a ? 'id' then coalesce(nullif(c.detail, ''), c.message) else ai_cut(c.message, 200) end, 'message', case when a ? 'id' then c.message end, 'page', case when c.path ~* 'evals' then 'Solar Evals' else c.path end, 'app', c.app, 'who', aix_name(c.user_id), 'times', c.count, 'last', ai_when(c.last_at), 'version', c.version, 'state', case c.status when 'resolved' then 'solved' else 'new' end, 'of', c.n)) order by c.kind = 'report' desc, c.last_at desc), '[]') into v
+  from (select e.*, count(*) over () as n from client_errors e where case when a ? 'id' then e.id = (a ->> 'id')::bigint else (w = 'all' or e.status = case w when 'solved' then 'resolved' else 'new' end) and (coalesce((a ->> 'reports_only')::boolean, false) = false or e.kind = 'report') end order by e.kind = 'report' desc, e.last_at desc limit 50) c;
+  return ai_list('problems', v, a) || jsonb_build_object('link', ai_url('admin/#/admin/diagnostics'), 'last_database_updates', (select jsonb_agg(ai_lean(jsonb_build_object('number', m.version, 'name', m.name, 'state', m.status, 'at', ai_when(m.applied_at))) order by m.version desc) from (select * from schema_migrations order by version desc limit 5) m));
+end;
+$$;
+create or replace function public.aix_admin_solve_problem(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare c client_errors; v_on boolean := coalesce((a ->> 'solved')::boolean, true);
+begin
+  perform aix_admin_only('site.admin', 'mark problems as solved');
+  select * into c from client_errors where id = (a ->> 'id')::bigint;
+  if c.id is null then raise exception 'There is no problem with that number.'; end if;
+  perform set_client_error_status(c.id, case when v_on then 'resolved' else 'new' end);
+  return jsonb_build_object('done', case when v_on then 'Marked as solved.' else 'Open again.' end, 'what', ai_cut(c.message, 200), 'was', case c.status when 'resolved' then 'solved' else 'new' end);
+end;
+$$;
+create or replace function public.aix_report_problem(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare t text := btrim(a ->> 'text');
+begin
+  if t = '' then raise exception 'Say what went wrong.'; end if;
+  perform log_client_error(jsonb_build_object('kind', 'report', 'app', 'ai', 'message', left(t, 200), 'detail', t, 'path', coalesce(a ->> 'page', '')));
+  return jsonb_build_object('done', 'The report was sent to the people who look after one.solar, with this person''s name.');
+end;
+$$;
+
+-- positions
+create or replace function public.aix_permission(p text)
+returns text language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text := (select key from permissions where key = p or ai_plain_key(label) = ai_plain_key(p) limit 1);
+begin if v is null then raise exception 'There is no permission called "%". people_who_may finds them by words.', left(p, 80); end if; return v; end;
+$$;
+create or replace function public.aix_admin_position(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare w text := a ->> 'action'; f jsonb := aix_admin_position_shows(a) -> 'fields'; k text := f ->> 'position';
+begin
+  case w when 'add' then perform create_role(a ->> 'new_name'); when 'rename' then perform rename_role(k, a ->> 'new_name'); when 'delete' then perform delete_role(k);
+    else perform set_permission_matrix(jsonb_build_object(k, (select coalesce(jsonb_agg(p), '[]') from (select permission as p from role_permissions where role = k and permission <> f ->> 'permission' union select f ->> 'permission' where w = 'allow') x))); end case;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_admin_position_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare w text := a ->> 'action'; k text; l text; p text; v_has boolean; v_who jsonb;
+begin
+  perform aix_admin_only('roles.edit', 'edit roles and permissions');
+  if w = 'add' then perform aix_not_with(a, '{position,permission}', w); elsif w in ('rename', 'delete') then perform aix_not_with(a, '{permission}', w); end if;
+  if w not in ('add', 'rename') then perform aix_not_with(a, '{new_name}', w); elsif btrim(coalesce(a ->> 'new_name', '')) = '' then raise exception 'Give the new_name.'; end if;
+  if w = 'add' then return jsonb_build_object('title', 'Add this role?', 'yes', 'Add it', 'name', a ->> 'new_name', 'link', 'admin/#/admin/roles', 'before', 'Not there', 'after', 'A role that may do nothing extra yet', 'fields', a); end if;
+  if not a ? 'position' then raise exception 'Say which role.'; end if;
+  k := aix_role(a ->> 'position'); select label into l from roles where key = k;
+  select coalesce(jsonb_agg(aix_name(user_id) order by aix_name(user_id)), '[]') into v_who from profile_roles where role = k;
+  if w in ('allow', 'disallow') then
+    if not a ? 'permission' then raise exception 'Say which permission.'; end if;
+    p := aix_permission(a ->> 'permission'); v_has := exists (select 1 from role_permissions where role = k and permission = p);
+    if v_has = (w = 'allow') then raise exception 'It is like that already.'; end if;
+    return jsonb_build_object('title', case w when 'allow' then 'Let everyone in this role do this?' else 'Take this permission from this role?' end, 'yes', case w when 'allow' then 'Allow it' else 'Take it away' end, 'name', l || ': ' || (select label from permissions where key = p), 'link', 'admin/#/admin/roles', 'before', aix_yes(v_has), 'after', aix_yes(not v_has), 'rows', aix_rows('What it lets them do', (select description from permissions where key = p), 'People in this role now', jsonb_array_length(v_who)::text), 'items', v_who,
+      'warning', 'This is for everyone who has or gets this role.', 'twice', true, 'print', (select jsonb_agg(permission order by permission) from role_permissions where role = k), 'fields', a || jsonb_build_object('position', k, 'permission', p));
+  end if;
+  return jsonb_build_object('title', case w when 'rename' then 'Rename this role?' else 'Delete this role?' end, 'yes', case w when 'rename' then 'Rename it' else 'Delete it' end, 'name', l, 'link', 'admin/#/admin/roles', 'before', l, 'after', case w when 'rename' then a ->> 'new_name' else 'Gone' end, 'items', case when w = 'delete' then v_who else '[]' end,
+    'warning', case when w = 'delete' then 'Everyone listed loses it and what it lets them do. This can''t be undone.' end, 'twice', w = 'delete', 'print', v_who, 'fields', a || jsonb_build_object('position', k));
+end;
+$$;
+
+-- SharePoint folders
+create or replace function public.aix_admin_sharepoint(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform aix_admin_only('site.admin', 'see where SharePoint folders go');
+  return ai_list('folders', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('folder', c.folder, 'library', c.library, 'goes_to', coalesce((select name from org_subsystems where id = c.subsystem_id), (select name || ' (whole division)' from org_divisions where id = c.division_id)), 'hidden', case when c.hidden then true end, 'only_a_guess', case when c.guessed and c.division_id is not null then true end, 'set_by', c.updated_by_name)) order by c.folder), '[]') from sharepoint_channels c), a);
+end;
+$$;
+create or replace function public.aix_admin_set_sharepoint(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare s jsonb := aix_admin_set_sharepoint_shows(a) -> 'print' -> 'then'; begin perform sharepoint_channel_set(s ->> 'library', s ->> 'folder', (s ->> 'division')::uuid, (s ->> 'subsystem')::uuid, (s ->> 'hidden')::boolean); return '{}'; end; $$;
+create or replace function public.aix_admin_set_sharepoint_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c sharepoint_channels; o jsonb; v_div uuid; v_sub uuid; v_hide boolean; v_n int; v_was text; v_is text;
+begin
+  perform aix_admin_only('site.admin', 'change where SharePoint folders go');
+  select count(*) into v_n from sharepoint_channels where lower(folder) = lower(btrim(a ->> 'folder')) and (not a ? 'library' or library = a ->> 'library');
+  if v_n <> 1 then raise exception '%', case when v_n = 0 then 'There is no such folder. admin_sharepoint lists them.' else 'Several libraries have that folder. Say which library.' end; end if;
+  select * into c from sharepoint_channels where lower(folder) = lower(btrim(a ->> 'folder')) and (not a ? 'library' or library = a ->> 'library');
+  if not a ?| array['goes_to', 'hidden'] then raise exception 'Say where it goes, or hidden.'; end if;
+  v_div := c.division_id; v_sub := c.subsystem_id; v_hide := coalesce((a ->> 'hidden')::boolean, c.hidden);
+  if a ? 'goes_to' then
+    v_div := null; v_sub := null;
+    if a ? 'ids' then v_div := aix_id(a -> 'ids' ->> 0); v_sub := aix_id(a -> 'ids' ->> 1);
+    elsif a ->> 'goes_to' <> 'nowhere' then o := ai_org(a ->> 'goes_to'); if o ? 'division' then v_div := (o ->> 'division')::uuid; else v_sub := (o -> 'subs' ->> 0)::uuid; select division_id into v_div from org_subsystems where id = v_sub; end if; end if;
+  end if;
+  v_was := coalesce((select name from org_subsystems where id = c.subsystem_id), (select name || ' (whole division)' from org_divisions where id = c.division_id), 'Nowhere'); v_is := coalesce((select name from org_subsystems where id = v_sub), (select name || ' (whole division)' from org_divisions where id = v_div), 'Nowhere');
+  if v_was = v_is and v_hide = c.hidden and not c.guessed then raise exception 'It is like that already.'; end if;
+  return jsonb_build_object('title', 'Change where this SharePoint folder goes?', 'yes', 'Change it', 'name', c.library || ': ' || c.folder, 'link', 'admin/#/admin/sharepoint', 'before', v_was || case when c.hidden then ', hidden' else '' end || case when c.guessed then ' (a guess)' else '' end, 'after', v_is || case when v_hide then ', hidden' else '' end, 'warning', 'Whoever can open that Space sees the names of the files in this folder.',
+    'print', jsonb_build_object('now', to_jsonb(c), 'then', jsonb_build_object('library', c.library, 'folder', c.folder, 'division', v_div, 'subsystem', v_sub, 'hidden', v_hide)), 'fields', a || jsonb_build_object('library', c.library, 'folder', c.folder) || case when a ? 'goes_to' then jsonb_build_object('ids', jsonb_build_array(v_div, v_sub)) else '{}' end);
+end;
+$$;
+
 -- ---- The register ------------------------------------------------------------------------------------------------------------
 
 select public.ai_abilities_add($json$[
@@ -3689,7 +4044,22 @@ select public.ai_abilities_add($json$[
  {"name":"alumni_save_contact","app":"sgaa","kind":"prepare","title":"Change an Alumni page contact","description":"Add, change or remove somebody alumni can write to.","words":"sgaa person","props":{"contact":{"type":"string","maxLength":80,"description":"Title. Leave out for a new one"},"person":{"type":"string","maxLength":200,"description":"Full name or email"},"title":{"type":"string","maxLength":80},"about":{"type":"string","maxLength":500},"topics":{"type":"array","maxItems":12,"description":"All of them"},"active":{"type":"boolean","description":"Shown on the page"},"remove":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["sgaa.edit"]},
  {"name":"alumni_save_page","app":"sgaa","kind":"prepare","title":"Change the Alumni page's words","description":"The title, the intro, how to help, and the giving link and button.","words":"sgaa donate text settings","props":{"title":{"type":"string","maxLength":80},"intro":{"type":"string","maxLength":1000},"how_to_help":{"type":"string","maxLength":10000},"giving_link":{"type":"string","maxLength":300},"giving_button":{"type":"string","maxLength":60},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["sgaa.edit"]},
  {"name":"alumni_waiting","app":"sgaa","kind":"read","title":"People who want to join as alumni","description":"Who asked to be accepted as an alum.","words":"sgaa queue approve requests","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["sgaa.alumni"]},
- {"name":"alumni_decide","app":"sgaa","kind":"prepare","title":"Accept or decline an alum","description":"Accept somebody who asked to join as an alum, or decline.","words":"sgaa approve queue","props":{"person":{"type":"string","maxLength":200,"description":"Name or email"},"answer":{"type":"string","enum":["accept","decline"]},"text":{"type":"string","maxLength":300,"description":"Words they can read"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person","answer"],"permissions":["sgaa.alumni"]}
+ {"name":"alumni_decide","app":"sgaa","kind":"prepare","title":"Accept or decline an alum","description":"Accept somebody who asked to join as an alum, or decline.","words":"sgaa approve queue","props":{"person":{"type":"string","maxLength":200,"description":"Name or email"},"answer":{"type":"string","enum":["accept","decline"]},"text":{"type":"string","maxLength":300,"description":"Words they can read"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person","answer"],"permissions":["sgaa.alumni"]},
+ {"name":"admin_settings","app":"","kind":"read","title":"The site's settings","description":"What a setting is now: approval rules, order form, home screen, messages, seasons and more. Without a group: which groups there are.","words":"admin configuration workflow rules options","props":{"group":{"type":"string","maxLength":40,"description":"Like workflow, form, notifications"},"q":{"type":"string","maxLength":80,"description":"Words to find in it"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"admin_settings_history","app":"","kind":"read","title":"Earlier versions of settings","description":"Who changed which settings when, or how one version differs from now.","words":"admin log undo previous","props":{"group":{"type":"string","maxLength":40},"id":{"type":"integer","description":"One version"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"admin_restore_settings","app":"","kind":"prepare","title":"Go back to earlier settings","description":"Put back an earlier version of one group of settings. Not for approval rules, the order form or how pages look.","words":"admin undo revert","props":{"id":{"type":"integer","description":"From admin_settings_history"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id"]},
+ {"name":"admin_list_line","app":"","kind":"prepare","title":"Change a list on the order form","description":"Add, rename or remove one choice of a dropdown on the order form, like a priority.","words":"admin option dropdown vendor unit","props":{"list":{"type":"string","maxLength":80,"description":"The field, like Priority"},"action":{"type":"string","enum":["add","rename","remove"]},"line":{"type":"string","maxLength":120},"new_name":{"type":"string","maxLength":120},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["list","action","line"],"permissions":["settings.edit"]},
+ {"name":"admin_home_link","app":"","kind":"prepare","title":"Change a link on the home screen","description":"Add, change or remove a link card on the home screen.","words":"admin hub card website","props":{"action":{"type":"string","enum":["add","change","remove"]},"which":{"type":"string","maxLength":80,"description":"The link that is there"},"name":{"type":"string","maxLength":60},"address":{"type":"string","maxLength":500,"description":"https://…, or a folder of this site"},"words":{"type":"string","maxLength":200},"sign":{"type":"string","maxLength":8,"description":"An emoji"},"for_everyone":{"type":"boolean","description":"Also people who aren't signed in"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action"],"permissions":["site.customize"]},
+ {"name":"admin_message","app":"","kind":"prepare","title":"Change a message the site sends","description":"The subject and text of one kind of email, and whether it goes out by email or to Teams.","words":"admin notification template wording","props":{"message":{"type":"string","maxLength":40,"description":"Like approved, from admin_settings notifications"},"subject":{"type":"string","maxLength":200},"body":{"type":"string","maxLength":4000,"description":"The whole text. Words like {title} are filled in"},"by_email":{"type":"boolean"},"to_teams":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["message"],"permissions":["site.admin"]},
+ {"name":"admin_sent","app":"","kind":"read","title":"Messages that were sent or failed","description":"Emails and Teams posts the site sent, that wait, or that failed and why.","words":"admin notification outbox delivery","props":{"show":{"type":"string","enum":["problems","waiting","all"]},"limit":{"type":"integer","min":1,"max":50}},"permissions":["site.admin"]},
+ {"name":"admin_send_again","app":"","kind":"prepare","title":"Send failed messages again","description":"Try messages again that failed.","words":"admin notification retry","props":{"ids":{"type":"array","maxItems":20,"description":"From admin_sent"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["ids"],"permissions":["site.admin"]},
+ {"name":"admin_test_message","app":"","kind":"do","title":"Send a test email to oneself","description":"A test email to this person's own address, to see if messages work.","words":"admin notification check","props":{},"permissions":["site.admin"]},
+ {"name":"admin_problems","app":"","kind":"read","title":"Errors and problem reports","description":"Errors people ran into and problems they reported, and the last updates of the database.","words":"admin diagnostics bugs migrations","props":{"show":{"type":"string","enum":["new","solved","all"]},"reports_only":{"type":"boolean","description":"Only those written by people"},"id":{"type":"integer","description":"One in full"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["site.admin"]},
+ {"name":"admin_solve_problem","app":"","kind":"do","title":"Mark a problem as solved","description":"Mark an error or a report as solved, or open it again.","words":"admin diagnostics bug close","props":{"id":{"type":"integer"},"solved":{"type":"boolean","description":"Leave out for yes"}},"required":["id"],"permissions":["site.admin"]},
+ {"name":"report_problem","app":"","kind":"do","title":"Report a problem with one.solar","description":"Tell the people who look after one.solar that something doesn't work, in this person's words and name.","words":"bug broken feedback support","props":{"text":{"type":"string","maxLength":2000},"page":{"type":"string","maxLength":200,"description":"Where, like orders/"}},"required":["text"]},
+ {"name":"admin_position","app":"","kind":"prepare","title":"Change a role or what it may do","description":"Add, rename or delete a role, or give it or take from it one permission.","words":"admin position permission rights","props":{"action":{"type":"string","enum":["add","rename","delete","allow","disallow"]},"position":{"type":"string","maxLength":60,"description":"The role"},"new_name":{"type":"string","maxLength":60},"permission":{"type":"string","maxLength":120,"description":"Its label, from people_who_may"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action"],"permissions":["roles.edit"]},
+ {"name":"admin_sharepoint","app":"","kind":"read","title":"Where SharePoint folders go","description":"Which subsystem each SharePoint channel folder belongs to.","words":"admin teams channel files","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["site.admin"]},
+ {"name":"admin_set_sharepoint","app":"","kind":"prepare","title":"Change where a SharePoint folder goes","description":"Which subsystem or division shows a SharePoint channel folder, or hide it.","words":"admin teams channel files","props":{"folder":{"type":"string","maxLength":200},"library":{"type":"string","maxLength":200,"description":"If several have it"},"goes_to":{"type":"string","maxLength":80,"description":"A subsystem, a division, or nowhere"},"hidden":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["folder"],"permissions":["site.admin"]}
 ]$json$);
 
 select public.migration_done(174, '174_ai_people_and_events.sql');
