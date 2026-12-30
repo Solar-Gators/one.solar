@@ -4,7 +4,7 @@
   gives each a copy of one that is made once a day and after every change to a migration. `npm test` runs all of them
   (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
 - `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
-  over an hour on one computer: run what you touched and let GitHub run the rest (on 6 machines). One Playwright command at a time per folder.
+  about an hour on one computer: run what you touched and let GitHub run the rest (on 6 machines). One Playwright command at a time per folder.
 - In the browser tests each browser's Postgres runs beside the dev server (`tools/fake-databases.mjs`), so opening a page is cheap: half a
   second. With `npm run dev:fake` it runs in the page.
 - `npm run test:like-github -- phone projects`: the same browser tests with wider letters and a slower processor, like
@@ -21,7 +21,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
 | Sponsors | `node tests/run-all.mjs sponsor`; `workflows` spec |
-| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (7 minutes), `phone` spec |
+| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (2 minutes), `phone` spec |
 | Inventory | `node tests/run-all.mjs inventory`; `inventory` spec |
 | Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |

@@ -165,6 +165,7 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   // what this browser kept from the old page
   await page.evaluate(() => localStorage.setItem('sg-respmap-data-v2', JSON.stringify({ schema: 2, savedAt: '2026-11-02T10:00:00Z', items: [{ id: 'chassis', name: 'Kept <i>name</i>' }] })));
   await page.locator('.page-tabs').getByText('Map', { exact: true }).click();
+  await page.reload();   // it is seen when the page is drawn: a click on the page one is on already draws nothing
   await page.getByRole('link', { name: 'See what\'s in it' }).click();
   await expect(page.locator('.sm-log li')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open it' }).click();
