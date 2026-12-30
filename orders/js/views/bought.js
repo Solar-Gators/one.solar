@@ -22,7 +22,7 @@ import { stateOf, stateChips, mayChange, whenBought, tripDays, amountOf, sumOf, 
 import * as outbox from '../tripOutbox.js';
 
 let live = null;   // the page on screen: { el, draw }, so coming back online can send what waits
-globalThis.addEventListener?.('online', () => live?.el.isConnected && live.sendWaiting());
+globalThis.addEventListener?.('online', () => live?.el.isConnected && live.sendWaiting(true));
 
 const chips = (name, options, picked) => `<div class="tb-chips">${options.map((o) => `<label class="tb-chip"><input type="radio" name="${name}" value="${esc(o.value)}"${o.value === picked ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div>`;
 
@@ -61,7 +61,7 @@ function rowHTML(p) {
 function unsentHTML(row) {
   const f = row.fields || {};
   const busy = outbox.isSending(row.id);
-  const why = row.state === 'refused' ? `<span class="tb-said">${esc(row.why)}</span>` : '';
+  const why = row.why && !busy ? `<span class="tb-said">${esc(row.why)}</span>` : '';
   const words = busy ? 'Sending…' : row.request ? 'Its photo isn\'t sent yet' : 'Not sent yet';
   return `<li class="tb-row is-unsent" data-unsent="${esc(row.id)}"><div><span class="tb-row-text"><strong>${esc(f.what || row.name || 'A receipt')}</strong><span class="muted small">${esc([f.kind, row.file && 'with its photo'].filter(Boolean).join(' · '))}</span>${why}</span>
     <span class="tb-row-end"><span class="num">${f.amount ? fmtMoney(f.amount) : ''}</span><span class="chip-tone tone-amber">${words}</span></span></div>
@@ -145,6 +145,7 @@ export async function renderBought(el, ctx) {
   }
   let keeping = 0;
   let later = 0;
+  let tries = 0;   // in a row that sent nothing: the next one waits longer
   const keep = () => {
     if (editing) return;
     clearTimeout(keeping);
@@ -342,11 +343,13 @@ export async function renderBought(el, ctx) {
     if (!el.isConnected) return;
     drawMine();
     clearTimeout(later);
-    if (waiting.some((r) => r.state === 'waiting')) later = setTimeout(() => el.isConnected && sendWaiting(), 30000);
+    if (waiting.some((r) => r.state === 'waiting')) later = setTimeout(() => el.isConnected && sendWaiting(), outbox.waitFor(tries));
   }
-  async function sendWaiting() {
+  async function sendWaiting(online = false) {
+    if (online) tries = 0;
     if (!waiting.some((r) => r.state === 'waiting')) return;
     const n = await outbox.sendAll(uid);
+    tries = n ? 0 : tries + 1;
     if (n) toast(`${plural(n, 'purchase')} sent.`);
     await reload();
   }
