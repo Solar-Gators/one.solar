@@ -1040,6 +1040,480 @@ begin
 end;
 $$;
 
+-- ---- Changing the wiring ---------------------------------------------------------------------------------------------------
+-- Only small, named changes: an AI never sends a project. What the page refuses today only in its own code (two pins with one name, taking off a pin
+-- that has a wire, a connector's name that is taken, a length that isn't one) is refused here. Then the page's gw_save: access, locked cars, the
+-- version check and the history are its own. The rest of the project and its drawing stay exactly as they were.
+
+/**
+ * Nobody's work is written over: were these things (and with p_wires the wires on them) changed since the version the AI read? Somebody else's
+ * change to another part of the car doesn't matter, as on the page, which puts two people's changes together.
+ */
+create or replace function public.aix_gw_fresh(x jsonb, p_said int, p_ids text[], p_wires boolean)
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_id bigint; v_old jsonb;
+begin
+  if p_said = (x ->> 'version')::int then return; end if;
+  select (v ->> 'id')::bigint into v_id from jsonb_array_elements(gw_history((x ->> 'id')::uuid)) v where (v ->> 'version')::int = p_said;
+  if v_id is not null then
+    v_old := (gw_open((x ->> 'id')::uuid, v_id) ->> 'text')::jsonb -> 'dataset';
+    if aix_gw_part(v_old, p_ids, p_wires) = aix_gw_part(x -> 'ds', p_ids, p_wires) then return; end if;
+  end if;
+  raise exception 'The wiring was changed since you read it (it is version % now), so nothing was saved. Look again, and make your change to what is there now.', x ->> 'version' using errcode = 'OS409';
+end;
+$$;
+create or replace function public.aix_gw_part(ds jsonb, p_ids text[], p_wires boolean)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('things', (select jsonb_object_agg(e ->> 'id', e) from unnest(array['components', 'connectors', 'junctions', 'segments']) l, jsonb_array_elements(ds -> l) e where e ->> 'id' = any (p_ids)),
+    'wires', case when p_wires then (select jsonb_object_agg(e ->> 'id', jsonb_build_array(e -> 'end_a', e -> 'end_b')) from jsonb_array_elements(ds -> 'segments') e where aix_gw_node(e -> 'end_a') = any (p_ids) or aix_gw_node(e -> 'end_b') = any (p_ids)) end)
+$$;
+
+/** Saved the way the page saves: the whole project, over the version just read. Returns the new version number. */
+create or replace function public.aix_gw_save(x jsonb, ds jsonb, p_drawio text default null)
+returns int language plpgsql set search_path = public, pg_temp
+as $$
+declare p jsonb := (x -> 'rest') || jsonb_build_object('dataset', ds, 'saved_at', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'));
+begin
+  if p_drawio is not null then p := jsonb_set(p, '{diagram,drawio}', to_jsonb(p_drawio)); end if;
+  return (gw_save((x ->> 'id')::uuid, (x ->> 'version')::int, p::text) ->> 'version')::int;
+end;
+$$;
+create or replace function public.aix_gw_done(x jsonb, p_version int, p_words text, p_more jsonb default '{}')
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('done', p_words, 'car', x -> 'name', 'version', p_version, 'link', ai_url('gatorwire/')) || p_more $$;
+
+/** The next free number: W-016, J-005, JX-002, H-002. */
+create or replace function public.aix_gw_next(p_list jsonb, p_prefix text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$
+  select p_prefix || case when n < 1000 then lpad(n::text, 3, '0') else n::text end
+  from (select coalesce(max(substring(e ->> 'id' from '^' || p_prefix || '(\d{1,8})$')::int), 0) + 1 as n from jsonb_array_elements(p_list) e) y
+$$;
+/** One line of text as the page's boxes leave it. */
+create or replace function public.aix_gw_line(p text) returns text language sql immutable set search_path = public, pg_temp as $$ select btrim(regexp_replace(coalesce(p, ''), '[[:cntrl:]\s]+', ' ', 'g')) $$;
+
+create or replace function public.aix_gw_end(x jsonb, p_thing text, p_pin text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare f record; v text;
+begin
+  select * into f from aix_gw_find(x, p_thing, array['item', 'connector', 'splice']);
+  v := aix_gw_find_pin(x, f.id, p_pin);
+  return case f.kind when 'item' then jsonb_build_object('kind', 'component_pin', 'component', f.id, 'pin', v) when 'connector' then jsonb_build_object('kind', 'connector_cavity', 'connector', f.id, 'cavity', v)
+    else jsonb_build_object('kind', 'junction_port', 'junction', f.id, 'port', v) end;
+end;
+$$;
+
+/** One fact written on a record: write() in facts.js, with what the page's boxes check first. '' clears it. */
+create or replace function public.aix_gw_write(x jsonb, p_record jsonb, p_list text, p_field text, p_text text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare f record; v text; v_state text; v_value jsonb; m text[];
+begin
+  select * into f from aix_gw_facts() y where y.list = p_list and y.field = p_field;
+  if f.key is null then
+    raise exception '% has no "%". It takes: %.', case p_list when 'segments' then 'A wire' when 'connectors' then 'A connector' when 'components' then 'An item' else 'A splice' end, p_field, (select string_agg(y.field, ', ') from aix_gw_facts() y where y.list = p_list);
+  end if;
+  v := case f.key when 'notes' then btrim(regexp_replace(p_text, '[\u0001-\u0008\u000b-\u001f]', '', 'g')) else aix_gw_line(p_text) end;
+  if f.place <> '' then
+    v_state := case when lower(v) in ('to be decided', 'tbd') then 'TBD' when lower(v) in ('not known', 'unknown') then 'UNKNOWN' when lower(v) in ('doesn''t apply', 'does not apply', 'n/a', 'na') then 'NA' end;
+  end if;
+  if v <> '' and v_state is null then
+    if f.type = 'gauge' then v := btrim(regexp_replace(v, '\s*awg\s*$', '', 'i'));
+    elsif f.type = 'length' then
+      m := regexp_match(replace(lower(v), ',', '.'), '^(\d*\.?\d+)\s*(mm|cm|m|in|inch|inches|")?$');
+      if m is null then raise exception 'A length is a number, like 350, 35 cm, 1.2 m or 14 in.'; end if;
+      v_value := to_jsonb(trim_scale(round(m[1]::numeric * case when m[2] = 'cm' then 10 when m[2] = 'm' then 1000 when m[2] in ('in', 'inch', 'inches', '"') then 25.4 else 1 end, 1)));
+    elsif f.type = 'pins' then
+      if v !~ '^\d{1,3}$' then raise exception 'pin_count is a whole number, like 12.'; end if;
+      v_value := to_jsonb(v::int);
+    elsif f.type = 'link' then
+      if v ~ '\s' or not (v ~* '^https?://[^/?#\s]+\.[^/?#\s]' or (v !~* '^[a-z][a-z0-9+.-]*:' and v ~ '^[^/?#\s]+\.[^/?#\s]')) then raise exception 'That doesn''t look like a web link.'; end if;
+    elsif f.type = 'harness' then v := aix_gw_harness(x, v);
+    end if;
+  end if;
+  v_value := coalesce(v_value, to_jsonb(v));
+  if f.key = 'harness_id' then return p_record || jsonb_build_object('harness_id', case when v = '' then null else v end); end if;
+  if f.place = '' then return case when v = '' then p_record - f.key else p_record || jsonb_build_object(f.key, v_value) end; end if;
+  v_value := case when v_state is not null then jsonb_build_object('state', v_state) when v = '' then '{"state": "UNSET"}' else jsonb_build_object('state', 'VALUE', 'value', v_value) end;
+  if f.place = 'overrides' then return p_record || jsonb_build_object('overrides', coalesce(case when jsonb_typeof(p_record -> 'overrides') = 'object' then p_record -> 'overrides' end, '{}') || jsonb_build_object(f.key, v_value)); end if;
+  return p_record || jsonb_build_object(f.key, v_value);
+end;
+$$;
+
+/** All of these facts on one record. A wire with nothing missing any more isn't "not chosen yet" either, as on the page. */
+create or replace function public.aix_gw_write_all(x jsonb, p_record jsonb, p_list text, p_facts jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text; v text; r jsonb := p_record;
+begin
+  for k, v in select * from jsonb_each_text(p_facts) loop r := aix_gw_write(x, r, p_list, k, v); end loop;
+  if p_list = 'segments' and p_facts <> '{}' and aix_gw_said(r, p_list, x -> 'parts', x -> 'harnesses') -> 'missing' = '[]' then r := r - 'resolution' - 'resolution_note'; end if;
+  return r;
+end;
+$$;
+
+/** "+ New harness": x with one more harness in it. */
+create or replace function public.aix_gw_new_harness(x jsonb, p_name text)
+returns jsonb language plpgsql immutable set search_path = public, pg_temp
+as $$
+declare v_id text := aix_gw_next(x #> '{ds,harnesses}', 'H-'); v text := aix_gw_line(p_name);
+begin
+  if v = '' then raise exception 'Give the harness a name.'; end if;
+  if exists (select 1 from jsonb_each_text(x -> 'harnesses') where lower(btrim(value)) = lower(v)) then return x; end if;   -- it's there already
+  return jsonb_set(jsonb_set(x, '{ds,harnesses}', (x #> '{ds,harnesses}') || jsonb_build_object('id', v_id, 'name', v, 'status', 'Draft')), array['harnesses', v_id], to_jsonb(v));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_set(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); v_facts jsonb := a - array['things', 'version', 'car', 'new_harness']; f record; v_name text; v_ids text[] := '{}'; v_wires int := 0; ds jsonb; v_new jsonb; v_was jsonb := '[]'; r jsonb; l text; v_changed int := 0;
+begin
+  if jsonb_array_length(a -> 'things') = 0 then raise exception 'Say which wires or things.'; end if;
+  if coalesce((a ->> 'new_harness')::boolean, false) and coalesce(a ->> 'harness', '') <> '' then x := aix_gw_new_harness(x, a ->> 'harness'); end if;
+  if v_facts = '{}' then raise exception 'Say what to write down, like gauge, color, length or part_number.'; end if;
+  ds := x -> 'ds';
+  for v_name in select jsonb_array_elements_text(a -> 'things') loop
+    select * into f from aix_gw_find(x, v_name, array['item', 'connector', 'splice', 'wire']);
+    if f.id = any (v_ids) then continue; end if;
+    v_ids := v_ids || f.id;
+    v_wires := v_wires + (f.kind = 'wire')::int;
+    select e into r from jsonb_array_elements(ds -> f.list) e where e ->> 'id' = f.id;
+    v_new := aix_gw_write_all(x, r, f.list, v_facts);
+    if v_new is distinct from r then
+      v_changed := v_changed + 1;
+      v_was := v_was || (jsonb_build_object('thing', f.name) || (select coalesce(jsonb_object_agg(k, coalesce(s -> k, '"nothing"')), '{}') from jsonb_object_keys(v_facts) k, aix_gw_said(r, f.list, x -> 'parts', x -> 'harnesses') s));
+      ds := jsonb_set(ds, array[f.list], (select jsonb_agg(case when e ->> 'id' = f.id then v_new else e end order by n) from jsonb_array_elements(ds -> f.list) with ordinality y(e, n)));
+    end if;
+  end loop;
+  if v_wires > 1 and v_facts ? 'printed_label' then raise exception 'A printed label is for one wire at a time.'; end if;
+  perform aix_gw_fresh(x, (a ->> 'version')::int, v_ids, false);
+  if v_changed = 0 then raise exception 'It is already like that, so nothing was changed.'; end if;
+  return aix_gw_done(x, aix_gw_save(x, ds), 'Saved on ' || v_changed || case when v_changed = 1 then ' thing.' else ' things.' end, jsonb_build_object('was', v_was));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_add_wires(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); ds jsonb; w jsonb; v_a jsonb; v_b jsonb; r jsonb; v_id text; v_ids text[] := '{}'; v_made jsonb := '[]'; v_twin text;
+begin
+  if jsonb_array_length(a -> 'wires') = 0 then raise exception 'Say which wires: from, from_pin, to and to_pin.'; end if;
+  ds := x -> 'ds';
+  for w in select * from jsonb_array_elements(a -> 'wires') loop
+    w := jsonb_strip_nulls(w);
+    v_a := aix_gw_end(x, w ->> 'from', w ->> 'from_pin'); v_b := aix_gw_end(x, w ->> 'to', w ->> 'to_pin');
+    if aix_gw_node(v_a) = aix_gw_node(v_b) then raise exception 'A wire goes from one thing to another, not back to the same one (%).', left(w ->> 'from', 80); end if;
+    v_ids := v_ids || aix_gw_node(v_a) || aix_gw_node(v_b);
+    select e ->> 'id' into v_twin from jsonb_array_elements(ds -> 'segments') e where (e -> 'end_a' @> v_a and e -> 'end_b' @> v_b) or (e -> 'end_a' @> v_b and e -> 'end_b' @> v_a) limit 1;
+    if v_twin is not null and not coalesce((w ->> 'second')::boolean, false) then raise exception '% already joins those two pins, so nothing was added. For a second wire beside it, send "second": true.', v_twin; end if;
+    v_id := aix_gw_next(ds -> 'segments', 'W-');
+    r := aix_gw_write_all(x, jsonb_build_object('id', v_id, 'end_a', v_a, 'end_b', v_b, 'harness_id', null, 'resolution', 'UNRESOLVED', 'resolution_note', 'Created in the connection editor; wire spec not chosen yet.'), 'segments', w - array['from', 'from_pin', 'to', 'to_pin', 'second']);
+    ds := jsonb_set(ds, '{segments}', (ds -> 'segments') || jsonb_build_array(r));
+    v_made := v_made || jsonb_build_object('wire', v_id, 'from', w ->> 'from', 'to', w ->> 'to');
+  end loop;
+  perform aix_gw_fresh(x, (a ->> 'version')::int, v_ids, true);
+  return aix_gw_done(x, aix_gw_save(x, ds), 'Added: ' || (select string_agg(e ->> 'wire', ', ') from jsonb_array_elements(v_made) e) || '.', jsonb_build_object('added', v_made));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_remove_wires(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); ds jsonb := x -> 'ds'; v_name text; f record; v_ids text[] := '{}'; v_was jsonb;
+begin
+  for v_name in select jsonb_array_elements_text(a -> 'wires') loop
+    select * into f from aix_gw_find(x, v_name, array['wire']);
+    v_ids := v_ids || f.id;
+  end loop;
+  if v_ids = '{}' then raise exception 'Say which wires, by their numbers.'; end if;
+  perform aix_gw_fresh(x, (a ->> 'version')::int, v_ids, false);
+  v_was := (select jsonb_agg(aix_gw_wire_row(x, w.id, w.a_words, w.b_words, w.record) || ai_lean(jsonb_build_object('notes', w.record -> 'notes'))) from aix_gw_wires(x) w where w.id = any (v_ids));
+  ds := ds || jsonb_build_object('segments', (select coalesce(jsonb_agg(e order by n), '[]') from jsonb_array_elements(ds -> 'segments') with ordinality y(e, n) where not e ->> 'id' = any (v_ids)),
+    'links', (select coalesce(jsonb_agg(case when jsonb_typeof(e -> 'conductor_ids') = 'array' then e || jsonb_build_object('conductor_ids', (e -> 'conductor_ids') - v_ids) else e end order by n), '[]') from jsonb_array_elements(ds -> 'links') with ordinality y(e, n)));
+  return aix_gw_done(x, aix_gw_save(x, ds), 'Removed: ' || array_to_string(v_ids, ', ') || '. gatorwire_restore can bring the version before it back.', jsonb_build_object('was', v_was));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_pins(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); ds jsonb := x -> 'ds'; f record; v_key text; v_pins text; v_kind text; p jsonb; v_old text; v_new text; e jsonb; n int; v_did text[] := '{}'; r jsonb; v_order text[];
+begin
+  select * into f from aix_gw_find(x, a ->> 'thing', array['item', 'connector', 'splice']);
+  select k.pins, k.pin into v_pins, v_key from (values ('item', 'pins', 'pin'), ('connector', 'cavities', 'cavity'), ('splice', 'ports', 'port')) k(kind, pins, pin) where k.kind = f.kind;
+  v_kind := case f.kind when 'item' then 'component' when 'connector' then 'connector' else 'junction' end;
+  perform aix_gw_fresh(x, (a ->> 'version')::int, array[f.id], true);
+  select c into r from jsonb_array_elements(ds -> f.list) c where c ->> 'id' = f.id;
+  p := coalesce(r -> v_pins, '[]');
+  for e in select * from jsonb_array_elements(coalesce(a -> 'rename', '[]')) loop
+    v_old := aix_gw_line(e ->> 'from'); v_new := aix_gw_line(e ->> 'to');
+    if not exists (select 1 from jsonb_array_elements(p) q where q ->> v_key = v_old) then raise exception '% has no pin "%".', f.name, left(v_old, 40); end if;
+    if v_new = '' then raise exception 'A pin needs a name.'; end if;
+    if v_new = v_old then continue; end if;
+    if exists (select 1 from jsonb_array_elements(p) q where q ->> v_key = v_new) then raise exception '% already has a pin called "%".', f.name, left(v_new, 40); end if;
+    p := (select jsonb_agg(case when q ->> v_key = v_old then q || jsonb_build_object(v_key, v_new) else q end order by i) from jsonb_array_elements(p) with ordinality y(q, i));
+    ds := jsonb_set(ds, '{segments}', (select coalesce(jsonb_agg(s || jsonb_build_object('end_a', case when s #>> array['end_a', v_kind] = f.id and s #>> array['end_a', v_key] = v_old then (s -> 'end_a') || jsonb_build_object(v_key, v_new) else s -> 'end_a' end,
+        'end_b', case when s #>> array['end_b', v_kind] = f.id and s #>> array['end_b', v_key] = v_old then (s -> 'end_b') || jsonb_build_object(v_key, v_new) else s -> 'end_b' end) order by i), '[]') from jsonb_array_elements(ds -> 'segments') with ordinality y(s, i)));
+    v_did := v_did || (v_old || ' is ' || v_new || ' now');
+  end loop;
+  for v_old in select aix_gw_line(q) from jsonb_array_elements_text(coalesce(a -> 'remove', '[]')) q loop
+    if not exists (select 1 from jsonb_array_elements(p) q where q ->> v_key = v_old) then raise exception '% has no pin "%".', f.name, left(v_old, 40); end if;
+    if exists (select 1 from jsonb_array_elements(ds -> 'segments') s where (aix_gw_node(s -> 'end_a') = f.id and aix_gw_pin(s -> 'end_a') = v_old) or (aix_gw_node(s -> 'end_b') = f.id and aix_gw_pin(s -> 'end_b') = v_old)) then
+      raise exception 'Pin "%" of % still has a wire on it. Remove that first.', v_old, f.name;
+    end if;
+    p := (select coalesce(jsonb_agg(q order by i), '[]') from jsonb_array_elements(p) with ordinality y(q, i) where q ->> v_key is distinct from v_old);
+    v_did := v_did || (v_old || ' removed');
+  end loop;
+  for v_new in select aix_gw_line(q) from jsonb_array_elements_text(coalesce(a -> 'add', '[]')) q loop
+    if v_new = '' or length(v_new) > 60 then raise exception 'A pin needs a short name, like 5 or CAN H.'; end if;
+    if exists (select 1 from jsonb_array_elements(p) q where q ->> v_key = v_new) then raise exception '% already has a pin called "%".', f.name, v_new; end if;
+    p := p || jsonb_build_object(v_key, v_new, 'status', '{"physical_status": "EMPTY", "usage_status": "SPARE"}'::jsonb);
+    v_did := v_did || (v_new || ' added');
+  end loop;
+  if coalesce((a ->> 'add_count')::int, 0) > 0 then
+    n := jsonb_array_length(p) + (a ->> 'add_count')::int;
+    for i in 1 .. 1000 loop
+      exit when jsonb_array_length(p) >= n;
+      if not exists (select 1 from jsonb_array_elements(p) q where q ->> v_key = i::text) then p := p || jsonb_build_object(v_key, i::text, 'status', '{"physical_status": "EMPTY", "usage_status": "SPARE"}'::jsonb); end if;
+    end loop;
+    v_did := v_did || ((a ->> 'add_count') || ' numbered pins added');
+  end if;
+  if jsonb_array_length(coalesce(a -> 'order', '[]')) > 0 then
+    v_order := (select array_agg(aix_gw_line(q) order by i) from jsonb_array_elements_text(a -> 'order') with ordinality y(q, i));
+    if (select array_agg(q order by q) from unnest(v_order) q) is distinct from (select array_agg(q ->> v_key order by q ->> v_key) from jsonb_array_elements(p) q) then raise exception 'For a new order, name every pin once: %.', (select string_agg(q ->> v_key, ', ') from jsonb_array_elements(p) q); end if;
+    p := (select jsonb_agg(q order by array_position(v_order, q ->> v_key)) from jsonb_array_elements(p) q);
+    v_did := v_did || 'in the new order'::text;
+  end if;
+  if p = coalesce(r -> v_pins, '[]') then raise exception 'It is already like that, so nothing was changed.'; end if;
+  if jsonb_array_length(p) > 500 then raise exception 'That is too many pins.'; end if;
+  ds := jsonb_set(ds, array[f.list], (select jsonb_agg(case when c ->> 'id' = f.id then c || jsonb_build_object(v_pins, p) else c end order by i) from jsonb_array_elements(ds -> f.list) with ordinality y(c, i)));
+  return aix_gw_done(x, aix_gw_save(x, ds), f.name || ': ' || array_to_string(v_did, ', ') || '.', jsonb_build_object('pins', (select jsonb_agg(q -> v_key) from jsonb_array_elements(p) q)));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_add_connector(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); ds jsonb := x -> 'ds'; v_name text := aix_gw_line(a ->> 'name'); v_splice boolean := a ->> 'kind' = 'splice'; v_id text; v_box text := coalesce(ds #>> '{enclosures,0,id}', ''); v_pins jsonb; v_names text[]; r jsonb; f record;
+begin
+  if v_name = '' then raise exception 'Give it a name.'; end if;
+  if exists (select 1 from aix_gw_things(x) t where t.kind <> 'box' and lower(t.name) = lower(v_name)) then raise exception 'Something else is already called "%".', v_name; end if;
+  if coalesce(a ->> 'box', '') <> '' then select * into f from aix_gw_find(x, a ->> 'box', array['box']); v_box := f.id; end if;
+  v_names := coalesce((select array_agg(aix_gw_line(q) order by i) from jsonb_array_elements_text(a -> 'pin_names') with ordinality y(q, i)), (select array_agg(i::text order by i) from generate_series(1, coalesce((a ->> 'pins')::int, 0)) i), '{}');
+  if '' = any (v_names) or cardinality(v_names) <> (select count(distinct q) from unnest(v_names) q) then raise exception 'Every pin needs its own name.'; end if;
+  v_pins := (select coalesce(jsonb_agg(jsonb_build_object(case when v_splice then 'port' else 'cavity' end, q, 'status', '{"physical_status": "EMPTY", "usage_status": "SPARE"}'::jsonb) order by i), '[]') from unnest(v_names) with ordinality y(q, i));
+  v_id := aix_gw_next(ds -> case when v_splice then 'junctions' else 'connectors' end, case when v_splice then 'JX-' else 'J-' end);
+  r := case when v_splice then jsonb_build_object('id', v_id, 'name', v_name, 'kind', 'splice', 'location_id', v_box, 'bonding', '{"kind": "all_common"}'::jsonb, 'ports', v_pins)
+    else jsonb_build_object('id', v_id, 'name', v_name, 'owner', jsonb_build_object('kind', 'enclosure', 'id', v_box), 'mount', 'bulkhead', 'cavities', v_pins) end;
+  ds := jsonb_set(ds, array[case when v_splice then 'junctions' else 'connectors' end], (ds -> case when v_splice then 'junctions' else 'connectors' end) || jsonb_build_array(r));
+  perform aix_gw_fresh(x, (a ->> 'version')::int, '{}', false);
+  return aix_gw_done(x, aix_gw_save(x, ds), 'Added ' || v_name || ' (' || v_id || '), with ' || cardinality(v_names) || ' pins. It isn''t on the drawing yet: somebody places it there in GatorWire.', jsonb_build_object('id', v_id));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_rename(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'car'); ds jsonb := x -> 'ds'; f record; v_name text := aix_gw_line(a ->> 'name'); v_drawio text := x #>> '{rest,diagram,drawio}'; v_tag text; v_new text; v_label text;
+begin
+  select * into f from aix_gw_find(x, a ->> 'thing', array['item', 'connector', 'splice']);
+  if f.kind = 'item' then raise exception 'An item gets its name from the drawing. Change it there, with Edit drawing in GatorWire.'; end if;
+  if v_name = '' then raise exception 'Give it a name.'; end if;
+  if v_name = f.name then raise exception 'It is already called that, so nothing was changed.'; end if;
+  if exists (select 1 from aix_gw_things(x) t where t.kind <> 'box' and t.id <> f.id and lower(t.name) = lower(v_name)) then raise exception 'Something else is already called "%".', v_name; end if;
+  perform aix_gw_fresh(x, (a ->> 'version')::int, array[f.id], false);
+  ds := jsonb_set(ds, array[f.list], (select jsonb_agg(case when e ->> 'id' = f.id then e || jsonb_build_object('name', v_name) else e end order by n) from jsonb_array_elements(ds -> f.list) with ordinality y(e, n)));
+  v_label := replace(replace(replace(replace(v_name, '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;');   -- its label on the drawing, as the page writes it
+  if f.id ~ '^[A-Za-z0-9_-]+$' then
+    for v_tag in select m[1] from regexp_matches(v_drawio, '(<object\M[^>]*\mentity_id="' || f.id || '"[^>]*>)', 'g') m loop
+      v_new := case when v_tag ~ '\mlabel="' then regexp_replace(v_tag, '\mlabel="[^"]*"', 'label="' || replace(v_label, '\', '\\') || '"') else regexp_replace(v_tag, '^<object\M', '<object label="' || replace(v_label, '\', '\\') || '"') end;
+      v_drawio := replace(v_drawio, v_tag, v_new);
+    end loop;
+  end if;
+  return aix_gw_done(x, aix_gw_save(x, ds, v_drawio), f.name || ' is called ' || v_name || ' now. The picture of the drawing shows it after somebody opens Edit drawing and saves.', jsonb_build_object('was', f.name));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_name_version(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  perform gw_name_version((a ->> 'id')::bigint, coalesce(a ->> 'name', ''));
+  return jsonb_build_object('done', case when aix_gw_line(a ->> 'name') = '' then 'The name is off.' else 'Named. That version is kept for good.' end);
+end;
+$$;
+
+create or replace function public.aix_gatorwire_restore(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(a ->> 'car'); v int;
+begin
+  if (a ->> 'version')::int <> (c ->> 'version')::int then raise exception 'Somebody saved since you read it: it is version % now. Look again, then bring it back.', c ->> 'version' using errcode = 'OS409'; end if;
+  v := (gw_restore((c ->> 'id')::uuid, (a ->> 'id')::bigint, (a ->> 'version')::int) ->> 'version')::int;
+  return jsonb_build_object('done', 'That version is in use again. The one it replaced is still under older versions.', 'car', c -> 'name', 'version', v, 'link', ai_url('gatorwire/'));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_ask_access(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare h jsonb := gw_home(); v jsonb;
+begin
+  if (h ->> 'edit')::boolean then return jsonb_build_object('done', 'This person can change the wiring already.'); end if;
+  if h #>> '{request,state}' = 'waiting' then return jsonb_build_object('done', 'Their request is waiting already.', 'who_can_answer', h -> 'askable'); end if;
+  v := gw_ask((h #>> '{cars,0,id}')::uuid, coalesce(a ->> 'note', ''));
+  return jsonb_build_object('done', 'Asked. The answer comes to their Inbox.', 'who_can_answer', h -> 'askable');
+end;
+$$;
+
+-- ---- For who looks after the wiring: access and the cars --------------------------------------------------------------------------
+
+create or replace function public.aix_gatorwire_give_access_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid := ai_person(a ->> 'person'); g jsonb := gw_access(); p jsonb;
+begin
+  select x into p from jsonb_array_elements(g -> 'people') x where x ->> 'id' = v::text;
+  if p is null then raise exception 'That person can change the wiring already.'; end if;
+  return jsonb_build_object('title', 'Let this person change the wiring?', 'yes', 'Give access', 'name', p ->> 'name', 'link', 'gatorwire/#access', 'before', 'Can look', 'after', 'Can change the wiring of every car',
+    'rows', jsonb_build_array(jsonb_build_array('Email', p ->> 'email'), jsonb_build_array('Asked for it', coalesce((select 'Yes: ' || coalesce(nullif(w ->> 'note', ''), 'no reason given') from jsonb_array_elements(g -> 'waiting') w where w ->> 'name' = p ->> 'name' limit 1), 'No'))),
+    'warning', (p ->> 'name') || ' is told. It ends by itself when they leave the team.', 'twice', true, 'record', jsonb_build_object('table', 'profiles', 'id', v), 'fields', a || jsonb_build_object('person', v));
+end;
+$$;
+create or replace function public.aix_gatorwire_give_access(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform gw_give(ai_person(a ->> 'person')); return '{}'; end; $$;
+
+create or replace function public.aix_gatorwire_end_access_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid := ai_person(a ->> 'person'); e jsonb;
+begin
+  select x into e from jsonb_array_elements(gw_access() -> 'editors') x where x ->> 'id' = v::text;
+  if e is null then raise exception 'That person wasn''t given access. Chief Engineers and leads who look after the wiring, and Admins, have it through their role.'; end if;
+  return jsonb_build_object('title', 'End this person''s access to change the wiring?', 'yes', 'End access', 'name', e ->> 'name', 'link', 'gatorwire/#access', 'before', 'Can change the wiring', 'after', 'Can look',
+    'rows', jsonb_build_array(jsonb_build_array('Given by', e ->> 'by')), 'warning', (e ->> 'name') || ' is told.', 'twice', true, 'record', jsonb_build_object('table', 'profiles', 'id', v), 'fields', a || jsonb_build_object('person', v));
+end;
+$$;
+create or replace function public.aix_gatorwire_end_access(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform gw_take(ai_person(a ->> 'person')); return '{}'; end; $$;
+
+/** A waiting request, by its id or the name of who asks. */
+create or replace function public.aix_gw_asking(p text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb;
+begin
+  select jsonb_agg(w) into v from jsonb_array_elements(gw_access() -> 'waiting') w where p = w ->> 'id' or lower(btrim(p)) = lower(w ->> 'name');
+  if v is null then raise exception 'Nobody called that is asking to change the wiring.'; end if;
+  if jsonb_array_length(v) > 1 then raise exception 'Two people with that name are asking. Use the id from gatorwire_access.'; end if;
+  return v -> 0;
+end;
+$$;
+create or replace function public.aix_gatorwire_answer_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare w jsonb := aix_gw_asking(a ->> 'request'); v_yes boolean := (a ->> 'allow')::boolean;
+begin
+  return jsonb_build_object('title', case when v_yes then 'Let this person change the wiring?' else 'Say not now to this person?' end, 'yes', case when v_yes then 'Give access' else 'Not now' end, 'name', w ->> 'name', 'link', 'gatorwire/#access',
+    'before', 'Asking to change the wiring', 'after', case when v_yes then 'Can change the wiring of every car' else 'Can look, and ask again in three days' end,
+    'rows', jsonb_build_array(jsonb_build_array('Their reason', w ->> 'note')), 'warning', (w ->> 'name') || ' is told.', 'twice', v_yes, 'record', jsonb_build_object('table', 'gw_requests', 'id', w ->> 'id'), 'fields', a || jsonb_build_object('request', w ->> 'id'));
+end;
+$$;
+create or replace function public.aix_gatorwire_answer(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform gw_answer((aix_gw_asking(a ->> 'request') ->> 'id')::uuid, (a ->> 'allow')::boolean); return '{}'; end; $$;
+
+create or replace function public.aix_gatorwire_lock_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(a ->> 'car'); v_on boolean := (a ->> 'lock')::boolean;
+begin
+  if v_on = (c ->> 'locked' is not null) then raise exception '% is % already.', c ->> 'name', case when v_on then 'locked' else 'open for changes' end; end if;
+  return jsonb_build_object('title', case when v_on then 'Lock this car''s wiring?' else 'Unlock this car''s wiring?' end, 'yes', case when v_on then 'Lock it' else 'Unlock it' end, 'name', c ->> 'name', 'link', 'gatorwire/',
+    'before', case when v_on then 'Can be changed' else 'Locked' end, 'after', case when v_on then 'Nobody can change it until it is unlocked' else 'Can be changed' end, 'rows', jsonb_build_array(jsonb_build_array('Locked by', c ->> 'locked_by')),
+    'record', jsonb_build_object('table', 'gw_cars', 'id', c ->> 'id'), 'fields', a || jsonb_build_object('car', c ->> 'id'));
+end;
+$$;
+create or replace function public.aix_gatorwire_lock(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform gw_lock((aix_gw_car(a ->> 'car') ->> 'id')::uuid, (a ->> 'lock')::boolean); return '{}'; end; $$;
+
+/** A car cycle by its name. */
+create or replace function public.aix_gw_cycle(p text)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h jsonb := gw_home() -> 'programs'; v uuid;
+begin
+  select (x ->> 'id')::uuid into v from jsonb_array_elements(h) x where lower(x ->> 'name') = lower(btrim(p)) or x ->> 'id' = p limit 1;
+  if v is null then raise exception 'There is no car cycle called "%". There are: %.', left(p, 80), coalesce((select string_agg(x ->> 'name', ', ') from jsonb_array_elements(h) x), 'none'); end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_gatorwire_rename_car(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(a ->> 'car'); v_name text := coalesce(nullif(aix_gw_line(a ->> 'name'), ''), c ->> 'name'); v_cycle uuid := (c ->> 'program')::uuid;
+begin
+  if a ? 'cycle' then v_cycle := case when btrim(a ->> 'cycle') = '' then null else aix_gw_cycle(a ->> 'cycle') end; end if;
+  if v_name = c ->> 'name' and v_cycle is not distinct from (c ->> 'program')::uuid then raise exception 'It is already like that, so nothing was changed.'; end if;
+  perform gw_rename((c ->> 'id')::uuid, v_name, v_cycle);
+  return jsonb_build_object('done', 'Saved.', 'car', v_name, 'was', ai_lean(jsonb_build_object('name', c -> 'name', 'cycle', (select p -> 'name' from jsonb_array_elements(gw_home() -> 'programs') p where p ->> 'id' = c ->> 'program'))));
+end;
+$$;
+
+create or replace function public.aix_gatorwire_start_car_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb := aix_gw_car(a ->> 'copy_of'); v_cycle uuid := case when coalesce(a ->> 'cycle', '') <> '' then aix_gw_cycle(a ->> 'cycle') end; v_name text := aix_gw_line(a ->> 'name'); v_keep boolean := coalesce((a ->> 'keep_lengths')::boolean, false);
+begin
+  if v_name = '' then raise exception 'Give the car a name.'; end if;
+  return jsonb_build_object('title', 'Start this new car in GatorWire?', 'yes', 'Start it', 'name', v_name, 'link', 'gatorwire/', 'after', 'A copy of ' || (c ->> 'name') || ', as it is when you say yes',
+    'rows', jsonb_build_array(jsonb_build_array('Car cycle', (select p ->> 'name' from jsonb_array_elements(gw_home() -> 'programs') p where p ->> 'id' = v_cycle::text)),
+      jsonb_build_array('Wire lengths', case when v_keep then 'Kept' else 'To be decided again. The old ones go in the notes' end)), 'warning', 'A car can be renamed and locked later, but not deleted.',
+    'fields', a || jsonb_strip_nulls(jsonb_build_object('copy_of', c ->> 'id', 'cycle', v_cycle)));
+end;
+$$;
+/** The page's "Start a new car" as a copy: forNewCar in tools/gatorwire/team-windows.js. */
+create or replace function public.aix_gatorwire_start_car(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb := aix_gw_open(a ->> 'copy_of'); ds jsonb := x -> 'ds'; v_name text := aix_gw_line(a ->> 'name'); v_today text := to_char(now() at time zone 'America/New_York', 'YYYY-MM-DD');
+begin
+  ds := jsonb_set(ds, '{project}', (ds -> 'project') || jsonb_build_object('id', coalesce(nullif(btrim(regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'), '-'), ''), 'car'), 'name', v_name, 'vehicle', v_name, 'created', v_today));
+  if not coalesce((a ->> 'keep_lengths')::boolean, false) then
+    ds := jsonb_set(ds, '{segments}', (select coalesce(jsonb_agg(case when s #>> '{length_mm,state}' = 'VALUE' then s || jsonb_build_object('length_mm', '{"state": "TBD"}'::jsonb,
+      'notes', concat_ws(E'\n', nullif(s ->> 'notes', ''), 'Length on ' || (x ->> 'name') || ': ' || (s #>> '{length_mm,value}') || ' mm. Check it again.')) else s end order by n), '[]') from jsonb_array_elements(ds -> 'segments') with ordinality y(s, n)));
+  end if;
+  perform gw_start(v_name, case when coalesce(a ->> 'cycle', '') <> '' then aix_gw_cycle(a ->> 'cycle') end, 'copy', (x ->> 'id')::uuid, ((x -> 'rest') || jsonb_build_object('dataset', ds))::text);
+  return '{}';
+end;
+$$;
+
+create or replace function public.aix_gatorwire_divisions_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare g jsonb := gw_access() -> 'divisions'; v_ids jsonb := '[]'; q text; v jsonb;
+begin
+  for q in select jsonb_array_elements_text(a -> 'divisions') loop
+    select d into v from jsonb_array_elements(g) d where lower(btrim(q)) = lower(btrim(d ->> 'name')) or d ->> 'id' = q;
+    if v is null then raise exception 'There is no division called "%". There are: %.', left(q, 80), (select string_agg(d ->> 'name', ', ') from jsonb_array_elements(g) d); end if;
+    v_ids := v_ids || (v -> 'id');
+  end loop;
+  return jsonb_build_object('title', 'Change which divisions look after the wiring?', 'yes', 'Change it', 'name', 'GatorWire', 'link', 'gatorwire/#access',
+    'before', coalesce((select string_agg(d ->> 'name', ', ') from jsonb_array_elements(g) d where (d ->> 'on')::boolean), 'None'), 'after', coalesce((select string_agg(d ->> 'name', ', ') from jsonb_array_elements(g) d where v_ids ? (d ->> 'id')), 'None'),
+    'warning', 'Their Chief Engineers and leads can change the wiring and give access. Those of a division taken off can''t any more, unless they were given access themselves.', 'twice', true, 'fields', jsonb_build_object('divisions', v_ids));
+end;
+$$;
+create or replace function public.aix_gatorwire_divisions(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform gw_set_divisions(array(select jsonb_array_elements_text(a -> 'divisions')::uuid)); return '{}'; end; $$;
+
 select public.ai_abilities_add($json$[
  {"name": "gatorwire_overview", "app": "gatorwire", "kind": "read", "title": "The team's wiring at a glance", "description": "The cars in GatorWire, and for one of them its boxes, its harnesses with their state, and how much is still to fill in. Also whether this person can change the wiring, their request, and who can give access.", "words": "cars harness access edit link address page start", "may": "aix_gw_in",
   "props": {"car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}},
@@ -1053,7 +1527,23 @@ select public.ai_abilities_add($json$[
   "props": {"car": {"type": "string", "maxLength": 80}}},
  {"name": "gatorwire_history", "app": "gatorwire", "kind": "read", "title": "Older versions of the wiring", "description": "The versions that are kept: who saved, when, and what changed in a few words. The id is what gatorwire_restore and gatorwire_name_version take.", "words": "changes who changed versions undo", "may": "aix_gw_in",
   "props": {"car": {"type": "string", "maxLength": 80}, "limit": {"type": "integer", "min": 1, "max": 100}, "skip": {"type": "integer", "max": 5000}}},
- {"name": "gatorwire_access", "app": "gatorwire", "kind": "read", "title": "Who can change the wiring", "description": "Everyone who can change the wiring and why, and who is asking. For the Chief Engineers and leads who look after it, and Admins.", "words": "permission edit access requests asking", "may": "aix_gw_may_give", "instead": "gatorwire_overview says who can give access."}
+ {"name": "gatorwire_access", "app": "gatorwire", "kind": "read", "title": "Who can change the wiring", "description": "Everyone who can change the wiring and why, and who is asking. For the Chief Engineers and leads who look after it, and Admins.", "words": "permission edit access requests asking", "may": "aix_gw_may_give", "instead": "gatorwire_overview says who can give access."},
+ {"name": "gatorwire_set", "app": "gatorwire", "kind": "do", "title": "Write down details in the wiring", "description": "Write details on one or more wires or things: gauge, color and length of wires; type, part number or maker of connectors, items and splices; notes. An empty text clears one. To be decided, Not known and Doesn't apply are answers too. Notes replace what is there.", "words": "change edit gauge color length part number notes harness connector type fill in", "props": {"things": {"type": "array", "maxItems": 60, "description": "Names, or wire numbers like W-012. The same goes on all of them"}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "gauge": {"type": "string", "maxLength": 40, "description": "Like 22 AWG or 0.5 mm²"}, "color": {"type": "string", "maxLength": 40, "description": "Like red or red/white"}, "length": {"type": "string", "maxLength": 40, "description": "350 (mm), 35 cm, 1.2 m or 14 in"}, "wire_type": {"type": "string", "maxLength": 120, "description": "Like TXL"}, "harness": {"type": "string", "maxLength": 120, "description": "Its name; empty for none"}, "printed_label": {"type": "string", "maxLength": 120}, "notes": {"type": "string", "maxLength": 4000}, "new_harness": {"type": "boolean", "description": "Make the harness if there is none with that name"}, "connector_type": {"type": "string", "maxLength": 120, "description": "Like Deutsch DT"}, "pin_count": {"type": "string", "maxLength": 20, "description": "How many the connector has"}, "pins_or_sockets": {"type": "string", "enum": ["", "Pins (male)", "Sockets (female)", "Both halves"]}, "part_name": {"type": "string", "maxLength": 200}, "maker": {"type": "string", "maxLength": 120}, "part_number": {"type": "string", "maxLength": 120}, "link": {"type": "string", "maxLength": 500, "description": "A web page about the part"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["things", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_add_wires", "app": "gatorwire", "kind": "do", "title": "Add wires", "description": "Lay one or more wires between two pins that exist, with their details if known. The answer gives their numbers.", "words": "new wire connect join pin cable", "props": {"wires": {"type": "array", "maxItems": 40, "items": {"props": {"from": {"type": "string", "maxLength": 120, "description": "Item, connector or splice"}, "from_pin": {"type": "string", "maxLength": 60}, "to": {"type": "string", "maxLength": 120, "description": "Item, connector or splice"}, "to_pin": {"type": "string", "maxLength": 60}, "gauge": {"type": "string", "maxLength": 40, "description": "Like 22 AWG or 0.5 mm²"}, "color": {"type": "string", "maxLength": 40, "description": "Like red or red/white"}, "length": {"type": "string", "maxLength": 40, "description": "350 (mm), 35 cm, 1.2 m or 14 in"}, "wire_type": {"type": "string", "maxLength": 120, "description": "Like TXL"}, "harness": {"type": "string", "maxLength": 120, "description": "Its name; empty for none"}, "printed_label": {"type": "string", "maxLength": 120}, "notes": {"type": "string", "maxLength": 4000}, "second": {"type": "boolean", "description": "On purpose beside a wire that joins the same pins"}}, "required": ["from", "from_pin", "to", "to_pin"]}}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["wires", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_remove_wires", "app": "gatorwire", "kind": "do", "title": "Remove wires", "description": "Take wires off by their numbers. Older versions keep them: gatorwire_restore goes back.", "words": "delete wire disconnect", "props": {"wires": {"type": "array", "maxItems": 40, "description": "Like W-012"}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["wires", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_pins", "app": "gatorwire", "kind": "do", "title": "Change the pins of something", "description": "Rename, remove, add or reorder pins of an item, connector or splice, in that order. Wires follow a renamed pin; a pin with a wire on it can't be removed.", "words": "pin cavity port name number add rename", "props": {"thing": {"type": "string", "maxLength": 120, "description": "Item, connector or splice"}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "rename": {"type": "array", "maxItems": 80, "items": {"props": {"from": {"type": "string", "maxLength": 60}, "to": {"type": "string", "maxLength": 60}}, "required": ["from", "to"]}}, "remove": {"type": "array", "maxItems": 80}, "add": {"type": "array", "maxItems": 80, "description": "Names"}, "add_count": {"type": "integer", "max": 64, "description": "Or just how many, numbered on"}, "order": {"type": "array", "maxItems": 200, "description": "Every pin once"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["thing", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_add_connector", "app": "gatorwire", "kind": "do", "title": "Add a connector or splice", "description": "Make a new connector or splice with its pins. It isn't on the drawing until somebody places it there in GatorWire.", "words": "new plug create splice", "props": {"kind": {"type": "string", "enum": ["connector", "splice"]}, "name": {"type": "string", "maxLength": 120}, "pins": {"type": "integer", "max": 64, "description": "How many, numbered from 1"}, "pin_names": {"type": "array", "maxItems": 64, "description": "Or their names"}, "box": {"type": "string", "maxLength": 120, "description": "The box it is in"}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["kind", "name", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_rename", "app": "gatorwire", "kind": "do", "title": "Rename a connector or splice", "description": "Change its name, also on the drawing's label. Items get their name from the drawing itself.", "words": "name label", "props": {"thing": {"type": "string", "maxLength": 120, "description": "Connector or splice"}, "name": {"type": "string", "maxLength": 120}, "version": {"type": "integer", "min": 1, "description": "The version your look-up gave"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["thing", "name", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_name_version", "app": "gatorwire", "kind": "do", "title": "Name an older version", "description": "Give a version a name, like As built for FSGP, so it is kept for good. An empty name takes it off.", "words": "keep version label", "props": {"id": {"type": "integer", "min": 1, "description": "From gatorwire_history"}, "name": {"type": "string", "maxLength": 80}}, "required": ["id", "name"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_restore", "app": "gatorwire", "kind": "do", "title": "Bring an older version back", "description": "Put an older version of a car's wiring in use again. The one it replaces stays under older versions, so this can be undone the same way.", "words": "undo go back revert", "props": {"id": {"type": "integer", "min": 1, "description": "From gatorwire_history"}, "version": {"type": "integer", "min": 1, "description": "The version in use now"}, "car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}}, "required": ["id", "version"], "may": "aix_gw_may_change", "instead": "They can look at everything. To change it, ask with gatorwire_ask_access."},
+ {"name": "gatorwire_ask_access", "app": "gatorwire", "kind": "do", "title": "Ask to change the wiring", "description": "Ask the Chief Engineers and leads who look after the wiring for access to change it. They get it in their Inbox.", "words": "request permission edit", "props": {"note": {"type": "string", "maxLength": 300, "description": "Why, in the person's words"}}, "required": [], "may": "aix_gw_in"},
+ {"name": "gatorwire_give_access", "app": "gatorwire", "kind": "prepare", "title": "Give someone access to change the wiring", "description": "Prepare letting a person change the wiring of every car. They are told once the person confirms.", "words": "permission editor allow", "props": {"person": {"type": "string", "maxLength": 120, "description": "Full name or email"}}, "required": ["person"], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_end_access", "app": "gatorwire", "kind": "prepare", "title": "End someone's access to the wiring", "description": "Prepare taking back access that was given to a person. They can still look, and are told.", "words": "remove permission editor revoke", "props": {"person": {"type": "string", "maxLength": 120, "description": "Full name or email"}}, "required": ["person"], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_answer", "app": "gatorwire", "kind": "prepare", "title": "Answer someone who asks to change the wiring", "description": "Prepare a yes or a not now to a waiting request. gatorwire_access lists them.", "words": "allow decline request", "props": {"request": {"type": "string", "maxLength": 120, "description": "Who asks, or its id"}, "allow": {"type": "boolean"}}, "required": ["request", "allow"], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_rename_car", "app": "gatorwire", "kind": "do", "title": "Rename a car in GatorWire", "description": "Change a car's name there, or the car cycle it belongs to.", "words": "car name cycle", "props": {"car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}, "name": {"type": "string", "maxLength": 80}, "cycle": {"type": "string", "maxLength": 120, "description": "Name of a car cycle; empty for none"}}, "required": [], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_lock", "app": "gatorwire", "kind": "prepare", "title": "Lock or unlock a car's wiring", "description": "Prepare locking a car, so nobody can change its wiring until it is unlocked, or unlocking it.", "words": "freeze finished", "props": {"car": {"type": "string", "maxLength": 80, "description": "The current car if left out"}, "lock": {"type": "boolean"}}, "required": ["lock"], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_start_car", "app": "gatorwire", "kind": "prepare", "title": "Start a new car in GatorWire", "description": "Prepare a new car as a copy of another one, with its drawing, connectors and parts. Wire lengths have to be measured again unless they are kept.", "words": "new car copy next", "props": {"name": {"type": "string", "maxLength": 80}, "copy_of": {"type": "string", "maxLength": 80, "description": "The current car if left out"}, "cycle": {"type": "string", "maxLength": 120, "description": "Name of a car cycle"}, "keep_lengths": {"type": "boolean"}}, "required": ["name"], "may": "aix_gw_may_give", "instead": "The Chief Engineers and leads who look after the wiring do that. gatorwire_overview names them."},
+ {"name": "gatorwire_divisions", "app": "gatorwire", "kind": "prepare", "title": "Choose who looks after the wiring", "description": "Prepare changing which divisions' Chief Engineers and leads can change the wiring and give access. For Admins.", "words": "setting division", "props": {"divisions": {"type": "array", "maxItems": 20, "description": "Names of all of them"}}, "required": ["divisions"], "permissions": ["site.admin"]}
 ]$json$);
 
 select public.migration_done(173, '173_ai_does_what_you_can.sql');

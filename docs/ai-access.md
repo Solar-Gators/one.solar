@@ -63,6 +63,21 @@ The function is never `security definer`: it runs as the person and calls the fu
 that says from the records what would happen; the yes counts only for exactly that (`ai_request_confirm`). Changing one thing in a record that is saved whole goes through `ai_changed`, which asks for the version.
 The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind on a made-up table, and goes through every real one.
 
+#### GatorWire
+The first app behind them. Every rule about who may look, change, give access or lock is GatorWire's own (134): these call the functions its page calls.
+
+| | |
+| --- | --- |
+| Anyone on the team | `gatorwire_look` (one thing pin by pin and where each pin ends up, a box with every wire that goes there, or one wire), `_wires`, `_find`, `_checks` (what is unfinished), `_history`, `_overview`, `_ask_access` |
+| Whoever may change the wiring | `_set` (gauge, color, length, harness, part, notes), `_add_wires`, `_remove_wires`, `_pins`, `_add_connector`, `_rename`, `_name_version`, `_restore` |
+| Whoever may give access | `_access`, `_rename_car`; prepared for a yes on the website: `_give_access`, `_end_access`, `_answer`, `_lock`, `_start_car` (a copy), and for Admins `_divisions` |
+
+- An AI never gets or sends the project file. It names a small change, and the database puts that into the project as it is now and saves it with the page's `gw_save`.
+- Each change names the version the AI read. If the same wires or things were changed since, nothing is saved; a teammate's change elsewhere on the car stays, and both are kept.
+- What only the page's own code refuses is refused here too: two pins with one name, removing a pin that has a wire, a name that is taken, a length that isn't one, a link that isn't one.
+  Which wire goes where, what is missing and how a detail is written are rules in `tools/gatorwire/runs.js` and `facts.js`; the database has them in SQL, and `tests/aiGatorwire.test.mjs` compares the two. **Change one, change the other.**
+- Only on the website: the drawing itself (boxes and items, their names, placing a new connector), the legend, an empty car or one from a file, and exports.
+
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `admin` now, so nobody's AI prepares anything until an Admin raises the team's limit.
 
 ## How it holds

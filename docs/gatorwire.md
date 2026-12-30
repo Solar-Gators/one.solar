@@ -21,6 +21,8 @@ Behind the button at the top right: **Older versions** (every save of the last w
 
 An Admin chooses which divisions look after the wiring: **Who can edit** → **Choose the divisions**.
 
+**Ask your own AI.** If you connected one ([Connecting your own AI](ai-access.md)), it can answer things like *what is on pin 4 of the bulkhead plug* or *which wires go to the battery box*. With access to change the wiring, it can also fill in details and add or remove wires, connectors and pins for you. It never writes over a teammate's change, and **Older versions** brings back what it changed.
+
 ## Workflow
 1. **Upload a drawing:** bring in a `.drawio` wiring diagram. GatorWire finds every shape and asks which are components and which are just zones.
 2. **Point at anything on the diagram** to see what it is, what it joins and what's still missing. **Click it** and its whole run lights up while the rest fades, with a panel beside the drawing for its runs, wires and details. Click empty space or press Escape to close it. In the panel:
