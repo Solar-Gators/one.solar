@@ -230,7 +230,7 @@ function bindLedgerEdits(el, rows) {
 function deletedCard(rows) {
   return `<details class="card deleted-requests">
     <summary><strong>Deleted requests</strong> <span class="muted small">${rows.length} · removed entirely, e.g. duplicates. A copy of each is kept in the database.</span></summary>
-    <div class="table-wrap flat"><table class="table stack-mobile">
+    <div class="table-wrap flat"><table class="table stack-mobile" data-fit>
       <thead><tr><th>Request</th><th>Status</th><th class="num">Total</th><th>Deleted</th><th>Why</th></tr></thead>
       <tbody>${rows.map((d) => `<tr>
         <td class="cell-primary" data-label=""><span class="mono small">${esc(d.request_number)}</span> ${esc(d.title || 'Untitled')}</td>

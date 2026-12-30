@@ -108,7 +108,7 @@ function usesHtml(rows, table) {
   if (!rows.length) return '<p class="empty">Nothing was used here in this period.</p>';
   const sorted = [...rows].sort((a, b) => b.month.localeCompare(a.month) || (Number(b.cost) || 0) - (Number(a.cost) || 0));
   return `<section class="card" data-uses>${table('<th>Month</th><th>Item</th><th class="num">Used</th><th class="num">Cost</th><th>Who</th><th>For</th>', sorted.map((r) => `<tr>
-    <td data-label="Month">${esc(monthName(r.month))}</td><td data-label="Item">${r.item_id ? `<a href="${itemHref(r.item_id)}">${esc(r.item_name)}</a>` : esc(r.item_name)}</td>
+    <td data-label="Month">${esc(monthName(r.month))}</td><td class="cell-primary" data-label="Item">${r.item_id ? `<a href="${itemHref(r.item_id)}">${esc(r.item_name)}</a>` : esc(r.item_name)}</td>
     <td class="num" data-label="Used">${esc(fmtNum(r.qty))} ${esc(r.unit)}</td><td class="num" data-label="Cost">${r.cost_known === false ? '<span class="muted">Not known</span>' : fmtMoney(r.cost)}</td>
-    <td data-label="Who">${esc(r.used_by || 'Not recorded')}</td><td data-label="For">${esc([[r.division_name, r.subsystem_name].filter(Boolean).join(' · ') || 'General shop', r.project].filter(Boolean).join(', '))}</td></tr>`).join(''), ' stack-mobile')}</section>`;
+    <td data-label="Who">${esc(r.used_by || 'Not recorded')}</td><td data-label="For">${esc([[r.division_name, r.subsystem_name].filter(Boolean).join(' · ') || 'General shop', r.project].filter(Boolean).join(', '))}</td></tr>`).join(''), ' stack-mobile request-cards')}</section>`;
 }

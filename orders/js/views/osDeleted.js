@@ -38,7 +38,7 @@ export async function renderOsDeleted(el, { rerender }) {
       <p class="subtitle">What was deleted in the last 90 days that you can put back, from every app. It comes back as it was, with its history, comments and files.</p></div></div>
     ${rows.length > 1 && apps.length > 1 ? `<div class="os-inbox-filters" role="group" aria-label="Show">${chip('all', 'All', rows.length)}${apps.map((a) => chip(a, APP_NAMES[a] || a, rows.filter((r) => r.app === a).length)).join('')}</div>` : ''}
     <div data-errors></div>
-    ${shown.length ? `<div class="table-wrap"><table class="table stack-mobile">
+    ${shown.length ? `<div class="table-wrap"><table class="table stack-mobile" data-fit>
       <thead><tr><th>What</th><th>Name</th><th>Deleted</th><th>By</th><th><span class="sr-only">Put back</span></th></tr></thead>
       <tbody>${shown.map((r) => `<tr>
         <td data-label="What"><span class="muted small">${esc(APP_NAMES[r.app] || r.app)}</span> · ${esc(r.what)}</td>

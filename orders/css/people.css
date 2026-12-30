@@ -25,6 +25,10 @@
 button.orgl-lead { margin-left: -8px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--border); background: var(--surface); }
 .orgl-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 761px) and (max-width: 1180px) {   /* beside the settings list: a long name goes on a second line */
+  .orgl-head, .orgl-row { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.4fr) 66px 84px 40px; }
+  .orgl-who { white-space: normal; overflow-wrap: anywhere; }
+}
 .orgl-v { color: var(--muted); font-size: 11px; }
 .orgl-n, .orgl-space { font-size: 13.5px; white-space: nowrap; }
 :is(.orgl-n, .orgl-space) a { text-decoration: none; }

@@ -219,10 +219,10 @@ async function importTab(box, ctx, b) {
     const fresh = rows.filter((r) => r.match.kind === 'new').length;
     checkBox.innerHTML = `<div class="alert ${bad.length ? 'alert-error' : 'alert-success'}">${rows.length} rows: ${fresh} new item${fresh === 1 ? '' : 's'}, ${rows.length - fresh} matched by code.
         ${bad.length ? `<strong>${bad.length} row${bad.length === 1 ? ' has' : 's have'} problems</strong>: fix the file and pick it again.` : 'Everything checks out.'}${warn.length ? ` ${warn.length} with warnings.` : ''}</div>
-      <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Row</th><th>Item</th><th class="num">Qty</th><th>Location</th><th>Notes</th></tr></thead><tbody>
+      <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Row</th><th>Item</th><th class="num">Qty</th><th>Location</th><th>Notes</th></tr></thead><tbody>
       ${[...bad, ...warn, ...rows.filter((r) => !r.errors.length && !r.warnings.length)].slice(0, 300).map((r) => `<tr class="${r.errors.length ? 'is-bad' : ''}"><td data-label="Row">${r.row}</td>
-        <td data-label="Item">${esc(r.match.item?.name || r.out.name)} ${r.match.kind === 'sku' ? '<span class="chip chip-tone tone-blue">existing</span>' : '<span class="chip chip-tone tone-green">new</span>'}</td>
-        <td class="num" data-label="Qty">${esc(r.out.qty)}</td><td data-label="Location" class="mono">${esc(r.out.location)}</td>
+        <td class="cell-primary" data-label="Item">${esc(r.match.item?.name || r.out.name)} ${r.match.kind === 'sku' ? '<span class="chip chip-tone tone-blue">existing</span>' : '<span class="chip chip-tone tone-green">new</span>'}</td>
+        <td class="num" data-label="Qty">${esc(r.out.qty)}</td><td class="cell-primary" data-label="Location" class="mono">${esc(r.out.location)}</td>
         <td data-label="Notes">${r.errors.map((x) => `<div class="text-danger">${esc(x)}</div>`).join('')}${r.warnings.map((x) => `<div class="muted small">${esc(x)}</div>`).join('')}</td></tr>`).join('')}
       </tbody></table></div>${rows.length > 300 ? '<p class="muted small">Showing the first 300 (problems first).</p>' : ''}
       ${bad.length ? '' : `<div class="form-actions"><button type="button" class="btn btn-primary" data-import>Import ${rows.length} rows</button></div>`}`;

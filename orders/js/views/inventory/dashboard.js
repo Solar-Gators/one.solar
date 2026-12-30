@@ -39,9 +39,9 @@ export async function renderInvDashboard(el, ctx) {
     <section class="card">
       <div class="card-head"><h2>Needs reordering</h2>${low.length ? '<button type="button" class="btn btn-sm" data-restock>Start an Orders request</button>' : ''}</div>
       ${low.length ? `<p class="muted small">Only stock that's ordered counts as coming; requests not ordered yet are shown but don't cover the gap.</p>
-      <div class="table-wrap"><table class="table" data-fit><thead><tr><th><input type="checkbox" data-all aria-label="Select all" checked></th><th>Item</th><th class="num">Available</th><th class="num">Reorder at</th><th class="num">On order</th><th class="num">Suggested</th><th>State</th></tr></thead><tbody>
-        ${low.map((i) => `<tr><td data-label=""><input type="checkbox" data-pick="${esc(i.id)}" checked aria-label="Include ${esc(i.name)}"></td>
-          <td data-label="Item"><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">${esc(i.sku)}</span></td>
+      <div class="table-wrap"><table class="table stack-mobile request-cards inv-low" data-fit><thead><tr><th><label class="inv-all"><input type="checkbox" data-all aria-label="Select all" checked> <span aria-hidden="true">Select all</span></label></th><th>Item</th><th class="num">Available</th><th class="num">Reorder at</th><th class="num">On order</th><th class="num">Suggested</th><th>State</th></tr></thead><tbody>
+        ${low.map((i) => `<tr><td class="inv-pick" data-label=""><input type="checkbox" data-pick="${esc(i.id)}" checked aria-label="Include ${esc(i.name)}"></td>
+          <td class="cell-primary" data-label="Item"><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">${esc(i.sku)}</span></td>
           <td class="num" data-label="Available">${esc(qty(i.available, i))}</td><td class="num" data-label="Reorder at">${esc(qty(i.reorder_point, i))}</td>
           <td class="num" data-label="On order">${esc(qty(i.on_order, i))}${Number(i.requested) ? `<div class="muted small">${esc(qty(i.requested, i))} requested, not ordered</div>` : ''}</td>
           <td class="num" data-label="Suggested">${esc(qty(suggestedOrder(i), i))}</td><td data-label="State">${stateChip(i)}</td></tr>`).join('')}

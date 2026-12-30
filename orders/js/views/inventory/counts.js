@@ -26,8 +26,8 @@ export async function renderInvCounts(el, ctx) {
       <p class="muted small">By count class: A every ${esc(b.settings.countDays?.A ?? 30)} days, B every ${esc(b.settings.countDays?.B ?? 90)}, C every ${esc(b.settings.countDays?.C ?? 180)}.</p>
       ${shortList(due.map((i) => `<li><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">every ${esc(b.settings.countDays?.[i.count_class] ?? { A: 30, B: 90, C: 180 }[i.count_class])} days · ${i.last_counted ? `counted ${esc(fmtDate(String(i.last_counted).slice(0, 10)))}` : 'never counted'}</span></li>`), 'plain-list inv-due')}</section>` : ''}
     <section class="card"><div class="card-head"><h2>Counts</h2></div>
-      ${counts.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Count</th><th>Status</th><th>Started</th><th>By</th></tr></thead><tbody>
-        ${counts.map((c) => `<tr data-href="#/inventory/counts/${esc(c.id)}"><td data-label="Count"><a href="#/inventory/counts/${esc(c.id)}">${esc(c.name)}</a>${c.needs_approval && c.status === 'review' ? ' <span class="chip chip-tone tone-red">needs approval</span>' : ''}</td>
+      ${counts.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Count</th><th>Status</th><th>Started</th><th>By</th></tr></thead><tbody>
+        ${counts.map((c) => `<tr data-href="#/inventory/counts/${esc(c.id)}"><td class="cell-primary" data-label="Count"><a href="#/inventory/counts/${esc(c.id)}">${esc(c.name)}</a>${c.needs_approval && c.status === 'review' ? ' <span class="chip chip-tone tone-red">needs approval</span>' : ''}</td>
           <td data-label="Status">${statusChip(c.status)}</td><td data-label="Started">${esc(fmtDateTime(c.started_at))}</td><td data-label="By">${esc(c.started_by_name)}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty">No counts yet.</p>'}</section>`;
 
@@ -90,13 +90,13 @@ export async function renderInvCount(el, ctx) {
       ${count.needs_approval ? 'Some are large or on class A items, so an inventory manager has to apply it.' : 'Applying corrects stock to what was counted.'} A line can still be recounted.</div>` : ''}
     ${blind ? '<p class="hint">Blind count: type what you find; the expected quantity is hidden.</p>' : ''}
     ${locs.map((loc) => `<section class="card inv-count-loc"><div class="card-head"><h2><a href="${locHref(loc)}">${esc(locCode(b, loc))}</a> <span class="muted">${esc(b.locById.get(loc)?.name || '')}</span></h2></div>
-      <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Item</th>${blind ? '' : '<th class="num">Expected</th>'}<th class="num">Counted</th>${blind ? '' : '<th class="num">Difference</th>'}<th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Item</th>${blind ? '' : '<th class="num">Expected</th>'}<th class="num">Counted</th>${blind ? '' : '<th class="num">Difference</th>'}<th></th></tr></thead><tbody>
       ${byLoc.get(loc).sort((x, y) => (b.itemById.get(x.item_id)?.name || '').localeCompare(b.itemById.get(y.item_id)?.name || '')).map((l) => {
         const item = b.itemById.get(l.item_id) || { name: 'Item', unit: '' };
         const lot = lotById.get(l.lot_id);
         const diff = l.counted === null ? null : Number(l.counted) - Number(l.system_qty);
         return `<tr data-line="${esc(l.id)}" class="${l.recount ? 'is-recount' : ''}">
-          <td data-label="Item"><a href="${itemHref(l.item_id)}">${esc(item.name)}</a> <span class="mono small muted">${esc(item.sku)}</span>${lot ? `<div class="small">lot ${esc(lotLabel(lot))}</div>` : ''}
+          <td class="cell-primary" data-label="Item"><a href="${itemHref(l.item_id)}">${esc(item.name)}</a> <span class="mono small muted">${esc(item.sku)}</span>${lot ? `<div class="small">lot ${esc(lotLabel(lot))}</div>` : ''}
             ${l.added ? ' <span class="chip chip-tone tone-blue">found</span>' : ''}${l.recount ? ' <span class="chip chip-tone tone-amber">recount</span>' : ''}
             ${l.first_count !== null ? `<div class="muted small">first count ${esc(fmtNum(l.first_count))}</div>` : ''}</td>
           ${blind ? '' : `<td class="num" data-label="Expected">${esc(qty(l.system_qty ?? l.expected, item))}${l.system_qty !== null && Number(l.system_qty) !== Number(l.expected) ? `<div class="muted small">${esc(fmtNum(l.expected))} at the start</div>` : ''}</td>`}
@@ -106,7 +106,7 @@ export async function renderInvCount(el, ctx) {
             : l.counted === null ? '—' : esc(qty(l.counted, item))}
             ${l.counted_by_name ? `<div class="muted small">${esc(l.counted_by_name)}</div>` : ''}</td>
           ${blind ? '' : `<td class="num" data-label="Difference" data-diff>${diff === null ? '' : diff === 0 ? '<span class="muted">0</span>' : `<strong class="${diff > 0 ? 'is-in' : 'is-out'}">${diff > 0 ? '+' : '−'}${esc(fmtNum(Math.abs(diff)))}</strong>`}</td>`}
-          <td>${review && can.count() && diff ? `<button type="button" class="btn btn-sm btn-ghost" data-recount="${esc(l.id)}">Recount</button>` : ''}</td></tr>`;
+          <td class="row-acts" data-label="">${review && can.count() && diff ? `<button type="button" class="btn btn-sm btn-ghost" data-recount="${esc(l.id)}">Recount</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div></section>`).join('')}`;
 
   const msg = (html, tone = 'error') => (el.querySelector('[data-msg]').innerHTML = html ? `<div class="alert alert-${tone}" role="alert">${html}</div>` : '');
