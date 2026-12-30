@@ -11,8 +11,7 @@ see and nothing more. Guests and former members can't connect one.
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, save an order as your own draft, and add Vault folders and file links, where you may |
-| Changes and admin requests (`admin`): **closed until an Admin raises the team's limit**, see [Who may](#who-may-and-the-third-level) | Also *prepare* a decision on an order (approve, send back, reject, mark as ordered), a role change or a simple setting. Nothing happens until you confirm it on the website, within 24 hours. A waiting request is in your Inbox and on Today |
+| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, save an order as your own draft, and make the other everyday changes you can make. And *prepare* approvals, money, roles, settings and access, where you could do it yourself: a decision on an order, a role change, a simple setting, access to the wiring. Nothing of that happens until you confirm it on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
@@ -80,7 +79,7 @@ The first app behind them. Every rule about who may look, change, give access or
   Which wire goes where, what is missing and how a detail is written are rules in `tools/gatorwire/runs.js` and `facts.js`; the database has them in SQL, and `tests/aiGatorwire.test.mjs` compares the two. **Change one, change the other.**
 - Only on the website: the drawing itself (boxes and items, their names, placing a new connector), the legend, an empty car or one from a file, and exports.
 
-**At which level preparing is open** is decided by one function, `ai_prepare_level()`: `admin` now, so nobody's AI prepares anything until an Admin raises the team's limit.
+**At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 
 ### Workbench, the Inbox and around any record (migration 174)
 
@@ -127,7 +126,7 @@ The first app behind them. Every rule about who may look, change, give access or
   that isn't connected here. Disconnecting makes it forget that one. Don't use this Supabase project's OAuth server for anything else.
 
 ## Trying it on this computer
-`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is at the third level). Open that address for the practice sign-ins and the
+`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is the highest). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
 Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
@@ -233,11 +232,11 @@ The check runs before **every** request, the website's too. If it is what fails,
 ## Who may, and the third level
 Migration 130 let only Admins connect one. Since 133 everyone on the team may (`ai_who_may`), with two levels. Guests and former members can't.
 
-`Changes and admin requests` was put away in 133 and is back since 168, but closed. Opening it takes two steps, both on the site:
-1. An Admin raises the limit: **Admin → AI access → The most any AI may do**. Until then only Admins see that the level exists.
-2. Each person chooses it for their own AI under **My account → Your AI**. Nobody gets it by themselves.
+There is a third level in the database, `admin` ("Changes and admin requests"), from when preparing approvals was separate. Since 173 "Everyday changes" covers all of it, also for
+AIs connected before, so the third has nothing of its own. Whoever has it, and a team limit set to it, keep working; the pages show it as "Everyday changes" and don't offer it.
 
-Lowering the limit closes it at once, also for what was already waiting. To put it away again, a new migration returns `act` from `ai_highest()`.
+**To stop AIs from preparing anything:** Admin → AI access → The most any AI may do → "Read only". That counts at once, also for what is already waiting, and it stops everyday changes too.
+To close only preparing, a new migration returns `admin` from `ai_prepare_level()`, gives the three `request_` tools in `ai_catalog()` that level, lowers the connections and the limit that have it, and changes the pages' words.
 **To close it to Admins again** (say, after a problem), a new migration puts 130's `ai_who_may` back. Faster: turn it off in Admin → AI access.
 
 ## About the signing key

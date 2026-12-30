@@ -25,7 +25,7 @@ async function test(name, fn) {
 console.log('The MCP server by itself');
 const TOOLS = [
   { name: 'whoami', title: 'Who am I', description: 'd', level: 'read', inputSchema: { type: 'object' } },
-  { name: 'comment', level: 'act' }, { name: 'update_item', level: 'act' }, { name: 'request_role_change', level: 'admin' },
+  { name: 'comment', level: 'act' }, { name: 'update_item', level: 'act' }, { name: 'request_role_change', level: 'act' },
 ];
 let calls = [];
 const fake = (answer = () => ({ data: 1 })) => ({
@@ -254,8 +254,8 @@ const rolesOf = async (id) => (await sql('select role from profile_roles where u
 await test('each level lists its own tools, and every tool has a proper description', async () => {
   const [read, act, admin] = [await listed('practice-member-read'), await listed('practice-member-act'), await listed('practice-member-admin')];
   assert.ok(read.includes('whoami') && !read.includes('comment') && !read.some((n) => n.startsWith('request_')));
-  assert.ok(act.includes('comment') && !act.some((n) => n.startsWith('request_')));
-  assert.ok(admin.includes('request_role_change'));
+  assert.ok(act.includes('comment') && act.includes('request_role_change'));
+  assert.deepEqual(admin, act, 'the third level has nothing of its own (173)');
   for (const t of (await mcp('practice-admin-admin', 'tools/list')).result.tools) {
     assert.ok(t.description.length > 10 && t.inputSchema.type === 'object', t.name);
   }
@@ -308,13 +308,13 @@ await test('the act level makes everyday changes as the person, and only where t
   assert.ok((await tool('practice-admin-act', 'vault_add_file', { parent: folder.data.id, name: 'Lid', link: 'https://example.com/lid' })).data);
 });
 await test('an Admin\'s AI asks; nothing changes until the Admin approves on the website', async () => {
-  const asked = await tool('practice-admin-admin', 'request_role_change', { person: 'Mel Member', roles: ['member', 'treasurer'] });
+  const asked = await tool('practice-admin-act', 'request_role_change', { person: 'Mel Member', roles: ['member', 'treasurer'] });
   assert.ok(asked.data.waiting, asked.refused);
   assert.deepEqual(await rolesOf(people.member), ['member']);
   const { requests } = (await website('admin', 'ai_home')).body;
   const r = requests.find((x) => x.state === 'waiting');
   assert.match(r.summary, /Mel Member[\s\S]*From: Member[\s\S]*Treasurer/);
-  const byAi = await http('/rest/ai_request_confirm', 'practice-admin-admin', { p_id: r.id, p_seen: r.facts.seen });
+  const byAi = await http('/rest/ai_request_confirm', 'practice-admin-act', { p_id: r.id, p_seen: r.facts.seen });
   assert.equal(byAi.status, 403);
   assert.notEqual((await website('lead', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen })).status, 200, 'not someone else either');
   assert.deepEqual(await rolesOf(people.member), ['member']);

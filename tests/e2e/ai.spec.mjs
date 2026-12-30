@@ -77,7 +77,7 @@ test('133: a member connects their own, with two levels to choose from; a guest 
   const problems = await watch(page);
   await page.setViewportSize(LAPTOP);
   await signUp(page, MEM, ['member']);
-  await turnOn(page, 'act');   // as on the live site: a member doesn't see that there is a third level
+  await turnOn(page, 'act');  
   await open(page, '/account/#/account', '#profile-form');
   await page.getByRole('link', { name: 'Open Your AI' }).click();
   await expect(page.locator('#ai-address')).toBeVisible();
@@ -88,7 +88,9 @@ test('133: a member connects their own, with two levels to choose from; a guest 
   await expect(page.locator(FORM).getByRole('radio')).toHaveCount(2);
   await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked();
   await expect(page.locator('.ai-consent')).not.toContainText(/admin requests|Vault/);
+  await expect(page.locator('.ai-consent')).toContainText('Prepare approvals, money, roles, settings and access');
   await page.getByRole('radio', { name: 'Everyday changes', exact: true }).check();
+  if (process.env.AI_SHOTS) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.AI_SHOTS}/level-choice.png`, fullPage: true }); }
   await shot(page, '02-connect-member');
   await page.getByRole('button', { name: 'Allow', exact: true }).click();
   await page.waitForURL(/ai-app\.example\/callback\?code=fake-/);
@@ -96,7 +98,11 @@ test('133: a member connects their own, with two levels to choose from; a guest 
   expect(await connections(page)).toBe(`${CLIENT}:act`);
   await expect(page.getByLabel('What Practice Claude may do').locator('option')).toHaveText(['Read only', 'Everyday changes']);
   expect((await aiCalls(page, MEM, 'whoami', {})).error).toBeUndefined();
-  expect((await aiCalls(page, MEM, 'request_role_change', { person: MEM.email, roles: ['admin'] })).code).toBe('level');
+  expect((await aiCalls(page, MEM, 'request_role_change', { person: MEM.email, roles: ['admin'] })).code).toBe('failed');   // may ask for what they could do, not for more
+  expect((await first(page, 'select count(*)::int n from ai_requests')).n).toBe(0);
+  await again(page, '[data-client]');
+  await expect(page.locator('[data-prepares]')).toContainText('an AI you connected before');
+  if (process.env.AI_SHOTS) { await page.setViewportSize({ width: 1280, height: 800 }); await page.screenshot({ path: `${process.env.AI_SHOTS}/your-ai-level.png`, fullPage: true }); await page.setViewportSize(LAPTOP); }
   await open(page, '/admin/#/admin/ai', '.no-access');
   await expect(page.locator('#ai-on')).toHaveCount(0);
   await sql(page, `update profile_roles set role = 'guest' where user_id = (select id from profiles where email = $1)`, [MEM.email]);
@@ -140,7 +146,7 @@ test('an Admin turns it on, sets the limit and leaves an app out', async ({ page
   await expect(page.locator('.os-toast')).toContainText('Solar Evals is left out');
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Everyday changes', exact: true })).toBeChecked();
-  await expect(page.locator('[name="ceiling"]')).toHaveCount(3);   // the Admin sees the third, and it isn't chosen (168)
+  await expect(page.locator('[name="ceiling"]')).toHaveCount(2);   // the third has nothing of its own any more (173)
   await expect(page.getByRole('checkbox', { name: 'Solar Evals' })).not.toBeChecked();
   await shot(page, '05b-admin-on');
   await page.getByRole('link', { name: 'Connect yours on Your AI' }).click();
@@ -210,10 +216,10 @@ test('the steps for each app, connect, change the level, disconnect', async ({ p
 
   // Read only can't ask for a role; the level is changed here, with the keyboard focus kept.
   expect((await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] })).code).toBe('level');
-  await page.getByLabel('What Practice Claude may do').selectOption('admin');
+  await page.getByLabel('What Practice Claude may do').selectOption('act');
   await expect(page.locator('.os-toast')).toContainText('Saved for Practice Claude');
   await expect(page.getByLabel('What Practice Claude may do')).toBeFocused();
-  expect((await first(page, 'select level from ai_connections')).level).toBe('admin');
+  expect((await first(page, 'select level from ai_connections')).level).toBe('act');
 
   await page.getByRole('button', { name: 'Disconnect Practice Claude' }).click();
   await expect(page.locator('.ask-dialog')).toContainText('You connected it');
