@@ -297,5 +297,56 @@ await test('every field somebody says yes to is on the page', async () => {
   await t.does(admin, 'evals_save_form', { action: 'rename', form: 'Member eval', new_name: 'Everyone' }, { other: { form: 'Secretary' } });
   await no(admin);
 });
+await test('kinds of evaluation, the chart for a kind, and groups', async () => {
+  const no = async () => t.by(ada, 'ai_request_decide', (await t.waiting(ada))[0].id, false);
+  const facts = async () => (await t.waiting(ada))[0].facts;
+  const ada = admin;
+  await t.does(ada, 'evals_save_group', { group: 'Advisors', add: ['Mel Member'], note: 'x' }, { other: { add: ['Pia President'] } });
+  await t.confirm(ada);
+  await t.does(ada, 'evals_save_group', { group: 'Seniors', add: ['Mel Member', 'Pia President'] });
+  await t.confirm(ada);
+  await t.does(ada, 'evals_save_group', { group: 'Advisors', new_name: 'Old hands', add: ['Max Member'], take_out: ['Mel Member'] }, { other: { group: 'Seniors', add: ['Lee Lead'] } });
+  await no();
+  await t.refused(/isn't in it/, ada, 'evals_save_group', { group: 'Advisors', take_out: ['Ada Admin'] });
+  const all_of = {
+    who_is_evaluated: { who: 'position', which: 'Treasurer', except: ['President'] }, who_evaluates: { who: 'group', which: 'Advisors', except: ['Admin'] }, who_gives_input: { who: 'permission', which: 'evals.write', except: ['Admin'] }, who_else_reads: { who: 'person', which: 'Mel Member', except: ['Admin'] },
+    call_them: { person_evaluated: 'Officer', evaluator: 'Advisor', input_giver: 'Peer', form_variant: 'Area' }, own_evaluation_first: true, assigned: true, only_assigned: true, input: { on: true, up_to: 3, picked_by: 'evaluator', private_notes: true },
+    form: 'Member eval', form_variants: true, self_evaluation: true, questions: 'evaluator\'s own', meeting: false, comments: false,
+    reads_evaluation: { person_evaluated: 'final', input_giver: 'draft', see_all_evals: 'shared', others: 'final' }, reads_self_evaluation: { evaluator: 'submitted', input_giver: 'never', see_all_evals: 'never', subsystem_leads: 'final', others: 'shared' },
+    emails: { submitted: false, asked_for_input: true, finished: true, meeting: false, shared: false },
+  };
+  const other = { 'who_is_evaluated.which': 'Admin', 'who_evaluates.which': 'Seniors', 'who_gives_input.which': 'users.manage', 'who_else_reads.which': 'Pia President', 'who_is_evaluated.except': ['Admin'], 'who_evaluates.except': ['President'], 'who_gives_input.except': ['President'], 'who_else_reads.except': ['President'] };
+  const tracks = await all("select id, name from eval_tracks where parent_id is null and removed_at is null order by id = 'master' desc, sort"), qs = await all('select name from eval_questionnaires where removed_at is null');
+  await t.does(ada, 'evals_save_kind', { action: 'add', name: 'Officer eval', like: 'Member eval', about: 'For officers', switched_on: true, ...all_of, form: tracks[0].name, note: 'x' }, { other: { ...other, like: 'E-board eval', form: tracks[1]?.name, questions: qs[0]?.name } });
+  await t.confirm(ada);
+  const made = await one("select * from eval_types where name = 'Officer eval'");
+  assert.deepEqual([made.settings.subjects.value, made.settings.evaluators.rule, made.settings.visibility.eval.extra, made.settings.input.max, made.settings.labels.subject], ['treasurer', 'group', 'final', 3, 'Officer']);
+  await t.refused(/used by Officer eval/, ada, 'evals_save_group', { group: 'Advisors', remove: true });
+  await t.does(ada, 'evals_save_group', { group: 'Seniors', remove: true });
+  await no();
+  // a change shows only what changes, and what comes with it on the page too
+  await t.does(ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', reads_evaluation: { person_evaluated: 'never' } });
+  assert.deepEqual((await facts()).rows, [['The person evaluated reads the evaluation', 'Once the evaluation is finished', 'Never']]);
+  await no();
+  await t.refused(/how it is already/, ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', meeting: false });
+  await t.refused(/can only comment/, ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', reads_evaluation: { person_evaluated: 'never' }, comments: true });
+  await t.refused(/who_else_reads/, ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', who_else_reads: { who: 'nobody' } });
+  await t.does(ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', other_forms: [tracks[1].name] }, { other: { kind: 'Member eval', other_forms: [(await one('select name from eval_tracks where parent_id is not null and removed_at is null order by sort limit 1')).name] } });
+  await no();
+  await t.does(ada, 'evals_kind_by_chart', { kind: 'Officer eval', on: true, note: 'x' }, { other: { kind: 'E-board eval', on: false } });
+  assert.match(say(await facts()), /whoever the evaluation chart says/);
+  await t.confirm(ada);
+  await t.does(ada, 'evals_kind_by_chart', { kind: 'Officer eval', on: false });
+  assert.match(say((await facts()).rows), /"Advisors\\" group, except Admin/);
+  await t.confirm(ada);
+  assert.deepEqual((await one("select settings -> 'evaluators' as r from eval_types where name = 'Officer eval'")).r, made.settings.evaluators);
+  await t.does(ada, 'evals_save_kind', { action: 'apply_to_started', kind: 'Officer eval', note: 'x' });
+  assert.equal((await facts()).twice, true);
+  await no();
+  await t.does(ada, 'evals_save_kind', { action: 'delete', kind: 'Officer eval' });
+  await t.confirm(ada);
+  assert.equal(await one("select id from eval_types where name = 'Officer eval'"), undefined);
+  await t.refused(/./, mel, 'evals_save_kind', { action: 'delete', kind: 'Member eval' });
+});
 await db.close();
 done();
