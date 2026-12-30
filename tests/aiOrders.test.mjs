@@ -212,6 +212,9 @@ await test('"leads only" fields stay with leads, also in history and the fields 
   await setting('layout', { leadOnly: ['item:unit_price', 'item:vendor', 'request:justification', 'request:requester'] });
   for (const what of ['orders_fields', 'orders_history']) assert.doesNotMatch(J(await t.look(oli, what, { order: n })), /McMaster|Because of Bob|Mel Member|10\.5"/, what);
   assert.doesNotMatch(J(await t.look(oli, 'orders_queue')), /Mel Member/);
+  await t.does(mel, 'orders_add_link', { order: n, link: 'https://secretshop.example/bar', name: 'Secret shop' });
+  assert.doesNotMatch(J(await t.good(oli, 'get_order', { id: n })), /secretshop|Secret shop/);
+  assert.match(J(await t.good(mel, 'get_order', { id: n })), /secretshop/);
   assert.match(J(await fields(mel, n)), /McMaster/, 'their own stays visible');
   await setting('layout', { leadOnly: [] });
 });
@@ -232,13 +235,16 @@ await test('a competition: what I bought is mine alone, counts up to the limit, 
   await t.refused(/no order|nothing with the number/, oli, 'orders_bought_change', { order: pizza.order, version: pizza.version, amount: 1 });
   assert.ok((await t.tool(oli, 'get_order', { id: pizza.order })).error);
   await t.does(mel, 'orders_bought_change', { order: pizza.order, version: pizza.version, amount: 20 });
+  await t.confirm(mel);
   await t.refused(/changed since/, mel, 'orders_bought_change', { order: pizza.order, version: pizza.version, amount: 25 });
   const o = await t.good(mel, 'get_order', { id: pizza.order });
   assert.deepEqual([o.competition, o.owed_to_them], ['FSGP', 20]);
   assert.match(o.receipt, /missing/);
   await t.does(mel, 'orders_bought_remove', { order: pizza.order });
+  await t.confirm(mel);
   assert.equal(await state(pizza.order), 'Cancelled');
   await t.does(mel, 'orders_bought_remove', { order: pizza.order, put_back: true });
+  await t.confirm(mel);
   assert.equal(await state(pizza.order), 'Received');
   await t.does(mel, 'orders_bought_add', { what: 'Tent', amount: 5, team_card: true });
   const card = (await t.look(mel, 'orders_competition')).i_bought.find((x) => x.what === 'Tent');

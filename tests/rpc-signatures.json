@@ -135,7 +135,7 @@
   "anon": false
  },
  "ai_budget_under": {
-  "args": "p text",
+  "args": "p text, p_budgets jsonb",
   "returns": "text[]",
   "anon": false
  },
@@ -144,13 +144,18 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_came_back": {
+  "args": "p_id uuid",
+  "returns": "numeric",
+  "anon": false
+ },
  "ai_category": {
   "args": "p text",
   "returns": "uuid",
   "anon": false
  },
  "ai_change_purchases": {
-  "args": "a jsonb",
+  "args": "a jsonb, p_sure boolean",
   "returns": "jsonb",
   "anon": false
  },
@@ -214,6 +219,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_days_ok": {
+  "args": "a jsonb, p_keys text[]",
+  "returns": "void",
+  "anon": false
+ },
  "ai_disconnect": {
   "args": "p_client text",
   "returns": "void",
@@ -272,6 +282,11 @@
  "ai_funding": {
   "args": "p_season text, p_sponsors boolean",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_gift": {
+  "args": "p_kind text",
+  "returns": "boolean",
   "anon": false
  },
  "ai_has": {
@@ -336,7 +351,7 @@
  },
  "ai_ledger": {
   "args": "p_season text",
-  "returns": "TABLE(request_id uuid, purchase_id uuid, num text, description text, amount numeric, refunded numeric, pay text, owed numeric, category text, dept text, status text, grp text, counts text, order_number text, day date, notes text, vendor text, place text, who text, refund_of text, version text)",
+  "returns": "TABLE(request_id uuid, purchase_id uuid, num text, description text, amount numeric, refunded numeric, pay text, owed numeric, category text, dept text, status text, label text, grp text, counts text, order_number text, day date, notes text, vendor text, place text, who text, refund_of text, version text)",
   "anon": false
  },
  "ai_ledger_step": {
@@ -346,6 +361,11 @@
  },
  "ai_ledger_steps": {
   "args": "",
+  "returns": "TABLE(key text, label text, counts text, hidden boolean, n integer)",
+  "anon": false
+ },
+ "ai_ledger_steps_of": {
+  "args": "p jsonb",
   "returns": "TABLE(key text, label text, counts text, hidden boolean, n integer)",
   "anon": false
  },
@@ -709,6 +729,16 @@
   "returns": "text",
   "anon": false
  },
+ "ai_season_budgets": {
+  "args": "p_season text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_season_open": {
+  "args": "p_request uuid",
+  "returns": "void",
+  "anon": false
+ },
  "ai_set_level": {
   "args": "p_client text, p_level text",
   "returns": "void",
@@ -779,6 +809,11 @@
   "returns": "TABLE(id uuid, name text, amount numeric, paid boolean, gift boolean, fund_id uuid, received_on date)",
   "anon": false
  },
+ "ai_sponsor_save": {
+  "args": "a jsonb, p_sure boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_stage": {
   "args": "p text",
   "returns": "text",
@@ -821,6 +856,11 @@
  },
  "ai_tools": {
   "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_treasurer_line": {
+  "args": "p_request uuid",
   "returns": "jsonb",
   "anon": false
  },

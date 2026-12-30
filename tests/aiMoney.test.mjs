@@ -144,7 +144,7 @@ await test('a budget that somebody changed meanwhile is not overwritten', async 
 });
 
 await test('competitions: opened, people paid back only for what has a receipt, undone, closed', async () => {
-  await yes('finances_competition', { name: 'FSGP', from: '2020-01-01', to: '2035-01-01', category: 'Travel', limit_without_approval: 100, kinds: [{ name: 'Food' }] });
+  await yes('finances_competition', { name: 'FSGP', from: '2020-01-01', to: '2027-06-01', category: 'Travel', limit_without_approval: 100, kinds: [{ name: 'Food' }] });
   const got = await t.does(mel, 'orders_bought_add', { what: 'Lunch', amount: 20, kind: 'Food' });
   let c = (await t.look(tia, 'finances_competitions')).competitions[0];
   assert.deepEqual([c.spent, c.people[0].person, c.people[0].receipt_missing_for], [20, 'Mel Member', 20]);
@@ -197,7 +197,7 @@ await test('every line, total and month is what the page works out', async () =>
   if (said) await card({ name: 'Maybe', stage: said, amount: '300', kind: 'Cash' });
   await t.does(tia, 'finances_save_source', { name: 'Tools given', kind: 'In-kind', expected: 40 });
   await t.does(tia, 'finances_save_source', { name: 'Alumni', kind: 'Gift', expected: 900, expected_on: `${y + 1}-07-01` });
-  await buy({ description: 'Way later', amount: 12, on: `${y + 3}-01-01` });
+  await t.by(tia, 'save_purchase', null, J({ description: 'Way later', amount: '12', purchased_on: `${y + 3}-01-01` }));   // an AI may only go a year ahead
   await t.by(tia, 'save_purchase', null, J({ season, description: 'No date, no cost', dept_status: 'ordered' }));
   await t.by(tia, 'save_purchase', null, J({ season, description: 'Loose', amount: '9', dept_status: 'paid' }));
   const gone = await order({ title: 'Never came' }, '50');
@@ -289,7 +289,7 @@ await test('past sponsors, the same ones under two names, claiming, and the boar
 });
 
 await test('what is sent is shown before the yes, or refused: never left out without a word', async () => {
-  await yes('finances_competition', { name: 'Undo Cup', category: 'Travel', limit_without_approval: 20, from: '2099-01-01', to: '2099-01-03' });
+  await yes('finances_competition', { name: 'Undo Cup', category: 'Travel', limit_without_approval: 20, from: '2027-03-01', to: '2027-03-03' });
   await t.refused(/"on".*doesn't go with "undo"/, tia, 'finances_competition_paid_back', { competition: 'Undo Cup', person: 'Mel Member', undo: true, on: '2026-12-01' });
   await t.refused(/"vendor".*doesn't go with "came_in"/, tia, 'finances_late_money', { season: '2020-2021', kind: 'came_in', amount: 5, on: '2021-08-01', source: 'Alumni', vendor: 'Uline' });
   await t.refused(/"name".*doesn't go with/, tia, 'finances_steps', { version: (await t.look(tia, 'finances_settings')).version, add: 'Quote in', name: 'Other' });

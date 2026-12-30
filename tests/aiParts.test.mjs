@@ -54,6 +54,7 @@ await test('taking, putting back and undoing: the place is asked when there are 
   await t.does(mel, 'inventory_take', { part: 'M5 bolt', quantity: 1, for_whom: 'General shop', place: 'Shelf 1' });
   await t.does(mel, 'inventory_put_back', { taken: r.undo, quantity: 2 });
   await t.refused(/already came back/, mel, 'inventory_put_back', { taken: r.undo, quantity: 4 });
+  await t.refused(/At most 4/, mel, 'inventory_put_back', { part: 'M5 bolt', quantity: 5 });
   const act = await t.look(oli, 'inventory_activity', { part: 'M5 bolt', person: 'Mel Member' });
   assert.deepEqual(act.activity.map((x) => x.what), ['put back', 'taken', 'taken']);
   await t.refused(/Only an inventory manager/, oli, 'inventory_undo', { id: act.activity[1].id, reason: 'not mine' });
@@ -68,6 +69,8 @@ await test('moving, setting aside, releasing, and correcting only from what is r
   await t.does(ina, 'inventory_set_aside', { part: 'M5 bolt', quantity: 3, place: 'Shelf 1', reason: 'Bent' });
   let p = await part(mel, 'M5 bolt');
   assert.deepEqual([p.available, p.set_aside], [18, 3]);
+  const aside = (await t.look(ina, 'inventory_activity', { part: 'M5 bolt' })).activity[0].id;
+  await t.refused(/inventory_release/, ina, 'inventory_undo', { id: aside, reason: 'It is fine' });
   await t.does(ina, 'inventory_release', { part: 'M5 bolt' });
   assert.equal((await part(mel, 'M5 bolt')).set_aside, 3, 'nothing before the yes');
   await t.confirm(ina);
@@ -171,7 +174,8 @@ await test('counting: blind stays blind, only the person\'s numbers, and nothing
   let l = await t.look(mel, 'inventory_counts', { count: c.id });
   assert.ok(l.blind && l.lines.every((x) => !('expected' in x)));
   const w = l.lines.find((x) => x.part === 'Washer');
-  const r = await t.does(ina, 'inventory_count', { count: c.id, lines: [{ line: w.id, counted: 7 }] });
+  const r = await t.does(ina, 'inventory_count', { count: c.id, lines: [{ line: w.id, counted: 6 }] });
+  await t.does(ina, 'inventory_count', { count: c.id, lines: [{ line: w.id, again: true, counted: 7 }] });
   assert.deepEqual(Object.keys(r).sort(), ['done', 'still_to_count']);
   l = await t.look(ina, 'inventory_counts', { count: c.id, different: true });
   assert.equal(l.total, 0, 'which lines differ would tell');
@@ -180,8 +184,13 @@ await test('counting: blind stays blind, only the person\'s numbers, and nothing
   assert.deepEqual([l.lines[0].expected, l.lines[0].difference], [5, 2]);
   await t.does(ina, 'inventory_count_apply', { count: c.id });
   assert.equal((await part(mel, 'Washer')).available, 5);
+  // one is taken before the yes: that yes was for something else
+  await t.does(mel, 'inventory_take', { part: 'Washer', quantity: 1, for_whom: 'General shop' });
+  assert.match(J(await t.confirm(ina).catch((e) => e.message)), /changed after/);
+  await t.does(ina, 'inventory_count_apply', { count: c.id });
+  assert.match(J((await t.waiting(ina))[0].facts.items), /4 now → 6 \(counted 7 when the site said 5/);
   await t.confirm(ina);
-  assert.equal((await part(mel, 'Washer')).available, 7);
+  assert.equal((await part(mel, 'Washer')).available, 6);
   const d = await t.does(ina, 'inventory_count_start', { parts: ['Washer'] });
   await yes('inventory_count_cancel', { count: d.id });
   assert.equal((await t.look(ina, 'inventory_counts')).total, 0);
