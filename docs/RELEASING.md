@@ -27,7 +27,7 @@ No approval from a second person is needed, so the tests are what protects the s
   - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
   - `npm ci` installs exactly what `package-lock.json` lists.
   - `npm test`:
-    - every script parses;
+    - every script parses, and uses no name it neither imports nor makes (`tests/names.test.mjs`);
     - only the site gets published, and none of its links are broken;
     - CDN libraries name exact versions;
     - the workflows keep these rules;
