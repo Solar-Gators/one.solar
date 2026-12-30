@@ -150,12 +150,13 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var
    1 u = one point of an 11in-wide sheet drawn 1056 units wide.
    In print the sheet is 11in, so 1u is exactly 1px.
    ========================================================= */
-.sheets{overflow-x:auto;padding-bottom:6px}
+.sheets{overflow-x:auto;padding-bottom:6px;container:sheets/inline-size}
 /* Phones: the sheet is a printed page, wider than the screen; say it pans sideways. */
 @media (max-width:800px){.sheets::before{content:"Swipe sideways to see the whole page →";display:block;position:sticky;left:0;margin:0 0 8px;font-size:12px;color:var(--muted)}}
 @media print{.sheets::before{display:none}}
 .sheetwrap{container-type:inline-size;width:100%;max-width:1056px;min-width:760px}
 .ptools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 7px;font-size:12.5px;color:var(--muted)}
+@container sheets (max-width:759px){.ptools{justify-content:flex-start}}   /* the page slides: its buttons stay in sight */
 .ptools .warn{color:var(--bad);font-weight:700}
 .empty .warn{color:var(--bad);font-weight:600}
 .ptools .btn{padding:4px 10px;font-size:12.3px}
@@ -227,6 +228,8 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 .eadd{margin-top:8px;gap:6px}
 .eadd .eb{padding:5px 10px;font-size:12px}
 .fld .eb.x{padding:2px 5px;margin-left:2px}
+/* while a form is changed: a field's name on its own line, or its choices lie over it */
+@media screen{ .editing .page .fld{flex-wrap:wrap;row-gap:2px} .editing .page .fld .fl2{flex:1 0 100%} .editing .page .fld .ln{display:none} .editing .page .psub[data-path]{display:block} }
 .box .bh{display:flex;gap:6px;align-items:center;justify-content:space-between}
 
 /* ---------- header tabs, account ---------- */
@@ -245,10 +248,16 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 .filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
 .filters .fi{max-width:320px;flex:1 1 220px;padding:8px 11px}
 .filters .sel{flex:0 1 160px;width:auto;min-width:0}
-/* one line each; what you can do with an eval is in the ⋯ at the end */
+/* names go on below when there is no room, so the status and the ⋯ are always in sight; what you can do with an eval is in the ⋯ at the end */
 @media (min-width:761px){
-  .ev-rows td{white-space:nowrap}
-  .ev-rows .ev-inp{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+  .ev-rows :is(.ev-sem,.ev-day){white-space:nowrap}
+  .ev-rows td{overflow-wrap:break-word}
+  .ev-st .savest{display:inline-block}
+}
+@media (min-width:761px) and (max-width:1240px){
+  .ev-rows :is(th,td){padding-inline:6px}
+  .ev-rows td{font-size:13px}
+  .ev-rows .ev-day{white-space:normal}
 }
 .ev-rows .ev-act{width:44px;padding-block:2px;text-align:right}
 .ev-rows .head-more > summary{border-color:transparent;background:none;box-shadow:none;padding:2px 9px;min-height:0}
@@ -304,6 +313,8 @@ table.list .none{color:var(--muted);text-align:center;padding:22px}
 .qrow .qhw[hidden]{display:none}
 .qrow .qb{display:flex;gap:4px;padding-top:4px}
 .qrow .qb .btn{padding:5px 9px;font-size:12.5px}
+.qrow textarea.fi,.srow textarea.fi{field-sizing:content}   /* as high as its words */
+@media (max-width:760px){ .qrow{grid-template-columns:20px minmax(0,1fr)} .qrow .qb{grid-column:2} }   /* the boxes over the buttons, not beside them */
 .qsets{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:8px}
 .qset{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .qset .qsh{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
@@ -398,11 +409,14 @@ table.rub td.lv.on::after{background:var(--navy);border-color:var(--navy);box-sh
 .srow{display:grid;grid-template-columns:minmax(140px,230px) minmax(0,1fr);gap:4px 16px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
 .srow > .sl{font-weight:700;font-size:13.5px;color:var(--ink);padding-top:8px}
 .srow .fh{margin-top:4px}
+/* no room beside the name: its boxes go under it */
+@media (max-width:1100px){ .srow{grid-template-columns:minmax(0,1fr)} .srow > .sl{padding-top:0} }
 /* Evaluation chart (054): an org chart drawn with nested lists */
 .ch-wrap{overflow-x:auto;padding:6px 0 14px}
 .ch,.ch ul{display:flex;justify-content:center;margin:0;padding:18px 0 0;position:relative}
 .ch{padding-top:0;width:max-content;min-width:100%}
 .setup.ch-page{max-width:none}
+.layout.nosb main:has(.ch-page){max-width:1500px}
 .ch li{list-style:none;position:relative;padding:18px 6px 0;display:flex;flex-direction:column;align-items:center}
 .ch > li{padding-top:0}
 .ch li::before,.ch li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:18px;border-top:2px solid var(--orange)}
@@ -432,8 +446,9 @@ table.rub td.lv.on::after{background:var(--navy);border-color:var(--navy);box-sh
 .ch-acts{display:flex;gap:8px;padding:12px 0 6px;flex-wrap:wrap}
 .ch-edit{box-shadow:none;border-color:var(--orange);margin-top:10px}
 .ch-h{font-size:15px;font-weight:700;color:var(--navy);margin:22px 0 10px}
-/* Phones: an indented outline instead of a wide tree */
-@media (max-width: 700px){
+@media (max-width: 1780px){ .ch-box{min-width:124px;max-width:162px;padding:8px 9px} .ch li{padding-inline:4px} }
+/* Phones and narrow windows: an indented outline instead of a wide tree */
+@media (max-width: 1360px){
   .ch,.ch ul{display:block;width:auto;min-width:0;padding:0}
   .ch ul{padding-left:14px;margin-left:12px;border-left:2px solid var(--orange)}
   .ch li,.ch li:only-child{display:block;padding:8px 0 0}
@@ -452,7 +467,7 @@ table.list.asg-t{min-width:0}
 .asg-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0}
 .asg-add .fi{flex:1 1 220px;width:auto;min-width:0}
 .rule{display:flex;flex-wrap:wrap;gap:6px}
-.rule select{flex:1 1 200px;width:auto}
+.rule select{flex:1 1 200px;width:auto;min-width:0;max-width:100%}
 .sw2{display:inline-flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;padding:7px 0 0}
 .vis{width:100%;border-collapse:collapse;font-size:13.5px;min-width:620px}
 .vis th{text-align:left;font-size:12px;font-weight:700;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:bottom}
@@ -460,6 +475,7 @@ table.list.asg-t{min-width:0}
 .vis td:first-child{font-weight:700;white-space:nowrap}
 .vis select{width:100%;min-width:120px;padding:6px 8px;font-size:13px}
 .vis .fixed{color:var(--muted);font-size:13px}
+@media (max-width:1100px){ .vis{min-width:0} .vis td:first-child{white-space:normal} .vis select{min-width:0} }
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{display:inline-flex;gap:6px;align-items:center;background:var(--panel-2);border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px;font-size:13px;color:var(--ink)}
 .chip button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:15px;line-height:1;padding:0 2px}
@@ -2816,7 +2832,7 @@ function listHTML(list, several, own){
         <td class="ev-inp" title="${esc(listText(inputNames(e)))}">${esc(listText(inputNames(e)))}</td>`}<td>${esc(personName(writerOf(e)))}</td>
         <td class="ev-st">${statusBadge(e.status, e.kind, e)}${hasSelf(e) ? ' <span class="savest" title="Their self-eval is linked on this evaluation">+ self-eval</span>' : ""}${e.member_commented_at ? ' <span class="badge" title="They added comments">Comments</span>' : ""}${
           e.meeting_at && e.status !== "shared" && new Date(e.meeting_at) > Date.now() - 6 * 3600e3 ? ` <span class="badge" title="Eval meeting">${esc(fmtWhen(e.meeting_at))}</span>` : ""}</td>
-        ${own ? "" : `<td>${fmtDate(e.updated_at)}</td>`}${can("evals.assign") ? `<td class="ev-act">${moreMenu([`<a href="#/evals/${esc(e.id)}">Open</a>`,
+        ${own ? "" : `<td class="ev-day">${fmtDate(e.updated_at)}</td>`}${can("evals.assign") ? `<td class="ev-act">${moreMenu([`<a href="#/evals/${esc(e.id)}">Open</a>`,
           `<button type="button" data-act="chgEvaluator" data-id="${esc(e.id)}">Change evaluator…</button>`,
           `<button type="button" data-act="evRemove" data-id="${esc(e.id)}">Delete…</button>`], `More for ${e.member_name || "this evaluation"}`)}</td>` : ""}</tr>`).join("") || `<tr><td colspan="${(several ? 8 : 7) + (can("evals.assign") ? 1 : 0)}" class="none">No evaluations match.</td></tr>`}
     </tbody></table></div>`;

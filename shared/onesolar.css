@@ -1275,7 +1275,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-phead-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .os-phead-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .os-pstats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--r-lg, 8px); background: var(--surface); }
-.os-pstat { display: grid; gap: 4px; padding: 14px 16px; min-width: 0; }
+.os-pstat { display: grid; align-content: start; gap: 4px; padding: 14px 16px; min-width: 0; }
 .os-pstat + .os-pstat { border-left: 1px solid var(--border-soft, var(--border)); }
 button.os-pstat { border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 0; min-height: 0; }
 button.os-pstat:hover, button.os-pstat:focus-visible { background: var(--row-hover, var(--surface-2)); }
@@ -1283,7 +1283,7 @@ button.os-pstat .os-pstat-n { justify-self: start; border-bottom: 1px dotted var
 .os-pstat.is-late .os-pstat-n { color: var(--red); }
 .os-pstat .os-label { margin: 0; font-size: 12px; }
 .os-pstat-n { font: 600 18px var(--font-mono, ui-monospace, monospace); color: var(--navy); }
-.os-pstat-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-pstat-sub { font-size: 12px; color: var(--muted); }
 .os-ptabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .os-ptabs [role="tab"] { height: 36px; padding: 0 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 13px; font-weight: 500;
   font-family: inherit; color: var(--muted); cursor: pointer; }

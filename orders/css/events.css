@@ -232,7 +232,7 @@ main:has(.ev-coming.os-next) [data-event-comments] .btn-primary { background: va
 .ev-cols { position: relative; }
 .ev-cols > summary { list-style: none; }
 .ev-cols > summary::-webkit-details-marker { display: none; }
-.ev-cols-pop { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+.ev-cols-pop { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; max-width: calc(100vw - 32px); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .12); padding: 10px 12px; display: grid; gap: 4px; min-width: 220px; max-height: 60vh; overflow: auto; }
 .ev-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
 .ev-sort:hover { color: var(--navy); }
@@ -242,7 +242,7 @@ main:has(.ev-coming.os-next) [data-event-comments] .btn-primary { background: va
 .ev-log time { color: var(--muted); font-size: 13px; margin-right: 6px; }
 
 /* The form */
-.ev-form fieldset { border: 0; border-top: 1px solid var(--border); margin: 0 0 6px; padding: 12px 0 6px; }
+.ev-form fieldset { min-width: 0; border: 0; border-top: 1px solid var(--border); margin: 0 0 6px; padding: 12px 0 6px; }
 .ev-form fieldset:first-of-type { border-top: 0; padding-top: 0; }
 .ev-form legend { font-weight: 700; font-size: 16px; color: var(--navy); padding: 0; margin-bottom: 8px; }
 .ev-form .label, .field > .label { display: block; font-weight: 600; margin-bottom: 4px; }
@@ -315,7 +315,8 @@ main:has(.ev-coming.os-next) [data-event-comments] .btn-primary { background: va
 @media (min-width: 761px) {
   .ev-stats-table td { white-space: nowrap; }
   .ev-stats-table td:has(> .ev-share) { width: 24%; min-width: 190px; }
-  .ev-stats-table td:not(:has(> :is(.ev-share, .ev-each))) { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+  .ev-stats-table td:not(:has(> :is(.ev-share, .ev-each))) { max-width: 300px; }
+  .ev-stats-table td:is([data-label="Name"], [data-label="Event"], [data-label="Subsystem"], [data-label="Division"], .cell-primary) { white-space: normal; }
 }
 .ev-note { margin: 0 0 8px; }
 /* Stats, people: the bigger events as columns, and each person as one bar */
@@ -348,6 +349,7 @@ main:has(.ev-coming.os-next) [data-event-comments] .btn-primary { background: va
 .ev-time > p a { color: inherit; font-weight: 600; text-decoration: none; }
 .ev-time > p a:hover { color: var(--blue); text-decoration: underline; }
 @media (min-width: 761px) { .ev-stats-table td:has(> .ev-each) { width: 42%; min-width: 280px; max-width: none; } }
+@media (min-width: 761px) and (max-width: 1100px) { .ev-stats-table td:has(> .ev-each) { min-width: 210px; } .ev-stats-table td:has(> .ev-share) { min-width: 150px; } }
 @media (max-width: 760px) { .table.request-cards.ev-stats-table td:has(> .ev-each) { grid-column: 1 / -1; } .ev-time .ev-parts-key { margin-left: 0; } .ev-time-bars li { height: 150px; } .ev-time-bars a { height: calc(var(--h) * 1.06px); } }
 
 /* Set-up */
@@ -469,7 +471,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-poll-when { display: grid; gap: 10px; }
 
 /* The availability grid */
-.ev-poll-grids { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ev-poll-grids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ev-poll-switch { display: none; margin-bottom: 8px; }
 .ev-poll-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
 .ev-grid-head, .ev-grid[role="grid"] { display: grid; gap: 0; }
@@ -477,7 +479,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-grid-day { text-align: center; font-size: 12px; font-weight: 600; line-height: 1.2; padding-bottom: 4px; }
 .ev-grid-day small { display: block; font-weight: 400; color: var(--muted); }
 .ev-grid-time { font-size: 12px; color: var(--muted); text-align: right; padding-right: 6px; transform: translateY(-6px); }
-.ev-grid[role="grid"] { overflow-x: auto; touch-action: none; user-select: none; }
+.ev-grid[role="grid"] { overflow-x: auto; padding-top: 7px; touch-action: none; user-select: none; }
 .ev-slot { height: 18px; border: 1px solid var(--border-soft); border-top-style: dotted; background: var(--surface); font-size: 12px; line-height: 16px; text-align: center; color: var(--text); cursor: pointer; }
 .ev-slot.is-hour { border-top: 1px solid var(--border); }
 .ev-slot:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
@@ -558,7 +560,9 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 
 @media (max-width: 720px) {
   .ev-poll-switch { display: inline-flex; }
-  .ev-poll-grids { grid-template-columns: 1fr; }
+  .pm-seg { flex-wrap: wrap; max-width: 100%; }
+  .pm-seg button { white-space: nowrap; }
+  .ev-poll-grids { grid-template-columns: minmax(0, 1fr); }
   .ev-poll-grids[data-showing="mine"] .ev-poll-all, .ev-poll-grids[data-showing="all"] .ev-poll-mine { display: none; }
   .ev-shift { grid-template-columns: 1fr auto; }
   .ev-shift-body { grid-column: 1 / -1; grid-row: 2; }
@@ -570,7 +574,6 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   .new-menu { position: static; }
   .new-menu-pop { left: 8px; right: 8px; top: calc(100% + 4px); min-width: 0; }
   /* The attendance list's Columns menu: open toward the screen (the button sits on the right on a phone). */
-  .ev-cols-pop { left: auto; right: 0; max-width: calc(100vw - 32px); }
 }
 /* The "+ New" menu sits where Orders' "+ New request" does: on the right, beside the account menu (styles.css gives
    .new-cta that order, but here the button is inside <details>, so the order goes on the menu). */
@@ -625,6 +628,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
   /* Stats have many numbers: three to a line so a person's card stays short */
   .table.request-cards.ev-stats-table tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; }
   .table.request-cards.ev-stats-table td:is([data-label="Subsystem"], :has(> .ev-share)) { grid-column: span 2; }
+  .table.request-cards.ev-stats-table td[data-label="Event"] { grid-column: 1 / -1; }
 }
 
 /* Stats → attendance by month. The dots in the table have the colors of the lines, also for a division without a chosen one. */

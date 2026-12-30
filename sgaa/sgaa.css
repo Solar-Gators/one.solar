@@ -278,3 +278,12 @@ label.offer-kind b, label.offer-kind .small { display: block; }
   .counts { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
   .counts a { border: 0; background: none; padding: 9px 16px; }
 }
+/* On a phone: every Manage tab in reach, tables that slide instead of one word per line, and the logo beside your name */
+@media (max-width: 640px) {
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs a { flex: none; margin-bottom: 0; padding: 8px 11px; }
+  .table-wrap > .table { min-width: 540px; }
+  .table-wrap > .table :is(th, td):first-child { min-width: 180px; }
+  .topbar .account-name { max-width: 130px; }
+}
+@media (max-width: 420px) { .topbar .brand > .brand-logo ~ * { display: none; } }
