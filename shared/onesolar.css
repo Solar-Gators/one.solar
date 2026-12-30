@@ -691,8 +691,27 @@ dialog::backdrop { background: #0b254566; }
 
 .os-side {
   position: fixed; inset: 0 auto 0 0; z-index: 70; width: var(--side-w);
-  display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 8px; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 8px;
   background: var(--side-bg); border-right: 1px solid var(--border); font-size: 13px; scrollbar-width: thin;
+}
+.os-side > * { flex: none; }
+/* Only the apps and links scroll: Inbox, Today … above them, Help and your name below them, stay in sight. A soft shadow at an
+   edge says there is more that way (its cover scrolls along, so the shadow is gone at the end of the list). */
+.os-side > .os-apps {
+  --side-shade: #0b254529;
+  flex: 1 1 0; min-height: 0; margin-right: -10px; padding-bottom: 6px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin;
+  background: linear-gradient(var(--side-bg) 40%, transparent) top / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--side-bg) 60%) bottom / 100% 36px no-repeat local,
+    linear-gradient(var(--side-shade), transparent) top / 100% 12px no-repeat scroll,
+    linear-gradient(transparent, var(--side-shade)) bottom / 100% 12px no-repeat scroll;
+}
+[data-theme="dark"] .os-side > .os-apps { --side-shade: #000000a6; }
+.os-apps > * { width: calc(var(--side-w) - 21px); }   /* the same width with and without a scroll bar beside it */
+.os-apps :focus-visible { outline-offset: -2px; }
+/* A very low window: the whole side bar scrolls */
+@media (max-height: 440px) {
+  .os-side { overflow-y: auto; overscroll-behavior: contain; }
+  .os-side > .os-apps { flex: none; overflow: visible; background: none; }
 }
 .os-ico { flex: none; }
 .os-brand { display: flex; align-items: center; gap: 8px; padding: 4px 6px 10px; text-decoration: none; color: var(--navy); font-weight: 700; font-size: 14px; }
@@ -722,7 +741,6 @@ details.os-more > summary { cursor: pointer; list-style: none; }
 details.os-more > summary::-webkit-details-marker { display: none; }
 details.os-more > summary::after { content: " \25B8"; }
 details.os-more[open] > summary::after { content: " \25BE"; }
-.os-grow { flex: 1; min-height: 12px; }
 /* The app you're in: its own pages, under it */
 .os-subnav { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px; }
 .os-subnav a {
@@ -738,7 +756,7 @@ details.os-more[open] > summary::after { content: " \25BE"; }
 .os-me .account-menu, .os-me > div { position: relative; width: 100%; }
 .os-me .account-link { width: 100%; display: flex; flex-direction: column; align-items: flex-start; text-align: left; border: 0; background: transparent; padding: 6px 8px; border-radius: var(--r); }
 .os-me .account-link:hover { background: var(--side-active); }
-.os-me .account-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; min-width: 220px; }
+.os-me .account-pop { top: auto; bottom: calc(100% + 6px); left: 0; right: auto; min-width: 220px; max-height: calc(100vh - 80px); overflow-y: auto; }
 
 /* The page beside it */
 body.os-framed { padding-left: var(--side-w); }
@@ -1034,7 +1052,9 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-collapse:hover { background: var(--side-active); color: var(--navy); }
 @media (min-width: 1024px) {
   body.os-side-mini { --side-w: 56px; }
-  body.os-side-mini .os-side { padding-left: 8px; padding-right: 8px; overflow-x: hidden; }
+  body.os-side-mini .os-side { padding-left: 8px; padding-right: 8px; }
+  body.os-side-mini .os-side > .os-apps { margin-right: 0; scrollbar-width: none; }   /* no room beside the icons: the shadow says there is more */
+  body.os-side-mini .os-apps > * { width: auto; }
   body.os-side-mini .os-collapse { position: static; margin: 0 auto 6px; }
   body.os-side-mini .os-brand .brand-logo, body.os-side-mini .os-brand .brand-divider, body.os-side-mini .os-brand-name,
   body.os-side-mini .os-row-label, body.os-side-mini .os-head, body.os-side-mini .os-subs, body.os-side-mini .os-search span,
@@ -1680,25 +1700,15 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 .os-empty-art .small { stroke: var(--shape-off); stroke-width: 2; }
 .os-empty-art .floor { stroke: var(--border); stroke-width: 2; }
 
-/* Each app's own mark (shared/icons.js MARKS): 20 in the menu, taking the room of a 16 icon so the names stay in line; 38 beside a title */
-:root { --mark-1: #0b2545; --mark-2: #5f93dc; --mark-3: #fff; }
-:root[data-theme="dark"] { --mark-1: #dbe8ff; --mark-2: #4f86d6; --mark-3: #061a34; }
-.os-mark { flex: none; display: block; }
-.os-mark .m1 { fill: var(--mark-1); }
-.os-mark .m2 { fill: var(--mark-2); }
-.os-mark .m3 { fill: var(--mark-3); }
-.os-mark .m4 { fill: none; stroke: var(--mark-1); stroke-width: 1.3; }
-.os-row > .os-mark { margin: 0 -2px; }
-:is(h1, h2):has(> .os-mark) { display: flex; align-items: center; gap: 12px; min-height: 38px; }
-:is(h1, h2) > .os-mark + span { overflow-wrap: normal; }
-/* With a line under the title, the mark stands beside both; on a phone the line is under it */
-@media (min-width: 641px) {
-  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) { position: relative; padding-left: 50px; min-height: 38px; }
-  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) > :is(h1, h2) { min-height: 0; }
-  div:has(> :is(h1, h2) > .os-mark):has(> :is(p, .meta)) > :is(h1, h2) > .os-mark { position: absolute; left: 0; top: min(50%, 26px); transform: translateY(-50%); }
-}
+/* Each app's emoji (shared/icons.js appIcon): in the menu it takes the room of a 16 icon, so the names stay in line; 29 beside a title */
+.os-emoji { flex: none; display: inline-flex; justify-content: center; align-items: center; width: 1.3em; font: 400 1em/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; letter-spacing: 0; }
+.os-emoji::before { content: attr(data-emoji); translate: 0 -.05em; }
+[data-theme="dark"] .os-emoji { filter: drop-shadow(0 0 .6px #ffffffc0); }   /* a dark plug or hat still shows on navy */
+.os-row > .os-emoji { width: 16px; font-size: 15px; }
+:is(h1, h2):has(> .os-emoji) { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+:is(h1, h2) > .os-emoji { width: 36px; font-size: 29px; }
+:is(h1, h2) > .os-emoji + span { overflow-wrap: normal; }
 @media (max-width: 640px) {
-  :is(h1, h2):has(> .os-mark) { gap: 8px; min-height: 34px; }
-  :is(h1, h2) > .os-mark { width: 28px; height: 28px; }
+  :is(h1, h2):has(> .os-emoji) { gap: 8px; min-height: 32px; }
+  :is(h1, h2) > .os-emoji { width: 30px; font-size: 24px; }
 }
-@media print { .os-mark { print-color-adjust: exact; } }

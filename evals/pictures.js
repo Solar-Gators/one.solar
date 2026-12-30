@@ -6,7 +6,7 @@
  *   scoresHTML  your own shared eval as lines and dots, with last semester's
  */
 import { bar, daysTo, face, nextCard, ring, statusShape, stepPath, kindTile } from '../shared/look.js';
-import { appMark, icon } from '../shared/icons.js';
+import { appIcon, icon } from '../shared/icons.js';
 import { bySemester, semesterKey } from './summary.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -176,7 +176,7 @@ export function letterFrom({ semester = '', type = '', writer = '', label = '', 
 }
 /** The sheet: title, who wrote it, what is on it (bodyHtml), and small print at its foot (footHtml). cls: is-wide beside the paper form, is-self. */
 export const letterHTML = ({ title, from, bodyHtml = '', footHtml = '', cls = '' }) => `<article class="ev-letter${cls ? ` ${cls}` : ''}" aria-labelledby="ev-letter-h">
-    <header class="ev-letter-top">${appMark('evals', 38)}<div><h2 id="ev-letter-h">${esc(title)}</h2><p>${esc(from)}</p></div><span class="ev-private">${icon('eye', 15)} Private</span></header>
+    <header class="ev-letter-top">${appIcon('evals')}<div><h2 id="ev-letter-h">${esc(title)}</h2><p>${esc(from)}</p></div><span class="ev-private">${icon('eye', 15)} Private</span></header>
     ${bodyHtml}${footHtml ? `<p class="ev-foot">${footHtml}</p>` : ''}</article>`;
 
 // ---- Your eval as a picture ------------------------------------------------------------------------------------------
