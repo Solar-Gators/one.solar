@@ -11,8 +11,8 @@ import { pm } from '../../projects/api.js';
 import { occurrences, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { quickOf, quickFilter, quickCounts, quickBar, bindQuick, QUICKS } from './quickFilters.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, personName, projectHref } from './kit.js';
-import { face } from '../../../../shared/look.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, personName, projectHref, spaceField, spaceLink } from './kit.js';
+import { face, kindTile } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
 
 // Month, week or agenda: the last one used on this device. A phone starts on the agenda: a month's squares can't hold words there.
@@ -123,9 +123,9 @@ export async function renderCalendar(el, scope) {
   if (st.mode === 'agenda') {
     const dates = [...days.keys()].sort();
     body = dates.length ? `<div class="pm-agenda">${dates.map((iso) => `<section><h3 class="${iso === today ? 'is-today' : ''}">${esc(new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }))}</h3>
-      <ul class="pm-mini">${days.get(iso).sort((x, y) => order[x.kind] - order[y.kind]).filter((e) => e.kind !== 'work').map((e) => (e.kind === 'team' ? `<li>★ <strong>${esc(e.key.name)}</strong> <span class="muted">Team date${e.key.note ? ` · ${esc(e.key.note)}` : ''}</span></li>`
+      <ul class="pm-mini">${days.get(iso).sort((x, y) => order[x.kind] - order[y.kind]).filter((e) => e.kind !== 'work').map((e) => (e.kind === 'team' ? `<li>${kindTile('milestone', { size: 'sm', name: 'Team date' })} <strong>${esc(e.key.name)}</strong> <span class="muted">Team date${e.key.note ? ` · ${esc(e.key.note)}` : ''}</span></li>`
         : e.kind === 'event'
-        ? `<li>📅 <strong>${esc(e.event.title)}</strong> <span class="muted">${esc(b.projectById.get(e.event.project_id)?.name || '')}${e.event.notes ? ` · ${esc(e.event.notes)}` : ''}</span></li>`
+        ? `<li>${kindTile('event', { size: 'sm' })} <strong>${esc(e.event.title)}</strong> ${project ? '' : spaceLink(b, b.projectById.get(e.event.project_id), { small: true })}${e.event.notes ? ` <span class="muted">${esc(e.event.notes)}</span>` : ''}</li>`
         : `<li>${typeBadge(scope.cfgOf(e.item)?.typeById.get(e.item.type_id))} <a href="${itemHref(e.item.key)}">${esc(e.item.title)}</a>
             <span class="chip">${e.kind === 'start' ? 'Starts' : e.kind === 'ms' ? 'Milestone' : 'Due'}</span> ${statusChip(scope.cfgOf(e.item)?.statusById.get(e.item.status_id))} ${avatar(b, e.item.owner_id)}
             ${e.kind !== 'start' && mayMove(e.item) ? `<button type="button" class="btn btn-sm btn-ghost" data-redate="${esc(e.item.id)}">Change date</button>` : ''}</li>`)).join('')}</ul></section>`).join('')}</div>`
@@ -228,7 +228,7 @@ export async function renderCalendar(el, scope) {
       const ev = events.find((x) => x.id === d.event);
       if (ev && !can(b, ev.project_id, 'plan')) return toast(`${ev.title}${ev.notes ? `: ${ev.notes}` : ''}`);
       const res = await formDialog({ title: ev ? 'Edit event' : 'New event', submit: 'Save',
-        body: `${ev || planIn.length === 1 ? '' : `<div class="field"><label for="ev-project">Space</label><select id="ev-project" name="project">${planIn.map((id) => `<option value="${esc(id)}">${esc(b.projectById.get(id).name)}</option>`).join('')}</select></div>`}
+        body: `${ev || planIn.length === 1 ? '' : `<div class="field">${spaceField(b, planIn.map((id) => b.projectById.get(id)), { id: 'ev-project' })}</div>`}
           <div class="field"><label for="ev-title">What</label><input id="ev-title" name="title" type="text" maxlength="120" required value="${esc(ev?.title || '')}" placeholder="Design review day"></div>
           <div class="form-grid"><div class="field span-2"><label for="ev-start">From</label><input id="ev-start" name="start" type="date" required value="${esc(ev?.starts_on || st.at)}"></div>
             <div class="field span-2"><label for="ev-end">To (optional)</label><input id="ev-end" name="end" type="date" value="${esc(ev?.ends_on || '')}"></div>

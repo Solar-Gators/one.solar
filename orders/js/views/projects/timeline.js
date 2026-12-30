@@ -36,7 +36,7 @@ import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '..
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
 import { picturesReady } from '../../textPictures.js';
-import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -739,7 +739,6 @@ export async function renderTimeline(el, scope) {
     return s ? `<span class="pm-g-chip ${s > 0 ? 'is-warn' : 'is-good'}" title="${s > 0 ? 'Later' : 'Earlier'} than the baseline by ${Math.abs(s)} day${Math.abs(s) === 1 ? '' : 's'}">${s > 0 ? '+' : '−'}${Math.abs(s)}d</span>` : '';
   };
   const slipped = baseline ? items.map((i) => ({ i, s: slipOf(i) })).filter((v) => v.s).sort((a, z) => z.s - a.s) : [];
-  const divTone = (id) => TONE[PALETTE[Math.max(0, divOrder.findIndex((d) => d.id === id)) % PALETTE.length]];
   // W8: Show → Status: an item's status, or for one with items under it, how much of that is done
   const statusCell = (i, r) => {
     if (r.children) {
@@ -772,13 +771,13 @@ export async function renderTimeline(el, scope) {
           <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} item${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       if (h.kind !== 'project') {
-        return `<div class="pm-g-label is-group is-header is-level is-${h.kind}" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))${h.kind === 'division' ? `;--dc:${divTone(h.id)}` : ''}">${toggle}
+        return `<div class="pm-g-label is-group is-header is-level is-${h.kind}" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))"${h.kind === 'division' ? ` data-division="${esc(h.id)}"` : ''}>${toggle}
           <button type="button" class="pm-g-title pm-g-level" data-focus="${h.kind}:${esc(h.id)}" title="Show only ${esc(h.name)}">${esc(h.name)}</button>
           <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} Space${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       return `<div class="pm-g-label is-group is-header" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
         ${toggle}
-        <a class="pm-g-title" href="${projectHref(h.key, 'timeline')}" title="${esc(h.name)}">${esc(h.name)}</a>${st.closed.has(pid) ? late : ''}
+        <a class="pm-g-title" href="${projectHref(h.key, 'timeline')}" title="${esc(h.name)}">${spaceTile(b, b.projectById.get(pid))}${esc(h.name)}</a>${st.closed.has(pid) ? late : ''}
         <span class="pm-g-label-end">${doneText(r.header)}${can(b, pid, 'create') ? `<button type="button" class="pm-g-more" data-add-root="${esc(pid)}" title="Add to ${esc(r.header.name)}" aria-label="Add to ${esc(r.header.name)}">+</button>` : ''}</span></div>`;
     }
     const i = r.item;

@@ -4,7 +4,8 @@
  * straight away in whatever opened it; nothing here talks to the database.
  */
 import { esc, fmtDate } from '../../ui.js';
-import { PRIORITIES, kindIcon } from '../../projects/core.js';
+import { PRIORITIES } from '../../projects/core.js';
+import { kindTile, statusPill, workKind } from '../../../../shared/look.js';
 import { todayISO } from '../../projects/schedule.js';
 
 let open = null;   // the picker that's showing (only one at a time)
@@ -175,7 +176,7 @@ export const pickPriority = (anchor, current) => openPicker(anchor, {
 /** A kind of work from the project's list (archived ones left out). */
 export const pickKind = (anchor, cfg, current) => openPicker(anchor, {
   label: 'Kind', value: current, width: 240,
-  options: cfg.types.filter((t) => !t.archived_at || t.id === current).map((t) => ({ value: t.id, label: t.name, html: `<span class="pm-type tone-${esc(t.color)}">${esc(kindIcon(t))}</span> ${esc(t.name)}` })),
+  options: cfg.types.filter((t) => !t.archived_at || t.id === current).map((t) => ({ value: t.id, label: t.name, html: `${kindTile(workKind(t), { size: 'sm', name: '' })} ${esc(t.name)}` })),
 });
 
 /** Where an item can go next: its workflow's moves for my role. Resolves with a transition id. */
@@ -189,7 +190,7 @@ export function pickMove(anchor, cfg, moves, { workflow = false } = {}) {
       // what the move asks for, so nobody is surprised by a dialog
       const asks = [t.require_approval && 'needs approval', t.require_comment && 'asks for a comment', t.require_fields?.length && `asks for ${t.require_fields.length} field${t.require_fields.length === 1 ? '' : 's'}`].filter(Boolean).join(', ');
       const hint = [t.name !== s?.name && !/^(Move to|Back to) /.test(t.name) ? t.name : /^Back to /.test(t.name) ? 'back' : '', asks].filter(Boolean).join(' · ');
-      return { value: t.id, label: `${s?.name || ''} ${t.name}`, html: `<span class="chip-tone tone-${esc(s?.color || 'gray')} pm-status">${esc(s?.name || '')}</span>`, hint };
+      return { value: t.id, label: `${s?.name || ''} ${t.name}`, html: statusPill(s), hint };
     }),
     extra: workflow ? (box, done) => {
       box.innerHTML = '<button type="button" class="pm-pick-foot" data-view-workflow>View workflow</button>';

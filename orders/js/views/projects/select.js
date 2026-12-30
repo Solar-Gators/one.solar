@@ -29,6 +29,7 @@ export function reviewBulk(change, rows, { undo = false } = {}) {
     onSubmit: () => true }).then((ok) => ok === true);
 }
 import { pickPerson, pickDate, pickPriority, openPicker } from './pick.js';
+import { statusPill } from '../../../../shared/look.js';
 
 /** A tick box for an item (rows and cards). */
 export const pickBox = (i) => `<input type="checkbox" class="pm-pickbox" data-select="${esc(i.id)}" aria-label="Select ${esc(i.key)}">`;
@@ -195,7 +196,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
         for (const s of c?.statuses || []) if (s.id !== i.status_id) names.set(s.name.toLowerCase(), s);
       }
       const v = await openPicker(t, { label: 'Status', search: names.size > 7, width: 240,
-        options: [...names.values()].map((s) => ({ value: s.name.toLowerCase(), label: s.name, html: `<span class="chip-tone tone-${esc(s.color)} pm-status">${esc(s.name)}</span>` })) });
+        options: [...names.values()].map((s) => ({ value: s.name.toLowerCase(), label: s.name, html: statusPill(s) })) });
       if (!v) return;
       // work out every move first, so the review shows which can't happen
       const plan = list.map((i) => {

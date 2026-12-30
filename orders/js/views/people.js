@@ -12,9 +12,10 @@ import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
 import { esc, isDeleted, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
-import { dateChip } from '../../../shared/look.js';
+import { calendarTile, dateChip, statusShape } from '../../../shared/look.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
+import { spaceNames } from '../spaceNames.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const ok = (res) => {
@@ -60,7 +61,6 @@ const TABS = [
   ['inventory', 'Inventory'],
   ['evals', 'Evals'],
 ];
-const WORK_TONE = { todo: '', doing: 'amber' };
 
 async function loadPerson(id, config) {
   const me = auth.user?.id === id;
@@ -102,6 +102,7 @@ async function loadPerson(id, config) {
   const ev = new Map((events || []).map((e) => [e.id, e]));
   const proj = new Map((projects || []).map((p) => [p.id, p]));
   const stat = new Map((statuses || []).map((s) => [s.id, s.name]));
+  const spaceHtml = await spaceNames(projects || []);
   const now = Date.now();
   const past = (eid) => {
     const e = ev.get(eid);
@@ -116,6 +117,7 @@ async function loadPerson(id, config) {
 
   return {
     me,
+    spaceHtml,
     profile,
     roles: memberRoles((roles || []).map((r) => r.role)),
     org: org.byPerson.get(id) || [],
@@ -185,11 +187,11 @@ function tabRows(tab, p) {
     const handOff = p.mayHandOver ? `<p><button type="button" class="btn btn-sm" data-hand-over>${p.me ? 'Hand over what you hold…' : 'Hand over their work…'}</button></p>` : '';
     if (!p.work.length) return `${handOff}${none('No open Workbench items.')}`;
     return `${handOff}<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
-        <span class="os-rel-dot${WORK_TONE[w.category] ? ` tone-${WORK_TONE[w.category]}` : ''}" aria-hidden="true"></span>
+        ${statusShape(w.category === 'todo' ? 0 : 0.5)}
         <span class="os-prow-code">${esc(w.key)}</span>
         <span class="os-prow-title">${esc(w.title)}</span>
         <span class="os-prow-meta">${esc(w.status)}</span>
-        <span class="os-prow-meta">${esc(w.project?.name || '')}</span>
+        <span class="os-prow-meta" title="${esc(w.project?.name || '')}">${p.spaceHtml(w.project)}</span>
         <span class="os-prow-when">${dateChip(w.due_date)}</span>
       </a>`).join('')}</div>`;
   }
@@ -208,7 +210,7 @@ function tabRows(tab, p) {
     if (!p.attended) return cant;
     const upcoming = (p.shifts || []).filter((e) => new Date(e.starts_at).getTime() > Date.now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const ev = (e, meta) => `<a class="os-prow" href="${esc(appUrl(`events/#/events/e/${encodeURIComponent(e.id)}`))}">
-        <span class="os-prow-title">${esc(e.title)}</span><span class="os-prow-meta">${esc(meta)}</span><span class="os-prow-when">${esc(when(e.starts_at))}</span></a>`;
+        ${calendarTile(e.starts_at, { size: 'sm' })}<span class="os-prow-title">${esc(e.title)}</span><span class="os-prow-meta">${esc(meta)}</span><span class="os-prow-when">${esc(when(e.starts_at))}</span></a>`;
     if (p.onlyShifts) {
       const list = [...(p.shifts || [])].sort((a, b) => b.starts_at.localeCompare(a.starts_at));
       return list.length ? `<div class="os-plist">${list.map((e) => ev(e, 'Shift')).join('')}</div>` : none('No shifts.');

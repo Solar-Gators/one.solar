@@ -74,11 +74,11 @@
 .pm-mine { table-layout: fixed; }
 .pm-mine td { height: 40px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 641px) { .pm-mine td:is(.pm-mine-title, .pm-mine-space) { padding-block: 8px; white-space: normal; overflow-wrap: break-word; } }
-.pm-mine th.pm-mine-space { width: 15%; }
+.pm-mine th.pm-mine-space { width: 18%; }
 .pm-mine th.pm-mine-wait { width: 15%; }
 .pm-mine th.pm-mine-due { width: 118px; }
 .pm-mine th.pm-mine-status { width: 150px; }
-@media (min-width: 641px) and (max-width: 1140px) { .pm-mine th.pm-mine-space { width: 140px; } .pm-mine th.pm-mine-wait { width: 88px; } .pm-mine th.pm-mine-status { width: 132px; } }
+@media (min-width: 641px) and (max-width: 1140px) { .pm-mine th.pm-mine-space { width: 158px; } .pm-mine th.pm-mine-wait { width: 88px; } .pm-mine th.pm-mine-status { width: 132px; } }
 .pm-mine-title > a:first-of-type { color: var(--text); font-weight: 600; }
 .pm-mine-title .pm-keylink { color: var(--muted); font-size: 13px; }
 /* 151: who waits for this item, and jobs nobody has */
@@ -492,7 +492,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-bl-row.is-dragging { opacity: .4; }
 .pm-bl-grip { color: var(--muted); letter-spacing: -3px; flex: none; }
 .pm-bl-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-.pm-bl-main > a:not(.pm-keylink) { max-width: calc(100% - 96px); text-decoration: none; overflow-wrap: anywhere; }   /* beside its key, on two lines when it is long */
+.pm-bl-main > a:not(.pm-keylink) { max-width: calc(100% - 104px); text-decoration: none; overflow-wrap: anywhere; }   /* beside its key, on two lines when it is long */
 .pm-bl-est { flex: none; min-width: 60px; font-size: 13.5px; white-space: nowrap; }
 .pm-bl-owner { flex: none; width: clamp(150px, 15vw, 270px); font-size: 13.5px; overflow-wrap: anywhere; }
 @media (min-width: 641px) and (max-width: 1140px) {   /* the title has the line, the rest goes under it */
@@ -732,7 +732,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-seg button { background: var(--surface); border: 0; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13.5px; color: var(--muted); }
 .pm-seg button[aria-selected="true"] { background: var(--navy); color: var(--surface); }
 .pm-agenda h3 { font-size: 14px; margin: 16px 0 4px; }
-.pm-agenda .pm-mini li > a { max-width: calc(100% - 34px); }   /* beside its icon, not under it */
+.pm-mini li > .os-tile + a:not(.pm-list-space) { max-width: calc(100% - 34px); }   /* beside its icon, not under it */
 .pm-agenda h3.is-today { color: var(--orange); }
 
 /* Dashboards, inbox, templates */
@@ -914,7 +914,7 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 
 /* Timeline clarity: parents, overdue work, summaries with progress, car cycles, month and year lines, hover, packed rows */
 .pm-g-label.is-header { font-size: 13px; }
-.pm-g-label.is-division { box-shadow: inset 4px 0 0 var(--dc, var(--navy)); }
+.pm-g-label.is-division { box-shadow: inset 4px 0 0 var(--ink); }
 .pm-g-label.is-group-by { text-transform: none; }
 .pm-g-row.is-hover, .pm-g-label.is-hover { background-image: linear-gradient(color-mix(in srgb, var(--g-text) 7%, transparent), color-mix(in srgb, var(--g-text) 7%, transparent)); }
 /* Declutter T6: faint week lines, month lines a little stronger, quarter and year lines strongest */
@@ -1331,8 +1331,19 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-t-stuck > .tone-red { border-color: var(--st-danger-bd); }
 .pm-t-stuck > .tone-amber { border-color: var(--st-warning-bd); }
 .pm-t-stuck > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm-list-space { display: inline-flex; align-items: center; gap: 7px; min-width: 124px; color: var(--text); }   /* a long Space goes on two lines, so the columns after it stay in view */
-.pm-table td > .pm-list-space:hover { text-decoration: underline; }
+/* a Space by its icon and name (spaceLink, spaceName in kit.js); a long name goes on two lines, so the columns after it stay in view */
+.pm-list-space { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--text); text-decoration: none; }
+.pm-list-space > span:last-child { min-width: 0; overflow-wrap: break-word; }
+a.pm-list-space:hover { text-decoration: underline; }
+td > .pm-list-space { min-width: 124px; font-weight: inherit; text-align: left; }
+.pm-mine td > .pm-list-space { min-width: 0; }
+.pm-list-space.is-small { gap: 5px; color: inherit; }
+:is(.pm-list-space.is-small, .pm-g-title) > .os-tile { width: 18px; height: 18px; border-radius: 5px; }
+:is(.pm-list-space.is-small, .pm-g-title) > .os-tile .os-ico { width: 12px; height: 12px; }
+.pm-g-title > .os-tile { margin-right: 6px; }
+.pm-cmd-row .os-tile { margin-right: 9px; }
+.pm-float-menu button:has(> .os-tile) { display: flex; align-items: center; gap: 9px; }
+.pm-space-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: var(--h-control); padding: 4px 10px; border: 1px solid var(--control-border); border-radius: var(--r); background: var(--control-bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 /* whose it is: the name beside the pointer, or while the button has the keyboard */
 :is([data-col="owner"], .pm-coming) :is(.pm-ie, .pm-ie-ro) { position: relative; overflow: visible; }
 .pm-who { position: absolute; z-index: 5; right: calc(100% + 4px); top: 50%; transform: translateY(-50%); padding: 4px 9px; border-radius: var(--r); background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; }
