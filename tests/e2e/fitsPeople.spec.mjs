@@ -176,7 +176,7 @@ test('fits: Evals', async ({ page }) => {
     ['evals-forms', at('rubrics/master'), '#main .tb', null, paper],
     ['evals-forms-edit', at('rubrics/master'), '#main .tb', () => page.locator('#main [data-act="startFrom"]').first().click(), paper],
     ['evals-questions', at('questions'), '#main .tb'],
-    ['evals-meeting', at('evals'), '#main .tb', () => page.getByRole('button', { name: 'Set a meeting' }).first().click(), { menus: false, window: true }],
+    ['evals-meeting', at('evals'), '#main .tb', () => page.getByRole('button', { name: 'Set a meeting' }).first().click(), { ...paper, menus: false, window: true }],
     ['evals-new', at('evals'), '#main .tb', () => page.getByRole('button', { name: 'New evaluation' }).first().click(), { menus: false, window: true }],
   ]);
   await become(page, shared);

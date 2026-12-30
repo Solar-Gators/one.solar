@@ -455,7 +455,8 @@ table.rub td.lv.on::after{background:var(--navy);border-color:var(--navy);box-sh
   .ch li::before,.ch li::after,.ch ul::before{display:none}
   .ch-box{max-width:none;width:100%;text-align:left}
 }
-@media (prefers-color-scheme: dark){ .ch > li > .ch-box{background:var(--panel-2);border-color:var(--navy)} .ch-f{background:transparent;color:inherit} }
+:root[data-theme="dark"] .ch > li > .ch-box{background:var(--panel-2);border-color:var(--navy)}
+:root[data-theme="dark"] .ch-f{background:transparent;color:inherit}
 /* Assignments (053) */
 .asg-m{color:var(--muted)} .asg-s{font-size:12.5px}
 .asg-warn{color:var(--bad);font-weight:600;font-size:12.5px;margin-top:2px}
