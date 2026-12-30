@@ -36,13 +36,14 @@ main.container { max-width: 1080px; padding-top: 36px; }
 .app-links a:hover { color: var(--orange); text-decoration: underline; }
 .more { margin-top: 18px; }
 
-/* The team's apps: one row of small buttons */
-.app-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
-.app-chip { position: relative; display: flex; }
-.app-chip > a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); color: var(--navy); font-weight: 600; font-size: 14px; text-decoration: none; }
+/* The team's apps: tiles of one width, in columns; the ★ has its own place at the right */
+.app-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr)); gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.app-chip { position: relative; display: flex; min-width: 0; }
+.app-chip > a { display: flex; flex: 1; align-items: center; gap: 11px; min-width: 0; min-height: 60px; padding: 8px 40px 8px 12px; border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); color: var(--navy); font-weight: 600; font-size: 17px; line-height: 1.25; text-decoration: none; }
 .app-chip > a:hover { border-color: var(--border-strong, var(--muted)); background: var(--row-hover, var(--surface-2)); }
-.app-emoji { font-size: 19px; line-height: 1; }
-.app-chip .fav { top: -7px; right: -7px; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); font-size: 13px; opacity: 0; }
+.app-chip .os-emoji { font-size: 29px; }
+.app-chip-name { min-width: 0; }
+.app-chip .fav { top: 50%; right: 7px; translate: 0 -50%; width: 28px; height: 28px; font-size: 16px; opacity: 0; }
 .app-chip:hover .fav, .app-chip .fav:focus-visible, .app-chip .fav.on { opacity: 1; }
 @media (hover: none) { .app-chip .fav:not(.on) { opacity: .55; } }
 

@@ -5,6 +5,7 @@
 import { auth } from '../auth.js';
 import { esc, renderRichText } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { appIcon } from '../../../shared/icons.js';
 import { APPS as HUB_APPS } from '../../../hub/apps.js';
 import '../textPictures.js';   // pictures in its texts
 
@@ -76,7 +77,7 @@ const canOpen = (a) => a.access === 'public' || a.access === 'signedIn' || (Arra
 /** "The apps": one line on each app this person can open, linked. */
 export function appsHTML(url = appUrl) {
   const apps = HUB_APPS.filter((a) => a.section === 'apps' && canOpen(a));
-  return `<dl class="help-apps">${apps.map((a) => `<div><dt><a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
+  return `<dl class="help-apps">${apps.map((a) => `<div><dt>${appIcon(a.id)} <a href="${esc(/^https?:/.test(a.href) ? a.href : url(a.href))}">${esc(a.name)}</a></dt><dd>${esc(a.blurb || '')}</dd></div>`).join('')}</dl>`;
 }
 
 /** 139: what people have, and where it goes in Workbench. */

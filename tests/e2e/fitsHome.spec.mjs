@@ -201,6 +201,90 @@ test('the frame, Home, Inbox, My account and Help', async ({ page }) => {
   ]);
 });
 
+/** What of the side bar is wholly in the window, and in front (not under something else). */
+const sideState = () => {
+  const seen = (e) => {
+    if (!e?.checkVisibility({ visibilityProperty: true })) return false;
+    const r = e.getBoundingClientRect(), top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    return r.top >= 0 && r.bottom <= innerHeight + 0.5 && r.left >= 0 && (e.contains(top) || top?.contains(e));
+  };
+  const q = (s) => document.querySelector(`.os-side ${s}`), row = (word) => [...document.querySelectorAll('.os-foot .os-row')].find((a) => a.title === word), list = q('.os-apps');
+  const said = {
+    you: seen(q('.account-link')), help: seen(row('Help')), deleted: seen(row('Recently deleted')), search: seen(q('.os-search')), today: seen(q('.os-places a[title="Today"]')),
+    app: !q('.os-app.open') || seen(q('.os-app.open > .os-row')), page: !q('.os-subnav a.active') || !q('.os-subnav a.active').checkVisibility() || seen(q('.os-subnav a.active')),
+    sideways: list.scrollWidth <= list.clientWidth + 1,
+  };
+  return Object.keys(said).filter((k) => !said[k]);
+};
+const SIZES = [[1280, 900], [1280, 720], [1024, 700], [1600, 1000], [1280, 500]];
+
+test('the side bar: only its list scrolls; your name, Help and the app you are in stay in sight', async ({ page }) => {
+  await watch(page);
+  await busy(page);
+  const shot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/side-${name}.png` });
+  for (const [app, path, landmark] of [['orders', '/orders/#/requests', '.request-cards'], ['workbench', '/projects/#/projects', 'h1'], ['admin', '/admin/', 'h1'], ['evals', '/evals/', 'h1, h2'], ['home', '/', '.os-next, .card'], ['help', '/help/', 'h1, h2']]) {
+    for (const mini of [false, true]) {
+      await page.goto('about:blank');
+      await open(page, path, landmark);
+      await expect(page.locator('.os-side .account-link')).toHaveCount(1);
+      await page.evaluate((on) => { if (document.body.classList.contains('os-side-mini') !== on) document.querySelector('[data-os-collapse]').click(); }, mini);
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const [width, height] of SIZES) {
+          const at = `${app}-${mini ? 'folded' : 'open'}-${scheme}-${width}x${height}`;
+          await page.setViewportSize({ width, height });
+          await pause(page, 120);
+          if (app === 'orders') await shot(at);
+          expect.soft(await page.evaluate(sideState), at).toEqual([]);
+          // the end of the list can be reached
+          const last = page.locator('.os-side .os-apps .os-row').last();
+          await last.scrollIntoViewIfNeeded();
+          expect.soft(await last.evaluate((e) => { const r = e.getBoundingClientRect(), box = e.closest('.os-apps').getBoundingClientRect(); return r.bottom <= box.bottom + 0.5 && r.top >= box.top - 0.5; }), `${at}: last link`).toBe(true);
+          // the menu opens upwards, whole
+          const you = page.locator('.os-side .account-link');
+          await you.click();
+          const menu = await page.locator('.os-me .account-pop').evaluate((e) => {
+            const r = e.getBoundingClientRect(), at = (x, y) => e.contains(document.elementFromPoint(x, y));
+            return r.top >= 0 && r.left >= 0 && r.bottom <= document.querySelector('.os-side .account-link').getBoundingClientRect().top + 1 && at(r.left + 8, r.top + 8) && at(r.right - 8, r.top + 8) && at(r.right - 8, r.bottom - 8);
+          });
+          if (app === 'orders') await shot(`${at}-menu`);
+          expect.soft(menu, `${at}: the menu under your name`).toBe(true);
+          await page.keyboard.press('Escape');
+          if (await page.locator('.os-me .account-pop').isVisible()) await you.click();
+          await page.evaluate(() => { document.querySelector('.os-side .os-apps').scrollTop = 0; });
+        }
+      }
+    }
+  }
+});
+
+test('the side bar stays where it was on the next page', async ({ page }) => {
+  await watch(page);
+  await busy(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, '/orders/#/requests', '.request-cards');
+  const list = page.locator('.os-side .os-apps'), top = () => list.evaluate((e) => e.scrollTop), y = (id) => page.locator(`.os-app[data-app-id="${id}"] > .os-row`).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+  await list.evaluate((e) => { e.scrollTop = 90; });
+  expect(await top()).toBe(90);
+  // another page of the same app: not moved, as the page they are on is still in sight
+  await page.evaluate(() => { location.hash = '#/home'; });
+  await page.waitForSelector('.os-next');
+  await pause(page, 400);
+  await list.evaluate((e) => { e.scrollTop = 20; });   // (further, and Orders itself would be out of sight: it is brought back)
+  await page.reload();
+  await page.waitForSelector('.os-next');
+  await pause(page, 400);
+  expect(await top()).toBe(20);
+  // another app: the one pressed is where it was pressed
+  const before = await y('events');
+  await page.locator('.os-app[data-app-id="events"] > .os-row').click();
+  await page.waitForSelector('.os-app.open[data-app-id="events"]');
+  await pause(page, 600);
+  const after = await y('events'), room = await list.evaluate((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  if (room) expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
+  expect(await page.evaluate(sideState)).toEqual([]);
+});
+
 test('Orders: every list, a request, a new one, several at once and the settings', async ({ page }) => {
   await watch(page);
   await busy(page);

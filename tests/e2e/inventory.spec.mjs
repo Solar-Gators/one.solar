@@ -8,7 +8,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { answer, watch, open, signUp, sql, signOut, undoStays } from './helpers.mjs';
+import { answer, watch, open, signUp, sql, signOut, undoStays, createFromMenu } from './helpers.mjs';
 
 const TEST_PASS = ['inv', 'fake', 'mode', 'only', '7351'].join('-');
 const LEAD = { name: 'Inv Lead', email: 'inv-lead@ufl.edu', password: TEST_PASS };
@@ -319,7 +319,7 @@ test.describe('inventory', () => {
   });
 
   test('+ Add item and Edit on the main page; "Mark as received" from the list of requests', async () => {
-    await page.click('.os-create-btn');   // the page's main button is in the top bar
+    await createFromMenu(page, '#/inventory/items/new');   // under + New, and made in the pop-up here
     await dialog(page).locator('#x-name').fill('Mixing cups');
     await dialog(page).locator('#x-qty').fill('12');
     await dialog(page).getByRole('button', { name: 'Cabinet B', exact: true }).click();
