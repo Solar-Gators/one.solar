@@ -255,7 +255,8 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
   .ev-st .savest{display:inline-block}
 }
 @media (min-width:761px) and (max-width:1240px){
-  .ev-rows :is(th,td){padding-inline:6px}
+  .ev-rows :is(th,td){padding-inline:5px}
+  .ev-rows th{white-space:normal}   /* "Input from" on two lines, so the ⋯ stays in the card when letters are a little wider */
   .ev-rows td{font-size:13px}
   .ev-rows .ev-day{white-space:normal}
 }
