@@ -11,8 +11,7 @@ see and nothing more. Guests and former members can't connect one.
 | Level | Your AI can |
 | --- | --- |
 | Read only (`read`) | Search, and read your work, items, orders, budget, events, inventory, people and Vault files, as far as you can |
-| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, save an order as your own draft, and add Vault folders and file links, where you may |
-| Changes and admin requests (`admin`): **closed until an Admin raises the team's limit**, see [Who may](#who-may-and-the-third-level) | Also *prepare* a decision on an order (approve, send back, reject, mark as ordered), a role change or a simple setting. Nothing happens until you confirm it on the website, within 24 hours. A waiting request is in your Inbox and on Today |
+| Everyday changes (`act`) | Also comment, make and change Workbench items (steps and Build requests too), answer your event invitations, save an order as your own draft, and make the other everyday changes you can make. And *prepare* approvals, money, roles, settings and access, where you could do it yourself: a decision on an order, a role change, a simple setting, access to the wiring. Nothing of that happens until you confirm it on the website, within 24 hours. A waiting request is in your Inbox and on Today |
 
 An Admin sets the highest level for the team, can leave apps out, and can turn it all off. It starts off, at `read`.
 Lowering the level or disconnecting works from the AI's next call.
@@ -49,6 +48,39 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   receipt for a refund) and submits it. The same draft asked for twice in a day is saved once.
 - **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.
 
+### Everything else, through three doors (migration 173)
+
+"If someone can do or see something themselves, their AI should too." There are far more things than tools fit in a list that every chat reads, so the rest is behind three tools:
+
+- **`abilities`** finds what there is, by words or by app, and says what each takes. It shows only what this person can use right now.
+- **`look_up`** uses one that reads. **`do`** uses one that changes something, or that *prepares* it: then nothing happens until the person confirms on the website.
+- `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI → What it did** names the ability.
+- What can't be done is answered with what is possible instead: another ability, another level, or the page on the website.
+
+**Adding an ability.** One row in the register `ai_abilities` and one function `aix_<name>(fields jsonb)`, in the app's own migration, ending with `select ai_abilities_add('[…]')`.
+The function is never `security definer`: it runs as the person and calls the function the page uses, never a copy of its rules. A *prepare* one has a second function, `aix_<name>_shows`,
+that says from the records what would happen; the yes counts only for exactly that (`ai_request_confirm`). Changing one thing in a record that is saved whole goes through `ai_changed`, which asks for the version.
+The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind on a made-up table, and goes through every real one.
+
+#### GatorWire
+The first app behind them. Every rule about who may look, change, give access or lock is GatorWire's own (134): these call the functions its page calls.
+
+| | |
+| --- | --- |
+| Anyone on the team | `gatorwire_look` (one thing pin by pin and where each pin ends up, a box with every wire that goes there, or one wire), `_wires`, `_find`, `_checks` (what is unfinished), `_history`, `_overview`, `_ask_access` |
+| Whoever may change the wiring | `_set` (gauge, color, length, harness, part, notes), `_add_wires`, `_remove_wires`, `_pins`, `_add_connector`, `_rename`, `_name_version`, `_restore` |
+| Whoever may give access | `_access`, `_rename_car`; prepared for a yes on the website: `_give_access`, `_end_access`, `_answer`, `_lock`, `_start_car` (a copy), and for Admins `_divisions` |
+
+- An AI never gets or sends the project file. It names a small change, and the database puts that into the project as it is now and saves it with the page's `gw_save`.
+- Each change names the version the AI read. If the same wires or things were changed since, nothing is saved; a teammate's change elsewhere on the car stays, and both are kept.
+- **Each save of an AI is its own row under Older versions** (`by_ai`), never joined with what its person saved by hand in the same ten minutes. Going back to before the AI gives the handwork back.
+- A pin with a new name keeps its name's other places too: plugs mated pin to pin, pins joined inside a splice, and where a signal starts.
+- What only the page's own code refuses is refused here too: two pins with one name, removing a pin that has a wire, a name that is taken, a length that isn't one, a link that isn't one.
+  Which wire goes where, what is missing and how a detail is written are rules in `tools/gatorwire/runs.js` and `facts.js`; the database has them in SQL, and `tests/aiGatorwire.test.mjs` compares the two. **Change one, change the other.**
+- Only on the website: the drawing itself (boxes and items, their names, placing a new connector), the legend, an empty car or one from a file, and exports.
+
+**At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
+
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other
@@ -64,7 +96,10 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   order with its items, total and budget, or the person with their roles before and after. The AI's own words are only its note, marked as such.
   - The yes carries a fingerprint of what was shown. If any of it changed, or the order or roles aren't as they were when it was prepared, nothing happens.
   - One yes for each. There is no "approve all", at most 20 can wait, and a newer one about the same record takes the place of the last.
-  - It runs through the same functions as the site's own buttons, with the rights you have when you press. The history says "Prepared by their AI, confirmed by" and your name.
+  - It runs through the same functions as the site's own buttons, with the rights you have when you press. It counts as your change, under your name.
+  - Where the page keeps a history with room for a note, that says "Prepared by their AI, confirmed by" and your name too: an order, a person's roles, a setting. GatorWire's access and
+    locks have no such list; there only your own "Your AI" page shows that an AI prepared it.
+  - Nothing is cut on that page: a change shows what is there now and what will be, each in full. What is too long for a page is refused when the AI prepares it.
 - **The server checks the gate itself** before it serves a tool: with the AI's own sign-in it tries to read a table and to list files. If the table isn't
   refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
@@ -80,7 +115,7 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   that isn't connected here. Disconnecting makes it forget that one. Don't use this Supabase project's OAuth server for anything else.
 
 ## Trying it on this computer
-`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is at the third level). Open that address for the practice sign-ins and the
+`node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is the highest). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
 Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
@@ -186,11 +221,11 @@ The check runs before **every** request, the website's too. If it is what fails,
 ## Who may, and the third level
 Migration 130 let only Admins connect one. Since 133 everyone on the team may (`ai_who_may`), with two levels. Guests and former members can't.
 
-`Changes and admin requests` was put away in 133 and is back since 168, but closed. Opening it takes two steps, both on the site:
-1. An Admin raises the limit: **Admin → AI access → The most any AI may do**. Until then only Admins see that the level exists.
-2. Each person chooses it for their own AI under **My account → Your AI**. Nobody gets it by themselves.
+There is a third level in the database, `admin` ("Changes and admin requests"), from when preparing approvals was separate. Since 173 "Everyday changes" covers all of it, also for
+AIs connected before, so the third has nothing of its own. Whoever has it, and a team limit set to it, keep working; the pages show it as "Everyday changes" and don't offer it.
 
-Lowering the limit closes it at once, also for what was already waiting. To put it away again, a new migration returns `act` from `ai_highest()`.
+**To stop AIs from preparing anything:** Admin → AI access → The most any AI may do → "Read only". That counts at once, also for what is already waiting, and it stops everyday changes too.
+To close only preparing, a new migration returns `admin` from `ai_prepare_level()`, gives the three `request_` tools in `ai_catalog()` that level, lowers the connections and the limit that have it, and changes the pages' words.
 **To close it to Admins again** (say, after a problem), a new migration puts 130's `ai_who_may` back. Faster: turn it off in Admin → AI access.
 
 ## About the signing key

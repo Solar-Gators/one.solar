@@ -38,11 +38,13 @@ const db = await freshDb();
 const callable = (await db.query(`
   select p.proname as name, pg_get_function_identity_arguments(p.oid) as args, pg_get_function_result(p.oid) as result,
          p.pronargs as nargs, p.pronargdefaults as ndefaults, coalesce(p.proargnames, '{}') as argnames,
-         coalesce(p.proargmodes::text[], '{}') as modes, has_function_privilege('anon', p.oid, 'execute') as anon
+         coalesce(p.proargmodes::text[], '{}') as modes, p.prosecdef as definer, has_function_privilege('anon', p.oid, 'execute') as anon
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
     and has_function_privilege('authenticated', p.oid, 'execute')
-  order by 1, 2`)).rows;
+  order by 1, 2`)).rows
+  // What an AI can do (173): aix_… functions run as the person who calls them, so they add no rights. One that doesn't is listed like any other.
+  .filter((f) => !f.name.startsWith('aix_') || f.definer);
 
 console.log('Database functions the website calls');
 
@@ -136,6 +138,10 @@ const CALLABLE_ANYWAY = {
   set_finance_cell: OLD_SHEETS,
   set_finance_cell_checked: OLD_SHEETS,
   ai_tools: 'the AI server (supabase/functions/ai); only answers a connected AI',
+  ai_money: 'for what an AI can do (aix_…, 173): writes a number as money',
+  ai_version: 'for what an AI can do (aix_…, 173): only counts with what it is given',
+  ai_changed: 'for what an AI can do (aix_…, 173): only counts with what it is given',
+  ai_confirmed_note: 'for what an AI can do (aix_…, 173): the caller\'s own name, or nothing',
   ai_run: 'the AI server (supabase/functions/ai); only answers a connected AI',
 };
 
@@ -151,7 +157,7 @@ await test('(d) signed-in accounts can only call what the website, or row-level 
     select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f' and not prosecdef`)).rows.map((r) => [r.proname, r.prosrc]));
   const names = callable.map((f) => f.name);
   const needed = new Set(names.filter((n) => inPages.has(n)));
-  const queue = [...asPerson, ...[...needed, ...Object.keys(CALLABLE_ANYWAY)].map((n) => plain[n] || '')];
+  const queue = [...asPerson, ...[...needed, ...Object.keys(CALLABLE_ANYWAY), ...Object.keys(plain).filter((n) => n.startsWith('aix_'))].map((n) => plain[n] || '')];
   while (queue.length) {
     const used = new Set([...queue.pop().matchAll(/\b([a-z_][a-z0-9_]*)\s*\(/g)].map((m) => m[1]));
     for (const n of names) if (used.has(n) && !needed.has(n)) { needed.add(n); queue.push(plain[n] || ''); }

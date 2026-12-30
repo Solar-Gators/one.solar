@@ -27,6 +27,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |
 | Alumni page, offers to help (`sgaa/`: `show.js`, `offers.js`, `idea.js`, `picture.js`) | `node tests/run-all.mjs sgaa alumni notify`; `sgaa`, `alumniAsk`, `sponsorPage` specs |
 | CE Scope Map (`orders/js/views/scope/`, `orders/js/scope/`) | `node tests/run-all.mjs scopeMap site`; `scopeMap` spec |
+| What an AI can do (`ai_…`, `aix_…` functions) | `node tests/run-all.mjs ai rpc` |
 | GatorWire (`tools/gatorwire/`, then `npm run gatorwire`) | `node tests/run-all.mjs site gatorwire`; `gatorwire`, `gatorwireRuns`, `gatorwireTeam` specs |
 | People, roles, Admin | `node tests/run-all.mjs db people`; `smoke`, `onboarding` specs |
 | Comments, mentions, watching, Inbox, links between apps | `node tests/run-all.mjs comments mentions watch inbox link` |
