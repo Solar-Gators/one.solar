@@ -394,4 +394,78 @@ await test('upgrading to levels (159): people, moves, earlier versions and the t
   assert.ok((await q(`select snapshot from pm_workflow_versions where project_id = ${P}`))[0].snapshot.transitions[0].role_ids.every((x) => x === t.id));
 });
 
+console.log('Moving an item out of a Space');
+
+await test('someone who works in a Space but doesn\'t run it can\'t archive somebody else\'s item by moving it to a Space they run', async () => {
+  const s = await space(battery);
+  const task = async (id) => (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [id])).id;
+  const mine = await by(admin, 'pm_save_project', null, { key: 'MINE', name: 'Run by Bea', lead_id: batt, visibility: 'team' });
+  const item = await by(admin, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await task(s.id), title: 'Somebody else\'s work' });
+  await rejects(by(batt, 'pm_archive_item', item.id, true), /Only whoever runs this Space/);
+  const way = await by(batt, 'pm_move_item', item.id, { project_id: mine.id, type_id: await task(mine.id) })
+    .then(() => by(batt, 'pm_archive_item', item.id, true)).then(() => 'moved, then archived', (e) => e.message);
+  assert.match(way, /Only whoever runs this Space/);
+  const now = await one(`select project_id, archived_at from pm_items where id = $1`, [item.id]);
+  assert.deepEqual(now, { project_id: s.id, archived_at: null }, 'it is still where it was');
+});
+
+await test('who may move an item out (169): whoever runs the Space, or created the item and still works there; not its owner', async () => {
+  const role = async (k) => (await one(`select public.eval_seed_key($1) as k`, [k])).k;
+  const task = async (id) => (await one(`select id from pm_types where project_id = $1 and name = 'Task'`, [id])).id;
+  const sub = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Harness') returning id`, [elec])).id;
+  const from = (await space(sub)).id;
+  const to = (await by(admin, 'pm_save_project', null, { key: 'GOTO', name: 'Everyone works here', visibility: 'team' })).id;
+  await db.query(`update pm_projects set team_role_id = (select id from pm_roles where project_id = $1 and key = 'contributor') where id = $1`, [to]);
+  const [subLead, ceRole] = [await role('subsystem_lead'), await role('ce')];
+  const p = {
+    lead: await person('mv-lead@ufl.edu', 'Mo Lead', ['member', subLead]), ce: await person('mv-ce@ufl.edu', 'Mo Chief', ['member', ceRole]),
+    spaceLead: await person('mv-pm@ufl.edu', 'Mo Manager'), added: await person('mv-added@ufl.edu', 'Mo Added'),
+    works: await person('mv-works@ufl.edu', 'Mo Works'), viewer: await person('mv-view@ufl.edu', 'Mo Viewer'),
+    otherLead: await person('mv-other@ufl.edu', 'Mo Other', ['member', subLead]),
+    guest: await person('mv-guest@ufl.edu', 'Mo Guest', ['guest']), former: await person('mv-former@ufl.edu', 'Mo Former', []),
+  };
+  const put = (u, d, x, leads = false) => db.query(`insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, $4)`, [u, d, x, leads]);
+  await put(p.lead, elec, sub, true); await put(p.ce, elec, null); await put(p.works, elec, sub); await put(p.otherLead, elec, battery, true);
+  await put(p.guest, elec, sub); await put(p.former, elec, sub);
+  await by(admin, 'pm_save_project', from, { lead_id: p.spaceLead });
+  await by(admin, 'pm_set_member', from, p.added, (await one(`select id from pm_roles where project_id = $1 and key = 'manager'`, [from])).id);
+  const make = async (uid) => (await by(uid, 'pm_create_item', randomUUID(), { project_id: from, type_id: await task(from), title: 'Moves?' })).id;
+  const move = async (uid, id, where = to) => by(uid, 'pm_move_item', id, { project_id: where, type_id: await task(where) });
+  const at = async (id) => (await one(`select project_id from pm_items where id = $1`, [id])).project_id;
+
+  for (const k of ['lead', 'ce', 'spaceLead', 'added']) {
+    const id = await make(admin);
+    await move(p[k], id).catch((e) => { throw new Error(`${k}: ${e.message}`); });
+    assert.equal(await at(id), to, k);
+  }
+  const theirs = await make(admin);
+  for (const k of ['works', 'viewer', 'otherLead', 'guest', 'former']) {
+    const err = await move(p[k], theirs).then(() => null, (e) => e);
+    assert.ok(err && (err.code === '42501' || /accepted/.test(err.message)), `${k} should be refused: ${err?.message}`);
+  }
+  await rejects(as(null, async () => call('pm_move_item', theirs, {})), /permission denied/);
+  // the refusal offers to ask whoever runs the Space
+  assert.equal((await rejects(move(p.works, theirs), /Only whoever runs this Space/)).hint, `access:${from}:runs`);
+  // being the owner isn't enough: anyone who works there can make themselves the owner
+  await by(p.works, 'pm_update_item', theirs, null, { owner_id: p.works, created_by: p.works, reporter_id: p.works });
+  assert.equal((await one(`select owner_id from pm_items where id = $1`, [theirs])).owner_id, p.works);
+  await rejects(move(p.works, theirs), /Only whoever runs this Space/);
+  assert.equal(await at(theirs), from);
+  // an item nobody is down as having made (the person's account is gone)
+  await db.query(`update pm_items set created_by = null where id = $1`, [theirs]);
+  await rejects(move(p.works, theirs), /Only whoever runs this Space/);
+  await move(admin, theirs);
+
+  // what you made yourself moves, where you may add items
+  const own = await make(p.works);
+  await rejects(move(p.works, own, (await space(battery)).id), /Only people who work in this Space/);
+  await move(p.works, own);
+  assert.equal(await at(own), to);
+  // not once you don't work there any more
+  const left = await make(p.works);
+  await db.query(`delete from person_org where user_id = $1`, [p.works]);
+  await rejects(move(p.works, left), /Only people who work in this Space/);
+  assert.equal(await at(left), from);
+});
+
 console.log(`\n${passed} spaces tests passed`);

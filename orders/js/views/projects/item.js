@@ -259,7 +259,7 @@ export async function renderItem(el, { config, params, rerender }) {
     process && mayAccept ? '<button type="button" data-accept="1">Review and accept</button>' : '',
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
-    may('edit') && !item.archived_at ? '<button type="button" data-move-project>Move to another Space</button>' : '',
+    may('edit') && (may('archive') || item.created_by === b.me) && !item.archived_at ? '<button type="button" data-move-project>Move to another Space</button>' : '',
     alumni.may && !alumni.card ? '<button type="button" data-share-alumni>Share with alumni…</button>' : '',
     may('archive') ? `<button type="button" data-archive>${item.archived_at ? 'Restore' : 'Archive'}</button>` : '',
     may('delete') ? '<button type="button" class="pm-menu-danger" data-delete-item>Delete…</button>' : '',

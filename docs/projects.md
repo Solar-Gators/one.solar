@@ -194,6 +194,10 @@ Two layers:
 Admins can do everything. Only an Admin moves, hides or archives a Space, or deletes an item for good. **A Space is never deleted**: it
 belongs to its subsystem, so when that is moved or its work changes, an Admin archives it (Settings → Archive).
 
+**Moving an item to another Space** takes it away from the people in the first one, so it needs the same as archiving it: running the
+Space it leaves. Whoever created the item may move it too, while they work there; being its owner isn't enough, because anyone who
+works there can make themselves the owner. In the Space it goes to, being able to add items is enough.
+
 Settings → People is one list of who has access and why. The rest of the team can see a Space, or work in it too (Build: send requests).
 A move can be limited to people who work here, whoever runs the Space, or builders. In the database each level is a row in `pm_roles`
 (`viewer`, `contributor`, `manager`, and `requester` and `builder` in Build); nobody edits those rows, and a set-up from before the levels
