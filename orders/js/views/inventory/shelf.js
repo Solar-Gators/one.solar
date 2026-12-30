@@ -10,6 +10,7 @@ import { appTitle, icon } from '../../../../shared/icons.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
+import { placesOf, drawingSvg } from '../../inventory/places.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
@@ -74,6 +75,8 @@ export async function renderInvShelf(el, ctx) {
   if (!['chem', 'low', 'all'].includes(view)) { try { view = localStorage.getItem(VIEW) || ''; } catch { view = ''; } }
   if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
   let q = ctx.params.query?.get('q') || '';
+  const places = placesOf(items, stock, b.locations, (i) => putInto(i, stock));   // also kept while they tap
+  let shownPlace = q ? null : places.find((p) => p.id === ctx.params.query?.get('place')) || null;
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header(appTitle('inventory', 'Inventory'), '',
     `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
@@ -88,10 +91,11 @@ export async function renderInvShelf(el, ctx) {
         ${[['chem', 'Chemicals'], ['low', 'Running low'], ['all', 'Everything']].map(([k, l]) => `<button type="button" data-view="${k}">${l} <span data-n="${k}"></span></button>`).join('')}
       </div>
     </div>
+    ${places.length ? `<section class="card shop-places${orders.size ? ' is-small' : ''}" role="group" aria-label="Places in the shop" data-places>${places.map((p) => `<button type="button" class="shop-place" data-place="${esc(p.id)}" title="${esc(p.name)}"></button>`).join('')}</section>` : ''}
     <ul class="shelf" data-shelf></ul>`;
   const list = el.querySelector('[data-shelf]');
 
-  const shown = () => items.filter((i) => (q ? matches(i, q) : view === 'all' || (view === 'chem' ? chem.has(i.id) : isLow(i))));
+  const shown = () => items.filter((i) => (q ? matches(i, q) : shownPlace ? shownPlace.items.has(i.id) : view === 'all' || (view === 'chem' ? chem.has(i.id) : isLow(i))));
   const whereOf = (i) => {
     const ids = [...new Set(stock.filter((s) => s.item_id === i.id && Number(s.qty) > 0).map((s) => s.location_id))];
     if (!ids.length && putInto(i, stock)) ids.push(putInto(i, stock));
@@ -137,10 +141,19 @@ export async function renderInvShelf(el, ctx) {
         ${can.manage() ? `<button type="button" class="link-btn" data-edit="${esc(i.id)}" aria-label="Edit ${esc(i.name)}">Edit</button>` : ''}</div>
     </li>`;
   };
+  /** Each place: its drawing, how many things, and in words what is out or low there. */
+  const drawPlaces = () => el.querySelectorAll('[data-place]').forEach((t) => {
+    const p = places.find((x) => x.id === t.dataset.place), n = { out: 0, low: 0, ok: 0 };
+    for (const i of items) if (p.items.has(i.id)) n[levelOf(i).key] += 1;
+    t.setAttribute('aria-pressed', String(p === shownPlace));
+    const html = `${drawingSvg(p.drawing, n)}<span class="shop-words"><b>${esc(p.name)}</b><small>${[`${p.items.size} thing${p.items.size === 1 ? '' : 's'}`, n.out && `<span class="is-out">${n.out} out</span>`, n.low && `<span class="is-low">${n.low} low</span>`].filter(Boolean).join(' · ')}</small></span>`;
+    if (t.dataset.drawn !== `${n.out} ${n.low}`) (t.dataset.drawn = `${n.out} ${n.low}`, t.innerHTML = html);
+  });
   const counts = () => {
+    drawPlaces();
     const n = { chem: chem.size, low: items.filter(isLow).length, all: items.length };
     el.querySelectorAll('[data-n]').forEach((s) => (s.textContent = n[s.dataset.n]));
-    el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && t.dataset.view === view)));
+    el.querySelectorAll('[data-view]').forEach((t) => t.setAttribute('aria-pressed', String(!q && !shownPlace && t.dataset.view === view)));
     list.querySelectorAll('[data-low-n]').forEach((s) => (s.textContent = shown().filter(isLow).length));
     const all = list.querySelector('[data-order-all]');
     if (all) {
@@ -297,22 +310,43 @@ export async function renderInvShelf(el, ctx) {
     toast(`${r.name} added to inventory.`);
   });
   /** The search is in the address, so it's still there after an item is changed, or on the way back. */
-  const keepAddress = () => {
+  const keepAddress = (back = false) => {
     const p = new URLSearchParams(ctx.params.query);
     if (q) p.set('q', q);
     else p.delete('q');
-    history.replaceState(history.state, '', `${location.hash.split('?')[0]}${p.size ? `?${p}` : ''}`);
+    if (shownPlace) p.set('place', shownPlace.id);
+    else p.delete('place');
+    const to = `${location.hash.split('?')[0]}${p.size ? `?${p}` : ''}`;
+    if (back) history.pushState(null, '', to);
+    else history.replaceState(history.state, '', to);
   };
-  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), keepAddress(), draw()));
+  el.querySelector('[data-q]').addEventListener('input', (e) => ((q = e.target.value.trim()), (shownPlace = null), keepAddress(), draw()));
   el.querySelector('.shelf-tabs').addEventListener('click', (e) => {
     const t = e.target.closest('[data-view]');
     if (!t) return;
     view = t.dataset.view;
     q = '';
+    shownPlace = null;
     el.querySelector('[data-q]').value = '';
     ctx.params.query?.delete('show');   // they picked another one
     keepAddress();
     try { localStorage.setItem(VIEW, view); } catch { /* fine without it */ }
+    draw();
+  });
+  if (shownPlace) requestAnimationFrame(() => {   // it can be further along the row
+    const t = el.querySelector('[data-place][aria-pressed="true"]'), row = t?.parentElement;
+    if (row) row.scrollLeft = t.offsetLeft - row.offsetLeft - (row.clientWidth - t.offsetWidth) / 2;
+  });
+  /** A place shows everything in it, whatever was picked above; pressed again, everything. Each is a step for Back. */
+  el.querySelector('[data-places]')?.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-place]');
+    if (!t) return;
+    shownPlace = shownPlace?.id === t.dataset.place ? null : places.find((p) => p.id === t.dataset.place);
+    q = '';
+    el.querySelector('[data-q]').value = '';
+    if (shownPlace) ctx.params.query?.delete('show');
+    else (view = 'all', ctx.params.query?.set('show', 'all'));
+    keepAddress(true);
     draw();
   });
   const byId = (id) => items.find((i) => i.id === id);
