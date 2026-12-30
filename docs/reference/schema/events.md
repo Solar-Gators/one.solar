@@ -136,7 +136,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_delete_schedule(schedule uuid)` → void · 075:849
 - `ev_delete_series(series uuid)` → void · 075:1209
 - `ev_delete_shift(event uuid)` → void · 075:1006
-- `ev_going(event uuid)` → jsonb · 166:8
+- `ev_going(event uuid)` → jsonb · 174:114
 - `ev_host_check_in(event uuid, user uuid, late bool, answers jsonb)` → jsonb · 158:185 · 064's; new: with p_late said once the event is over, the time is the start: nobody knows the real one, and it…
 - `ev_invite_link(kind text, id uuid, new bool)` → text · 076:213
 - `ev_join_link(token text)` → jsonb · 076:253
@@ -181,7 +181,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_when_where(e ev_events)` → text · 158:22
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (48)
+## Helpers, only used inside the database (49)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
 - `ev_run_scheduled(force bool)` → int · 153:306 · 075's timed work; new: the hour reminders, and the shift reminder goes through evx_remind (with the Teams lin…
@@ -199,6 +199,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_delete_event_075(id uuid)` → void · 075:1956
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
 - `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
+- `evx_going(event uuid)` → jsonb · 174:99 · Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person…
 - `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 158:32
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
