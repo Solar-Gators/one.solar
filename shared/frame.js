@@ -24,6 +24,7 @@ import { appIcon, icon } from './icons.js';
 import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
+import { keepTrips, tripsNow } from './trip-open.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -207,7 +208,7 @@ export function updateCrumbs() {
   ].join('');
 }
 
-export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, onReport = null } = {}) {
+export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, trips = null, onReport = null } = {}) {
   setAccess({ can, member });   // Ctrl/⌘ + K also finds the settings this person may change
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
@@ -343,6 +344,16 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     e.preventDefault();
     doMain();
   });
+  // A competition is on (172): what people buy there themselves, last in the list. Nothing at all the rest of the year.
+  const drawTrip = (list) => {
+    createBox.querySelector('[data-os-trip]')?.remove();
+    if (list.length) createBox.querySelector('.os-create-sep').insertAdjacentHTML('beforebegin', `<a role="menuitem" href="${esc(appUrl('orders/#/bought'))}" data-os-trip>${createRow('camera', 'I bought something', `Yourself, at ${list.length === 1 ? list[0].name : 'a competition'}`, 'Orders')}</a>`);
+    drawList();
+  };
+  if (createBox && member && trips) {
+    drawTrip(tripsNow());
+    keepTrips(trips).then(drawTrip);
+  }
   showMain = () => {
     if (!createBox) return;
     const mine = [...createBox.querySelectorAll('a[data-os-own]')];

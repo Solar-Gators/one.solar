@@ -10,6 +10,8 @@
  * Enter does nothing: only the red button, or Ctrl+Enter, goes ahead. Esc or a click outside cancels; so does going to another page
  * (Back). It opens on top of any other dialog, and the cursor goes back where it was.
  *
+ * `stay`: cancelling is the better answer, so that is the orange button and where the cursor starts (signing out with things not sent).
+ *
  * Always `await` it: ask() without await is a promise, which counts as "yes". And after the await, event.currentTarget is
  * null and it's too late for event.preventDefault(), so use them before.
  *
@@ -30,7 +32,7 @@ let count = 0;
  * mayClickAway(): false when a click outside would lose something. until: an AbortSignal that takes the question away
  * (without one, a change of page does). enterWaits: Enter in the text box doesn't send the form; Ctrl+Enter does.
  */
-function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, focus, mayClickAway = () => true, enterWaits = false, until = null }) {
+function pose({ title, text, body = '', ok, cancel, danger, stay = false, role, answer, none, focus, mayClickAway = () => true, enterWaits = false, until = null }) {
   return new Promise((resolve) => {
     const id = `ask-${++count}`;
     const dialog = document.createElement('dialog');
@@ -42,8 +44,8 @@ function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, 
       <h2 id="${id}-title">${esc(title)}</h2>
       ${text ? `<div class="ask-words" id="${id}-text">${paragraphs(text)}</div>` : ''}
       ${body}
-      <div class="form-actions">${cancel ? `<button type="button" class="btn btn-ghost" data-ask-cancel>${esc(cancel)}</button>` : ''}
-        <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-ask-ok>${esc(ok)}</button></div>
+      <div class="form-actions">${cancel ? `<button type="button" class="btn ${stay ? 'btn-primary' : 'btn-ghost'}" data-ask-cancel>${esc(cancel)}</button>` : ''}
+        <button type="submit" class="btn ${stay ? '' : danger ? 'btn-danger' : 'btn-primary'}" data-ask-ok>${esc(ok)}</button></div>
     </form>`;
     const before = document.activeElement;
     const opened = Date.now();
@@ -92,9 +94,9 @@ function pose({ title, text, body = '', ok, cancel, danger, role, answer, none, 
 }
 
 /** A yes / no question. Resolves true or false. cancel: '' leaves only the one button, for something people just need to read. */
-export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, until = null }) {
-  return pose({ title, text, ok, cancel, danger, until, role: 'alertdialog', none: false, answer: () => true,
-    focus: (d) => ((danger && d.querySelector('[data-ask-cancel]')) || d.querySelector('[data-ask-ok]')).focus() });
+export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, stay = false, until = null }) {
+  return pose({ title, text, ok, cancel, danger, stay, until, role: 'alertdialog', none: false, answer: () => true,
+    focus: (d) => (((danger || stay) && d.querySelector('[data-ask-cancel]')) || d.querySelector('[data-ask-ok]')).focus() });
 }
 
 /**

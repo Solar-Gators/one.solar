@@ -78,10 +78,10 @@ export async function uploadFiles(kind, ownerId, files, { label = '', status = (
 
 /**
  * Show the files of one owner in `box`. Options: kind ('sponsor' | 'request' | 'finance'),
- * ownerId, canEdit, hint (placeholder text for the empty state, e.g. "Attach a quote or receipt"),
+ * ownerId, canEdit, canRemove (false: what's there stays), hint (placeholder text for the empty state, e.g. "Attach a quote or receipt"),
  * onChange(count) after adding / removing (e.g. to update a 📎 badge), framed (show as a card).
  */
-export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'Add a file or link', onChange, framed = false }) {
+export async function renderAttachments(box, { kind, ownerId, canEdit, canRemove = true, hint = 'Add a file or link', onChange, framed = false }) {
   let list;
   try {
     list = await api.listAttachments(kind, ownerId);
@@ -111,7 +111,7 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, hint = 'A
                 ${a.href ? `<a href="${esc(a.href)}" target="_blank" rel="noopener">${esc(a.label || a.file_name || a.url)}</a>` : `<span>${esc(a.label || a.file_name)}</span> <span class="muted small">(unavailable)</span>`}
                 <span class="muted small">${esc([kindText(a), sizeText(a.size), a.uploaded_by_name, fmtDate(a.created_at)].filter(Boolean).join(' · '))}</span>
               </span>
-              ${canEdit ? `<button type="button" class="icon-btn" data-remove-attachment="${esc(a.id)}" aria-label="Remove ${esc(a.label || a.file_name || 'link')}" title="Remove">&times;</button>` : ''}
+              ${canEdit && canRemove ? `<button type="button" class="icon-btn" data-remove-attachment="${esc(a.id)}" aria-label="Remove ${esc(a.label || a.file_name || 'link')}" title="Remove">&times;</button>` : ''}
             </li>`
           )
           .join('')}</ul>` : ''}

@@ -102,7 +102,7 @@ async function pictureFile(picked) {
   return { file: ready, width, height };
 }
 /** A big photo at a size that still fills a screen; small ones, and moving ones (GIF), as they are. */
-async function smaller(ready) {
+export async function smaller(ready) {
   const bitmap = await readBitmap(ready);
   const { width, height } = bitmap;
   const scale = Math.min(1, (ready.type === 'image/jpeg' ? 1600 : 2000) / Math.max(width, height));   // a photo; a screenshot has small words in it

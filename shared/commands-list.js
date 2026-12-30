@@ -3,6 +3,8 @@
  * Orders, Inventory, Workbench, Events, Sponsors, Finances and Admin put them in front of you (orders/js/commands.js). Everywhere
  * else, Today and Solar Evals included, they turn up once you type (command-palette.js). Settings aren't here: settings-list.js.
  */
+import { tripsNow } from './trip-open.js';
+
 const INVENTORY = ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'];
 const WORKBENCH = ['projects.view', 'projects.create', 'projects.manage'];
 
@@ -34,7 +36,11 @@ const PLACES = [
   ['os-timeline', 'Timeline (every Space)', 'projects/#/projects/timeline', 'gantt schedule dates workbench', '→', WORKBENCH],
 ];
 
+/** Only while a competition is open (172, trip-open.js). */
+const TRIP = [['bought', 'I bought something', 'orders/#/bought', 'competition trip receipt paid myself team card reimburse', '＋']];
+const now = () => (tripsNow().length ? TRIP : []);
+
 const allowed = (list, can) => list.filter(([, , , , , need]) => !need || need.some((p) => can(p)))
   .map(([id, title, href, keywords, icon]) => ({ id, title, href, keywords, icon }));
-export const appCommands = (can) => allowed(LIST, can);
-export const typedCommands = (can) => allowed([...LIST, ...PLACES], can);
+export const appCommands = (can) => allowed([...LIST, ...now()], can);
+export const typedCommands = (can) => allowed([...LIST, ...now(), ...PLACES], can);

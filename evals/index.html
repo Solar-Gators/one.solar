@@ -1337,7 +1337,7 @@ async function boot(session){
       $("#tabSum").hidden = !can("evals.view");   // Summary: only people who can "See all evals"
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
-      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true });
+      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }) });
       followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) {
@@ -1382,8 +1382,8 @@ async function showGuest(){
 /** The shared account menu (../shared/account-menu.js): My account, Appearance, Sign out. */
 function drawAccount(who = me){
   renderAccount($("#acct"), { user: who && { email: who.email }, name: who?.name, role: who?.roleLabel, ai: !!me, signIn: false,
+    beforeSignOut: async () => (await saveAll()) || leaveUnsaved("Sign out"),   // false: they stay, and what this browser keeps for them does too
     onSignOut: async () => {
-      if (!(await saveAll()) && !leaveUnsaved("Sign out")) { draftsFor(me.id); keepTyped(evalState); return; }   // staying: the menu had already let go of what was kept
       dropUnsaved(evalState);
       await sb.auth.signOut();
     } });

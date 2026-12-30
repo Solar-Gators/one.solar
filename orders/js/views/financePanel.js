@@ -21,7 +21,7 @@ const input = (f, value, attrs = '') => `<input data-f="${f}" value="${esc(value
 
 /** The steps it goes through, with the one it's at. */
 function progress(l) {
-  if (l.pay && l.pay !== 'none') {   // 149: somebody's own money
+  if (l.pay && !['none', 'card'].includes(l.pay)) {   // 149: somebody's own money
     const at = l.pay === 'owed' ? 1 : 2;
     return `<ol class="fin-steps" aria-label="How far along it is">${['Approved', 'Owed', 'Paid back'].map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${x}</li>`).join('')}</ol>`;
   }
@@ -35,6 +35,7 @@ function progress(l) {
 /** 149: paying somebody back, or that it's done. Also in a season that ended: the money can come later. */
 function payRow(l, s) {
   const who = esc(l.request.paid_by_name || 'the person who paid');
+  if (l.pay === 'card') return `<p class="muted small">${who[0].toUpperCase()}${who.slice(1)} bought it with the team card, so nobody is owed anything.</p>`;   // 172
   if (l.pay === 'none') return `<p class="muted small">The shop refunded all of it, so ${who} isn't owed anything.</p>`;
   if (l.pay === 'back') return `<div class="fin-row"><span>The department paid ${who} back on <strong>${fmtDate(l.request.paid_back_on)}</strong>.</span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-paid>Undo</button>' : ''}</div>`;
   const less = l.refunded ? `<p class="muted small">${fmtMoney(l.owed)} is owed: the shop refunded the rest.</p>` : '';

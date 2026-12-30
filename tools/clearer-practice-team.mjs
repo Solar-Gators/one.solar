@@ -234,6 +234,14 @@ for (let day = Date.parse('2026-01-06T00:00:00Z'); day < END; day += DAY) {
   if (d.endsWith('-01') || d.endsWith('-16')) console.log(d, `${Math.round((Date.now() - started) / 1000)}s`, 'requests', reqs.length, 'items', items.length, 'events', evs.length, 'refusals', Object.values(refused).reduce((a, b) => a + b.n, 0));
 }
 const last = [[has('secretary')[0] || admin, 'Welcome back meeting', 'Town hall', '2027-01-12T23:30:00Z', { all: true }], [has('ce')[0], 'Winter build day', 'Workday', '2027-01-03T15:00:00Z', { all: true }]]; for (const [p, t, c, at, i] of last) await plan(p, t, c, Date.parse(at), 2, i, 'Shop');
+// ---- a competition that is on (172): what a few people bought there themselves ----
+const trip = await by(treasurer(), 'save_trip', null, JSON.stringify({ name: 'Winter test trip', starts_on: '2026-12-19', ends_on: '2027-01-16', category: 'Travel', free_limit: '400', kinds: ['Car parts', 'Food', 'Gas', 'Camping'].map((name) => ({ name, line: 'Travel' })) }));
+const buyers = active().filter((p) => p.roles.length === 1).slice(0, 3);
+for (const [who, amount, what, kind, shop, receipt, team_card] of [[0, '38.20', 'Gas for the trailer', 'Gas', 'Gas station', true], [0, '14.50', 'Ice', 'Food', '', false], [1, '86.40', 'Cable lugs and heat shrink', 'Car parts', 'Hardware shop', true],
+  [2, '62.00', 'Brake fluid', 'Car parts', 'Parts store', true, true], [1, '312.75', 'Spare wheel', 'Car parts', 'Bike shop', true]]) {
+  const r = trip && await by(buyers[who], 'trip_add', crypto.randomUUID(), trip, JSON.stringify({ amount, what, kind, shop, paid_on: ymd(T), team_card: !!team_card }));
+  if (r && receipt) await by(buyers[who], 'trip_add_receipt', r.id, `request/${r.id}/receipt.jpg`, 'receipt.jpg', 48000, 'image/jpeg');
+}
 await dump();
 console.log(`Made ${people.length} people, ${reqs.length} requests, ${items.length} pieces of work and ${evs.length} events.`);
 if (process.env.SAY_REFUSED) for (const [k, v] of Object.entries(refused).sort((a, b) => b[1].n - a[1].n).slice(0, 40)) console.log(v.n, k, '|', v.first, v.roles?.join('+'));
