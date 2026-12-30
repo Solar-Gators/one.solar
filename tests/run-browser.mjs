@@ -1,6 +1,6 @@
 /**
  * Shares the browser tests (tests/e2e/*.spec.mjs) between machines by how long they take, so none is left with most
- * of the work. GitHub runs `node tests/run-browser.mjs 1/8` … `8/8` at the same time.
+ * of the work. GitHub runs `node tests/run-browser.mjs 1/10` … `10/10` at the same time.
  *
  * browser-times.json is what each file took on GitHub, in seconds. It only decides who runs what: a file that isn't in it
  * still runs. `npm run test:times` refreshes it (tools/test-times.mjs).

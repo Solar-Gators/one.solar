@@ -104,7 +104,7 @@ export function whereNow(r, who = NOBODY) {
   const mine = r.created_by === auth.user?.id;
   const asker = firstName(r.requester);
   switch (r.status) {
-    case STATUS.DRAFT: return { done: 0, of, text: 'Not sent yet', icon: 'pencil' };
+    case STATUS.DRAFT: return { done: 0, of, text: r.trip_id ? 'No amount yet' : 'Not sent yet', icon: 'pencil' };
     case STATUS.CHANGES_REQUESTED: return { done: 0, of, back: true, text: mine ? 'Back with you' : asker ? `Back with ${asker}` : 'Back with the person who asked', name: mine ? '' : r.requester, icon: 'pencil' };
     case STATUS.SUBMITTED: {
       if (waitingOnMe(r)) return { done: 1, of, text: 'You decide', name: auth.displayName };
@@ -117,6 +117,7 @@ export function whereNow(r, who = NOBODY) {
       return { done: 3, of, icon: 'orders', slow: isSlow(r), text: here ? `${here} of ${r.items.length} here` : n ? `On the way, ${days(n)} so far` : 'On the way' };
     }
     case STATUS.RECEIVED:
+      if (r.team_card) return { done: 3, of, icon: 'check', text: 'Paid with the team card' };   // 172
       if (r.already_paid) return r.paid_back_on ? { done: 3, of, icon: 'check', text: `Paid back ${day(r.paid_back_on)}` } : { done: 2, of, icon: 'finances', text: 'To be paid back' };
       return { done: 4, of, icon: 'check', text: r.order?.received_date ? `Here since ${day(r.order.received_date)}` : 'Here' };
     default: return { done: r.status === STATUS.REJECTED ? 1 : r.order && !r.already_paid ? 3 : 2, of, stopped: true, icon: 'stop', text: r.status };
@@ -144,7 +145,8 @@ export function steps(r, who = NOBODY) {
   const bought = { id: 'ordered', name: 'Ordered', subHtml: ordered ? sub([by('ordered')], day(r.order.order_date)) : '' };
   const here = { id: 'here', name: 'Arrived', category: 'done', subHtml: '' };
   const paidBack = { id: 'here', name: 'Paid back', category: 'done', subHtml: r.paid_back_on ? sub([], day(r.paid_back_on)) : '' };
-  const end = r.already_paid ? [paidBack] : [bought, here];
+  const card = { id: 'here', name: 'Team card', category: 'done', subHtml: '' };   // 172: it owes nobody
+  const end = r.team_card ? [card] : r.already_paid ? [paidBack] : [bought, here];
   const all = [sent, approved, ...end];
 
   switch (r.status) {
@@ -178,6 +180,7 @@ export function steps(r, who = NOBODY) {
         subHtml: `${got ? sub([], `${got} of ${r.items.length} items`) : ''}${n ? sub([], `${days(n)} so far`, isSlow(r) ? 'late-text' : '') : got ? '' : sub([], 'since today')}` }] };
     }
     default:   // Received
+      if (isPaidAlready(r) && r.team_card) return { now: 'here', steps: [sent, approved, card] };
       if (isPaidAlready(r)) return { now: 'here', steps: [sent, approved, r.paid_back_on ? paidBack : { ...paidBack, fill: 0.5, subHtml: sub([], 'not yet') }] };
       return { now: 'here', steps: [...all.slice(0, 3), { ...here, subHtml: r.order?.received_date ? sub([by('received')], day(r.order.received_date)) : '' }] };
   }
@@ -194,7 +197,8 @@ export function nextWords(r, who = NOBODY, { owed = null } = {}) {
   const quote = (name, words) => `${name ? `<strong>${esc(name)}:</strong> ` : ''}${words ? `“${esc(words)}”` : ''}`;
   const pays = 'the department pays';
   switch (r.status) {
-    case STATUS.DRAFT: return next(mine ? 'finish it and submit it. Until then nobody is asked to approve it.' : `${asker} finishes it and submits it.`, 'pencil');
+    case STATUS.DRAFT: if (r.trip_id) return next(`${mine ? 'say' : `${asker} says`} how much it was. Until then it isn't counted.`, 'pencil');
+      return next(mine ? 'finish it and submit it. Until then nobody is asked to approve it.' : `${asker} finishes it and submits it.`, 'pencil');
     case STATUS.CHANGES_REQUESTED: {
       const a = r.latest_approval;
       return { tone: 'back', icon: icon('comment', 16), html: `${a?.decision === 'request_changes' ? `${quote(a.approver, a.comment)}<br>` : ''}<strong>Next:</strong> ${mine ? 'fix it and send it again.' : `${asker} fixes it and sends it again.`}` };
@@ -205,12 +209,12 @@ export function nextWords(r, who = NOBODY, { owed = null } = {}) {
       const s = approvalState(r);
       const people = a.name ? esc(firstName(a.name)) : a.role === 'A Chief Engineer' ? 'a Chief Engineer' : s.needAll ? `${s.waitingOn.length} people` : `one of ${s.waitingOn.length} people`;
       const many = s.needAll && s.waitingOn.length > 1;
-      return next(`${people} ${many ? 'have to approve it' : 'approves it'}${many || s.needAll ? '' : ', or asks for a fix'}. ${r.already_paid ? `Then ${pays} ${mine ? 'you' : asker} back.` : 'Then the Treasurer buys it.'}`, 'shield');
+      return next(`${people} ${many ? 'have to approve it' : 'approves it'}${many || s.needAll ? '' : ', or asks for a fix'}. ${r.team_card ? '' : r.already_paid ? `Then ${pays} ${mine ? 'you' : asker} back.` : 'Then the Treasurer buys it.'}`, 'shield');
     }
     case STATUS.APPROVED: return next(`${who.buyer ? esc(firstName(who.buyer)) : 'the Treasurer'} buys it through the department.`, 'cart');
     case STATUS.ORDERED: return next(arrivedItems(r) ? 'the rest comes to the receiving room. Whoever picks it up marks it received.' : 'it comes to the receiving room. Whoever picks it up marks it received.', 'orders');
     case STATUS.RECEIVED:
-      if (!r.already_paid || r.paid_back_on || owed === 0) return null;
+      if (!r.already_paid || r.paid_back_on || r.team_card || owed === 0) return null;
       return next(`${pays} ${mine ? 'you' : asker} back. The Treasurer marks it here.`, 'finances');
     case STATUS.REJECTED: {
       const a = r.latest_approval;

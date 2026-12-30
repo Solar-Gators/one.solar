@@ -9,6 +9,7 @@
  *                season's notes (financeMonths.js), #/finances/funding; a source's own page (financeSource.js), #/finances/funding/ECE;
  *                and a line for each source (financeSources.js), #/finances/sources, or with one of them open, #/finances/sources/ECE.
  * Under ⋯: what's used once a season, and the download of the old custom sheets, if there are any (financeOldSheets.js).
+ *   Competitions — what people buy themselves there, and who is owed what (financeTrip.js, 172), #/finances/trips/<id>.
  *   Compare    — a season next to an earlier one (financeCompare.js), #/finances/compare.
  * An earlier season has its name in front, #/finances/2026-2027/budget/Aero. It opens as it ended, says so on every page, and
  * nothing in it can be changed; late money or a refund is the one thing that can be added (financeSeason.js, 138).
@@ -43,11 +44,13 @@ import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
 import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
+import { drawTrips, openTripLine, isOpen, editTrip } from './financeTrip.js';
+import { appUrl } from '../../../shared/onesolar.js';
 import { appTitle } from '../../../shared/icons.js';
 
 const TABS = [['funding', 'Funding'], ['budget', 'Budget'], ['purchases', 'Purchases']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
-const PLACES = { purchases: ['purchases'], budget: ['budget'], 'edit-budgets': ['budget', true], funding: ['funding'], sources: ['funding', true], compare: ['budget'],
+const PLACES = { purchases: ['purchases'], budget: ['budget'], 'edit-budgets': ['budget', true], funding: ['funding'], trips: ['trips'], sources: ['funding', true], compare: ['budget'],
   overview: ['funding'], cash: ['funding'], notes: ['funding'] };   // pages there used to be: where their content is now
 const TAB_KEY = 'onesolar.finances.tab';   // a reload stays on the tab it was on (this browser tab only)
 const stored = (key) => {
@@ -61,10 +64,10 @@ const store = (key, value) => {
   try { sessionStorage.setItem(key, value); } catch { /* private window: a reload starts afresh */ }
 };
 /** The address of what's in `view`. */
-const hashOf = (v) => placeAt(`${v.tab === 'budget' ? (v.compare ? 'compare' : v.edit ? 'edit-budgets' : 'budget') : v.tab === 'funding' ? (v.edit ? 'sources' : 'funding') : 'purchases'}${
+const hashOf = (v) => placeAt(`${v.tab === 'budget' ? (v.compare ? 'compare' : v.edit ? 'edit-budgets' : 'budget') : v.tab === 'funding' ? (v.edit ? 'sources' : 'funding') : v.tab === 'trips' ? `trips${v.trip ? `/${v.trip}` : ''}` : 'purchases'}${
   v.compare ? (v.with ? `/${v.with}` : '') : v.page ? `/${encodeURIComponent(v.page)}` : v.source ? `/${encodeURIComponent(v.source)}` : ''}`);
 /** What it's called in "← Back to …". */
-const nameOf = (v) => (v.compare ? 'Compare' : v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
+const nameOf = (v) => (v.tab === 'trips' ? v.tripName || 'Competitions' : v.compare ? 'Compare' : v.page ? (v.page === NO_CATEGORY ? 'No category' : v.page) : v.edit && v.tab === 'budget' ? 'Edit budgets' : v.edit ? 'Sources' : v.source ? v.sourceName || v.source : TABS.find(([k]) => k === v.tab)?.[1] || 'Budget');
 let adding = false;   // the "Add a purchase" form is open
 
 // another page: its button is not ours (every app loads this file, so only when Finances has set one)
@@ -102,10 +105,10 @@ export async function renderFinances(el, ctx) {
       view.open = '';
     }
     const compare = asked === 'compare';
-    Object.assign(view, { tab, edit, compare, with: compare && /^\d{4}-\d{4}$/.test(name) && name < season ? name : '', page: tab === 'budget' && !edit && !compare ? name : '', source: tab === 'funding' ? name : '' });
+    Object.assign(view, { tab, edit, compare, with: compare && /^\d{4}-\d{4}$/.test(name) && name < season ? name : '', page: tab === 'budget' && !edit && !compare ? name : '', trip: tab === 'trips' ? name : '', source: tab === 'funding' ? name : '' });
   } else {
     const [tab] = PLACES[view.tab] || PLACES[stored(TAB_KEY)] || [mayEdit ? 'purchases' : 'budget'];
-    Object.assign(view, { tab, edit: false, compare: false, with: '', page: '', source: '' });
+    Object.assign(view, { tab: tab === 'trips' ? 'purchases' : tab, edit: false, compare: false, with: '', page: '', source: '', trip: '' });
   }
   store(TAB_KEY, view.tab);
   const canBudget = canEdit && (auth.can('request.order') || auth.can('workflow.edit'));
@@ -129,7 +132,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore, divisions] = await Promise.all([
+  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore, divisions, trips, tripRequests] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -145,8 +148,10 @@ export async function renderFinances(el, ctx) {
     mayEdit ? load(api.hasOldSheets(), false, 'whether there are old custom sheets to download') : false,
     over && schema >= 138 ? api.finishedSeason(season) : null,
     schema >= 138 ? load(api.categoryRenames(), [], 'which categories were renamed') : [],
-    schema >= 149 && !over ? load(api.owedBefore(season), [], 'who is still owed from earlier seasons') : [],
+    schema >= 149 && !over ? load(api.owedBefore(season, { cards: schema >= 172 }), [], 'who is still owed from earlier seasons') : [],
     schema >= 165 ? loadDivisionColors(supabase) : [],
+    schema >= 172 ? load(api.listTrips(season), [], 'the competitions') : [],
+    schema >= 172 && view.tab === 'trips' && view.trip ? api.tripPurchases(view.trip).catch((err) => { if (/uuid/.test(err.message)) return []; throw err; }) : [],
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -217,6 +222,10 @@ export async function renderFinances(el, ctx) {
     view.source = '';
   }
   view.sourceName = source?.name || '';
+  // one competition opens itself; the list is for several
+  const trip = view.tab === 'trips' ? trips.find((t) => t.id === view.trip) || null : null;
+  if (view.trip && !trip) (unknown = view.trip, view.trip = '');
+  view.tripName = trip?.name || '';
   if (view.tab === 'budget' && view.edit && !thisBudget) view.edit = false;   // only for people who set budgets, and this season's
   if (location.hash === at && at !== hashOf(view)) history.replaceState(history.state, '', hashOf(view) + (at.match(/\?spot=[\w-]+$/)?.[0] || ''));   // (spot: a setting to go to, shared/spot.js)
 
@@ -227,9 +236,9 @@ export async function renderFinances(el, ctx) {
     budget: !over && count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
     funding: count(due.filter((d) => d.late), 'late'),
   };
-  const tabLink = ([k, label]) => `<a href="${placeAt(k)}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
+  const tabLink = ([k, label]) => `<a href="${placeAt(k)}" data-tab="${k}" ${k === (view.tab === 'trips' ? 'purchases' : view.tab) ? 'aria-current="page"' : ''}>${esc(label)}${
     marks[k] ? ` <span class="fin-tab-n">${marks[k][0]}<span> ${marks[k][1]}</span></span>` : ''}</a>`;
-  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: placeAt('budget') }) || (view.source && !view.edit && { name: 'Funding', hash: placeAt('funding') });
+  const back = trail.at(-1) || (view.page && { name: 'Budget', hash: placeAt('budget') }) || (view.source && !view.edit && { name: 'Funding', hash: placeAt('funding') }) || (view.tab === 'trips' && { name: 'Purchases', hash: placeAt('purchases') });
   el.innerHTML = `
     ${takeFlash()}
     ${load.note('Files attached to a purchase may not show.')}
@@ -242,15 +251,17 @@ export async function renderFinances(el, ctx) {
         ${over && mayEdit && schema >= 138 ? '<button type="button" class="btn" id="fin-late">+ Late money or refund</button>' : ''}
         ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
           canEdit && schema >= 25 ? '<button type="button" id="edit-steps" data-spot-press title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
+          schema >= 172 && (canEdit || trips.length) ? `<a href="${placeAt(trips.length === 1 ? `trips/${trips[0].id}` : 'trips')}" data-go-trip="${esc(trips.length === 1 ? trips[0].id : '')}">Competitions…</a>` : '',
           oldSheets ? '<button type="button" id="fin-old-sheets">Download old custom sheets (.xlsx)</button>' : ''])}
       </div>
     </div>
 
     ${over ? endedBand({ season, now: config.season, href: `#/finances/${view.tab}` }) : ''}
     ${over && !view.page && !view.source && !view.edit && !view.compare ? '<div id="fin-ended"></div>' : ''}
+    ${view.tab === 'trips' ? '' : openTripLine(trips)}
     <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
     <div id="fin-errors">${boxError}</div>
-    ${unknown ? `<div class="alert alert-info" role="status">There's no ${view.tab === 'funding' ? 'funding source' : 'budget category'} called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is ${view.tab === 'funding' ? 'all of Funding' : 'the whole budget'}.</div>` : ''}
+    ${unknown ? `<div class="alert alert-info" role="status">${view.tab === 'trips' ? 'That competition isn\'t here. It may have been deleted.' : `There's no ${view.tab === 'funding' ? 'funding source' : 'budget category'} called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is ${view.tab === 'funding' ? 'all of Funding' : 'the whole budget'}.`}</div>` : ''}
     ${back ? `<p class="fin-back"><a href="${esc(back.hash)}" data-back>← Back to ${esc(back.name)}</a></p>` : ''}
     <div id="fin-tab"></div>
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
@@ -268,7 +279,7 @@ export async function renderFinances(el, ctx) {
   /** Another place in Finances, at its own address (so the browser's Back works). from: keep the way back to this one. */
   const go = async (to, { from = false } = {}) => {
     const here = { name: nameOf(view), hash: hashOf(view), filters: { q: view.q, status: view.status, category: view.category, when: view.when } };
-    const next = { tab: view.tab, edit: false, compare: false, with: '', page: '', source: '', ...to };
+    const next = { tab: view.tab, edit: false, compare: false, with: '', page: '', source: '', trip: '', ...to };
     if (hashOf(next) !== here.hash) {
       if (from) trail.push(here);
       else trail.length = 0;
@@ -291,7 +302,7 @@ export async function renderFinances(el, ctx) {
   };
   el.addEventListener('click', (e) => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;   // (a new window: its address opens the same place)
-    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-go-source], a[data-back], a[data-season], a[data-this-season]');
+    const a = e.target.closest('a[data-tab], a[data-go-category], a[data-go-source], a[data-go-trip], a[data-back], a[data-season], a[data-this-season]');
     if (!a) return;
     if (a.dataset.season || a.hasAttribute('data-this-season')) {   // the address opens it; meanwhile never one season's money under another's name
       if (a.dataset.season === season) return void e.preventDefault();
@@ -303,6 +314,7 @@ export async function renderFinances(el, ctx) {
     e.preventDefault();
     if (a.dataset.goCategory !== undefined) return void openCategory(a.dataset.goCategory);
     if (a.dataset.goSource !== undefined) return void go({ tab: 'funding', source: a.dataset.goSource }, { from: true });
+    if (a.dataset.goTrip !== undefined) return void go({ tab: 'trips', trip: a.dataset.goTrip });
     if (a.dataset.tab) return void openTab(a.dataset.tab);
     history.pushState(null, '', a.getAttribute('href'));   // data-back: the page it came from takes itself off the trail
     noBoxError();
@@ -323,7 +335,9 @@ export async function renderFinances(el, ctx) {
   el.querySelector('#edit-steps')?.addEventListener('click', () => editSteps(shared));
   // the top bar's orange button, for people who change Finances; everyone else keeps the plain "+ Create"
   buttonIsOurs = true;
-  setMainAction(canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
+  const onTrip = view.tab === 'trips' && !over;
+  setMainAction(onTrip && trip && isOpen(trip) ? { label: 'I bought something', href: 'orders/#/bought', where: 'Orders' }
+    : onTrip && canEdit ? { label: 'Open a competition', where: 'Finances', act: () => editTrip(null, shared) } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;
     try {
@@ -349,7 +363,7 @@ export async function renderFinances(el, ctx) {
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
   const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
   const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 149, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
-    source, due, canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+    source, due, trips, trip, tripRequests, approvals: appUrl('orders/#/approvals'), canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);
   endedBox?.addEventListener('click', (e) => {
@@ -357,7 +371,8 @@ export async function renderFinances(el, ctx) {
     if (b) takeBack(Number(b.dataset.takeBack), shared);
   });
   el.querySelector('#fin-late')?.addEventListener('click', () => lateMoney(shared).catch(showError));
-  if (view.tab === 'purchases') drawPurchases(box, shared);
+  if (view.tab === 'trips') drawTrips(box, shared);
+  else if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.compare) drawCompare(box, shared);
   else if (view.tab === 'budget') (view.page ? drawCategory : view.edit ? drawEditBudgets : drawBudget)(box, shared);
   else (view.edit ? drawSources : source ? drawSource : drawMonths)(box, shared);
@@ -400,7 +415,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   for (const l of byDate) {
     const row = (l.status === 'cancelled' ? wsC : ws).addRow({
       vendor: l.vendor || (l.request?.vendors || []).join(', '), subsystem: l.request ? l.request.subsystem || '' : l.orgName || '', requester: l.request?.requester || '',
-      status: l.pay ? { owed: 'To be paid back', back: 'Paid back', none: 'Refunded' }[l.pay] : stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
+      status: l.pay ? { owed: 'To be paid back', back: 'Paid back', none: 'Refunded', card: 'Team card' }[l.pay] : stepOf(l.status).label, description: l.description, amount: l.amount, dept: l.dept, category: l.category,
       order: l.orderNumber, number: l.number || '', date: l.date ? new Date(`${l.date}T00:00:00Z`) : null, notes: l.notes,
     });
     row.getCell('status').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: FILLS[stepOf(l.status).tone] } };

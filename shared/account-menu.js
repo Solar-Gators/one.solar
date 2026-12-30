@@ -4,6 +4,7 @@
  *   renderAccount(document.querySelector('#account'), {
  *     user,                 // the Supabase user, or null when signed out
  *     name, role,           // shown on the button ("Riley Tester", "Chief Engineer")
+ *     beforeSignOut,        // async () => false to stay signed in (something isn't saved): nothing is cleared then
  *     onSignOut,            // async () => …
  *     ai: true,             // "Your AI" under My account (accepted team members only: guests can't connect one)
  *     links: [{ label, href }],  // extra menu items (optional)
@@ -14,7 +15,7 @@
  * links, Appearance: Auto / Light / Dark, Sign out). Signed out: a light/dark switch and Sign in.
  * Looks come from shared/onesolar.css (.account-menu, .account-pop, .theme-pick).
  */
-import { forgetPerson } from './forget.js';
+import { forgetPerson, maySignOut } from './forget.js';
 import { appUrl, signInUrl, getTheme, setTheme, applyTheme, getBrand } from './onesolar.js';
 import { canReport, openReportDialog } from './error-reporter.js';
 
@@ -85,7 +86,7 @@ const themeButtons = () => {
     .join('');
 };
 
-export function renderAccount(host, { user, name = '', role = '', onSignOut, ai = false, links = [], signIn = true } = {}) {
+export function renderAccount(host, { user, name = '', role = '', beforeSignOut, onSignOut, ai = false, links = [], signIn = true } = {}) {
   linkAppName();
   if (!user) {
     const dark = document.documentElement.dataset.theme === 'dark';
@@ -93,7 +94,7 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, ai 
       ${signIn ? `<a class="btn btn-primary btn-sm" href="${esc(signInUrl())}">Sign in</a>` : ''}`;
     host.querySelector('.theme-flip').onclick = () => {
       setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-      renderAccount(host, { user, name, role, onSignOut, ai, links, signIn });
+      renderAccount(host, { user, name, role, beforeSignOut, onSignOut, ai, links, signIn });
     };
     return;
   }
@@ -142,7 +143,9 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, ai 
     }
     if (e.target.closest('[data-sign-out]')) {
       open(false);
-      forgetPerson();
+      if (beforeSignOut && !(await beforeSignOut())) return;
+      if (!(await maySignOut())) return;
+      await forgetPerson();
       await onSignOut?.();
     }
   });
