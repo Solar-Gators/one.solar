@@ -1,8 +1,8 @@
 /**
  * A made-up team whose people have connected an AI, for the tests of what an AI can do (aiEverything, aiGatorwire, …).
  *
- *   const t = await aiTeam();                       // the team's limit is "Changes and admin requests"
- *   const mel = await t.person('Mel Member', ['member']);           // connected at the highest level; { level: 'read' | 'act' | 'admin' | null }
+ *   const t = await aiTeam();                       // everyone's AI may do "Everyday changes"
+ *   const mel = await t.person('Mel Member', ['member']);           // connected at "Everyday changes"; { level: 'read' | 'act' | null }
  *   await t.look(mel, 'gatorwire_cars');            // look_up, and the data; fails if it was refused
  *   await t.does(mel, 'some_ability', { … });       // do, and the data
  *   await t.refused(/words/, mel, 'some_ability', { … });    // must be refused, in these words
@@ -131,7 +131,7 @@ export async function aiTeam(options) {
     await db.query('delete from profile_roles where user_id = $1', [id]);
     for (const r of roles) await db.query('insert into profile_roles (user_id, role) values ($1, $2)', [id, r]);
   }
-  async function person(name, roles, { level = 'admin', places = [] } = {}) {
+  async function person(name, roles, { level = 'act', places = [] } = {}) {
     const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
     await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `ai-${n}@ufl.edu`, { full_name: name }]);
     await setRoles(id, ['member']);
@@ -141,10 +141,10 @@ export async function aiTeam(options) {
     await setRoles(id, roles);   // after connecting, so a guest or a former member had an AI
     return id;
   }
-  await db.query(`insert into app_settings (key, value) values ('ai', '{"on": true, "ceiling": "admin", "apps_off": []}') on conflict (key) do update set value = excluded.value`);
+  await db.query(`insert into app_settings (key, value) values ('ai', '{"on": true, "ceiling": "act", "apps_off": []}') on conflict (key) do update set value = excluded.value`);
   const admin = await person('Ada Admin', ['admin']);
   /** Leave these apps out for AIs, or lower the limit. */
-  const team = (off = [], ceiling = 'admin') => by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling, apps_off: off }));
+  const team = (off = [], ceiling = 'act') => by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling, apps_off: off }));
   const waiting = async (uid) => (await by(uid, 'ai_home')).requests.filter((r) => r.state === 'waiting');
 
   return {

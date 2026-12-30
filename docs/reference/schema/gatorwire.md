@@ -60,10 +60,10 @@ Read: only through functions
 - `gwx_name(user uuid)` → text · 134:127
 - `gwx_need_give()` → void · 134:117
 - `gwx_need_member()` → void · 134:110
-- `gwx_put(car uuid, kind text, text text, note text)` → int · 173:680
+- `gwx_put(car uuid, kind text, text text, note text)` → int · 173:681
 - `gwx_summary(old jsonb, new jsonb)` → text · 134:181
 - `gwx_tell(user uuid, title text, body text)` → void · 134:445
-- `gwx_thin(car uuid)` → void · 173:715 · 134's, and: the rows of AIs are counted by themselves, for each day and week too, so a busy AI can't push som…
+- `gwx_thin(car uuid)` → void · 173:716 · 134's, and: the rows of AIs are counted by themselves, for each day and week too, so a busy AI can't push som…
 
 ## Trigger functions (1)
 
