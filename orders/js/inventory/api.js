@@ -129,17 +129,17 @@ export const inv = {
   },
   /**
    * Things Orders says arrived since a date that never went into Inventory, or only partly did (someone without "Receive &
-   * move stock" marked them): [{ request_id, request_number, title, lines: [item name] }].
+   * move stock" marked them): [{ request_id, request_number, title, vendor, lines: [item name] }].
    */
   async arrivedNotStored(since) {
-    const came = (await rows(() => supabase.from('request_items').select('id, request_id, item_name, quantity, arrived_on, arrived_via_inventory')
+    const came = (await rows(() => supabase.from('request_items').select('id, request_id, item_name, quantity, arrived_on, arrived_via_inventory, vendor')
       .gte('arrived_on', since).order('id'))).filter((l) => !l.arrived_via_inventory);
     if (!came.length) return [];
     const left = notStored(came, unwrap(await supabase.from('inventory_receipts').select('request_item_id, reversed_at, qty_order').in('request_item_id', came.map((l) => l.id))));
     if (!left.length) return [];
     const reqs = unwrap(await supabase.from('requests').select('id, request_number, title, status').in('id', [...new Set(left.map((l) => l.request_id))]));
     return reqs.filter((r) => ['Ordered', 'Received'].includes(r.status))
-      .map((r) => ({ request_id: r.id, request_number: r.request_number, title: r.title, lines: left.filter((l) => l.request_id === r.id).map((l) => l.item_name) }));
+      .map((r) => ({ request_id: r.id, request_number: r.request_number, title: r.title, vendor: left.find((l) => l.request_id === r.id && l.vendor)?.vendor || '', lines: left.filter((l) => l.request_id === r.id).map((l) => l.item_name) }));
   },
   /** A request by its number (RSG-0042), for /inventory/receive/<number>; or by the one it had before it moved to a new season (106). */
   async requestByNumber(number) {

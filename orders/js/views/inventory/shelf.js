@@ -5,7 +5,7 @@
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
-import { levelBar } from '../../../../shared/look.js';
+import { levelBar, vendorTile } from '../../../../shared/look.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
@@ -55,7 +55,7 @@ export async function renderInvShelf(el, ctx) {
     orders.get(l.request_id).lines.push(l.item_name);
   }
 
-  const orderRow = (o) => `<li><div><strong>${esc(o.title || o.request_number)}</strong>
+  const orderRow = (o) => `<li>${vendorTile(o.vendor)}<div><strong>${esc(o.title || o.request_number)}</strong>
       <div class="muted small">${esc(o.request_number)}${o.ordered_on ? ` · ordered ${listDate(o.ordered_on)}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
     <button type="button" class="btn btn-sm shelf-arrived" data-arrived="${esc(o.request_id)}" aria-label="${o.here ? 'Add to inventory' : 'Mark as received'}: ${esc(o.title || o.request_number)}">${o.here ? 'Add to inventory' : 'Mark as received'}</button></li>`;
   const arrivedBox = () => {

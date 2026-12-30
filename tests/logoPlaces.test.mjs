@@ -63,6 +63,13 @@ const LEFT_OUT = [
   // not a company
   ['newSeason.js', 'open, ${s.late} late', 'a subsystem'],
 ];
+/** Rows of requests that don't write the vendor's name but have its picture: the search above can't find these when it goes. */
+const ROWS = [
+  ['orders/js/requestRows.js', 'class="oj-main"', "tile = vendorTile(r.vendors[0])"],
+  ['orders/js/views/requestList.js', "c.key !== 'title'", 'vendorTile(r.vendors[0]'],
+  ['orders/js/views/inventory/shelf.js', 'const orderRow', 'vendorTile(o.vendor)'],
+  ['orders/js/views/people.js', "esc(r.title || 'Untitled request')", 'vendorTile(r.vendor'],
+];
 /** Said to a screen reader, or a tip: nothing is drawn there. */
 const UNSEEN = /(aria-label|title|data-crumb|placeholder)="[^"]*"/g;
 
@@ -81,6 +88,10 @@ for (const file of files) {
   });
 }
 LEFT_OUT.forEach(([f, piece], i) => used.has(i) || problems.push(`LEFT_OUT: "${piece}" isn't in ${f} any more. Take it out of the list.`));
+for (const [file, row, tile] of ROWS) {
+  const text = readFileSync(new URL(file, ROOT), 'utf8');
+  if (!text.includes(row) || !text.includes(tile)) problems.push(`${file}: its rows of requests have no vendor's picture (${tile}).`);
+}
 console.log('Logos in every place');
 assert.deepEqual(problems, [], `A company's name without its picture:\n  ${problems.join('\n  ')}`);
 console.log(`  ✓ every vendor, sponsor and funding source has its picture, or is one of the ${LEFT_OUT.length} places left out on purpose\n\n1 passed`);
