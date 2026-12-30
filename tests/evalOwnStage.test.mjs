@@ -247,15 +247,19 @@ await test('messages from before 174 are given their evaluation', async () => {
   const u = ['00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2'];
   for (const [i, id] of u.entries()) await old.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `old-${i}@ufl.edu`, { full_name: `Old ${i}` }]);
   const add = async (kind) => (await q(`insert into evals (kind, status, rubric, evaluator_id, subject_id, member_name, semester, type_id) values ($1, 'draft', '{}', $2, $3, 'Old 1', 'F', 'member') returning id`, [kind, u[0], u[1]]))[0].id;
-  const live = await add('ce'), removed = await add('ce'), self = await add('self'), lost = '11111111-2222-4333-8444-555555555555';
+  const live = await add('ce'), removed = await add('ce'), self = await add('self'), gone = await add('ce'), lost = '11111111-2222-4333-8444-555555555555';
   await old.query(`insert into eval_deletions (eval_id, kind, status, snapshot) select id, kind, status, to_jsonb(e) from evals e where id = $1`, [removed]);
   await old.query('delete from evals where id = $1', [removed]);
+  // About somebody whose account is gone since: the kept copy still names it
+  await old.query(`insert into eval_deletions (eval_id, kind, status, snapshot) select id, kind, status, to_jsonb(e) || '{"subject_id": "00000000-0000-0000-0000-0000000000ff"}' from evals e where id = $1`, [gone]);
+  await old.query('delete from evals where id = $1', [gone]);
   const say = (what, path) => old.query(`insert into notification_outbox (event, email, channel, payload) values ('eval_update', 'x', 'email', $1)`, [{ what, member: 'Old 1', app_path: path }]);
   for (const id of [live, removed, lost, self]) await say(id === self ? 'Eval meeting: Monday' : "Your input on Old 1's eval", `evals/#/evals/${id}`);
   await say("Old 1's self-eval is in", 'evals/#/evals');
+  await say("Your input on Old 1's eval", `evals/#/evals/${gone}`);
   await old.exec(readFileSync(new URL('../supabase/migrations/' + migrationFiles().find((f) => f.endsWith('_eval_own_stage.sql')), import.meta.url), 'utf8'));
   assert.deepEqual((await q('select about_eval, about_id from notification_outbox order by id')).map((r) => [r.about_eval, r.about_id]),
-    [[live, u[1]], [removed, u[1]], [lost, null], [null, null], [null, null]]);
+    [[live, u[1]], [removed, u[1]], [lost, null], [null, null], [null, null], [gone, null]]);
   await old.close();
 });
 

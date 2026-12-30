@@ -131,7 +131,9 @@ with m as (
       (select d.kind <> 'self' from public.eval_deletions d where d.eval_id = m.eval limit 1),
       m.what like 'Your input on %')
 )
-update public.notification_outbox o set about_eval = x.eval, about_id = x.about from x where x.id = o.id;
+update public.notification_outbox o set about_eval = x.eval,
+  about_id = (select p.id from public.profiles p where p.id = x.about)   -- a kept copy can name an account that is gone
+from x where x.id = o.id;
 
 alter policy "leads read" on public.notification_outbox using ((select has_permission('site.admin'))
   and (event <> 'eval_update' or about_eval is null or not eval_message_closed(event, recipient_id, about_eval, about_id, payload)));

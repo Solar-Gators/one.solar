@@ -86,7 +86,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 
 - `eval_answers_visible(self uuid)` → bool · 174:48 · needs `evals.view`
 - `eval_assign(p jsonb)` → uuid · 142:765 · needs `evals.assign`
-- `eval_change_evaluator(eval uuid, to uuid, note text)` → void · 174:290 · needs `evals.assign`
+- `eval_change_evaluator(eval uuid, to uuid, note text)` → void · 174:292 · needs `evals.assign`
 - `eval_chart_remove(role text)` → void · 054:356 · needs `evals.assign`
 - `eval_chart_save(role text, p jsonb)` → void · 054:308 · needs `evals.assign`
 - `eval_chart_use(type text, on bool)` → void · 054:445 · needs `evals.assign` / `evals.types`
@@ -107,9 +107,9 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_questionnaire_save(id uuid, name text, questions jsonb)` → uuid · 036:1233 · needs `evals.templates`
 - `eval_questions_for(ce uuid)` → jsonb · 032:43
 - `eval_questions_save(p jsonb)` → void · 036:1270 · needs `evals.write` · A CE's own questions use the same checks.
-- `eval_remove(eval uuid, note text)` → uuid · 174:346 · needs `evals.assign`
-- `eval_restore(deletion uuid)` → uuid · 174:374 · needs `evals.assign`
-- `eval_rule_check(type text)` → jsonb · 174:407 · needs `evals.types` / `evals.assign`
+- `eval_remove(eval uuid, note text)` → uuid · 174:348 · needs `evals.assign`
+- `eval_restore(deletion uuid)` → uuid · 174:376 · needs `evals.assign`
+- `eval_rule_check(type text)` → jsonb · 174:409 · needs `evals.types` / `evals.assign`
 - `eval_save(id uuid, p jsonb)` → uuid · 036:680 · The CE's eval: same as 028/030, but self-evals are changed only by their member, and an eval made from a self…
 - `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
