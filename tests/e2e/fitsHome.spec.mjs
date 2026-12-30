@@ -5,11 +5,19 @@
  * instead of stopping at it.
  */
 import { appendFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { open, pause, signUp, sql, watch } from './helpers.mjs';
-import { clipCheck } from './fits.mjs';
+import { clipCheck, FULL, goTo, once, test, widthsOf } from './fits.mjs';
 
 const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
+/** The short run (fits.mjs): what was once broken, at a width where it was, and the main pages. Not in the list: only with FITS=full. */
+const SHORT = {
+  home: [1024], inbox: [1024], account: [1024], 'side bar folded': [1280], 'create menu': [1280], search: [1280, 375],
+  'orders-home': [1280, 375], requests: [1280, 375], 'request-waiting': [1024, 375], 'request-ordered': [1024], 'new-request': [1024], 'to-approve': [1280, 375], 'to-order': [1024, 375], excel: [1024],
+  'set-form': [1024], 'set-colors': [1024], 'set-page': [1024], 'approvals-table': [1280], 'order-table': [1024], 'several-at-once': [1280],
+  shop: [1280, 1024], items: [1024, 375], part: [1024], receive: [1024, 375], place: [375], 'setup-locations': [375], 'setup-settings': [375], 'setup-import': [375], 'setup-org': [1024],
+  'admin-org': [1024], 'admin-diagnostics': [1024], 'admin-notifications': [1024], 'admin-new-season-3': [1024], 'admin-roles': [375], 'lead-home': [1024], 'member-request': [1024],
+};
 const PASS = ['fits', 'fake', 'only', 'home'].join('-');
 const LONG = 'Solar Array Lamination and Encapsulation Consumables, second batch';
 const PART = 'Encapsulant film, EVA, 0.45 mm x 1000 mm x 50 m roll, UV-stabilised, fast cure';
@@ -17,6 +25,9 @@ const WHO = 'Maximiliana Featherstonehaugh-Villanueva';
 
 /** A year of a busy team: requests in every status, a full shop, long names everywhere. */
 async function busy(page) {
+  await once(page, () => fillTeam(page));
+}
+async function fillTeam(page) {
   const q = (s, a) => sql(page, s, a);
   await signUp(page, { name: WHO, email: 'fits-home@ufl.edu', password: PASS }, ['member', 'admin']);
   await signUpQuietly(page, 'Lee Lead', ['member', 'ce']);
@@ -130,7 +141,7 @@ async function fits(page, name, { widths = WIDTHS, menus = true, window = false 
     await pause(page, 300);
     await look(w);
     if (process.env.SHOTS && [1600, 1280, 1024, 375].includes(w)) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png`, fullPage: true });
-    if (menus && (w === 1280 || w === 375)) {   // every menu, opened in turn; one of each kind
+    if (menus && (w === 1280 || (FULL && w === 375))) {   // every menu, opened in turn; one of each kind
       const n = await page.evaluate(() => {
         const kinds = new Map();
         for (const s of document.querySelectorAll('details:not([open]) > summary')) if (s.checkVisibility()) kinds.set(`${s.className}|${s.parentElement.className}`, s);
@@ -152,10 +163,13 @@ async function fits(page, name, { widths = WIDTHS, menus = true, window = false 
 }
 /** One page after another: [name, address, what is there once it is drawn, what to do first, options]. */
 async function each(page, pages) {
-  for (const [name, path, landmark, act, more] of pages) {
+  let from = null;
+  for (const [name, path, landmark, act, options] of pages) {
+    const widths = widthsOf(SHORT, name, options?.widths || WIDTHS), more = { ...options, widths };
+    if (!widths.length) continue;
     try {
-      await page.goto('about:blank');
-      await open(page, path, landmark);
+      await goTo(page, path, landmark, from);
+      from = act ? null : path;
       await act?.();
       await fits(page, name, more);
     } catch (err) {
@@ -164,7 +178,7 @@ async function each(page, pages) {
     }
   }
 }
-test.beforeEach(({ page }) => { test.setTimeout(1_200_000); page.setDefaultTimeout(20_000); });
+test.beforeEach(({ page }, { title }) => { test.skip(!FULL && title.includes('almost nothing'), 'only with FITS=full'); test.setTimeout(1_200_000); page.setDefaultTimeout(20_000); });
 
 const EDGES = { widths: [1280, 1024, 375], menus: false };
 

@@ -1,16 +1,19 @@
 // Nothing in Workbench is cut off, off the page or covered: every page, with long names, at the widths people have.
 //
-//   PW_PORT=5268 npx playwright test fitsWorkbench
+//   PW_PORT=5268 npx playwright test fitsWorkbench          the short run; FITS=full: every page at every width (fits.mjs)
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
-import { clipCheck } from './fits.mjs';
+import { clipCheck, FULL } from './fits.mjs';
 
 const pw = ['fits', 'fake', 'e2e', 'workbench'].join('-');
 const ADA = { name: 'Alexandria Example-Featherstonehaugh', email: 'fits-ada@ufl.edu', password: pw };
 const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const NAME = 'Example Array Lamination and Encapsulation';
 const LONG = 'Laminate and encapsulate panel 7 with the new front sheet and check it for bubbles';
-const WIDTHS = [1440, 1280, 1024, 375];
+const WIDTHS = FULL ? [1920, 1600, 1440, 1280, 1024, 375] : [1280, 1024, 375];
+// The short run (fits.mjs): the pages people live on, and every page that was once broken, by the end of their address
+const SHORT = { 1280: /projects$|\/(list|backlog|overview|dashboards|timeline)$/, 1024: /projects$|\/(list|backlog|overview|dashboards|timeline|types|forms|calendar)$|\/item\/\S+-1$/, 375: /projects$|\/p\/\w+\/(backlog|list)$|\/(dashboards|types|rules)$|\/item\/\S+-1$/ };
+const looked = (pages, width) => (FULL ? pages : pages.filter((h) => SHORT[width].test(h)));
 
 // What may scroll sideways or lie under something on purpose
 const FINE = [/os-skip/, /kanban/, /pm-g-right|pm-g-head|pm-g-bar|pm-g-ms|pm-g-wk/, /pm-wf-/, /rt-pic/, /table-wrap.*pm-load/, /its own text is cut input/];
@@ -64,7 +67,7 @@ test('every Workbench page fits, from a wide screen to a phone', async ({ page }
   const wrong = [];
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
-    for (const hash of pages) {
+    for (const hash of looked(pages, width)) {
       await page.evaluate((h) => (location.hash = h), hash);
       await page.waitForTimeout(350);
       await settled(page);

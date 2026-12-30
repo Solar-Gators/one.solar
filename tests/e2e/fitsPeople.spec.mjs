@@ -1,17 +1,27 @@
 /**
  * Nothing cut off, squeezed or covered (tests/e2e/fits.mjs) in People, Solar Evals, Alumni, Events, GatorWire and the CE Scope Map,
  * from a phone to a wide screen, as an Admin, a lead and a member, with long names and long words. Fake backend only; everybody is
- * made up. SHOTS=folder saves pictures; FITS_LOG=file writes down what's wrong instead of stopping at it.
+ * made up. SHOTS=folder saves pictures (with FITS=full, see fits.mjs); FITS_LOG=file writes down what's wrong instead of stopping at it.
  */
 import { appendFileSync } from 'node:fs';
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { open, pause, signUp, sql, watch } from './helpers.mjs';
-import { clipCheck } from './fits.mjs';
+import { clipCheck, FULL, goTo, once, test, widthsOf } from './fits.mjs';
 import { demoProject } from '../support/gatorwire-demo.mjs';
 
 const PASS = ['fits', 'fake', 'only', '5269'].join('-');
 const ME = { name: 'Alexandria Montgomery-Featherstone', email: 'fits-me@ufl.edu', password: PASS };
-const WIDTHS = process.env.SHOTS ? [1920, 1600, 1440, 1280, 1024, 375] : [1600, 1280, 1024, 375];   // with pictures: every width
+const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
+/** The short run (fits.mjs): what was once broken, at a width where it was, and each app's main page. */
+const SHORT = {
+  'people-admin': [1280, 375], 'people-admin-az': [1280, 1024], 'person-admin': [1024], org: [1280, 1024], 'people-member': [1024],
+  'evals-list': [1280, 1024], 'evals-summary': [1024], 'evals-assign': [1280], 'evals-setup': [1024], 'evals-forms-edit': [1600], 'evals-letter': [1024], 'evals-lead-list': [1024],
+  'events-all': [1280, 1024], 'events-event': [1280, 375], 'events-edit': [375], 'events-poll': [1024], 'events-poll-edit': [375], 'events-shifts': [1024, 375], 'events-shifts-settings': [375],
+  'events-stats': [1280, 1024], 'events-stats-events': [1280], 'events-stats-groups': [1024], 'events-member-mine': [1024],
+  'alumni-admin-home': [1280, 1024], 'alumni-manage-needs': [375], 'alumni-manage-contacts': [1024, 375], 'alumni-manage-updates-new': [375], 'alumni-visitor-need': [375],
+  'wire-page': [1024], 'wire-board': [1280, 1024], 'wire-cars': [1024], 'wire-list': [1024],
+  'scope-ce-map': [1024, 375], 'scope-ce-list': [1280], 'scope-ce-edit': [1024],
+};
 const SEEN = [1600, 1280, 1024, 768, 375];   // the widths a picture is taken at
 const DIVISIONS = {
   Aerostructures: ['Composite Shell Layup and Finishing', 'Aero'], 'Vehicle Dynamics': ['Suspension', 'Steering and Braking Systems'],
@@ -23,30 +33,34 @@ const NAMES = FIRST.map((f, i) => `${f} ${LAST[i % LAST.length]}`);
 const LONG = 'Solar Array Lamination and Encapsulation workday, second try';
 
 /** Made-up people in divisions, with leads and Chief Engineers. Gives their ids by name. */
-async function crew(page, role = 'admin') {
-  await signUp(page, ME, ['member', role]);
+async function crew(page) {
+  await once(page, () => fillCrew(page));
+  return Object.fromEntries((await sql(page, 'select id, full_name from profiles')).map((p) => [p.full_name, p.id]));
+}
+async function fillCrew(page) {
+  await signUp(page, ME, ['member', 'admin']);
   for (const [i, [name, subs]] of Object.entries(DIVISIONS).entries()) {
     await sql(page, `insert into org_divisions (name, sort) values ($1, $2) on conflict do nothing`, [name, i]);
     for (const [k, s] of subs.entries()) await sql(page, `insert into org_subsystems (division_id, name, sort) select id, $2, $3 from org_divisions where name = $1`, [name, s, k]);
   }
   await sql(page, `insert into roles (key, label) values (eval_seed_key('subsystem_lead'), 'Subsystem Lead') on conflict do nothing`);
-  for (const [i, name] of NAMES.entries()) {
-    await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values (gen_random_uuid(), $1, 'x', $2)`, [`${name.toLowerCase().replace(/\W+/g, '.')}@ufl.edu`, { full_name: name }]);
-    for (const r of i % 9 === 1 ? ['member', 'ce'] : i % 5 === 0 ? ['member', 'lead'] : ['member']) await sql(page, `insert into profile_roles (user_id, role) select id, case when $2 = 'lead' then eval_seed_key('subsystem_lead') else $2 end from profiles where full_name = $1 on conflict do nothing`, [name, r]);
-  }
+  // (lists, not one insert a person: the fake backend saves after each, and hundreds of them took longer than the pages)
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) select gen_random_uuid(), e, 'x', jsonb_build_object('full_name', n) from unnest($1::text[], $2::text[]) u(e, n)`,
+    [NAMES.map((name) => `${name.toLowerCase().replace(/\W+/g, '.')}@ufl.edu`), NAMES]);
+  const roles = NAMES.flatMap((name, i) => (i % 9 === 1 ? ['member', 'ce'] : i % 5 === 0 ? ['member', 'lead'] : ['member']).map((x) => [name, x]));
+  await sql(page, `insert into profile_roles (user_id, role) select p.id, case when u.r = 'lead' then eval_seed_key('subsystem_lead') else u.r end from unnest($1::text[], $2::text[]) u(n, r) join profiles p on p.full_name = u.n on conflict do nothing`,
+    [roles.map((x) => x[0]), roles.map((x) => x[1])]);
   await sql(page, `delete from profile_roles where role = 'guest'`);
   await sql(page, `update profiles set accepted_at = now()`);
   await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main, leads) select p.id, s.division_id, s.id, true, exists (select 1 from profile_roles r where r.user_id = p.id and r.role = eval_seed_key('subsystem_lead'))
     from (select id, row_number() over (order by full_name) n from profiles) p join (select id, division_id, row_number() over (order by name) k, count(*) over () c from org_subsystems) s on s.k = p.n % s.c + 1`);
   await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values (gen_random_uuid(), 'a.very.long.address.of.a.new.person@ufl.edu', 'x', '{"full_name": "Newcomer Waiting-To-Be-Accepted"}')`);
-  return Object.fromEntries((await sql(page, 'select id, full_name from profiles')).map((p) => [p.full_name, p.id]));
 }
 /** From now on the fake backend thinks this person is signed in; the next page opened is theirs. */
 async function become(page, name) {
   const [who] = await sql(page, 'select u.id, u.email from auth.users u join profiles p on p.id = u.id where p.full_name = $1', [name]);
   await page.evaluate((u) => { const s = JSON.parse(localStorage.getItem('sg-orders-fake-session')); s.user = { ...s.user, ...u }; localStorage.setItem('sg-orders-fake-session', JSON.stringify(s)); }, who);
 }
-const go = async (page, path, landmark) => { await page.goto('about:blank'); await open(page, path, landmark); };
 
 /** What the check says that is fine on purpose. */
 const FINE = [
@@ -76,7 +90,7 @@ async function fits(page, name, { skip = [], widths = WIDTHS, menus = true, wind
     await page.evaluate(() => scrollTo(0, 0));
     await look(w);
     if (process.env.SHOTS && SEEN.includes(w)) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png`, fullPage: true });
-    if (menus && (w === 1280 || w === 375)) {   // every menu, opened in turn
+    if (menus && (w === 1280 || (FULL && w === 375))) {   // every menu, opened in turn
       // one of each kind: the menu of the first row is the menu of the others
       const n = await page.evaluate(() => {
         const kinds = new Map();
@@ -99,9 +113,13 @@ async function fits(page, name, { skip = [], widths = WIDTHS, menus = true, wind
 }
 /** One page after another; a page that can't be opened is said too. */
 async function each(page, pages) {
-  for (const [name, path, landmark, act, more] of pages) {
+  let from = null;
+  for (const [name, path, landmark, act, options] of pages) {
+    const widths = widthsOf(SHORT, name, options?.widths || WIDTHS), more = { ...options, widths };
+    if (!widths.length) continue;
     try {
-      await go(page, path, landmark);
+      await goTo(page, path, landmark, from);
+      from = act ? null : path;
       await act?.();
       await fits(page, name, more);
     } catch (err) {
@@ -202,7 +220,7 @@ test('fits: Events', async ({ page }) => {
     [title, category, days, hour + 5, place, { people: [...team, me] }, host]);
     await sql(page, 'insert into ev_invitees (event_id, user_id) select $1, unnest($2::uuid[]) on conflict do nothing', [row.id, [...team, me]]);
     for (const [answer, who] of Object.entries(answers)) await sql(page, 'insert into ev_rsvps (event_id, user_id, answer, note) select $1, unnest($2::uuid[]), $3, $4', [row.id, who, answer, answer === 'no' ? 'An exam at the same time, sorry. I can come for the last hour.' : '']);
-    for (const [who, late] of came) await sql(page, `insert into ev_attendance (event_id, user_id, how, late) values ($1, $2, 'code', $3) on conflict do nothing`, [row.id, who, late]);
+    if (came.length) await sql(page, `insert into ev_attendance (event_id, user_id, how, late) select $1, who, 'code', late from unnest($2::uuid[], $3::boolean[]) u(who, late) on conflict do nothing`, [row.id, came.map((c) => c[0]), came.map((c) => c[1])]);
     return row.id;
   };
   const soon = await add(LONG, 1, 'Workday', { answers: { yes: team.slice(0, 9), maybe: [team[13]], no: team.slice(14, 17) } });
