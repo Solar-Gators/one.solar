@@ -18,7 +18,7 @@ People with **Set up Solar Evals** (`evals.types`, Admin and E-board by default)
 - **Self-eval questionnaire:** on or off. The questions come from each evaluator's own list, or from a shared questionnaire.
 - **Steps:** whether there's a meeting, and whether the person can comment on their eval.
 - **Who sees what, and when:** for the self-eval answers and for the eval: the person evaluated, the evaluator, the people giving input, "See all evals", and one more group you choose (e.g. the E-board position). The database enforces this.
-- **An eval about you** follows the row for the person evaluated, whatever else your roles let you read: a Chief Engineer, the E-board and Admins read their own when any member would (174). It's yours by account, by the self-eval it came from, or by the email address on it. If you wrote it, you keep reading it. Until then it isn't in your list, your Summary, Deleted evals, Check these rules or your AI's answers.
+- **An eval about you** follows the row for the person evaluated, whatever else your roles let you read: a Chief Engineer, the E-board and Admins read their own when any member would (174). It's yours by account, by the self-eval it came from, or by the email address on it. If you wrote it, you keep reading it. Until then it isn't in your list, your Summary, Deleted evals, Check these rules, the message log or your AI's answers.
 - **Emails:** self-eval submitted, asked for input, eval finished, meeting scheduled, eval shared.
 
 At the top, **How a … eval goes** spells out the flow in plain words as you change it, and it warns you about anything that won't work.

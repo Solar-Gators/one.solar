@@ -82,11 +82,11 @@ id uuid pk, template_id uuid → eval_templates, template_label text!, rubric js
 Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visibl…` or `((keeper_id = ( SELECT auth.uid() AS uid)) AND (kind <> 'self'::text) AND (status <> 'draft'::text) AND (EXISTS ( SELECT 1 FROM profile_roles r WHERE ((r.user_…` or `(( SELECT has_permission('evals.all'::text) AS has_permission) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`; and always `((kind = 'self'::text) OR (evaluator_id = ( SELECT auth.uid() AS uid)) OR (NOT eval_closed_to_me(type_settings, status, subject_id, member_id, member_email, se…`
 Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, evals_fill_person_org, os_notice_eval, require_member_write
 
-## Functions the website calls (39)
+## Functions the website calls (40)
 
 - `eval_answers_visible(self uuid)` → bool · 174:48 · needs `evals.view`
 - `eval_assign(p jsonb)` → uuid · 142:765 · needs `evals.assign`
-- `eval_change_evaluator(eval uuid, to uuid, note text)` → void · 174:101 · needs `evals.assign`
+- `eval_change_evaluator(eval uuid, to uuid, note text)` → void · 174:290 · needs `evals.assign`
 - `eval_chart_remove(role text)` → void · 054:356 · needs `evals.assign`
 - `eval_chart_save(role text, p jsonb)` → void · 054:308 · needs `evals.assign`
 - `eval_chart_use(type text, on bool)` → void · 054:445 · needs `evals.assign` / `evals.types`
@@ -102,13 +102,14 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_inbox()` → TABLE(self_id uuid, member_id uuid, member_name text, semes… · 036:1006
 - `eval_input_note_save(eval uuid, body text)` → void · 036:860
 - `eval_member_comment(id uuid, text text)` → void · 147:54 · The member's comment on their evaluation (036).
+- `eval_message_closed(event text, to uuid, eval uuid, about uuid, payload jsonb)` → bool · 174:109
 - `eval_questionnaire_remove(id uuid)` → void · 036:1256 · needs `evals.templates`
 - `eval_questionnaire_save(id uuid, name text, questions jsonb)` → uuid · 036:1233 · needs `evals.templates`
 - `eval_questions_for(ce uuid)` → jsonb · 032:43
 - `eval_questions_save(p jsonb)` → void · 036:1270 · needs `evals.write` · A CE's own questions use the same checks.
-- `eval_remove(eval uuid, note text)` → uuid · 174:157 · needs `evals.assign`
-- `eval_restore(deletion uuid)` → uuid · 174:185 · needs `evals.assign`
-- `eval_rule_check(type text)` → jsonb · 174:218 · needs `evals.types` / `evals.assign`
+- `eval_remove(eval uuid, note text)` → uuid · 174:346 · needs `evals.assign`
+- `eval_restore(deletion uuid)` → uuid · 174:374 · needs `evals.assign`
+- `eval_rule_check(type text)` → jsonb · 174:407 · needs `evals.types` / `evals.assign`
 - `eval_save(id uuid, p jsonb)` → uuid · 036:680 · The CE's eval: same as 028/030, but self-evals are changed only by their member, and an eval made from a self…
 - `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890

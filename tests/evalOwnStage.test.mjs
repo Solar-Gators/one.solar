@@ -7,7 +7,8 @@
  *   node tests/evalOwnStage.test.mjs
  */
 import assert from 'node:assert/strict';
-import { freshDb } from './support/supabase-stub.mjs';
+import { readFileSync } from 'node:fs';
+import { freshDb, migrationFiles } from './support/supabase-stub.mjs';
 import { summarize, behind, teamMakeup } from '../evals/summary.js';
 
 const db = await freshDb();
@@ -184,10 +185,78 @@ await test('your own self-eval once it is sent in: somebody else moves it, wheth
   assert.deepEqual([await answer(), await lines(me)], first);
   assert.deepEqual((await lines(colleague)).shown, ['Ada Admin']);
   await setStatus(id, 'final');
-  assert.equal(await answer(), first[0]);
+  assert.deepEqual([await answer(), await lines(me)], first, 'finishing it moves no number');
+  await db.query('update evals set keeper_id = $2 where id = $1', [id, colleague]);
+  assert.deepEqual(await lines(me), first[1]);
+  await setStatus(id, 'shared');
+  assert.deepEqual(await lines(me), { shown: [], n: [] });
   await drop(id);
   await by(colleague, 'eval_change_evaluator', self, to, '');
   await drop(self);
+});
+
+await test('the message log: messages to others about your closed one aren\'t there, also once it is deleted; everybody else sees them', async () => {
+  const me = subjects.Admin, colleague = subjects['Admin and President'], { lead } = subjects;
+  const was = (await all(`select value from app_settings where key = 'notifications'`))[0].value;
+  await db.query(`update app_settings set value = value || '{"enabled": true}' where key = 'notifications'`);
+  const s = { ...settings, input: { ...settings.input, on: true }, notify: { submitted: true, input: true, finished: true, meeting: true, shared: true } };
+  const log = (uid) => as(uid, () => all(`select id, payload ->> 'what' as what from notification_outbox where event = 'eval_update' order by id`));
+  const both = async () => [(await log(me)).length, (await log(colleague)).length];
+  const failed = (uid) => by(uid, 'retry_failed_notifications', true);
+  for (const how of ['subject', 'email']) {
+    await db.query('delete from notification_outbox');
+    const id = await evaluation({ about: me, status: 'draft', how, s, inputs: [lead] });
+    if (how === 'email') await db.query('update evals set member_email = lower(btrim(member_email)) where id = $1', [id]);
+    await call('eval_notify_inputs', id, [], [lead]);
+    const n = (await log(colleague)).length;
+    assert.ok(n > 0);
+    assert.deepEqual((await all('select distinct about_id, about_eval from notification_outbox')), [{ about_id: me, about_eval: id }]);
+    assert.deepEqual(await both(), [0, n], how);
+    // numbers and "send again": as if it weren't there
+    await db.query(`update notification_outbox set status = 'failed', failed_at = now()`);
+    const none = { retried: 0, left_out: 0 };
+    assert.deepEqual(await failed(me), none);
+    assert.notDeepEqual(await failed(colleague), none);
+    const one = (await all('select min(id)::int as id from notification_outbox'))[0].id;
+    for (const f of ['retry_notification', 'retry_notification_anyway']) await by(me, f, one);
+    assert.equal((await all('select status from notification_outbox where id = $1', [one]))[0].status, 'failed');
+    // one to the reader is theirs; one about somebody else is as before
+    await db.query(`insert into notification_outbox (event, recipient_id, email, channel, about_eval, about_id, payload) values ('eval_update', $1, 'x', 'email', $2, $1, '{"what": "Your evaluation is complete"}')`, [me, id]);
+    const other = await evaluation({ about: outsider, status: 'draft', s, inputs: [lead] });
+    await call('eval_notify_inputs', other, [], [lead]);
+    assert.deepEqual(await both(), [1 + n, 1 + 2 * n]);
+    await db.query('delete from notification_outbox where about_eval = $1 and recipient_id = $2 or about_eval = $3', [id, me, other]);
+    // shared: they may read it, so the messages are there; then deleted, with a kept copy and without
+    await db.query(`update evals set status = 'shared', member_id = $2 where id = $1`, [id, me]);
+    assert.deepEqual(await both(), [n, n]);
+    await setStatus(id, 'final');
+    await by(colleague, 'eval_remove', id, '');
+    assert.deepEqual(await both(), [0, n], 'deleted, kept copy');
+    await db.query('delete from eval_deletions');
+    assert.deepEqual(await both(), [0, n], 'deleted for good');
+    await db.query('update notification_outbox set about_id = null');
+    assert.deepEqual(await both(), [0, n], 'no account known: by the name on it');
+    await drop(other);
+  }
+  await db.query('delete from notification_outbox');
+  await db.query(`update app_settings set value = $1 where key = 'notifications'`, [was]);
+});
+
+await test('messages from before 174 are given their evaluation', async () => {
+  const old = await freshDb({ upTo: 173 }), q = async (sql, args) => (await old.query(sql, args)).rows;
+  const u = ['00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2'];
+  for (const [i, id] of u.entries()) await old.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `old-${i}@ufl.edu`, { full_name: `Old ${i}` }]);
+  const add = async (kind) => (await q(`insert into evals (kind, status, rubric, evaluator_id, subject_id, member_name, semester, type_id) values ($1, 'draft', '{}', $2, $3, 'Old 1', 'F', 'member') returning id`, [kind, u[0], u[1]]))[0].id;
+  const live = await add('ce'), removed = await add('ce'), self = await add('self'), lost = '11111111-2222-4333-8444-555555555555';
+  await old.query(`insert into eval_deletions (eval_id, kind, status, snapshot) select id, kind, status, to_jsonb(e) from evals e where id = $1`, [removed]);
+  await old.query('delete from evals where id = $1', [removed]);
+  const say = (what, path) => old.query(`insert into notification_outbox (event, email, channel, payload) values ('eval_update', 'x', 'email', $1)`, [{ what, member: 'Old 1', app_path: path }]);
+  for (const id of [live, removed, lost, self]) await say(id === self ? 'Eval meeting: Monday' : "Your input on Old 1's eval", `evals/#/evals/${id}`);
+  await say("Old 1's self-eval is in", 'evals/#/evals');
+  await old.exec(readFileSync(new URL('../supabase/migrations/' + migrationFiles().find((f) => f.endsWith('_eval_own_stage.sql')), import.meta.url), 'utf8'));
+  assert.deepEqual((await q('select about_eval, about_id from notification_outbox order by id')).map((r) => [r.about_eval, r.about_id]),
+    [[live, u[1]], [removed, u[1]], [lost, null], [null, null], [null, null]]);
+  await old.close();
 });
 
 await test('the notes people gave for it stay between them and the writer', async () => {

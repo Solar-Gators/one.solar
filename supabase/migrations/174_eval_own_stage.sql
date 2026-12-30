@@ -95,6 +95,195 @@ revoke select (linked) on public.eval_deletions from authenticated;   -- which e
 alter policy "assigners read" on public.eval_evaluator_changes
   using (((select has_permission('evals.assign')) or (select has_permission('evals.all'))) and not eval_id_closed(eval_id));
 
+-- ---- The message log ---------------------------------------------------------------------------------
+alter table public.notification_outbox
+  add column if not exists about_eval uuid,   -- no reference: the message outlives the evaluation
+  add column if not exists about_id   uuid references public.profiles(id) on delete set null;
+comment on column public.notification_outbox.about_eval is 'The evaluation (not a self-eval) this message is about';
+comment on column public.notification_outbox.about_id is 'Whose evaluation it is';
+
+/**
+ * A message to somebody else about the reader's evaluation, which they may not read yet. After the evaluation is gone, its kept
+ * copy counts, else whom the message says it was about (their name, where no account was known).
+ */
+create or replace function public.eval_message_closed(p_event text, p_to uuid, p_eval uuid, p_about uuid, p_payload jsonb)
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$
+  select p_event = 'eval_update' and p_eval is not null and p_to is distinct from auth.uid() and coalesce(
+    (select eval_closed(e) from evals e where e.id = p_eval),
+    (select eval_closed(jsonb_populate_record(null::evals, d.snapshot)) from eval_deletions d where d.eval_id = p_eval order by d.deleted_at desc limit 1),
+    p_about = auth.uid(),
+    exists (select 1 from profiles where id = auth.uid() and btrim(full_name) <> '' and lower(btrim(full_name)) = lower(btrim(p_payload ->> 'member'))));
+$$;
+revoke execute on function public.eval_message_closed(text, uuid, uuid, uuid, jsonb) from public, anon;
+grant execute on function public.eval_message_closed(text, uuid, uuid, uuid, jsonb) to authenticated;
+
+-- The messages that are there already: asking for input, and any other whose link opens an evaluation
+with m as (
+  select id, substring(payload ->> 'app_path' from 'evals/#/evals/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})')::uuid as eval, payload ->> 'what' as what
+  from public.notification_outbox where event = 'eval_update' and about_eval is null
+), x as (
+  select m.id, m.eval, coalesce(
+      (select coalesce(public.eval_subject_account(e), e.member_id) from public.evals e where e.id = m.eval),
+      (select coalesce(public.eval_subject_account(g), g.member_id) from public.eval_deletions d, jsonb_populate_record(null::public.evals, d.snapshot) g where d.eval_id = m.eval order by d.deleted_at desc limit 1)) as about
+  from m where m.eval is not null and coalesce(
+      (select e.kind <> 'self' from public.evals e where e.id = m.eval),
+      (select d.kind <> 'self' from public.eval_deletions d where d.eval_id = m.eval limit 1),
+      m.what like 'Your input on %')
+)
+update public.notification_outbox o set about_eval = x.eval, about_id = x.about from x where x.id = o.id;
+
+alter policy "leads read" on public.notification_outbox using ((select has_permission('site.admin'))
+  and (event <> 'eval_update' or about_eval is null or not eval_message_closed(event, recipient_id, about_eval, about_id, payload)));
+
+/** 036's, saying whose evaluation a message is about. */
+create or replace function public.notify_eval(p_eval uuid, p_kind text, p_recipients uuid[])
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_settings jsonb := (select value from app_settings where key = 'notifications');
+  v_ev       jsonb := v_settings -> 'events' -> 'eval_update';
+  e          evals;
+  s          jsonb;
+  v_type     text;
+  v_sem      text;
+  v_actor    text := coalesce(my_display_name(), 'Someone');
+  v_when     text;
+  v_what     text;
+  v_details  text;
+  v_path     text;
+  v_payload  jsonb;
+  v_person   profiles;
+  v_seen     text;
+  v_eval     uuid;   -- 174: which evaluation it is about, and whose. A self-eval's messages say nothing about one.
+  v_about    uuid;
+begin
+  if v_settings is null or (v_settings -> 'enabled') is distinct from 'true'::jsonb or v_ev is null then return; end if;
+  select * into e from evals where id = p_eval;
+  if e.id is null then return; end if;
+  s := coalesce(e.type_settings, eval_default_settings());
+  if e.kind <> 'self' then v_eval := e.id; v_about := coalesce(eval_subject_account(e), e.member_id); end if;
+  if (s -> 'notify' ->> case p_kind when 'self_submitted' then 'submitted' else p_kind end) is distinct from 'true' then return; end if;
+  v_type := coalesce((select name from eval_types where id = e.type_id), 'Solar Evals');
+  v_sem := coalesce(nullif(e.semester, ''), 'this semester');
+  v_seen := s -> 'visibility' -> 'eval' ->> 'subject';
+  v_when := to_char(e.meeting_at at time zone 'America/New_York', 'FMDay, FMMonth FMDD "at" FMHH12:MI AM');
+  v_path := 'evals/#/evals/' || e.id;
+
+  if p_kind = 'self_submitted' then
+    v_what := e.member_name || '''s self-eval is in';
+    v_details := e.member_name || ' submitted their self-evaluation for ' || v_sem || '. Fill out your eval for them'
+      || case s -> 'visibility' -> 'answers' ->> 'evaluator'
+           when 'submitted' then '; their answers are on it.'
+           when 'final' then '; you''ll see their answers once yours is finished.'
+           else '.' end;
+    v_path := 'evals/#/evals';
+  elsif p_kind = 'input' then
+    v_what := 'Your input on ' || e.member_name || '''s eval';
+    v_details := v_actor || ' is writing ' || e.member_name || '''s ' || v_type || ' for ' || v_sem || ' and would like your input as '
+      || lower(eval_lbl(s, 'input')) || '.'
+      || case when s -> 'visibility' -> 'eval' ->> 'input' = 'draft'
+              then ' You can read it in Solar Evals as they write it' || case when (s -> 'input' ->> 'notes')::boolean then ', and leave them notes' else '' end || '.'
+              else ' Talk to them before they finish it.' end;
+  elsif p_kind = 'finished' then
+    v_what := case when v_seen = 'final' then 'Your evaluation is ready' else 'Your evaluation is complete' end;
+    v_details := v_actor || ' finished your ' || v_type || ' for ' || v_sem || '.'
+      || case when v_seen = 'final' then ' You can read it now' || case when (s ->> 'comments')::boolean then ', and add your own comments' else '' end || '.'
+              when (s ->> 'meeting')::boolean then ' You''ll have a meeting to go over it; you''ll get the time and place.'
+              else '' end;
+    if v_seen <> 'final' then v_path := 'evals/#/evals'; end if;
+  elsif p_kind = 'meeting' then
+    v_what := 'Eval meeting: ' || v_when;
+    v_details := v_actor || ' scheduled your eval meeting for ' || v_when
+      || case when e.meeting_place <> '' then ' (' || e.meeting_place || ')' else '' end || '.';
+    if e.kind <> 'self' and v_seen <> 'final' then v_path := 'evals/#/evals'; end if;
+  elsif p_kind = 'shared' then
+    v_what := 'Your evaluation is ready';
+    v_details := v_actor || ' shared your ' || coalesce(nullif(e.semester, ''), '') || ' evaluation. You can read it'
+      || case when e.self_eval_id is not null then ' next to your self-evaluation' else '' end
+      || case when (s ->> 'comments')::boolean then ', and add your own comments' else '' end || '.';
+  else
+    return;
+  end if;
+
+  v_payload := jsonb_build_object(
+    'what', v_what, 'details', regexp_replace(v_details, '\s+', ' ', 'g'), 'actor', v_actor,
+    'member', e.member_name, 'semester', e.semester, 'app_path', v_path);
+
+  for v_person in
+    select * from profiles where id = any(p_recipients) and id is distinct from auth.uid()
+  loop
+    if (v_ev -> 'email') = 'true'::jsonb and v_person.notify_email
+       and (v_person.notify_events -> 'eval_update' -> 'email') is distinct from 'false'::jsonb then
+      insert into notification_outbox (event, recipient_id, email, channel, about_eval, about_id, payload)
+      values ('eval_update', v_person.id, v_person.email, 'email', v_eval, v_about, v_payload || jsonb_build_object('recipient_name', v_person.full_name));
+    end if;
+    if (v_ev -> 'teams') = 'true'::jsonb and v_person.notify_teams
+       and (v_person.notify_events -> 'eval_update' -> 'teams') is distinct from 'false'::jsonb then
+      insert into notification_outbox (event, recipient_id, email, channel, about_eval, about_id, payload)
+      values ('eval_update', v_person.id, v_person.email, 'teams', v_eval, v_about, v_payload || jsonb_build_object('recipient_name', v_person.full_name));
+    end if;
+  end loop;
+end;
+$$;
+
+/** 124's. */
+create or replace function public.retry_failed_notifications(p_only_count boolean default false)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_ids bigint[];
+  v_left int;
+begin
+  perform require_permission('site.admin');
+  select coalesce(array_agg(o.id), '{}') into v_ids from notification_outbox o
+  where (o.status = 'failed' or (o.status = 'pending' and o.attempts > 0)) and o.event <> 'test' and not o.old_backlog
+    and o.due_at >= now() - interval '7 days' and notification_doubt(o) = '';
+  select count(*) into v_left from notification_outbox
+  where status = 'failed' and event <> 'test' and due_at >= now() - interval '30 days' and id <> all (v_ids) and not eval_message_closed(event, recipient_id, about_eval, about_id, payload);
+  if not p_only_count then
+    -- the status again: the sender may have taken one meanwhile
+    update notification_outbox set status = 'pending', attempts = 0, error = '', failed_at = null, send_after = now(), retried_at = now()
+    where id = any (v_ids) and (status = 'failed' or (status = 'pending' and attempts > 0));
+  end if;
+  -- all of them go out again; the number is of those the reader can see in the log
+  return jsonb_build_object('retried', (select count(*) from notification_outbox o where o.id = any (v_ids) and not eval_message_closed(o.event, o.recipient_id, o.about_eval, o.about_id, o.payload)), 'left_out', v_left);
+end;
+$$;
+
+/** 124's. */
+create or replace function public.retry_notification(p_id bigint)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_doubt text;
+begin
+  perform require_permission('site.admin');
+  select notification_doubt(o) into v_doubt from notification_outbox o where o.id = p_id and o.status = 'failed' and not eval_message_closed(o.event, o.recipient_id, o.about_eval, o.about_id, o.payload);
+  if v_doubt <> '' then raise exception '%', v_doubt using errcode = 'OS428'; end if;
+  perform retry_notification_anyway(p_id);
+end;
+$$;
+
+/** 142's. */
+create or replace function public.retry_notification_anyway(p_id bigint)
+returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  perform require_permission('site.admin');
+  if exists (select 1 from notification_outbox o where o.id = p_id and eval_message_closed(o.event, o.recipient_id, o.about_eval, o.about_id, o.payload)) then return; end if;
+  if exists (select 1 from notification_outbox where id = p_id and details_cleared_at is not null) then
+    raise exception 'This message is over a year old, so its address and text were cleared.';
+  end if;
+  update notification_outbox set status = 'pending', attempts = 0, error = '', failed_at = null, maybe_arrived = false, send_after = now(), retried_at = now()
+  where id = p_id and status = 'failed';
+end;
+$$;
+
 -- ---- What "Assign evaluators" can do: somebody else looks after an evaluation about you --------------
 
 /** 059's. */
@@ -275,7 +464,8 @@ begin
 end;
 $$;
 
-/* 172's. What concerns the reader's own evaluation is one of the lines somebody else hands over. */
+/* 172's. What concerns the reader's own evaluation is one of the lines somebody else hands over, and
+   stays one to write until they may read it. */
 CREATE OR REPLACE FUNCTION public.hand_over_lines(p_user uuid)
  RETURNS TABLE(kind text, id uuid, space uuid, code text, title text, day date, status text, may boolean, except_id uuid, stays text)
  LANGUAGE sql
@@ -317,14 +507,14 @@ AS $function$
     e.review_date, e.semester, me.evals and not y.yours, case when e.kind = 'self' then e.evaluator_id else coalesce(e.subject_id, e.member_id, eval_subject_account(e)) end,
     case when hand_over_eval_words(e) or exists (select 1 from evals o where o.id = e.self_eval_id and hand_over_eval_words(o)) then 'started' else '' end
   from evals e cross join me cross join lateral (select case when e.kind = 'self' then e.evaluator_id = me.id else eval_closed(e) end as yours) y
-  where (e.kind <> 'self' and e.evaluator_id = p_user and e.status = 'draft')
+  where (e.kind <> 'self' and e.evaluator_id = p_user and (e.status = 'draft' or y.yours))
      or (e.kind = 'self' and e.ce_id = p_user and not exists (select 1 from evals o where o.self_eval_id = e.id and o.kind <> 'self'))
   union all
   -- finished, and nobody else can share it
   select 'finished', e.id, null, '', case when me.id = p_user or (me.admin and me.gone) then e.member_name else '' end, null, e.semester,
     me.admin and me.gone and x.subject is distinct from me.id, null, case when not me.gone then 'here' when me.admin and x.subject = me.id then 'yours' else '' end
   from evals e cross join me cross join lateral (select eval_subject_account(e) as subject) x
-  where e.kind <> 'self' and e.evaluator_id = p_user and e.status = 'final'
+  where e.kind <> 'self' and e.evaluator_id = p_user and e.status = 'final' and not eval_closed(e)
     and coalesce(e.type_settings, eval_default_settings()) -> 'visibility' -> 'eval' ->> 'subject' = 'shared'
     and not coalesce(is_admin(e.keeper_id) and e.keeper_id is not null, false)
   union all

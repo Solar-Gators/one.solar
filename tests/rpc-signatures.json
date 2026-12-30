@@ -1019,6 +1019,11 @@
   "returns": "void",
   "anon": false
  },
+ "eval_message_closed": {
+  "args": "p_event text, p_to uuid, p_eval uuid, p_about uuid, p_payload jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
  "eval_questionnaire_remove": {
   "args": "p_id uuid",
   "returns": "void",
