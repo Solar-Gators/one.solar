@@ -2117,7 +2117,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-step { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px 16px 10px 30px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 /* no room for "longest 105 days" beside the words: under them */
 .fp-steps { container: steps / inline-size; }
-@media (min-width: 761px) { @container steps (max-width: 900px) { .fp-step { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .fp-step-sum { flex-basis: calc(100% - 44px); } .fp-step > .os-date { margin-left: 44px; } } }
+@media (min-width: 761px) { @container steps (max-width: 900px) { .fp-step { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .fp-step .fp-step-sum { flex-basis: calc(100% - 44px); } .fp-step > .os-date { margin-left: 44px; } } }
 .fp-step:first-child { padding-left: 16px; }
 .fp-step:hover { background: var(--row-hover); }
 .fp-step[aria-pressed="true"] { background: var(--row-selected); }
