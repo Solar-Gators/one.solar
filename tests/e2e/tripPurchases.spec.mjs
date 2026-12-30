@@ -347,6 +347,7 @@ test('what isn\'t sent yet: tried again, each photo with its own purchase, and s
   await expect(asks).toContainText('2 purchases aren\'t sent yet');
   await expect(asks).toContainText('If you sign out they\'re lost.');
   await expect(asks.getByRole('button', { name: 'Stay signed in' })).toBeFocused();
+  await expect(asks.locator('.btn-primary')).toHaveText('Stay signed in');
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/signing-out-with-unsent.png` });
   await page.keyboard.press('Escape');
   await expect(unsent).toHaveCount(2);

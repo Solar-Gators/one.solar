@@ -34,7 +34,7 @@ export async function maySignOut() {
   if (!n) return true;
   const { ask } = await import('./ask.js');
   return ask({ title: n === 1 ? 'Sign out? 1 purchase isn\'t sent yet' : `Sign out? ${n} purchases aren't sent yet`,
-    text: n === 1 ? 'It\'s only on this device. If you sign out it\'s lost.' : 'They\'re only on this device. If you sign out they\'re lost.', ok: 'Sign out', cancel: 'Stay signed in', danger: true });
+    text: n === 1 ? 'It\'s only on this device. If you sign out it\'s lost.' : 'They\'re only on this device. If you sign out they\'re lost.', ok: 'Sign out', cancel: 'Stay signed in', stay: true });
 }
 export function forgetPerson() {
   forgetDrafts();
