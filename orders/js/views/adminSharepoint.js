@@ -41,7 +41,7 @@ export async function renderAdminSharepoint(el) {
     <section class="card">
       <h2>SharePoint channels</h2>
       ${about(`Each folder at the top of the team's SharePoint (one per Teams channel). New ones are guessed from their name${guessedCount ? `: <strong>${guessedCount} guess${guessedCount === 1 ? '' : 'es'}</strong> still to check` : ''}. <strong>Hidden</strong> keeps a channel's files out of one.solar for everyone but site admins. Changes save as you make them.`)}
-      ${channels.length ? `<div class="table-wrap flat"><table class="table stack-mobile sp-channels">
+      ${channels.length ? `<div class="table-wrap flat"><table class="table stack-mobile sp-channels" data-fit>
         <thead><tr><th>Channel folder</th><th>Subsystem or division</th><th class="num">Files</th><th>Hidden</th></tr></thead>
         <tbody>${channels.map((c, i) => `<tr data-folder="${esc(c.folder)}">
           <td class="cell-primary" data-label="">${esc(c.folder)} ${c.guessed && (c.subsystem_id || c.division_id) ? '<span class="chip-tone tone-amber" title="Guessed from the name. Pick the right one (or the same one) to confirm.">Guessed</span>' : ''}

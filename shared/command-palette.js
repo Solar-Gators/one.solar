@@ -110,11 +110,11 @@ function foundRow(r) {
   if (r.kind === 'item') {
     const within = STATUS_WORD[r.sub] ? '' : r.sub;   // 139: found by what's written in it: "In a comment: …"
     const [cat, word] = [n.category || r.sub, n.status || STATUS_WORD[r.sub] || ''];
-    return { ...row, under: within || r.id, side: `${word && !within ? `${statusShape({ todo: 0, done: 1 }[cat] ?? 0.5, { size: 15 })}<span>${esc(word)}</span>` : ''}${n.owner ? face(n.owner) : ''}` };
+    return { ...row, under: within || r.id, side: `${word && !within ? `${statusShape({ todo: 0, done: 1 }[cat] ?? 0.5, { size: 15 })}<span title="${esc(word)}">${esc(word)}</span>` : ''}${n.owner ? face(n.owner) : ''}` };
   }
   if (r.kind === 'request') {
     const way = requestWay({ status: n.status || r.sub, already_paid: n.paid });
-    return { ...row, under: r.id, side: `<span>${esc(n.status || r.sub)}</span>${way.stopped ? '' : track(way.done, way.of, { back: way.back })}` };
+    return { ...row, under: r.id, side: `<span title="${esc(n.status || r.sub)}">${esc(n.status || r.sub)}</span>${way.stopped ? '' : track(way.done, way.of, { back: way.back })}` };
   }
   if (r.kind === 'part' && n.left != null) {
     const low = n.left <= 0 ? 'Out' : n.keep > 0 && n.left <= n.keep ? 'Low' : '';   // as on the shelves (Inventory)
@@ -268,7 +268,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
           i++;
           const side = r.side || (r.hint ? esc(r.hint) : r.tile ? '<span class="os-pal-go" aria-hidden="true"><kbd>↵</kbd></span>' : '');
           return `<div class="os-pal-row${r.under ? ' is-two' : ''}" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
-            <span class="os-pal-ic" aria-hidden="true">${r.tile || icon(r.icon, 18)}</span><span class="os-pal-t">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
+            <span class="os-pal-ic" aria-hidden="true">${r.tile || icon(r.icon, 18)}</span><span class="os-pal-t" title="${esc([r.title, r.under].filter(Boolean).join(' · '))}">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
         }).join('')}`).join('')
       : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');

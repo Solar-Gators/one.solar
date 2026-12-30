@@ -233,7 +233,7 @@ export async function renderExportTemplates(el, { config, rerender, reloadConfig
     el.querySelector('#exports-body').innerHTML = `
       <section class="card">
         <h2>Templates</h2>
-        <div class="table-wrap flat"><table class="table stack-mobile templates-table">
+        <div class="table-wrap flat"><table class="table stack-mobile templates-table" data-fit>
           <thead><tr><th>Name</th><th>Rows</th><th class="num">Columns</th><th></th></tr></thead>
           <tbody>
             <tr><td class="cell-primary" data-label=""><strong>${esc(builtIn.name)}</strong> <span class="field-tag">Built-in</span></td><td data-label="Rows">Per item</td><td class="num" data-label="Columns">${builtIn.columns.length}</td>

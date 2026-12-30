@@ -65,12 +65,12 @@ export async function renderInvItems(el, ctx) {
     const rows = list();
     setListCount(el, rows.length, b.items.filter((i) => state.show === 'all' || i.status !== 'archived').length, 'items');
     el.querySelector('[data-list]').innerHTML = rows.length
-      ? `<div class="table-wrap"><table class="table inv-items" data-fit>
+      ? `<div class="table-wrap"><table class="table stack-mobile request-cards inv-items" data-fit>
         <thead><tr><th>Item</th><th>Code</th><th>Category</th><th class="num">Available</th><th class="num">On hand</th><th class="num">Places</th><th>State</th></tr></thead>
         <tbody>${rows.map((i) => `<tr data-href="${itemHref(i.id)}">
-          <td data-label="Item"><a href="${itemHref(i.id)}">${esc(i.name)}</a>${i.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(i.status)}</span>` : ''}${i.hazardous ? ' <span class="inv-hazard-dot" title="Hazardous">⚠</span>' : ''}
+          <td class="cell-primary" data-label="Item"><a href="${itemHref(i.id)}">${esc(i.name)}</a>${i.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(i.status)}</span>` : ''}${i.hazardous ? ' <span class="inv-hazard-dot" title="Hazardous">⚠</span>' : ''}
             ${i.mpn ? `<div class="muted small">${esc(i.manufacturer)} ${esc(i.mpn)}</div>` : ''}</td>
-          <td data-label="Code" class="mono">${esc(i.sku)}</td>
+          <td data-label="Code" class="mono nowrap">${esc(i.sku)}</td>
           <td data-label="Category">${esc(b.categories.find((c) => c.id === i.category_id)?.name || '')}</td>
           <td class="num" data-label="Available">${esc(qty(i.available, i))}</td>
           <td class="num" data-label="On hand">${esc(qty(i.on_hand, i))}${Number(i.quarantined) ? `<div class="muted small">${esc(qty(i.quarantined, i))} set aside</div>` : ''}</td>

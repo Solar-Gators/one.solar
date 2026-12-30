@@ -55,8 +55,8 @@ export async function renderInvShelf(el, ctx) {
     orders.get(l.request_id).lines.push(l.item_name);
   }
 
-  const orderRow = (o) => `<li><div><strong>${esc(o.title || o.request_number)}</strong>
-      <div class="muted small">${esc(o.request_number)}${o.ordered_on ? ` · ordered ${listDate(o.ordered_on)}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
+  const orderRow = (o) => `<li><div><strong title="${esc(o.title || o.request_number)}">${esc(o.title || o.request_number)}</strong>
+      <div class="muted small" title="${esc(o.lines.join(', '))}">${esc(o.request_number)}${o.ordered_on ? ` · ordered ${listDate(o.ordered_on)}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
     <button type="button" class="btn btn-sm shelf-arrived" data-arrived="${esc(o.request_id)}" aria-label="${o.here ? 'Add to inventory' : 'Mark as received'}: ${esc(o.title || o.request_number)}">${o.here ? 'Add to inventory' : 'Mark as received'}</button></li>`;
   const arrivedBox = () => {
     const rows = [...orders.values()].filter((o) => o.here);

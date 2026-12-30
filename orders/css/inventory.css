@@ -194,9 +194,10 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-wait li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 14px; border-top: 1px solid var(--border-soft); }
 .shelf-wait li[hidden] { display: none; }
 .shelf-wait li > div { min-width: 0; }
-.shelf-wait li strong, .shelf-wait li .small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shelf-wait li :is(strong, .small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-wait .inv-show-all { display: block; width: 100%; padding: 10px 14px; border-top: 1px solid var(--border-soft); text-align: left; }
 .shelf-arrived { flex: none; }
+@media (max-width: 760px) { .shelf-wait li :is(strong, .small) { white-space: normal; overflow-wrap: anywhere; } }
 @media (max-width: 760px) { .shelf-arrived, .shelf-wait .inv-show-all { min-height: 44px; } }
 .shelf-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
 .shelf-bar input { flex: 1 1 240px; min-width: 0; min-height: 44px; font-size: 16px; }
@@ -205,10 +206,14 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-tabs button + button { border-left: 1px solid var(--border); }
 .shelf-tabs button span { color: var(--muted); font-weight: 400; }
 .shelf-tabs button[aria-pressed="true"] { background: var(--nav-active); }
-.shelf { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.shelf { container-type: inline-size; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .shelf-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 128px 330px 64px; gap: 8px 16px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--border-soft); }
 .shelf-row:first-child { border-top: 0; }
 .shelf-row.is-out { color: inherit; font-weight: 400; }
+@container (max-width: 860px) {   /* the name keeps its room; the count goes under it */
+  .shelf-row { grid-template-columns: 40px minmax(0, 1fr) 128px 64px; }
+  .shelf-count { grid-area: 2 / 2 / auto / -1; max-width: 380px; }
+}
 .shelf-pic { position: relative; display: block; width: 40px; height: 40px; }
 .shelf-pic img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; background: var(--surface); }
 .shelf-what { overflow-wrap: anywhere; }
@@ -232,7 +237,7 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf .empty { padding: 28px 16px; text-align: center; }
 @media (max-width: 760px) {
   .shelf-row { grid-template-columns: 40px minmax(0, 1fr) 104px; padding: 12px; gap: 8px 12px; }
-  .shelf-count { grid-column: 1 / -1; }
+  .shelf-count { grid-area: auto / 1 / auto / -1; max-width: none; }
   .shelf-more { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
   .shelf-more .link-btn { min-height: 36px; }
   .shelf-tabs { width: 100%; }
@@ -349,3 +354,33 @@ span.count-still { color: var(--muted); font-size: 13px; text-align: center; }
   .is-small .shop-place svg { height: 32px; }
   .is-small .shop-words :is(b, small) { line-height: 1.3; }
 }
+/* Inventory's tables: the item keeps a readable width; when the rest doesn't fit beside it, or on a phone, each row is a card (ui.js fitTables) */
+@media (min-width: 641px) { .table.request-cards:not(.is-stacked) td.cell-primary:is(:has(> a[href*="/inventory/"]), [data-label="Line"]) { min-width: 190px; } }
+.inv-all { display: flex; align-items: center; gap: 8px; margin: 0; }
+.inv-all span { display: none; }
+@media (max-width: 640px) {
+  .table.stack-mobile.request-cards td.row-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .table.stack-mobile.request-cards td.row-acts:not(:has(button)) { display: none; }
+  .table.stack-mobile.request-cards td[data-label="Item in Inventory"] { grid-column: 1 / -1; }
+  .table.stack-mobile.request-cards.inv-low thead, .table.stack-mobile.request-cards.inv-low thead tr, .table.stack-mobile.request-cards.inv-low thead th:first-child { display: block; }
+  .table.stack-mobile.request-cards.inv-low thead th:not(:first-child) { display: none; }
+  .table.stack-mobile.request-cards.inv-low tbody tr { position: relative; }
+  .table.stack-mobile.request-cards.inv-low td.inv-pick { position: absolute; top: 12px; right: 14px; width: auto; }
+  .table.stack-mobile.request-cards.inv-low td.cell-primary { padding-right: 36px; }
+  .table.stack-mobile.request-cards .inv-all span { display: inline; }
+}
+.table.stack-mobile.request-cards.is-stacked td.row-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.table.stack-mobile.request-cards.is-stacked td.row-acts:not(:has(button)) { display: none; }
+.table.stack-mobile.request-cards.is-stacked.inv-low thead, .table.stack-mobile.request-cards.is-stacked.inv-low thead tr, .table.stack-mobile.request-cards.is-stacked.inv-low thead th:first-child { display: block; }
+.table.stack-mobile.request-cards.is-stacked.inv-low thead th:not(:first-child) { display: none; }
+.table.stack-mobile.request-cards.is-stacked.inv-low tbody tr { position: relative; }
+.table.stack-mobile.request-cards.is-stacked.inv-low td.inv-pick { position: absolute; top: 12px; right: 14px; width: auto; }
+.table.stack-mobile.request-cards.is-stacked.inv-low td.cell-primary { padding-right: 36px; }
+.table.stack-mobile.request-cards.is-stacked .inv-all span { display: inline; }
+.table.stack-mobile.request-cards.is-stacked.inv-items tbody tr[data-href] { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
+.inv-low td .muted.small, .inv-low .chip { white-space: nowrap; }
+.inv-low:not(.is-stacked) td.cell-primary:has(> a) { min-width: 150px; }
+.table.stack-mobile.request-cards.is-stacked td[data-label="Item in Inventory"] { grid-column: 1 / -1; }
+/* Receive: a long part name goes on more lines */
+
+td .btn:is([data-use-suggest], [data-link]) { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
