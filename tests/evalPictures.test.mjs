@@ -5,7 +5,7 @@
  *   node tests/evalPictures.test.mjs
  */
 import assert from 'node:assert/strict';
-import { answered, queueOf, queueHTML, scoresHTML, scoresOf, selfCard } from '../evals/pictures.js';
+import { answered, letterFrom, letterHTML, letterTitle, queueOf, queueHTML, scoresHTML, scoresOf, selfCard } from '../evals/pictures.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -120,6 +120,41 @@ test('without an earlier one there are no open dots and no words; a screen reade
 });
 test('no average, no rank, nobody else, and nothing red', () => {
   assert.doesNotMatch(scoresHTML(fall, spring), /average|mean|rank|team|late|danger|red\b/i);
+});
+
+console.log('An opened evaluation as a letter');
+test('the title fits the reader, the season and the type', () => {
+  const kofi = { name: 'Kofi Kessler', semester: 'Fall 2026', type: 'Member eval', role: 'Member' };
+  assert.equal(letterTitle({ ...kofi, own: true }), 'How your fall went, Kofi');
+  assert.equal(letterTitle(kofi), "How Kofi's fall went");
+  assert.equal(letterTitle({ ...kofi, own: true, self: true }), 'How your fall went, in your own words');
+  assert.equal(letterTitle({ ...kofi, self: true }), "How Kofi's fall went, in their own words");
+  assert.equal(letterTitle({ ...kofi, semester: 'Spring 2027', type: 'E-board eval', role: 'E-board member', own: true }), 'How your spring as an E-board member went, Kofi');
+  assert.equal(letterTitle({ ...kofi, type: 'Subsystem lead eval', role: 'Subsystem lead' }), "How Kofi's fall as a subsystem lead went");
+  assert.equal(letterTitle({ ...kofi, type: 'Driver tryout', role: 'Driver', own: true }), 'Your Driver tryout, Kofi');
+  assert.equal(letterTitle({ ...kofi, type: 'Driver tryout' }), "Kofi's Driver tryout");
+  // no season, no name, an address for a name
+  assert.equal(letterTitle({ ...kofi, semester: '2026-27', own: true }), 'How it went, Kofi');
+  assert.equal(letterTitle({ ...kofi, semester: '', name: '' }), 'How it went for them');
+  assert.equal(letterTitle({ ...kofi, name: 'kk@example.com' }), 'How their fall went');
+  assert.equal(letterTitle({ ...kofi, name: 'kk@example.com', own: true }), 'How your fall went');
+});
+test('who wrote it and when', () => {
+  const avery = { semester: 'Fall 2026', writer: 'Avery Abbott', label: 'CE' };
+  assert.equal(letterFrom({ ...avery, own: true }), 'Fall 2026, from Avery Abbott, your Chief Engineer');
+  assert.equal(letterFrom(avery), 'Fall 2026, from Avery Abbott, their Chief Engineer');
+  assert.equal(letterFrom({ ...avery, mine: true }), 'Fall 2026, from you');
+  assert.equal(letterFrom({ ...avery, writer: '', own: true }), 'Fall 2026, from a former member');
+  assert.equal(letterFrom({ ...avery, semester: '' }), 'From Avery Abbott, their Chief Engineer');
+  assert.equal(letterFrom({ ...avery, type: 'E-board eval', label: 'Evaluator', own: true }), 'E-board eval, Fall 2026, from Avery Abbott, your evaluator');
+  const self = { semester: 'Fall 2026', writer: 'Kofi Kessler', label: 'CE', self: true };
+  assert.equal(letterFrom({ ...self, mine: true, to: 'Avery Abbott' }), 'Fall 2026, from you to Avery Abbott, your Chief Engineer');
+  assert.equal(letterFrom({ ...self, to: 'Avery Abbott' }), 'Fall 2026, from Kofi Kessler to Avery Abbott, their Chief Engineer');
+  assert.equal(letterFrom({ ...self, mine: true }), 'Fall 2026, from you. Chief Engineer not picked yet');
+});
+test('what people typed stays text', () => {
+  const h = letterHTML({ title: letterTitle({ name: '<b>x', semester: 'Fall 2026', type: 'Member eval' }), from: letterFrom({ writer: '<i>', semester: '<u>' }) });
+  assert.doesNotMatch(h, /<b>x|<i>|<u>/);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);
