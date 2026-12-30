@@ -118,7 +118,7 @@ test('one orange button: New item in the Space you are in, an arrow for the rest
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 1280, height: 720 });
   // a page with nothing of its own to make keeps the plain menu
-  await open(page, '/events/#/events/stats', '.os-create-btn');
+  await open(page, '/orders/#/archive', '.os-create-btn');
   await expect(page.locator('.os-create-btn')).toHaveText('Create');
   await expect(page.locator('.os-create-more')).toBeHidden();
   expect(problems).toEqual([]);

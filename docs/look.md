@@ -37,7 +37,10 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 - **Every app has its emoji**, the one on its home screen card (`icon` in `hub/apps.js`, or what an admin picked in Edit home screen), in the menu, beside its page titles, in search and wherever
   apps are listed. The name always stands beside it. Places that are not apps (Inbox, Today, My work, Help, Recently deleted) have a line icon; People has 🧑‍🤝‍🧑.
 - **One orange button on a page.** Whatever has `data-next` holds it (`nextCard`, the top card of a Workbench item), at most once and only while there is something to do. Put `.btn-primary` in it: the
-  top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone.
+  top bar's button, Comment and every other orange button on the page turn white by themselves, and back when the card is gone. A highlighted card without an orange button (the three answers under "Are you coming?") leaves the
+  top bar's button orange: white is only for when something orange is really on the page.
+- **One list behind the top bar's button** (`CREATE` in `shared/frame.js`): every entry has an icon, a name and one line saying what it's for. An app with two or more things this person
+  may make gets "+ New ▾" by itself; you only add the entry.
 - **Silent when fine.** No "Good", "Medium", "Upcoming" or "0%". Red is late, blocked or out; amber is soon, waiting or low; green is finished.
 - **Never color alone:** the word, icon or shape says it too.
 - **One palette.** Groups of things (divisions, budget categories, event stats) use `--tone-1` to `--tone-6`; `--tone-0` is for the rest. Each

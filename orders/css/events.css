@@ -35,9 +35,6 @@
 .ev-ask-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
 .ev-ask-head > .muted { margin-left: auto; }
 .ev-more-asks > summary { padding-top: 10px; border-top: 1px solid var(--border-soft); color: var(--blue); cursor: pointer; }
-/* While it waits, the top bar's button is white, even where the card itself has no orange one */
-body.os-framed:has(main .card.os-next) .os-create .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
-body.os-framed:has(main .card.os-next) .os-create .btn-primary:hover { background: var(--btn-hover); }
 /* All events: who's coming, beside each */
 .ev-week { margin: 18px 0 8px; font-size: 14.5px; }
 .ev-row-says { width: 270px; }
@@ -188,7 +185,8 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-coming-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ev-coming .ev-rsvp { gap: 8px; }
 .ev-coming .ev-rsvp .btn { gap: 6px; padding: 6px 14px; font-size: 14px; }
-main:has(.ev-coming.os-next) [data-event-comments] .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+/* data-white: Comment waits its turn, and then doesn't count as orange for the top bar's button either (onesolar.css, Frame) */
+[data-event-comments][data-white] .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
 .ev-going > h2 { margin: 0 0 12px; }
 .ev-going ul { display: flex; flex-wrap: wrap; gap: 12px 18px; margin: 0; padding: 0; list-style: none; }
 .ev-going li:not([hidden]) { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 32px; max-width: 84px; color: var(--muted); font-size: 13.5px; overflow-wrap: anywhere; }

@@ -3,7 +3,7 @@
  * thing leaves the rest as it was.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, sql, answer } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, answer, createFromMenu } from './helpers.mjs';
 
 const password = 'fake-only-typed-pass-1';
 
@@ -14,10 +14,10 @@ test('A half-filled pop-up asks before Esc, Cancel or Back closes it; an untouch
   await open(page, '/inventory/#/inventory/items', '#app h1');
   await page.evaluate(() => (location.hash = '#/inventory'));
   await expect(page.locator('#app h1')).toHaveText('Inventory');
-  const add = page.getByRole('button', { name: 'Add item' }), dialog = page.locator('.inv-dialog'), question = page.locator('.ask-dialog');
+  const dialog = page.locator('.inv-dialog'), question = page.locator('.ask-dialog');
   const name = dialog.locator('#x-name');
   const back = () => page.evaluate(() => history.back());
-  const reopen = async () => (await add.click(), await expect(name).toBeFocused());
+  const reopen = async () => (await createFromMenu(page, '#/inventory/items/new'), await expect(name).toBeFocused());
   const here = () => expect(page).toHaveURL(/#\/inventory$/);
   const keep = async () => {
     await expect(question).toContainText('Close without saving?');
