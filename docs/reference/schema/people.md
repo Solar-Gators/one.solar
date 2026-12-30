@@ -156,7 +156,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `former_members_blocked()` → bool · 044:111
 - `hand_over_builds(type uuid, to uuid)` → bool · 150:190
 - `hand_over_eval_words(e evals)` → bool · 150:116
-- `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 172:1385 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
+- `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 174:279 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
 - `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
 - `hand_over_stamp(kind text, id uuid)` → text · 150:318
 - `hand_over_suggest(user uuid, kind text, space uuid, sub uuid)` → jsonb · 150:211

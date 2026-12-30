@@ -50,7 +50,7 @@ Read: only through functions
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_draft_needs(request jsonb, items jsonb, paid bool)` → text[] · 168:897
 - `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:1075 · 132's, saying how to get the rest
-- `ai_eval_ok(e evals)` → bool · 168:360
+- `ai_eval_ok(e evals)` → bool · 174:77
 - `ai_evals(a jsonb)` → jsonb · 168:368
 - `ai_fields(a jsonb)` → jsonb · 173:180
 - `ai_form_says(type uuid, all bool)` → text · 168:132

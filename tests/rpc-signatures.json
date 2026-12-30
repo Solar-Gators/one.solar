@@ -959,6 +959,11 @@
   "returns": "void",
   "anon": false
  },
+ "eval_closed_to_me": {
+  "args": "p_settings jsonb, p_status text, p_subject uuid, p_member uuid, p_email text, p_self uuid",
+  "returns": "boolean",
+  "anon": false
+ },
  "eval_default_questions": {
   "args": "",
   "returns": "jsonb",
@@ -967,6 +972,11 @@
  "eval_delete": {
   "args": "p_id uuid",
   "returns": "void",
+  "anon": false
+ },
+ "eval_deleted_closed": {
+  "args": "p_deletion uuid",
+  "returns": "boolean",
   "anon": false
  },
  "eval_form_remove": {
@@ -987,6 +997,11 @@
  "eval_group_save": {
   "args": "p_id text, p_name text, p_members uuid[]",
   "returns": "text",
+  "anon": false
+ },
+ "eval_id_closed": {
+  "args": "p_eval uuid",
+  "returns": "boolean",
   "anon": false
  },
  "eval_inbox": {

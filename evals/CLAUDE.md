@@ -15,6 +15,8 @@ Usage: [docs/solar-evals.md](../docs/solar-evals.md). Database: [evals.md](../do
 - **Evals are the most private thing on the site.** Who may read one is decided by row-level security from the eval's own
   copy of its type's settings (`evals.type_settings`). Never widen it, and never show a name or an answer in an error, a
   log or a notification. Test what each role is refused.
+- **An evaluation about the reader** follows its type's row for the person evaluated, whatever their roles (`eval_closed`, 174). A function
+  that reads `evals` past the read rules (`security definer`) has to ask `eval_closed(e)` itself.
 - **Settings are copied onto each eval** when it starts. Changing a type doesn't change evals already going until someone
   presses "Apply to evals in progress".
 - **Rubrics and questionnaires have versions.** A finished eval keeps the version it was written with.
