@@ -90,6 +90,7 @@
 .meta-grid.compact { margin: 4px 0 8px; }
 
 .section-title { font-size: 15px; margin: 24px 0 10px; }
+@media (min-width: 761px) { .page-header:has(> .card-actions .head-more) > div:first-child { flex: 1 1 320px; min-width: 0; } }   /* a long title wraps, and its buttons stay beside it */
 .page-header + .section-title { margin-top: 0; }
 
 .timeline > .tl-received::before { border-color: #0e6c78; background: #0e6c78; }
@@ -1247,6 +1248,34 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .steps-table td { vertical-align: top; padding: 6px; }
 .steps-table input[data-label] { min-width: 150px; }
 .steps-table .step-select { max-width: 130px; }
+/* Filter sits far right over the purchases there: opened to the right it left the page. */
+@media (min-width: 761px) and (max-width: 1100px) { .fin-tools .list-filter > .list-filter-pop { left: auto; right: 0; } }
+#step-add { margin: 8px 0; }
+.steps-dialog .form-actions { position: sticky; bottom: -20px; margin: 10px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--border-soft); background: inherit; }
+.steps-dialog form { background: inherit; }
+.steps-shown-to { display: block; }
+.tag-table + #tag-errors + .form-actions { margin-top: 12px; }
+/* On a phone the steps and the tags are rows of two lines: their last columns were off to the side. */
+@media (max-width: 640px) {
+  .steps-table:is(.steps-table), .steps-table tbody, .tag-table .table, .tag-table tbody { display: block; min-width: 0; }
+  :is(.steps-table, .tag-table .table) thead { display: none; }
+  .steps-table tr { display: grid; grid-template-columns: 76px minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 10px 8px; border-bottom: 1px solid var(--border-soft); }
+  .steps-table td { padding: 0; border: 0; }
+  .steps-table td:nth-child(2) { grid-column: 2 / -1; }
+  .steps-table td:nth-child(3) { grid-column: 2; }
+  .steps-table input[data-label] { min-width: 0; width: 100%; }
+  .steps-table select { width: 100%; min-width: 0; }
+  .steps-table td:nth-child(5):has(input)::before { content: "Hide "; color: var(--muted); font-size: 13px; }
+  .steps-table td:nth-child(5):has(input) { grid-column: 4; white-space: nowrap; }
+  .steps-table td:is(:nth-child(5), :nth-child(6)):empty { display: none; }
+  .steps-table td:nth-child(6) { grid-column: 1; grid-row: 2; }
+  .tag-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; padding: 10px; border-bottom: 1px solid var(--border-soft); }
+  .tag-table td { padding: 0; border: 0; }
+  .tag-table td.num::after { content: " cards"; }
+  .stage-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .stage-list input { max-width: none; }
+  .stage-list select { grid-column: 2; grid-row: 2; }
+}
 .deleted-requests { margin-top: 24px; }
 .deleted-requests summary { cursor: pointer; }
 
@@ -1602,7 +1631,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-kanban h2 a:hover { color: var(--blue); text-decoration: underline; }
 .sp-kind { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
 /* Follow up now, above the board: a line each */
-.sp-now { display: block; padding: 0; overflow: hidden; background: var(--surface); }
+.sp-now { container: now / inline-size; display: block; padding: 0; overflow: hidden; background: var(--surface); }
 .sp-now > header { display: flex; align-items: center; gap: 10px; padding: 11px 16px; }
 .sp-now h2 { margin: 0; font-size: 17px; }
 .sp-now .segmented { margin: 0 0 0 auto; }
@@ -1648,16 +1677,22 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-rows .is-lost { color: var(--muted); }
 .sp-rows .is-lost :is(.title-link, strong) { color: inherit; font-weight: 500; }
 .sp-rows .is-lost .os-tile { background: var(--surface-2); color: var(--muted); }
+.table-wrap:has(> .sp-rows) { container: givers / inline-size; }
+@media (min-width: 761px) {
+  .sp-rows .cell-primary { min-width: 210px; }   /* (a sponsor's name isn't squeezed to a word a line by the pictures beside it) */
+  @container givers (max-width: 900px) { .sp-rows .sp-far .os-track { width: 78px; } .sp-rows .sp-sum-bar { width: 44px; } }
+}
+.sponsor-list td .muted.small { white-space: nowrap; }
 @media (max-width: 760px) { .sp-rows .sp-far { justify-content: flex-end; } .sp-rows .sp-sum { justify-content: flex-end; } .sp-rows .sp-sum-bar { width: 90px; } .sp-rows td:empty { display: none; } .sp-rows .sp-sum-bar i { margin-left: auto; } .sp-rows .cell-primary .sp-who { text-align: left; } }
 .sp-money-gifts { display: inline-flex; align-items: center; gap: 5px; align-self: flex-end; color: var(--muted); }
-@media (max-width: 900px) {
-  .sp-now li { grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 6px 10px; padding: 10px 14px; }
-  .sp-now-name { grid-area: 1 / 2 / 2 / 3; }
+@container now (max-width: 800px) {   /* (the card's width: the side bar takes some of the window's) */
+  .sp-now li { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 14px; }
+  .sp-now-name { grid-area: 1 / 2 / 2 / 4; }
   .sp-now li > .os-tile { grid-area: 1 / 1 / 3 / 2; align-self: center; }
-  .sp-now-stage { grid-area: 2 / 2 / 3 / 3; font-size: 13.5px; }
-  .sp-now-sum { grid-area: 1 / 3 / 3 / 5; }
+  .sp-now-stage { grid-area: 2 / 2 / 3 / 4; font-size: 13.5px; }
+  .sp-now-sum { grid-area: 1 / 4 / 3 / 5; }
   .sp-now-when { grid-area: 3 / 1 / 4 / 3; }
-  .sp-now-who { grid-area: 3 / 3 / 4 / 4; }
+  .sp-now-who { grid-area: 3 / 3 / 4 / 4; justify-self: end; }
   .sp-now-do { grid-area: 3 / 4 / 4 / 5; }
   .sp-now-do .btn { min-height: 36px; }
   .sp-now > header { padding: 10px 14px; gap: 8px; }
@@ -1818,15 +1853,17 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .budget-ledger { table-layout: fixed; }
 .budget-ledger .budget-name { min-width: 0; }
 .budget-ledger th.num { text-align: right; }
+.budget-ledger .budget-name { white-space: normal; overflow-wrap: anywhere; }   /* a long name goes on a second line, not under the bar beside it */
 .budget-ledger th:nth-child(1) { width: 26%; }
 .budget-ledger th:nth-child(3) { width: 124px; }
 .budget-ledger th:nth-child(4) { width: 142px; }
 .budget-ledger th:nth-child(5) { width: 142px; }
-.budget-ledger th:nth-child(6) { width: 40px; }
-.budget-ledger .budget-bar-cell { width: auto; min-width: 0; }
+.budget-ledger th:nth-child(6) { width: 46px; }
+.budget-ledger .budget-bar-cell { width: auto; min-width: 0; padding-right: 12px; }
+@media (min-width: 761px) { .budget-ledger .fin-bar { min-width: 24px; } .budget-ledger th:nth-child(1) { width: 24%; } .budget-ledger td.num:has(> .budget-input) { padding-left: 2px; padding-right: 4px; } }   /* (its percent stays clear of the budget beside it) */
 .budget-ledger .budget-more-cell { padding-left: 0; padding-right: 6px; }
 .budget-ledger tfoot td.num { padding-right: 12px; }
-.budget-label { display: inline-grid; vertical-align: middle; max-width: 260px; }
+.budget-label { display: inline-grid; vertical-align: middle; max-width: min(260px, 100% - 24px); }   /* (24: the arrow before it) */
 .budget-pick { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
 .budget-pick:hover { text-decoration: underline; text-underline-offset: 3px; }
 .budget-label .budget-alloc { margin-left: 0; }
@@ -1836,6 +1873,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .budget-ledger tr.is-over td { color: inherit; }
 .budget-row.is-selected td { background: var(--row-selected); }
 .budget-split { margin-top: 10px; }
+@media (max-width: 1400px) { .budget-split.budget-split { grid-template-columns: minmax(0, 1fr); } }   /* beside the table it left no room for the bars */
 .budget-panel { display: grid; gap: 12px; }
 .budget-panel > * { margin: 0 !important; }
 .budget-left { display: grid; text-align: center; padding: 8px 0; }
@@ -1987,6 +2025,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-top { flex-wrap: nowrap; align-items: flex-start; gap: 12px 20px; }
 .fin-top > :first-child { min-width: 0; }
 .fin-top > :is(.btn, .card-actions) { flex: none; }
+.fin-top .fin-big { display: inline-block; }
 .fin-top h2 { display: inline; margin-right: 18px; font-size: 21px; }
 .fin-edit-head { margin: 0 0 14px; align-items: center; }
 .fin-edit-head h2 { display: inline; margin-right: 12px; font-size: var(--fs-lg); }
@@ -2069,6 +2108,9 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 /* The money moving through three steps; a step is a button for its list */
 .fp-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 14px; padding: 0; overflow: hidden; }
 .fp-step { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px 16px 10px 30px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+/* no room for "longest 105 days" beside the words: under them */
+.fp-steps { container: steps / inline-size; }
+@media (min-width: 761px) { @container steps (max-width: 900px) { .fp-step { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .fp-step-sum { flex-basis: calc(100% - 44px); } .fp-step > .os-date { margin-left: 44px; } } }
 .fp-step:first-child { padding-left: 16px; }
 .fp-step:hover { background: var(--row-hover); }
 .fp-step[aria-pressed="true"] { background: var(--row-selected); }
@@ -2146,14 +2188,16 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
   .fp-table.is-buys :is(th:not([class]), .fp-name) { width: 100%; max-width: 0; min-width: 190px; }
   .fp-table.is-buys .fp-group > td { width: auto; max-width: 0; }
   .fp-table.is-buys .fp-cat a { display: block; width: max-content; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-  .fp-table.is-buys :is(.step-chip, .fp-next .btn) { width: max-content; max-width: 190px; }
+  .fp-table.is-buys :is(.step-chip, .fp-next .btn) { width: max-content; max-width: 240px; }
   .fp-table.is-buys .fp-next { overflow: visible; }
   .fp-table.is-buys .fp-next .btn { margin: 4px 0; }
-  @container buys (max-width: 1100px) {
+  @container buys (max-width: 1220px) {
     .fp-table.is-buys .fp-cat a { max-width: 140px; }
-    .fp-table.is-buys :is(.step-chip, .fp-next .btn) { max-width: 150px; }
+    .fp-table.is-buys .fp-status .step-chip { max-width: 150px; }
+    .fp-table.is-buys .fp-next .btn { max-width: 210px; }
   }
-  @container buys (max-width: 900px) {   /* (what is left out here is in the purchase's panel) */
+  @container buys (max-width: 1020px) { .fp-table.is-buys .fp-next .btn { max-width: 150px; } .fp-table.is-buys :is(th:not([class]), .fp-name) { min-width: 145px; } }
+  @container buys (max-width: 970px) {   /* (what is left out here is in the purchase's panel) */
     .fp-table.is-buys :is(.fp-since, .fp-date) { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; }
     .fp-table.is-buys :is(th, td):not(.fp-pick) { padding-left: 7px; padding-right: 7px; }
     .fp-table.is-buys .fp-name.has-tile { padding-left: 49px; }
@@ -2161,7 +2205,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
     .fp-table.is-buys .fp-cat a { max-width: 110px; }
     .fp-table.is-buys :is(th:not([class]), .fp-name) { min-width: 150px; }
   }
-  @container buys (max-width: 700px) { .fp-table.is-buys .fp-cat { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; } }
+  @container buys (max-width: 720px) { .fp-table.is-buys .fp-cat { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; } }
 }
 .fs-table th:nth-child(2) { width: 13%; }
 .fs-table .fp-name > span { white-space: normal; }   /* its payments are a button: never cut off */
@@ -2169,10 +2213,19 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fs-table th:nth-child(4) { width: 112px; }
 .fs-table th:nth-child(5) { width: 142px; }
 .fs-table th:nth-child(6) { width: 172px; }
+.fs-table .fp-name > strong { white-space: normal; overflow-wrap: anywhere; }
+@media (min-width: 761px) { .fs-table tr:not(.fs-more) > .fp-name { padding-top: 6px; padding-bottom: 6px; } }
+.fp-card:has(> .fs-table) { container: sources / inline-size; }
+@media (min-width: 761px) { @container sources (max-width: 860px) {   /* the bar says what the numbers say; the name needs the room */
+  .fs-table :is(th:nth-child(2), .fs-bar) { width: 0; padding: 0; visibility: hidden; }
+  .fs-table th:nth-child(3) { width: 138px; } .fs-table th:nth-child(4) { width: 98px; } .fs-table th:nth-child(5) { width: 138px; } .fs-table th:nth-child(6) { width: 158px; }
+  .fs-table .fs-in { white-space: normal; }
+} }
 .fs-table td.fs-acts { text-align: right; overflow: visible; }
 .fs-table .fin-bar { max-width: 170px; }
 .fs-table tbody.is-picked > tr:first-child > td { background: var(--row-selected); }
 .fs-table .fs-more > td { height: auto; padding: 0 10px 12px; border: 0; white-space: normal; }
+.fs-table tfoot td.small { white-space: normal; }
 .fs-table tfoot td { background: var(--surface-2); }
 .fs-more .fund-note { margin: 6px 0 0; }
 ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
@@ -2229,7 +2282,8 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .fin-budgets td { height: 38px; padding: 0 8px; border-top: 1px solid var(--border-soft); white-space: nowrap; }
 .fin-budgets .num { text-align: right; font-variant-numeric: tabular-nums; }
 .fin-budgets .fb-name { font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
-.fin-budgets .fb-name > span { display: block; font-weight: 400; }
+.fin-budgets .fb-name > span { display: block; font-weight: 400; text-indent: 0; }
+@media (min-width: 761px) { .fin-budgets tr:not(.is-sub) > .fb-name:has(> i) { padding-left: 29px; text-indent: -21px; } }   /* the second line of a long name starts under the first, not under the square */
 .fin-budgets .fb-bar { width: 17%; }
 .fin-budgets .fb-left { width: 120px; }
 .fin-budgets .fin-pill { min-width: 92px; box-sizing: border-box; text-align: center; }
@@ -2248,7 +2302,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .fin-cat .fin-three { padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .fin-cat .fin-three strong { font-size: 18px; }
 .fin-parts { margin: 0 0 10px; padding: 4px 12px; }
-@media (min-width: 761px) and (max-width: 1100px) { .fin-pie:has(.fin-budgets) .fin-pie-split { grid-template-columns: 200px minmax(0, 1fr); } .fin-budgets .fb-bar { display: none; } .fin-budgets thead th:nth-child(2) { display: none; } }
+@media (min-width: 761px) and (max-width: 1100px) { .fin-pie:has(.fin-budgets) .fin-pie-split { grid-template-columns: 190px minmax(0, 1fr); gap: 16px; } .fin-pie .fin-budgets :is(td, th).num { padding: 0 5px; } .fin-budgets .fb-bar { display: none; } .fin-budgets thead th:nth-child(2) { display: none; } }
 @media (max-width: 760px) {
   .fin-big { font-size: 26px; }
   .fin-top { flex-wrap: wrap; }
@@ -2279,8 +2333,8 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table tr[data-line] { grid-template-areas: "name cost" "status next"; }
   #ledger-body tr[data-line]:has(.fp-pick) { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "pick name cost" "pick status next"; }
   /* with a button, the name goes over it as far as the cost, and is not kept as narrow as the button leaves it */
-  .fp-table.is-buys tr[data-line]:has(.fp-next:not(:empty)) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "name name cost" "status next next"; }
-  #ledger-body tr[data-line]:has(.fp-pick):has(.fp-next:not(:empty)) { grid-template-columns: 24px minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "pick name name cost" "pick status next next"; }
+  .fp-table.is-buys tr[data-line]:has(.fp-next:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "name name cost" "status next next"; }
+  #ledger-body tr[data-line]:has(.fp-pick):has(.fp-next:not(:empty)) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "pick name name cost" "pick status next next"; }
   .fp-table.is-buys .fp-group > td > div { flex-wrap: wrap; }
   .fp-table [data-line] .fp-pick { grid-area: pick; align-self: start; width: auto; padding-top: 2px; }
   .fp-table [data-line] .fp-name { grid-area: name; }
@@ -2380,6 +2434,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .fc-bars { width: 19%; min-width: 90px; }
 .fc-bars i { display: block; height: 8px; margin: 3px 0; border-radius: 4px; background: var(--fin-out); }
 .fc-bars i.is-then, .fin-key .is-then::before { background: #9aa8bd; }
+@media (min-width: 761px) and (max-width: 1100px) { .fc-table .fb-name { min-width: 150px; } .fc-table .fc-bars { width: 40px; min-width: 40px; } .fc-table :is(th, td) { padding-left: 7px; padding-right: 7px; } }
 .fc-total td { background: var(--surface-2); font-weight: 600; }
 .fin-key .is-then::before { width: 10px; height: 10px; border-radius: 2px; }
 .fc-with { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 400; }
