@@ -279,7 +279,7 @@ await test('a right that is lost, or a request answered meanwhile: the yes does 
   await t.setRoles(eve, ['alumni']);
   assert.ok((await t.use(eve, 'gatorwire_set', { things: ['W-001'], gauge: '22', version: 1 })).error);   // left the team
   await t.setRoles(eve, ['member']);
-  await t.by(eve, 'ai_connect', 'client-ai', 'Claude', 'admin');
+  await t.by(eve, 'ai_connect', 'client-ai', 'Claude', 'act');
   await t.refused(/can't do that/, eve, 'gatorwire_set', { things: ['W-001'], gauge: '22', version: 1 });   // back on the team: access doesn't come back by itself
   await t.by(t.admin, 'gw_give', eve);
 });

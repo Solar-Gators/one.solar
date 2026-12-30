@@ -10,7 +10,7 @@ import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
 import { connectSteps, bindGuides } from './guides.js';
-import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, levelsUpTo, level, within, aiName, offered } from './core.js';
+import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, LEVELS, level, levelShown, within, aiName } from './core.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -122,7 +122,7 @@ export async function renderYourAi(el) {
         <div class="muted small">Connected ${esc(fmtDateTime(c.connected_at))} · ${c.last_used ? `Last used ${esc(fmtDateTime(c.last_used))}` : 'Not used yet'}${today ? ` · Used ${today} time${today === 1 ? '' : 's'} today` : ''}</div>
         ${over ? `<div class="hint hint-warn">Works as "${esc(level(home.ceiling).label)}" for now, because of the team's limit.</div>` : ''}</div>
       <div class="ai-row-do"><label class="sr-only" for="ai-l-${i}">What ${esc(aiName(c.name))} may do</label>
-        <select id="ai-l-${i}" data-level>${levelsUpTo(offered(home)).map((l) => `<option value="${l.key}" ${l.key === c.level ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === c.level ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
+        <select id="ai-l-${i}" data-level>${LEVELS.map((l) => `<option value="${l.key}" ${l.key === levelShown(c.level) ? 'selected' : ''} ${within(l.key, home.ceiling) || l.key === levelShown(c.level) ? '' : 'disabled'}>${esc(l.label)}</option>`).join('')}</select>
         <button type="button" class="btn" data-disconnect aria-label="Disconnect ${esc(aiName(c.name))}">Disconnect</button></div></div>`;
   }
 
@@ -142,7 +142,7 @@ export async function renderYourAi(el) {
         ${on ? `<section class="card"><h2>Connect an AI</h2>
           ${connectSteps(`<div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}" aria-label="one.solar's address for an AI">
             <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
-          ${within(offered(home), ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
+          ${within('act', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
             <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
             <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`
@@ -150,6 +150,7 @@ export async function renderYourAi(el) {
           ${connections.length ? '<p class="muted">The AIs below stay on your list but can\'t reach anything while this is off.</p>' : ''}</section>`}
         ${on || connections.length ? `<section class="card"><h2 id="ai-connected" tabindex="-1">Connected</h2>
           ${connections.length ? connections.map(connectionRow).join('') : '<div class="empty"><p>No AI connected yet. Copy the address above to add one.</p></div>'}
+          ${on && connections.some((c) => within('act', c.level) && within('act', ceiling)) ? `<p class="muted" data-prepares>With "${esc(level('act').label)}", your AI can now also prepare approvals, money, roles, settings and access, where you could do it yourself. That includes an AI you connected before. Each one waits on this page until you confirm it. Don't want that? "${esc(level('read').label)}" stops it, and everyday changes too.</p>` : ''}
           <div id="ai-errors"></div></section>` : ''}
         ${connections.length || log?.length ? logCard() : ''}
         ${past.length ? `<section class="card"><h2 id="ai-past" tabindex="-1">Earlier requests</h2>
@@ -208,7 +209,7 @@ export async function renderYourAi(el) {
         try {
           await ai.setLevel(c.client_id, to);
           await redraw(`#${select.id}`);
-          toast(`Saved for ${name}.`, 'ok', undo && within(from, home.ceiling) ? { undo: () => change(from, false) } : {});
+          toast(`Saved for ${name}.`, 'ok', undo && within(from, home.ceiling) ? { undo: () => change(levelShown(from), false) } : {});
         } catch (err) {
           select.disabled = false;
           select.value = from;

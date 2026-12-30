@@ -363,7 +363,7 @@ await test('M: evals: exactly the ones the person may open on the site, and neve
   for (const fn of ['eval_save', 'eval_set_status']) assert.ok(!(await as(ce, () => call('ai_tools'), AI)).some((t) => t.name.includes(fn)));
 });
 
-// The third level: only once the Admin raised the team's limit and the person chose it
+// Preparing for the person's yes: at "Everyday changes" since 173, for whoever has the right
 const waiting = async (uid) => (await by(uid, 'ai_home')).requests.filter((r) => r.state === 'waiting');
 const prepare = async (uid, tool, args) => {
   const r = await good(uid, tool, args);
@@ -374,13 +374,22 @@ const confirm = (uid, r) => by(uid, 'ai_request_confirm', r.id, r.facts.seen);
 const statusOf = async (num) => (await one('select status from requests where request_number = $1', [num])).status;
 const DECIDE = 'request_order_decision';
 
-await test('N: it stays closed until the Admin raises the limit and the person chooses it for their AI', async () => {
+await test('N: a team limit or a connection at "Read only" keeps it closed; at "Everyday changes" it is open', async () => {
   await order('QN-1', other);
+  const limit = (ceiling) => by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling, apps_off: [] }));
+  await limit('read');
   await no(/isn't allowed/, admin, DECIDE, { order: 'QN-1', decision: 'approve' });
-  await assert.rejects(by(admin, 'ai_set_level', AI, 'admin'), /doesn't allow that level/);
-  await by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'admin', apps_off: [] }));
+  await limit('act');
+  const r = await prepare(admin, DECIDE, { order: 'QN-1', decision: 'approve' });
+  await limit('read');
+  await assert.rejects(confirm(admin, r), /isn't allowed to ask for this any more/, 'the limit closes what already waits');
+  await limit('act');
+  await by(admin, 'ai_set_level', AI, 'read');
   await no(/isn't allowed/, admin, DECIDE, { order: 'QN-1', decision: 'approve' });
-  for (const u of [admin, treas, mem, other]) await by(u, 'ai_set_level', AI, 'admin');
+  await assert.rejects(confirm(admin, r), /isn't allowed to ask for this any more/, 'and so does the person\'s own level');
+  await by(admin, 'ai_set_level', AI, 'act');
+  assert.equal(await statusOf('QN-1'), 'Submitted');
+  await by(admin, 'ai_request_decide', r.id, false);
   await people(DECIDE, { order: 'QN-1', decision: 'approve' });
   await no(/isn't allowed/, reader, DECIDE, { order: 'QN-1', decision: 'approve' });
 });
@@ -434,10 +443,10 @@ await test('N: no approval without the right to it, on somebody else\'s hidden o
   await no(/does not allow/, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await no(/does not allow|own roles|Only an Admin/, treas, 'request_role_change', { person: 'me', roles: ['admin'] });
   const r = await prepare(admin, DECIDE, { order: 'QN-4', decision: 'approve' });
-  await by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'admin', apps_off: ['orders'] }));
+  await by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'act', apps_off: ['orders'] }));
   await no(/left this app out/, admin, DECIDE, { order: 'QN-4', decision: 'approve' });
   await assert.rejects(confirm(admin, r), /left this app out/);
-  await by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'admin', apps_off: [] }));
+  await by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'act', apps_off: [] }));
   assert.equal(await statusOf('QN-4'), 'Submitted');
   await no(/already waiting/, admin, DECIDE, { order: 'QN-4', decision: 'approve' });
   assert.deepEqual(await by(admin, 'ai_request_decide', r.id, false), { state: 'refused' });
