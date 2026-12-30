@@ -62,7 +62,8 @@ await test('add a topic in a free place, check it, remove it', async () => {
   await t.does(cee, 'scope_check', { which: 'Horn button', action: 'checked' });
   await t.confirm(cee);
   assert.equal((await t.look(cee, 'scope_open', { which: 'Horn button' })).checked, 'Cee Chief');
-  await t.does(cee, 'scope_check', { which: 'Horn button', action: 'remove' });
+  const other = others.find((o) => o.name).name;
+  await t.does(cee, 'scope_check', { which: 'Horn button', action: 'remove', note: 'x' }, { other: { which: other } });
   await t.confirm(cee);
   await t.refused(/nothing called/, cee, 'scope_open', { which: 'Horn button' });
 });

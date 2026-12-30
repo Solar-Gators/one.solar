@@ -52,7 +52,7 @@ await test('the ask of a work item: a draft, then public with the warnings', asy
   await t.refused(/public page already/, lee, 'alumni_save_ask', { item: item.key, title: 'x' });
   await t.does(lee, 'alumni_publish_ask', { item: item.key, title: 'Battery box' });
   const [c] = await t.waiting(lee);
-  assert.deepEqual(c.facts.rows, [['Title', 'The battery box → Battery box']]);
+  assert.deepEqual(c.facts.rows, [['Title', 'The battery box', 'Battery box']]);
   await t.confirm(lee);
 });
 
@@ -119,7 +119,7 @@ await test('cards, the directory, who wants to join', async () => {
   await t.does(mel, 'alumni_save_card', { version: c.version, employer: 'Acme' });
   await t.refused(/was changed since/, mel, 'alumni_save_card', { version: c.version, employer: 'Other' });
   await t.does(mel, 'alumni_card_privacy', { listed: false, who_sees: { email: 'team' } });
-  assert.match(text(await t.waiting(mel)), /Who sees: Email.*Nobody → The team/);
+  assert.match(text(await t.waiting(mel)), /"Who sees: Email","Nobody","The team"/);
   await t.confirm(mel);
   assert.equal((await one('select listed from sgaa_alumni where user_id = $1', [mel])).listed, false);
   await db.query(`insert into sgaa_alumni (user_id, status, employer, city, listed, visibility) values ($1, 'alum', 'Rocket Co', 'Tampa', true, '{"city": "hidden"}')`, [alum]);
@@ -136,6 +136,54 @@ await test('cards, the directory, who wants to join', async () => {
   await t.does(admin, 'alumni_decide', { person: 'Pen Ding', answer: 'accept' });
   await t.confirm(admin);
   assert.equal((await one('select status from sgaa_alumni where user_id = $1', [pend])).status, 'alum');
+});
+await test('every field somebody says yes to is on the page', async () => {
+  const no = async (who = admin) => t.by(who, 'ai_request_decide', (await t.waiting(who))[0].id, false);
+  await db.exec(`insert into org_subsystems (division_id, name) select id, 'Zeta Two' from org_divisions where name = 'Zeta'`);
+  const it = [];
+  for (const title of ['Pump', 'Fan']) { const m = await t.by(lee, 'pm_create_item', null, JSON.stringify({ project_id: space.id, type_id: type, title })); it.push(await one('select id, key from pm_items where id = $1', [m.id ?? m.item?.id])); }
+  const ask = { title: 'A pump', summary: 'It cools.', why: 'Heat', in_the_way: 'Price', missing: 'A pump', about_cost: '250', needed_by: '2027-05-01', if_nobody_helps: 'We wait', details: 'Long', subsystem: 'Zeta One', kind: 'parts' };
+  await t.does(lee, 'alumni_publish_ask', { item: it[0].key, ...ask, note: 'x' }, { other: { item: it[1].key, subsystem: 'Zeta Two', about_cost: '300' } });
+  await t.confirm(lee);
+  await t.does(lee, 'alumni_publish_ask', { item: it[0].key, take_down: true });
+  await no(lee);
+  const needs = async () => (await all(`select id, title from sgaa_needs where status = 'open' order by created_at`));
+  await t.does(admin, 'alumni_save_draft', { what: 'need', title: 'Tires', summary: 'Round.', missing: 'Tires' });
+  await t.does(admin, 'alumni_save_draft', { what: 'need', title: 'Rims', summary: 'Rounder.', missing: 'Rims' });
+  for (const [title, person] of [['Donations', 'Lee Lead'], ['Parts', 'Mel Member']]) { await t.does(admin, 'alumni_save_contact', { title, person, about: 'Ask me', topics: ['Money'], active: true, note: 'x' }); await t.confirm(admin); }
+  await t.does(admin, 'alumni_publish', { what: 'need', id: 'Tires', action: 'publish', ...ask, title: 'Four tires', quantity: '4', urgency: 'high', contact: 'Donations', note: 'x' }, { other: { id: 'Rims', subsystem: 'Zeta Two', contact: 'Parts', about_cost: '300' } });
+  await t.confirm(admin);
+  await t.does(admin, 'alumni_publish', { what: 'need', id: 'Rims', action: 'publish' });
+  await t.confirm(admin);
+  const [n1, n2] = (await needs()).slice(-2);
+  await t.does(admin, 'alumni_save_draft', { what: 'update', title: 'News', text: 'Yes.' });
+  await t.does(admin, 'alumni_publish', { what: 'update', id: 'News', action: 'publish', title: 'Big news', text: 'It runs.', about_need: n1.title, pinned: true }, { other: { about_need: n2.title } });
+  await no();
+  await t.does(admin, 'alumni_publish', { what: 'update', id: 'News', action: 'delete' });
+  assert.equal((await t.waiting(admin))[0].facts.twice, true);
+  await no();
+  for (const title of ['Dinner', 'Lunch']) await t.does(admin, 'alumni_save_draft', { what: 'event', title, start: '2027-04-01 18:00', text: 'Food' });
+  await t.does(admin, 'alumni_publish', { what: 'event', id: 'Dinner', action: 'publish', place: 'MAE', start: '2027-04-02 18:00', end: '2027-04-02 20:00', places: 20, answers_open: true }, { other: { id: 'Lunch', start: '2027-04-02 17:00', end: '2027-04-02 21:00' } });
+  await no();
+  await t.does(admin, 'alumni_end_need', { need: n1.id, action: 'end', how: 'helped', thanks: 'Thanks', note: 'x' }, { other: { need: n2.id } });
+  await no();
+  const offers = [];
+  for (const name of ['Ann', 'Bo']) offers.push((await one(`insert into sgaa_offers (need_id, name, email, kind, detail, state, confirmed_at, token_hash) values ($1, $2, $2 || '@example.com', 'money', 'Some', 'new', now(), $2) returning id`, [n1.id, name])).id);
+  await t.does(admin, 'alumni_answer_offer', { offer: offers[0], answer: 'question', text: 'How many?', note: 'x' }, { other: { offer: offers[1] } });
+  await no();
+  await t.does(mel, 'alumni_message', { contact: 'Donations', subject: 'Hi', text: 'Hello.', need: n1.id, note: 'x' }, { other: { contact: 'Parts', need: n2.id } });
+  await no(mel);
+  await t.does(mel, 'alumni_card_privacy', { listed: true, who_sees: Object.fromEntries(['employer', 'job_title', 'city', 'linkedin', 'mentor_topics', 'bio', 'major', 'team_roles', 'email'].map((k) => [k, 'hidden'])), note: 'x' });
+  await no(mel);
+  await t.does(admin, 'alumni_save_contact', { contact: 'Donations', about: 'Write me' }, { other: { contact: 'Parts' } });
+  await no();
+  await t.does(admin, 'alumni_save_contact', { contact: 'Donations', remove: true });
+  await no();
+  await t.does(admin, 'alumni_save_page', { title: 'Alumni', intro: 'Hello', how_to_help: 'Give', giving_link: 'https://example.org/give', giving_button: 'Give now', note: 'x' }, { other: { giving_link: 'https://example.org/other' } });
+  await no();
+  for (const [i, name] of ['Pat One', 'Pat Two'].entries()) { const p = await t.person(name, ['member'], { level: null }); await t.setRoles(p, ['guest']); await db.query(`insert into sgaa_alumni (user_id, status, grad_year, requested_at) values ($1, 'pending', $2, now())`, [p, 2020 + i]); await db.query('update auth.users set email_confirmed_at = now() where id = $1', [p]); }
+  await t.does(admin, 'alumni_decide', { person: 'Pat One', answer: 'decline', text: 'Sorry', note: 'x' }, { other: { person: 'Pat Two' } });
+  await no();
 });
 await db.close();
 done();

@@ -3596,7 +3596,7 @@ begin
   n := x.r || f;
   if w = 'publish' and x.public and aix_alumni_say(k, n) = aix_alumni_say(k, x.r) then raise exception 'It is public already, and nothing would change.'; end if;
   if w = 'publish' and k = 'need' and (btrim(coalesce(n ->> 'summary', '')) = '') then raise exception 'Say in one sentence what is cool about it (summary).'; end if;
-  v_out := jsonb_build_object('name', coalesce(f ->> 'title', x.name), 'link', 'sgaa/', 'before', case when (x.r ->> 'cancelled')::boolean then 'Cancelled' when x.public then 'Public' else 'A draft' end, 'record', jsonb_build_object('table', case k when 'need' then 'sgaa_needs' when 'update' then 'sgaa_updates' else 'sgaa_events' end, 'id', x.id), 'print', x.r,
+  v_out := jsonb_build_object('name', x.name, 'link', 'sgaa/', 'before', case when (x.r ->> 'cancelled')::boolean then 'Cancelled' when x.public then 'Public' else 'A draft' end, 'record', jsonb_build_object('table', case k when 'need' then 'sgaa_needs' when 'update' then 'sgaa_updates' else 'sgaa_events' end, 'id', x.id), 'print', x.r,
     'fields', a || jsonb_build_object('id', x.id) || case when nullif(f ->> 'contactId', '') is not null then jsonb_build_object('contact', f -> 'contactId') else '{}' end || case when nullif(f ->> 'needId', '') is not null then jsonb_build_object('about_need', f -> 'needId') else '{}' end);
   if w = 'publish' then return v_out || jsonb_build_object('title', case when x.public then 'Change this ' else 'Put this ' end || k || ' on the public Alumni page?', 'yes', case when x.public then 'Change it' else 'Make it public' end, 'after', 'Public', 'rows', aix_words_rows(aix_alumni_say(k, n), case when x.public then aix_alumni_say(k, x.r) end), 'warning', aix_public_warning(case k when 'need' then aix_ask_words(n) else aix_alumni_say(k, n) end)); end if;
   return v_out || jsonb_build_object('title', case w when 'delete' then 'Delete this ' when 'cancel_event' then 'Cancel this ' when 'bring_back_event' then 'Bring back this ' else 'Take this off the public page: ' end || k || '?', 'yes', case w when 'delete' then 'Delete it' when 'cancel_event' then 'Cancel the event' when 'bring_back_event' then 'Bring it back' else 'Take it off' end, 'after', case w when 'delete' then 'Gone' when 'cancel_event' then 'Cancelled' when 'bring_back_event' then 'On again' else 'A draft' end,
@@ -3702,6 +3702,34 @@ begin
   return jsonb_build_object('groups', v, 'workflow', 'Approval rules and budgets', 'form', 'The order form', 'onesolar', 'The home screen', 'notifications', 'Messages: which are sent, and their words', 'link', ai_url('admin/#/admin'));
 end;
 $$;
+create or replace function public.aix_settings_now(p_key text)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select case when p_key = 'permissions' then (select jsonb_object_agg(r.key, (select coalesce(jsonb_agg(p.permission order by p.permission), '[]') from role_permissions p where p.role = r.key)) from roles r) else (select value from app_settings where key = p_key) end $$;
+/** Every value of a settings group with its place, also empty ones: so a comparison leaves nothing out. */
+create or replace function public.aix_flat_all(p jsonb, p_at jsonb default '[]', p_k text default '')
+returns table(at jsonb, k text, j jsonb) language plpgsql immutable set search_path = public, pg_temp
+as $$
+declare n text; x jsonb; i int := 0;
+begin
+  if jsonb_typeof(p) = 'object' and p <> '{}' then for n, x in select * from jsonb_each(p) loop return query select * from aix_flat_all(x, p_at || to_jsonb(n), concat_ws('.', nullif(p_k, ''), n)); end loop;
+  elsif jsonb_typeof(p) = 'array' and exists (select 1 from jsonb_array_elements(p) e where jsonb_typeof(e) in ('object', 'array')) then
+    for x in select * from jsonb_array_elements(p) loop i := i + 1; return query select * from aix_flat_all(x, p_at || to_jsonb(i), p_k || '.' || i); end loop;
+  else return query select p_at, p_k, p; end if;
+end;
+$$;
+/** A value in words, where words say all of it: else as it is kept ("", [], null, a list with commas in its lines). Nothing for one that isn't there. */
+create or replace function public.aix_setting_words(p jsonb)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case when p is null then null when jsonb_typeof(p) = 'array' and p <> '[]' and not exists (select 1 from jsonb_array_elements(p) x where jsonb_typeof(x) <> 'string' or x #>> '{}' like '%,%' or x #>> '{}' = '') then (select string_agg(x, ', ' order by n) from jsonb_array_elements_text(p) with ordinality y(x, n))
+  when p in ('""', 'null', '[]', '{}') or jsonb_typeof(p) in ('array', 'object') then p::text else p #>> '{}' end $$;
+/** All that differs between a version and now. Two that would read the same (5 and "5") are written as they are kept. */
+create or replace function public.aix_settings_diff(p_key text, p_then jsonb)
+returns table(k text, v_then text, v_now text) language sql stable set search_path = public, pg_temp
+as $$
+  select d.k, case when same then d.t::text else aix_setting_words(d.t) end, case when same then d.n::text else aix_setting_words(d.n) end
+  from (select coalesce(t.k, n.k) as k, t.j as t, n.j as n, t.j is not null and n.j is not null and (jsonb_typeof(t.j) <> jsonb_typeof(n.j) or aix_setting_words(t.j) = aix_setting_words(n.j)) as same
+    from aix_flat_all(p_then) t full join aix_flat_all(aix_settings_now(p_key)) n on n.at = t.at where t.j is distinct from n.j and coalesce(t.at, n.at) ->> 0 not in ('schemaVersion', 'season', 'seasonPrefix', 'seasonStarted')) d
+$$;
 create or replace function public.aix_admin_settings_history(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -3716,47 +3744,19 @@ begin
   return ai_list('versions', v, a);
 end;
 $$;
-create or replace function public.aix_settings_now(p_key text)
-returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select case when p_key = 'permissions' then (select jsonb_object_agg(r.key, (select coalesce(jsonb_agg(p.permission order by p.permission), '[]') from role_permissions p where p.role = r.key)) from roles r) else (select value from app_settings where key = p_key) end $$;
-create or replace function public.aix_settings_diff(p_key text, p_then jsonb)
-returns table(k text, v_then text, v_now text) language sql stable set search_path = public, pg_temp
-as $$ select coalesce(t.k, n.k), t.v, n.v from aix_flat(p_then) t full join aix_flat(aix_settings_now(p_key)) n on n.k = t.k where coalesce(t.v, '') <> coalesce(n.v, '') and coalesce(t.k, n.k) not in ('schemaVersion', 'season', 'seasonPrefix', 'seasonStarted') and (p_key <> 'permissions' or split_part(coalesce(t.k, n.k), '.', 1) in (select key from roles) and t.k is not null) $$;
-/** The same without anything left out: every value as it is kept, also empty ones, with its place written so that no two places look alike. */
-create or replace function public.aix_flat_all(p jsonb, p_at jsonb default '[]', p_k text default '')
-returns table(at jsonb, k text, j jsonb) language plpgsql immutable set search_path = public, pg_temp
-as $$
-declare n text; x jsonb; i int := 0;
-begin
-  if jsonb_typeof(p) = 'object' and p <> '{}' then for n, x in select * from jsonb_each(p) loop return query select * from aix_flat_all(x, p_at || to_jsonb(n), concat_ws('.', nullif(p_k, ''), n)); end loop;
-  elsif jsonb_typeof(p) = 'array' and exists (select 1 from jsonb_array_elements(p) e where jsonb_typeof(e) in ('object', 'array')) then
-    for x in select * from jsonb_array_elements(p) loop i := i + 1; return query select * from aix_flat_all(x, p_at || to_jsonb(i), p_k || '.' || i); end loop;
-  else return query select p_at, p_k, p; end if;
-end;
-$$;
-/** What a restore would change without the page saying so: another kind of value that reads the same, an empty one, a list whose words read the same. */
-create or replace function public.aix_settings_hidden(p_key text, p_then jsonb)
-returns text[] language sql stable set search_path = public, pg_temp
-as $$
-  with d as (select coalesce(t.k, n.k) as k, t.j as t, n.j as n from aix_flat_all(p_then) t full join aix_flat_all(aix_settings_now(p_key)) n on n.at = t.at where t.j is distinct from n.j and coalesce(t.at, n.at) ->> 0 not in ('schemaVersion', 'season', 'seasonPrefix', 'seasonStarted'))
-  select coalesce(array_agg(distinct k order by k), '{}') from d where not exists (select 1 from aix_settings_diff(p_key, p_then) s where s.k = d.k)
-    or jsonb_typeof(t) <> jsonb_typeof(n) or 'array' in (jsonb_typeof(t), jsonb_typeof(n)) and exists (select 1 from jsonb_array_elements(case when jsonb_typeof(t) = 'array' then t else '[]' end || case when jsonb_typeof(n) = 'array' then n else '[]' end) x where jsonb_typeof(x) <> 'string' or x #>> '{}' like '%, %');
-$$;
 create or replace function public.aix_admin_restore_settings(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$ begin perform restore_settings_version((a ->> 'id')::bigint); return '{}'; end; $$;
 create or replace function public.aix_admin_restore_settings_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-declare h settings_history; v jsonb; n int; v_hid text[];
+declare h settings_history; v jsonb; n int;
 begin
   select * into h from settings_history where id = (a ->> 'id')::bigint and aix_on(aix_settings_app(key));
   if h.id is null then raise exception 'There is no version with that number.'; end if;
   if h.key in ('workflow', 'form', 'layout', 'exports', 'appearance', 'permissions') then raise exception 'Going back to an earlier "%" is on the website only: one wrong save there can stop orders for everyone, or has to be looked at.', h.key; end if;
-  v_hid := aix_settings_hidden(h.key, h.value);
-  select coalesce(jsonb_agg(x order by d.k, y.n), '[]'), count(distinct d.k) into v, n from aix_settings_diff(h.key, h.value) d, jsonb_array_elements(aix_change(d.k, d.v_now, d.v_then)) with ordinality y(x, n);
-  if n = 0 and v_hid = '{}' then raise exception 'That version says the same as now.'; end if;
-  if v_hid <> '{}' then raise exception 'That version also differs in a way that can''t be shown here, in: %. Go back to it on the website.', left(array_to_string(v_hid, ', '), 300); end if;
+  select coalesce(jsonb_agg(x order by d.k, y.n), '[]'), count(distinct (d.k, d.v_now, d.v_then)) into v, n from aix_settings_diff(h.key, h.value) d, jsonb_array_elements(aix_change(d.k, d.v_now, d.v_then)) with ordinality y(x, n);
+  if n = 0 then raise exception 'That version says the same as now.'; end if;
   if n > 40 then raise exception 'That would change % settings at once. Do it on the website, where each can be looked at.', n; end if;
   return jsonb_build_object('title', 'Go back to an earlier version of these settings?', 'yes', 'Go back to it', 'name', h.key || ', saved ' || ai_when(h.changed_at) || ' by ' || coalesce(nullif(h.changed_by_name, ''), 'somebody'), 'link', 'admin/#/admin', 'rows', v, 'warning', 'What was changed since then in this group is replaced, for the whole team.', 'print', ai_version(aix_settings_now(h.key)), 'fields', a);
 end;
