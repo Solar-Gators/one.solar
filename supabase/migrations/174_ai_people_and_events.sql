@@ -93,6 +93,10 @@ exception when datetime_field_overflow or invalid_datetime_format then raise exc
 end;
 $$;
 
+
+revoke execute on function public.ai_moment(text) from public, anon;
+grant execute on function public.ai_moment(text) to authenticated;
+
 -- ---- Events ------------------------------------------------------------------------------------------------------------------
 
 -- Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person the same way and lets their AI read what the page shows.
@@ -306,7 +310,7 @@ begin
 end;
 $$;
 
-/** One person at one event, as orders/js/events/core.js standing() says it (tests/aiPeople.test.mjs compares the two). */
+/** One person at one event, as orders/js/events/core.js standing() says it (tests/aiEvents.test.mjs compares the two). */
 create or replace function public.aix_ev_standing(e ev_events, p_invited boolean, p_excused boolean, p_answer text, p_came boolean, p_late boolean)
 returns text language sql stable set search_path = public, pg_temp
 as $$
@@ -333,7 +337,7 @@ begin
 end;
 $$;
 
-/** Attendance rates by person, event, division, subsystem or month: the sums of orders/js/events/stats.js (tests/aiPeople.test.mjs compares them). A person who may not see attendance gets their own. */
+/** Attendance rates by person, event, division, subsystem or month: the sums of orders/js/events/stats.js (tests/aiEvents.test.mjs compares them). A person who may not see attendance gets their own. */
 create or replace function public.aix_events_rates(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -461,7 +465,7 @@ as $$
       where c in ('1', '2') group by d, c, run) z group by d) y) end;
 $$;
 
-/** The best times of a poll, ranked as orders/js/events/slots.js bestTimes() does (tests/aiPeople.test.mjs compares them): who must come first, then most free, most maybe, earliest. */
+/** The best times of a poll, ranked as orders/js/events/slots.js bestTimes() does (tests/aiEvents.test.mjs compares them): who must come first, then most free, most maybe, earliest. */
 create or replace function public.aix_ev_best(p ev_polls, p_rows jsonb, p_required uuid[])
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -723,7 +727,7 @@ begin
 end;
 $$;
 
-/** The same event every week up to a day, as orders/js/events/slots.js weeklyTimes() makes it (compared in tests/aiPeople.test.mjs). */
+/** The same event every week up to a day, as orders/js/events/slots.js weeklyTimes() makes it (compared in tests/aiEvents.test.mjs). */
 create or replace function public.aix_ev_weekly(p_start timestamptz, p_end timestamptz, p_until date, p_skip jsonb default '[]')
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
@@ -1044,7 +1048,7 @@ begin
 end;
 $$;
 
-/** Who could take which open shift: the choosing of orders/js/events/shifts.js suggest() (compared in tests/aiPeople.test.mjs). People free, allowed, under their most and not twice at once; fairest spread first. */
+/** Who could take which open shift: the choosing of orders/js/events/shifts.js suggest() (compared in tests/aiEvents.test.mjs). People free, allowed, under their most and not twice at once; fairest spread first. */
 create or replace function public.aix_ev_suggest(p_schedule uuid)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -2007,6 +2011,712 @@ begin
 end;
 $$;
 
+-- ---- Solar Evals -----------------------------------------------------------------------------------------------------------------
+-- An evaluation about the reader counts as not there until its page shows it to them: aix_eval says so in one sentence for "no such
+-- evaluation" and "not yours to see", and every list below leaves those out through ai_eval_ok.
+
+create or replace function public.aix_eval_semester()
+returns text language sql stable set search_path = public, pg_temp
+as $$ select case when m <= 5 then 'Spring ' when m <= 7 then 'Summer ' else 'Fall ' end || y from (select extract(month from os_day(now())) as m, extract(year from os_day(now())) as y) x $$;
+/** "Fall 2026" as a number that sorts (semesterKey in evals/summary.js); null for a label that can't be read. */
+create or replace function public.aix_eval_semester_no(p text)
+returns numeric language sql immutable set search_path = public, pg_temp
+as $$ select (case when length(m[2]) = 2 then 2000 + m[2]::int else m[2]::int end) * 10 + case lower(m[1]) when 'winter' then 0 when 'spring' then 1 when 'summer' then 2 else 3 end
+  from (select regexp_match(coalesce(p, ''), '\m(winter|spring|summer|fall|autumn)\M\D*(\d{4}|\d{2})\M', 'i') as m) x where m is not null $$;
+create or replace function public.aix_eval(p text)
+returns evals language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals;
+begin
+  select * into e from evals y where y.id = aix_id(p) and ai_eval_ok(y);
+  if e.id is null then raise exception 'There is no evaluation with that id that this person can open. The tool evals lists them.'; end if;
+  return e;
+end;
+$$;
+create or replace function public.aix_eval_about_me(e evals)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select auth.uid() in (e.subject_id, e.member_id) or (e.kind = 'self' and e.evaluator_id = auth.uid()) or (coalesce(e.member_email, '') <> '' and lower(e.member_email) = (select lower(email) from profiles where id = auth.uid())) $$;
+create or replace function public.aix_eval_arr(p jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select case when jsonb_typeof(p) = 'array' then p else '[]' end $$;
+create or replace function public.aix_eval_rows(p_rubric jsonb)
+returns table(n bigint, page text, c jsonb) language sql immutable set search_path = public, pg_temp
+as $$ select row_number() over (order by p.n, k.n), p.p ->> 'name', k.c from jsonb_array_elements(aix_eval_arr(p_rubric -> 'pages')) with ordinality p(p, n), jsonb_array_elements(aix_eval_arr(p.p -> 'criteria')) with ordinality k(c, n) $$;
+/** The boxes for words, with what each is for (boxRole in evals/index.html). */
+create or replace function public.aix_eval_boxes(p_rubric jsonb)
+returns table(n bigint, id text, title text, role text) language sql immutable set search_path = public, pg_temp
+as $$ select row_number() over (order by p.n, k.n), k.b ->> 'id', k.b ->> 'title', case when k.b ? 'role' then k.b ->> 'role' when k.b ->> 'id' = 'comments' or k.b ->> 'title' ~* 'member.*comment' then 'comments' when k.b ->> 'id' = 'evidence' or k.b ->> 'title' ~* 'evidence|contribution' then 'evidence' else '' end
+  from jsonb_array_elements(aix_eval_arr(p_rubric -> 'pages')) with ordinality p(p, n), jsonb_array_elements(aix_eval_arr(p.p -> 'boxes')) with ordinality k(b, n) $$;
+
+/**
+ * Who may evaluate whom in a kind of eval, as the page works it out (evaluatorsFor in evals/index.html): somebody's assigned evaluators, or everyone who fits.
+ * People who may assign get everyone's; anybody else the pairs they are in themselves. Their own only where the self-eval page shows it to them. It says nothing about evaluations that exist.
+ */
+create or replace function public.ai_eval_pairs(p_type text)
+returns table(subject uuid, evaluator uuid, assigned boolean) language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare s jsonb := (select settings from eval_types where id = p_type and active); me uuid := auth.uid(); v_all boolean := has_permission('evals.assign'); v_fit uuid[]; p uuid; v_as uuid[]; v_on boolean;
+begin
+  if me is null or not is_member(me) or s is null then return; end if;
+  v_fit := array(select id from profiles where is_member(id) and eval_rule_match(s -> 'evaluators', id));
+  v_on := eval_type_assigned(p_type);
+  for p in select id from profiles where is_member(id) and eval_rule_match(s -> 'subjects', id) and (v_all and id <> me or me = any(v_fit) and id <> me or id = me and coalesce((s -> 'questionnaire' ->> 'on')::boolean, false)) loop
+    v_as := case when v_on then eval_assigned_evaluators(p_type, p) else '{}' end;
+    return query select p, x, cardinality(v_as) > 0 from unnest(v_fit) x where x <> p and (v_all and p <> me or me in (p, x))
+      and case when cardinality(v_as) > 0 then x = any(v_as) when v_on then not coalesce((s ->> 'strict')::boolean, false) and x <> all (eval_chart_feedback(p_type, p)) else true end;
+    if v_all and p <> me and cardinality(v_as) = 0 then return query select p, null::uuid, false; end if;
+  end loop;
+end;
+$$;
+revoke execute on function public.ai_eval_pairs(text) from public, anon;
+grant execute on function public.ai_eval_pairs(text) to authenticated;
+/** The kinds of eval, and whether this person writes them or gets a self-eval of them. */
+create or replace function public.ai_eval_kinds()
+returns table(id text, name text, settings jsonb, writes boolean, self_eval boolean) language sql stable security definer set search_path = public, pg_temp
+as $$ select t.id, t.name, t.settings, eval_rule_match(t.settings -> 'evaluators', auth.uid()), coalesce((t.settings -> 'questionnaire' ->> 'on')::boolean, false) and eval_rule_match(t.settings -> 'subjects', auth.uid())
+  from eval_types t where t.active and auth.uid() is not null and is_member(auth.uid()) order by t.sort, t.name $$;
+revoke execute on function public.ai_eval_kinds() from public, anon;
+grant execute on function public.ai_eval_kinds() to authenticated;
+
+create or replace function public.aix_eval_kind(p text, p_for text default '')
+returns eval_types language plpgsql stable set search_path = public, pg_temp
+as $$
+declare t eval_types; v_ids text[] := array(select id from ai_eval_kinds() where p_for = '' or p_for = 'write' and writes or p_for = 'self' and self_eval);
+begin
+  if coalesce(p, '') = '' then
+    select * into t from eval_types where id = any(v_ids) and (cardinality(v_ids) = 1 or id = 'member');
+  else select * into t from eval_types where id = any(v_ids) and (id = lower(btrim(p)) or ai_plain_key(name) = ai_plain_key(p)) limit 1; end if;
+  if t.id is null then raise exception '%', case when v_ids = '{}' then case p_for when 'write' then 'This person isn''t set up to write any kind of evaluation.' else 'There is no self-eval for this person to write.' end
+    else 'Say which kind of evaluation: ' || (select string_agg(name, ', ' order by sort) from eval_types where id = any(v_ids)) || '.' end; end if;
+  return t;
+end;
+$$;
+/** A form by its name, or the one the page would pick for somebody: their position's on the chart, else their division's, else the main one. Its latest version. */
+create or replace function public.aix_eval_form(t eval_types, p_user uuid, p_form text)
+returns eval_templates language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_top text := t.settings -> 'form' ->> 'track'; v_track text; v eval_templates; d text;
+begin
+  if coalesce(p_form, '') <> '' then
+    select k.id into v_track from eval_tracks k where k.id = lower(btrim(p_form)) or ai_plain_key(k.name) = ai_plain_key(p_form) or ai_plain_key(regexp_replace(k.name, '\s+(CE|members)$', '', 'i')) = ai_plain_key(p_form) order by k.id <> v_top, k.parent_id is distinct from v_top limit 1;
+    if v_track is null then raise exception 'There is no form called "%". evals_setup lists them.', left(p_form, 60); end if;
+  elsif coalesce((t.settings -> 'form' ->> 'variants')::boolean, false) and p_user is not null then
+    if t.settings -> 'evaluators' ->> 'rule' = 'chart' then
+      select c.form_id into v_track from eval_chart c where c.type_id = t.id and c.form_id is not null and exists (select 1 from profile_roles r where r.user_id = p_user and r.role = c.role) order by c.sort limit 1;
+    end if;
+    select lower(btrim(x.name)) into d from person_org o join org_divisions x on x.id = o.division_id where o.user_id = p_user order by o.main desc limit 1;
+    if v_track is null and d is not null then
+      select k.id into v_track from eval_tracks k, lateral (select btrim(regexp_replace(lower(k.name), '\s*\m(ce|members)\s*$', '')) as bare) b where k.parent_id = v_top and (b.bare = d or strpos(lower(k.name), d) > 0 or strpos(d, b.bare) > 0) order by b.bare <> d, k.sort limit 1;
+    end if;
+  end if;
+  select * into v from eval_templates where track_id = v_track order by created_at desc limit 1;
+  if v.id is null then select * into v from eval_templates where track_id = v_top order by created_at desc limit 1; end if;
+  if v.id is null then raise exception '% evals need a form with a saved version first.', t.name; end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_eval_variant(p_track text)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select case when parent_id is not null then regexp_replace(name, '\s+(CE|members)$', '', 'i') else '' end from eval_tracks where id = p_track $$;
+create or replace function public.aix_eval_words(p_status text, p_kind text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case p_status when 'draft' then 'draft' when 'shared' then 'shared' else case when p_kind = 'self' then 'sent in' else 'finished, not shared' end end $$;
+
+-- their own self-eval
+create or replace function public.aix_self_answers(e evals)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_agg(ai_lean(jsonb_build_object('n', n, 'question', q ->> 'text', 'hint', q ->> 'hint')) || jsonb_build_object('answer', coalesce(e.answers ->> (q ->> 'id'), '')) order by n) from jsonb_array_elements(aix_eval_arr(e.rubric -> 'questions')) with ordinality y(q, n) $$;
+create or replace function public.aix_my_self(p_id text, p_draft boolean default true)
+returns evals language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals;
+begin
+  if coalesce(p_id, '') <> '' then select * into e from evals where id = aix_id(p_id) and kind = 'self' and evaluator_id = auth.uid();
+  else select * into e from evals where kind = 'self' and evaluator_id = auth.uid() order by status = 'draft' desc, created_at desc limit 1; end if;
+  if e.id is null then raise exception 'They have no self-eval like that. evals_save_self starts one.'; end if;
+  if p_draft and e.status <> 'draft' then raise exception 'That self-eval was sent in. Taking it back is on the website.'; end if;
+  return e;
+end;
+$$;
+create or replace function public.aix_evals_my_self_eval(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals; v_kinds jsonb;
+begin
+  if a ? 'id' then e := aix_my_self(a ->> 'id', false); else select * into e from evals where kind = 'self' and evaluator_id = auth.uid() order by status = 'draft' desc, created_at desc limit 1; end if;
+  if e.id is not null and (a ? 'id' or e.status = 'draft' or e.semester = aix_eval_semester()) then
+    return ai_lean(jsonb_build_object('id', e.id, 'kind', (select name from eval_types where id = e.type_id), 'status', aix_eval_words(e.status, 'self'), 'semester', e.semester, 'division', e.division, 'subsystem', e.subsystem, 'evaluator', aix_name(e.ce_id),
+      'input_from', (select jsonb_agg(aix_name(x)) from unnest(e.input_ids) x), 'questions', aix_self_answers(e), 'link', ai_url('evals/#/evals/' || e.id)))
+      || case when e.status = 'draft' and e.ce_id is null then jsonb_build_object('may_pick_as_evaluator', (select coalesce(jsonb_agg(aix_name(evaluator) order by aix_name(evaluator)), '[]') from ai_eval_pairs(e.type_id) where subject = auth.uid())) else '{}' end;
+  end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('kind', k.name, 'may_pick_as_evaluator', (select jsonb_agg(aix_name(evaluator) order by aix_name(evaluator)) from ai_eval_pairs(k.id) where subject = auth.uid()),
+    'questions', (select jsonb_agg(q -> 'text' order by n) from jsonb_array_elements(case when k.settings -> 'questionnaire' ->> 'source' = 'questionnaire' then coalesce((select questions from eval_questionnaires where id::text = k.settings -> 'questionnaire' ->> 'id'), eval_default_questions()) else eval_default_questions() end) with ordinality y(q, n))))), '[]') into v_kinds from ai_eval_kinds() k where k.self_eval;
+  return ai_lean(jsonb_build_object('none_started_for', aix_eval_semester(), 'can_start', v_kinds, 'last_one', e.id)) || jsonb_build_object('note', 'evals_save_self starts one. The questions can change with the evaluator they pick.');
+end;
+$$;
+create or replace function public.aix_evals_save_self(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare e evals; t eval_types; v eval_templates; v_id uuid; p jsonb := '{}'; x jsonb; q jsonb; v_ans jsonb; v_was jsonb := '[]'; v_pick uuid[]; v_new boolean := false; v_ce uuid; v_now text;
+begin
+  if a ? 'id' then e := aix_my_self(a ->> 'id');
+  else select * into e from evals where kind = 'self' and evaluator_id = auth.uid() and status = 'draft' order by created_at desc limit 1; end if;
+  if e.id is null then
+    v_new := true; t := aix_eval_kind(a ->> 'kind', 'self'); v := aix_eval_form(t, auth.uid(), null);
+    if exists (select 1 from evals where kind = 'self' and evaluator_id = auth.uid() and type_id = t.id and semester = coalesce(a ->> 'semester', aix_eval_semester()) and status <> 'draft') then raise exception 'They sent in a self-eval for % already.', coalesce(a ->> 'semester', aix_eval_semester()); end if;
+    v_pick := array(select evaluator from ai_eval_pairs(t.id) where subject = auth.uid() and assigned);
+    p := jsonb_build_object('type_id', t.id, 'template_id', v.id, 'semester', coalesce(a ->> 'semester', aix_eval_semester()),
+      'division', coalesce((select d.name from person_org o join org_divisions d on d.id = o.division_id where o.user_id = auth.uid() order by o.main desc limit 1), aix_eval_variant(v.track_id), ''), 'subsystem', coalesce((select s.name from person_org o join org_subsystems s on s.id = o.subsystem_id where o.user_id = auth.uid() order by o.main desc limit 1), ''));
+    if cardinality(v_pick) = 1 and not a ? 'evaluator' then p := p || jsonb_build_object('ce_id', v_pick[1]); end if;
+  else t.id := e.type_id; end if;
+  p := p || (select coalesce(jsonb_object_agg(k, a -> k), '{}') from unnest('{semester,division,subsystem}'::text[]) k where a ? k);
+  if a ? 'evaluator' then
+    v_ce := ai_person(a ->> 'evaluator');
+    if not exists (select 1 from ai_eval_pairs(t.id) where subject = auth.uid() and evaluator = v_ce) then raise exception '% can''t be picked as their evaluator. These can: %.', aix_name(v_ce), coalesce((select string_agg(aix_name(evaluator), ', ') from ai_eval_pairs(t.id) where subject = auth.uid()), 'nobody yet; an Admin or the President assigns one'); end if;
+    p := p || jsonb_build_object('ce_id', v_ce);
+  end if;
+  if a ? 'input_from' then p := p || jsonb_build_object('input_ids', (select coalesce(jsonb_agg(ai_person(y)), '[]') from aix_texts(a -> 'input_from') y)); end if;
+  if p <> '{}' then
+    v_id := eval_self_save(e.id, p);
+    select * into e from evals where id = v_id;   -- another evaluator can mean other questions
+  end if;
+  if a ? 'answers' then
+    v_ans := e.answers;
+    for x in select * from jsonb_array_elements(a -> 'answers') loop
+      select z into q from jsonb_array_elements(aix_eval_arr(e.rubric -> 'questions')) with ordinality y(z, n) where n = (x ->> 'n')::int;
+      if q is null then raise exception 'There is no question %. It has % questions.', x ->> 'n', jsonb_array_length(aix_eval_arr(e.rubric -> 'questions')); end if;
+      v_now := coalesce(v_ans ->> (q ->> 'id'), '');
+      if btrim(v_now) <> '' and btrim(v_now) is distinct from btrim(coalesce(x ->> 'was', '')) then raise exception 'Question % has an answer already, so it was not replaced: "%". To replace it, send that text as "was".', x ->> 'n', left(v_now, 1500); end if;
+      if v_now <> '' then v_was := v_was || jsonb_build_object('n', x -> 'n', 'answer', v_now); end if;
+      v_ans := v_ans || jsonb_build_object(q ->> 'id', x ->> 'answer');
+    end loop;
+    perform eval_self_save(e.id, jsonb_build_object('answers', v_ans));
+    e.answers := v_ans;
+  end if;
+  return ai_lean(jsonb_build_object('done', case when v_new then 'A self-eval was started' else 'Self-eval saved' end || '. Nobody else can read it until it is sent in.', 'id', e.id, 'was', v_was, 'evaluator', aix_name(e.ce_id), 'evaluator_missing', e.ce_id is null, 'questions', aix_self_answers(e), 'link', ai_url('evals/#/evals/' || e.id)));
+end;
+$$;
+create or replace function public.aix_evals_submit_self(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform eval_self_submit((aix_my_self(a ->> 'id')).id, true); return '{}'; end; $$;
+create or replace function public.aix_evals_submit_self_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_my_self(a ->> 'id'); v_no text;
+begin
+  if e.ce_id is null then raise exception 'Pick who evaluates them first (evals_save_self with evaluator).'; end if;
+  if not exists (select 1 from jsonb_each_text(e.answers) x where btrim(x.value) <> '') then raise exception 'Answer at least one question first.'; end if;
+  select string_agg('No answer yet for "' || (q ->> 'text') || '"', E'\n' order by n) into v_no from jsonb_array_elements(aix_eval_arr(e.rubric -> 'questions')) with ordinality y(q, n) where btrim(coalesce(e.answers ->> (q ->> 'id'), '')) = '' and coalesce(q ->> 'hint', '') !~* 'optional';
+  return jsonb_build_object('title', 'Submit your self-eval?', 'yes', 'Submit it', 'name', 'Self-eval, ' || e.semester, 'link', 'evals/#/evals/' || e.id, 'before', 'Draft, only for you', 'after', 'Submitted to ' || aix_name(e.ce_id),
+    'items', (select jsonb_agg((q ->> 'text') || ' — ' || coalesce(nullif(btrim(e.answers ->> (q ->> 'id')), ''), 'No answer') order by n) from jsonb_array_elements(aix_eval_arr(e.rubric -> 'questions')) with ordinality y(q, n)), 'rows', aix_rows('Still empty', v_no),
+    'warning', 'It can only be taken back until they start their eval.' || case when (e.type_settings -> 'notify' ->> 'submitted')::boolean then ' ' || aix_told('They are told.') else '' end, 'record', jsonb_build_object('table', 'evals', 'id', e.id), 'print', ai_version(e.answers), 'fields', a || jsonb_build_object('id', e.id));
+end;
+$$;
+
+-- an eval this person writes
+create or replace function public.aix_my_eval(p text)
+returns evals language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(p);
+begin
+  if e.kind = 'self' or e.evaluator_id is distinct from auth.uid() then raise exception 'Only the person who wrote that evaluation can do that.'; end if;
+  return e;
+end;
+$$;
+create or replace function public.aix_eval_state(e evals)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select ai_version(jsonb_build_array(e.ratings, e.answers, e.fields, e.semester, e.division, e.subsystem, e.review_date, e.input_ids, e.status, e.member_name)) $$;
+/** What to look at before finishing: evalProblems in evals/index.html (the same words; compared in tests/aiEvals.test.mjs). */
+create or replace function public.aix_eval_problems(e evals)
+returns text[] language sql stable set search_path = public, pg_temp
+as $$
+  with n as (select case when jsonb_array_length(aix_eval_arr(e.rubric -> 'scale')) = 0 then 5 else jsonb_array_length(aix_eval_arr(e.rubric -> 'scale')) end as n)
+  select array(select 'No rating' || case when coalesce((e.rubric ->> 'noOption')::boolean, true) then ' or N/O' else '' end || ' for “' || coalesce(nullif(r.c ->> 'name', ''), 'untitled') || '”.' from aix_eval_rows(e.rubric) r where coalesce(e.ratings -> (r.c ->> 'id'), 'null') = 'null' order by r.n)
+    || array(select 'Ratings away from the middle need specific examples in “' || b.title || '”.' from (select * from aix_eval_boxes(e.rubric) where role = 'evidence' order by n limit 1) b, n
+      where btrim(coalesce(e.answers ->> b.id, '')) = '' and exists (select 1 from jsonb_each(e.ratings) x where jsonb_typeof(x.value) = 'number' and case when n.n % 2 = 1 then (x.value::text)::numeric <> (n.n + 1) / 2 else (x.value::text)::numeric not in (n.n / 2, n.n / 2 + 1) end))
+    || array(select 'No name for the person.' where btrim(coalesce(e.member_name, '')) = '');
+$$;
+create or replace function public.aix_evals_start(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid; t eval_types; u uuid; v eval_templates; r record; v_n int; v_had boolean := false;
+begin
+  if not a ? 'person' then raise exception 'Say who it is about.'; end if;
+  u := ai_person(a ->> 'person');
+  if u = auth.uid() then raise exception 'Nobody writes their own evaluation. For a self-eval, use evals_save_self.'; end if;
+  -- a self-eval they sent in that waits for this person: from that
+  select count(*) over () as n, i.* into r from eval_inbox() i where i.member_id = u and (not a ? 'semester' or i.semester = a ->> 'semester') and (not a ? 'kind' or ai_plain_key(i.type_name) = ai_plain_key(a ->> 'kind')) order by i.submitted_at desc limit 1;
+  if r.self_id is not null and (a ? 'semester' or r.semester = aix_eval_semester() or r.ce_eval_id is null) then
+    v_had := r.ce_eval_id is not null; v_id := eval_start_review(r.self_id);
+  else
+    t := aix_eval_kind(a ->> 'kind', 'write');
+    if not exists (select 1 from ai_eval_pairs(t.id) where subject = u and evaluator = auth.uid()) then raise exception 'They don''t evaluate % in "%". Somebody else is assigned, or it isn''t for them.', aix_name(u), t.name; end if;
+    select id into v_id from evals where kind <> 'self' and evaluator_id = auth.uid() and subject_id = u and type_id = t.id and semester = coalesce(a ->> 'semester', aix_eval_semester()) limit 1;
+    v_had := v_id is not null;
+    if v_id is null then
+      v := aix_eval_form(t, u, a ->> 'form');
+      v_id := eval_save(null, jsonb_build_object('type_id', t.id, 'template_id', v.id, 'subject_id', u, 'semester', coalesce(a ->> 'semester', aix_eval_semester()),
+        'division', coalesce(nullif(aix_eval_variant(v.track_id), ''), (select d.name from person_org o join org_divisions d on d.id = o.division_id where o.user_id = u order by o.main desc limit 1), ''), 'subsystem', coalesce((select s.name from person_org o join org_subsystems s on s.id = o.subsystem_id where o.user_id = u order by o.main desc limit 1), '')));
+    end if;
+  end if;
+  return jsonb_build_object('done', case when v_had then 'They had started that evaluation already.' else 'A draft was started for ' || aix_name(u) || '.' end || ' evals_form shows its questions.', 'id', v_id, 'link', ai_url('evals/#/evals/' || v_id));
+end;
+$$;
+create or replace function public.aix_evals_form(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_my_eval(a ->> 'id');
+begin
+  return ai_lean(jsonb_build_object('id', e.id, 'person', e.member_name, 'status', aix_eval_words(e.status, e.kind), 'semester', e.semester, 'division', e.division, 'subsystem', e.subsystem, 'review_date', e.review_date, 'input_from', (select jsonb_agg(aix_name(x)) from unnest(e.input_ids) x),
+    'scale', aix_eval_arr(e.rubric -> 'scale'), 'to_rate', (select jsonb_agg(ai_lean(jsonb_build_object('what', r.c ->> 'name', 'part', r.page, 'levels', aix_eval_arr(r.c -> 'levels'))) || jsonb_build_object('rating', coalesce(e.ratings -> (r.c ->> 'id'), 'null')) order by r.n) from aix_eval_rows(e.rubric) r),
+    'to_write', (select jsonb_agg(jsonb_build_object('title', b.title, 'text', coalesce(e.answers ->> b.id, '')) order by b.n) from aix_eval_boxes(e.rubric) b where b.role <> 'comments'),
+    'notes_from_input', (select jsonb_agg(jsonb_build_object('by', n.author_name, 'text', n.body) order by n.updated_at) from eval_input_notes n where n.eval_id = e.id), 'still_to_do', to_jsonb(aix_eval_problems(e)), 'version', aix_eval_state(e), 'link', ai_url('evals/#/evals/' || e.id)))
+    || jsonb_build_object('note', 'Only the person gives ratings. Never suggest one, and never fill one in that they didn''t say.');
+end;
+$$;
+create or replace function public.aix_evals_write(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare e evals := aix_my_eval(a ->> 'id'); x jsonb; r jsonb; b record; v_r jsonb; v_a jsonb; v_was jsonb := '{}'; p jsonb := '{}'; v_n int; v_val jsonb; k text;
+begin
+  if e.status <> 'draft' then raise exception 'It is finished, so others may read it. Move it back to draft first (evals_set_stage).'; end if;
+  if coalesce(a ->> 'version', '') = '' then raise exception 'Read it with evals_form first and send the "version" it gives you, so nothing written since is lost.'; end if;
+  if a ->> 'version' <> aix_eval_state(e) then raise exception 'It was changed since you read it, so nothing was saved. Read it again with evals_form.' using errcode = 'OS409'; end if;
+  v_r := e.ratings; v_a := e.answers; v_n := greatest(jsonb_array_length(aix_eval_arr(e.rubric -> 'scale')), 1);
+  for x in select * from jsonb_array_elements(coalesce(a -> 'ratings', '[]')) loop
+    select c into r from aix_eval_rows(e.rubric) where ai_plain_key(c ->> 'name') = ai_plain_key(x ->> 'what') or c ->> 'id' = x ->> 'what' order by n limit 1;
+    if r is null then raise exception 'There is nothing called "%" to rate. evals_form lists it.', left(x ->> 'what', 80); end if;
+    v_val := case when lower(btrim(x ->> 'rating')) in ('no', 'n/o', 'not observed') then '"NO"'::jsonb when x ->> 'rating' ~ '^\d{1,2}$' and (x ->> 'rating')::int between 1 and v_n then to_jsonb((x ->> 'rating')::int) when lower(x ->> 'rating') = 'none' then null else '"?"'::jsonb end;
+    if v_val = '"?"' then raise exception 'The rating for "%" should be 1 to %, NO (not observed), or none to take it out.', r ->> 'name', v_n; end if;
+    v_was := v_was || jsonb_build_object(r ->> 'name', coalesce(v_r -> (r ->> 'id'), 'null'));
+    v_r := case when v_val is null then v_r - (r ->> 'id') else v_r || jsonb_build_object(r ->> 'id', v_val) end;
+  end loop;
+  for x in select * from jsonb_array_elements(coalesce(a -> 'words', '[]')) loop
+    select * into b from aix_eval_boxes(e.rubric) z where z.role <> 'comments' and (ai_plain_key(z.title) = ai_plain_key(x ->> 'title') or z.id = x ->> 'title') limit 1;
+    if b.id is null then raise exception 'There is no box called "%" to write in. There are: %.', left(x ->> 'title', 80), coalesce((select string_agg('"' || z.title || '"', ', ') from aix_eval_boxes(e.rubric) z where z.role <> 'comments'), 'none'); end if;
+    v_was := v_was || jsonb_build_object(b.title, coalesce(v_a -> b.id, '""')); v_a := v_a || jsonb_build_object(b.id, x ->> 'text');
+  end loop;
+  foreach k in array '{semester,division,subsystem,review_date}'::text[] loop
+    if a ? k then p := p || jsonb_build_object(k, a -> k); v_was := v_was || jsonb_build_object(k, to_jsonb(e) -> k); end if;
+  end loop;
+  if a ? 'input_from' then p := p || jsonb_build_object('input_ids', (select coalesce(jsonb_agg(ai_person(y)), '[]') from aix_texts(a -> 'input_from') y)); v_was := v_was || jsonb_build_object('input_from', (select coalesce(jsonb_agg(aix_name(y)), '[]') from unnest(e.input_ids) y)); end if;
+  if v_r <> e.ratings then p := p || jsonb_build_object('ratings', v_r); end if;
+  if v_a <> e.answers then p := p || jsonb_build_object('answers', v_a); end if;
+  if p = '{}' then raise exception 'That is what it says already.'; end if;
+  perform eval_save(e.id, p);
+  select * into e from evals where id = e.id;
+  return jsonb_build_object('done', 'Draft saved. It isn''t finished or shared.', 'was', v_was, 'version', aix_eval_state(e), 'still_to_do', to_jsonb(aix_eval_problems(e)), 'link', ai_url('evals/#/evals/' || e.id));
+end;
+$$;
+
+create or replace function public.aix_evals_set_stage(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform eval_set_status((aix_my_eval(a ->> 'id')).id, case a ->> 'stage' when 'finished' then 'final' when 'shared' then 'shared' when 'not_shared' then 'final' else 'draft' end); return '{}'; end; $$;
+create or replace function public.aix_evals_set_stage_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_my_eval(a ->> 'id'); w text := a ->> 'stage'; s jsonb := e.type_settings; v_read text; v_to text;
+begin
+  if w = 'finished' and e.status <> 'draft' or w = 'shared' and e.status = 'shared' or w = 'draft' and e.status = 'draft' then raise exception 'It is % already.', aix_eval_words(e.status, e.kind); end if;
+  if w = 'not_shared' and e.status <> 'shared' then raise exception 'It isn''t shared.'; end if;
+  if w = 'shared' and e.status = 'draft' then raise exception 'Finish it before sharing it.'; end if;
+  if w = 'shared' and s -> 'visibility' -> 'eval' ->> 'subject' in ('never', 'final') then raise exception '%', case when s -> 'visibility' -> 'eval' ->> 'subject' = 'never' then 'This kind of evaluation isn''t shared with the person.' else 'They can already read it once it is finished.' end; end if;
+  v_to := case w when 'draft' then 'draft' when 'shared' then 'shared' else 'final' end;
+  -- who may read it then, as the page lists it
+  v_read := concat_ws(', ', aix_name(auth.uid()), case when eval_stage_reads(v_to, s, 'subject') then e.member_name end, case when cardinality(e.input_ids) > 0 and eval_stage_reads(v_to, s, 'input') then (select string_agg(aix_name(x), ', ') from unnest(e.input_ids) x) end,
+    case when eval_stage_reads(v_to, s, 'viewers') then 'people whose role can "See all evals"' end, case when eval_stage_reads(v_to, s, 'extra') then aix_eval_rule(s -> 'visibility' -> 'extraWho') end);
+  return jsonb_build_object('title', case w when 'finished' then 'Mark this evaluation finished?' when 'shared' then 'Share this evaluation?' when 'not_shared' then 'Stop sharing this evaluation?' else 'Move this evaluation back to draft?' end, 'yes', case w when 'finished' then 'Mark finished' when 'shared' then 'Share it' when 'not_shared' then 'Stop sharing' else 'Back to draft' end,
+    'name', e.member_name || ', ' || e.semester, 'link', 'evals/#/evals/' || e.id, 'before', initcap(left(aix_eval_words(e.status, e.kind), 1)) || substr(aix_eval_words(e.status, e.kind), 2), 'after', case w when 'finished' then 'Finished' when 'shared' then 'Shared with ' || e.member_name when 'not_shared' then 'Finished, not shared' else 'Draft' end,
+    'rows', aix_rows('Can read it then', v_read), 'items', case when w = 'finished' then to_jsonb(aix_eval_problems(e)) else '[]' end,
+    'warning', case when w = 'shared' then 'What they have read can''t be unseen.' || case when (s -> 'notify' ->> 'shared')::boolean then ' ' || aix_told('They are told.') else '' end when w = 'finished' then nullif(concat_ws(' ', case when aix_eval_problems(e) <> '{}' then 'Look at the list first.' end, case when (s -> 'notify' ->> 'finished')::boolean then aix_told('They are told that it is complete.') end), '') end,
+    'record', jsonb_build_object('table', 'evals', 'id', e.id), 'print', aix_eval_state(e), 'fields', a || jsonb_build_object('id', e.id));
+end;
+$$;
+create or replace function public.eval_stage_reads(p_status text, s jsonb, p_who text)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select case s -> 'visibility' -> 'eval' ->> p_who when 'draft' then true when 'final' then p_status in ('final', 'shared') when 'shared' then p_status = 'shared' else false end $$;
+/** A rule in words: ruleText in evals/index.html. */
+create or replace function public.aix_eval_rule(r jsonb)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select case coalesce(r ->> 'rule', '') when 'anyone' then 'anyone on the team' when 'permission' then 'people whose role can "' || coalesce((select label from permissions where key = r ->> 'value'), r ->> 'value') || '"' when 'role' then 'people in the ' || coalesce((select label from roles where key = r ->> 'value'), r ->> 'value') || ' role'
+    when 'group' then 'the "' || coalesce((select name from eval_groups where id = r ->> 'value'), '?') || '" group' when 'person' then coalesce(aix_name(aix_id(r ->> 'value')), 'one person') when 'chart' then 'whoever the evaluation chart says' else 'nobody else' end
+  || coalesce(', except ' || (select string_agg(coalesce(l.label, x), ', ') from jsonb_array_elements_text(aix_eval_arr(r -> 'except')) x left join roles l on l.key = x), '') || case when coalesce(r ->> 'except_others', '') <> '' then ', not counting people whose role has its own eval' else '' end $$;
+
+create or replace function public.aix_evals_meeting(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform eval_schedule_meeting((aix_my_eval(a ->> 'id')).id, ai_moment(a ->> 'at'), coalesce(a ->> 'place', '')); return '{}'; end; $$;
+create or replace function public.aix_evals_meeting_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_my_eval(a ->> 'id'); v timestamptz := ai_moment(a ->> 'at');
+begin
+  if e.status = 'draft' then raise exception 'Mark the evaluation finished first.'; end if;
+  if not coalesce((e.type_settings ->> 'meeting')::boolean, true) then raise exception 'This kind of evaluation doesn''t have a meeting.'; end if;
+  return jsonb_build_object('title', case when v is null then 'Take the eval meeting off?' else 'Set this eval meeting?' end, 'yes', case when v is null then 'Take it off' else 'Set the meeting' end, 'name', e.member_name || ', ' || e.semester, 'link', 'evals/#/evals/' || e.id,
+    'before', coalesce(ai_when(e.meeting_at) || coalesce(', ' || nullif(e.meeting_place, ''), ''), 'No meeting'), 'after', coalesce(ai_when(v) || coalesce(', ' || nullif(btrim(a ->> 'place'), ''), ''), 'No meeting'), 'warning', case when v is not null and (e.type_settings -> 'notify' ->> 'meeting')::boolean then aix_told('They are told the time and the place.') when v is null then 'They aren''t told, so tell them yourself.' end,
+    'record', jsonb_build_object('table', 'evals', 'id', e.id), 'print', aix_eval_state(e), 'fields', a || jsonb_build_object('id', e.id));
+end;
+$$;
+create or replace function public.aix_evals_comment(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(a ->> 'id');
+begin
+  if e.kind = 'self' or not aix_eval_about_me(e) then raise exception 'They can only comment on an evaluation of themselves that they may read.'; end if;
+  if btrim(coalesce(e.member_comments, '')) <> '' and btrim(e.member_comments) is distinct from btrim(coalesce(a ->> 'was', '')) then raise exception 'They wrote comments there already, so they were not replaced: "%". To replace them, send that text as "was".', left(e.member_comments, 2000); end if;
+  perform eval_member_comment(e.id, a ->> 'text');
+  return ai_lean(jsonb_build_object('done', 'Comments saved on the evaluation. Its evaluator can read them.', 'was', e.member_comments, 'link', ai_url('evals/#/evals/' || e.id)));
+end;
+$$;
+create or replace function public.aix_evals_input_note(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(a ->> 'id'); v_now text := (select body from eval_input_notes where eval_id = aix_id(a ->> 'id') and author_id = auth.uid());
+begin
+  if btrim(coalesce(v_now, '')) <> '' and btrim(v_now) is distinct from btrim(coalesce(a ->> 'was', '')) then raise exception 'They wrote a note there already, so it was not replaced: "%". To replace it, send that text as "was".', left(v_now, 2000); end if;
+  if length(a ->> 'text') > 4000 then raise exception 'A note holds 4,000 characters.'; end if;
+  perform eval_input_note_save(e.id, a ->> 'text');
+  return ai_lean(jsonb_build_object('done', case when btrim(a ->> 'text') = '' then 'The note was taken away.' else 'Note saved. Only its evaluator reads it.' end, 'was', v_now, 'link', ai_url('evals/#/evals/' || e.id)));
+end;
+$$;
+create or replace function public.aix_evals_delete_draft(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform eval_delete((aix_evals_delete_draft_shows(a) -> 'fields' ->> 'id')::uuid); return '{}'; end; $$;
+create or replace function public.aix_evals_delete_draft_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(a ->> 'id');
+begin
+  if e.evaluator_id is distinct from auth.uid() then raise exception 'Only the person who wrote it can delete it.'; end if;
+  if e.status <> 'draft' then raise exception 'Only drafts can be deleted.'; end if;
+  return jsonb_build_object('title', 'Delete this draft?', 'yes', 'Delete it', 'name', case when e.kind = 'self' then 'Your self-eval, ' else 'Evaluation of ' || e.member_name || ', ' end || e.semester, 'link', 'evals/#/evals/' || e.id, 'before', 'Draft', 'after', 'Gone', 'warning', 'What is written in it is gone for good.', 'record', jsonb_build_object('table', 'evals', 'id', e.id), 'print', aix_eval_state(e), 'fields', a || jsonb_build_object('id', e.id));
+end;
+$$;
+
+create or replace function public.aix_evals_to_do(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_sem text := coalesce(a ->> 'semester', aix_eval_semester()); v jsonb;
+begin
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('person', i.member_name, 'semester', i.semester, 'kind', i.type_name, 'sent_in', os_day(i.submitted_at), 'state', case coalesce(i.ce_status, '') when '' then 'not started' when 'draft' then 'started' when 'final' then 'finished, not shared' else 'shared' end, 'meeting', ai_when(i.meeting_at), 'eval', i.ce_eval_id)) order by i.ce_status = 'shared', i.submitted_at), '[]') into v from eval_inbox() i where is_member() and (a ? 'semester' and i.semester = v_sem or not a ? 'semester' and (i.semester = v_sem or i.ce_status is distinct from 'shared'));
+  return ai_list('self_evals_sent_to_them', v, a) || ai_lean(jsonb_build_object('semester', v_sem,
+    -- from who evaluates whom and what was sent to this person, so it can't say whether anyone started
+    'not_sent_in_yet', (select jsonb_agg(ai_lean(jsonb_build_object('person', aix_name(p.subject), 'kind', k.name)) order by aix_name(p.subject)) from ai_eval_kinds() k join eval_types t on t.id = k.id cross join lateral (select subject from ai_eval_pairs(k.id) x where x.assigned and x.evaluator = auth.uid() and not exists (select 1 from ai_eval_pairs(k.id) y where y.subject = x.subject and y.evaluator <> auth.uid())) p
+      where (k.settings -> 'questionnaire' ->> 'on')::boolean and not exists (select 1 from eval_inbox() i where i.member_id = p.subject and i.type_id = k.id and i.semester = v_sem) and not exists (select 1 from evals e where e.kind <> 'self' and e.evaluator_id = auth.uid() and e.subject_id = p.subject and e.type_id = k.id and e.semester = v_sem)),
+    'own_drafts', (select jsonb_agg(jsonb_build_object('id', e.id, 'person', e.member_name, 'semester', e.semester, 'still_to_do', cardinality(aix_eval_problems(e))) order by e.updated_at desc) from evals e where e.kind <> 'self' and e.evaluator_id = auth.uid() and e.status = 'draft' and ai_eval_ok(e)),
+    'asked_for_input', (select jsonb_agg(jsonb_build_object('id', e.id, 'person', e.member_name, 'evaluator', aix_name(e.evaluator_id), 'note_written', exists (select 1 from eval_input_notes n where n.eval_id = e.id and n.author_id = auth.uid()))) from evals e where e.kind <> 'self' and e.status = 'draft' and auth.uid() = any(e.input_ids) and ai_eval_ok(e) and (e.type_settings -> 'input' ->> 'notes')::boolean)));
+end;
+$$;
+
+-- averages: evals/summary.js (compared in tests/aiEvals.test.mjs)
+create or replace function public.aix_eval_five(p jsonb, p_levels int)
+returns float8 language sql immutable set search_path = public, pg_temp
+as $$ select case when jsonb_typeof(p) = 'number' and p_levels >= 2 and (p::text)::numeric between 1 and p_levels then 1 + (((p::text)::float8 - 1) * 4) / (p_levels - 1) end $$;
+create or replace function public.aix_eval_scored(p_type text)
+returns table(id uuid, semester text, division text, subsystem text, avg float8, cats jsonb, person text) language sql stable set search_path = public, pg_temp
+as $$
+  with t as (select settings, not (coalesce((settings -> 'form' ->> 'variants')::boolean, false) and exists (select 1 from eval_tracks where parent_id = settings -> 'form' ->> 'track') and coalesce(nullif(settings -> 'labels' ->> 'variant', ''), 'Division') !~* 'division') as org from eval_types where id = p_type),
+  e as (select e.*, greatest(jsonb_array_length(aix_eval_arr(e.rubric -> 'scale')), 0) as levels from evals e where e.kind <> 'self' and e.status in ('final', 'shared') and coalesce(e.type_id, 'member') = p_type and ai_eval_ok(e) and (not aix_eval_about_me(e) or e.status = 'shared')),
+  r as (select e.id, r.n, r.c, aix_eval_five(e.ratings -> (r.c ->> 'id'), case when e.levels = 0 then 5 else e.levels end) as v from e, aix_eval_rows(e.rubric) r),
+  c as (select id, btrim(c ->> 'name') as name, avg(v) as v from r where v is not null and btrim(coalesce(c ->> 'name', '')) <> '' and not coalesce((c ->> 'writeIn')::boolean, false) group by 1, 2)
+  -- where the person is in People, as the page places it; somebody who isn't there keeps what their evaluation says
+  select e.id, coalesce(nullif(regexp_replace(btrim(e.semester), '\s+', ' ', 'g'), ''), 'No semester'), coalesce(nullif(regexp_replace(btrim(coalesce(o.div, e.division)), '\s+', ' ', 'g'), ''), 'No division'), regexp_replace(btrim(case when o.div is not null then coalesce(o.sub, '') else e.subsystem end), '\s+', ' ', 'g'), (select avg(v) from r where r.id = e.id), (select jsonb_object_agg(c.name, c.v) from c where c.id = e.id), e.member_name
+  from e cross join t left join lateral (select d.name as div, s.name as sub from person_org g join org_divisions d on d.id = g.division_id left join org_subsystems s on s.id = g.subsystem_id where t.org and g.user_id = coalesce(e.subject_id, e.member_id) order by g.main desc, g.id limit 1) o on true
+  where exists (select 1 from r where r.id = e.id and r.v is not null);
+$$;
+create or replace function public.aix_evals_summary(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare t eval_types := aix_eval_kind(coalesce(a ->> 'kind', 'member')); w text := coalesce(a ->> 'by', 'team'); v jsonb;
+begin
+  with x as (select * from aix_eval_scored(t.id) s where (not a ? 'semester' or lower(s.semester) = lower(btrim(a ->> 'semester'))) and (not a ? 'division' or lower(s.division) = lower(btrim(a ->> 'division')))),
+  g as (
+    select null::text as k, null::text as k2, semester, avg(avg) as avg, count(*) as n from x where w = 'team' group by semester
+    union all select min(division), null, semester, avg(avg), count(*) from x where w = 'division' group by lower(division), semester
+    union all select min(subsystem), min(division), semester, avg(avg), count(*) from x where w = 'subsystem' and subsystem <> '' group by lower(division), lower(subsystem), semester
+    union all select c.key, null, semester, avg(c.value::float8), count(*) from x, jsonb_each_text(x.cats) c where w = 'question' group by c.key, semester
+    union all select person, id::text, semester, avg, null from x where w = 'eval')
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object(case w when 'question' then 'question' when 'eval' then 'person' else w end, case when w = 'team' then null else k end, 'division', case when w = 'subsystem' then k2 end, 'id', case when w = 'eval' then k2 end, 'semester', semester, 'evals', n)) || jsonb_build_object('average', round(avg::numeric, 2))
+    order by aix_eval_semester_no(semester) desc nulls last, case when w = 'eval' then -avg end, lower(k), lower(k2)), '[]') into v from g;
+  return ai_list('averages', v, a) || jsonb_build_object('kind', t.name, 'out_of', 5, 'note', 'Finished evaluations only. One about this person counts only once it is shared with them.');
+end;
+$$;
+create or replace function public.aix_evals_compare(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(a ->> 'id'); w evals; v_n int; v_m int;
+begin
+  if e.kind = 'self' then raise exception 'Self-evals have no scores to compare.'; end if;
+  select * into w from evals x where x.kind <> 'self' and x.id <> e.id and x.status in ('final', 'shared') and x.type_id is not distinct from e.type_id and ai_eval_ok(x) and (case when coalesce(e.subject_id, e.member_id) is not null then coalesce(x.subject_id, x.member_id) = coalesce(e.subject_id, e.member_id) else lower(btrim(x.member_name)) = lower(btrim(e.member_name)) end)
+    and aix_eval_semester_no(x.semester) < aix_eval_semester_no(e.semester) order by aix_eval_semester_no(x.semester) desc limit 1;
+  if w.id is null then raise exception 'There is no earlier evaluation of the same kind that this person can open.'; end if;
+  v_n := greatest(jsonb_array_length(aix_eval_arr(e.rubric -> 'scale')), 2); v_m := greatest(jsonb_array_length(aix_eval_arr(w.rubric -> 'scale')), 2);
+  return jsonb_build_object('person', e.member_name, 'now', e.semester, 'before', w.semester, 'before_id', w.id, 'scores', (select coalesce(jsonb_agg(jsonb_build_object('what', r.c ->> 'name', 'now', x.v, 'before', y.v, 'change', round((x.v - y.v)::numeric, 2)) order by r.n), '[]') from aix_eval_rows(e.rubric) r left join lateral (select c from aix_eval_rows(w.rubric) o where ai_plain_key(o.c ->> 'name') = ai_plain_key(r.c ->> 'name') limit 1) o on true
+    cross join lateral (select aix_eval_five(e.ratings -> (r.c ->> 'id'), v_n) as v) x cross join lateral (select aix_eval_five(w.ratings -> (o.c ->> 'id'), v_m) as v) y where x.v is not null or y.v is not null), 'note', 'On a scale of 1 to 5.');
+end;
+$$;
+
+-- who evaluates whom
+create or replace function public.aix_eval_labels(p text[])
+returns text language sql stable set search_path = public, pg_temp
+as $$ select string_agg(label, ', ' order by sort, key) from roles where key = any(p) $$;
+create or replace function public.aix_evals_who(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; v_sees boolean := has_permission('evals.assign'); t eval_types;
+begin
+  if a ? 'person' or coalesce((a ->> 'everyone')::boolean, false) then
+    if not v_sees and coalesce(a ->> 'person', '') <> 'me' then raise exception 'Only people who assign evaluations can look up who evaluates somebody. Without a person, this shows the chart.'; end if;
+    t := aix_eval_kind(a ->> 'kind');
+    with p as (select subject, evaluator, assigned from ai_eval_pairs(t.id) where not a ? 'person' and subject <> auth.uid() or a ? 'person' and subject = ai_person(a ->> 'person'))
+    select coalesce(jsonb_agg(ai_lean(jsonb_build_object('person', aix_name(subject), 'evaluated_by', (select jsonb_agg(aix_name(x) order by aix_name(x)) from unnest(ev) x), 'not_on_the_chart_can_pick_from', nullif(free, 0))) order by aix_name(subject)), '[]') into v
+    from (select subject, array_agg(evaluator) filter (where assigned) as ev, count(evaluator) filter (where not assigned) as free from p group by subject) x;
+    return ai_list('people', v, a) || jsonb_build_object('kind', t.name, 'note', 'This is who may write an evaluation, not whether there is one.');
+  end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('position', (select label from roles where key = c.role), 'under', (select label from roles where key = c.reports_to), 'kind', (select name from eval_types where id = c.type_id), 'evaluated_by', aix_eval_labels(c.evaluators), 'feedback_from', aix_eval_labels(c.feedback), 'feedback_picked_from', aix_eval_labels(c.feedback_pick), 'form', (select name from eval_tracks where id = c.form_id), 'note', c.note)) order by c.sort), '[]') into v from eval_chart c;
+  return jsonb_build_object('chart', v, 'kinds_that_use_it', (select coalesce(jsonb_agg(name), '[]') from eval_types where settings -> 'evaluators' ->> 'rule' = 'chart'))
+    || case when v_sees then jsonb_build_object('exceptions', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'kind', (select name from eval_types where id = x.type_id), 'who', case x.subject_kind when 'role' then (select label from roles where key = x.subject_value) else aix_name(aix_id(x.subject_value)) end, 'evaluated_by', case x.evaluator_kind when 'role' then (select label from roles where key = x.evaluator_value) else aix_name(aix_id(x.evaluator_value)) end) order by x.created_at), '[]') from eval_assignments x where x.subject_value <> auth.uid()::text), 'note', 'Lines about this person are never listed here.') else '{}' end;
+end;
+$$;
+create or replace function public.aix_eval_side(p text)
+returns text[] language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text := (select key from roles where key not in ('guest', 'alumni') and (key = p or ai_plain_key(label) = ai_plain_key(p)) limit 1);
+begin if k is not null then return array['role', k]; end if; return array['person', ai_person(p)::text]; end;
+$$;
+create or replace function public.aix_evals_assign(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_evals_assign_shows(a) -> 'fields';
+begin
+  if a ->> 'action' = 'remove' then perform eval_unassign((f ->> 'id')::uuid);
+  else perform eval_assign(jsonb_build_object('type_id', f -> 'kind', 'subject_kind', f -> 'who_kind', 'subject_value', f -> 'who', 'evaluator_kind', f -> 'by_kind', 'evaluator_value', f -> 'by')); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_evals_assign_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare t eval_types := aix_eval_kind(a ->> 'kind'); s text[] := aix_eval_side(a ->> 'who'); b text[] := aix_eval_side(a ->> 'by'); x eval_assignments; v_who text; v_by text; v_was text;
+begin
+  if s[2] = auth.uid()::text then raise exception 'Who evaluates themselves is changed on the website.'; end if;
+  if s = b then raise exception 'Nobody evaluates themselves. Pick someone else.'; end if;
+  v_who := case s[1] when 'role' then (select label from roles where key = s[2]) else aix_name(s[2]::uuid) end; v_by := case b[1] when 'role' then (select label from roles where key = b[2]) else aix_name(b[2]::uuid) end;
+  select * into x from eval_assignments where type_id = t.id and subject_kind = s[1] and subject_value = s[2] and evaluator_kind = b[1] and evaluator_value = b[2];
+  if (x.id is null) = (a ->> 'action' = 'remove') then raise exception '%', case when x.id is null then 'There is no such exception.' else 'That is there already.' end; end if;
+  select string_agg(case evaluator_kind when 'role' then (select label from roles where key = evaluator_value) else aix_name(aix_id(evaluator_value)) end, ', ' order by created_at) into v_was from eval_assignments where type_id = t.id and subject_kind = s[1] and subject_value = s[2];
+  return jsonb_build_object('title', case when x.id is null then 'Set who evaluates them?' else 'Take this exception away?' end, 'yes', case when x.id is null then 'Set it' else 'Take it away' end, 'name', v_who || ', ' || t.name, 'link', 'evals/#/assign', 'before', coalesce('Evaluated by ' || v_was, 'As the chart says'), 'after', case when x.id is null then 'Evaluated by ' || concat_ws(', ', v_was, v_by) else 'Not by ' || v_by || ' any more' end,
+    'warning', case when s[1] = 'person' then 'Exceptions for a person replace what the chart says for them.' end, 'record', jsonb_build_object('table', 'eval_types', 'id', t.id), 'print', ai_version(to_jsonb(coalesce(v_was, ''))), 'fields', a || jsonb_strip_nulls(jsonb_build_object('kind', t.id, 'who_kind', s[1], 'who', s[2], 'by_kind', b[1], 'by', b[2], 'id', x.id)));
+end;
+$$;
+create or replace function public.aix_evals_save_chart(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_evals_save_chart_shows(a) -> 'fields';
+begin
+  if f -> 'save' is null then perform eval_chart_remove(f ->> 'position'); else perform eval_chart_save(f ->> 'position', f -> 'save'); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_evals_save_chart_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text := aix_role(a ->> 'position'); c eval_chart; n eval_chart; v_save jsonb; v_off boolean := coalesce((a ->> 'take_off')::boolean, false);
+begin
+  select * into c from eval_chart where role = k; n := c;
+  if v_off then
+    if c.role is null then raise exception 'That position isn''t on the chart.'; end if;
+  else
+    if not a ?| array['under', 'kind', 'evaluated_by', 'feedback_from', 'feedback_picked_from', 'form', 'about'] then raise exception 'Say what to change.'; end if;
+    if a ? 'under' then n.reports_to := case when a ->> 'under' = '' then null else aix_role(a ->> 'under') end; end if;
+    if a ? 'kind' then n.type_id := (aix_eval_kind(a ->> 'kind')).id; end if;
+    if a ? 'evaluated_by' then n.evaluators := array(select aix_role(x) from aix_texts(a -> 'evaluated_by') x); end if;
+    if a ? 'feedback_from' then n.feedback := array(select aix_role(x) from aix_texts(a -> 'feedback_from') x); end if;
+    if a ? 'feedback_picked_from' then n.feedback_pick := array(select aix_role(x) from aix_texts(a -> 'feedback_picked_from') x); end if;
+    if a ? 'form' then n.form_id := case when a ->> 'form' = '' then null else (aix_eval_form((select t from eval_types t where t.id = coalesce(n.type_id, 'member')), null, a ->> 'form')).track_id end; end if;
+    if a ? 'about' then n.note := a ->> 'about'; end if;
+    v_save := jsonb_build_object('reports_to', n.reports_to, 'type_id', coalesce(n.type_id, 'member'), 'evaluators', coalesce(to_jsonb(n.evaluators), '[]'), 'feedback', coalesce(to_jsonb(n.feedback), '[]'), 'feedback_pick', coalesce(to_jsonb(n.feedback_pick), '[]'), 'form_id', n.form_id, 'note', coalesce(n.note, ''));
+  end if;
+  return jsonb_build_object('title', case when v_off then 'Take this position off the evaluation chart?' else 'Change the evaluation chart?' end, 'yes', case when v_off then 'Take it off' else 'Change it' end, 'name', (select label from roles where key = k), 'link', 'evals/#/assign',
+    'before', case when c.role is null then 'Not on the chart' else 'Evaluated by ' || coalesce(aix_eval_labels(c.evaluators), 'nobody') end, 'after', case when v_off then 'Not on the chart' else 'Evaluated by ' || coalesce(aix_eval_labels(n.evaluators), 'nobody') end,
+    'rows', case when v_off then '[]' else aix_rows('Kind', (select name from eval_types where id = coalesce(n.type_id, 'member')), 'Under', (select label from roles where key = n.reports_to), 'Feedback from', aix_eval_labels(n.feedback), 'Feedback picked from', aix_eval_labels(n.feedback_pick), 'Form', (select name from eval_tracks where id = n.form_id), 'Note', n.note) end,
+    'warning', case when v_off then 'Positions under it move up one place.' else 'This decides who writes, and with that who reads, evaluations of everyone in this position.' end, 'print', ai_version(coalesce(to_jsonb(c), '{}')), 'fields', a || jsonb_build_object('position', k) || case when v_off then '{}' else jsonb_build_object('save', v_save) end);
+end;
+$$;
+create or replace function public.aix_evals_change_evaluator(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare f jsonb := aix_evals_change_evaluator_shows(a) -> 'fields'; begin perform eval_change_evaluator((f ->> 'id')::uuid, (f ->> 'to')::uuid, coalesce(a ->> 'reason', '')); return '{}'; end; $$;
+create or replace function public.aix_evals_change_evaluator_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare e evals := aix_eval(a ->> 'id'); u uuid := ai_person(a ->> 'to');
+begin
+  if aix_eval_about_me(e) then raise exception 'Evaluations about themselves are changed on the website.'; end if;
+  if u = coalesce(case when e.kind = 'self' then e.evaluator_id end, e.subject_id, e.member_id) then raise exception 'Someone can''t be their own evaluator.'; end if;
+  if e.kind <> 'self' and e.status <> 'draft' then raise exception 'It is finished. Its evaluator has to move it back to draft first.'; end if;
+  return jsonb_build_object('title', 'Give this evaluation to someone else to write?', 'yes', 'Change the evaluator', 'name', e.member_name || ', ' || e.semester, 'link', 'evals/#/evals/' || e.id, 'before', aix_name(case when e.kind = 'self' then e.ce_id else e.evaluator_id end), 'after', aix_name(u), 'rows', aix_rows('Reason', a ->> 'reason'),
+    'warning', 'What was written goes along to the new evaluator.', 'record', jsonb_build_object('table', 'evals', 'id', e.id), 'fields', a || jsonb_build_object('id', e.id, 'to', u));
+end;
+$$;
+
+-- questions, questionnaires, forms, kinds
+create or replace function public.aix_questions_say(p jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select coalesce(jsonb_agg(ai_lean(jsonb_build_object('question', q ->> 'text', 'hint', q ->> 'hint')) order by n), '[]') from jsonb_array_elements(aix_eval_arr(p)) with ordinality y(q, n) $$;
+/** The questions as the database keeps them; one with the same words keeps its id, so answers in drafts stay with it. */
+create or replace function public.aix_questions_make(p jsonb, p_old jsonb)
+returns jsonb language plpgsql immutable set search_path = public, pg_temp
+as $$
+declare v jsonb := '[]'; x jsonb; v_id text;
+begin
+  for x in select * from jsonb_array_elements(aix_eval_arr(p)) loop
+    if btrim(coalesce(x ->> 'question', '')) = '' then raise exception 'Every question needs some text.'; end if;
+    v_id := coalesce((select q ->> 'id' from jsonb_array_elements(aix_eval_arr(p_old)) q where lower(btrim(q ->> 'text')) = lower(btrim(x ->> 'question')) limit 1), 'q-' || left(md5(lower(btrim(x ->> 'question'))), 10));
+    if exists (select 1 from jsonb_array_elements(v) q where q ->> 'id' = v_id) then raise exception 'The same question is there twice: "%".', left(x ->> 'question', 100); end if;
+    v := v || jsonb_build_object('id', v_id, 'text', btrim(x ->> 'question'), 'hint', btrim(coalesce(x ->> 'hint', '')));
+  end loop;
+  if jsonb_array_length(v) not between 1 and 20 then raise exception 'Keep between 1 and 20 questions.'; end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_evals_questions(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('questions', aix_questions_say(eval_questions_for(auth.uid())), 'their_own', exists (select 1 from eval_questions where owner_id = auth.uid()), 'version', ai_version(eval_questions_for(auth.uid())), 'note', 'These are asked in the self-evals of people who pick them as evaluator.') $$;
+create or replace function public.aix_evals_save_questions(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_old jsonb := eval_questions_for(auth.uid());
+begin
+  if coalesce(a ->> 'version', '') = '' then raise exception 'Read them with evals_questions first and send the "version" it gives you.'; end if;
+  if a ->> 'version' <> ai_version(v_old) then raise exception 'The questions were changed since you read them, so nothing was saved. Read them again.' using errcode = 'OS409'; end if;
+  perform eval_questions_save(aix_questions_make(a -> 'questions', v_old));
+  return jsonb_build_object('done', 'Questions saved for the self-evals sent to them. Ones already sent in keep the questions they answered.', 'was', aix_questions_say(v_old), 'link', ai_url('evals/#/questionnaires'));
+end;
+$$;
+create or replace function public.aix_evals_setup(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare t eval_types; f eval_templates; q eval_questionnaires; k eval_tracks;
+begin
+  if a ? 'kind' then
+    select * into t from eval_types where id = lower(btrim(a ->> 'kind')) or ai_plain_key(name) = ai_plain_key(a ->> 'kind') limit 1;
+    if t.id is null then raise exception 'There is no kind of evaluation called "%".', left(a ->> 'kind', 60); end if;
+    return ai_lean(jsonb_build_object('kind', t.name, 'about', t.description, 'in_use', t.active, 'who_is_evaluated', aix_eval_rule(t.settings -> 'subjects'), 'who_evaluates', aix_eval_rule(t.settings -> 'evaluators'), 'who_gives_input', case when (t.settings -> 'input' ->> 'on')::boolean then aix_eval_rule(t.settings -> 'input') end,
+      'self_eval', (t.settings -> 'questionnaire' ->> 'on')::boolean, 'meeting', (t.settings ->> 'meeting')::boolean, 'form', (select name from eval_tracks where id = t.settings -> 'form' ->> 'track'), 'who_reads_the_evaluation_from_which_stage', t.settings -> 'visibility' -> 'eval', 'who_reads_the_self_eval_from_which_stage', t.settings -> 'visibility' -> 'answers', 'who_else_reads', aix_eval_rule(t.settings -> 'visibility' -> 'extraWho'), 'who_is_told_when', t.settings -> 'notify')) || jsonb_build_object('note', 'Kinds are changed on the website only.');
+  elsif a ? 'form' then
+    select * into k from eval_tracks where id = lower(btrim(a ->> 'form')) or ai_plain_key(name) = ai_plain_key(a ->> 'form') limit 1;
+    if k.id is null then raise exception 'There is no form called "%".', left(a ->> 'form', 60); end if;
+    select * into f from eval_templates where track_id = k.id and (not a ? 'form_version' or ai_plain_key(label) = ai_plain_key(a ->> 'form_version')) order by created_at desc limit 1;
+    return ai_lean(jsonb_build_object('form', k.name, 'version', f.label, 'by', f.author_name, 'about', f.note, 'scale', f.rubric -> 'scale', 'to_rate', (select jsonb_agg(ai_lean(jsonb_build_object('name', r.c ->> 'name', 'part', r.page, 'about', r.c ->> 'sub', 'levels', r.c -> 'levels')) order by r.n) from aix_eval_rows(f.rubric) r), 'to_write', (select jsonb_agg(b.title order by b.n) from aix_eval_boxes(f.rubric) b),
+      'versions', (select jsonb_agg(label order by created_at desc) from eval_templates where track_id = k.id)));
+  elsif a ? 'questionnaire' then
+    select * into q from eval_questionnaires where ai_plain_key(name) = ai_plain_key(a ->> 'questionnaire') limit 1;
+    if q.id is null then raise exception 'There is no questionnaire called "%".', left(a ->> 'questionnaire', 60); end if;
+    return jsonb_build_object('questionnaire', q.name, 'questions', aix_questions_say(q.questions));
+  end if;
+  return jsonb_build_object('kinds', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('name', name, 'about', description, 'switched_off', not active)) order by sort), '[]') from eval_types), 'forms', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('name', x.name, 'of', (select name from eval_tracks where id = x.parent_id), 'latest_version', (select label from eval_templates where track_id = x.id order by created_at desc limit 1))) order by x.sort), '[]') from eval_tracks x),
+    'questionnaires', (select coalesce(jsonb_agg(name order by name), '[]') from eval_questionnaires), 'groups', (select coalesce(jsonb_agg(jsonb_build_object('name', g.name, 'people', (select coalesce(jsonb_agg(aix_name(x)), '[]') from unnest(g.members) x)) order by g.name), '[]') from eval_groups g));
+end;
+$$;
+create or replace function public.aix_evals_save_questionnaire(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_evals_save_questionnaire_shows(a) -> 'fields';
+begin
+  if (a ->> 'remove')::boolean then perform eval_questionnaire_remove((f ->> 'id')::uuid); else perform eval_questionnaire_save((f ->> 'id')::uuid, f ->> 'new_name', f -> 'made'); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_evals_save_questionnaire_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare q eval_questionnaires; v jsonb; v_off boolean := coalesce((a ->> 'remove')::boolean, false);
+begin
+  select * into q from eval_questionnaires where id = aix_id(a ->> 'id') or not a ? 'id' and ai_plain_key(name) = ai_plain_key(a ->> 'name') limit 1;
+  if v_off and q.id is null then raise exception 'There is no questionnaire called "%".', left(a ->> 'name', 60); end if;
+  if not v_off then
+    if q.id is null and not a ? 'questions' then raise exception 'A new questionnaire needs questions.'; end if;
+    v := case when a ? 'questions' then aix_questions_make(a -> 'questions', q.questions) else q.questions end;
+  end if;
+  return jsonb_build_object('title', case when v_off then 'Remove this questionnaire?' when q.id is null then 'Add this questionnaire?' else 'Change this questionnaire?' end, 'yes', case when v_off then 'Remove it' when q.id is null then 'Add it' else 'Change it' end, 'name', coalesce(q.name, a ->> 'name'), 'link', 'evals/#/questionnaires',
+    'before', case when q.id is null then 'Not there' else jsonb_array_length(q.questions) || ' questions' end, 'after', case when v_off then 'Removed' else jsonb_array_length(v) || ' questions' end, 'items', (select coalesce(jsonb_agg(concat_ws(' — ', x ->> 'text', nullif(x ->> 'hint', ''))), '[]') from jsonb_array_elements(coalesce(v, q.questions)) x), 'rows', aix_rows('New name', case when q.id is not null then nullif(a ->> 'new_name', q.name) end),
+    'warning', case when not v_off then 'Kinds of evaluation that use it ask these questions from then on. Self-evals that were sent in keep theirs.' end, 'print', ai_version(coalesce(to_jsonb(q), '{}')), 'fields', a || jsonb_strip_nulls(jsonb_build_object('id', q.id, 'new_name', coalesce(a ->> 'new_name', q.name, a ->> 'name'), 'made', v)));
+end;
+$$;
+/** A new version of a form from its latest one, with rows and boxes changed by name. */
+create or replace function public.aix_eval_rubric(p jsonb, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r jsonb := p; x jsonb; v_n int := jsonb_array_length(p -> 'scale'); pg int; i int; it jsonb; v_kind text; v_key text; v_list jsonb;
+begin
+  for v_kind, x in select 'criteria', e from jsonb_array_elements(aix_eval_arr(a -> 'to_rate')) e union all select 'boxes', e from jsonb_array_elements(aix_eval_arr(a -> 'to_write')) e loop
+    v_key := case v_kind when 'criteria' then 'name' else 'title' end;
+    select z.n - 1, y.n - 1, y.e into pg, i, it from jsonb_array_elements(r -> 'pages') with ordinality z(e, n), jsonb_array_elements(aix_eval_arr(z.e -> v_kind)) with ordinality y(e, n) where ai_plain_key(y.e ->> v_key) = ai_plain_key(x ->> 'name') limit 1;
+    if coalesce(jsonb_array_length(x -> 'levels'), v_n) <> v_n then raise exception '"%" needs % level descriptions, from lowest to highest.', left(x ->> 'name', 80), v_n; end if;
+    if coalesce((x ->> 'remove')::boolean, false) then
+      if it is null then raise exception 'There is nothing called "%" on the form.', left(x ->> 'name', 80); end if;
+      r := r #- array['pages', pg::text, v_kind, i::text];
+    elsif it is null then
+      if v_kind = 'criteria' and not x ? 'levels' then raise exception '"%" is new on the form, so it needs % level descriptions.', left(x ->> 'name', 80), v_n; end if;
+      select z.n - 1 into pg from jsonb_array_elements(r -> 'pages') with ordinality z(e, n) where not x ? 'part' or ai_plain_key(z.e ->> 'name') = ai_plain_key(x ->> 'part') order by z.n desc limit 1;
+      if pg is null then raise exception 'There is no part called "%". There are: %.', left(x ->> 'part', 60), (select string_agg(e ->> 'name', ', ') from jsonb_array_elements(r -> 'pages') e); end if;
+      it := case v_kind when 'criteria' then jsonb_build_object('id', 'c-' || left(md5(lower(x ->> 'name')), 10), 'name', btrim(x ->> 'name'), 'sub', coalesce(x ->> 'about', ''), 'tag', '', 'levels', x -> 'levels', 'writeIn', false) else jsonb_build_object('id', 'b-' || left(md5(lower(x ->> 'name')), 10), 'title', btrim(x ->> 'name'), 'role', '') end;
+      v_list := aix_eval_arr(r #> array['pages', pg::text, v_kind]) || jsonb_build_array(it);
+      r := jsonb_set(r, array['pages', pg::text, v_kind], v_list);
+    else
+      it := it || case when coalesce(x ->> 'new_name', '') <> '' then jsonb_build_object(v_key, btrim(x ->> 'new_name')) else '{}' end || case when v_kind = 'criteria' and x ? 'levels' then jsonb_build_object('levels', x -> 'levels') else '{}' end || case when v_kind = 'criteria' and x ? 'about' then jsonb_build_object('sub', x -> 'about') else '{}' end;
+      r := jsonb_set(r, array['pages', pg::text, v_kind, i::text], it);
+    end if;
+    it := null; pg := null;
+  end loop;
+  if not exists (select 1 from aix_eval_rows(r)) then raise exception 'A form needs at least one thing to rate.'; end if;
+  return r;
+end;
+$$;
+create or replace function public.aix_evals_save_form(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_evals_save_form_shows(a) -> 'fields'; v_track text := f ->> 'track';
+begin
+  case a ->> 'action'
+    when 'new_version' then perform eval_template_save(v_track, a ->> 'version_name', coalesce(a ->> 'about', ''), (f ->> 'based_on')::uuid, f -> 'rubric');
+    when 'new_form' then
+      v_track := eval_form_save(null, a ->> 'new_name', null, f ->> 'parent');
+      perform eval_template_save(v_track, coalesce(a ->> 'version_name', 'v1.0'), coalesce(a ->> 'about', ''), (f ->> 'based_on')::uuid, f -> 'rubric');
+    when 'rename' then perform eval_form_save(v_track, a ->> 'new_name', null, null);
+    when 'remove_version' then perform eval_template_remove((f ->> 'based_on')::uuid);
+    else perform eval_form_remove(v_track); end case;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_evals_save_form_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare w text := a ->> 'action'; k eval_tracks; v eval_templates; r jsonb; v_diff jsonb;
+begin
+  select * into k from eval_tracks where id = lower(btrim(a ->> 'form')) or ai_plain_key(name) = ai_plain_key(a ->> 'form') order by id <> lower(btrim(a ->> 'form')) limit 1;
+  if k.id is null then raise exception 'There is no form called "%". evals_setup lists them.', left(a ->> 'form', 60); end if;
+  if w in ('new_form', 'rename') and btrim(coalesce(a ->> 'new_name', '')) = '' then raise exception 'Give it a new_name.'; end if;
+  if w = 'new_version' and btrim(coalesce(a ->> 'version_name', '')) = '' then raise exception 'Give the version a name, like Spring 2027.'; end if;
+  if w = 'remove_version' and not a ? 'version_name' then raise exception 'Say which version.'; end if;
+  select * into v from eval_templates where track_id = k.id and (w <> 'remove_version' or ai_plain_key(label) = ai_plain_key(a ->> 'version_name')) order by created_at desc limit 1;
+  if v.id is null and w <> 'rename' then raise exception 'That form has no such version.'; end if;
+  if w in ('new_version', 'new_form') then
+    r := aix_eval_rubric(v.rubric, a);
+    if w = 'new_version' and r = v.rubric then raise exception 'Say what is different in the new version: to_rate or to_write.'; end if;
+    select coalesce(jsonb_agg(x order by o, n), '[]') into v_diff from (
+      select 1 as o, n.n, case when o.c is null then 'New: ' when n.c = o.c then 'Same: ' else 'Changed: ' end || (n.c ->> 'name') || case when o.c is not null and o.c ->> 'name' <> n.c ->> 'name' then ' (was ' || (o.c ->> 'name') || ')' else '' end || case when o.c is null or n.c -> 'levels' <> o.c -> 'levels' then ': ' || (select string_agg(l || '. ' || t, ' ' order by l) from jsonb_array_elements_text(n.c -> 'levels') with ordinality y(t, l)) else '' end as x
+        from aix_eval_rows(r) n left join aix_eval_rows(v.rubric) o on o.c ->> 'id' = n.c ->> 'id'
+      union all select 2, o.n, 'Taken out: ' || (o.c ->> 'name') from aix_eval_rows(v.rubric) o where not exists (select 1 from aix_eval_rows(r) n where n.c ->> 'id' = o.c ->> 'id')
+      union all select 3, b.n, 'To write: ' || b.title from aix_eval_boxes(r) b) z where x not like 'Same: %';
+  end if;
+  return jsonb_build_object('title', case w when 'new_version' then 'Save a new version of this form?' when 'new_form' then 'Add this form?' when 'rename' then 'Rename this form?' when 'remove_version' then 'Remove this version?' else 'Remove this form?' end, 'yes', case w when 'new_version' then 'Save the version' when 'new_form' then 'Add the form' when 'rename' then 'Rename it' else 'Remove it' end,
+    'name', case w when 'new_form' then a ->> 'new_name' when 'remove_version' then k.name || ', ' || v.label else k.name end, 'link', 'evals/#/rubrics', 'before', case w when 'new_form' then 'Not there' when 'new_version' then v.label when 'rename' then k.name else 'In use' end, 'after', case w when 'new_form' then 'Made from ' || k.name || ', ' || v.label when 'new_version' then a ->> 'version_name' when 'rename' then a ->> 'new_name' else 'Removed' end,
+    'items', coalesce(v_diff, '[]'), 'rows', aix_rows('About', a ->> 'about'), 'warning', case when w = 'new_version' then 'New evaluations use the latest version. Ones already going keep theirs.' when w like 'remove%' then 'Evaluations written with it keep it.' end,
+    'print', ai_version(jsonb_build_array(k.name, v.id)), 'fields', a || jsonb_strip_nulls(jsonb_build_object('track', k.id, 'based_on', v.id, 'parent', coalesce(k.parent_id, k.id), 'rubric', r)));
+end;
+$$;
+
 -- ---- The register ------------------------------------------------------------------------------------------------------------
 
 select public.ai_abilities_add($json$[
@@ -2070,7 +2780,30 @@ select public.ai_abilities_add($json$[
  {"name":"season_save_step","app":"","kind":"prepare","title":"Save a step of the new season","description":"Who takes the work of people who leave, what happens to last season's orders, who gets which role, ask the leads about open work, or tick accounts handed over. What you leave out stays.","words":"transition leaders treasurer","props":{"step":{"type":"string","enum":["leavers","orders","leads","ask_leads","accounts"]},"work_goes_to":{"type":"array","maxItems":100,"description":"For leavers","items":{"props":{"from":{"type":"string"},"to":{"type":"string","description":"Or nobody"}},"required":["from","to"]}},"orders":{"type":"object","props":{"approved":{"type":"string","enum":["keep","move","cancel"]},"ordered":{"type":"string","enum":["ask","leave"]},"drafts":{"type":"string","enum":["move","delete","leave"]},"submitted":{"type":"string","enum":["leave","move"]}}},"one_by_one":{"type":"array","maxItems":100,"items":{"props":{"order":{"type":"string","description":"Its number"},"choice":{"type":"string","description":"Of the same choices"}},"required":["order","choice"]}},"leads":{"type":"array","maxItems":60,"items":{"props":{"role":{"type":"string","description":"Like Treasurer, or Battery lead"},"to":{"type":"string"},"instead_of":{"type":"string","description":"If several have it"}},"required":["role","to"]}},"accounts_done":{"type":"array","description":"supabase, github, email, gmail"},"done":{"type":"boolean","description":"Tick the step as done"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["step"],"permissions":["seasons.manage"]},
  {"name":"season_finish_people","app":"","kind":"prepare","title":"Finish the people changes","description":"After the season started: carry out who leaves and who gets a role, as far as it still waits.","words":"transition alumni roles","props":{"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["seasons.manage"]},
  {"name":"season_money","app":"","kind":"prepare","title":"Set up the new season's money","description":"After the season started: copy last season's budgets and put last season's sponsors on the board to ask again.","words":"budgets sponsors treasurer","props":{"copy_budgets":{"type":"boolean"},"all_sponsors":{"type":"boolean"},"sponsors":{"type":"array","description":"Only these"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["finances.edit","request.order","sponsors.edit"]},
- {"name":"season_past","app":"","kind":"read","title":"How a season ended","description":"Budgets, sponsors and notes kept from a season that ended, and money that came or went after it.","words":"last year previous history finances","props":{"season":{"type":"string","maxLength":9,"description":"Like 2025-2026. Leave out for the last one"}},"may":"sees_finances"}
+ {"name":"season_past","app":"","kind":"read","title":"How a season ended","description":"Budgets, sponsors and notes kept from a season that ended, and money that came or went after it.","words":"last year previous history finances","props":{"season":{"type":"string","maxLength":9,"description":"Like 2025-2026. Leave out for the last one"}},"may":"sees_finances"},
+ {"name":"evals_my_self_eval","app":"evals","kind":"read","title":"Their own self-eval","description":"This person's self-eval: the questions with hints, what they wrote, who evaluates them. Or, if there is none yet, what they can start.","words":"self evaluation questions answers","props":{"id":{"type":"string","maxLength":40,"description":"An older one"}}},
+ {"name":"evals_save_self","app":"evals","kind":"do","title":"Write in their self-eval","description":"Start a self-eval or save answers in the draft, in their own words. Never replaces an answer unless you send the old words as \"was\".","words":"self evaluation answer questions","props":{"id":{"type":"string","maxLength":40,"description":"Leave out for the open draft, or to start one"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"subsystem":{"type":"string","maxLength":80},"evaluator":{"type":"string","maxLength":200,"description":"Who evaluates them"},"input_from":{"type":"array","maxItems":3,"description":"Like their subsystem lead"},"answers":{"type":"array","maxItems":20,"items":{"props":{"n":{"type":"integer","min":1,"max":20,"description":"The question's number"},"answer":{"type":"string","maxLength":4000},"was":{"type":"string","description":"What it says now, to replace it"}},"required":["n","answer"]}}}},
+ {"name":"evals_submit_self","app":"evals","kind":"prepare","title":"Submit their self-eval","description":"Send the self-eval to their evaluator. The page lists what is still empty.","words":"self evaluation send hand in","props":{"id":{"type":"string","maxLength":40,"description":"Leave out for the open draft"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}}},
+ {"name":"evals_to_do","app":"evals","kind":"read","title":"Evaluations to write","description":"For people who evaluate: self-evals sent to them and how far each one is, who hasn't sent one, their own drafts, and evaluations they were asked for input on.","words":"queue waiting inbox pending who has not sent","props":{"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"evals_start","app":"evals","kind":"do","title":"Start an evaluation","description":"Start a draft about someone, from the self-eval they sent in if there is one. Nobody is told.","words":"review write begin new","props":{"person":{"type":"string","maxLength":200,"description":"Who it is about"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"form":{"type":"string","maxLength":80,"description":"Only for another form than the usual one"}},"required":["person"]},
+ {"name":"evals_form","app":"evals","kind":"read","title":"The form of an evaluation they write","description":"What to rate with every level described, the boxes to write in, what is there now, notes from input, and what is still missing.","words":"draft rubric review write","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"}},"required":["id"]},
+ {"name":"evals_write","app":"evals","kind":"do","title":"Write in an evaluation","description":"Save words and ratings in their own draft. Only ratings the person told you: never suggest, guess or fill one in.","words":"draft rate score review","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"version":{"type":"string","maxLength":20,"description":"From evals_form"},"ratings":{"type":"array","maxItems":60,"items":{"props":{"what":{"type":"string","description":"As on the form"},"rating":{"type":"string","maxLength":12,"description":"1 to the top level, NO for not observed, none to take it out"}},"required":["what","rating"]}},"words":{"type":"array","maxItems":20,"items":{"props":{"title":{"type":"string","description":"The box"},"text":{"type":"string","maxLength":8000,"description":"The whole text"}},"required":["title","text"]}},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"subsystem":{"type":"string","maxLength":80},"review_date":{"type":"string","format":"date"},"input_from":{"type":"array","maxItems":10,"description":"Who gives input: all of them"}},"required":["id","version"]},
+ {"name":"evals_set_stage","app":"evals","kind":"prepare","title":"Finish or share an evaluation","description":"Move an evaluation they wrote: finished (others may read it), shared (the person reads it), not_shared, or back to draft.","words":"complete publish submit draft","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"stage":{"type":"string","enum":["finished","shared","not_shared","draft"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id","stage"]},
+ {"name":"evals_meeting","app":"evals","kind":"prepare","title":"Set an eval meeting","description":"Set, move or take off the meeting about a finished evaluation they wrote.","words":"schedule talk","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"at":{"type":"string","maxLength":20,"description":"Like 2027-03-31 18:00. Leave out to take it off"},"place":{"type":"string","maxLength":200},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id"]},
+ {"name":"evals_comment","app":"evals","kind":"do","title":"Comment on their own evaluation","description":"Save this person's comments on an evaluation of them that they can read. Its evaluator sees them.","words":"reply feedback respond","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"text":{"type":"string","maxLength":4000,"description":"The whole text"},"was":{"type":"string","description":"What it says now, to replace it"}},"required":["id","text"]},
+ {"name":"evals_input_note","app":"evals","kind":"do","title":"Give input on an evaluation","description":"Save the note this person was asked for on somebody's evaluation. Only its evaluator reads it.","words":"feedback lead","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"text":{"type":"string","maxLength":4000,"description":"The whole note. Empty takes it away"},"was":{"type":"string","description":"What it says now, to replace it"}},"required":["id","text"]},
+ {"name":"evals_delete_draft","app":"evals","kind":"prepare","title":"Delete their draft","description":"Delete a self-eval or an evaluation they are writing, while it is a draft.","words":"remove","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id"]},
+ {"name":"evals_summary","app":"evals","kind":"read","title":"Averages of evaluations","description":"Average ratings by semester for the team, each division, subsystem or question, or the list of evaluations with their scores.","words":"statistics scores results trends","props":{"by":{"type":"string","enum":["team","division","subsystem","question","eval"]},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"limit":{"type":"integer","min":1,"max":50}},"permissions":["evals.view"]},
+ {"name":"evals_compare","app":"evals","kind":"read","title":"Compare with the time before","description":"The scores of an evaluation next to the one of the semester before, for the same person.","words":"last time progress change trend","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"}},"required":["id"]},
+ {"name":"evals_who","app":"evals","kind":"read","title":"Who evaluates whom","description":"The evaluation chart by position. People who assign evaluations also see the exceptions, and who evaluates a person.","words":"chart assigned evaluator","props":{"person":{"type":"string","maxLength":200,"description":"Full name, email, or me"},"everyone":{"type":"boolean","description":"Each person, for one kind"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"evals_assign","app":"evals","kind":"prepare","title":"Change who evaluates someone","description":"Add or take away an exception to the chart: a person or a position, evaluated by a person or a position.","words":"assignment evaluator","props":{"action":{"type":"string","enum":["add","remove"]},"who":{"type":"string","maxLength":200,"description":"A person or a position"},"by":{"type":"string","maxLength":200,"description":"The same"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action","who","by"],"permissions":["evals.assign"]},
+ {"name":"evals_save_chart","app":"evals","kind":"prepare","title":"Change the evaluation chart","description":"For one position: who evaluates it, who gives feedback, where it sits, which kind and form. What you leave out stays.","words":"positions hierarchy reports to","props":{"position":{"type":"string","maxLength":60},"evaluated_by":{"type":"array","description":"Positions, all of them"},"feedback_from":{"type":"array","description":"The same"},"feedback_picked_from":{"type":"array","description":"The same"},"under":{"type":"string","maxLength":60,"description":"Position above it, or empty"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"form":{"type":"string","maxLength":80},"about":{"type":"string","maxLength":400},"take_off":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["position"],"permissions":["evals.assign"]},
+ {"name":"evals_change_evaluator","app":"evals","kind":"prepare","title":"Give an evaluation to another evaluator","description":"Someone else writes an evaluation that isn't finished, or gets a self-eval that was sent in.","words":"reassign","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"to":{"type":"string","maxLength":200,"description":"Full name or email"},"reason":{"type":"string","maxLength":500,"description":"Kept with it"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id","to"],"permissions":["evals.assign"]},
+ {"name":"evals_questions","app":"evals","kind":"read","title":"Their own self-eval questions","description":"The questions people answer in a self-eval they send to this person, with the version for a change.","words":"questionnaire","props":{},"permissions":["evals.write"]},
+ {"name":"evals_save_questions","app":"evals","kind":"do","title":"Change their self-eval questions","description":"Replace the questions of self-evals sent to this person: the whole list.","words":"questionnaire edit","props":{"questions":{"type":"array","maxItems":20,"description":"All of them, in order","items":{"props":{"question":{"type":"string","maxLength":500},"hint":{"type":"string","maxLength":200}},"required":["question"]}},"version":{"type":"string","maxLength":20,"description":"From evals_questions"}},"required":["questions","version"],"permissions":["evals.write"]},
+ {"name":"evals_setup","app":"evals","kind":"read","title":"Kinds, forms and questionnaires","description":"How Solar Evals is set up: kinds and who reads what, forms with their versions and level descriptions, questionnaires, groups.","words":"rubric types settings template","props":{"kind":{"type":"string","maxLength":60},"form":{"type":"string","maxLength":80},"form_version":{"type":"string","maxLength":60},"questionnaire":{"type":"string","maxLength":80}}},
+ {"name":"evals_save_questionnaire","app":"evals","kind":"prepare","title":"Change a questionnaire","description":"Add, change, rename or remove a questionnaire that kinds of self-eval can use.","words":"questions template","props":{"name":{"type":"string","maxLength":80},"new_name":{"type":"string","maxLength":80},"questions":{"type":"array","maxItems":20,"description":"All of them, in order","items":{"props":{"question":{"type":"string","maxLength":500},"hint":{"type":"string","maxLength":200}},"required":["question"]}},"remove":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["name"],"permissions":["evals.templates"]},
+ {"name":"evals_save_form","app":"evals","kind":"prepare","title":"Change an evaluation form","description":"Save a new version of a form with rows or boxes changed, add a form based on another, rename or remove one.","words":"rubric template criteria version","props":{"action":{"type":"string","enum":["new_version","new_form","rename","remove_version","remove_form"]},"form":{"type":"string","maxLength":80,"description":"The form, or the one to start from"},"new_name":{"type":"string","maxLength":80},"version_name":{"type":"string","maxLength":60,"description":"Like Spring 2027"},"about":{"type":"string","maxLength":500,"description":"What changed"},"to_rate":{"type":"array","maxItems":40,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"As it is now, or new"},"new_name":{"type":"string"},"about":{"type":"string"},"levels":{"type":"array","maxItems":10,"description":"A description for each level, lowest first"},"part":{"type":"string","description":"For a new one: the page"},"remove":{"type":"boolean"}},"required":["name"]}},"to_write":{"type":"array","maxItems":20,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"The box's title"},"new_name":{"type":"string"},"part":{"type":"string"},"remove":{"type":"boolean"}},"required":["name"]}},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action","form"],"permissions":["evals.templates"]}
 ]$json$);
 
 select public.migration_done(174, '174_ai_people_and_events.sql');
