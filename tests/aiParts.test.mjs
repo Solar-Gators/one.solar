@@ -1,4 +1,4 @@
-/** What a person's AI can do in Inventory (migration 175), and never more than they can.   node tests/aiParts.test.mjs */
+/** What a person's AI can do in Inventory (migration 176), and never more than they can.   node tests/aiParts.test.mjs */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { level, forecast, takeFrom, matchLine, unitsPer, putInto, placeCode } from '../orders/js/inventory/simple.js';

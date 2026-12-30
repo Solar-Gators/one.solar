@@ -1,7 +1,7 @@
 -- What a person can do in Orders, Finances, Sponsors and Inventory, their AI can do too (173: one row in ai_abilities and one function each; docs/ai-access.md).
 -- Rules that live only in the website's pages are kept here as well, and tests/aiMoney… and aiParts… compare each of those with the page's own code:
 -- a refund is never more than what's left of the purchase, a sponsor's money has an amount, a blind count hides what was expected.
-select public.migration_begin(175);
+select public.migration_begin(176);
 
 -- ---- Shared -----------------------------------------------------------------------------------------------------------
 
@@ -3311,4 +3311,4 @@ select public.ai_abilities_add($json$[
  {"name":"inventory_settings","app":"inventory","kind":"prepare","title":"Change how the inventory is counted","description":"Prepare changing how often parts are counted, blind counts, which differences a manager applies, the expiry warning, or the count class of parts.","words":"settings","props":{"days_class_a":{"type":"integer","min":1,"max":730,"description":"Count class A every this many days"},"days_class_b":{"type":"integer","min":1,"max":730},"days_class_c":{"type":"integer","min":1,"max":730},"blind_counts":{"type":"boolean"},"manager_from_dollars":{"type":"number","min":0},"manager_from_percent":{"type":"number","min":0,"max":100},"warn_days_before_expiry":{"type":"integer","min":0,"max":999},"classes":{"type":"array","maxItems":50,"items":{"props":{"part":{"type":"string","maxLength":200,"description":"Its name, SKU or id"},"class":{"type":"string","enum":["A","B","C"]}},"required":["part","class"]}}},"permissions":["inventory.manage"],"instead":"An inventory manager does this."}
 ]$json$);
 
-select public.migration_done(175, '175_ai_money_and_parts.sql');
+select public.migration_done(176, '176_ai_money_and_parts.sql');

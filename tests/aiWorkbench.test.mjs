@@ -1,15 +1,16 @@
-/** What a person's AI can do in Workbench, the Inbox and around any record (174), beside the tools of aiAbilities.test.mjs. */
+/** What a person's AI can do in Workbench, the Inbox and around any record (175), beside the tools of aiAbilities.test.mjs. */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ANSWER, onSchedule } from '../orders/js/projects/onSchedule.js';
 import { workload } from '../orders/js/projects/core.js';
 import { occurrences } from '../orders/js/projects/schedule.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
+import { migrationFiles } from './support/supabase-stub.mjs';
 
 const t = await aiTeam();
 const { db, one, all, by, admin } = t;
 const plain = /^(?!That didn't work)/;   // refused in words a person understands, not by a technical error
-const { test, done } = tests('Workbench and Inbox, through an AI (174)');
+const { test, done } = tests('Workbench and Inbox, through an AI (175)');
 
 // A division with one subsystem and its Space, a hidden Space, and who is who
 const div = (await one(`insert into org_divisions (name) values ('Q Electrical') returning id`)).id;
@@ -697,7 +698,7 @@ await test('the history leaves out links to apps the team left out', async () =>
 
 await test('only for people on the team: every ability here, and every page before a yes, refuses a guest and a former member', async () => {
   const former = await t.person('Fay Former', ['alumni']);
-  const mine = [...new Set([...readFileSync(new URL('../supabase/migrations/174_ai_workbench.sql', import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
+  const mine = [...new Set([...readFileSync(new URL(`../supabase/migrations/${migrationFiles().find((f) => f.endsWith('_ai_workbench.sql'))}`, import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
   assert.ok(mine.length > 90);
   for (const who of [guest, former]) for (const name of mine) await assert.rejects(t.raw(who, name, {}), undefined, name);   // in these words, or already because it finds no such Space
   assert.deepEqual((await all("select proname from pg_proc where proname = any($1) and prosrc not like '%perform ai_team_only();%'", [mine.map((x) => 'aix_' + x)])).map((x) => x.proname), []);

@@ -1,4 +1,4 @@
-/** Money through an AI: what counts already changes only with the person's yes, a refund is never more than what is left, and a season that ended says what the page says (migration 175).   node tests/aiMoneySafe.test.mjs */
+/** Money through an AI: what counts already changes only with the person's yes, a refund is never more than what is left, and a season that ended says what the page says (migration 176).   node tests/aiMoneySafe.test.mjs */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { countsIn, ledgerLines, refundOf, setLedgerSettings } from '../orders/js/ledger.js';

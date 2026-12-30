@@ -1,4 +1,4 @@
-/** What a person's AI can do in Finances and Sponsors (migration 175), and never more than they can.   node tests/aiMoney.test.mjs */
+/** What a person's AI can do in Finances and Sponsors (migration 176), and never more than they can.   node tests/aiMoney.test.mjs */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ledgerLines, countsIn, fundAmounts, setLedgerSettings } from '../orders/js/ledger.js';

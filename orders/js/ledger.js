@@ -170,7 +170,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
 
 /** What a refund's line is called. A request's says its number first: refunds of before 144 are found by it. */
 export const refundText = (description, number = '') => `Refund: ${number ? `${number} ` : ''}${description}`.slice(0, 200);
-/** Which purchase a refund is for: an order, or a purchase of our own (175). Its words can change, and two purchases can have one name. */
+/** Which purchase a refund is for: an order, or a purchase of our own (176). Its words can change, and two purchases can have one name. */
 export const refundOf = (l) => (l.request ? { refund_of: l.request.id } : l.purchaseId ? { refund_of_purchase: l.purchaseId } : {});
 /** What can still come back for a purchase. */
 export const refundLeft = (l) => Math.max(0, round((l.amount || 0) - (l.refunded || 0)));

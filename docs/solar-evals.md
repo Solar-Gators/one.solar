@@ -18,6 +18,7 @@ People with **Set up Solar Evals** (`evals.types`, Admin and E-board by default)
 - **Self-eval questionnaire:** on or off. The questions come from each evaluator's own list, or from a shared questionnaire.
 - **Steps:** whether there's a meeting, and whether the person can comment on their eval.
 - **Who sees what, and when:** for the self-eval answers and for the eval: the person evaluated, the evaluator, the people giving input, "See all evals", and one more group you choose (e.g. the E-board position). The database enforces this.
+- **An eval about you** follows the row for the person evaluated, whatever else your roles let you read: a Chief Engineer, the E-board and Admins read their own when any member would (174). It's yours by account, by the self-eval it came from, or by the email address on it. If you wrote it, you keep reading it. Until then it isn't in your list, your Summary, Deleted evals, Check these rules, the message log or your AI's answers.
 - **Emails:** self-eval submitted, asked for input, eval finished, meeting scheduled, eval shared.
 
 At the top, **How a … eval goes** spells out the flow in plain words as you change it, and it warns you about anything that won't work.
@@ -64,11 +65,11 @@ Set per eval type in **Setup**; the database enforces each one, so nobody gets a
 
 **Hand over their work…** (see [Maintaining](MAINTAINING.md)) includes the evaluations they still had to write. One without a word in it can go to somebody who may evaluate that person. One that already has words in it stays; use **Change the evaluator** below for it. Nobody sees any text in the window.
 
-An evaluation that was **finished but never shared** can be taken over by an Admin once its writer has left (never one about that Admin). The Admin can read it, share it and stop sharing it. The writer's name stays on it, and the words can't be changed.
+An evaluation that was **finished but never shared** can be taken over by an Admin once its writer has left (never one about that Admin). The Admin can read it, share it and stop sharing it. The writer's name stays on it, and the words can't be changed. Evaluations about you, and a self-eval you sent in, are for somebody else to hand over.
 
 ## Changing the evaluator (059)
 
-Picked the wrong CE? Whoever can **Assign evaluators** (Admin and the President) sees **Change evaluator…** in the **⋯** at the end of each row on Evaluations. On a self-eval it changes who it goes to, and an evaluation already started from it moves along while it's still a draft (the new evaluator carries on with what's written); on an evaluation it changes who writes it. It works even when the assignments or the chart say someone else. A finished or shared evaluation has to go back to a draft first. Each change is kept with who, when and why, and the new evaluator is told about a submitted self-eval.
+Picked the wrong CE? Whoever can **Assign evaluators** (Admin and the President) sees **Change evaluator…** in the **⋯** at the end of each row on Evaluations. On a self-eval it changes who it goes to, and an evaluation already started from it moves along while it's still a draft (the new evaluator carries on with what's written); on an evaluation it changes who writes it. It works even when the assignments or the chart say someone else. A finished or shared evaluation has to go back to a draft first. Each change is kept with who, when and why, and the new evaluator is told about a submitted self-eval. A self-eval you sent in yourself is moved by somebody else who can assign evaluators; before that, take it back and pick another evaluator.
 
 ## Deleting a wrong eval (059)
 
@@ -76,7 +77,7 @@ Someone made an eval by mistake (the wrong type, the wrong person, a duplicate)?
 
 ## Troubleshooting: see every eval (055)
 
-**See every eval (troubleshooting)** (`evals.all`, given to nobody by default; an Admin can tick it in Admin → Roles & permissions while it's needed) reads every evaluation, drafts included, and every submitted self-eval, whatever each type's "Who sees what" says. It's read only: it doesn't let anyone change, finish, share or delete an eval, and nobody is told. The eval shows a note saying why you can read it. Self-eval drafts stay private, and so do input notes. Untick it in Admin → Roles & permissions once you're done troubleshooting.
+**See every eval (troubleshooting)** (`evals.all`, given to nobody by default; an Admin can tick it in Admin → Roles & permissions while it's needed) reads every evaluation, drafts included, and every submitted self-eval, whatever each type's "Who sees what" says, except the ones about themselves. It's read only: it doesn't let anyone change, finish, share or delete an eval, and nobody is told. The eval shows a note saying why you can read it. Self-eval drafts stay private, and so do input notes. Untick it in Admin → Roles & permissions once you're done troubleshooting.
 
 **Divisions & subsystems (056).** Once people are in their divisions and subsystems (My account, or People → Edit), a self-eval fills in their subsystem and division form, a new eval about someone does the same, and the input picker lists people from the same subsystem first. See docs/orders.md → Divisions & subsystems for people.
 

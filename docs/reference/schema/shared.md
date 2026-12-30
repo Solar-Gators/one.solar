@@ -15,9 +15,9 @@ id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot j
 Read: `(( SELECT is_member() AS is_member) AND (((kind = 'sponsor_card'::text) AND ( SELECT has_permission('sponsors.edit'::text) AS has_permission)) OR ((kind = ANY…`
 
 ### notification_outbox
-id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, details_cleared_at timestamptz
+id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, details_cleared_at timestamptz, about_eval uuid, about_id uuid → profiles
 
-Read: `( SELECT has_permission('site.admin'::text) AS has_permission)`
+Read: `(( SELECT has_permission('site.admin'::text) AS has_permission) AND ((event <> 'eval_update'::text) OR (about_eval IS NULL) OR (NOT eval_message_closed(event,…`
 Triggers: delay_approval_messages, notification_paid_already, os_pictures_said, skip_former_member_notifications
 
 ### os_comments
@@ -139,9 +139,9 @@ Read: only through functions
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
 - `restore_deleted_record(id bigint)` → jsonb · 111:198
-- `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
-- `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
-- `retry_notification_anyway(id bigint)` → void · 142:647 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
+- `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
+- `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
+- `retry_notification_anyway(id bigint)` → void · 174:274 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
 - `search_everything(q text, limit int)` → jsonb · 167:151 · Orders (the first block) are also found by a number they had.
 - `search_everything_143(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
@@ -169,7 +169,7 @@ Read: only through functions
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 158:133 · 153's; new: a "Moved" email is dropped when the event moved again, and "Are you coming?" once they've answere…
-- `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 036:476
+- `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 174:142
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_keep_pictures(new text, old text, kind text, ref text)` → void · 164:228
 - `os_leads_only()` → jsonb · 164:56

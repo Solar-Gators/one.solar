@@ -24,7 +24,7 @@ async function test(name, fn) {
 const q = async (sql, params) => (await db.query(sql, params)).rows;
 
 // Short lists (setup, one row per season…) measured as fast enough to leave alone. Don't add to this list.
-const SHORT = new Set(`archive_imports deleted_requests eval_assignments eval_chart eval_deletions eval_evaluator_changes eval_groups
+const SHORT = new Set(`archive_imports deleted_requests eval_assignments eval_chart eval_groups
   eval_input_notes eval_questionnaires eval_questions eval_questions_archive eval_templates eval_tracks eval_type_history eval_types finance_seasons
   finance_sheets import_batches inventory_categories inventory_counts inventory_import_batches inventory_locations org_divisions org_subsystems
   pm_key_dates removed_people schema_baseline schema_migrations season_answers season_changes season_handovers season_plans
