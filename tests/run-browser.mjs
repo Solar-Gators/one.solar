@@ -1,6 +1,6 @@
 /**
  * Shares the browser tests (tests/e2e/*.spec.mjs) between machines by how long they take, so none is left with most
- * of the work. GitHub runs `node tests/run-browser.mjs 1/8` … `8/8` at the same time.
+ * of the work. GitHub runs `node tests/run-browser.mjs 1/10` … `10/10` at the same time.
  *
  * browser-times.json is what each file took on GitHub, in seconds. It only decides who runs what: a file that isn't in it
  * still runs. `npm run test:times` refreshes it (tools/test-times.mjs).
@@ -37,7 +37,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.error(`Nothing for share ${i} of ${n}: use fewer machines.`);
     process.exit(1);
   }
-  console.log(`Share ${i} of ${n} (about ${mine.seconds}s): ${mine.files.join(', ')}`);
+  console.log(`Share ${i} of ${n} (${mine.seconds}s of tests, two at a time): ${mine.files.join(', ')}`);
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const r = spawnSync(process.execPath, [cli, 'test', ...mine.files.map((f) => `tests/e2e/${f}`), ...process.argv.slice(3)],
     { stdio: 'inherit', cwd: fileURLToPath(new URL('../', import.meta.url)) });

@@ -6,6 +6,7 @@
  * was recorded first: that says nothing about the car, and it's what used to put a connector next to one random end.
  *
  * No page and no React in here, so tests/gatorwire.test.mjs can run it. `npm run gatorwire` copies it to gatorwire/.
+ * What an AI reads and writes follows the same rules in SQL (aix_gw_* in migration 173): tests/aiGatorwire.test.mjs compares them.
  *
  * Words used below:
  *   node     an item (component), a connector or a splice (junction)

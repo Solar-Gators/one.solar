@@ -7,6 +7,7 @@
  *   await t.does(mel, 'some_ability', { … });       // do, and the data
  *   await t.refused(/words/, mel, 'some_ability', { … });    // must be refused, in these words
  *   await t.by(mel, 'gw_home');                     // the same person on the website
+ *                                                   // for one to prepare, each field is tried too: the page must show it, or refuse it
  *   await t.confirm(mel);                           // the person says yes, on the website, to what waits last
  */
 import assert from 'node:assert/strict';
@@ -28,7 +29,52 @@ export async function aiTeam(options) {
   const call = async (fn, ...args) => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r;
   const by = (uid, fn, ...args) => as(uid, () => call(fn, ...args));
   /** One tool of the AI's, with whatever it answers. The count of calls a minute starts again each time. */
-  const tool = async (uid, name, args = {}) => { await db.query('delete from ai_log'); return as(uid, () => call('ai_run', name, JSON.stringify(args)), AI); };
+  const tool = async (uid, name, args = {}) => {
+    await db.query('delete from ai_log');
+    const r = await as(uid, () => call('ai_run', name, JSON.stringify(args)), AI);
+    if (name === 'do' && r.data?.waiting) await showsAll(uid, args.name, typeof args.fields === 'string' ? JSON.parse(args.fields) : args.fields || {});
+    return r;
+  };
+
+  /**
+   * The rule for everything that is prepared (173): whatever the AI passes, the person sees on the page before the yes, in full, or it is refused.
+   * So each field of a call that worked is changed in turn. A text gets a mark at its end, short and as long as it may be: the page must have it.
+   * Where a mark is refused (a name, a date, one of a list), leaving the field out must change the page; so must another number, or the other answer to a yes or no.
+   */
+  async function showsAll(uid, name, fields) {
+    const { takes } = await one('select takes from ai_abilities where name = $1', [name]);
+    const page = async (f) => {
+      if ((await one('select ai_args_problem($1, $2) as r', [JSON.stringify(takes), JSON.stringify(f)])).r) return null;
+      try { return JSON.stringify((await as(uid, () => call('ai_shows_now', name, JSON.stringify(f)), AI)).page).toLowerCase(); } catch { return null; }
+    };
+    const asIs = await page(fields);
+    assert.ok(asIs, `${name}: what waits can't be shown`);
+    const hidden = [];
+    const at = (path, change) => { const f = structuredClone(fields); let o = f; for (const k of path.slice(0, -1)) o = o[k]; change(o, path.at(-1)); return f; };
+    const differs = async (f) => { const p = await page(f); return p === null ? null : p !== asIs; };
+    async function walk(v, path) {
+      const where = path.join('.');
+      if (v && typeof v === 'object') { for (const k of Object.keys(v)) await walk(v[k], [...path, Array.isArray(v) ? Number(k) : k]); return; }
+      if (typeof v === 'string') {
+        let taken = false;
+        for (const n of [0, 100, 900, 3900]) {
+          const mark = `zzq${'m'.repeat(n)}end`;
+          const p = await page(at(path, (o, k) => { o[k] = `${v}${mark}`; }));
+          if (p === null) continue;
+          taken = true;
+          if (!p.includes(mark)) { hidden.push(`${where} (a text of ${v.length + mark.length} characters)`); return; }
+        }
+        if (taken) return;
+      } else if (typeof v === 'boolean' || typeof v === 'number') {
+        const other = await differs(at(path, (o, k) => { o[k] = typeof v === 'boolean' ? !v : v + 1; }));
+        if (other === false) hidden.push(where);
+        if (other !== null) return;
+      }
+      if (await differs(at(path, (o, k) => { if (Array.isArray(o)) o.splice(k, 1); else delete o[k]; })) === false) hidden.push(where);
+    }
+    for (const k of Object.keys(fields)) await walk(fields[k], [k]);
+    assert.deepEqual(hidden, [], `${name}: the page the person confirms on must show these fields in full, or aix_${name}_shows must refuse them`);
+  }
   const good = async (uid, name, args) => { const r = await tool(uid, name, args); assert.equal(r.error, undefined, `${name} ${args?.name ?? ''}: ${r.error}`); return r.data; };
   const kind = async (name) => (await one('select kind from ai_abilities where name = $1', [name]))?.kind;
   const use = async (uid, name, fields = {}) => tool(uid, (await kind(name)) === 'read' ? 'look_up' : 'do', { name, fields });

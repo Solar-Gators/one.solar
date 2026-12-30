@@ -105,7 +105,7 @@
   "anon": false
  },
  "ai_confirm_end": {
-  "args": "p_id uuid",
+  "args": "p_id uuid, p_said text",
   "returns": "jsonb",
   "anon": false
  },
@@ -166,6 +166,11 @@
  },
  "ai_form_says": {
   "args": "p_type uuid, p_all boolean",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_full": {
+  "args": "p text",
   "returns": "text",
   "anon": false
  },

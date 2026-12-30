@@ -122,6 +122,20 @@ await test('an Admin sees all of it, each kind with who could take it; what is o
   assert.doesNotMatch(JSON.stringify(l), PRIVATE);
 });
 
+await test('what somebody bought at a competition stays with them, and doesn\'t stop the rest', async () => {
+  const trip = (await one(`insert into finance_trips (name, season, starts_on, ends_on, category, free_limit) values ('Competition', current_season(), os_today(), os_today(), 'Travel', 0) returning id`)).id;
+  const bought = (await by(gabe, 'trip_add', randomUUID(), trip, JSON.stringify({ amount: '20', what: 'Ice' }))).id;
+  assert.equal((await one('select status from requests where id = $1', [bought])).status, 'Submitted');
+  assert.equal(group(await list(ada), 'request').n, 2, 'the draft and the order');
+  const id = randomUUID();
+  await save(ada, [line('request', draft, javi)], id);
+  const has = async (r) => (await one('select created_by from requests where id = $1', [r])).created_by;
+  assert.deepEqual([await has(draft), await has(bought)], [javi, gabe]);
+  await by(ada, 'hand_over_undo', id);
+  await db.query('delete from requests where id = $1', [bought]);
+  await db.query('delete from finance_trips where id = $1', [trip]);
+});
+
 await test('whoever they picked for the role next comes first', async () => {
   await db.query(`insert into season_handovers (season, role, sub, from_user, to_user) values ('2027-2028', 'subsystem_lead', $1, $2, $3)`, [chassis, gabe, javi]);
   const l = await list(ada);

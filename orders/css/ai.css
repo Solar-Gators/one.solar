@@ -39,13 +39,16 @@
 .ai-change > div { padding: 8px 12px; }
 .ai-change > div + div { border-left: 1px solid var(--border); background: var(--st-info-bg); color: var(--st-info-fg); }
 .ai-change dt { font-size: var(--fs-xs); opacity: .85; }
-.ai-change dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ai-change dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line; }
 .ai-about { font-weight: 600; }
 .ai-facts { margin: 8px 0; }
 .ai-facts > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 2px 12px; padding: 4px 0; }
 .ai-facts dt { color: var(--muted); }
-.ai-facts dd { margin: 0; }
+.ai-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.ai-was, .ai-will { display: block; }
+.ai-was { color: var(--muted); }
 .ai-items ul { margin: 4px 0 8px; padding-left: 20px; }
+.ai-items li, .ai-note q { overflow-wrap: anywhere; white-space: pre-line; }
 .ai-items summary { cursor: pointer; }
 .ai-note { margin: 8px 0; padding: 8px 12px; border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--r); }
 .ai-note span { display: block; font-size: var(--fs-xs); color: var(--muted); }

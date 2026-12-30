@@ -8,6 +8,7 @@
  *   notes, wire_label, harness_id, part_name, link   plain text
  *
  * No page and no React in here, so tests/gatorwire.test.mjs can run it. `npm run gatorwire` copies it to gatorwire/.
+ * What an AI reads and writes follows the same rules in SQL (aix_gw_* in migration 173): tests/aiGatorwire.test.mjs compares them.
  */
 import { contactOf, nodeOf, openView, pathOf, readDrawing, runsOfWires, wiringIndex } from './runs.js';
 import { combineLegends } from './legend.js';

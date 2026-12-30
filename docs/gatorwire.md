@@ -17,9 +17,11 @@ Sign in to one.solar and open GatorWire: the current car is there. No token, no 
 - **Start a new car:** empty, or a copy of another car with its drawing, connectors and part details. In a copy, every wire length becomes *To be decided* (untick it to keep them) and the old length goes in the wire's notes; **Parts & wires** then lists what's left to measure.
 - **Bring in a file:** a file from **Save file** becomes a car. GatorWire reads it back afterwards and says whether everything matches the file.
 
-Behind the button at the top right: **Older versions** (every save of the last week, then one a day for 90 days, then one a week; one with a name is always kept; **Bring back** makes an old one the newest, and loses nothing), **Rename**, and **Lock** (nobody can change that car until it's unlocked: for a car that's finished).
+Behind the button at the top right: **Older versions** (every save of the last week, then one a day for 90 days, then one a week; one with a name is always kept; **Bring back** makes an old one the newest, and loses nothing; what an AI changed for you is always a version of its own), **Rename**, and **Lock** (nobody can change that car until it's unlocked: for a car that's finished).
 
 An Admin chooses which divisions look after the wiring: **Who can edit** → **Choose the divisions**.
+
+**Ask your own AI.** If you connected one ([Connecting your own AI](ai-access.md)), it can answer things like *what is on pin 4 of the bulkhead plug* or *which wires go to the battery box*. With access to change the wiring, it can also fill in details and add or remove wires, connectors and pins for you. It never writes over a teammate's change, and **Older versions** brings back what it changed.
 
 ## Workflow
 1. **Upload a drawing:** bring in a `.drawio` wiring diagram. GatorWire finds every shape and asks which are components and which are just zones.

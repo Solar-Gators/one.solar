@@ -38,12 +38,14 @@ const WHAT = {
 };
 /** An ability (173) brings its own two sentences, from the database. */
 const words = (f) => { const [title, yes] = f?.what === 'ability' ? [f.title, f.yes] : WHAT[f?.what] || ['This record is gone', 'Approve']; return { title, yes }; };
+/** A row's value, all of it; a change as what it is now, and under it what it will be. */
+const factHtml = ([, now, after]) => (after === undefined ? esc(now) : `<span class="ai-was"><b>Now:</b> ${esc(now || 'Nothing')}</span><span class="ai-will"><b>After:</b> ${esc(after || 'Nothing')}</span>`);
 const factsHtml = (f) => (f.gone ? '<p>The record this was about isn\'t there any more, so there is nothing to approve.</p>' : `
   <p class="ai-about">${f.link ? `<a href="../${esc(f.link)}" target="_blank" rel="noopener"><bdi>${esc(f.name)}</bdi></a>` : `<bdi>${esc(f.what === 'setting' ? settingName(f.name) : f.name)}</bdi>`}</p>
   ${f.what === 'ability' && !f.before && !f.after ? '' : `<dl class="ai-change"><div><dt>Now</dt><dd>${esc(f.before || 'Nothing')}</dd></div><div><dt>After</dt><dd>${esc(f.after || 'Nothing')}</dd></div></dl>`}
   ${f.warning ? `<p class="hint hint-warn">${esc(f.warning)}</p>` : ''}
-  ${f.rows?.length ? `<dl class="ai-facts">${f.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-  ${f.items?.length ? `<details class="ai-items"${f.items.length <= 5 ? ' open' : ''}><summary>${f.items.length === 1 ? '1 item' : `${f.items.length} items`}</summary><ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
+  ${f.rows?.length ? `<dl class="ai-facts">${f.rows.map((r) => `<div><dt>${esc(r[0])}</dt><dd>${factHtml(r)}</dd></div>`).join('')}</dl>` : ''}
+  ${f.items?.length ? `<details class="ai-items"${f.what === 'ability' || f.items.length <= 5 ? ' open' : ''}><summary>${f.items.length === 1 ? '1 item' : `${f.items.length} items`}</summary><ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
   ${f.note ? `<div class="ai-note"><span>${f.what === 'approve' || f.what === 'ordered' ? 'Note' : 'Reason'} your AI wrote. It is saved under your name:</span><q>${esc(f.note)}</q></div>` : ''}`);
 
 /** What a tool did, and what it tried to do when it was turned down. Which record it was isn't written down. */
@@ -151,7 +153,7 @@ export async function renderYourAi(el) {
           <div id="ai-errors"></div></section>` : ''}
         ${connections.length || log?.length ? logCard() : ''}
         ${past.length ? `<section class="card"><h2 id="ai-past" tabindex="-1">Earlier requests</h2>
-          ${past.map((r) => { const [word, tone] = OUTCOME[r.state] || [r.state, 'tone-gray']; const s = readSummary(r.summary); return `<div class="ai-past"><div><strong>${esc(s.title)}</strong>${s.change ? `<p class="small">${esc(s.from || 'Nothing')} → ${esc(s.to || 'Nothing')}</p>` : ''}${r.state === 'expired' ? '<p class="muted small">It wasn\'t approved within a day, or the AI was disconnected. Nothing changed.</p>' : ''}
+          ${past.map((r) => { const [word, tone] = OUTCOME[r.state] || [r.state, 'tone-gray']; const s = readSummary(r.summary); return `<div class="ai-past"><div><strong>${esc(s.title)}</strong>${s.change ? `<p class="small">${esc(s.from || 'Nothing')} → ${esc(s.to || 'Nothing')}</p>` : ''}${r.state === 'expired' ? '<p class="muted small">It wasn\'t approved within a day, or the AI was disconnected. Nothing changed.</p>' : ''}${r.result && r.result !== 'Done.' ? `<p class="small">${esc(r.result)}</p>` : ''}
             <div class="muted small">${asker(r)}, ${esc(fmtDateTime(r.created_at))}</div></div><span class="chip-tone ${tone}">${esc(word)}</span></div>`; }).join('')}</section>` : ''}
       </div>`;
     bind(waiting);
@@ -176,9 +178,9 @@ export async function renderYourAi(el) {
         if (yes && (f.twice || ASK_TWICE.test(r.action)) && !(await ask({ title: words(f).title, text: [f.what === 'setting' ? settingName(f.name) : f.name, ...(f.before || f.after ? [`Now: ${f.before || 'Nothing'}`, `After: ${f.after || 'Nothing'}`] : []), f.warning, 'It happens right away.'].filter(Boolean).join('\n\n'), ok: words(f).yes }))) return;
         buttons.forEach((b) => (b.disabled = true));
         try {
-          await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
+          const did = await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
           recount();
-          toast(yes ? 'Done. The history says your AI prepared it and you confirmed it.' : 'Nothing changed.');
+          toast(!yes ? 'Nothing changed.' : r.action === 'ability' ? `${did?.said || 'Done.'} It stays listed under Earlier requests.` : 'Done. The history says your AI prepared it and you confirmed it.');
           await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
         } catch (err) {
           // the records moved while the page was open: show them as they are now
