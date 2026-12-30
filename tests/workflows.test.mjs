@@ -77,6 +77,16 @@ test('the browser tests are split into shards that together run all of them', ()
   assert.equal(ci.jobs.smoke.strategy['fail-fast'], false, 'every machine finishes, so one run shows every failure');
 });
 
+test('every night all layout checks run in full, on their own: read only, and no release waits for them', () => {
+  const night = load('nightly.yml');
+  assert.ok(night.on.schedule.length);
+  assert.ok(!('pull_request' in night.on) && !('push' in night.on));
+  assert.deepEqual(night.permissions, { contents: 'read' });
+  const pages = readdirSync(new URL('./e2e/', import.meta.url)).filter((f) => /^fits\w+\.spec\.mjs$/.test(f)).map((f) => f.replace('.spec.mjs', '')).sort();
+  assert.deepEqual([...night.jobs.fits.strategy.matrix.pages].sort(), pages, 'every fits file');
+  assert.ok(night.jobs.fits.steps.some((s) => s.env?.FITS === 'full'));
+});
+
 test('the times come from the logs: tests of one file added up, the middle of the runs, only files that exist', () => {
   const log = '2026-12-28T11:08:09Z   ✓    1 tests/e2e/ai.spec.mjs:75:1 › a (b) c (19.6s)\n…Z   ✓   2 tests/e2e/ai.spec.mjs:9:1 › d (1.5m)\n…Z   ✘   3 tests/e2e/ai.spec.mjs:10:1 › e (9.0s)\n';
   assert.deepEqual(secondsIn(log), { ai: 109.6 });
