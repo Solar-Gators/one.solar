@@ -50,16 +50,16 @@ export async function renderKinds(el, { config, rerender }) {
   const row = (k) => {
     const u = usage ? usage[k.id] || { projects: 0, items: 0 } : null;   // null: it couldn't be counted
     return `<tr class="${k.archived_at ? 'is-done' : ''}" data-kind-row="${esc(k.id)}">
-      <td>${swatch(k.color)} ${k.icon ? `<span aria-hidden="true">${esc(k.icon)}</span> ` : ''}<strong>${esc(k.name)}</strong>${k.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${k.archived_at ? ' <span class="chip-tone tone-gray">Retired</span>' : ''}
+      <td class="cell-primary">${swatch(k.color)} ${k.icon ? `<span aria-hidden="true">${esc(k.icon)}</span> ` : ''}<strong>${esc(k.name)}</strong>${k.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${k.archived_at ? ' <span class="chip-tone tone-gray">Retired</span>' : ''}
         ${k.description ? `<div class="muted small">${esc(k.description)}</div>` : ''}</td>
-      <td>${esc(LEVELS.find(([n]) => n === k.level)?.[1] || String(k.level))}</td>
-      <td>${u ? `${u.projects} Space${u.projects === 1 ? '' : 's'}` : '—'}</td><td>${u ? `${u.items} item${u.items === 1 ? '' : 's'}` : '—'}</td>
+      <td data-label="Where it sits">${esc(LEVELS.find(([n]) => n === k.level)?.[1] || String(k.level))}</td>
+      <td data-label="Shown in">${u ? `${u.projects} Space${u.projects === 1 ? '' : 's'}` : '—'}</td><td data-label="Used by">${u ? `${u.items} item${u.items === 1 ? '' : 's'}` : '—'}</td>
       <td>${mayEdit ? `<button type="button" class="btn btn-sm" data-edit-kind="${esc(k.id)}" aria-label="Change ${esc(k.name)}">Change</button>` : ''}</td></tr>`;
   };
   el.innerHTML = `${header(appTitle('projects', 'Kinds of work'), 'One list for the whole team: the same name, icon and color in every Space, so the timelines read the same everywhere.',
     mayEdit ? '<button type="button" class="btn" data-new-kind>+ New kind of work</button>' : '')}
     <section class="card">
-      ${kinds.length ? `<div class="table-wrap"><table class="table pm-table pm-kinds"><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>
+      ${kinds.length ? `<div class="table-wrap"><table class="table pm-table pm-kinds stack-mobile" data-fit><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>
         <tbody>${kinds.map(row).join('')}</tbody></table></div>` : '<p class="muted">No kinds of work yet.</p>'}
       <p class="hint">${mayEdit ? 'A new kind goes into every Space at once. A Space that doesn\'t use one can hide it (Space Settings → Kinds of work); each Space also picks the kind\'s workflow there.'
         : 'Subsystem Leads, Chief Engineers, the E-board and Admins change this list. Ask one if your subsystem needs a new kind of work.'}</p>

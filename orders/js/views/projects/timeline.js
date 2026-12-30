@@ -36,7 +36,7 @@ import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '..
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
 import { picturesReady } from '../../textPictures.js';
-import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
@@ -531,22 +531,24 @@ export async function renderTimeline(el, scope) {
   const head = () => {
     const cell = (cls, d, end, text, title = '') => `<span class="${cls}" style="left:${(d - first) * px}px;width:${(end - d) * px}px"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
     const top = (d, end, text) => (text ? `<span class="pm-g-month" data-stick="${(d - first) * px},${(end - first) * px}" style="left:${(d - first) * px}px;max-width:${(end - d) * px}px">${esc(text)}</span>` : '');
+    // the Today label stands on this row: a number it would half cover is left out
+    const covered = (mid) => tday >= first && tday <= last && Math.abs(mid - (x(today) + px / 2)) < 31;
     let months;
     let weeks;
     if (tier === 'month') {
       // far out: years on top, months below
       months = yearStarts.map((d, n) => top(d, yearStarts[n + 1] ?? last + 1, (yearStarts[n + 1] ?? last + 1) - d >= 6 / px ? String(new Date(d * 864e5).getUTCFullYear()) : '')).join('');
-      weeks = monthStarts.map((d, n) => cell('pm-g-wk', d, monthStarts[n + 1] ?? last + 1, monthName(d, ((monthStarts[n + 1] ?? last + 1) - d) * px, false),
+      weeks = monthStarts.map((d, n) => cell('pm-g-wk', d, monthStarts[n + 1] ?? last + 1, covered(((d + (monthStarts[n + 1] ?? last + 1)) / 2 - first) * px) ? '' : monthName(d, ((monthStarts[n + 1] ?? last + 1) - d) * px, false),
         new Date(d * 864e5).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }))).join('');
     } else {
       months = monthStarts.map((d, n) => {
         const end = monthStarts[n + 1] ?? last + 1;
         return top(d, end, monthName(d, (end - d) * px, true));
       }).join('');
-      weeks = tier === 'week' ? weekStarts.map((d) => `<span class="pm-g-wk" style="left:${(d - first) * px}px;width:${7 * px}px">${weekLabel(d)}</span>`).join('')
+      weeks = tier === 'week' ? weekStarts.map((d) => `<span class="pm-g-wk" style="left:${(d - first) * px}px;width:${7 * px}px">${covered((d - first + 3.5) * px) ? '' : weekLabel(d)}</span>`).join('')
         : Array.from({ length: last - first + 1 }, (_, n) => {
           const date = new Date((first + n) * 864e5);
-          return `<span class="pm-g-wk is-day${date.getUTCDay() === 0 || date.getUTCDay() === 6 ? ' is-weekend' : ''}" style="left:${n * px}px;width:${px}px" title="${esc(date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }))}">${date.getUTCDate()}</span>`;
+          return `<span class="pm-g-wk is-day${date.getUTCDay() === 0 || date.getUTCDay() === 6 ? ' is-weekend' : ''}" style="left:${n * px}px;width:${px}px" title="${esc(date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }))}">${covered((n + 0.5) * px) ? '' : date.getUTCDate()}</span>`;
         }).join('');
     }
     // Team dates, phases and car cycles have their own row under the months; when two would overlap, the second goes
@@ -766,7 +768,7 @@ export async function renderTimeline(el, scope) {
       const late = h.late ? `<span class="pm-g-chip is-warn" title="Items in ${esc(h.name)} past their due date">${h.late} late</span>` : '';
       if (h.kind === 'group') {
         return `<div class="pm-g-label is-group is-header is-level is-group-by" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">${toggle}
-          <span class="pm-g-title">${esc(h.name)}</span>
+          <span class="pm-g-title" title="${esc(h.name)}">${esc(h.name)}</span>
           <span class="pm-g-label-end">${late}${doneText(h)}<span class="muted small">${h.count} item${h.count === 1 ? '' : 's'}</span></span></div>`;
       }
       if (h.kind !== 'project') {
@@ -776,7 +778,7 @@ export async function renderTimeline(el, scope) {
       }
       return `<div class="pm-g-label is-group is-header" data-ri="${n}" style="height:${HROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
         ${toggle}
-        <a class="pm-g-title" href="${projectHref(h.key, 'timeline')}">${esc(h.name)}</a>${st.closed.has(pid) ? late : ''}
+        <a class="pm-g-title" href="${projectHref(h.key, 'timeline')}" title="${esc(h.name)}">${esc(h.name)}</a>${st.closed.has(pid) ? late : ''}
         <span class="pm-g-label-end">${doneText(r.header)}${can(b, pid, 'create') ? `<button type="button" class="pm-g-more" data-add-root="${esc(pid)}" title="Add to ${esc(r.header.name)}" aria-label="Add to ${esc(r.header.name)}">+</button>` : ''}</span></div>`;
     }
     const i = r.item;
@@ -1145,7 +1147,7 @@ export async function renderTimeline(el, scope) {
 
   const closePops = (except) => el.querySelectorAll('details.pm-pop[open]').forEach((d) => d !== except && d.removeAttribute('open'));
   el.querySelectorAll('details.pm-pop').forEach((d) => d.addEventListener('toggle', () => {
-    if (d.open) (closePops(d), (st.pop = d.dataset.pop));
+    if (d.open) (closePops(d), (st.pop = d.dataset.pop), popInView(d));
     else if (st.pop === d.dataset.pop) st.pop = '';
   }));
 

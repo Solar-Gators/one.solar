@@ -686,10 +686,20 @@ export const moreMenu = (items, label = 'More') => {
   return list.length ? `<details class="pm-pop pm-dots"><summary class="btn btn-sm" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="pm-more-pop">${list.map(([attr, l]) => `<button type="button" ${attr}>${l}</button>`).join('')}</div></details>` : '';
 };
 // a click outside an open toolbar menu closes it; a click on one of its buttons closes it too
+/** An open menu that would leave the screen at the right moves left until it fits. */
+export function popInView(d) {
+  const body = d.open && d.querySelector(':scope > :not(summary)');
+  if (!body) return;
+  body.style.translate = '';
+  const { left, right } = body.getBoundingClientRect();
+  const over = right - (document.documentElement.clientWidth - 8);
+  if (over > 0) body.style.translate = `${-Math.min(over, left - 8)}px 0`;
+}
 let popsBound = false;
 function bindPops() {
   if (popsBound) return;
   popsBound = true;
+  document.addEventListener('toggle', (e) => e.target.matches?.('details.pm-pop') && popInView(e.target), true);   // toggle doesn't bubble
   document.addEventListener('click', (e) => {
     document.querySelectorAll('details.pm-pop[open]').forEach((d) => {
       if (!d.contains(e.target) || (e.target.closest('button') && !e.target.closest('summary') && !d.classList.contains('pm-filter-pop'))) d.removeAttribute('open');

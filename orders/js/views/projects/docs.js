@@ -87,11 +87,11 @@ export async function renderDocs(el, scope) {
       <select data-where aria-label="Linked to"><option value="">Linked anywhere</option><option value="project" ${view.where === 'project' ? 'selected' : ''}>The Space itself</option>
         <option value="items" ${view.where === 'items' ? 'selected' : ''}>Items</option>${subs.map((s) => `<option value="${esc(s)}" ${view.where === s ? 'selected' : ''}>${esc(b.subsystemById.get(s)?.name || 'Subsystem')}</option>`).join('')}</select></div>
       ${canAdd ? '<div class="card-actions"><button type="button" class="btn" data-add-doc>Link a document</button></div>' : ''}</div>
-    ${shown.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Document</th><th>Category</th><th>Linked to</th><th>Added</th><th></th></tr></thead><tbody>${shown.map((r) => `<tr>
-        <td data-label="Document">${docLink(r)}</td><td data-label="Category">${esc(r.category || '—')}</td>
+    ${shown.length ? `<div class="table-wrap"><table class="table pm-table stack-mobile" data-fit><thead><tr><th>Document</th><th>Category</th><th>Linked to</th><th>Added</th><th></th></tr></thead><tbody>${shown.map((r) => `<tr>
+        <td class="cell-primary">${docLink(r)}</td><td data-label="Category">${esc(r.category || '—')}</td>
         <td data-label="Linked to">${linksOf(r).map((l) => (l.item_id ? (itemById.get(l.item_id) ? `<a href="${itemHref(itemById.get(l.item_id).key)}">${esc(itemById.get(l.item_id).key)}</a>` : '')
           : esc(l.subsystem_id ? b.subsystemById.get(l.subsystem_id)?.name || 'A subsystem' : 'The Space'))).filter(Boolean).join(', ')}</td>
-        <td data-label="Added">${esc(fmtDate(r.created_at))}<div class="muted small">${esc(personName(b, r.created_by))}</div></td>
+        <td data-label="Added"><span>${esc(fmtDate(r.created_at))}<div class="muted small">${esc(personName(b, r.created_by))}</div></span></td>
         <td>${canAdd ? `<button type="button" class="btn btn-sm btn-ghost" data-edit-doc="${esc(r.id)}">Edit</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : `<div class="empty"><p><strong>${resources.length ? 'No document matches.' : 'No links yet.'}</strong></p>
         ${resources.length ? '' : '<p>Link the Space\'s folder in Teams, its CAD, drawings, analyses and test reports here, so nobody has to ask where things are.</p>'}</div>`}

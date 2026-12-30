@@ -213,16 +213,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
           const worst = late.sort((x, y) => y.days - x.days)[0];
           return { p, plan, late, worst, its };
         }).filter((r) => r.its.length);
-        return rows.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
-          <td><a href="${projectHref(r.p.key, 'timeline')}">${esc(r.p.name)}</a></td><td>${esc(fmtDate(r.plan.finish))}</td><td class="${r.late.length ? 'is-late' : ''}">${r.late.length} item${r.late.length === 1 ? '' : 's'}</td>
-          <td>${r.worst ? `<a href="${itemHref(r.its.find((i) => i.id === r.worst.id).key)}">${esc(r.its.find((i) => i.id === r.worst.id).key)}</a> ${r.worst.days} working day${r.worst.days === 1 ? '' : 's'}` : '<span class="muted">—</span>'}</td>
-          <td>${r.plan.critical.length ? r.plan.critical.slice(0, 5).map((id) => `<a href="${itemHref(r.its.find((i) => i.id === id).key)}">${esc(r.its.find((i) => i.id === id).key)}</a>`).join(' → ') + (r.plan.critical.length > 5 ? ' …' : '') : '<span class="muted">No chain yet</span>'}</td></tr>`).join('')}</tbody></table></div>
+        return rows.length ? `<div class="table-wrap"><table class="table pm-table stack-mobile" data-fit><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
+          <td class="cell-primary"><a href="${projectHref(r.p.key, 'timeline')}">${esc(r.p.name)}</a></td><td data-label="Forecast finish">${esc(fmtDate(r.plan.finish))}</td><td data-label="Forecast to finish late" class="${r.late.length ? 'is-late' : ''}">${r.late.length} item${r.late.length === 1 ? '' : 's'}</td>
+          <td data-label="Worst slip">${r.worst ? `<a href="${itemHref(r.its.find((i) => i.id === r.worst.id).key)}">${esc(r.its.find((i) => i.id === r.worst.id).key)}</a> ${r.worst.days} working day${r.worst.days === 1 ? '' : 's'}` : '<span class="muted">—</span>'}</td>
+          <td data-label="Critical path">${r.plan.critical.length ? r.plan.critical.slice(0, 5).map((id) => `<a href="${itemHref(r.its.find((i) => i.id === id).key)}">${esc(r.its.find((i) => i.id === id).key)}</a>`).join(' → ') + (r.plan.critical.length > 5 ? ' …' : '') : '<span class="muted">No chain yet</span>'}</td></tr>`).join('')}</tbody></table></div>
           <p class="hint">Forecast from dependencies, working days and actual progress; target dates aren't changed by it.</p>` : none('No items in scope.');
       }
       case 'workload': {
         const w2 = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), [], prefs, { weeks: 2 });
         const most = Math.max(1, ...w2.rows.map((r) => r.total));
-        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((r.total / most) * 100)}%"></span>
+        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span${r.id ? ` title="${esc(personName(b, r.id))}"` : ''}>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((r.total / most) * 100)}%"></span>
           <span>${Math.round(r.total)} h · ${r.items}</span>`)}</li>`).join('')}</ul><p class="hint">Estimated hours of open work and number of items. <a href="#/projects/dashboards/workload">By week</a></p>` : none('No open items.');
       }
       case 'trend': {
