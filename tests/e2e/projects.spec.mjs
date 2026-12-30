@@ -56,12 +56,14 @@ const save = (page, name = 'Save') => dialog(page).getByRole('button', { name, e
 const shot = (page, name) => (process.env.PM_SHOTS ? page.screenshot({ path: `test-results/pm-shots/${name}.png`, fullPage: true }) : null);
 /** Opens a toolbar menu on the timeline (Show, Plan) if it isn't open already. */
 const openPop = async (page, name) => {
+  await quiet(page);   // a menu closes when the page is drawn anew, as it is after something was saved
   const d = page.locator(`details.pm-pop[data-pop="${name}"]`);
   if (!(await d.evaluate((n) => n.open))) await d.locator('summary').click();
   await expect(d.locator('.pm-pop-body')).toBeVisible();
 };
 /** The ⋯ menu on a timeline row, then one of its items. */
 const rowMenu = async (page, title, item) => {
+  await quiet(page);
   await page.locator('.pm-g-label', { hasText: title }).locator('[data-menu]').click();
   await page.locator(`.pm-g-menu ${item}`).click();
 };
@@ -70,7 +72,7 @@ const tap = async (page, sel) => {
   const el = page.locator(sel).first();
   await el.waitFor({ state: 'attached' });
   const menu = page.locator(`details:not([open]):has(${sel}) > summary`).first();
-  if (!(await el.isVisible()) && (await menu.count())) await menu.click();
+  if (!(await el.isVisible()) && (await menu.count())) { await quiet(page); await menu.click(); }
   await el.click();
 };
 /** Opens the closed menu a control sits in (C1–C10: Filter ▾, ⋯), so it can be filled in or picked. */
