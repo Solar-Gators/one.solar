@@ -1,7 +1,7 @@
-/** Money through an AI: what counts already changes only with the person's yes, a refund is never more than what is left, and a season that ended says what the page says (migration 174).   node tests/aiMoneySafe.test.mjs */
+/** Money through an AI: what counts already changes only with the person's yes, a refund is never more than what is left, and a season that ended says what the page says (migration 175).   node tests/aiMoneySafe.test.mjs */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
-import { countsIn, setLedgerSettings } from '../orders/js/ledger.js';
+import { countsIn, ledgerLines, refundOf, setLedgerSettings } from '../orders/js/ledger.js';
 import { seasonNumbers, endedSeason } from '../orders/js/seasonMath.js';
 
 const t = await aiTeam();
@@ -136,6 +136,14 @@ await test('refunds: counted by the purchase, whatever it is called; by the name
   // recorded on the page: only its name says what it was for
   await t.by(tia, 'save_purchase', null, J({ description: 'Refund: Glue', amount: '-4', dept_status: 'received' }));
   await t.refused(/More than one purchase/, tia, 'finances_refund', { purchase: other, amount: 1 });
+  // recorded on the page from now on: it says which purchase, so two of one name are told apart, here and there
+  const nails = [];
+  for (const another of [false, true]) nails.push(await buy({ description: 'Nails', amount: 9, step: 'Ordered', ...(another ? { another } : {}) }));
+  const lines = async () => ledgerLines({ purchases: await t.all('select * from finance_purchases'), season });
+  const line = (await lines()).find((l) => l.purchaseId === nails[1]);
+  await t.by(tia, 'os_save_once', '00000000-0000-4000-8000-0000000000aa', 'purchase', J({ fields: { season, description: 'Refund: Nails', amount: '-5', dept_status: 'received', ...refundOf(line) } }));
+  assert.deepEqual([(await one(nails[0])).can_still_come_back, (await one(nails[1])).can_still_come_back], [9, 4]);
+  assert.deepEqual((await lines()).filter((l) => nails.includes(l.purchaseId)).map((l) => l.refunded).sort(), [0, 5]);
   const rope = await buy({ description: 'Rope', amount: 10, step: 'Ordered' });
   await t.by(tia, 'save_purchase', null, J({ description: 'Refund: Rope', amount: '-4', dept_status: 'received' }));
   await t.refused(/At most \$6\.00/, tia, 'finances_refund', { purchase: rope, amount: 7 });

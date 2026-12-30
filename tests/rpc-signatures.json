@@ -974,6 +974,231 @@
   "returns": "text[]",
   "anon": false
  },
+ "ai_work_actions": {
+  "args": "p_space uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_around": {
+  "args": "it pm_items, p_many boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_asks": {
+  "args": "p_type uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_asks_with": {
+  "args": "p_type uuid, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_can": {
+  "args": "p_project uuid, p_cap text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_work_cannot": {
+  "args": "p_ids uuid[], p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_car": {
+  "args": "p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_car_changes": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_create_one": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_days": {
+  "args": "p_starts date, p_ends date, p_repeat text, p_until date, p_from date, p_to date",
+  "returns": "TABLE(day date, end_day date)",
+  "anon": false
+ },
+ "ai_work_deleted": {
+  "args": "p_id text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_diff": {
+  "args": "p_now jsonb, p_new jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_event_off": {
+  "args": "e pm_events, p_off jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_work_field": {
+  "args": "p_project uuid, p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_field_changes": {
+  "args": "p_space uuid, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_items": {
+  "args": "p_said jsonb",
+  "returns": "uuid[]",
+  "anon": false
+ },
+ "ai_work_kind_changes": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_kinds": {
+  "args": "p_types uuid[]",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_level": {
+  "args": "p_key text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_line": {
+  "args": "i pm_items",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_many": {
+  "args": "p_ids uuid[], c jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_many_do": {
+  "args": "p_ids uuid[], p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_name": {
+  "args": "p_user uuid",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_named": {
+  "args": "a jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_work_off": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_on_schedule": {
+  "args": "p_projects uuid[], p_today date",
+  "returns": "TABLE(project uuid, answer text, why text)",
+  "anon": false
+ },
+ "ai_work_one_space": {
+  "args": "p_items uuid[]",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_org": {
+  "args": "p text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_plain": {
+  "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_record": {
+  "args": "p_kind text, p_said text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_rule": {
+  "args": "p_space uuid, p_said text",
+  "returns": "pm_automations",
+  "anon": false
+ },
+ "ai_work_said": {
+  "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_settings": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_shift": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_space": {
+  "args": "p_said text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_sprint": {
+  "args": "p_project uuid, p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_state_known": {
+  "args": "p_state text, p_space uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_work_status": {
+  "args": "p_status uuid",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_status_of": {
+  "args": "p_project uuid, p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_steps": {
+  "args": "p_item uuid, p_said jsonb",
+  "returns": "uuid[]",
+  "anon": false
+ },
+ "ai_work_template": {
+  "args": "p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_told": {
+  "args": "p_user uuid",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_type": {
+  "args": "p_project uuid, p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_under": {
+  "args": "p_item uuid, p_archived boolean",
+  "returns": "TABLE(id uuid, key text, title text)",
+  "anon": false
+ },
+ "ai_work_waits": {
+  "args": "p_item uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
  "answer_season": {
   "args": "p_answer text, p_user uuid",
   "returns": "void",

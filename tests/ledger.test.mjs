@@ -3,7 +3,7 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, refundOf, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;
@@ -62,6 +62,11 @@ test('what came back for a purchase: refunds that say which one it was, whatever
   assert.deepEqual(back([...glue, own('r', 'Refund: Glue', -4)]), { g1: 0, g2: 0, r: 0 }, 'without saying which: neither');
   assert.deepEqual(back([own('m', 'Motor, big', 300), own('r', 'Refund: Motor', -20, { refund_of_purchase: 'm' }), own('s', 'Refund: Motor, big', -5), own('x', 'Refund: Motor', -9, { refund_of_purchase: 'm', dept_status: 'cancelled' })]), { m: 25, r: 0, s: 0, x: 0 }, 'renamed on the page; an older one by name; a cancelled one not');
   assert.equal(back([own('m', 'Motor', 300), own('r', 'Refund: Motor', -20, { refund_of_purchase: 'm', season: '2027-2028' })]).m, 20, 'came back in a later season');
+  // what the refund window sends
+  const [line] = ledgerLines({ purchases: glue.slice(1), season: '2026-2027' });
+  assert.deepEqual(refundOf(line), { refund_of_purchase: 'g2' });
+  assert.deepEqual(back([...glue, own('r', 'Refund: Glue', -4, refundOf(line))]), { g1: 0, g2: 4, r: 0 });
+  assert.deepEqual(refundOf(ledgerLines({ requests, season: '2026-2027' })[0]), { refund_of: 1 }, 'an order as before');
 });
 
 test("budget table: the Treasurer's order first, then budgeted, then the rest", () => {

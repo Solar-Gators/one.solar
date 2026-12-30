@@ -61,7 +61,7 @@ export async function build() {
   // 114 and 174 changed a few words inside functions written before them, so the text to look for in the older files is from just before.
   const written = new Map();
   const db = await freshDb({ before: async (d, file) => {
-    if (!/_(florida_time|ai_money_and_parts)\.sql$/.test(file)) return;
+    if (!/_(florida_time|ai_money_and_parts|ai_workbench)\.sql$/.test(file)) return;
     for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, [...(written.get(r.id) || []), r.prosrc]);
   } });
   const rows = async (sql) => (await db.query(sql)).rows;

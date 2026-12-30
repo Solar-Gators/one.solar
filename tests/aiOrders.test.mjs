@@ -1,4 +1,4 @@
-/** What a person's AI can do in Orders (migration 174), and never more than they can.   node tests/aiOrders.test.mjs */
+/** What a person's AI can do in Orders (migration 175), and never more than they can.   node tests/aiOrders.test.mjs */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { STANDARD_STEPS, setLedgerSettings } from '../orders/js/ledger.js';

@@ -173,5 +173,6 @@ export const MIGRATIONS = [
   '171_many_logos_at_once.sql',
   '172_trip_purchases.sql',
   '173_ai_does_what_you_can.sql',
-  '174_ai_money_and_parts.sql',
+  '174_ai_workbench.sql',
+  '175_ai_money_and_parts.sql',
 ];
