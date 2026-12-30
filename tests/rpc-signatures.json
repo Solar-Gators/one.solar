@@ -424,6 +424,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_team_only": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_tools": {
   "args": "",
   "returns": "jsonb",
