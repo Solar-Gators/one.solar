@@ -175,4 +175,5 @@ export const MIGRATIONS = [
   '173_ai_does_what_you_can.sql',
   '174_eval_own_stage.sql',
   '175_ai_workbench.sql',
+  '176_ai_money_and_parts.sql',
 ];

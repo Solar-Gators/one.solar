@@ -37,10 +37,10 @@ export async function aiTeam(options) {
   const call = async (fn, ...args) => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r;
   const by = (uid, fn, ...args) => as(uid, () => call(fn, ...args));
   /** One tool of the AI's, with whatever it answers. The count of calls a minute starts again each time. */
-  const tool = async (uid, name, args = {}, { other } = {}) => {
+  const tool = async (uid, name, args = {}, { other, with: along } = {}) => {
     await db.query('delete from ai_log');
     const r = await as(uid, () => call('ai_run', name, JSON.stringify(args)), AI);
-    if (name === 'do' && r.data?.waiting) await showsAll(uid, args.name, typeof args.fields === 'string' ? JSON.parse(args.fields) : args.fields || {}, other);
+    if (name === 'do' && r.data?.waiting) await showsAll(uid, args.name, typeof args.fields === 'string' ? JSON.parse(args.fields) : args.fields || {}, other, along);
     return r;
   };
 
@@ -53,10 +53,12 @@ export async function aiTeam(options) {
    *   number, date    one more and one less
    *   a person        somebody else
    *   anything        left out, when it isn't needed
+   *   "version"       another one must be refused
    * What can't be guessed (another order, somebody who also asks) the test gives: t.does(uid, name, fields, { other: { order: 'ORD-13' } }).
+   * A field further in is "items.0.line", and what has to come along goes in `with`: { other: { order: 'ORD-13' }, with: { order: { version: v13 } } }.
    * done() fails for a field that no call in the file passed, or that couldn't be tried.
    */
-  async function showsAll(uid, name, fields, other = {}) {
+  async function showsAll(uid, name, fields, other = {}, along = {}) {
     const { takes } = await one('select takes from ai_abilities where name = $1', [name]);
     if (!tried.has(name)) tried.set(name, { all: fieldsOf(takes), ok: new Set() });
     const state = tried.get(name);
@@ -73,11 +75,14 @@ export async function aiTeam(options) {
     assert.ok(asIs, `${name}: what waits can't be shown`);
     const hidden = [];
     const at = (path, change) => { const f = structuredClone(fields); let o = f; for (const k of path.slice(0, -1)) o = o[k]; change(o, path.at(-1)); return f; };
+    const steps = (k) => k.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x));
     /** The page with each of these values instead: was one taken, and did the page change every time? */
-    async function instead(path, values) {
+    async function instead(path, values, more = {}) {
       let taken = 0;
       for (const v of values) {
-        const p = await page(at(path, (o, k) => { o[k] = v; }));
+        const f = at(path, (o, k) => { o[k] = v; });
+        for (const [k, w] of Object.entries(more)) { const way = steps(k); let o = f; for (const x of way.slice(0, -1)) o = o[x]; o[way.at(-1)] = w; }
+        const p = await page(f);
         if (p === null) continue;
         taken++;
         if (p === asIs) hidden.push(`${path.join('.')} (${JSON.stringify(v)} shows the same page)`);
@@ -88,6 +93,10 @@ export async function aiTeam(options) {
     async function walk(v, path) {
       const where = path.join('.');
       if (v && typeof v === 'object') { for (const k of Object.keys(v)) await walk(v[k], [...path, Array.isArray(v) ? Number(k) : k]); return; }
+      if (path.at(-1) === 'version') {   // what the AI read: it isn't on the page, but it has to be the right one
+        if ((await page(at(path, (o, k) => { o[k] = 'zzq'; }))) === null) count(path); else hidden.push(`${where} (any version is taken)`);
+        return;
+      }
       const choices = spec(path).enum;
       if (choices) {
         // when no other choice is taken here, there is only this one, and nothing to hide
@@ -119,7 +128,7 @@ export async function aiTeam(options) {
       if (without !== null && without !== asIs) count(path);
     }
     for (const k of Object.keys(fields)) await walk(fields[k], [k]);
-    for (const [k, v] of Object.entries(other)) assert.ok(await instead([k], [v]), `${name}: the other value for "${k}" (${JSON.stringify(v)}) is refused, so it proves nothing`);
+    for (const [k, v] of Object.entries(other)) assert.ok(await instead(steps(k), [v], along[k]), `${name}: the other value for "${k}" (${JSON.stringify(v)}) is refused, so it proves nothing`);
     assert.deepEqual(hidden, [], `${name}: the page the person confirms on must show these fields in full, or aix_${name}_shows must refuse them`);
   }
   const good = async (uid, name, args, more) => { const r = await tool(uid, name, args, more); assert.equal(r.error, undefined, `${name} ${args?.name ?? ''}: ${r.error}`); return r.data; };
