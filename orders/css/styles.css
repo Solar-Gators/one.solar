@@ -505,6 +505,7 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 .batch-groups fieldset { border: 1px solid var(--border, #e5e7eb); border-radius: 8px; padding: 8px 12px; margin: 0; display: grid; gap: 4px; min-width: 0; max-height: 260px; overflow-y: auto; }
 .batch-groups legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
 .batch-row { display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
+legend > .os-tile { margin-right: 6px; }
 .batch-row input, .batch-vendor input { flex: none; }
 .batch-vendor { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .batch-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
@@ -875,6 +876,8 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .kcard[draggable="true"] { cursor: grab; }
 .kcard.is-dragging { opacity: .4; }
 .kcard-name { font-weight: 600; color: var(--text); text-decoration: none; line-height: 1.3; }
+.sp-card-top { display: flex; align-items: center; gap: 9px; }
+.sp-card-top > div { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
 .kcard-name:hover { color: var(--blue); text-decoration: underline; }
 .kcard-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
 .kcard-tags { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1738,7 +1741,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-fact.is-sum strong { color: var(--text); font-size: 17px; }
 .sp-fact .sp-edit { min-width: min(300px, 80vw); }
 .sp-way { padding: 14px 16px 12px; }
-@media (max-width: 760px) { .sp-top > .os-tile { display: none; } .sp-way { padding: 12px 4px 10px; } .sp-way .os-path.is-under .os-step-go { font-size: 10.5px; } }
+@media (max-width: 760px) { .sp-way { padding: 12px 4px 10px; } .sp-way .os-path.is-under .os-step-go { font-size: 10.5px; } }
 .sp-plain { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .sp-plain > div { flex: 1 1 220px; }
 .sp-plain .os-date { margin-left: 6px; }
@@ -2027,6 +2030,8 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-top > :is(.btn, .card-actions) { flex: none; }
 .fin-top .fin-big { display: inline-block; }
 .fin-top h2 { display: inline; margin-right: 18px; font-size: 21px; }
+.fin-top h2.fo-name { display: inline-flex; align-items: center; gap: 12px; }
+.fin-top h2.fo-name, .fo-name ~ * { vertical-align: middle; }
 .fin-edit-head { margin: 0 0 14px; align-items: center; }
 .fin-edit-head h2 { display: inline; margin-right: 12px; font-size: var(--fs-lg); }
 .is-late { color: var(--amber); font-weight: 600; }
@@ -2057,6 +2062,8 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .flow-head :is(.fin-subs, .flow-plan) { margin: 0; }
 .flow-says { margin: 0 0 0 auto !important; font-variant-numeric: tabular-nums; }
 .flow-art { display: block; max-width: 100%; font: 13px var(--font); }
+.flow-art .os-tile { width: 28px; height: 28px; }
+.flow-art .os-tile.os-tile svg * { fill: none; opacity: 1; stroke: currentColor; stroke-width: 1.8; }
 .flow-art a { cursor: pointer; text-decoration: none; outline: none; }
 .flow-art path { opacity: .38; transition: opacity .12s; }
 .flow-art :is(path, rect)[class^="pie-"] { fill: var(--c); }
@@ -2110,7 +2117,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-step { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 72px; padding: 10px 16px 10px 30px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 /* no room for "longest 105 days" beside the words: under them */
 .fp-steps { container: steps / inline-size; }
-@media (min-width: 761px) { @container steps (max-width: 900px) { .fp-step { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .fp-step-sum { flex-basis: calc(100% - 44px); } .fp-step > .os-date { margin-left: 44px; } } }
+@media (min-width: 761px) { @container steps (max-width: 900px) { .fp-step { flex-wrap: wrap; align-content: center; gap: 4px 12px; } .fp-step .fp-step-sum { flex-basis: calc(100% - 44px); } .fp-step > .os-date { margin-left: 44px; } } }
 .fp-step:first-child { padding-left: 16px; }
 .fp-step:hover { background: var(--row-hover); }
 .fp-step[aria-pressed="true"] { background: var(--row-selected); }
@@ -2707,4 +2714,57 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
   #results.two-line .list-group-name { flex-wrap: wrap; white-space: normal; max-width: calc(100% - 40px); }
   #results .oj-turn { margin-left: 0; }
   .rf-from .os-tile { display: none; }
+}
+
+/* ---- The window that changes a logo, and Admin → Logos and icons (logoWindow.js, views/adminLogos.js) ---- */
+.logo-drop { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1.5px dashed var(--muted); border-radius: 10px; }
+.logo-drop.is-over { border-color: var(--blue); background: var(--surface-2); }
+.logo-drop p { margin: 0 0 7px; }
+.logo-drop .os-tile { width: 72px; height: 72px; border-radius: 16px; font-size: 24px; }
+.logo-dark { display: flex; align-items: center; gap: 7px; margin: 9px 4px 0; color: var(--muted); font-size: 14px; }
+.logo-label { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.logo-icons { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+.logo-letters, .logo-letters > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.logo-letters > div { gap: 8px; }
+:is(.logo-icons, .logo-letters)[hidden] { display: none; }
+.logo-letters [data-letters] { width: 90px; margin-left: 6px; }
+.logo-letters [data-color], .logo-letters [data-any-color] { width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.logo-letters label { display: inline-flex; align-items: center; }
+.logo-icons button { display: grid; place-items: center; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); cursor: pointer; }
+.logo-icons button:hover { background: var(--surface-2); }
+:is(.logo-icons, .logo-letters) button[aria-pressed="true"] { outline: 2px solid var(--blue); outline-offset: 1px; }
+.logo-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.logo-previews > div { display: grid; gap: 9px; min-width: 0; padding: 10px 12px; border: 1px solid #dde3ea; border-radius: 10px; background: #fff; color: #1c2733; font-size: 14px; }
+.logo-previews > div > span { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.logo-previews > div > span > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.logo-previews small { display: block; color: #5d6b7a; font-size: 12.5px; }
+.logo-previews .is-dark { border-color: #24395a; background: #0c1f3c; color: #e6edf8; }
+.logo-previews .is-dark small { color: #a8b8d0; }
+/* both looks at once, whichever theme is on */
+.logo-previews .is-light .is-vendor { background: #fff; border-color: #dde3ea; color: #1c2733; }
+.logo-previews .is-dark .is-vendor { background: #0c1f3c; border-color: #24395a; color: #e6edf8; }
+.logo-previews .is-light .tone-blue { background: #e2eafc; color: #1c4fd6; }
+.logo-previews .is-dark .tone-blue { background: #1d3768; color: #b9ceff; }
+.logo-previews .is-light .is-logo:not(.is-on-dark) { border-color: #dde3ea; }
+.logo-previews .is-light .is-lettered { background: var(--tile); }
+.logo-previews .is-dark .is-lettered:not(.is-ink) { background: color-mix(in srgb, var(--tile) 78%, #fff); }
+.logo-also { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.logo-also .tag { padding: 4px 6px; }
+.logo-also .tag button { padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.logo-also-new { width: 180px; padding: 4px 8px; }
+.logo-name { display: flex; align-items: center; gap: 10px; }
+.logo-admin .list-bar .segmented { margin: 0; }
+.logo-admin td { vertical-align: middle; }
+.logo-admin > .table-wrap { container-type: inline-size; }
+/* beside the settings menu in a small window: what the window of a picture says too is left out, so its button fits */
+@media (min-width: 761px) { @container (max-width: 640px) { .logo-admin :is(th, td):is(:nth-child(2), :nth-child(4)) { display: none; } } }
+.logo-plan { display: grid; margin: 10px 0 0; padding: 0; list-style: none; }
+.logo-plan li { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-top: 1px solid var(--border-soft); }
+.logo-plan li > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.logo-plan small { display: block; color: var(--muted); }
+.logo-files { margin-bottom: 8px; cursor: pointer; }
+.logo-files:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 500px) {
+  .logo-previews { grid-template-columns: minmax(0, 1fr); }
+  .logo-icons { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }

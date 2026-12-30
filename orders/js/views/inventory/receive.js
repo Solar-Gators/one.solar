@@ -10,12 +10,12 @@
  *   #/inventory/receive?location=<id>       manual receive, into that location
  */
 import { esc, fmtDate, fmtMoney, takeFlash, setFlash } from '../../ui.js';
-import { vendorTile } from '../../../../shared/look.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
   firstExpiringFirst, lotLabel } from './kit.js';
 import { matches } from './items.js';
+import { companyName } from '../../../../shared/look.js';
 
 const requestHref = (id) => `../orders/#/requests/${encodeURIComponent(id)}`;
 
@@ -59,7 +59,7 @@ export async function renderInvReceive(el, ctx) {
         const done = Number(l.outstanding) <= 0;
         return `<tr data-line="${esc(l.line_id)}" class="${done ? 'is-done' : ''}">
           <td class="cell-primary" data-label="Line"><strong>${esc(l.item_name || 'Item')}</strong>${l.part_number ? ` <span class="mono small">${esc(l.part_number)}</span>` : ''}
-            <div class="muted small">${l.vendor ? `${vendorTile(l.vendor, { size: 'sm' })} ` : ''}${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
+            <div class="muted small">${companyName(l.vendor)}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
           <td class="num" data-label="Ordered">${esc(fmtNum(l.quantity))}</td>
           <td class="num" data-label="Received">${esc(fmtNum(l.received))}${done ? ' <span class="chip chip-tone tone-green">all here</span>' : ''}</td>
           <td data-label="Item in Inventory">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}
@@ -115,7 +115,7 @@ async function linkDialog(b, line, { itemId = '', per = '' } = {}) {
   return formDialog({
     title: `Link "${esc(line.item_name)}"`,
     wide: true,
-    body: `<p class="muted small">${esc(line.vendor || '')}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${/^https?:\/\//i.test(line.product_link || '') ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
+    body: `<p class="muted small">${companyName(line.vendor)}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${/^https?:\/\//i.test(line.product_link || '') ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
       <div class="field"><label for="k-q">Find the item in Inventory</label><input id="k-q" type="search" data-q placeholder="Name, code, part number" autocomplete="off" value="${esc(itemId ? '' : line.part_number || '')}"></div>
       <div class="field"><label for="k-item">Item</label><select id="k-item" name="item" required size="6" data-items></select>
         <div class="hint">Not in the catalog? <a href="#/inventory/items/new?name=${encodeURIComponent(line.item_name || '')}&mpn=${encodeURIComponent(line.part_number || '')}" target="_blank" rel="noopener">Add it</a> (opens a new tab), then search again.</div></div>

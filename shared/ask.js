@@ -101,7 +101,7 @@ export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, u
  * Ask for a line (or a few lines) of text. Resolves with the trimmed text, or null if cancelled.
  * check(text): what's wrong with it, shown under the box ('' when it's fine). readonly: something to copy, already selected.
  */
-export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', multiline = false, required = true, value = '', danger = false, check = null, readonly = false } = {}) {
+export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', multiline = false, required = true, value = '', danger = false, check = null, readonly = false, onOpen = null } = {}) {
   const more = `id="ask-text" placeholder="${esc(placeholder)}"${hint ? ' aria-describedby="ask-hint"' : ''}${readonly ? ' readonly' : ''}`;
   const field = multiline ? `<textarea ${more} rows="3">${esc(value)}</textarea>` : `<input ${more} type="text" value="${esc(value)}" autocomplete="off">`;
   return pose({ title, text, ok, cancel: readonly ? '' : 'Cancel', danger, none: null, enterWaits: danger && !required,
@@ -117,5 +117,5 @@ export function askText({ title, text = '', label, warn = '', hint = '', placeho
       if (!wrong && (v || !required)) return v;
       input.focus();
     },
-    focus: (d) => (d.querySelector('#ask-text').focus(), readonly && d.querySelector('#ask-text').select()) });
+    focus: (d) => (d.querySelector('#ask-text').focus(), readonly && d.querySelector('#ask-text').select(), onOpen?.(d.querySelector('#ask-text'))) });
 }

@@ -1427,6 +1427,15 @@ a.os-person:hover > span:last-child { text-decoration: underline; }
 .pm-pick-box { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 4px; font-size: 12px; line-height: 13px; text-align: center; color: #fff; }
 .pm-pick-opt.is-current .pm-pick-box { background: var(--orange); border-color: var(--orange); }
 .pm-pick-opt[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+/* Names while typing (orders/js/suggestNames.js) */
+.os-names .pm-pick-list { grid-template-columns: minmax(0, 1fr); }
+.os-names .pm-pick-opt { padding: 7px 8px; }
+.os-names-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-names mark { background: none; color: inherit; font-weight: 700; }
+.os-names kbd { display: none; margin-left: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); font: 500 11px var(--font-mono, monospace); }
+.os-names .is-at > kbd { display: block; }
+.os-names .pm-pick-hint { flex: none; }
+.os-names-own:not(:first-child) { border-top: 1px solid var(--border-soft); border-radius: 0 0 7px 7px; }
 .pm-pick-save { display: flex; justify-content: flex-end; gap: 6px; padding: 6px 2px 0; border-top: 1px solid var(--border-soft); }
 
 /* ---- Formatted text (shared/rich-text.js): the box with a toolbar, and how the text shows ---- */
@@ -1593,6 +1602,32 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 .os-space { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; }
 .os-space > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .os-tile.is-vendor { background: var(--surface); border-color: var(--border); color: var(--text); }
+.os-tile.is-xl.is-vendor { font-size: 19px; }
+/* A company's logo (logos.js): full color, on white in the dark theme too, because most logos are made for white paper. A white logo has a dark tile */
+.os-tile.is-logo { background: #fff; border-color: var(--border); }
+[data-theme="dark"] .os-tile.is-logo { border-color: #fff; }
+.os-tile.is-logo.is-on-dark, [data-theme="dark"] .os-tile.is-logo.is-on-dark { background: #1d2a3f; border-color: #1d2a3f; }
+/* Its own letters, on a color of its own (MAE) */
+.os-tile.is-lettered { background: var(--tile); color: #fff; letter-spacing: -.03em; }
+.os-tile.is-lettered.is-ink { color: #14202e; }
+[data-theme="dark"] .os-tile.is-lettered:not(.is-ink) { background: color-mix(in srgb, var(--tile) 78%, #fff); }
+.os-tile.is-long { letter-spacing: -.03em; font-size: 10.5px; }
+.os-tile.is-long.is-sm { font-size: 8px; }
+.os-tile.is-long.is-lg { font-size: 13px; }
+.os-tile.is-long.is-xl { font-size: 18px; }
+.os-tile-change { position: relative; display: inline-block; flex: none; padding: 0; border: 0; border-radius: 8px; background: none; line-height: 0; cursor: pointer; }
+.os-tile-change:hover > .os-tile { filter: brightness(.95); }
+.os-tile-change:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.os-tile-change.has-pencil { border-radius: 14px; }
+.os-tile-pencil { position: absolute; right: -7px; bottom: -7px; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+/* A tile inside a text box, before the name */
+.os-company { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; vertical-align: middle; }
+.os-company > .os-tile { flex: none; }
+.os-company > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.os-tile-in { position: relative; }
+.os-tile-in > .os-tile { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.os-tile-in > .os-tile + input { padding-left: 42px; }
+.os-tile > img { display: block; width: 78%; height: 78%; object-fit: contain; }
 [data-division] { --ink: var(--division, var(--slate)); }
 .os-tile.is-division { background: color-mix(in srgb, var(--ink) 15%, var(--surface)); color: color-mix(in srgb, var(--ink) 45%, var(--text)); }
 [data-theme="dark"] .os-tile.is-division { color: color-mix(in srgb, var(--ink) 45%, var(--text)); }   /* lighter: plum is dark, and the lines are thin */

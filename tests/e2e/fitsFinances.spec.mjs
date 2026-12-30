@@ -91,6 +91,10 @@ test('Purchases: every step\'s button can be read and pressed, whatever the step
     Object.assign(found, await look(page, 'purchases-panel', [1600, 1280]));
     await page.locator('[data-panel-close]').click();
   }
+  // the three steps on top: "8 on the way" stays on one line in a small window
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.waitForTimeout(200);
+  expect(await page.locator('.fp-step-sum > span').evaluateAll((x) => Math.max(...x.map((e) => e.getBoundingClientRect().height)))).toBeLessThan(28);
   // a category's page has the same table
   await page.setViewportSize({ width: 1600, height: 900 });
   await open(page, `/finances/#/finances/budget/${encodeURIComponent(LONG)}`, '.fin-cat');

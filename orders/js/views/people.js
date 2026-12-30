@@ -12,7 +12,7 @@ import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
 import { esc, isDeleted, fmtDate, fmtMoney, initials, stateBadge, round2, STATUS } from '../ui.js';
-import { calendarTile, dateChip, statusShape } from '../../../shared/look.js';
+import { calendarTile, dateChip, statusShape, vendorTile } from '../../../shared/look.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
 import { spaceNames } from '../spaceNames.js';
@@ -96,7 +96,7 @@ async function loadPerson(id, config) {
     eventIds.length ? tryRead(supabase.from('ev_events').select('id, title, starts_at, cancelled_at').in('id', eventIds)) : [],
     projectIds.length ? tryRead(supabase.from('pm_projects').select('id, key, name').in('id', projectIds)) : [],
     statusIds.length ? tryRead(supabase.from('pm_statuses').select('id, name').in('id', statusIds)) : [],
-    reqIds.length ? tryRead(supabase.from('request_items').select('request_id, quantity, unit_price, shipping_cost').in('request_id', reqIds)) : [],
+    reqIds.length ? tryRead(supabase.from('request_items').select('request_id, quantity, unit_price, shipping_cost, vendor').in('request_id', reqIds)) : [],
     (used || []).length ? describeLinks([...new Set(used.map((u) => u.item_id))].map((x) => ({ kind: 'inventory', ref_id: x }))).then((m) => m.get('inventory') || new Map()).catch(() => new Map()) : new Map(),
   ]);
   const ev = new Map((events || []).map((e) => [e.id, e]));
@@ -111,7 +111,7 @@ async function loadPerson(id, config) {
 
   const totals = new Map();
   for (const i of lines || []) totals.set(i.request_id, (totals.get(i.request_id) || 0) + (Number(i.quantity) || 0) * (Number(i.unit_price) || 0) + (Number(i.shipping_cost) || 0));
-  const reqs = (requests || []).map((r) => ({ ...r, total: round2(totals.get(r.id) || 0) }));
+  const reqs = (requests || []).map((r) => ({ ...r, total: round2(totals.get(r.id) || 0), vendor: (lines || []).find((i) => i.request_id === r.id && i.vendor)?.vendor }));
   const counted = (r) => ![STATUS.DRAFT, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);
   const season = reqs.filter((r) => !config.season || r.season === config.season);
 
@@ -200,7 +200,7 @@ function tabRows(tab, p) {
     if (!p.requests.length) return none('No purchase requests.');
     return `<div class="os-plist">${p.requests.map((r) => `<a class="os-prow" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.request_number)}`))}">
         <span class="os-prow-code">${esc(r.request_number)}</span>
-        <span class="os-prow-title">${esc(r.title || 'Untitled request')}</span>
+        ${vendorTile(r.vendor, { size: 'sm' })}<span class="os-prow-title">${esc(r.title || 'Untitled request')}</span>
         <span class="os-prow-meta">${stateBadge(r)}</span>
         <span class="os-prow-meta">${esc(fmtMoney(r.total))}</span>
         <span class="os-prow-when">${esc(fmtDate(r.created_at))}${r.season ? ` · ${esc(r.season)}` : ''}</span>

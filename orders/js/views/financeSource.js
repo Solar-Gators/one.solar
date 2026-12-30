@@ -7,6 +7,8 @@ import { esc, fmtMoney, fmtDate, moreMenu } from '../ui.js';
 import { fundAmounts, isInKind } from '../ledger.js';
 import { whole, plural } from './financeParts.js';
 import { fundActions, fundWhen } from './financeSources.js';
+import { companyName, kindTile, vendorTile } from '../../../shared/look.js';
+import { pressToChange } from '../logoPages.js';
 
 export function drawSource(box, s) {
   const { source: f, sponsors, canEdit } = s;
@@ -32,7 +34,7 @@ export function drawSource(box, s) {
   const table = (rows) => `<table class="fo-table">${rows.join('')}</table>`;
   box.innerHTML = `
     <section class="card fin-cat fin-source">
-      <div class="fin-row fin-top"><div><h2>${esc(f.name || 'A source without a name')}</h2><span class="fin-big" title="${esc(fmtMoney(received))}">${whole(received)} in</span>
+      <div class="fin-row fin-top"><div><h2 class="fo-name">${board ? kindTile('sponsors', { size: 'lg', name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(f.name, { size: 'lg', name: '' })}<span class="fo-called">${esc(f.name || 'A source without a name')}</span></h2><span class="fin-big" title="${esc(fmtMoney(received))}">${whole(received)} in</span>
         <span class="muted">${expected ? `of ${whole(expected)}` : ''}${board ? ', from sponsor cards that aren\'t part of another source' : f.kind ? `${expected ? ', ' : ''}${esc(f.kind)}` : ''}${gift ? '. Donated parts, so it isn\'t counted as money' : ''}</span></div>
         ${board ? '<div class="card-actions"><a class="btn btn-sm" href="#/sponsors">Open Sponsors</a></div>'
           : canEdit ? `<div class="card-actions">${act.dated ? `<button type="button" class="btn btn-sm" data-money-in="${esc(f.id)}">+ Money in</button>` : ''}<button type="button" class="btn btn-sm" data-edit-fund="${esc(f.id)}">Edit</button>${moreMenu([`<button type="button" class="danger-link" data-delete-fund="${esc(f.id)}">Delete</button>`], `More for ${f.name}`)}</div>` : ''}</div>
@@ -43,7 +45,8 @@ export function drawSource(box, s) {
     </section>
     ${board ? '' : `<section class="card fo-card"><div class="fin-row"><h2>Payments</h2>${payRows.length ? `<span class="muted">${plural(payRows.length, 'payment')} · ${fmtMoney(sum(paid) + old)}</span>` : ''}</div>${payRows.length ? table(payRows) : `<p class="muted fin-none">Nothing has come in${s.over ? '' : ' yet'}${cards.length ? ' besides its sponsors' : ''}.</p>`}</section>`}
     ${cards.length ? `<section class="card fo-card"><div class="fin-row"><h2>${board ? 'Sponsors' : 'Sponsors that count toward it'}</h2><span class="muted">${plural(cards.length, 'sponsor')} · ${fmtMoney(sum(cards))}</span></div>
-      ${table(cards.map((c) => `<tr><td><a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a></td><td class="fo-note muted">${c.paid ? (c.received_on ? `came in ${fmtDate(c.received_on)}` : 'came in') : 'promised, not in yet'}${c.inKind ? ', donated parts' : ''}</td><td class="num">${fmtMoney(Number(c.amount) || 0)}</td></tr>`))}</section>` : ''}`;
+      ${table(cards.map((c) => `<tr><td>${companyName(c.name, `<a href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>`)}</td><td class="fo-note muted">${c.paid ? (c.received_on ? `came in ${fmtDate(c.received_on)}` : 'came in') : 'promised, not in yet'}${c.inKind ? ', donated parts' : ''}</td><td class="num">${fmtMoney(Number(c.amount) || 0)}</td></tr>`))}</section>` : ''}`;
+  if (canEdit && !board) pressToChange(box.querySelector('.fo-name'), f.name, 'fund');
   box.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (b) act.click(b);

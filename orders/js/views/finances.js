@@ -328,7 +328,7 @@ export async function renderFinances(el, ctx) {
     adding = true;
     try {
       const category = view.page || (view.tab === 'purchases' ? view.category : '');
-      const done = await addPurchase({ season, lines, categories, org, toAmount, category: category === NO_CATEGORY ? '' : category });
+      const done = await addPurchase({ season, categories, org, toAmount, category: category === NO_CATEGORY ? '' : category });
       if (!done) return;
       setFlash(done.says, done.lost ? 'error' : undefined);
       if (view.page) return void await rerender();   // it stays on the category it was added to

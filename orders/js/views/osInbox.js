@@ -50,6 +50,9 @@ const chipOf = (r) => dateChip(r.due, { what: r.what });
 const fact = (ico, words, cls = '') => `<li${cls ? ` class="${cls}"` : ''}>${icon(ico, 16)}<span>${esc(words)}</span></li>`;
 const said = (name, did, words) => `<div class="os-inbox-said">${face(name || '?', { size: 'lg', alone: false })}<div><p><strong>${esc(name || 'A reviewer')}</strong> <span class="muted">${esc(did)}</span></p>${words ? `<blockquote>${esc(plainText(words))}</blockquote>` : ''}</div></div>`;
 
+/** What it is; a sponsor to write to has its own tile. */
+const tileFor = (r, size = 'md') => { const sponsor = r.kind === 'follow_up' && /^Follow up with (.+)$/.exec(r.title)?.[1]; return sponsor ? vendorTile(sponsor, { size, name: '' }) : tileOf(r, size); };
+
 /** A request: how far it is, what was said about it, and what to press. */
 function requestPanel(r) {
   const q = r.request, items = [...(q.request_items || [])].sort((a, b) => a.position - b.position), back = r.back && sentBack(q);
@@ -131,7 +134,7 @@ export async function renderOsInbox(el, { params }) {
   const option = (r, i, inner) => `<li role="option" aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${updates ? ` is-update${r.urgent ? ' is-urgent' : ''}` : ''}">${inner}</li>`;
   const line = (r, i) => option(r, i, updates ? `${byHtml(r, 'md')}<span class="os-inbox-main"><span class="os-inbox-title">${esc(r.title)}</span>${r.strong || r.soft ? `<span class="os-inbox-note">${happened(r)}</span>` : ''}</span>
               ${nearDue(r) || `<span class="os-inbox-when">${esc(timeOf(r.at))}</span>`}<span class="os-inbox-dot">${r.urgent ? '<span class="sr-only">, new</span>' : ''}</span>`
-    : `${tileOf(r)}
+    : `${tileFor(r)}
               <span class="os-inbox-main">
                 <span class="os-inbox-title">${esc(r.title)}</span>
                 ${r.line ? `<span class="os-inbox-note">${esc(r.back ? r.line.split(':')[0] : r.line)}</span>` : ''}
@@ -139,7 +142,7 @@ export async function renderOsInbox(el, { params }) {
               </span>
               ${chipOf(r)}`);
   /** The right side for the kinds without their own. */
-  const plainPanel = (sel) => `${head(tileOf(sel, 'lg'), '', sel.title, chipOf(sel))}
+  const plainPanel = (sel) => `${head(tileFor(sel, 'lg'), '', sel.title, chipOf(sel))}
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : sel.line ? `<p>${esc(sel.line)}</p>` : ''}
           ${sel.since ? `<p class="muted small">${sel.kind === 'eval' ? 'Last changed' : 'Since'} ${esc(fmtDate(sel.since))}</p>` : ''}
           ${rsvpHtml(sel)}

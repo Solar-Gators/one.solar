@@ -8,6 +8,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, listDate, introText, pageTabs } from '../ui.js';
 import { listBar, bindListBar, rememberedFilters, setListCount } from '../listBar.js';
+import { vendorTile } from '../../../shared/look.js';
 
 // Filters persist while moving around the app.
 const filters = { q: '', values: null };   // kept while navigating around the app; the filters are also remembered (listBar.js)
@@ -25,6 +26,7 @@ function fromRequests(requests) {
       requester: r.requester,
       subteam: r.subsystem,
       item: i.item_name || r.title,
+      vendor: i.vendor || '',
       title: r.title,
       cost: i.item_total ?? null,
       status: r.status,
@@ -35,6 +37,9 @@ function fromRequests(requests) {
     }))
   );
 }
+
+/** Who sold it: on a request, or in the old sheet's own Vendor column. */
+const vendorOf = (r) => r.vendor || Object.entries(r.fields || {}).find(([k, v]) => /^vendor\b/i.test(k) && v && !/https?:/i.test(v))?.[1] || '';
 
 export async function renderArchive(el, { config }) {
   const [imports, sheetRows, pastRequests] = await Promise.all([
@@ -119,7 +124,7 @@ export async function renderArchive(el, { config }) {
                 <td class="nowrap" data-label="Date">${r.order_date ? listDate(r.order_date) : esc(r.fields?.Date || '—')}</td>
                 <td data-label="Requester">${esc(r.requester || '—')}</td>
                 <td data-label="Subsystem">${esc(r.subteam || '—')}</td>
-                <td class="cell-title cell-primary" data-label=""><span class="title-line"><span class="title-link" title="${esc(r.item || '')}">${esc(r.item || '—')}</span>${r.app ? ` <span class="mono small muted">${esc(r.request_number)}</span>` : ''}${r.app && r.title && r.title !== r.item ? `<span class="title-of" title="Request: ${esc(r.title)}">in ${esc(r.title)}</span>` : ''}</span></td>
+                <td class="cell-title cell-primary" data-label=""><span class="title-line">${vendorOf(r) ? vendorTile(vendorOf(r), { size: 'sm' }) : ''}<span class="title-link" title="${esc(r.item || '')}">${esc(r.item || '—')}</span>${r.app ? ` <span class="mono small muted">${esc(r.request_number)}</span>` : ''}${r.app && r.title && r.title !== r.item ? `<span class="title-of" title="Request: ${esc(r.title)}">in ${esc(r.title)}</span>` : ''}</span></td>
                 <td class="num" data-label="Cost">${r.cost === null ? '—' : fmtMoney(r.cost)}</td>
                 <td data-label="Status">${esc(r.status || '—')}</td>
                 <td data-label="Ticket">${esc(r.ticket || '—')}</td>

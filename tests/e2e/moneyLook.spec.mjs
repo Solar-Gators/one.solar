@@ -63,7 +63,7 @@ test('Funding: late money is a line each, with what came in and how late, and op
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await rows.first().getByRole('link').click();
-  await expect(page.locator('.fin-source h2')).toHaveText('Student Government');
+  await expect(page.locator('.fin-source h2 .fo-called')).toHaveText('Student Government');
   await sql(page, 'update finance_funds set expected_on = null');
   await open(page, '/finances/#/finances/funding', '.fin-top');
   await expect(page.locator('.fin-late')).toHaveCount(0);   // nothing late: nothing said

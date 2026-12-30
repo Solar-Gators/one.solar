@@ -22,7 +22,8 @@ import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO, sortRows, sortSelect, bindSorting } from '../ui.js';
-import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track } from '../../../shared/look.js';
+import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track, vendorTile, companyName } from '../../../shared/look.js';
+import { suggestNames } from '../suggestNames.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { whole } from './financeParts.js';
 import { toast } from '../../../shared/toast.js';
@@ -261,7 +262,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   const cardHtml = (c) => {
     const late = promises.filter((p) => p.card_id === c.id && isLate(p)).length;
     return `<article class="kcard" data-card="${esc(c.id)}" ${canEdit() ? 'draggable="true"' : ''}>
-      <a class="kcard-name" href="#/sponsors/${esc(c.id)}">${c.priority ? `<span class="prio prio-${c.priority}" title="Priority ${c.priority} (1 = highest)">P${c.priority}</span> ` : ''}${esc(c.name)}</a>${returning(c)}
+      <div class="sp-card-top">${vendorTile(c.name, { name: '' })}<div><a class="kcard-name" href="#/sponsors/${esc(c.id)}">${c.priority ? `<span class="prio prio-${c.priority}" title="Priority ${c.priority} (1 = highest)">P${c.priority}</span> ` : ''}${esc(c.name)}</a>${returning(c)}</div></div>
       ${c.category ? `<div class="muted small">${esc(c.category)}</div>` : ''}
       <div class="kcard-meta">
         ${c.kind ? `<span class="sp-kind">${icon(isInKind(c.kind) ? 'gift' : 'cash', 14)} ${esc(c.kind.replace(/ \(.*/, ''))}</span>` : '<span></span>'}
@@ -299,7 +300,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     return `<section class="os-next sp-now" data-next aria-label="Follow up now">
       <header>${kindTile('mail', { name: '' })}<h2>Follow up now</h2><span class="os-count">${mine.length}</span>
         <div class="segmented" role="group" aria-label="Whose">${[['', "Everyone's"], ['mine', 'Mine']].map(([k, l]) => `<button type="button" data-now="${k}" aria-pressed="${(view.now || '') === k}">${l}</button>`).join('')}</div></header>
-      ${list.length ? `<ul>${list.map((c) => `<li data-now-card="${esc(c.id)}">${kindTile(isInKind(c.kind) ? 'gift' : 'cash', { size: 'sm', name: isInKind(c.kind) ? 'Parts or services' : 'Money' })}
+      ${list.length ? `<ul>${list.map((c) => `<li data-now-card="${esc(c.id)}">${vendorTile(c.name, { size: 'sm', name: '' })}
         <a class="sp-now-name" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>
         <span class="sp-now-stage">${stageShape(c.stage)}${esc(stageLabel(c.stage))}</span>
         <strong class="sp-now-sum" title="${hasSum(c) ? esc(fmtMoney(c.amount)) : ''}">${hasSum(c) ? whole(c.amount) : ''}</strong>
@@ -365,7 +366,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <thead><tr><th>Sponsor</th><th>Cars &amp; seasons</th><th class="num">Given in all</th><th>Latest</th><th>Tags</th></tr></thead>
           <tbody>${rows
             .map(({ list, latest, gave }) => `<tr class="clickable" data-href="#/sponsors/${esc(latest.id)}">
-              <td class="cell-primary" data-label=""><a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>${
+              <td class="cell-primary" data-label="">${companyName(latest.name, `<a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>`)}${
                 list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time">Tips</span>' : ''}</td>
               <td data-label="Cars &amp; seasons">${list.map((c) => `<a class="chip" href="#/sponsors/${esc(c.id)}">${esc(whenOf(c))}</a>`).join(' ')}</td>
               <td class="num" data-label="Given in all">${gave ? fmtMoney(gave) : '—'}</td>
@@ -391,7 +392,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <thead><tr><th>What we promised</th><th>Sponsor</th><th>By</th><th>Who</th></tr></thead>
           <tbody>${rows.map(({ p, c }) => `<tr>
               <td class="cell-primary" data-label="">${canTick(p) ? `<label class="sp-promise-tick"><input type="checkbox" data-promise-done="${esc(p.id)}" aria-label="Done: ${esc(p.what)}, ${esc(c.name)}"> ${esc(p.what)}</label>` : esc(p.what)}</td>
-              <td data-label="Sponsor"><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a> <span class="muted small">${esc(whenOf(c))}</span></td>
+              <td data-label="Sponsor">${companyName(c.name, `<a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>`)} <span class="muted small">${esc(whenOf(c))}</span></td>
               <td data-label="By">${dateChip(p.due_on, { what: 'Promised by', done: !!p.done_at }) || '—'}</td>
               <td data-label="Who">${esc(nameOf(p.owner_id) || '—')}</td>
             </tr>`).join('')}</tbody></table></div>`
@@ -401,7 +402,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   // ---- A sponsor's row, in All sponsors and Ask again: who, how far, how much ----
   /** The kind in a word or two: "In-kind (parts or services)" as "In-kind". */
   const shortKind = (c) => (c.kind || '').replace(/ \(.*/, '');
-  const whoCell = (c, { sub = [], chips = '' } = {}) => `<td class="cell-primary" data-label=""><span class="sp-who">${kindTile(isInKind(c.kind) ? 'gift' : 'finances', { name: '' }).replace('tone-gray', 'tone-blue')}<span>
+  const whoCell = (c, { sub = [], chips = '' } = {}) => `<td class="cell-primary" data-label=""><span class="sp-who">${vendorTile(c.name, { name: '' })}<span>
       <a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>${chips}${sub.length ? `<span class="sp-who-sub">${esc(sub.join(' · '))}</span>` : ''}</span></span></td>`;
   const stepOf = (c) => way.findIndex((s) => s.key === c.stage) + 1;   // 0: not on the way (Not this year)
   const farCell = (c, label) => `<td data-label="${label}"><span class="sp-far">${stepOf(c) ? track(stepOf(c), way.length, { name: `Step ${stepOf(c)} of ${way.length}` }) : ''}<span>${esc(stageLabel(c.stage))}</span></span></td>`;
@@ -599,6 +600,8 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     keepAddress();
     draw();
   });
+  // (the board is drawn again after every change, so its boxes are new ones each time)
+  el.addEventListener('focusin', (e) => e.target.matches('[data-add] input:not([role])') && suggestNames(e.target, { kinds: ['sponsor'], label: 'Sponsors and donors', notes: 'on the board', mark: false, width: 240 }));
   el.addEventListener('submit', async (e) => {
     const form = e.target.closest('[data-add]');
     if (!form) return;
@@ -633,7 +636,8 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       return (at === null ? body.querySelector(`[data-now="${view.now}"]`) : body.querySelectorAll('.sp-now-name')[NOW])?.focus();
     }
     if (btn.id === 'new-card') {
-      const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', placeholder: 'e.g. Duke Energy', ok: 'Add sponsor', hint: `It starts in "${stages[0].label}"; add contacts and notes on the next page.` });
+      const name = await askText({ title: 'New sponsor', label: 'Sponsor or donor name', placeholder: 'e.g. Duke Energy', ok: 'Add sponsor', hint: `It starts in "${stages[0].label}"; add contacts and notes on the next page.`,
+        onOpen: (input) => suggestNames(input, { kinds: ['sponsor'], label: 'Sponsors and donors', notes: 'on the board', mark: false }) });
       if (!name) return;
       const id = await create(stages[0].key, name);
       if (id) location.hash = `#/sponsors/${id}`;
@@ -801,7 +805,7 @@ function openImport(box, { config, cards, cars, rerender, onDone }) {
         const note = onBoard(c) ? 'Already on the board; will be skipped' : r.junk || '';
         return `<tr class="${r.on ? '' : 'is-muted'}">
           <td class="item-tick"><input type="checkbox" data-imp-row="${i}" ${r.on ? 'checked' : ''} aria-label="Import ${esc(c.name)}"></td>
-          <td class="cell-primary" data-label="">${esc(c.name)}${note ? ` <span class="muted small">· ${esc(note)}</span>` : ''}</td>
+          <td class="cell-primary" data-label="">${companyName(c.name)}${note ? ` <span class="muted small">· ${esc(note)}</span>` : ''}</td>
           ${sheets ? `<td data-label="Sheet">${esc(r.sheet)}</td>` : ''}
           <td data-label="Type">${esc(c.kind || '—')}</td>
           <td class="num" data-label="Amount">${c.amount ? fmtMoney(c.amount) : '—'}</td>

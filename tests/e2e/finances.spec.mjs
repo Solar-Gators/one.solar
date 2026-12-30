@@ -294,7 +294,7 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await page.fill('#fd-name', 'UF');
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page).toHaveURL(/#\/finances\/funding\/UF$/);
-  await expect(page.locator('.fin-source h2')).toHaveText('UF');
+  await expect(page.locator('.fin-source h2 .fo-called')).toHaveText('UF');
   await page.locator('[data-back]').click();
   await art.locator('[data-go-category="Motor"]').focus();
   await page.keyboard.press('Enter');
@@ -367,7 +367,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
 
   // Late money is named without opening anything, and its name opens that source's own page
   await tab('Funding').click();
-  await expect(page.locator('.fin-late')).toHaveText(/^\s*ECE\s*\$500 to come\s*[\d,]+ days late\s*$/);
+  await expect(page.locator('.fin-late')).toHaveText(/^\s*EcECE\s*\$500 to come\s*[\d,]+ days late\s*$/);
   await page.locator('.fin-late a').click();
   await expect(page).toHaveURL(/#\/finances\/funding\/ECE$/);
   await expect(page.locator('.fin-source')).toContainText('days late');

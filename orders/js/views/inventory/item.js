@@ -15,11 +15,12 @@ import { pictureOf, plainQty } from '../../inventory/simple.js';
 import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.js';
 import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
+import { dateChip, divisionDot, loadDivisionColors, teamToday, companyName } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
+import { suggestNames } from '../../suggestNames.js';
 
 const SHOWN = 8;        // so much of its history is here; the rest is one click away
 let unfolded = '';      // the item whose details are open: they stay open when the page is drawn again
@@ -150,7 +151,7 @@ export async function renderInvItem(el, ctx) {
         ${item.image_url ? `<img class="inv-photo" src="${esc(item.image_url)}" alt="${esc(item.name)}" loading="lazy">` : ''}
       </section>
       <section class="card"><div class="card-head"><h2>Suppliers</h2>${can.receive() ? '<button type="button" class="btn btn-sm" data-supplier="">Add</button>' : ''}</div>
-        ${parts.length ? `<ul class="plain-list">${parts.map((p) => `<li>${p.preferred ? '<span class="chip chip-tone tone-green">Preferred</span> ' : ''}<strong>${esc(p.supplier)}</strong>
+        ${parts.length ? `<ul class="plain-list">${parts.map((p) => `<li>${p.preferred ? '<span class="chip chip-tone tone-green">Preferred</span> ' : ''}<strong>${companyName(p.supplier)}</strong>
           ${p.supplier_pn ? `<span class="mono">${esc(p.supplier_pn)}</span>` : ''}${Number(p.pack_qty) !== 1 ? ` · pack of ${esc(qty(p.pack_qty, item))}${p.pack_label ? ` (${esc(p.pack_label)})` : ''}` : ''}
           ${p.last_price !== null ? ` · ${fmtMoney(p.last_price)}` : ''}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">link</a>` : ''}
           ${can.manage() ? ` <button type="button" class="link-btn" data-supplier="${esc(p.id)}">edit</button>` : ''}</li>`).join('')}</ul>` : '<p class="empty">No suppliers yet.</p>'}
@@ -203,11 +204,14 @@ export async function renderInvItem(el, ctx) {
           <div class="field span-2"><label for="s-url">Link</label><input id="s-url" name="url" type="url" maxlength="500" value="${esc(p.url || '')}" placeholder="https://"></div>
         </div><label class="inline-check"><input type="checkbox" name="preferred" ${p.preferred || !parts.length ? 'checked' : ''}> Preferred supplier (used when starting an Orders request)</label>
         ${p.id && can.manage() ? '<p><button type="button" class="link-btn danger-link" data-remove>Remove this supplier</button></p>' : ''}`,
-      onOpen: (f) => f.querySelector('[data-remove]')?.addEventListener('click', async () => {
-          await inv.deleteSupplierPart(p.id);
-          f.closest('dialog').close();
-          reopen(null, 'Supplier removed.');
-        }),
+        onOpen: (f) => {
+          suggestNames(f.elements.supplier, { kinds: ['vendor'], label: 'Suppliers' });
+          f.querySelector('[data-remove]')?.addEventListener('click', async () => {
+            await inv.deleteSupplierPart(p.id);
+            f.closest('dialog').close();
+            reopen(null, 'Supplier removed.');
+          });
+        },
         onSubmit: (f) => inv.saveSupplierPart(p.id || null, id, { supplier: f.supplier.value, supplier_pn: f.supplier_pn.value, pack_qty: f.pack_qty.value || 1,
           pack_label: f.pack_label.value, last_price: f.last_price.value || null, url: f.url.value.trim(), preferred: f.preferred.checked }),
       });

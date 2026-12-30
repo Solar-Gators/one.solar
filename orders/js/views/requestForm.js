@@ -17,6 +17,8 @@ import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
 import { team, planFor, approver } from '../journey.js';
 import { dateChip, face, vendorTile } from '../../../shared/look.js';
+import { logosReady, shopOf } from '../../../shared/logos.js';
+import { suggestNames } from '../suggestNames.js';
 import { icon } from '../../../shared/icons.js';
 import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
 import '../textPictures.js';   // pictures in its texts
@@ -179,8 +181,8 @@ export async function renderRequestForm(el, ctx) {
   const vendorBox = oneVendor
     ? `<div class="field vendor-field">
         <label for="f-vendor">${esc(vendorField.label)}${vendorField.required ? ' <span class="req">*</span>' : ''}</label>
-        <input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off" list="f-vendors">
-        <datalist id="f-vendors"></datalist>
+        <div class="os-tile-in"><input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off"></div>
+        <div class="hint" id="vendor-from-link" role="status"></div>
         <div class="hint" id="vendor-hint" aria-live="polite" hidden></div>
         <div class="hint hint-warn" id="two-vendors" aria-live="polite" hidden>Every item in this request comes from one ${esc(vendorField.label.toLowerCase())}. Buying from another one too? Submit a separate request for it.</div>
         <button type="button" class="link-btn small" data-vendor-help aria-expanded="false" aria-controls="vendor-help">Not sure of the vendor or price?</button>
@@ -584,6 +586,36 @@ export async function renderRequestForm(el, ctx) {
     else if (e.target === vendorInput || HINT_FIELDS.includes(e.target.dataset?.ifield || e.target.dataset?.shared)) checkHints();
   });
   vendorInput?.addEventListener('input', drawHints);
+
+  // ---- A pasted link to a shop we know fills in an empty vendor, once; what somebody typed always stays ----
+  const fromLink = form.querySelector('#vendor-from-link');
+  const setVendor = (name, said = '') => {
+    vendorInput.value = name;
+    vendorInput.dispatchEvent(new Event('input', { bubbles: true }));   // (this also takes away the line of the last one)
+    vendorInput.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!name) return;
+    vendorInput.insertAdjacentHTML('beforebegin', vendorTile(name, { size: 'sm', name: '' }));
+    fromLink.innerHTML = said;
+  };
+  let mayFill = !!vendorInput;
+  form.addEventListener('input', async (e) => {
+    if (e.target === vendorInput) {
+      vendorInput.parentElement.querySelector('.os-tile')?.remove();
+      fromLink.textContent = '';
+    }
+    const link = e.target.dataset?.ifield || e.target.dataset?.shared;
+    if (link !== 'product_link' || !mayFill || vendorName()) return;
+    await logosReady();
+    const shop = shopOf(e.target.value);
+    if (!shop || vendorName()) return;
+    mayFill = false;
+    setVendor(shop, 'Filled in from your link. <button type="button" class="link-btn" data-not-that-vendor>Undo</button>');
+  });
+  fromLink?.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-not-that-vendor]')) return;
+    setVendor('');
+    vendorInput.focus();
+  });
 
   // ---- Long lists: one line per item until it's opened ----
   let compact = items.length > COMPACT_AT;
@@ -1100,10 +1132,8 @@ export async function renderRequestForm(el, ctx) {
     dropKept();
     renderRequestForm(el, ctx);
   });
-  if (oneVendor) api.recentVendors().then((names) => {
-    const list = form.querySelector('#f-vendors');
-    if (list) list.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
-  }).catch(() => {});   // only suggestions
+  if (oneVendor) suggestNames(vendorInput, { kinds: ['vendor'], label: 'Vendors' });
+  else form.addEventListener('focusin', (e) => e.target.matches('[data-ifield="vendor"]:not([role])') && suggestNames(e.target, { kinds: ['vendor'], label: 'Vendors' }));
 
   drawShared();
   renderRows();

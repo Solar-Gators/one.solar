@@ -1,10 +1,11 @@
 /**
  * A small form in a dialog (Finances, Sponsors): title, body (HTML fields), ok (the button), and read(form), which returns
- * the answer or throws what's wrong; that shows in the dialog and it stays open. Resolves to the answer, or null if closed.
+ * the answer or throws what's wrong; that shows in the dialog and it stays open. onOpen(form): once it's on the page.
+ * Resolves to the answer, or null if closed.
  */
 import { esc, errorBox } from './ui.js';
 
-export function pickDialog({ title, body, ok = 'Save', read }) {
+export function pickDialog({ title, body, ok = 'Save', read, onOpen = null }) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'card sheet-dialog';
@@ -30,6 +31,7 @@ export function pickDialog({ title, body, ok = 'Save', read }) {
       }
     });
     dialog.showModal();
+    onOpen?.(form);
     form.querySelector('select, input')?.focus();
   });
 }

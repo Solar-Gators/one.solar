@@ -9,7 +9,7 @@ import { SPENT } from '../ledger.js';
 import { moneyIn, moneyFlow, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
 import { drawFlow, sourceLink, sourceHref } from './financeFlow.js';
-import { dateChip } from '../../../shared/look.js';
+import { dateChip, companyName } from '../../../shared/look.js';
 import { picturesReady } from '../textPictures.js';
 
 let picked = '';   // a month; none: just the chart. Kept while you look at its purchases
@@ -48,7 +48,7 @@ export function drawMonths(box, s) {
     const late = says.late.map((x) => {
       const f = s.funds.find((y) => y.name === x.source);
       const bar = `<span class="money-bar" role="img" aria-label="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}" title="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}">${x.got ? `<i class="is-in" style="flex-grow:${x.got}"></i>` : ''}<i class="is-soon" style="flex-grow:${x.amount}"></i></span>`;
-      return `<li>${sourceRow(f ? sourceKey(f, s.funds) : x.source, `<strong>${esc(x.source)}</strong>${bar}<span class="fin-late-sum"><strong>${whole(x.amount)}</strong> to come</span>${dateChip(x.date, { what: 'Expected', today: s.today })}`)}</li>`;
+      return `<li>${sourceRow(f ? sourceKey(f, s.funds) : x.source, `<strong>${companyName(x.source)}</strong>${bar}<span class="fin-late-sum"><strong>${whole(x.amount)}</strong> to come</span>${dateChip(x.date, { what: 'Expected', today: s.today })}`)}</li>`;
     }).join('');
     return `<div class="fin-row fin-top"><div><span class="fin-big" title="${esc(fmtMoney(toCome > 0 ? toCome : received))}">${big}</span> <span class="muted">${of}</span>
         ${cash || cover ? `<p class="fin-say">${cash} <span class="muted">${cover}</span></p>` : ''}

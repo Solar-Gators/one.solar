@@ -193,7 +193,7 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-wait[open] > summary::after { content: "Hide ▾"; }
 .shelf-wait li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 7px 14px; border-top: 1px solid var(--border-soft); }
 .shelf-wait li[hidden] { display: none; }
-.shelf-wait li > div { min-width: 0; }
+.shelf-wait li > div { flex: 1; min-width: 0; }
 .shelf-wait li :is(strong, .small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-wait .inv-show-all { display: block; width: 100%; padding: 10px 14px; border-top: 1px solid var(--border-soft); text-align: left; }
 .shelf-arrived { flex: none; }

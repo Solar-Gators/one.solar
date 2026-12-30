@@ -21,6 +21,7 @@ import { startVersionCheck } from '../../shared/version-check.js';
 import { SCHEMA_VERSION } from '../../shared/version.js';
 import { MIGRATIONS } from './migrations.js';
 import { startRichText } from '../../shared/rich-text.js';
+import { startPageLogos } from './logoPages.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { ask } from '../../shared/ask.js';
@@ -70,6 +71,7 @@ function useSettings(settings) {
   setCurrentSeason(config.season);
   setNotificationsOn(config.notifications.enabled);
   setAppearance(config.appearance, { defaultPriority: config.defaultPriority });
+  if (auth.signedIn && !auth.isGuest && Number(config.schemaVersion) >= 170) startPageLogos(auth.user.id);
   applyBranding();
 }
 

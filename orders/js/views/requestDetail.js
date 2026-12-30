@@ -20,6 +20,7 @@ import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pag
 import { nextWaiting } from '../nextWaiting.js';
 import { team, steps, nextWords } from '../journey.js';
 import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js';
+import { pressToChange } from '../logoPages.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
@@ -852,6 +853,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     </div>`;
 
   bindCopyButtons(el);
+  pressToChange(el.querySelector('.oj-what'), r.vendors[0], 'vendor');
   inventoryPanel(el.querySelector('#inventory-panel'), r, config);
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
   requestRelated(r).catch(() => []).then((rows) => relatedPanel(el.querySelector('#projects-panel'), { kind: 'order', refId: r.id, rows }));

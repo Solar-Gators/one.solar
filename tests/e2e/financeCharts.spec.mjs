@@ -68,7 +68,7 @@ test('the pie and the months open what is behind them', async ({ page }) => {
   await back.click();
   await page.locator(`.fin-month[data-month="${year}-09"]`).click();
   await page.locator('.fin-from [data-go-source="University"]').click();
-  await expect(page.locator('.fin-source h2')).toHaveText('University');
+  await expect(page.locator('.fin-source h2 .fo-called')).toHaveText('University');
   await back.click();
   await expect(page.locator('.fin-months')).toBeVisible();
   expect(problems).toEqual([]);

@@ -24,6 +24,7 @@ export const ADMIN_TABS = [
   ['roles', 'Roles & permissions', ['users.manage', 'roles.edit'], 'one.solar'],
   ['season', 'Team & season', ['settings.edit', 'seasons.manage'], 'one.solar'],
   ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
+  ['logos', 'Logos and icons', ['site.admin'], 'one.solar'],
   ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
   ['intros', 'Page intros', ['site.customize'], 'one.solar'],
   ['notifications', 'Notifications', ['site.admin'], 'one.solar'],

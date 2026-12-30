@@ -89,7 +89,7 @@ const WORK = [[/print/i, 'print'], [/jet|laser|\bcut/i, 'cut'], [/\bcnc\b|machin
   [/design|draw|\bcad\b/i, 'design'], [/problem|issue|bug|defect|risk/i, 'problem'], [/order|purchas|\bbuy/i, 'order'], [/epic|phase|group|project|system/i, 'group'], [/meeting|review/i, 'event']];
 export const workKind = (type) => WORK.find(([re]) => re.test(type?.name || ''))?.[1] || (type?.level === 0 ? 'group' : 'task');
 
-const SIZES = { sm: [24, 14], md: [32, 18], lg: [40, 22] };
+const SIZES = { sm: [24, 14], md: [32, 18], lg: [40, 22], xl: [56, 32] };
 const tileHtml = (inner, cls, size, name, more = '') => `<span class="os-tile is-${size}${cls ? ` ${cls}` : ''}"${more}${name ? ` role="img" aria-label="${esc(name)}" title="${esc(name)}"` : ' aria-hidden="true"'}>${inner}</span>`;
 /**
  * The icon in a small tinted square. kind: one of KINDS, or an icon's name. size: sm 24, md 32, lg 40.
@@ -104,8 +104,33 @@ export function vendorLetters(name) {
   const words = String(name || '').replace(/([a-z])([A-Z])/g, (all, a, b, at, s) => (/\bMc$/.test(s.slice(0, at + 1)) ? all : `${a} ${b}`)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   return words.length > 1 ? `${words[0][0]}${words[1][0]}`.toUpperCase() : words.length ? words[0][0].toUpperCase() + (words[0][1] || '').toLowerCase() : '?';
 }
-/** A vendor: a white square with two letters. Nothing is loaded from outside. */
-export const vendorTile = (vendor, { size = 'md' } = {}) => tileHtml(esc(vendorLetters(vendor)), 'is-vendor', size, vendor || 'No vendor yet');
+/**
+ * A company (vendor, sponsor, funding source): its logo or icon where the page has them (logos.js), else a white square with two
+ * letters. Nothing is loaded from outside. name: '' where its name stands beside it, so a screen reader doesn't say it twice.
+ */
+export function vendorTile(vendor, { size = 'md', name = vendor || 'No vendor yet' } = {}) {
+  const logo = vendor && logoFor?.(vendor, SIZES[size][1]);
+  return tileHtml(logo ? logo.inner : esc(vendorLetters(vendor)), logo ? logo.cls : 'is-vendor', size, name, logoFor && vendor ? ` data-logo="${esc(vendor)}"${logo?.style ? ` style="${esc(logo.style)}"` : ''}` : '');
+}
+/** A company's name in a list or a line, its tile in front. html: the name as a link or with more in it. The one way to write such a name (tests/logoPlaces.test.mjs). */
+export const companyName = (name, html = esc(name)) => (name ? `<span class="os-company">${vendorTile(name, { size: 'sm', name: '' })}<span>${html}</span></span>` : '');
+let logoFor = null;
+/** logos.js: what stands in a company's tile, (name, icon size) → { inner, cls, style } or null. */
+export function useLogos(fn) {
+  if (!logoFor) document.addEventListener('os-logos', redrawLogos);
+  logoFor = fn;
+}
+/** The logos (or a change to one) arrived: the tiles that are on the page get theirs, in the same size. */
+function redrawLogos() {
+  for (const el of document.querySelectorAll('.os-tile[data-logo]')) {
+    const size = Object.keys(SIZES).find((s) => el.classList.contains(`is-${s}`));
+    const logo = logoFor(el.dataset.logo, SIZES[size][1]);
+    const inner = logo ? logo.inner : esc(vendorLetters(el.dataset.logo));
+    el.className = `os-tile is-${size} ${logo ? logo.cls : 'is-vendor'}`;
+    el.style.cssText = logo?.style || '';
+    if (el.innerHTML !== inner) el.innerHTML = inner;
+  }
+}
 
 // ---- How far it is --------------------------------------------------------------------------------------------------
 

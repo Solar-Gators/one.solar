@@ -10,7 +10,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, COLUMNS, requestTable, sortRows, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
-import { dateChip, SOON_DAYS } from '../../../shared/look.js';
+import { dateChip, SOON_DAYS, vendorTile } from '../../../shared/look.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
@@ -254,12 +254,13 @@ function batchCard(toOrder, config) {
     byVendor.get(v).push(r);
   }
   const required = config.requireOrderNumber !== false;
+  const tile = (vendor, rows) => (rows[0].vendors.length ? vendorTile(rows[0].vendors[0], { size: 'sm', name: '' }) : '');
   return `<section class="card batch-order" id="batch" aria-label="Bought several in one checkout" hidden>
     <form id="batch-form" novalidate>
       <div class="batch-groups">${[...byVendor.entries()]
         .sort((a, b) => b[1].length - a[1].length)
         .map(([vendor, rows]) => `<fieldset>
-          <legend>${rows.length > 1 && rows[0].vendors.length ? `<label class="batch-vendor"><input type="checkbox" data-vendor aria-label="${esc(`Pick all ${rows.length} from ${vendor}`)}"> ${esc(vendor)}</label>` : esc(vendor)}</legend>
+          <legend>${rows.length > 1 && rows[0].vendors.length ? `<label class="batch-vendor"><input type="checkbox" data-vendor aria-label="${esc(`Pick all ${rows.length} from ${vendor}`)}">${tile(vendor, rows)} ${esc(vendor)}</label>` : `${tile(vendor, rows)} ${esc(vendor)}`}</legend>
           ${rows.map((r) => `<label class="batch-row"><input type="checkbox" name="pick" value="${esc(r.id)}" data-number="${esc(r.request_number)}">
             <span class="mono small">${esc(r.request_number)}</span> ${esc(r.title || 'Untitled')} <span class="muted small">${fmtMoney(r.total)}</span></label>`).join('')}
         </fieldset>`)
