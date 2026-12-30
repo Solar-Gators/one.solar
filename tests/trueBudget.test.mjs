@@ -212,7 +212,7 @@ await test('the amounts are nowhere: every table, and every function these peopl
     return out;
   };
   for (const [name, who] of Object.entries({ ...dont, guest, former, 'signed out': null })) assert.deepEqual(await found(who), [], name);
-  assert.deepEqual(await found(treasurer), ['app_settings', 'budget_moves', 'season_budgets', 'settings_history', 'budget_use()']);   // the search works
+  assert.deepEqual(await found(treasurer), ['app_settings', 'budget_moves', 'season_budgets', 'settings_history', 'ai_budgets()', 'budget_use()']);   // the search works
 });
 
 await test('changing budgets needs Finances too, since its messages say amounts', async () => {

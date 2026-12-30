@@ -9,7 +9,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, createFromMenu } from './helpers.mjs';
+import { quiet, watch, open, signUp, signOut, createFromMenu } from './helpers.mjs';
 
 const TEST_PASS = ['sc', 'fake', 'mode', 'only', '3317'].join('-');
 const LEAD = { name: 'Sam Lead', email: 'sc-lead@ufl.edu', password: TEST_PASS };
@@ -149,6 +149,7 @@ test.describe('scheduling', () => {
     const relabel = async (was, now, end) => {
       const shift = page.locator('.ev-shift').filter({ hasText: was });
       await expect(shift).toContainText(end);
+      await quiet(page);   // the list is drawn anew after a shift is added: one opened before that closes again
       await shift.locator('summary').first().click();
       await shift.locator('[data-edit-shift]').click();
       const dlg = page.locator('dialog');
