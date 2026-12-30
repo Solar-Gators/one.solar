@@ -248,7 +248,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_latest_updates()` → jsonb · 101:507
 - `pm_link(p jsonb)` → jsonb · 051:2886 · needs `Space role: view` / `Space role: plan`
 - `pm_may_delete_in(project uuid)` → bool · 083:24
-- `pm_move_item(id uuid, p jsonb)` → jsonb · 051:2556 · needs `Space role: edit` / `Space role: create`
+- `pm_move_item(id uuid, p jsonb)` → jsonb · 169:14 · needs `Space role: edit` / `Space role: archive` / `Space role: create`
 - `pm_my_access(project uuid)` → jsonb · 159:454 · needs `Space role: view`
 - `pm_my_caps()` → jsonb · 051:3613
 - `pm_name_file(id uuid, label text)` → void · 139:304
