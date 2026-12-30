@@ -1,6 +1,6 @@
 /**
  * Shares the browser tests (tests/e2e/*.spec.mjs) between machines by how long they take, so none is left with most
- * of the work. GitHub runs `node tests/run-browser.mjs 1/6` … `6/6` at the same time.
+ * of the work. GitHub runs `node tests/run-browser.mjs 1/8` … `8/8` at the same time.
  *
  * browser-times.json is what each file took on GitHub, in seconds. It only decides who runs what: a file that isn't in it
  * still runs. `npm run test:times` refreshes it (tools/test-times.mjs).
@@ -29,7 +29,7 @@ export function shares(n, files = browserFiles(), times = TIMES) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const [i, n] = (process.argv[2] || '').split('/').map(Number);
   if (!(Number.isInteger(i) && Number.isInteger(n) && i >= 1 && i <= n)) {
-    console.error('Say which share to run, e.g. node tests/run-browser.mjs 1/6');
+    console.error('Say which share to run, e.g. node tests/run-browser.mjs 1/8');
     process.exit(1);
   }
   const mine = shares(n)[i - 1];
