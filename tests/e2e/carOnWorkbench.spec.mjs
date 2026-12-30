@@ -405,7 +405,7 @@ test('the car\'s file is downloaded once and kept; a new model replaces it, a br
   await again();
   await expect.poll(kept).toEqual([NEW]);
   await page.evaluate(async () => (await import('/orders/js/auth.js')).auth.signOut());
-  await expect.poll(() => page.evaluate(() => caches.has('onesolar-car'))).toBe(false);
+  await expect.poll(() => page.evaluate(() => caches.has('onesolar-car')).catch(() => 'on its way to the sign-in')).toBe(false);
   expect(problems).toEqual([]);
 });
 

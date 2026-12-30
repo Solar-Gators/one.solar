@@ -54,6 +54,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_add_link": {
+  "args": "p_kind text, p_id uuid, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_answer_event": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -74,6 +79,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_arrival": {
+  "args": "p_request uuid",
+  "returns": "TABLE(n integer, line jsonb, part uuid, per numeric, place uuid)",
+  "anon": false
+ },
  "ai_ask": {
   "args": "p_tool text, a jsonb",
   "returns": "jsonb",
@@ -81,6 +91,76 @@
  },
  "ai_begin": {
   "args": "p_tool text, p_args jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_board_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_bought": {
+  "args": "p text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_budget_amount": {
+  "args": "p text",
+  "returns": "numeric",
+  "anon": false
+ },
+ "ai_budget_card": {
+  "args": "p_name text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_budget_name": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_budget_names": {
+  "args": "",
+  "returns": "text[]",
+  "anon": false
+ },
+ "ai_budget_org": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_budget_over": {
+  "args": "p text",
+  "returns": "SETOF text",
+  "anon": false
+ },
+ "ai_budget_under": {
+  "args": "p text, p_budgets jsonb",
+  "returns": "text[]",
+  "anon": false
+ },
+ "ai_budgets": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_came_back": {
+  "args": "p_id uuid",
+  "returns": "numeric",
+  "anon": false
+ },
+ "ai_category": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_cents": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_change_purchases": {
+  "args": "a jsonb, p_sure boolean",
   "returns": "jsonb",
   "anon": false
  },
@@ -124,6 +204,16 @@
   "returns": "void",
   "anon": false
  },
+ "ai_count": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_count_card": {
+  "args": "p uuid, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_create_item": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -132,6 +222,11 @@
  "ai_cut": {
   "args": "p text, p_max integer",
   "returns": "text",
+  "anon": false
+ },
+ "ai_days_ok": {
+  "args": "a jsonb, p_keys text[]",
+  "returns": "void",
   "anon": false
  },
  "ai_disconnect": {
@@ -149,8 +244,28 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_eval_check_kind": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_eval_kinds": {
+  "args": "",
+  "returns": "TABLE(id text, name text, settings jsonb, writes boolean, self_eval boolean)",
+  "anon": false
+ },
  "ai_eval_ok": {
   "args": "e evals",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_eval_pairs": {
+  "args": "p_type text",
+  "returns": "TABLE(subject uuid, evaluator uuid, assigned boolean)",
+  "anon": false
+ },
+ "ai_eval_rule_fits": {
+  "args": "r jsonb",
   "returns": "boolean",
   "anon": false
  },
@@ -164,9 +279,24 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_files": {
+  "args": "p_kind text, p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_fin": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_form_says": {
   "args": "p_type uuid, p_all boolean",
   "returns": "text",
+  "anon": false
+ },
+ "ai_from_where": {
+  "args": "p_part uuid, a jsonb, p_qty numeric, p_status text",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_full": {
@@ -174,14 +304,34 @@
   "returns": "text",
   "anon": false
  },
+ "ai_fund_card": {
+  "args": "f finance_funds, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_funding": {
   "args": "p_season text, p_sponsors boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_gift": {
+  "args": "p_kind text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_going": {
+  "args": "p_event uuid",
   "returns": "jsonb",
   "anon": false
  },
  "ai_has": {
   "args": "p text, p_words text[]",
   "returns": "boolean",
+  "anon": false
+ },
+ "ai_hold": {
+  "args": "p_kind text, p_id uuid",
+  "returns": "void",
   "anon": false
  },
  "ai_home": {
@@ -199,14 +349,64 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_inventory_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_inventory_said": {
+  "args": "v jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_invite_names": {
+  "args": "p_invite jsonb, p_not uuid[]",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_item": {
   "args": "p_id text",
   "returns": "uuid",
   "anon": false
  },
+ "ai_item_line": {
+  "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_items_merged": {
+  "args": "p_items jsonb, p_changes jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_late_fields": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_lean": {
   "args": "p jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_ledger": {
+  "args": "p_season text",
+  "returns": "TABLE(request_id uuid, purchase_id uuid, num text, description text, amount numeric, refunded numeric, pay text, owed numeric, category text, dept text, status text, label text, grp text, counts text, order_number text, day date, notes text, vendor text, place text, who text, refund_of text, version text)",
+  "anon": false
+ },
+ "ai_ledger_step": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_ledger_steps": {
+  "args": "",
+  "returns": "TABLE(key text, label text, counts text, hidden boolean, n integer)",
+  "anon": false
+ },
+ "ai_ledger_steps_of": {
+  "args": "p jsonb",
+  "returns": "TABLE(key text, label text, counts text, hidden boolean, n integer)",
   "anon": false
  },
  "ai_level_name": {
@@ -224,6 +424,16 @@
   "returns": "text",
   "anon": false
  },
+ "ai_link_off": {
+  "args": "a jsonb, p_page text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_link_off_shows": {
+  "args": "p_kind text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_list": {
   "args": "p_key text, p_rows jsonb, a jsonb",
   "returns": "jsonb",
@@ -232,6 +442,26 @@
  "ai_log_recent": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_lot": {
+  "args": "p_part uuid, p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_lot_fields": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_lot_name": {
+  "args": "l inventory_lots",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_lot_problem": {
+  "args": "p_lot uuid",
+  "returns": "text",
   "anon": false
  },
  "ai_may": {
@@ -244,9 +474,24 @@
   "returns": "text",
   "anon": false
  },
+ "ai_moment": {
+  "args": "p text",
+  "returns": "timestamp with time zone",
+  "anon": false
+ },
  "ai_money": {
   "args": "p numeric",
   "returns": "text",
+  "anon": false
+ },
+ "ai_money_in": {
+  "args": "p_season text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_months": {
+  "args": "p_season text",
+  "returns": "TABLE(month text, came_in numeric, went_out numeric, expected numeric)",
   "anon": false
  },
  "ai_moves": {
@@ -254,13 +499,38 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_my_hand_overs": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_n": {
+  "args": "p numeric",
+  "returns": "text",
+  "anon": false
+ },
  "ai_need": {
   "args": "p_tool text",
   "returns": "jsonb",
   "anon": false
  },
+ "ai_need_fin": {
+  "args": "",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_need_inv": {
+  "args": "",
+  "returns": "void",
+  "anon": false
+ },
  "ai_no_approval_passed": {
   "args": "",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_no_uploads": {
+  "args": "p_kind text, p_id uuid, p_page text",
   "returns": "void",
   "anon": false
  },
@@ -272,6 +542,21 @@
  "ai_not_shown_says": {
   "args": "p_not jsonb, p_fields text[]",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_off": {
+  "args": "p_app text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_one": {
+  "args": "p_rows jsonb, p_said text, p_what text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_only": {
+  "args": "a jsonb, p_allowed text[], p_with text",
+  "returns": "void",
   "anon": false
  },
  "ai_only_start": {
@@ -289,6 +574,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_order_called": {
+  "args": "p_id uuid",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_order_card": {
+  "args": "p_id uuid, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_order_category": {
   "args": "o requests, p_finances boolean, p_not jsonb",
   "returns": "text",
@@ -299,14 +594,54 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_order_form": {
+  "args": "p_now jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_order_lines": {
+  "args": "p_items jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_order_more": {
+  "args": "o requests, v_fin boolean, v_not jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_order_now": {
+  "args": "p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_order_same": {
+  "args": "p_id uuid, p_version text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_order_subsystem": {
   "args": "o requests, p_finances boolean, p_not jsonb",
   "returns": "uuid",
   "anon": false
  },
+ "ai_order_total": {
+  "args": "p_id uuid",
+  "returns": "numeric",
+  "anon": false
+ },
+ "ai_order_who": {
+  "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
  "ai_order_within": {
   "args": "o requests, p_org jsonb, p_finances boolean, p_not jsonb",
   "returns": "boolean",
+  "anon": false
+ },
+ "ai_orders_many": {
+  "args": "p jsonb",
+  "returns": "uuid[]",
   "anon": false
  },
  "ai_org": {
@@ -319,9 +654,44 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_part": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_part_level": {
+  "args": "p_have numeric, p_point numeric, p_days integer",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_part_runs": {
+  "args": "",
+  "returns": "TABLE(item_id uuid, days integer)",
+  "anon": false
+ },
+ "ai_part_usable": {
+  "args": "p_id uuid",
+  "returns": "numeric",
+  "anon": false
+ },
+ "ai_parts": {
+  "args": "",
+  "returns": "TABLE(id uuid, sku text, name text, unit text, status text, category_id uuid, place uuid, available numeric, set_aside numeric, expired_or_bad numeric, on_order numeric, requested numeric, low_at numeric, order_qty numeric, state text, coming boolean, days integer, count_due boolean, last_counted date, next_expiry date)",
+  "anon": false
+ },
  "ai_person": {
   "args": "p_who text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_place": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_places_under": {
+  "args": "p uuid",
+  "returns": "uuid[]",
   "anon": false
  },
  "ai_plain": {
@@ -344,6 +714,21 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_purchase": {
+  "args": "p text",
+  "returns": "finance_purchases",
+  "anon": false
+ },
+ "ai_purchase_card": {
+  "args": "p finance_purchases, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_purchase_fields": {
+  "args": "a jsonb, p_done boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_questions": {
   "args": "p_type uuid",
   "returns": "TABLE(n integer, key text, name text, type text, choices jsonb, needed boolean)",
@@ -354,6 +739,21 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_refund_fits": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_refund_for": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_refunds_of": {
+  "args": "p finance_purchases",
+  "returns": "SETOF finance_purchases",
+  "anon": false
+ },
  "ai_request_confirm": {
   "args": "p_id uuid, p_seen text",
   "returns": "jsonb",
@@ -361,6 +761,11 @@
  },
  "ai_request_decide": {
   "args": "p_id uuid, p_yes boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_row": {
+  "args": "p_label text, p_old text, p_new text",
   "returns": "jsonb",
   "anon": false
  },
@@ -379,9 +784,49 @@
   "returns": "void",
   "anon": false
  },
+ "ai_scope_changes": {
+  "args": "p_before bigint, p_topic text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_do": {
+  "args": "p_what text, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_edits": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_scope_map": {
   "args": "p_q text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_scope_records": {
+  "args": "p_kind text",
+  "returns": "TABLE(id text, name text, body jsonb, meets text[], places jsonb)",
+  "anon": false
+ },
+ "ai_season": {
+  "args": "",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_season_budgets": {
+  "args": "p_season text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_season_of": {
+  "args": "p_said text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_season_open": {
+  "args": "p_request uuid",
+  "returns": "void",
   "anon": false
  },
  "ai_set_level": {
@@ -404,6 +849,21 @@
   "returns": "text",
   "anon": false
  },
+ "ai_source": {
+  "args": "p text, p_season text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_source_kinds": {
+  "args": "",
+  "returns": "text[]",
+  "anon": false
+ },
+ "ai_sources": {
+  "args": "p_season text",
+  "returns": "TABLE(id uuid, name text, kind text, expected numeric, received numeric, own_received numeric, from_sponsors numeric, due numeric, expected_on date, received_on date, notes text, gift boolean, pos integer, version text)",
+  "anon": false
+ },
  "ai_space": {
   "args": "p_space text",
   "returns": "uuid",
@@ -414,9 +874,74 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_sponsor": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_sponsor_card": {
+  "args": "c sponsor_cards, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_sponsor_due": {
+  "args": "c sponsor_cards",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_sponsor_group": {
+  "args": "c sponsor_cards",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_sponsor_key": {
+  "args": "p_name text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_sponsor_money": {
+  "args": "p_season text",
+  "returns": "TABLE(id uuid, name text, amount numeric, paid boolean, gift boolean, fund_id uuid, received_on date)",
+  "anon": false
+ },
+ "ai_sponsor_save": {
+  "args": "a jsonb, p_sure boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_stage": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_stages": {
+  "args": "",
+  "returns": "TABLE(key text, label text, kind text, n integer)",
+  "anon": false
+ },
  "ai_steps": {
   "args": "p_item uuid, p_said jsonb",
   "returns": "uuid[]",
+  "anon": false
+ },
+ "ai_steps_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_steps_seen": {
+  "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_stock_done": {
+  "args": "p_part uuid, p_done text, r jsonb, p_op uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_take_from": {
+  "args": "p_part uuid",
+  "returns": "TABLE(location_id uuid, lot_id uuid, qty numeric, place text, lot text, n bigint)",
   "anon": false
  },
  "ai_takes": {
@@ -434,6 +959,41 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_treasurer_line": {
+  "args": "p_request uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_trip": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_trip_fields": {
+  "args": "t finance_trips, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_trip_kinds": {
+  "args": "p_old jsonb, p_new jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_trip_open": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_trip_owed": {
+  "args": "p_trip uuid",
+  "returns": "TABLE(person uuid, name text, ready numeric, n integer, missing numeric, orders jsonb)",
+  "anon": false
+ },
+ "ai_trip_paid": {
+  "args": "p_trip uuid, p_person uuid",
+  "returns": "uuid[]",
+  "anon": false
+ },
  "ai_update_item": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -442,6 +1002,11 @@
  "ai_url": {
   "args": "p_path text",
   "returns": "text",
+  "anon": false
+ },
+ "ai_used_by": {
+  "args": "a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_vendor_key": {
@@ -457,6 +1022,11 @@
  "ai_waiting": {
   "args": "p_off jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_was": {
+  "args": "p_old text, p_new text",
+  "returns": "text",
   "anon": false
  },
  "ai_when": {
