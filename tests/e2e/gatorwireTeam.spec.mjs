@@ -213,6 +213,130 @@ test('two people at once: both changes are kept, and the same thing changed twic
   expect((await stored(page)).connectors.find((c) => c.id === 'J-004').notes).toBe('Gia: for the horn');
 });
 
+test('half typed while a teammate saves the same: nothing typed is lost or moved, and leaving the box asks which to keep', async ({ page }) => {
+  const problems = await team(page);
+  await sql(page, `insert into gw_editors (user_id) select id from profiles where email = 'gia@ufl.edu'`);
+  await become(page, LEAD.email);
+  await expect(state(page)).toHaveText('Saved');
+  const [{ id }] = await sql(page, 'select id from gw_cars');
+  const record = (ds, x) => ds.connectors.find((c) => c.id === x);
+  /** Gia saves a change, and this page looks for changes now instead of within half a minute. */
+  const gia = async (change) => {
+    const { text: now, version } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
+    const next = JSON.parse(now);
+    change(next.dataset);
+    await by(page, 'gia@ufl.edu', 'gw_save', [id, version, JSON.stringify(next)]);
+    await page.evaluate(() => { window.dispatchEvent(new Event('online')); });
+    await expect(page.locator('.gwt-state')).toContainText('Saved by Gia Granted');
+  };
+  const notes = side(page, 'Notes');
+  const asks = page.getByRole('dialog', { name: 'Changes that clash' });
+  const note = async () => record(await stored(page), 'J-004').notes;
+  await shape(page, 'J-004').click();
+
+  // Both write the note: hers waits, and what's being typed stays, with the cursor where it is.
+  await notes.fill('Eli: for the fan');
+  await notes.evaluate((el) => el.setSelectionRange(5, 5));
+  await gia((ds) => { record(ds, 'J-004').notes = 'Gia: for the horn'; record(ds, 'J-004').name = 'Horn plug'; });
+  await page.waitForTimeout(500);
+  await expect(notes).toHaveValue('Eli: for the fan');
+  await expect(notes).toBeFocused();
+  expect(await notes.evaluate((el) => el.selectionStart)).toBe(5);
+  await notes.blur();
+  await expect(asks).toBeVisible();
+  await expect(asks.locator('.conflict-item small')).toHaveText('notes:  yours "Eli: for the fan"  ·  theirs "Gia: for the horn"');   // not the name, which only she changed
+  if (process.env.GW_SHOTS) { await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.GW_SHOTS}/typed-over-a-teammate.png` }); }
+  await page.getByText('Keep mine').click();
+  await page.locator('.share-actions .primary').click();
+  await expect.poll(note).toBe('Eli: for the fan');
+  expect(record(await stored(page), 'J-004').name).toBe('Horn plug');   // hers, and nothing to ask
+  expect((await sql(page, `select count(*)::int as n from gw_versions where by_name = 'Gia Granted' and body like '%Gia: for the horn%'`))[0].n).toBe(1);   // under Older versions
+
+  // Typed and put back, or the same words: nothing to ask, and hers shows.
+  await expect(state(page)).toHaveText('Saved');
+  await notes.fill('Something');
+  await gia((ds) => { record(ds, 'J-004').notes = 'Gia: second'; });
+  await notes.fill('Eli: for the fan');
+  await notes.blur();
+  await expect(notes).toHaveValue('Gia: second');
+  await notes.fill('The same');
+  await gia((ds) => { record(ds, 'J-004').notes = 'The same'; });
+  await notes.blur();
+  await expect(state(page)).toHaveText('Saved');
+  await expect(asks).toHaveCount(0);
+
+  // A number too: the length of a wire, where Enter saves it and goes on to the next one.
+  await page.locator('.gw-close').click();
+  await page.getByRole('button', { name: /Parts & wires/ }).click();
+  await page.locator('.gw-rows tbody tr', { hasText: 'W-001' }).locator('button').first().click();
+  const length = page.getByLabel('Length', { exact: true });
+  await length.fill('350');
+  await gia((ds) => { ds.segments.find((s) => s.id === 'W-001').length_mm = { state: 'VALUE', value: 900 }; });
+  await length.press('Enter');
+  await expect(asks).toContainText(/yours .*350.* theirs .*900/);
+  await page.getByText('Take theirs').click();
+  await page.locator('.share-actions .primary').click();
+  await expect(state(page)).toHaveText('Saved');
+  expect((await stored(page)).segments.find((s) => s.id === 'W-001').length_mm.value).toBe(900);
+  await page.locator('.gw-table .gw-close').click();
+
+  // The name of a pin on the board is a box of the build's own: it stays too, although she gave that pin another name.
+  await shape(page, 'J-004').click();
+  await page.getByRole('button', { name: 'Open pins and wires' }).click();
+  const card = page.locator('.gw-main [data-node="J-004"]').first();
+  await card.getByTitle(/^Rename or remove/).click();
+  const pin = card.locator('.ce-contact-edit input').first();
+  const was = await pin.inputValue();
+  await pin.fill('HORN');
+  await gia((ds) => { const c = record(ds, 'J-004').cavities.find((x) => x.cavity === was); c.cavity = 'BEEP'; for (const s of ds.segments) for (const e of [s.end_a, s.end_b]) if (e.connector === 'J-004' && e.cavity === was) e.cavity = 'BEEP'; });
+  await page.waitForTimeout(500);
+  await expect(pin).toBeFocused();
+  await expect(pin).toHaveValue('HORN');
+  await pin.press('Enter');
+  await expect(asks).toContainText('HORN');
+  await expect(asks).toContainText('BEEP');
+  await page.getByRole('button', { name: 'All mine' }).click();
+  await page.locator('.share-actions .primary').click();
+  await expect(state(page)).toHaveText('Saved');
+  expect(record(await stored(page), 'J-004').cavities.map((c) => c.cavity)).toContain('HORN');
+
+  // A save on its way, slowly, when she had saved something else: what is changed meanwhile here isn't lost.
+  await page.getByRole('button', { name: 'Back to the drawing' }).click();
+  await page.evaluate(async () => {   // her version takes its time to arrive
+    const { supabase } = await import('/orders/js/supabase.js');
+    const real = supabase.rpc.bind(supabase);
+    supabase.rpc = (fn, args) => (fn === 'gw_open' && !window.goOn ? new Promise((go) => { window.goOn = go; }).then(() => real(fn, args)) : real(fn, args));
+  });
+  const { text: latest, version } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
+  const third = JSON.parse(latest);
+  record(third.dataset, 'J-001').notes = 'Gia: third';
+  await by(page, 'gia@ufl.edu', 'gw_save', [id, version, JSON.stringify(third)]);
+  await shape(page, 'J-004').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await side(page, 'Maker').press('Enter');
+  await page.waitForFunction(() => window.goOn);
+  await notes.fill('Eli: while it was saving');
+  await notes.blur();
+  await page.evaluate(() => window.goOn());
+  await expect.poll(async () => { const { connectors } = await stored(page); const plug = connectors.find((c) => c.id === 'J-004'); return [connectors.find((c) => c.id === 'J-001').notes, plug.overrides?.manufacturer?.value, plug.notes]; }).toEqual(['Gia: third', 'Deutsch', 'Eli: while it was saving']);
+  await expect(notes).toHaveValue('Eli: while it was saving');
+
+  // She changed the drawing, which needs the page loaded again: what is typed until that button is pressed comes along.
+  await expect(state(page)).toHaveText('Saved');
+  const { text: drawn, version: before } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
+  const redrawn = JSON.parse(drawn);
+  redrawn.diagram.drawio = redrawn.diagram.drawio.replace('</mxfile>', ' </mxfile>');
+  redrawn.diagram.svg = redrawn.diagram.svg.replace('</svg>', ' </svg>');
+  await by(page, 'gia@ufl.edu', 'gw_save', [id, before, JSON.stringify(redrawn)]);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  const apply = page.getByRole('button', { name: 'Apply and reload' });
+  await expect(apply).toBeVisible();
+  await notes.fill('Eli: before the new drawing');
+  await Promise.all([page.waitForEvent('load'), apply.click()]);
+  await expect.poll(note, { timeout: 30_000 }).toBe('Eli: before the new drawing');
+  expect(problems).toEqual([]);
+});
+
 test('the legend belongs to the car: a viewer only reads it, and two people changing it at once are combined or asked', async ({ page }) => {
   const problems = await team(page, { car: false });
   const withRows = (rows) => JSON.stringify(colorProject((ds) => { if (rows) ds.project.legend = { rows }; }));

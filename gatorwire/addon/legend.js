@@ -238,21 +238,21 @@ export function moveRow(legend, shown, id, step) {
 }
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-/** Two people changed the legend at once: both changes, row by row; null when nothing is left of either. `false` when they changed the same thing (then GatorWire asks). */
-export function combineLegends(base, mine, theirs) {
+/** Two people changed the legend at once: both changes, row by row; null when nothing is left of either. `false` when they changed the same thing (then GatorWire asks; `choice` is the answer, 'mine' or 'theirs'). */
+export function combineLegends(base, mine, theirs, choice) {
   const [b, m, t] = [base, mine, theirs].map((l) => cleanLegend(l));
   const row = (l, id) => l?.rows.find((r) => r.id === id);
   const rows = [];
   for (const id of new Set([t, m].flatMap((l) => l?.rows.map((r) => r.id) ?? []))) {
     const [was, a, c] = [row(b, id), row(m, id), row(t, id)];
     if (was?.look && (!a || !c)) {   // one of them removed an added row
-      if (!same(a, was) && !same(c, was) && (a || c)) return false;
+      if (!same(a, was) && !same(c, was) && (a || c)) { if (!choice) return false; const kept = choice === 'mine' ? a : c; if (kept) rows.push(kept); }
       continue;
     }
     const out = { id };
     for (const key of ['words', 'hidden', 'look']) {
       const value = same(a?.[key], was?.[key]) ? c?.[key] : a?.[key];
-      if (!same(value, a?.[key]) || same(a?.[key], c?.[key]) || same(c?.[key], was?.[key])) out[key] = value; else return false;
+      if (!same(value, a?.[key]) || same(a?.[key], c?.[key]) || same(c?.[key], was?.[key])) out[key] = value; else if (choice) out[key] = (choice === 'mine' ? a : c)?.[key]; else return false;
     }
     rows.push(out);
   }

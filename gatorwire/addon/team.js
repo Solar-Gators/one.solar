@@ -16,6 +16,8 @@
 import { askAccess, bringIn, carPanel, closeWindows, notReady, oldSharing, pickCar, say, whoCanEdit } from './team-windows.js';
 import { ask } from '../../shared/ask.js';
 import { pageFor } from '../../shared/person-lock.js';
+import { halfTyped } from './ui.js';
+import { answered, onlyClashes } from './facts.js';
 
 const OWN_DRAFT = 'gatorwire:workspace:draft';   // GatorWire's own; "On my own" keeps using it
 const CARS = 'gatorwire:car:';
@@ -249,6 +251,7 @@ function engine(live, setState) {
   let drawing = null;         // a merge with another drawing, waiting for the page to be reloaded
   let known = null;           // what's on screen that equals the version in S.base (by identity, so asking is free)
   let failed = 0;
+  let held = false;           // a newer version waits until what's half typed is saved or put back
   let timer;
 
   const here = () => live.current.current();
@@ -276,6 +279,7 @@ function engine(live, setState) {
 
   async function push(mine, attempt = 0) {
     const text = compact(mine);
+    const before = here().dataset;
     try {
       const { version } = await call('gw_save', { p_car: S.car.id, p_version: S.base.version, p_text: text });
       S.base = { version, text };
@@ -285,21 +289,33 @@ function engine(live, setState) {
       mark(mine);
     } catch (e) {
       if (e.code !== 'OS409' || attempt >= 4) throw e;
-      await integrate(await call('gw_open', { p_car: S.car.id, p_id: null }), mine, attempt + 1);
+      const newest = await call('gw_open', { p_car: S.car.id, p_id: null });
+      const now = here();   // changed again while that was on its way: that counts too
+      await integrate(newest, [before, mine.dataset].includes(now.dataset) ? mine : now, attempt + 1);
     }
   }
 
+  /** Both people's changes in one project, or the clashes to ask about. */
+  function together(mine, theirs, choices) {
+    const base = kit.parse(S.base.text);
+    const said = answered(base.dataset, mine.dataset, theirs.dataset, choices ?? {});
+    const result = kit.merge(base, choices ? { ...mine, dataset: said.mine } : mine, theirs, said.choices);
+    return { ...result, conflicts: onlyClashes(result.conflicts, base.dataset, mine.dataset, theirs.dataset) };
+  }
+
   /** Bring a newer version into what's on screen; `attempt` 0 only looks, more goes on to save. */
-  async function integrate(newest, mine, attempt = 0, choices = {}) {
+  async function integrate(newest, mine, attempt = 0, choices = null) {
+    if (!choices && halfTyped(document.activeElement)) { held = true; return; }
+    held = false;
     const theirs = kit.parse(newest.text);
-    const result = kit.merge(kit.parse(S.base.text), mine, theirs, choices);
+    const result = together(mine, theirs, choices);
     if (result.conflicts.length) {
       pending = { newest, attempt };
       return clash(result.conflicts);
     }
     const base = { version: newest.version, text: newest.text };
     if (result.drawingChanged) {
-      drawing = { merged: result.merged, base };
+      drawing = { newest, choices };
       return;
     }
     S.base = base;
@@ -360,14 +376,22 @@ function engine(live, setState) {
       const back = () => void tick();
       document.addEventListener('visibilitychange', seen);
       addEventListener('online', back);
-      return () => { clearInterval(every); clearTimeout(timer); document.removeEventListener('visibilitychange', seen); removeEventListener('online', back); };
+      const left = () => setTimeout(() => { if (held) void tick(); });   // out of the box: what waited comes in, or is asked about
+      document.addEventListener('focusout', left);
+      return () => { clearInterval(every); clearTimeout(timer); document.removeEventListener('focusout', left); document.removeEventListener('visibilitychange', seen); removeEventListener('online', back); };
     },
     edited() {
       if (busy) { busy.then(() => setTimeout(() => this.edited(), 0)); return undefined; }
-      if (pending || drawing) return undefined;
+      if (pending) {   // changed while the window is open: it asks about what's there now
+        const { newest, attempt } = pending;
+        const { conflicts } = together(here(), kit.parse(newest.text));
+        if (!conflicts.length) { pending = null; void run(() => integrate(newest, here(), Math.max(attempt, 1)), 'saving'); }
+        return void clash(conflicts);
+      }
+      if (drawing) return undefined;
       if (S.status !== 'error') settle();
       if (!unsaved() || !may()) return undefined;
-      const wait = setTimeout(() => void saveNow(), SAVE_AFTER);
+      const wait = setTimeout(() => void saveNow(), held ? 0 : SAVE_AFTER);
       return () => clearTimeout(wait);
     },
     resolve(choices) {
@@ -379,9 +403,14 @@ function engine(live, setState) {
     },
     applyDrawing() {
       if (!drawing) return;
-      S.base = drawing.base;
+      // Merged again: something may have been changed since the button came up.
+      const { newest, choices } = drawing;
+      drawing = null;
+      const result = together(here(), kit.parse(newest.text), choices);
+      if (result.conflicts.length) { pending = { newest, attempt: 1 }; clash(result.conflicts); return settle(); }
+      S.base = { version: newest.version, text: newest.text };
       if (!writeBase()) return show('error', 'This browser has no room left to keep the project. Clear some site data and try again.');
-      live.current.replaceAll(drawing.merged);
+      live.current.replaceAll(result.merged);
     },
   });
 }
