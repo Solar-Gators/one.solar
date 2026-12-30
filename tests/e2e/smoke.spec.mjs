@@ -45,7 +45,7 @@ test('the pinned supabase-js loads and works with our client options', async ({ 
   const url = source.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@\d+\.\d+\.\d+\/\+esm/)?.[0];
   expect(url, 'orders/js/supabase.js must import an exact supabase-js version').toBeTruthy();
 
-  const problems = await watch(page);
+  const problems = await watch(page, { leave: ['stub.example.test'] });
   const calls = [];
   await page.route('https://stub.example.test/**', (route) => {
     calls.push(new URL(route.request().url()).pathname);

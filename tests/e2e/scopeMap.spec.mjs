@@ -4,7 +4,7 @@
  * the same part; what a browser kept from the old page; the list on a phone; print. No console errors.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, sql, undoStays } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, undoStays, quiet } from './helpers.mjs';
 
 const TEST_PASS = ['sm', 'fake', 'mode', 'only', '4431'].join('-');
 const CE = { name: 'Cleo Chief', email: 'sm-ce@ufl.edu', password: TEST_PASS };
@@ -13,7 +13,7 @@ const D = '00000000-0000-4000-8000-0000000000d3', SUB = '00000000-0000-4000-8000
 const chip = (page, id) => page.locator(`.sm-chip[data-topic="${id}"]`);
 const panel = (page) => page.locator('.sm-peek');
 const topic = async (page, id) => (await sql(page, "select body from scope_records where kind = 'topic' and id = $1", [id]))[0].body;
-const menu = async (page, item) => { await page.locator('.page-header .head-more > summary').click(); await page.locator(`.page-header [data-do="${item}"]`).click(); };
+const menu = async (page, item) => { await quiet(page); await page.locator('.page-header .head-more > summary').click(); await page.locator(`.page-header [data-do="${item}"]`).click(); };
 
 test('the CE Scope Map: look, change, take back', async ({ page }) => {
   test.setTimeout(300000);
@@ -165,6 +165,7 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   // what this browser kept from the old page
   await page.evaluate(() => localStorage.setItem('sg-respmap-data-v2', JSON.stringify({ schema: 2, savedAt: '2026-11-02T10:00:00Z', items: [{ id: 'chassis', name: 'Kept <i>name</i>' }] })));
   await page.locator('.page-tabs').getByText('Map', { exact: true }).click();
+  await page.reload();   // it is seen when the page is drawn: a click on the page one is on already draws nothing
   await page.getByRole('link', { name: 'See what\'s in it' }).click();
   await expect(page.locator('.sm-log li')).toHaveCount(1);
   await page.getByRole('button', { name: 'Open it' }).click();

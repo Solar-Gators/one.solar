@@ -14,6 +14,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { supabaseUrl } from './csp.mjs';
+import { databases } from './fake-databases.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FAKE = process.argv.includes('--fake');
@@ -90,6 +91,10 @@ async function fakeSnapshot() {
   return snapshot.blob;
 }
 
+// The browser tests: each browser's database is here instead of in its pages (tools/fake-databases.mjs says why).
+const here = FAKE && process.env.PRACTICE_DB === 'server' ? databases(fakeSnapshot) : null;
+const bodyOf = async (req) => { const parts = []; for await (const p of req) parts.push(p); return Buffer.concat(parts).toString('utf8'); };
+
 createServer(async (req, res) => {
   if (FAKE) res.setHeader('Content-Security-Policy', PRACTICE_CSP);   // on top of the page's own policy
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -107,6 +112,16 @@ createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(JSON.stringify(await migrationNames()));
     return;
   }
+  if (here && path === '/__fake/sql' && req.method === 'POST') {
+    const answer = await here.ask(req, await bodyOf(req)).catch((e) => JSON.stringify({ error: { message: String(e.message || e) } }));
+    res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(answer);
+    return;
+  }
+  if (here && path === '/__fake/reset' && req.method === 'POST') {
+    here.reset(req);
+    res.writeHead(204).end();
+    return;
+  }
   // Like GitHub Pages: /evals → /evals/ (so the page's relative links work).
   if (!path.endsWith('/') && !extname(path)) {
     res.writeHead(301, { Location: path + '/' + new URL(req.url, 'http://x').search }).end();
@@ -121,14 +136,16 @@ createServer(async (req, res) => {
     return;
   }
   try {
-    const body = await readFile(file);
+    let body = await readFile(file);
+    if (here && extname(path) === '.html') here.greet(req, res);
+    if (here && path === '/tools/fake-supabase.js') body = Buffer.from(body.toString('utf8').replace('const AT_SERVER = false', 'const AT_SERVER = true'));
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(FAKE ? forPractice(path, body) : body);
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
 }).listen(PORT, function () {
-  this.keepAliveTimeout = 60_000;   // building the database keeps this busy for seconds: a browser that asks right after finds its connection still open
+  this.keepAliveTimeout = here ? 600_000 : 60_000;   // building the database keeps this busy for seconds: a browser that asks right after finds its connection still open. Minutes there: one without a connection has closed
   console.log(`one.solar dev server: http://localhost:${PORT}/${FAKE ? '  (practice copy: nothing here is real)' : '  (the REAL database; for a practice copy: npm run dev:fake)'}`);
   if (FAKE) fakeSnapshot().catch(() => {}); // start building it now, so the first page doesn't wait as long
 });

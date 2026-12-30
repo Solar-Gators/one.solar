@@ -1,6 +1,6 @@
 /** Inventory's first page opens with the places in the shop (id-03): drawn, pressed to filter, and Back works. */
 import { test, expect } from '@playwright/test';
-import { watch, signUp, open, sql } from './helpers.mjs';
+import { watch, signUp, open, sql, quiet } from './helpers.mjs';
 
 test('the places in the shop: what is low or out there, one press shows only that place, Back and a second press show the rest', async ({ page }) => {
   test.setTimeout(180000);
@@ -42,7 +42,9 @@ test('the places in the shop: what is low or out there, one press shows only tha
   await expect(rows).toHaveText(['Epoxy', 'Acetone']);
   await rows.first().click();
   await expect(page).toHaveURL(/inventory\/items\//);
+  await quiet(page);
   await page.goBack();
+  await quiet(page);   // the list is drawn anew: before that it is still the one from before, and what is typed there is gone
   await expect(rows).toHaveText(['Epoxy', 'Acetone']);
   await places.nth(0).click();
   await expect(rows).toHaveCount(4);
