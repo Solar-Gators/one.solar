@@ -255,8 +255,9 @@ export async function renderPollForm(el, ctx) {
 /** The grid (mine or everyone's). cell(d, i) returns [class, title, text, style]. */
 function gridHtml(p, id, cell, { label }) {
   const n = slotCount(p);
-  const cols = `52px repeat(${p.dates.length}, minmax(44px, 1fr))`;
-  let h = `<div class="ev-grid-head" style="grid-template-columns:${cols}"><span></span>${p.dates.map((d) => {
+  const long = p.dates.length > 7;   // a week fits on a phone; more days slide, with their names
+  const cols = `${long ? '52px' : 'minmax(40px, 52px)'} repeat(${p.dates.length}, minmax(${long ? '44px' : '0'}, 1fr))`;
+  let h = `<div class="${long ? 'ev-grid-slide' : ''}"><div class="ev-grid-head" style="grid-template-columns:${cols}"><span></span>${p.dates.map((d) => {
     const x = dayParts(d);
     return `<span class="ev-grid-day">${x.weekday}<small>${x.date}</small></span>`;
   }).join('')}</div><div class="ev-grid" id="${id}" role="grid" aria-label="${esc(label)}" style="grid-template-columns:${cols}">`;
@@ -268,7 +269,7 @@ function gridHtml(p, id, cell, { label }) {
       h += `<span class="ev-slot ${cls}${m % 60 === 0 ? ' is-hour' : ''}"${style ? ` style="${style}"` : ''} role="gridcell" data-d="${j}" data-i="${i}" title="${esc(title)}" tabindex="-1">${text || ''}</span>`;
     });
   }
-  return `${h}</div>`;
+  return `${h}</div></div>`;
 }
 
 export async function renderPoll(el, ctx) {

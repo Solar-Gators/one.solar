@@ -17,18 +17,14 @@
 .orgl-row:hover { background: var(--surface-2); }
 .orgl-row.is-dragging, .orgl-head.is-dragging { opacity: .45; }
 .orgl-row.is-archived .orgl-name, .orgl-div.is-archived h3 { color: var(--muted); }
-.orgl-name { font-weight: 600; overflow-wrap: anywhere; padding-right: 10px; }
+.orgl-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; padding: 4px 10px 4px 0; }
 .orgl-grip { justify-self: center; color: var(--muted); font-size: 14px; line-height: 1; opacity: 0; }
 [draggable="true"] > .orgl-grip { cursor: grab; }
 .orgl-head[draggable="true"] > .orgl-grip, .orgl-row[draggable="true"]:is(:hover, :focus-within) > .orgl-grip { opacity: 1; }
 .orgl-lead { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: calc(100% - 10px); justify-self: start; }
 button.orgl-lead { margin-left: -8px; padding: 5px 8px; border: 1px solid transparent; border-radius: var(--r); background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--border); background: var(--surface); }
-.orgl-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 761px) and (max-width: 1180px) {   /* beside the settings list: a long name goes on a second line */
-  .orgl-head, .orgl-row { grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1.4fr) 66px 84px 40px; }
-  .orgl-who { white-space: normal; overflow-wrap: anywhere; }
-}
+.orgl-who { min-width: 0; overflow-wrap: anywhere; }
 .orgl-v { color: var(--muted); font-size: 11px; }
 .orgl-n, .orgl-space { font-size: 13.5px; white-space: nowrap; }
 :is(.orgl-n, .orgl-space) a { text-decoration: none; }
@@ -38,6 +34,15 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .orgl-more .head-more > summary:is(:hover, :focus-visible), .orgl-more .head-more[open] > summary { border-color: var(--border); background: var(--surface); }
 .orgl-foot { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 14px; }
 .orgl-foot + .orgl-subs { border-top: 1px solid var(--border-soft); }
+/* a narrow window: the lead under the name, or both are a few letters wide */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .orgl-head, .orgl-row { grid-template-columns: 38px minmax(0, 1fr) 88px 96px 44px; }
+  .orgl-title { grid-column: 2; }
+  .orgl-head .orgl-n { grid-column: 3 / 5; }
+  .orgl-head .orgl-more, .orgl-row .orgl-more { grid-column: 5; }
+  .orgl-row .orgl-lead { grid-column: 2; grid-row: 2; }
+  .orgl-row :is(.orgl-grip, .orgl-n, .orgl-space, .orgl-more) { grid-row: 1 / 3; }
+}
 .orgl-add, .orgl-old { border: 0; background: none; padding: 6px 0; font: inherit; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 :is(.orgl-add, .orgl-old):hover { color: var(--blue); }
 @media (max-width: 760px) {
@@ -78,7 +83,8 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .os-people-row .os-avatar-lg { width: 30px; height: 30px; }
 .ppl-tick { position: relative; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; cursor: pointer; }   /* in the avatar's place */
 .ppl-head { display: grid; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; }
-.ppl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppl-name { min-width: 0; }
+.os-people-row :is(.os-people-name, .os-people-org) { overflow: visible; white-space: normal; overflow-wrap: break-word; }   /* a long name goes on below, never cut */
 .os-people-row .os-people-name { color: var(--navy); text-decoration: none; }
 .os-people-row .os-people-name::after { content: ""; position: absolute; inset: 0; }   /* the whole row opens their page */
 .os-people-row:focus-within { background: var(--row-hover, var(--surface-2)); }
@@ -105,7 +111,7 @@ button.orgl-lead:is(:hover, :focus-visible, [aria-expanded="true"]) { border-col
 .ppl-band { display: grid; grid-template-columns: 124px 200px minmax(0, 1fr); align-items: center; gap: 6px 14px; padding: 10px 16px; border-top: 1px solid var(--border-soft); }
 .ppl-band .os-people-sub { grid-column: 1; padding: 0; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .ppl-band .ppl-leads { grid-column: 2; }
-.ppl-band .ppl-rest { grid-column: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 2px 12px; }
+.ppl-band .ppl-rest { grid-column: 3; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 2px 12px; }
 .ppl-band.is-plain .ppl-leads { grid-column: 1 / 3; }
 .ppl-band.is-plain .ppl-rest:nth-child(1) { grid-column: 1 / -1; }
 .ppl-one { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 9px; min-height: 40px; padding: 3px 4px; border-radius: var(--r); }
