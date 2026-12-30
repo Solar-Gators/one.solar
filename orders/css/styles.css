@@ -1849,10 +1849,6 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 :root { --pie-1b: #b09a5b; --pie-1c: #463d02; --pie-2b: #12607d; --pie-2c: #102d37; --pie-3b: #fc8de2; --pie-3c: #cd518f; --pie-4b: #7b91fc; --pie-4c: #020446; --pie-5b: #fcae8d; --pie-5c: #461602; --pie-6b: #dcc7f7; --pie-6c: #4a0368; --pie-0b: #c3cad4; --pie-0c: #6f7b8b; }
 [data-theme="dark"] { --pie-1b: #8b7004; --pie-1c: #453b14; --pie-2b: #1b91bb; --pie-2c: #2e5660; --pie-3b: #fa36cc; --pie-3c: #6d1051; --pie-4b: #a4acd3; --pie-4c: #1927ac; --pie-5b: #8b3e04; --pie-5c: #f1ddce; --pie-6b: #7d06f4; --pie-6c: #5e4085; --pie-0b: #93a1b5; --pie-0c: #4a5a72; }
 .pie-0b { --c: var(--pie-0b); } .pie-0c { --c: var(--pie-0c); } .pie-1b { --c: var(--pie-1b); } .pie-1c { --c: var(--pie-1c); } .pie-2b { --c: var(--pie-2b); } .pie-2c { --c: var(--pie-2c); } .pie-3b { --c: var(--pie-3b); } .pie-3c { --c: var(--pie-3c); } .pie-4b { --c: var(--pie-4b); } .pie-4c { --c: var(--pie-4c); } .pie-5b { --c: var(--pie-5b); } .pie-5c { --c: var(--pie-5c); } .pie-6b { --c: var(--pie-6b); } .pie-6c { --c: var(--pie-6c); }
-/* A faint one has a thin edge, darker on white and lighter on night blue; words are never on a color. */
-.pie-1, .pie-1b, .pie-3b, .pie-4b, .pie-5b, .pie-6b, .pie-0b { --edge: color-mix(in srgb, var(--c) 62%, #000); }
-[data-theme="dark"] :is(.pie-1, .pie-3b, .pie-4b, .pie-0b) { --edge: initial; }
-[data-theme="dark"] :is(.pie-1b, .pie-1c, .pie-2c, .pie-3c, .pie-4c, .pie-5b, .pie-6b, .pie-6c) { --edge: color-mix(in srgb, var(--c) 58%, #fff); }
 /* phones: one row; the words after a number are left to screen readers */
 @media (max-width: 480px) { .fin-tab-n > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } nav.fin-tabs { flex-wrap: nowrap; } nav.fin-tabs a { flex: 1 1 auto; padding: 9px 4px; text-align: center; white-space: nowrap; } }
 .fin-pie .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--navy); box-shadow: 0 0 0 1px var(--border); }
@@ -1860,7 +1856,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-pie-split { display: grid; grid-template-columns: minmax(240px, 380px) minmax(0, 1fr); gap: 20px 44px; align-items: center; margin-top: 12px; }
 .fin-pie-ring { position: relative; }
 .fin-pie-ring svg { display: block; width: 100%; }
-.fin-pie-ring path { fill: var(--c); stroke: var(--edge, var(--surface)); stroke-width: 1.4; cursor: pointer; transition: opacity .12s; }
+.fin-pie-ring path { fill: var(--c); stroke: var(--surface); stroke-width: 1.4; cursor: pointer; transition: opacity .12s; }
 .fin-pie.is-hover .fin-pie-ring path:not(.is-on) { opacity: .35; }
 .fin-pie-mid { position: absolute; inset: 24%; margin: 0; display: grid; place-content: center; text-align: center; pointer-events: none; overflow-wrap: anywhere; }
 .fin-pie-mid strong { font-size: 26px; line-height: 1.25; letter-spacing: -.02em; }
@@ -1868,7 +1864,6 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-pie-list a { display: grid; grid-template-columns: 12px minmax(0, 1fr) 40px 84px 110px; gap: 10px; align-items: center; padding: 7px 8px; border: 0; border-radius: var(--r); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .fin-pie-list a.is-on { background: var(--row-hover); }
 .fin-pie-list i { width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
-.fin-pie-list i, .fb-name i, .fb-bar .fin-bar:not(.is-over) i:not(.is-next) { box-shadow: inset 0 0 0 1px var(--edge, transparent); }
 .fin-pie-list a > :nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .fin-subs { display: inline-flex; gap: 7px; align-items: center; margin: 0 auto 0 0; font-size: 13px; font-weight: 400; cursor: pointer; }
 .fin-pie-ring path.is-sub { opacity: .62; }
@@ -2002,8 +1997,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .flow-art .is-next { fill: var(--fin-money); fill-opacity: .3; stroke: var(--fin-money); stroke-width: 1; stroke-dasharray: 4 3; stroke-opacity: .75; }
 .flow-art path.is-next { opacity: .55; }
 .flow-art :is(path, rect):not(.is-next, .is-hit, .is-mid) { stroke: var(--surface); stroke-width: 1; }
-.flow-art :is(path, rect)[class^="pie-"]:not(.is-plan) { stroke: var(--edge, var(--surface)); }
-.flow-art :is(path, rect).is-plan { fill-opacity: .3; stroke: var(--edge, var(--c)); stroke-width: 1; stroke-dasharray: 4 3; stroke-opacity: .75; }
+.flow-art :is(path, rect).is-plan { fill-opacity: .3; stroke: var(--c); stroke-width: 1; stroke-dasharray: 4 3; stroke-opacity: .75; }
 .flow-art path.is-plan { opacity: .55; }
 .fin-key .is-plan::before { width: 10px; height: 10px; border-radius: 2px; background: var(--surface-2); outline: 1px dashed var(--muted); outline-offset: -1px; }
 .flow-art path.is-sub { opacity: .3; }
@@ -2111,6 +2105,35 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 11px 10px; background: var(--surface-2); border-radius: var(--r-lg) var(--r-lg) 0 0; }
 .fp-head h2 { margin: 0; font-size: 15px; }
 .fp-card > .fin-none { margin: 0; padding: 12px 10px; }
+/* Purchases: every column is as wide as what's in it (a step's button has whatever name an Admin gave the step), and the name gets what is left.
+   How narrow it is goes by the card, not the window: the side bar takes some of that, open or folded. */
+.fp-card:has(> .is-buys) { container: buys / inline-size; }
+.fp-table.is-buys :is(.step-chip, .fp-next .btn, .fp-group .btn) { white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
+.fp-table.is-buys .step-chip { border-radius: 12px; }
+.fp-table.is-buys :is(.fp-next, .fp-group) .btn { height: auto; line-height: 1.25; }
+@media (min-width: 761px) {
+  .fp-table.is-buys { table-layout: auto; }
+  .fp-table.is-buys :is(th, td):not(.fp-pick) { width: 1px; }
+  .fp-table.is-buys :is(th:not([class]), .fp-name) { width: 100%; max-width: 0; min-width: 190px; }
+  .fp-table.is-buys .fp-group > td { width: auto; max-width: 0; }
+  .fp-table.is-buys .fp-cat a { display: block; width: max-content; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  .fp-table.is-buys :is(.step-chip, .fp-next .btn) { width: max-content; max-width: 190px; }
+  .fp-table.is-buys .fp-next { overflow: visible; }
+  .fp-table.is-buys .fp-next .btn { margin: 4px 0; }
+  @container buys (max-width: 1100px) {
+    .fp-table.is-buys .fp-cat a { max-width: 140px; }
+    .fp-table.is-buys :is(.step-chip, .fp-next .btn) { max-width: 150px; }
+  }
+  @container buys (max-width: 900px) {   /* (what is left out here is in the purchase's panel) */
+    .fp-table.is-buys :is(.fp-since, .fp-date) { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; }
+    .fp-table.is-buys :is(th, td):not(.fp-pick) { padding-left: 7px; padding-right: 7px; }
+    .fp-table.is-buys .fp-name.has-tile { padding-left: 49px; }
+    .fp-table.is-buys :is(.step-chip, .fp-next .btn) { max-width: 130px; }
+    .fp-table.is-buys .fp-cat a { max-width: 110px; }
+    .fp-table.is-buys :is(th:not([class]), .fp-name) { min-width: 150px; }
+  }
+  @container buys (max-width: 700px) { .fp-table.is-buys .fp-cat { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; } }
+}
 .fs-table th:nth-child(2) { width: 13%; }
 .fs-table .fp-name > span { white-space: normal; }   /* its payments are a button: never cut off */
 .fs-table th:nth-child(3) { width: 168px; }
@@ -2128,7 +2151,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 /* The picked purchase, beside the list (or over it when there's no room) */
 .fp-split { grid-template-columns: minmax(0, 1fr); }
 .fp-split.has-panel { grid-template-columns: minmax(0, 1fr) 340px; }
-@media (min-width: 1241px) { .fp-split.has-panel :is(.fp-cat, .fp-status, .fp-since, .fp-date) { width: 0; padding: 0; visibility: hidden; } }   /* (not display: none, so the groups still span the table) */
+@media (min-width: 1241px) { .fp-split.has-panel :is(.fp-cat, .fp-status, .fp-since, .fp-date) { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; } }   /* (not display: none, so the groups still span the table) */
 .fin-panel { display: grid; gap: 12px; max-height: calc(100vh - 78px); overflow: auto; }
 .fin-panel[hidden] { display: none; }
 .fin-panel > * { margin: 0 !important; }
@@ -2162,7 +2185,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table th.fp-since { width: 76px; }
 }
 
-@media (min-width: 761px) and (max-width: 1000px) { .fp-table .fp-since { width: 0 !important; padding: 0; visibility: hidden; } }   /* the panel has them */
+@media (min-width: 761px) and (max-width: 1000px) { .fp-table .fp-since { width: 0 !important; max-width: 0; padding: 0 !important; visibility: hidden; } }   /* the panel has them */
 
 /* Budget: the ring beside its numbers, and a category's subcategories */
 .fin-pie-bar { justify-content: flex-start; align-items: center; margin: 14px 0 4px; }
@@ -2226,6 +2249,10 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fp-table .fp-group > td, .fp-table .fs-more > td { background: none; }
   .fp-table tr[data-line] { grid-template-areas: "name cost" "status next"; }
   #ledger-body tr[data-line]:has(.fp-pick) { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "pick name cost" "pick status next"; }
+  /* with a button, the name goes over it as far as the cost, and is not kept as narrow as the button leaves it */
+  .fp-table.is-buys tr[data-line]:has(.fp-next:not(:empty)) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "name name cost" "status next next"; }
+  #ledger-body tr[data-line]:has(.fp-pick):has(.fp-next:not(:empty)) { grid-template-columns: 24px minmax(0, 2fr) minmax(0, 3fr) auto; grid-template-areas: "pick name name cost" "pick status next next"; }
+  .fp-table.is-buys .fp-group > td > div { flex-wrap: wrap; }
   .fp-table [data-line] .fp-pick { grid-area: pick; align-self: start; width: auto; padding-top: 2px; }
   .fp-table [data-line] .fp-name { grid-area: name; }
   .fp-table [data-line] .fp-cost { grid-area: cost; align-self: start; width: auto; }

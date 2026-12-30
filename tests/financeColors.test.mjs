@@ -24,6 +24,16 @@ await test('a division has its color, and nothing else beside it does: not even 
   assert.deepEqual(tones({ Travel: '900', Electrical: '500', Battery: '400', Food: '300' }), { Electrical: 1, Travel: 2, Battery: 3, Food: 4 });
   assert.equal(tones({ Travel: '900', ' vehicle dynamics': '1' })[' vehicle dynamics'], 5, 'spaces and capitals make no difference');
 });
+await test('a division written a little differently is still that division, this season and in an earlier one', () => {
+  assert.deepEqual(tones({ Extraneous: '900', 'Aero-Structures': '500', 'vehicle  dynamics': '400', Electricals: '300' }), { Extraneous: 2, 'Aero-Structures': 4, 'vehicle  dynamics': 5, Electricals: 1 });
+  // earlier, Extraneous was the biggest and the division was written another way
+  const then = tones({ Extraneous: '9', 'Aero-Structures': '5' }, {}, table({ Extraneous: '9000', 'Aero Structures': '20', Travel: '10' }));
+  assert.equal(then['Aero Structures'], 4);
+  assert.ok(![0, 4].includes(then.Extraneous) && ![0, 4, then.Extraneous].includes(then.Travel));
+  const renamed = tones({ Extraneous: '9', 'Aero-Structures': '5' }, { nowCalled: (n) => (n === 'Aero' ? 'Aero-Structures' : n) }, table({ Aero: '20', Extraneous: '1' }));
+  assert.equal(renamed.Aero, 4, 'and one that had another name then');
+  assert.equal(tones({ 'Aero parts': '5' })['Aero parts'], 1, 'only a name that is the same, not one that starts the same');
+});
 await test('subsystems have shades of their division\'s color when it isn\'t a category; the fourth has another color', () => {
   const t = tones({ Suspension: '900', Brakes: '800', Steering: '700', Wheels: '600', 'Solar Arrays': '500', Travel: '400' });
   assert.deepEqual([t.Suspension, t.Brakes, t.Steering, t['Solar Arrays']], [5, '5b', '5c', 1]);

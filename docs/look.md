@@ -41,7 +41,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 - **Never color alone:** the word, icon or shape says it too.
 - **One palette.** Groups of things (divisions, budget categories, event stats) use `--tone-1` to `--tone-6`; `--tone-0` is for the rest. Each
   has a dark partner. None is green or red, because those mean something (the owner chose UF orange and a yellow, 2026-12-29). They color a dot, an edge or an area; words stay dark
-  or light ink, since the yellow can't be read as text; a yellow mark on white has a thin darker edge.
+  or light ink, since the yellow can't be read as text; a yellow line on white has a thin darker edge (Events, People), but not a slice, a bar or a square (Finances).
 - **A division's color** is chosen on the CE Scope Map, from those six. No page says which division has which. A division without one is
   slate. It is a dot, a thin edge or an icon's tint next to the name, or its part of a chart; never a button, a date or a status.
 - **A path's steps** can be pressed only where the person may make that move now (`press`). The page decides that, and the click is on

@@ -157,6 +157,8 @@ await test('a division has the color it has on the CE Scope Map; changing it the
   const first = await by(mem, COLORS);
   assert.deepEqual(first.filter((d) => [aero, plain].includes(d.id)), [{ id: aero, name: 'Look Aero', color: '#0021a5' }, { id: plain, name: 'Look Business', color: null }]);
   assert.deepEqual([look.divisionTone(aero, first), look.divisionTone(' look aero ', first), look.divisionTone(plain, first), look.divisionTone('Look', first), look.divisionTone('', first)], [4, 4, 0, 0, 0]);
+  const two = [{ id: 'a', name: 'R&D', color: '#0021a5' }, { id: 'b', name: 'R and D', color: '#f5c400' }, { id: 'c', name: 'Aerostructures', color: '#0021a5' }];
+  assert.deepEqual(['Aero-Structures', 'aero structures', 'Aero', 'r&d', 'R and D', 'R-and-D', '-'].map((n) => look.divisionTone(n, two)), [4, 4, 0, 4, 1, 0, 0], 'a name that could be two divisions is neither');
   await color('aero', '#7b3b5e');
   assert.equal(look.divisionTone(aero, await by(mem, COLORS)), 3);
   await color('aero', '#0021a5');

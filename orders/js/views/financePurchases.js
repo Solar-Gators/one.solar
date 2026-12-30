@@ -134,8 +134,8 @@ export function purchaseRow(l, s, { cols, chip = true, on = false, tile = false 
   const about = [l.number, l.pay ? `${l.request.paid_by_name || 'Someone'} paid` : vendorOf(l), forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
   const cell = {
     pick: () => `<td class="fp-pick"><input type="checkbox" data-tick ${picked.has(l.key) ? 'checked' : ''} aria-label="Pick ${esc(lineName(l))}"></td>`,
-    name: () => `<td class="fp-name${tile ? ' has-tile' : ''}">${tile ? `<span class="fp-tile" aria-hidden="true">${vendorTile(vendorOf(l))}</span>` : ''}<button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span>${esc(about) || '&nbsp;'}</span></td>`,
-    category: () => `<td class="fp-cat"><a href="${at(`budget/${encodeURIComponent(l.category || NO_CATEGORY)}`)}" data-go-category="${esc(l.category)}">${esc(l.category || 'No category')}</a></td>`,
+    name: () => `<td class="fp-name${tile ? ' has-tile' : ''}">${tile ? `<span class="fp-tile" aria-hidden="true">${vendorTile(vendorOf(l))}</span>` : ''}<button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span title="${esc(about)}">${esc(about) || '&nbsp;'}</span></td>`,
+    category: () => `<td class="fp-cat"><a href="${at(`budget/${encodeURIComponent(l.category || NO_CATEGORY)}`)}" data-go-category="${esc(l.category)}" title="${esc(l.category || 'No category')}">${esc(l.category || 'No category')}</a></td>`,
     status: () => `<td class="fp-status">${s.over && l.amount < 0 ? '<span class="step-chip step-lightgreen">Refund</span>' : chip ? (l.pay ? payChip(l) : stepChip(l.status)) : ''}</td>`,
     since: () => `<td class="fp-since">${days >= 0 && l.status !== 'cancelled' ? `<span class="${tooLong(l.status, days) ? late : 'muted'}" title="Since ${esc(fmtDate(l.date))}">${days ? plural(days, 'day') : 'Today'}</span>` : ''}</td>`,
     date: () => `<td class="fp-date muted">${l.date ? fmtDate(l.date) : 'No date'}</td>`,
@@ -146,6 +146,7 @@ export function purchaseRow(l, s, { cols, chip = true, on = false, tile = false 
 }
 const HEADS = { pick: '<th class="fp-pick"><span class="sr-only">Pick</span></th>', name: '<th>Purchase</th>', category: '<th class="fp-cat">Category</th>', status: '<th class="fp-status">Status</th>', since: '<th class="fp-since" title="Counted from the purchase date">Since</th>',
   date: '<th class="fp-date">Date</th>', cost: '<th class="num fp-cost">Cost</th>', next: '<th class="fp-next">Next</th>' };
+/** The table they go in needs the class is-buys: its columns are as wide as what is in them, and the name gets the rest. */
 export const purchaseHead = (cols) => `<thead><tr>${cols.map((c) => HEADS[c]).join('')}</tr></thead>`;
 
 /** The buttons in a row, wherever the row is. Returns true when the click was one of them. */
@@ -306,7 +307,7 @@ export function drawPurchases(box, s) {
       ${listBar({ q: view.q, placeholder: s.over ? `Search ${s.season}` : 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
         extra: `<select id="ledger-sort" class="list-bar-select" aria-label="Sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` })}</div>
     <div class="ledger-split fp-split">
-      <div class="card fp-card"><table class="fp-table"></table></div>
+      <div class="card fp-card"><table class="fp-table is-buys"></table></div>
       <aside class="card ledger-panel fin-panel" id="ledger-panel" aria-label="The picked purchase" hidden></aside>
     </div>
     <div data-several-host></div>

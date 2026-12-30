@@ -260,12 +260,19 @@ export function loadDivisionColors(supabase, { fresh = false } = {}) {
 /** [{ id, color }] → CSS. Anything that isn't an id and a color is left out. */
 export const divisionStyles = (list) => list.filter((d) => /^[0-9a-f-]{36}$/i.test(d.id)).map((d) => colorRule(`[data-division="${d.id}"]`, '--division', d.color)).filter(Boolean).join('\n');
 /**
- * The tone (1 to 6) of the division with this id, or named exactly this (big or small letters are the same); 0 when it is
- * no division or has no tone. Wait for loadDivisionColors first. `list`: what that gave, when it isn't this page's own.
+ * A name without what people write differently: "Aero-Structures", "Aero / Structures" and "Aerostructures" are the same, as are
+ * "&" and "and", and "Solar Arrays" and "Solar array".
+ */
+export const plainName = (v) => String(v ?? '').trim().toLowerCase().replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, '').replace(/(?<=..)s$/u, '');
+/**
+ * The tone (1 to 6) of the division with this id or name; 0 when it is no division or has no tone. A name may be written a little
+ * differently (plainName), unless that could be two divisions: then only the exact name counts. Wait for loadDivisionColors first. `list`: what that gave, when it isn't this page's own.
  */
 export function divisionTone(idOrName, list = known) {
   const k = String(idOrName || '').trim().toLowerCase();
-  return toneOf(k && list.find((d) => d.id === k || d.name.trim().toLowerCase() === k)?.color);
+  if (!k) return 0;
+  const p = plainName(k), alike = p ? list.filter((d) => plainName(d.name) === p) : [];
+  return toneOf((list.find((d) => d.id === k || d.name.trim().toLowerCase() === k) || (alike.length === 1 ? alike[0] : null))?.color);
 }
 /** The dot before a division's name, or before something of that division's. */
 export const divisionDot = (id) => `<span class="os-division-dot" data-division="${esc(id || '')}" aria-hidden="true"></span>`;
