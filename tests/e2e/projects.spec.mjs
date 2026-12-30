@@ -20,6 +20,12 @@ const MEMBER = { name: 'Mia Member', email: 'pm-member@ufl.edu', password: TEST_
 const GUEST = { name: 'Gus Guest', email: 'pm-guest@ufl.edu', password: TEST_PASS };
 
 const dialog = (page) => page.locator('dialog[open]');
+/** New item: the kind's tile, which may be under "More". */
+const pickKind = async (page, name) => {
+  const more = dialog(page).locator('[data-more-kinds]');
+  if (await more.count()) await more.click();
+  await dialog(page).locator('.pm-kind-tile', { has: page.getByText(name, { exact: true }) }).locator('input').check();
+};
 /** On an item's page: open the status dropdown and pick a move (by the move's name, shown beside the status). */
 const move = async (page, name) => {
   await page.reload();   // the page refreshes itself after a change; start from the fresh one
@@ -285,7 +291,7 @@ test.describe('projects', () => {
     await open(page, '/projects/#/projects/p/BAT/board', '.os-create-btn:has-text("New item")');
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toHaveCount(0);
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
+    await pickKind(page, 'Design Task');
     await dialog(page).locator('#pm-new-title').fill('Pack layout');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
     await expect(dialog(page).locator('[data-field="priority"]')).toHaveCount(0); // taken off this type's form
@@ -393,8 +399,9 @@ test.describe('projects', () => {
     expect((await one(page, `select s.name from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [id])).name).toBe('Approved');
     await open(page, '/projects/#/projects/inbox', '.os-inbox-list li');   // the old address goes to Inbox → Updates (101)
     await expect(page).toHaveURL(/\/inbox\/#\/inbox\/updates$/);
-    await expect(page.locator('.os-inbox-list')).toContainText('You were mentioned');
-    await expect(page.locator('.os-inbox-list')).toContainText('Needs your approval');
+    // one row per item: what else happened to it is beside the list
+    await expect(page.locator('.os-inbox')).toContainText('mentioned you');
+    await expect(page.locator('.os-inbox')).toContainText('asked to move it');
 
     // "Release" is for whoever runs the Space: the member is refused by the database, the one who runs it isn't
     await signIn(page, MEMBER);
@@ -422,7 +429,7 @@ test.describe('projects', () => {
     const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const make = async (title, start, due) => {
       await tap(page, '.os-create-btn:has-text("New item")');
-      await dialog(page).locator('#pm-new-type').selectOption({ label: '■ Design Review' });
+      await pickKind(page, 'Design Review');
       await dialog(page).locator('#pm-new-title').fill(title);
       await dialog(page).locator('[name="f:due_date"]').fill(due);
       await save(page, 'Create');
@@ -800,7 +807,7 @@ test.describe('projects', () => {
     await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'Working', 'Approved', 'Released']); // the shared board came too, on its own statuses
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '✎ Design Task' });
+    await pickKind(page, 'Design Task');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
     await dialog(page).locator('[data-cancel]').click();
 
@@ -816,7 +823,7 @@ test.describe('projects', () => {
     await page.getByRole('button', { name: 'Set up the board first' }).click();
     await expect(page.locator('.kanban-col h2')).toHaveText(['Planned', 'Material Ready', 'In Manufacturing', 'Inspection', 'Complete']);
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '⚙ Manufacturing Job' });
+    await pickKind(page, 'Manufacturing Job');
     await dialog(page).locator('#pm-new-title').fill('Top shell mold');
     await expect(dialog(page).locator('.pm-create-more > summary')).toContainText('More fields');
     await dialog(page).locator('.pm-create-more > summary').click();
@@ -897,13 +904,13 @@ test.describe('projects', () => {
     await dialog(page).locator('#pm-new-title').fill('Confidential offer');
     await save(page, 'Create');
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
-    const projects = page.locator('.pm-widget', { hasText: 'Spaces: progress' });
+    const projects = page.locator('.pm-widget', { hasText: 'Who needs help' });
     await expect(projects).toContainText('Sponsor talks');
     await expect(projects).toContainText('Battery Engineering');
-    await expect(page.locator('.pm-widget', { hasText: 'Progress by CE division' })).toContainText('Battery');
     await expect(page.locator('.pm-widget', { hasText: 'Schedule slippage' })).toContainText('Battery Engineering');
     await shot(page, 'dashboard');
-    const adminOpen = Number(await page.locator('.pm-big a').first().locator('strong').textContent());
+    const openItems = () => page.evaluate(async () => (await import('/orders/js/projects/api.js')).pm.counts({ filters: { n: { all: [{ f: 'category', op: 'ne', v: 'done' }] } } }).then((r) => r.n));
+    const adminOpen = await openItems();
     await open(page, '/projects/#/projects/dashboards/review', '.pm-review');
     await expect(page.locator('.pm-review')).toContainText('Dates that moved');
     expect(await page.locator('.pm-review').evaluate((n) => n.scrollHeight - n.clientHeight), 'the whole page shows, no box to scroll').toBeLessThanOrEqual(1);
@@ -911,14 +918,14 @@ test.describe('projects', () => {
     expect(tab.every(([, line]) => line === 'none')).toBe(true);
     expect(tab[1][0] - tab[0][0]).toBeGreaterThan(90);   // tabs, not three words run together
     await expect(page.locator('.pm-review .card', { hasText: 'Dates that moved' })).toContainText('Module design');
-    await open(page, '/projects/#/projects/dashboards/workload', '.pm-load');
-    await expect(page.locator('.pm-load')).toContainText(MEMBER.name);
+    await open(page, '/projects/#/projects/dashboards/workload', '.pm-squares');
+    await expect(page.locator('.pm-squares')).toContainText(MEMBER.name);
 
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/dashboards', '.pm-dash');
-    await expect(page.locator('.pm-widget', { hasText: 'Spaces: progress' })).toContainText('Battery Engineering');
+    await expect(page.locator('.pm-widget', { hasText: 'Who needs help' })).toContainText('Battery Engineering');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
-    expect(Number(await page.locator('.pm-big a').first().locator('strong').textContent())).toBe(adminOpen - 1);
+    expect(await openItems()).toBe(adminOpen - 1);
     await open(page, '/projects/#/projects/all', '.pm-project');
     await expect(page.locator('#app')).not.toContainText('Sponsor talks');
     await page.goto('/projects/#/projects/p/SEC');
@@ -1106,7 +1113,7 @@ test.describe('projects', () => {
     await expect(page.locator('main')).not.toContainText('Before cars');
     // new work here is for Car 8
     await tap(page, '.os-create-btn:has-text("New item")');
-    await dialog(page).locator('#pm-new-type').selectOption({ label: '◆ Epic' });
+    await pickKind(page, 'Epic');
     await dialog(page).locator('#pm-new-title').fill('Pack for Car 8');
     await save(page, 'Create');
     expect((await one(page, `select g.name from pm_items i join pm_programs g on g.id = i.program_id where i.title = 'Pack for Car 8'`)).name).toBe('Car 8');

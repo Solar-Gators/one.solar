@@ -2,6 +2,8 @@
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp } from './helpers.mjs';
 
+test.setTimeout(180_000);
+
 const start = async (page) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Ada Admin', email: 'ada-numbers@ufl.edu', password: 'correct-horse-9' }, ['member', 'admin']);
@@ -38,10 +40,10 @@ test('Workbench: a dashboard number, a status and a person open exactly those it
 
   await page.goto('about:blank');   // the page keeps its list of Spaces
   await open(page, '/projects/#/projects/dashboards', '.pm-dash');
-  const nums = page.locator('.pm-big a');
-  await expect(nums).toHaveText([/^4 open/, /^1 in progress/, /^2 overdue/, /^1 blocked/, /^2 without an owner/, /^1 done/]);
+  const nums = page.locator('.pm-facts a');
+  await expect(nums).toHaveText([/^2late/, /^1blocked/, /^2free to take/, /^1being worked on/, /^1done/]);
   const rows = page.locator('.pm-rows tr[data-item]');
-  await nums.nth(2).click();
+  await nums.first().click();
   await expect(rows).toHaveCount(2);
   await expect(back(page)).toHaveText('← Back to Dashboards');
   await page.locator('.pm-quick [data-quick="blocked"]').click();   // another choice on the same list keeps the way back
@@ -50,7 +52,10 @@ test('Workbench: a dashboard number, a status and a person open exactly those it
   await expect(nums.first()).toBeVisible();
   await expect(back(page)).toHaveCount(0);
 
-  // a division, then its subsystems under it, each number with its own list
+  // a division, then its subsystems under it, each number with its own list (a widget people can add)
+  await page.locator('[data-edit-widgets]').click();
+  await page.locator('[data-add-widget]').selectOption('subsystems');
+  await page.locator('[data-edit-widgets]').click();
   const tree = page.locator('.os-tree');
   await expect(tree.locator('tr.is-main').first()).toContainText(sub.division);
   await expect(tree.locator('tr.is-sub td:first-child')).toHaveText([sub.name, 'Whole division']);
@@ -96,14 +101,15 @@ test('Orders: a Space\'s money opens the requests it adds up, and the list keeps
   }, [sub, linked]);
   await page.goto('about:blank');   // the page keeps its list of Spaces
   await open(page, '/projects/#/projects/p/MON/summary', '.pm-summary');
-  const card = page.locator('.card', { hasText: 'Orders & budget' });
-  await card.locator('a', { hasText: '$70.00 spent' }).click();
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Orders this season' }) });
+  await card.locator('a', { hasText: '$70 spent' }).click();
   await expect(page).toHaveURL(/\/orders\/#\/requests\?/);
   const count = page.locator('[data-list-count]');
   await expect(count).toContainText('2 of 4 · $70.00');
   await expect(back(page)).toHaveText('← Back to Money');
   await back(page).click();
-  await card.locator('a', { hasText: '$50.00 spent' }).click();   // only the one linked to an item
+  await card.locator('summary').click();
+  await card.locator('a', { hasText: '$50 spent' }).click();   // only the one linked to an item
   await expect(count).toContainText('1 of 4 · $50.00');
   await expect(page.locator('#results')).toContainText('T-2');
 

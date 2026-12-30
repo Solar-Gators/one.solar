@@ -6,6 +6,8 @@
 import assert from 'node:assert/strict';
 import { esc, formatText, money, ago, splitEvents, spotsLeft, toLocalInput, fromLocalInput, isSchoolEmail, joinProblems, linkedinHref, initials, directoryMatch, PROFILE_FIELDS, VISIBILITY } from '../sgaa/lib.js';
 import { ideaHtml, helpAction, endText, arrivedText, flagsIn, nameRule, takeOut, startFrom } from '../sgaa/idea.js';
+import { heroHtml, countsHtml, needCard, thanksRow } from '../sgaa/home.js';
+import { teamToday } from '../shared/look.js';
 import { isSafeNext } from '../shared/safe-next.js';
 
 let passed = 0;
@@ -169,6 +171,54 @@ test('directory: initials, safe LinkedIn links, and every card field has a priva
   const keys = PROFILE_FIELDS.map((f) => f.key);
   assert.deepEqual([...keys, 'email'].sort(), ['bio', 'city', 'email', 'employer', 'job_title', 'linkedin', 'major', 'mentor_topics', 'team_roles']);
   assert.deepEqual(Object.keys(VISIBILITY), ['all', 'team', 'hidden']);
+});
+
+const day = (n) => new Date(Date.parse(teamToday()) + n * 864e5).toISOString().slice(0, 10);
+const NEED = { id: 'n1', title: '<b>Holders</b>', summary: 'For the <i>battery</i>', missing: 'A shop', kind: 'parts', subsystem: 'Bat"tery', urgency: 'normal', cost: 640, quantity: '240 pieces', neededBy: day(30), status: 'open', outcome: '' };
+
+test('home: the car, the team\'s own line or the short one, and one orange button', () => {
+  const filledIn = 'Solar Gators alumni keep the team on the road. Here\'s what the team is working on, what it needs, and how you can help.';
+  for (const intro of ['', filledIn]) assert.ok(heroHtml({ intro }, { needs: 2 }).includes('<p>What the team is working on, what it needs, and how you can help.</p>'));
+  const own = heroHtml({ title: 'A & B', intro: '<script>' }, { needs: 0, join: true });
+  assert.ok(own.includes('&lt;script&gt;') && own.includes('A &amp; B') && own.includes('Join as an alum'));
+  assert.ok(own.includes('href="#/help">How to help') && !own.includes('See what we need'));   // nothing needed: no way to an empty page
+  assert.equal(own.split('btn-primary').length, 2);
+  assert.ok(!heroHtml({}, { needs: 1 }).includes('Join as an alum'));
+});
+
+test('home: the counts leave out what there is none of', () => {
+  assert.equal(countsHtml({}), '');
+  const html = countsHtml({ needs: 1, updates: [{ title: 'Old, pinned', at: '2020-01-01T12:00:00Z' }, { title: 'New <one>', at: new Date().toISOString() }] });
+  assert.ok(html.includes('</strong> thing we need') && html.includes('New &lt;one&gt;</strong> today') && !html.includes('Old, pinned') && !html.includes('sorted'));
+});
+
+test('a need\'s card: what it is, how much, by when, and a button that says how to help', () => {
+  const html = needCard(NEED);
+  assert.ok(html.includes('Parts for Bat&quot;tery') && html.includes('&lt;b&gt;Holders') && html.includes('$640') && html.includes('240 pieces') && !html.includes('<img'));
+  for (const [kind, words, as] of [['parts', 'I can make or send this', '?as=part'], ['money', 'I can give', '?as=money'], ['expertise', 'I know someone', '?as=intro'], ['other', 'I can help', '']]) {
+    assert.ok(needCard({ ...NEED, kind }).includes(`href="#/offer/n1${as}" aria-label="${words}: `), kind);
+  }
+  const photo = needCard(NEED, 'https://x.example/a.jpg');
+  assert.ok(photo.includes('<img') && !photo.includes('os-tile'));
+  assert.ok(needCard({ ...NEED, urgency: 'high' }).includes('Urgent') && !html.includes('class="tag'));
+  assert.doesNotMatch(html, /\p{Extended_Pictographic}/u);
+});
+
+test('a need\'s date: amber from 3 days before, never "late"', () => {
+  for (const [n, soon] of [[30, false], [4, false], [3, true], [0, true], [-5, false]]) {
+    const html = needCard({ ...NEED, neededBy: day(n) });
+    assert.equal(html.includes('is-soon'), soon, String(n));
+    assert.ok(html.includes('<span>by ') && !/late|Today|In \d/.test(html), String(n));
+  }
+  assert.ok(!needCard({ ...NEED, neededBy: null }).includes('os-date'));
+});
+
+test('sorted needs: green only when an alum helped', () => {
+  const helped = thanksRow({ ...NEED, status: 'met', outcome: 'helped', metNote: 'Two came.' });
+  assert.ok(helped.includes('is-helped') && helped.includes('Two came.') && !helped.includes('I can'));
+  assert.ok(thanksRow({ ...NEED, status: 'met', outcome: 'helped', metNote: '' }).includes('For the &lt;i&gt;battery'));
+  const bought = thanksRow({ ...NEED, status: 'met', outcome: 'bought' });
+  assert.ok(!bought.includes('is-helped') && bought.includes('the team bought it'));
 });
 
 console.log(`\n${passed} passed`);

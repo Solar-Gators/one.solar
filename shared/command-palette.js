@@ -4,7 +4,9 @@
  *   - actions apps register ("New request", "Add a part"…) plus a few of its own (dark mode, home);
  *   - your own settings and the team settings you may change, in everyday words (settings-list.js);
  *   - requests, parts, sponsors, projects, work items and events, found by name or number in the database
- *     (search_everything, migration 066; row-level security decides what each person finds).
+ *     (search_everything, migration 066; row-level security decides what each person finds), grouped by kind, each with how it is
+ *     doing (167): the status and owner of work, the steps of a request, how much is left of a part, the day of an event.
+ * Before anything is typed it starts with what you opened last (recent.js).
  *
  *   import { mountCommandPalette, registerCommands } from '../shared/command-palette.js';
  *   mountCommandPalette({ supabase });   // app-switcher.js mounts it; apps with a database pass their client
@@ -16,6 +18,10 @@
 import { appUrl, getTheme, setTheme } from './onesolar.js';
 import { typedCommands } from './commands-list.js';
 import { rememberResults } from './way-back.js';
+import { ICONS, icon } from './icons.js';
+import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track } from './look.js';
+import { requestWay } from './open-requests.js';
+import { recentVisits } from './recent.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -71,19 +77,54 @@ const claimed = () => (state.claims || []).some((f) => { try { return f(); } cat
 
 /** Where a search result goes. */
 const RECORD = {
-  request: { label: 'Request', icon: '📦', href: (id) => appUrl(`orders/#/requests/${encodeURIComponent(id)}`) },
-  person: { label: 'Person', icon: '👤', href: (id) => appUrl(`people/#/people/${encodeURIComponent(id)}`) },
-  part: { label: 'Part', icon: '🔩', href: (id) => appUrl(`inventory/#/inventory/items/${encodeURIComponent(id)}`) },
-  sponsor: { label: 'Sponsor', icon: '🤝', href: (id) => appUrl(`sponsors/#/sponsors/${encodeURIComponent(id)}`) },
-  project: { label: 'Space', icon: '🗂️', href: (id) => appUrl(`projects/#/projects/p/${encodeURIComponent(id)}`) },
-  item: { label: 'Work item', icon: '✅', href: (id) => appUrl(`projects/#/projects/item/${encodeURIComponent(id)}`) },
-  event: { label: 'Event', icon: '📅', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
-  schedule: { label: 'Shifts', icon: '📅', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
-  poll: { label: 'Poll', icon: '🗳️', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
+  request: { tile: 'request', href: (id) => appUrl(`orders/#/requests/${encodeURIComponent(id)}`) },
+  person: { tile: 'person', href: (id) => appUrl(`people/#/people/${encodeURIComponent(id)}`) },
+  part: { tile: 'part', href: (id) => appUrl(`inventory/#/inventory/items/${encodeURIComponent(id)}`) },
+  sponsor: { tile: 'sponsor', href: (id) => appUrl(`sponsors/#/sponsors/${encodeURIComponent(id)}`) },
+  project: { tile: 'space', href: (id) => appUrl(`projects/#/projects/p/${encodeURIComponent(id)}`) },
+  item: { tile: 'task', href: (id) => appUrl(`projects/#/projects/item/${encodeURIComponent(id)}`) },
+  event: { tile: 'event', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
+  schedule: { tile: 'event', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
+  poll: { tile: 'poll', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
 };
 /** What people still call an app: typing it finds the app. */
 const OLD_NAMES = { projects: 'projects' };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
+/** The groups of what was found, in order. */
+const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']]];
+/** What you visited last → its tile. */
+const VISITED = { orders: 'request', inventory: 'part', projects: 'task', events: 'event', sponsors: 'sponsor' };
+
+/** The letters that were typed, marked. */
+function marked(text, q) {
+  const words = [...new Set(q.split(/\s+/).filter((w) => w.length > 1))].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!words.length) return esc(text);
+  return String(text ?? '').split(new RegExp(`(${words.join('|')})`, 'gi')).map((s, i) => (i % 2 ? `<mark>${esc(s)}</mark>` : esc(s))).join('');
+}
+
+/** What was found, as a row: { title, under, tile, side }. Without `now` (a database from before 167) it says what it always did. */
+function foundRow(r) {
+  const n = r.now || {}, k = RECORD[r.kind];
+  const named = String(r.title).startsWith(`${r.id} · `) ? r.title.slice(r.id.length + 3) : r.title;   // its number is on the line under it
+  const row = { title: named, under: r.sub || '', tile: kindTile(k.tile, { name: '' }), side: '', href: k.href(r.id) };
+  if (r.kind === 'item') {
+    const within = STATUS_WORD[r.sub] ? '' : r.sub;   // 139: found by what's written in it: "In a comment: …"
+    const [cat, word] = [n.category || r.sub, n.status || STATUS_WORD[r.sub] || ''];
+    return { ...row, under: within || r.id, side: `${word && !within ? `${statusShape({ todo: 0, done: 1 }[cat] ?? 0.5, { size: 15 })}<span>${esc(word)}</span>` : ''}${n.owner ? face(n.owner) : ''}` };
+  }
+  if (r.kind === 'request') {
+    const way = requestWay({ status: n.status || r.sub, already_paid: n.paid });
+    return { ...row, under: r.id, side: `<span>${esc(n.status || r.sub)}</span>${way.stopped ? '' : track(way.done, way.of, { back: way.back })}` };
+  }
+  if (r.kind === 'part' && n.left != null) {
+    const low = n.left <= 0 ? 'Out' : n.keep > 0 && n.left <= n.keep ? 'Low' : '';   // as on the shelves (Inventory)
+    return { ...row, side: `${low ? `<b class="os-pal-low${n.left <= 0 ? ' is-out' : ''}">${low}</b>` : ''}<span>${esc(Number(n.left).toLocaleString('en-US'))}${n.unit && n.unit !== 'ea' ? ` ${esc(n.unit)}` : ''} left</span>` };
+  }
+  if (r.kind === 'event' && n.at) return { ...row, under: new Date(n.at).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).replace(':00', ''), side: dateChip(n.at, { what: 'On', done: daysTo(n.at) < 0 }) };
+  if (r.kind === 'person') return { ...row, tile: face(r.title, { size: 'lg', alone: false }) };
+  if (r.kind === 'project') return { ...row, under: n.division_name || r.sub, tile: n.division ? subsystemTile({ name: n.subsystem, icon: n.icon, division_id: n.division }) : row.tile };
+  return row;
+}
 
 const CSS = `
 .os-pal{position:fixed;inset:0;z-index:2000;display:flex;justify-content:center;align-items:flex-start;padding:12vh 16px 16px;background:rgba(8,20,38,.38)}
@@ -96,20 +137,30 @@ const CSS = `
 .os-pal-in input{flex:1;min-width:0;height:50px;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:16px;padding:0;min-height:0;box-shadow:none}
 .os-pal-list{overflow:auto;padding:6px;flex:1}
 .os-pal-group{padding:8px 10px 4px;font-size:12px;font-weight:600;color:var(--muted,#5d6d7e);}
-.os-pal-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:inherit;text-decoration:none;cursor:pointer;min-width:0}
+.os-pal-row{display:flex;align-items:center;gap:12px;padding:5px 10px;min-height:40px;border-radius:8px;color:inherit;text-decoration:none;cursor:pointer;min-width:0}
 .os-pal-row[aria-selected=true]{background:var(--nav-active,#e8eef8)}
-.os-pal-ic{flex:none;width:22px;text-align:center;font-size:15px}
+.os-pal-row.is-two{min-height:52px}
+.os-pal-ic{flex:none;display:grid;place-items:center;width:34px;color:var(--muted,#5d6d7e)}
+.os-pal .os-tile{width:34px;height:34px}
+.os-pal-side{flex:none;display:flex;align-items:center;gap:8px;max-width:45%;color:var(--muted,#5d6d7e);font-size:12.5px;white-space:nowrap}
+.os-pal-side>span:not([class]){overflow:hidden;text-overflow:ellipsis}
+.os-pal-side .os-track{width:84px}
+.os-pal-low{color:var(--st-warning-fg,#7a5200)}.os-pal-low.is-out{color:var(--st-danger-fg,#8c1d18)}
+.os-pal mark{background:none;color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:2px}
+.os-pal-go{display:none}.os-pal-row[aria-selected=true] .os-pal-go{display:inline}
+.os-pal.is-bare .os-tile,.os-pal.is-bare .os-avatar{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--border,#dde3ea);font-size:11px;font-weight:600}
+.os-pal.is-bare .os-tile{border-radius:8px}.os-pal.is-bare :is(.os-shape,.os-track){display:none}.os-pal.is-bare .os-date{display:inline-flex;gap:4px}
 .os-pal-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .os-pal-u{display:block;color:var(--muted,#5d6d7e);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .os-pal-h{flex:none;color:var(--muted,#5d6d7e);font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .os-pal-none{padding:18px 12px;color:var(--muted,#5d6d7e);text-align:center}
 .os-pal-foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border,#dde3ea);color:var(--muted,#5d6d7e);font-size:12px;background:var(--surface-2,#f8fafc)}
-.os-pal-foot kbd,.os-keys kbd{font:600 12px/1 system-ui,sans-serif;padding:2px 5px;border-radius:4px;border:1px solid var(--border,#dde3ea);background:var(--surface,#fff);color:var(--text,#1c2733)}
+.os-pal-foot kbd,.os-pal-go kbd,.os-keys kbd{font:600 12px/1 system-ui,sans-serif;padding:2px 5px;border-radius:4px;border:1px solid var(--border,#dde3ea);background:var(--surface,#fff);color:var(--text,#1c2733)}
 [data-theme=dark] .os-pal{background:rgba(0,0,0,.55)}
 [data-theme=dark] .os-pal-box{background:var(--surface,#081f3d);color:var(--text,#f7f9ff);border-color:var(--border,#23486f);box-shadow:0 24px 64px #000c}
 [data-theme=dark] .os-pal-row[aria-selected=true]{background:var(--nav-active,#0d2b50)}
 [data-theme=dark] .os-pal-foot{background:var(--surface-2,#061a35)}
-@media(max-width:640px){.os-pal{padding:8px}.os-pal-box{max-height:calc(100vh - 16px)}.os-pal-foot{display:none}}
+@media(max-width:640px){.os-pal{padding:8px}.os-pal-box{max-height:calc(100vh - 16px)}.os-pal-foot{display:none}.os-pal-side{max-width:40%}.os-pal-side .os-track{width:52px;min-width:0}}
 `;
 
 /** This app's page links (the top bar's, or under the app in the sidebar) (what "Go to" offers), including ones folded into "More ▾". */
@@ -166,14 +217,14 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let settings = null;
 
   const builtIns = () => [
-    { id: 'os-home', title: 'one.solar home', icon: '⌂', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
+    { id: 'os-home', title: 'one.solar home', icon: 'today', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
     {
-      id: 'os-theme', group: 'Actions', icon: '◐', keywords: 'appearance theme dark light mode',
+      id: 'os-theme', group: 'Actions', icon: 'eye', keywords: 'appearance theme dark light mode',
       title: document.documentElement.getAttribute('data-theme') === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',
       run: () => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'),
     },
-    ...(getTheme() !== 'auto' ? [{ id: 'os-theme-auto', group: 'Actions', icon: '◐', title: 'Match my device (light / dark)', keywords: 'appearance theme auto', run: () => setTheme('auto') }] : []),
-    { id: 'os-account', title: 'My account & notifications', icon: '👤', href: appUrl('account/'), keywords: 'profile settings email password', group: 'Actions' },
+    ...(getTheme() !== 'auto' ? [{ id: 'os-theme-auto', group: 'Actions', icon: 'eye', title: 'Match my device (light / dark)', keywords: 'appearance theme auto', run: () => setTheme('auto') }] : []),
+    { id: 'os-account', title: 'My account & notifications', icon: 'me', href: appUrl('account/'), keywords: 'profile settings email password', group: 'Actions' },
   ];
 
   function build() {
@@ -185,27 +236,29 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
       if (list.length) groups.push([name, list]);
     };
     const here = location.href.split('#')[0];
-    add('Go to', pageLinks().map((p) => ({ ...p, icon: '→', hint: 'Page' })), q ? 6 : 8);
+    // nothing typed yet: what you opened last, else where you can go
+    const lately = q ? [] : recentVisits().slice(0, 7).map((v) => ({ title: v.title, under: /\d/.test(v.id) ? v.id : '', tile: kindTile(VISITED[v.app] || 'update', { name: '' }), href: appUrl(v.href) }));
+    if (lately.length) groups.push(['Visited last', lately]);
+    else add('Go to', pageLinks().map((p) => ({ ...p, icon: 'arrow' })), q ? 6 : 8);
     // Pages of the other apps, for apps that haven't put them forward themselves (Today, Solar Evals): once you type
     const shown = new Set(pageLinks().map((p) => p.title));
     const typed = q && state.access?.member ? typedCommands((p) => state.access.can(p)).filter((c) => !state.commands.has(c.id) && !shown.has(c.title)).map((c) => ({ ...c, href: appUrl(c.href) })) : [];
-    add('Actions', [...state.commands.values(), ...typed, ...builtIns()].map((c) => ({ icon: '＋', ...c })), q ? 6 : 5);
+    add('Actions', [...state.commands.values(), ...typed, ...builtIns()].map((c) => ({ ...c, icon: ICONS[c.icon] ? c.icon : c.icon === '→' ? 'arrow' : 'plus' })), q ? 6 : 5);
     if (q.length >= 2 && settings) {
       const found = settings.findSettings(q, settings.who, 8, { every: true }).map((s) => ({
         title: `${s.name}: ${s.line[0].toLowerCase() === s.line[0] || /^[A-Z]{2}/.test(s.line) ? s.line : s.line[0].toLowerCase() + s.line.slice(1)}`,
-        icon: s.group === 'yours' ? '👤' : '⚙', href: appUrl(s.href), hint: s.app, setting: true,
+        icon: s.group === 'yours' ? 'me' : 'admin', href: appUrl(s.href), hint: s.app, setting: true,
       }));
-      const yours = (r) => r.icon === '👤';
+      const yours = (r) => r.icon === 'me';
       if (found.some(yours)) groups.push(['Yours', found.filter(yours).slice(0, 3)]);
       if (!found.every(yours)) groups.push(['Settings you can change', found.filter((r) => !yours(r)).slice(0, 5)]);
     }
-    add('Apps', appList.map((a) => ({ title: a.name, keywords: OLD_NAMES[a.id], icon: a.icon, href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : 'App', external: a.external })), q ? 5 : 0);
+    add('Apps', appList.map((a) => ({ title: a.name, keywords: OLD_NAMES[a.id], icon: ICONS[a.id] ? a.id : 'link', href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : '', external: a.external })), q ? 5 : 0);
     if (q.length >= 2 && recordsFor === q && records.length) {
-      groups.push(['Found', records.map((r) => {
-        const k = RECORD[r.kind];
-        const under = r.kind === 'item' && !STATUS_WORD[r.sub] ? r.sub : '';   // 139: found by what's written in it: "In a comment: …"
-        return { title: r.title, under, icon: k.icon, href: k.href(r.id), hint: [k.label, !under && (STATUS_WORD[r.sub] || r.sub)].filter(Boolean).join(' · ') };
-      })]);
+      for (const [name, kinds] of FOUND) {
+        const list = records.filter((r) => kinds.includes(r.kind)).map(foundRow);
+        if (list.length) groups.push([name, list]);
+      }
     }
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
     sel = Math.min(sel, Math.max(rows.length - 1, 0));
@@ -213,8 +266,9 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     listEl.innerHTML = rows.length
       ? groups.map(([g, list]) => `<div class="os-pal-group" role="presentation">${esc(g)}</div>${list.map((r) => {
           i++;
-          return `<div class="os-pal-row" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
-            <span class="os-pal-ic" aria-hidden="true">${esc(r.icon || '')}</span><span class="os-pal-t">${esc(r.title)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${esc(r.under)}</small>` : ''}</span>${r.hint ? `<span class="os-pal-h">${esc(r.hint)}</span>` : ''}</div>`;
+          const side = r.side || (r.hint ? esc(r.hint) : r.tile ? '<span class="os-pal-go" aria-hidden="true"><kbd>↵</kbd></span>' : '');
+          return `<div class="os-pal-row${r.under ? ' is-two' : ''}" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
+            <span class="os-pal-ic" aria-hidden="true">${r.tile || icon(r.icon, 18)}</span><span class="os-pal-t">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
         }).join('')}`).join('')
       : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
@@ -278,6 +332,8 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   async function open(text = '') {
     lastFocus = document.activeElement;
     root.hidden = false;
+    root.classList.toggle('is-bare', !getComputedStyle(document.documentElement).getPropertyValue('--face'));   // a page without onesolar.css (GatorWire): words, no shapes
+    if (state.supabase && state.access) loadDivisionColors(state.supabase);
     box.value = text;
     sel = 0;
     records = [];

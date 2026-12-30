@@ -20,8 +20,8 @@ import { face, vendorTile } from '../../../shared/look.js';
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
 // season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
 const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false, limit: 0, of: '' };
-const SPENT = '@spent';
-const SPENT_STATUSES = ['Ordered', 'Received'];
+// a Space's money card asks for several statuses at once: status=@spent, or @sent for everything it counts
+const SEVERAL = { '@spent': ['Ordered or received', ['Ordered', 'Received']], '@sent': ['Sent in, not refused', ['Submitted', 'Approved', 'Ordered', 'Received']] };
 const PAGE = 100;
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -29,8 +29,8 @@ const UUID = /^[0-9a-f-]{36}$/i;
 function linkFilters(query, filters, config, all) {
   // a subsystem that was archived isn't a choice any more, but its requests can still be found
   const names = (f) => [...new Set(all.map((r) => r.subsystem).filter((s) => s && !f.options.some(([v]) => v === s)))].sort().map((s) => [s, s]);
-  const out = filters.map((f) => (f.key === 'subsystem' ? { ...f, options: [...f.options, ...names(f)] } : f)).map((f) => (f.key === 'status' && query.get('status') === SPENT
-    ? { ...f, options: [[SPENT, 'Ordered or received'], ...f.options], match: (r, v, ctx) => (v === SPENT ? SPENT_STATUSES.includes(r.status) : f.match(r, v, ctx)) } : f));
+  const out = filters.map((f) => (f.key === 'subsystem' ? { ...f, options: [...f.options, ...names(f)] } : f)).map((f) => (f.key === 'status' && Object.hasOwn(SEVERAL, query.get('status'))
+    ? { ...f, options: [[query.get('status'), SEVERAL[query.get('status')][0]], ...f.options], match: (r, v, ctx) => (Object.hasOwn(SEVERAL, v) ? SEVERAL[v][1].includes(r.status) : f.match(r, v, ctx)) } : f));
   // a filter this list doesn't normally show still counts when a link asks for it
   for (const f of availableFilters(config)) if (query.get(f.key) && !out.some((x) => x.key === f.key)) out.push(f.key === 'status' ? linkFilters(query, [f], config, all)[0] : f);
   const sub = query.get('subsystem_id') || '';

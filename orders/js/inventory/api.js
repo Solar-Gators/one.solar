@@ -78,6 +78,13 @@ export const inv = {
     if (opIds) q = q.in('op_id', opIds);
     return unwrap(await q.order('id', { ascending: false }).limit(limit));
   },
+  /** What was counted on a shelf since then: { [item@place]: when }, and { [item]: when } for what was added to the catalog. */
+  async countedSince(from) {
+    const [moved, made] = await Promise.all([
+      rows(() => supabase.from('inventory_movements').select('id, item_id, location_id, created_at').ilike('reason', 'Counted in the shop').gte('created_at', from).order('id')),
+      rows(() => supabase.from('inventory_items').select('id, created_at').gte('created_at', from).order('id'))]);
+    return Object.fromEntries([...moved.map((m) => [`${m.item_id}@${m.location_id}`, m.created_at]), ...made.map((i) => [i.id, i.created_at])]);
+  },
   /** Every movement in a date range (for the history download), oldest first. */
   async allMovements({ from, to } = {}) {
     return rows(() => {

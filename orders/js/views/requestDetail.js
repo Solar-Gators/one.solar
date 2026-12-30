@@ -4,7 +4,7 @@
  *   Draft / Changes Requested -> Edit (the person who created it)
  *   Submitted                 -> Approve / Request Changes / Reject (request.review)
  *   Approved                  -> Purchasing step, Mark as Ordered, or Cancel (request.order)
- *   Ordered                   -> Items arriving, Mark as Received (request.order or the requester), or Cancel
+ *   Ordered                   -> "Is it here?" above the items (arriving.js; request.order or the requester), or Cancel
  *   Cancelled                 -> Put it back (request.order)
  * Plus, for the Treasurer: private notes (the ledger line's), and deleting a request entirely (025).
  */
@@ -25,7 +25,7 @@ import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
 import { arriveDialog, arrivedMessage } from './inventory/arrive.js';
-import { canAddToInventory } from './receiveButtons.js';
+import { arrivals, hereCard, itemLines, bindLines } from '../arriving.js';
 import { confetti } from '../confetti.js';
 import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
@@ -80,32 +80,9 @@ function itemFieldsShown(config, r = null) {
 // Long orders show the first items, with a button for the rest (the totals stay in view).
 const ITEMS_SHOWN = 15;
 
-/** Items arriving one by one (025): shown once it's Ordered; ticked by the Treasurer or the requester. */
-const arrivals = (r) => !r.already_paid && [STATUS.ORDERED, STATUS.RECEIVED].includes(r.status) && r.items.some((i) => 'arrived_on' in i);
-const canMarkArrived = (r) => r.status === STATUS.ORDERED && arrivals(r) && (auth.can('request.order') || r.created_by === auth.user.id);
-
-function arrivedCell(i, r) {
-  if (!i.arrived_on) return `<span class="muted">${r.status === STATUS.RECEIVED ? 'Date not recorded' : 'Not yet'}</span>`;   // received before items were ticked off, or imported
-  return `<span class="arrived-tag" title="${esc(i.arrived_note || '')}">✓ ${fmtDate(i.arrived_on)}</span>`;
-}
-
-function arriveBar(r) {
-  const done = r.items.filter((i) => i.arrived_on).length;
-  return `<div class="arrive-bar" id="arrive-bar">
-    <span><strong>${done} of ${r.items.length}</strong> arrived</span>
-    <input type="date" id="arrive-date" value="${todayISO()}" max="${todayISO()}" aria-label="Arrived on">
-    <input type="text" id="arrive-note" data-typing="~${esc(r.id)}:arrive-note" maxlength="500" placeholder="Note (optional), e.g. 1 bag short" aria-label="Note">
-    <button type="button" class="btn btn-sm btn-primary" data-arrive="ticked" disabled>Ticked ones arrived</button>
-    ${done < r.items.length ? '<button type="button" class="btn btn-sm" data-arrive="all">All arrived</button>' : ''}
-    <button type="button" class="btn btn-sm btn-ghost" data-arrive="undo" disabled>Not arrived</button>
-    <div id="arrive-errors"></div>
-  </div>`;
-}
-
 function itemsTable(r, config) {
   if (!r.items.length) return '<div class="empty">No items yet.</div>';
-  const showArrived = arrivals(r);
-  const tick = canMarkArrived(r) && !canAddToInventory(config);   // they have "It arrived", which puts it in inventory too
+  if (arrivals(r)) return itemLines(r, config, { fields: itemFieldsShown(config, r), copyFor, shown: ITEMS_SHOWN, total: totalText(r) });   // it's on its way or here
   const folded = r.items.length > ITEMS_SHOWN + 5; // not worth hiding just a few
   // Item name gets its own column with notes underneath; the other chosen fields follow.
   const fields = itemFieldsShown(config, r);
@@ -120,29 +97,26 @@ function itemsTable(r, config) {
   const rows = r.items
     .map(
       (i, idx) => `<tr${folded && idx >= ITEMS_SHOWN ? ' class="item-extra" hidden' : ''} data-item="${esc(i.id)}">
-        <td class="muted ${tick ? 'item-tick' : 'hide-mobile'}">${tick ? `<input type="checkbox" data-tick aria-label="Arrived: ${esc(i.item_name || `item ${idx + 1}`)}">` : idx + 1}</td>
-        <td class="cell-primary" data-label=""><strong>${esc(i.item_name || '—')}</strong>${nameField ? copyFor(nameField, i.item_name) : ''}${notesField && i.notes ? `<div class="muted small">${esc(i.notes)}</div>` : ''}${
-          showArrived && i.arrived_note ? `<div class="small arrived-note">${esc(i.arrived_note)}</div>` : ''}</td>
+        <td class="muted hide-mobile">${idx + 1}</td>
+        <td class="cell-primary" data-label=""><strong>${esc(i.item_name || '—')}</strong>${nameField ? copyFor(nameField, i.item_name) : ''}${notesField && i.notes ? `<div class="muted small">${esc(i.notes)}</div>` : ''}</td>
         ${cols.map((f) => `<td class="${isNum(f) ? 'num' : ''}${blank(f, i) ? ' is-empty' : ''}" data-label="${esc(f.label)}">${cell(f, i)}</td>`).join('')}
-        ${showArrived ? `<td class="nowrap" data-label="Arrived">${arrivedCell(i, r)}</td>` : ''}
         <td class="num" data-label="Total">${fmtMoney(i.item_total)}</td>
       </tr>`
     )
     .join('');
-  const extra = showArrived ? 1 : 0; // the Arrived column
   const wide = totalText(r) !== fmtMoney(r.total); // "… so far, 3 prices missing" is too long for the Total column
-  return `${tick ? arriveBar(r) : ''}<div class="table-wrap flat"><table class="table detail-items stack-mobile" data-fit>
-    <thead><tr><th>${tick ? '<input type="checkbox" data-tick-all aria-label="Tick every item">' : '#'}</th><th>${esc(nameField?.label || 'Item')}</th>${cols
+  return `<div class="table-wrap flat"><table class="table detail-items stack-mobile" data-fit>
+    <thead><tr><th>#</th><th>${esc(nameField?.label || 'Item')}</th>${cols
       .map((f) => `<th class="${isNum(f) ? 'num' : ''}">${esc(f.label)}</th>`)
-      .join('')}${showArrived ? '<th>Arrived</th>' : ''}<th class="num">Total</th></tr></thead>
+      .join('')}<th class="num">Total</th></tr></thead>
     <tbody>${rows}</tbody>
     <tfoot>
-      ${folded ? `<tr class="items-more-row"><td colspan="${cols.length + 3 + extra}"><button type="button" class="btn btn-sm" data-show-items>Show all ${r.items.length} items</button>
+      ${folded ? `<tr class="items-more-row"><td colspan="${cols.length + 3}"><button type="button" class="btn btn-sm" data-show-items>Show all ${r.items.length} items</button>
         <span class="muted small">${r.items.length - ITEMS_SHOWN} more not shown</span></td></tr>` : ''}
-      ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
-      <tr class="subtotal"><td colspan="${cols.length + 2 + extra}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
+      ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
+      <tr class="subtotal"><td colspan="${cols.length + 2}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
         <td class="num"><span class="copy-wrap">${fmtMoney(r.shipping)}${showCopy() ? copyButton(r.shipping.toFixed(2), 'shipping') : ''}</span></td></tr>` : ''}
-      <tr><td colspan="${wide ? 2 : cols.length + 2 + extra}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1 + extra}"` : ''}><strong>${totalText(r)}</strong></td></tr>
+      <tr><td colspan="${wide ? 2 : cols.length + 2}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1}"` : ''}><strong>${totalText(r)}</strong></td></tr>
     </tfoot>
   </table></div>`;
 }
@@ -430,6 +404,10 @@ function historyEntries(r) {
       events.push({ when: e.created_at, text: `<strong>${esc(e.note || 'Linked to an account')}</strong>`, kind: e.kind });
       continue;
     }
+    if (e.kind === 'by_ai') {   // 168: "Prepared by their AI, confirmed by …", beside the decision itself
+      events.push({ when: e.created_at, text: esc(e.note), kind: 'linked' });
+      continue;
+    }
     if (e.kind === 'inventory') {
       // 050: received in Inventory ("6 of 10 × M3 screws received: CAB-A").
       events.push({ when: e.created_at, text: `<strong>Received in Inventory</strong> by ${esc(e.actor_name || 'unknown')}`, comment: e.note || '', kind: e.kind });
@@ -710,34 +688,9 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   }
 
   if (r.status === STATUS.ORDERED) {
-    // The Treasurer, or the requester who picked it up from the receiving room (019).
-    const treasurer = auth.can('request.order');
-    const pickup = !treasurer && r.created_by === auth.user.id && Number(config.schemaVersion) >= 19;
-    if (!treasurer && !pickup) {
-      if (canAddToInventory(config)) return arrivedCard();
-      return waitingCard('Ordered', isLead() ? 'View only — only the <strong>Treasurer</strong> or the requester can mark this as Received.' : 'Waiting for delivery.');
-    }
-    const toInventory = canAddToInventory(config);
-    return `${toInventory ? arrivedCard() : ''}<section class="card action-card">
-      ${toInventory ? '<details class="receive-only"><summary>Mark it received without adding it to inventory</summary>' : ''}
-      <h2>${treasurer ? 'Delivery' : 'Picked it up?'}</h2>
-      ${pickup ? '<p class="muted small">Got it from the receiving room yourself? Mark it received so the Treasurer knows it arrived.</p>' : ''}
-      <form id="receive-form" novalidate>
-        <div class="field">
-          <label for="d-date">Received date</label>
-          <input id="d-date" data-typing="~${esc(r.id)}:d-date" name="received_date" type="date" value="${todayISO()}" max="${todayISO()}">
-        </div>
-        <div class="field">
-          <label for="d-notes">${treasurer ? 'Where is it now?' : 'Where did you pick it up?'} <span class="req">*</span></label>
-          <textarea id="d-notes" data-typing="request:${esc(r.id)}:received" name="received_notes" rows="2" required
-            placeholder="${treasurer ? 'e.g. In our office, on the shelf by the door' : 'e.g. MAE receiving room'}"></textarea>
-        </div>
-        ${receiveNote(r, config)}
-        <div id="action-errors"></div>
-        <button type="submit" class="btn ${toInventory ? '' : 'btn-primary '}btn-block">${toInventory ? 'Received, not in inventory' : 'Mark as Received'}</button>
-      </form>${toInventory ? '</details>' : ''}
-      ${cancelBox(r, config, facts)}
-    </section>`;
+    // Whoever can say it's here has the card above the items (arriving.js); the rest of the Treasurer's part is here.
+    if (hereCard(r, config)) return cancelBox(r, config, facts) && `<section class="card here-cancel"><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+    return waitingCard('Ordered', isLead() ? 'View only — only the <strong>Treasurer</strong> or the requester can mark this as Received.' : 'Waiting for delivery.');
   }
 
   if (r.status === STATUS.RECEIVED && canUndoReceived(r, config)) {
@@ -746,7 +699,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     return `<section class="card action-card">
       <h2>Received</h2>
       <p class="muted small">Marked received by mistake, or not everything is here? Undo puts it back to <strong>Ordered</strong>.
-        ${arrivals(r) ? `${own ? `${own === 1 ? 'The item' : `The ${own} items`} ticked off one by one ${own === 1 ? 'stays' : 'stay'} arrived` : 'Nothing was ticked off one by one'}${auto ? `; ${auto === 1 ? 'the one' : `the ${auto}`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to <em>Not yet</em>` : ''}.` : ''}
+        ${arrivals(r) ? `${own ? `${own === 1 ? 'The item' : `The ${own} items`} marked one by one ${own === 1 ? 'stays' : 'stay'} arrived` : 'Nothing was marked one by one'}${auto ? `; ${auto === 1 ? 'the one' : `the ${auto}`} marked with "All of it is here" ${auto === 1 ? 'goes' : 'go'} back to not here` : ''}.` : ''}
         Nobody is emailed.</p>
       <div id="action-errors"></div>
       <button type="button" class="btn btn-block" id="undo-received">↶ Undo received</button>
@@ -756,26 +709,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   return ''; // Rejected / Received: nothing left to do
 }
 
-/** People who can receive stock get one big button that puts the order into Inventory (and marks it Received). */
-const arrivedCard = () => `<section class="card action-card arrived-card"><h2>Is it here?</h2>
-  <button type="button" class="btn btn-primary btn-block btn-arrived" id="it-arrived">Mark as received</button>
-  <p class="muted small">Adds everything to inventory and marks this order received.</p></section>`;
-
-/** Ticked-but-unsaved items on the request page being shown (warned about before leaving). */
-let unsavedTicks = () => 0;
-window.addEventListener('beforeunload', (e) => { if (unsavedTicks()) { e.preventDefault(); e.returnValue = ''; } });
-
 /** Whoever could mark it Received can undo it (033). */
 const canUndoReceived = (r, config) => Number(config.schemaVersion) >= 33 && (auth.can('request.order') || r.created_by === auth.user.id);
-
-/** Under the Received form: what happens to items that haven't arrived yet. */
-function receiveNote(r, config) {
-  if (!arrivals(r)) return '';
-  const done = r.items.filter((i) => i.arrived_on).length, rest = r.items.length - done;
-  if (!rest) return '';
-  return `<p class="muted small receive-note">${done ? `${done} of ${r.items.length} items have arrived. ` : ''}The other ${rest} will be marked arrived too.${
-    Number(config.schemaVersion) >= 33 ? ' You can undo this afterwards; items you ticked off stay ticked.' : ''}</p>`;
-}
 
 /**
  * The Treasurer's own notes on a request: the same note as its line on Finances,
@@ -883,15 +818,17 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       </header>
       <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}
+        ${hereCard(r, config)}
         <section class="os-record-block" id="items-card">
           <div class="os-record-block-head">
-            <h2 class="os-label">Items (${r.items.length})${r.vendors.length ? ` · ${esc(r.vendors.join(', '))}` : ''}${r.cost_changes.length ? ' <span class="field-tag" title="See Activity">Costs adjusted</span>' : ''}</h2>
+            ${arrivals(r) ? `<h2 class="here-items">Items <span>${r.items.length}${r.vendors.length ? ` from ${esc(r.vendors.join(', '))}` : ''}</span>`
+              : `<h2 class="os-label">Items (${r.items.length})${r.vendors.length ? ` · ${esc(r.vendors.join(', '))}` : ''}`}${r.cost_changes.length ? ' <span class="field-tag" title="See Activity">Costs adjusted</span>' : ''}</h2>
             <div class="card-actions">
               ${showCopy() && r.items.length ? `<button type="button" class="btn btn-sm" data-copy="${esc(itemsAsTable(r, config))}" data-copied-label="Copied ✓"
                 title="Copies every item as a table — paste into Excel, Sheets, or a form">Copy all items</button>` : ''}
               ${canEditItems(r, config) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-items" title="Out of stock? Remove, swap or add items">Edit items</button>' : ''}
               ${canEditCosts(r) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-costs">Edit costs</button>' : ''}
-              ${r.items.length ? `<a class="btn btn-sm" href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>` : ''}
+              ${r.items.length ? `<a class="here-again" href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>` : ''}
             </div>
           </div>
           <div id="items-body">${itemsTable(r, config)}</div>
@@ -934,12 +871,13 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
   const run = async (form, fn, message, next = () => null) => {
     form.querySelectorAll('button').forEach((b) => (b.disabled = true));
-    errors.innerHTML = '';
+    const said = form.querySelector('[data-errors]') || errors;   // beside the button that was pressed
+    said.innerHTML = '';
     try {
       await fn();
       form.querySelectorAll('[data-typing]').forEach((b) => typed(b.dataset.typing));
-      const said = typeof message === 'function' ? await message() : message;
-      if (said) setFlash(said, 'success', await next());
+      const words = typeof message === 'function' ? await message() : message;
+      if (words) setFlash(words, 'success', await next());
       await rerender();
     } catch (err) {
       // Someone else acted first (this page was out of date): show the latest instead.
@@ -955,7 +893,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         document.getElementById('changed-since')?.scrollIntoView({ block: 'center' });
         return;
       }
-      errors.innerHTML = errorBox(err);
+      said.innerHTML = errorBox(err);
       form.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
   };
@@ -1111,48 +1049,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
-  // ---- Items arriving one by one (025) ----------------------------------------------------------
-  const ticks = () => [...el.querySelectorAll('#items-body [data-tick]')];
-  const ticked = () => ticks().filter((t) => t.checked).map((t) => t.closest('tr').dataset.item);
-  const syncTicks = () => {
-    const n = ticked().length;
-    el.querySelectorAll('[data-arrive="ticked"], [data-arrive="undo"]').forEach((b) => (b.disabled = !n));
-    const all = el.querySelector('[data-tick-all]');
-    if (all) all.checked = n > 0 && n === ticks().length;
-  };
-  el.querySelector('#items-body').addEventListener('change', (e) => {
-    if (e.target.matches('[data-tick-all]')) {
-      ticks().forEach((t) => (t.checked = e.target.checked));
-      el.querySelectorAll('#items-body tr.item-extra').forEach((tr) => (tr.hidden = false)); // show what's ticked
-      el.querySelector('#items-body .items-more-row')?.remove();
-    }
-    if (e.target.matches('[data-tick], [data-tick-all]')) syncTicks();
-  });
-  el.querySelector('#items-body').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-arrive]');
-    if (!btn) return;
-    const mode = btn.dataset.arrive;
-    const ids = mode === 'all' ? r.items.filter((i) => !i.arrived_on).map((i) => i.id) : ticked();
-    const errs = el.querySelector('#arrive-errors');
-    errs.innerHTML = '';
-    el.querySelectorAll('[data-arrive]').forEach((b) => (b.disabled = true));
-    try {
-      const left = await api.setItemsArrived(r.id, ids, mode !== 'undo', { date: el.querySelector('#arrive-date').value, note: el.querySelector('#arrive-note').value });
-      typed(`~${r.id}:arrive-note`);
-      setFlash(mode === 'undo'
-        ? `Marked ${ids.length} item${ids.length === 1 ? '' : 's'} as not arrived.`
-        : left
-          ? `${ids.length} item${ids.length === 1 ? '' : 's'} marked arrived; ${left} still to come.`
-          : 'Everything has arrived. Mark the request Received (say where it is) when you\'re ready.');
-      await rerender();
-      if (!left && mode !== 'undo') el.querySelector('#d-notes')?.focus();
-    } catch (err) {
-      errs.innerHTML = errorBox(err);
-      syncTicks();
-      el.querySelectorAll('[data-arrive="all"]').forEach((b) => (b.disabled = false));
-    }
-  });
-
+  // ---- Is it here? The circles, and the card's buttons (arriving.js) ----
+  if (arrivals(r)) bindLines(el, r, rerender);
   el.querySelector('#it-arrived')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     btn.disabled = true;
@@ -1169,22 +1067,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     }
   });
 
-  el.querySelector('#receive-form')?.addEventListener('submit', async (e) => {
+  el.querySelector('#receive-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const where = e.target.received_notes;
+    const { received_notes: where, received_date: day, note } = e.target;
     if (!where.value.trim()) {
-      errors.innerHTML = errorBox(new Error('Say where it is: where you picked it up, or where you left it (e.g. "in our office").'));
+      e.target.querySelector('[data-errors]').innerHTML = errorBox(new Error('Say where it is: where you picked it up, or where you left it (e.g. "in our office").'));
       where.classList.add('is-invalid');
       where.addEventListener('input', () => where.classList.remove('is-invalid'), { once: true });
       where.focus();
       return;
     }
-    // Ticked boxes aren't saved until "Ticked ones arrived" is clicked: don't let Received swallow them.
-    const unsaved = ticked().length;
-    if (unsaved && !(await ask({ title: 'Mark every item arrived anyway?', ok: 'Mark all as received',
-      text: `You ticked ${unsaved} item${unsaved === 1 ? '' : 's'} but didn't click "Ticked ones arrived", so they aren't saved.\n\nMarking the whole request Received marks every item arrived.\n\nTo save just the ticked ones, cancel, then click "Ticked ones arrived".` }))) return;
     run(e.target, async () => {
-      await api.markReceived(r.id, Object.fromEntries(new FormData(e.target)));
+      await api.markReceived(r.id, { received_date: day?.value || todayISO(), received_notes: note?.value.trim() ? `${where.value.trim()} (${note.value.trim()})` : where.value });
       confetti();
     },
       canUndoReceived(r, config) ? `${r.request_number} marked as received. Didn't mean to? Use "Undo received" on this page.` : `${r.request_number} marked as received.`);
@@ -1192,14 +1086,11 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   el.querySelector('#undo-received')?.addEventListener('click', async (e) => {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
     if (!(await ask({ title: `Undo received for ${r.request_number}?`, ok: 'Undo received', text: `It goes back to Ordered (On the way).${
-      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} that arrived with "Mark as Received" ${auto === 1 ? 'goes' : 'go'} back to not arrived. Items ticked off one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}` }))) return;
+      auto ? `\n\n${auto === 1 ? '1 item' : `${auto} items`} marked with "All of it is here" ${auto === 1 ? 'goes' : 'go'} back to not here. Items marked one by one stay arrived.` : ''}${r.items.some((i) => i.arrived_via_inventory) ? '\n\nWhat was added to inventory stays there.' : ''}` }))) return;
     let n = 0;
     run(e.target.closest('section'), async () => (n = await api.undoReceived(r.id)),
-      () => `${r.request_number} is back to Ordered.${n ? ` ${n} item${n === 1 ? '' : 's'} back to not arrived; the ones you ticked off are still ticked.` : ''}`);
+      () => `${r.request_number} is back to Ordered.${n ? ` ${n} item${n === 1 ? '' : 's'} back to not here; the ones marked one by one stay.` : ''}`);
   });
-  // Unsaved ticks: warn before leaving the page.
-  unsavedTicks = () => (el.isConnected && el.querySelector('#items-body') ? ticked().length : 0);
-
   // ---- 079: the Treasurer changes the budget line --------------------------------------
   el.querySelector('[data-budget-line]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -1253,8 +1144,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   el.querySelector('#items-body').addEventListener('click', (e) => {
     const more = e.target.closest('[data-show-items]');
     if (!more) return;
-    el.querySelectorAll('#items-body tr.item-extra').forEach((tr) => (tr.hidden = false));
-    more.closest('tr').remove();
+    el.querySelectorAll('#items-body .item-extra').forEach((x) => (x.hidden = false));
+    more.closest('.items-more-row').remove();
   });
   el.querySelector('#edit-items')?.addEventListener('click', () => {
     el.querySelectorAll('#edit-items, #edit-costs').forEach((b) => (b.hidden = true));

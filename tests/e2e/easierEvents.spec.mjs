@@ -218,10 +218,10 @@ test.describe('easier events', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, '/inbox/#/inbox/updates', '.os-inbox-row');
-    await expect(page.locator('.os-inbox-title', { hasText: 'Moved: Testing day' })).toBeVisible();
-    await page.locator('.os-inbox-row').filter({ hasText: 'Moved: Testing day' }).click();
+    await expect(page.locator('.os-inbox-title', { hasText: 'Testing day' })).toBeVisible();
+    await page.locator('.os-inbox-row').filter({ hasText: 'moved it' }).click();
     await expect(page.locator('.os-inbox-preview')).toContainText(/Now .* at NEB 100\. It was .* at Shop\./);
-    await expect(page.locator('.os-inbox-title', { hasText: 'Are you coming?' })).toHaveCount(0);   // answered
+    await expect(page.locator('.os-inbox-row', { hasText: "asks if you're coming" })).toHaveCount(0);   // answered
     await shot(page, '1-moved-inbox-computer');
     expect(problems).toEqual([]);
   });

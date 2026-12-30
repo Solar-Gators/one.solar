@@ -101,6 +101,19 @@ await test('counts match what the List finds; an owner who left counts as no own
   await rejects(by(guest, 'pm_counts', null, FILTERS));
 });
 
+await test('Updates say who did it and which thing it is about (167): only of records I can open, and never of a timed reminder', async () => {
+  await db.query('delete from pm_notifications');
+  const it = await one(`select i.id, i.key, i.title, i.due_date::text due, s.name status from pm_items i join pm_statuses s on s.id = i.status_id where i.title = 'Late'`);
+  await db.query(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body, actor_name) values ($1, $2, $3, 'comment', 'New comment: Late', 'Hi', 'Sam Ortiz'), ($1, $2, $3, 'due', 'Overdue: Late', '', 'one.solar')`, [mia, open.id, it.id]);
+  const things = async (who) => (await by(who, 'my_updates')).items.map((x) => [x.kind, x.thing]).sort();
+  const thing = { name: 'Late', id: it.key, due: it.due, status: it.status };
+  assert.deepEqual(await things(mia), [['comment', { who: 'Sam Ortiz', ...thing }], ['due', thing]]);
+  assert.deepEqual(await things(sam), [], 'only my own notices');
+  await db.query('update pm_notifications set item_id = (select id from pm_items where project_id = $1 limit 1)', [hidden.id]);
+  assert.ok((await things(mia)).every(([, t]) => !t.name && !t.id && !t.due && !t.status), 'nothing about an item I can\'t open');
+  await db.query('delete from pm_notifications');
+});
+
 await test('Updates: notices and mentions together, newest first; reading marks only mine; they stay in the list', async () => {
   await db.query(`delete from pm_notifications`);
   const it = await one(`select id, key from pm_items where title = 'Late'`);

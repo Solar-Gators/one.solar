@@ -1,6 +1,6 @@
 /**
  * one.solar home screen, "Today": what is waiting on you, starting with one thing (shared/waiting.js decides which, the same as in the
- * Inbox), then what's coming up, your open requests, and the apps, shown or hidden by who's signed in.
+ * Inbox), then your week (hub/week.js), your open requests, and the apps, shown or hidden by who's signed in.
  *
  * The cards are hub/apps.js (the built-in apps) plus what admins change on the page itself
  * (✎ Edit home screen, needs "Customize lists & appearance", site.customize):
@@ -40,7 +40,8 @@ import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
 import { dateChip, nextCard } from '../shared/look.js';
-import { heldWords, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
+import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
+import { weekOf, weekHTML, hereToo } from './week.js';
 import { moreMenu } from '../shared/more-menu.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
@@ -225,8 +226,11 @@ async function act(btn) {
   draw();
   $(`[data-do="${CSS.escape(keyOf(r))}"] button`)?.focus({ preventScroll: true });
 }
+/** My week: the events that are answered there aren't also lines here (the Inbox has them). */
+const myWeek = () => weekOf((today?.coming || []).filter((r) => safeHref(r.href)), inbox || []);
+const linesHere = (week = myWeek()) => inbox.filter((r) => !hereToo(r, week));
 /** Finished here just now: still shown (for Undo), no longer counted. */
-const waitingCount = () => inbox.filter((r) => r.did !== 'done').length;
+const waitingCount = (rows = inbox) => rows.filter((r) => r.did !== 'done').length;
 /** The line under a row's title. */
 const metaOf = (r) => (r.did && r.did !== 'stuck' ? DID[r.did] : r.did ? `Waiting on: ${r.why}` : onTheWay(r) && onTheWayNow !== null ? [r.line, fromEarlier(r.count - onTheWayNow)].filter(Boolean).join(' · ') : r.line);
 const onTheWay = (r) => /show=delivery$/.test(r.href);
@@ -261,20 +265,28 @@ const goOf = (r) => {
 };
 const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
-const whenShort = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
 /** The strip has no calendar square beside it, so it says the date: "Sun, Jan 4, 10 AM". */
 const whenDated = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
-const timeOnly = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
-function comingHTML() {
-  const rows = today?.coming || [];
-  const going = { yes: 'you are going', maybe: 'maybe', no: "you can't make it", pending: 'waiting for approval', requested: 'waiting for approval', proposed: 'offered to you' };
-  return `<h2 class="today-card-head">Coming up</h2>${rows.length ? rows.map((r) => {
-    const d = new Date(r.starts_at);
-    const meta = [whenShort(r.starts_at) + (r.ends_at ? `–${timeOnly(r.ends_at)}` : ''), r.location, r.kind === 'shift' ? `your shift${r.role ? `: ${r.role}` : ''}` : '', going[r.going] || (r.kind === 'event' && !r.going ? 'not answered yet' : '')].filter(Boolean).join(' · ');
-    return `<a class="today-row today-event" href="${esc(appUrl(safeHref(r.href) || 'events/'))}">
-      <span class="today-date" aria-hidden="true"><span>${esc(d.toLocaleDateString('en-US', { month: 'short', ...tz }))}</span><b>${esc(d.toLocaleDateString('en-US', { day: 'numeric', ...tz }))}</b></span>
-      <span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${esc(meta)}</span></span></a>`;
-  }).join('') : `<p class="today-empty">Nothing in the next two weeks. <a href="${esc(appUrl('events/'))}">Events</a></p>`}`;
+/** "I'm coming" and "Can't" in the week: saved as on the event's own page, where Maybe and a reason are. */
+async function answerEvent(btn) {
+  const id = btn.closest('[data-event]').dataset.event;
+  const e = today.coming.find((x) => x.kind === 'event' && x.href.endsWith(`/e/${id}`));
+  btn.parentElement.querySelectorAll('button').forEach((x) => (x.disabled = true));
+  const say = async (answer) => {
+    try {
+      await rpc('ev_rsvp', { p_event: id, p_answer: answer, p_note: '' });
+      e.going = answer;
+      const line = (inbox || []).findIndex((r) => r.kind === 'rsvp' && r.href.endsWith(`/e/${id}`));
+      if (answer && line >= 0) e.line = inbox.splice(line, 1)[0];
+      else if (!answer && e.line) inbox = inOrder([...inbox, e.line]);
+      if (answer) toast(answer === 'yes' ? `You're going to ${e.title}.` : `You can't make it to ${e.title}.`, 'ok', { undo: () => say(null) });
+    } catch (err) {
+      toast(notSaved(err), 'bad');
+    }
+    draw();
+    $(`[data-event="${CSS.escape(id)}"] ${e.going ? 'a' : 'button'}`)?.focus({ preventScroll: true });
+  };
+  await say(btn.dataset.coming);
 }
 
 function requestsHTML() {
@@ -295,13 +307,15 @@ function drawToday() {
   box.hidden = editing || !(today || todayFailed || inbox || inboxFailed || me.failed);
   if (box.hidden) return;
   const mine = $('#my-requests');
-  $('#coming').hidden = !today && !todayFailed;
+  const week = today ? weekHTML(myWeek(), { url: appUrl }) : '';
+  $('#coming').hidden = !week && !todayFailed;
   if (!today) {
     mine.hidden = $('#recent').hidden = true;
-    $('#coming').innerHTML = todayFailed ? `<h2 class="today-card-head">Coming up</h2>${againHTML("Couldn't load your events and requests.")}` : '';
+    $('#coming').innerHTML = todayFailed ? `<h2 class="today-card-head">Your week</h2>${againHTML("Couldn't load your events and requests.")}` : '';
     return bindAgain($('#coming'));
   }
-  $('#coming').innerHTML = comingHTML();
+  $('#coming').innerHTML = week;
+  $('#coming').querySelectorAll('[data-coming]').forEach((b) => (b.onclick = () => answerEvent(b)));
   mine.hidden = !(today.requests || []).length && today.counts?.open_requests == null;
   mine.innerHTML = requestsHTML();
   const recent = recentHTML();
@@ -355,22 +369,25 @@ function drawInbox() {
   const box = $('#inbox');
   box.hidden = editing || !(inbox || inboxFailed || me.failed);
   if (box.hidden) return;
-  const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${waitingCount()}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
+  const week = myWeek(), lines = inbox && linesHere(week);
+  const asked = inbox ? inbox.length - lines.length : 0, events = `${asked} event${asked === 1 ? '' : 's'}`;   // answered in the week beside it
+  const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${[lines.length ? String(waitingCount(lines)) : '', asked ? events : ''].filter(Boolean).join(', and ')}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
   if (!inbox) {
     box.innerHTML = `${head}<div class="today-card">${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}</div>`;
     return bindAgain(box);
   }
   let all = false;
   try { all = localStorage.getItem(INBOX_ALL) === '1'; } catch {}
-  const first = nextUp(inbox.filter((r) => !['done', 'pending'].includes(r.did)));
+  const first = nextUp(lines.filter((r) => !['done', 'pending'].includes(r.did)));
   // someone else can't go on without some of them: those are never folded behind "Show all"
-  const rows = inbox.filter((r, i) => r !== first && (all || i < INBOX_SHOWN || (r.holds && r.kind !== 'item')));
-  const folded = inbox.length - rows.length - (first ? 1 : 0);
+  const rows = lines.filter((r, i) => r !== first && (all || i < INBOX_SHOWN || (r.holds && r.kind !== 'item')));
+  const folded = lines.length - rows.length - (first ? 1 : 0);
   box.innerHTML = `${head}
-    ${inbox.length
+    ${lines.length
       ? `${first ? firstCard(first) : ''}${rows.length ? `<ul class="inbox-list today-card">${rows.map(rowHTML).join('')}</ul>` : ''}
-        ${folded || (all && inbox.length > INBOX_SHOWN) ? `<button type="button" class="link-btn small" id="inbox-more">${all ? 'Show fewer' : `Show all ${inbox.length}`}</button>` : ''}`
+        ${folded || (all && lines.length > INBOX_SHOWN) ? `<button type="button" class="link-btn small" id="inbox-more">${all ? 'Show fewer' : `Show all ${lines.length}`}</button>` : ''}`
       : askingSubsystem() ? '<p class="today-card today-empty">Nothing yet. Start with the question at the top.</p>'
+      : asked ? `<p class="today-card today-empty">Only ${events}: say if you're coming, in your week.</p>`
       : '<p class="today-card today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   box.querySelectorAll('[data-act]').forEach((x) => (x.onclick = () => act(x)));
   $('#inbox-more')?.addEventListener('click', () => {

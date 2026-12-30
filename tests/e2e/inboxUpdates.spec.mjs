@@ -30,13 +30,13 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
       return i.id;
     };
     const pack = await add('Pack drawing', { owner: true, due: late, blocked: true });
-    await add('Fuse study', { owner: true, due: soon });
+    const fuse = await add('Fuse study', { owner: true, due: soon });
     await add('Report template', {});
     await q(`insert into requests (request_number, title, status, season, requester, created_by) values ('SG27-950', 'Fuses', 'Ordered', (select value ->> 'season' from app_settings where key = 'general'), 'Alex', $1)`, [me]);
     await q(`insert into pm_refs (item_id, project_id, kind, ref_id) select $1, $2, 'order', id from requests where request_number = 'SG27-950'`, [pack, p.id]);
     const [r] = await q(`insert into pm_resources (project_id, url, title) values ($1, 'https://example.com/a', 'Data sheet') returning id`, [p.id]);
     await q('insert into pm_resource_links (resource_id, project_id, item_id) values ($1, $2, $3)', [r.id, p.id, pack]);
-    await q(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body) values ($1, $2, $3, 'comment', 'Sam commented on the pack', 'Two are **missing**'), ($1, $2, $3, 'status', 'Pack moved', '')`, [me, p.id, pack]);
+    await q(`insert into pm_notifications (user_id, project_id, item_id, kind, title, body) values ($1, $2, $3, 'comment', 'Sam commented on the pack', 'Two are **missing**'), ($1, $2, $3, 'updated', 'Changed: Pack drawing', ''), ($1, $2, $4, 'status', 'Moved', '')`, [me, p.id, pack, fuse]);
   }, [day(-4), day(3)]);
 
   // ---- the List: counts; the choice holds on the Space's pages and starts fresh each time
@@ -45,7 +45,8 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(quick).toHaveText([/Mine\s*2/, /Due this week\s*1/, /Late\s*1/, /Blocked\s*1/, /No owner\s*1/]);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(0);
   const pack = page.locator('.pm-table tbody tr', { hasText: 'Pack drawing' });
-  await expect(pack.locator('.pm-t-under')).toHaveText(/Blocked.*SG27-950 Ordered.*1 file/s);
+  await expect(pack.locator('.pm-t-under')).toHaveText(/SG27-950 Ordered.*1 file/s);
+  await expect(pack.locator('.pm-t-stuck')).toContainText('Blocked');   // what is stuck stands at the right
   await expect(pack.locator('.pm-t-order')).toHaveAttribute('href', /orders\/#\/requests\/SG27-950$/);
   await quick.nth(4).click();
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
@@ -100,10 +101,10 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(3);
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/list.png' });
 
-  // ---- the Overview's sentences open them
-  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-say');
-  await expect(page.locator('.pm-say')).toContainText('1 item is late.');
-  await page.locator('.pm-say a', { hasText: 'late' }).click();
+  // ---- the Overview's numbers open them
+  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-acts');
+  await expect(page.locator('.pm-act', { hasText: 'late' })).toContainText('oldest: Pack drawing');
+  await page.locator('.pm-act', { hasText: 'late' }).click();
   await expect(page).toHaveURL(/\/list$/);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveText(/Late/);
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
@@ -123,7 +124,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
     await expect(page.locator('.pm-upd .rt-text').first()).toHaveText(text);
   }
   await expect(page.locator('.pm-upd .chip-tone').first()).toHaveText(/At risk/);
-  await expect(page.locator('.pm-upd summary')).toHaveText('Earlier updates (1)');
+  await expect(page.locator('.pm-upd summary')).toContainText('Last 2 updates');
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/summary.png' });
   await open(page, '/projects/#/projects/all', '[data-project="VDR"]');
   const vdr = page.locator('[data-project="VDR"]');
@@ -145,7 +146,9 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await tabs.nth(1).click();
   await expect(page).toHaveURL(/#\/inbox\/updates$/);
   await expect(page.locator('.os-inbox-row')).toHaveCount(2);
-  await expect(page.locator('.os-inbox-list')).toContainText('Two are missing');
+  await expect(page.locator('.os-inbox-row', { hasText: 'Pack drawing' })).toContainText('4 days late');   // both of its updates are this row
+  await page.locator('.os-inbox-row', { hasText: 'Pack drawing' }).click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Two are missing');
   if (process.env.PM_SHOTS) await page.screenshot({ path: 'test-results-local/updates.png' });
   await page.locator('[data-read-one]').click();
   await expect(tabs.nth(1)).toHaveText(/1 new/);

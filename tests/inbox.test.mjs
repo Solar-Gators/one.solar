@@ -145,6 +145,16 @@ await test('Today: events I am invited to in the next two weeks, with my answer;
   assert.deepEqual((await by(ce, 'my_today')).coming, []);   // not invited
 });
 
+await test('search says how each thing is doing (167): only of what this person finds anyway, and nothing more to an AI', async () => {
+  const find = async (who, q, kind) => (await by(who, 'search_everything', q, 5)).filter((r) => r.kind === kind).map((r) => r.now);
+  assert.deepEqual(await find(member, 'sg27-903', 'request'), [{ status: 'Submitted', paid: false }]);
+  await db.query(`insert into inventory_items (sku, name, unit, reorder_point) values ('ZETA-1', 'Zeta clip', 'ea', 4)`);
+  assert.deepEqual(await find(member, 'zeta clip', 'part'), [{ left: 0, unit: 'ea', keep: 4 }]);
+  assert.deepEqual(await find(member, 'acme', 'sponsor'), []);
+  assert.deepEqual(await by(null, 'search_everything', 'zeta', 5).catch(() => []), []);
+  await db.query(`delete from inventory_items where sku = 'ZETA-1'`);
+});
+
 await test('Today: signed out gets nothing', async () => {
   assert.equal(await by(null, 'my_today').catch(() => null), null);
 });

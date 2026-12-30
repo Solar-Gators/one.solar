@@ -18,7 +18,7 @@ Read: `(( SELECT is_member() AS is_member) AND (((kind = 'sponsor_card'::text) A
 id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, details_cleared_at timestamptz
 
 Read: `( SELECT has_permission('site.admin'::text) AS has_permission)`
-Triggers: delay_approval_messages, os_pictures_said, skip_former_member_notifications
+Triggers: delay_approval_messages, notification_paid_already, os_pictures_said, skip_former_member_notifications
 
 ### os_comments
 id uuid pk, kind text!, ref_id uuid!, author_id uuid → profiles, author_name text!, body text!, created_at timestamptz!, deleted_at timestamptz
@@ -77,7 +77,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (53)
+## Functions the website calls (55)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
@@ -97,8 +97,9 @@ Read: only through functions
 - `my_notice_updates_before_scope()` → jsonb · 159:578
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
-- `my_today()` → jsonb · 103:161 · 078's my_today; new: the request counts aren't limited to this season.
-- `my_updates()` → jsonb · 116:302
+- `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
+- `my_updates()` → jsonb · 167:102
+- `my_updates_116()` → jsonb · 116:302
 - `my_updates_read(ids text[])` → void · 113:254
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
@@ -124,7 +125,8 @@ Read: only through functions
 - `retry_failed_notifications(only_count bool)` → jsonb · 124:200 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 124:171 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 142:647 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
-- `search_everything(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
+- `search_everything(q text, limit int)` → jsonb · 167:151 · Orders (the first block) are also found by a number they had.
+- `search_everything_143(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
@@ -173,8 +175,9 @@ Read: only through functions
 - `sharepoint_sync_key_ok(key text)` → bool · 089:176
 - `sharepoint_uid_of(link text)` → uuid · 089:65
 
-## Trigger functions (7)
+## Trigger functions (8)
 
+- `notification_paid_already` · 167:224 · One that somebody paid for themself has other steps (sent, approved, paid back); the message has to know.
 - `notify_status_change` · 149:627 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
 - `os_notice_eval` · 150:91 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.

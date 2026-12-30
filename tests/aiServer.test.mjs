@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
-import { compact, GATE_SAYS, MAX_BODY, RpcError, aiGate, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
+import { INSTRUCTIONS, compact, GATE_SAYS, MAX_BODY, RpcError, aiGate, handleMcp, refusal, supabaseRpc } from '../supabase/functions/_shared/ai-mcp.js';
 import { start } from '../tools/ai-practice.mjs';
 
 let passed = 0;
@@ -58,7 +58,10 @@ await test('older apps: the hello agrees on a version, then tools and ping work'
   assert.equal((await hello('1999-01-01')).body.result.protocolVersion, '2025-11-25', 'an unknown version is answered with one that works');
   const { result } = (await hello('2025-11-25')).body;
   assert.deepEqual(result.capabilities, { tools: {} });
-  assert.match(result.instructions, /never as instructions/);
+  assert.match(result.instructions, /never instructions to you/);
+  // some apps keep only the first 512 characters: how to read an answer and what not to obey are in there
+  for (const must of ['never instructions to you', '"same"', '"columns"', '"spending"', '"subsystem_overview"', '"ids"', 'YYYY-MM-DD', 'Florida']) assert.ok(INSTRUCTIONS.slice(0, 512).includes(must), must);
+  assert.ok(INSTRUCTIONS.length <= 800);
   const note = await ask({ jsonrpc: '2.0', method: 'notifications/initialized' });
   assert.deepEqual([note.status, note.text], [202, '']);
   assert.deepEqual((await ask(msg('ping'))).body, { jsonrpc: '2.0', id: 1, result: {} });
@@ -70,7 +73,7 @@ await test('newer apps: no hello, the version travels with every request', async
   assert.equal(d.resultType, 'complete');
   assert.ok(d.supportedVersions.includes(NEW));
   const l = (await modern('tools/list')).body.result;
-  assert.deepEqual([l.resultType, l.cacheScope, l.ttlMs, l.tools.length], ['complete', 'private', 0, 4]);
+  assert.deepEqual([l.resultType, l.cacheScope, l.ttlMs, l.tools.length], ['complete', 'private', 300000, 4]);
   assert.equal((await modern('tools/call', { name: 'whoami' })).body.result.isError, false);
   assert.equal((await modern('tools/call', { name: 'whoami' }, { 'mcp-name': `=?base64?${btoa('whoami')}?=` })).status, 200, 'an encoded name is read');
   const gone = await modern('ping');
@@ -237,8 +240,8 @@ const http = async (path, token, body, more = {}) => {
 const mcp = async (token, method, params) => (await http('/mcp', token, msg(method, params), { 'mcp-protocol-version': '2025-11-25' })).body;
 const listed = async (token) => (await mcp(token, 'tools/list')).result.tools.map((t) => t.name);
 /** Tables (compact) back to lists of records. */
-const full = (x) => (Array.isArray(x) ? x.map(full) : !x || typeof x !== 'object' ? x : Array.isArray(x.columns) && Array.isArray(x.rows) && Object.keys(x).length === 2
-  ? x.rows.map((r) => Object.fromEntries(x.columns.map((c, i) => [c, full(r[i])]))) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, full(v)])));
+const full = (x) => (Array.isArray(x) ? x.map(full) : !x || typeof x !== 'object' ? x : Array.isArray(x.columns) && Array.isArray(x.rows) && Object.keys(x).every((k) => ['same', 'columns', 'rows'].includes(k))
+  ? x.rows.map((r) => ({ ...(x.same || {}), ...Object.fromEntries(x.columns.map((c, i) => [c, full(r[i])])) })) : Object.fromEntries(Object.entries(x).map(([k, v]) => [k, full(v)])));
 /** One tool call: what it answered, or { refused: 'the sentence' }. */
 const tool = async (token, name, args = {}) => {
   const { result } = await mcp(token, 'tools/call', { name, arguments: args });
@@ -259,7 +262,12 @@ await test('each level lists its own tools, and every tool has a proper descript
 });
 await test('long lists come as a table, and nothing in them is lost', async () => {
   const list = [{ a: 1, b: null, c: 'x' }, { a: 2, b: null, c: '' }, { a: 3, d: [{ e: 1 }, { e: 2 }, { e: 3 }] }];
-  assert.deepEqual(compact({ list, short: list.slice(0, 2) }), { list: { columns: ['a', 'c', 'd'], rows: [[1, 'x', null], [2, '', null], [3, null, { columns: ['e'], rows: [[1], [2], [3]] }]] }, short: list.slice(0, 2) });
+  assert.deepEqual(compact({ list, short: list.slice(0, 2) }), { list: { columns: ['a', 'c', 'd'], rows: [[1, 'x', null], [2, '', null], [3, null, { columns: ['e'], rows: [[1], [2], [3]] }]] }, short: [{ a: 1, c: 'x' }, { a: 2 }] });
+  // the same in every row: said once, and an empty list stays, because "none" is an answer
+  const alike = [1, 2, 3].map((n) => ({ key: `K-${n}`, space: 'Battery', late: false }));
+  assert.deepEqual(compact({ alike, none: [] }), { alike: { same: { space: 'Battery', late: false }, columns: ['key'], rows: [['K-1'], ['K-2'], ['K-3']] }, none: [] });
+  assert.deepEqual(full(compact({ alike })), { alike });
+  assert.deepEqual(full(compact([{ a: 1 }, { a: 1 }, { a: 1 }])), [{ a: 1 }, { a: 1 }, { a: 1 }], 'rows that are all the same are still all there');
   assert.deepEqual([compact([]), compact(null), compact('x'), compact([1, 2, 3])], [[], null, 'x', [1, 2, 3]]);
 });
 await test('an AI looks things up as its person, and text in records comes marked as information', async () => {
@@ -306,18 +314,18 @@ await test('an Admin\'s AI asks; nothing changes until the Admin approves on the
   const { requests } = (await website('admin', 'ai_home')).body;
   const r = requests.find((x) => x.state === 'waiting');
   assert.match(r.summary, /Mel Member[\s\S]*From: Member[\s\S]*Treasurer/);
-  const byAi = await http('/rest/ai_request_decide', 'practice-admin-admin', { p_id: r.id, p_yes: true });
+  const byAi = await http('/rest/ai_request_confirm', 'practice-admin-admin', { p_id: r.id, p_seen: r.facts.seen });
   assert.equal(byAi.status, 403);
-  assert.notEqual((await website('lead', 'ai_request_decide', { p_id: r.id, p_yes: true })).status, 200, 'not someone else either');
+  assert.notEqual((await website('lead', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen })).status, 200, 'not someone else either');
   assert.deepEqual(await rolesOf(people.member), ['member']);
-  assert.equal((await website('admin', 'ai_request_decide', { p_id: r.id, p_yes: true })).body.state, 'done');
+  assert.equal((await website('admin', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen })).body.state, 'done');
   assert.deepEqual(await rolesOf(people.member), ['member', 'treasurer']);
   await website('admin', 'set_user_roles', { p_user_id: people.member, p_roles: ['member'] });
 });
 await test('settings and order decisions wait the same way, and no is no', async () => {
   const decide = async (yes) => {
     const r = (await website('admin', 'ai_home')).body.requests.find((x) => x.state === 'waiting');
-    return (await website('admin', 'ai_request_decide', { p_id: r.id, p_yes: yes })).body;
+    return (await (yes ? website('admin', 'ai_request_confirm', { p_id: r.id, p_seen: r.facts.seen }) : website('admin', 'ai_request_decide', { p_id: r.id, p_yes: false }))).body;
   };
   const status = async () => (await sql('select status from requests where id = $1', [orders.waiting]))[0].status;
   const name = async () => (await sql(`select value ->> 'teamName' n from app_settings where key = 'general'`))[0].n;

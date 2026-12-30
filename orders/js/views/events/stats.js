@@ -3,6 +3,7 @@
  *   People: invited, came, late, walk-ins, excused, missed, rate, last came, and a count per category;
  *   Events: invited, RSVPs, came, walk-ins, turnout (and by division / subsystem);
  *   Groups: each division or subsystem's average rate, and how many are at or above / below a threshold.
+ * Above the people, the bigger events in order: how many were invited and how many came. Each person is one bar.
  * A division, a subsystem or "Below 75%" opens its people; a point on the chart opens that month's events. The address
  * keeps the filters, so a copied link shows someone else the same table (of what they may see).
  * Filter by semester, dates, category, division, subsystem and position; download any table. A person's name
@@ -12,8 +13,9 @@ import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { supabase } from '../../supabase.js';
-import { loadDivisionColors, divisionTone } from '../../../../shared/look.js';
-import { peopleStats, eventsTable, groupStats, byMonth, personHistory, countedEvents, pct } from '../../events/stats.js';
+import { loadDivisionColors, divisionTone, dateWords, face } from '../../../../shared/look.js';
+import { peopleStats, eventsTable, groupStats, byMonth, bigEvents, BIG_EVENT, personHistory, countedEvents, pct } from '../../events/stats.js';
+import { teamDay } from '../../events/slots.js';
 import { from } from '../../wayBack.js';
 import { loadBase, needsDatabase, header, eventHref, categoryChip, standingChip, share, placeOf, remember, dayKey, downloadFile, downloadXlsx, fileDate, attempt, toast } from './kit.js';
 
@@ -155,6 +157,44 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   });
 }
 
+/** "Dec 15"; the year only when it isn't this one. */
+const shortDay = (iso) => dateWords(teamDay(iso), { done: true }).text;
+
+/** One person's invitations as one bar: [which, in words]. */
+const PARTS = [['ontime', 'on time'], ['late', 'late'], ['excused', 'excused'], ['missed', 'missed']];
+function personBar(r) {
+  if (!r.invited) return '<span class="muted">Not invited to any</span>';
+  const n = { ontime: r.cameInvited - r.lateInvited, late: r.lateInvited, excused: r.excused, missed: r.missed };
+  const parts = PARTS.filter(([k]) => n[k]);
+  return `<span class="ev-each"><span class="ev-each-bar" role="img" aria-label="${parts.map(([k, words]) => `${n[k]} ${words}`).join(', ')}">${
+    parts.map(([k, words]) => `<i class="is-${k}" style="flex-grow:${n[k]}" title="${n[k]} ${words}">${n[k]}</i>`).join('')}</span><b>${r.rate === null ? '' : pct(r.rate)}</b></span>`;
+}
+const PARTS_KEY = `<p class="ev-parts-key" aria-hidden="true">${PARTS.map(([k, words]) => `<span><i class="is-${k}"></i>${words}</span>`).join('')}</p>`;
+
+/** What the three number columns are called under Columns. */
+const NUMBERS = 'Late, excused and missed as numbers';
+
+/** This many events at most: the newest, so the columns stay wide enough to press. */
+const CHART_MAX = 40;
+/** The bigger events in order, each as a column: everyone invited, and how many of them came. '' with fewer than two. */
+function eventsChart(rows) {
+  const list = rows.slice(-CHART_MAX);
+  if (list.length < 2) return '';
+  const most = Math.max(...list.map((r) => r.invited));
+  const best = list.reduce((a, z) => (z.rate > a.rate ? z : a)), worst = list.reduce((a, z) => (z.rate <= a.rate ? z : a));
+  const came = list.reduce((s, r) => s + r.came, 0), invited = list.reduce((s, r) => s + r.invited, 0);
+  const month = (r) => teamDay(r.event.starts_at).slice(0, 7);
+  const said = (r) => `<a href="${eventHref(r.event.id)}"${from('Attendance stats')}>${esc(r.event.title)}</a>, ${shortDay(r.event.starts_at)} (${pct(r.rate)})`;
+  return `<section class="card ev-time" data-time><header><h2>${pct(came / invited)} of the people invited came</h2>
+      <span class="muted">to the ${rows.length > list.length ? 'last ' : ''}${list.length} events for ${BIG_EVENT} people or more</span>
+      <p class="ev-parts-key" aria-hidden="true"><span><i class="is-ontime"></i>came</span><span><i class="is-excused"></i>invited</span></p></header>
+    <ol class="ev-time-bars">${list.map((r, i) => `<li>${r === best || (r === worst && best.rate !== worst.rate) ? `<b>${pct(r.rate)}</b>` : ''}
+      <a href="${eventHref(r.event.id)}"${from('Attendance stats')} style="--h:${((r.invited / most) * 100).toFixed(1)}" title="${esc(`${r.event.title}, ${shortDay(r.event.starts_at)}: ${r.came} of ${r.invited} came`)}"
+        aria-label="${esc(`${r.event.title}, ${shortDay(r.event.starts_at)}: ${r.came} of ${r.invited} came, ${pct(r.rate)}`)}"><i style="height:${(r.rate * 100).toFixed(1)}%"></i></a>
+      <span aria-hidden="true">${i && month(list[i - 1]) === month(r) ? '' : new Date(`${month(r)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' })}</span></li>`).join('')}</ol>
+    ${best.rate !== worst.rate ? `<p class="muted small">Best: ${said(best)}. Lowest: ${said(worst)}.</p>` : ''}</section>`;
+}
+
 /** Each division's tone, the one Chief Engineers chose; one without gets a tone no other has, or gray. The same whatever is filtered. */
 function divisionTones(divisions) {
   const own = new Map(divisions.map((d) => [d.id, divisionTone(d.id)]));
@@ -230,17 +270,18 @@ export async function renderEventStats(el, ctx) {
     const n = countedEvents(data, opts).length;
     const cats = b.categories.filter((c) => !c.archived_at && (!f.categories.length || f.categories.includes(c.id)));
     if (tab === 'people') {
+      el.querySelector('[data-chart]').innerHTML = eventsChart(bigEvents(data, opts));
       const rows = peopleStats(data, opts).filter((r) => !f.rate || (r.rate !== null && (r.rate < opts.threshold) === (f.rate === 'below')));
       const num = (key, label, fn = (r) => r[key], more = {}) => ({ key, label, num: true, value: fn, ...more });
       table(out, f, [
-        { key: 'name', label: 'Name', value: (r) => r.person.full_name || r.person.email, html: (r) => `<a href="#/events/stats/person/${esc(r.person.id)}">${esc(r.person.full_name || r.person.email)}</a>` },
+        { key: 'name', label: 'Name', value: (r) => r.person.full_name || r.person.email, html: (r) => `<span class="ev-who">${face(r.person.full_name || r.person.email, { alone: false })}<a href="#/events/stats/person/${esc(r.person.id)}">${esc(r.person.full_name || r.person.email)}</a></span>` },
         { key: 'place', label: 'Division / subsystem', head: 'Subsystem', value: (r) => placeOf(b, r.person.id), html: (r) => shortPlace(placeOf(b, r.person.id)) },
-        num('invited', 'Invited', undefined, { extra: 'Times invited' }), num('came', 'Came', undefined, { extra: 'Times they came, walk-ins too', head: 'Times came' }), num('late', 'Late'), num('walkIns', 'Walk-ins', undefined, { extra: 'Walk-ins' }), num('excused', 'Excused'), num('missed', 'Missed'),
-        { key: 'rate', label: 'Rate', head: 'Came', at: 1.5, value: (r) => r.rate, html: (r) => share(r.cameInvited, r.invited - r.excused, r.rate), export: (r) => (r.rate === null ? '' : Math.round(r.rate * 100)) },
-        { key: 'last', label: 'Last came', value: (r) => r.lastCame, html: (r) => (r.lastCame ? esc(fmtDate(r.lastCame)) : '<span class="muted">—</span>'), export: (r) => (r.lastCame ? dayKey(r.lastCame) : '') },
+        num('invited', 'Invited', undefined, { extra: 'Times invited' }), num('came', 'Came', undefined, { extra: 'Times they came, walk-ins too', head: 'Times came' }), num('late', 'Late', undefined, { extra: NUMBERS }), num('walkIns', 'Walk-ins', undefined, { extra: 'Walk-ins' }), num('excused', 'Excused', undefined, { extra: NUMBERS }), num('missed', 'Missed', undefined, { extra: NUMBERS }),
+        { key: 'rate', label: 'Rate', head: 'On time, late, excused, missed', at: 1.5, value: (r) => r.rate, html: personBar, export: (r) => (r.rate === null ? '' : Math.round(r.rate * 100)) },
+        { key: 'last', label: 'Last came', value: (r) => r.lastCame, html: (r) => (r.lastCame ? esc(shortDay(r.lastCame)) : '<span class="muted">—</span>'), export: (r) => (r.lastCame ? dayKey(r.lastCame) : '') },
         ...cats.map((c) => num(`cat:${c.id}`, c.name, (r) => r.byCategory[c.id] || 0, { extra: 'Kinds of event' })),
       ], rows, { name: 'attendance-people', empty: 'Nobody matches these filters.', onRow: (r) => `#/events/stats/person/${r.person.id}` });
-      out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Rate: events they came to out of those they were invited to and weren't excused from.</p>`);
+      out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${n} event${n === 1 ? '' : 's'} counted. Rate: events they came to out of those they were invited to and weren't excused from.</p>${rows.length ? PARTS_KEY : ''}`);
     } else if (tab === 'events') {
       const rows = eventsTable(data, opts);
       const avg = rows.filter((r) => r.turnout !== null);

@@ -1,6 +1,7 @@
 /**
- * One item: big quick-action buttons at the top (this is where a scanned label lands), where it is, its lots,
- * suppliers, details and safety information, its label, its history (with Undo) and every change to its record.
+ * One item: how much is left, with the buttons to use some or put it back (this is where a scanned label lands), how it went down
+ * in 30 days and for which subsystems, where it is when that's more than one place, its lots, and its history (with Undo).
+ * Details, suppliers, its label, files and every change to its record fold away.
  */
 import { relatedPanel, inventoryWhereUsed } from '../../related.js';
 import { esc, fmtDate, fmtDateTime, fmtMoney, takeFlash, setFlash, moreMenu, softReads } from '../../ui.js';
@@ -10,20 +11,53 @@ import { activityFeed } from '../../activity.js';
 import { inv } from '../../inventory/api.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { HAZARDS } from '../../inventory/core.js';
+import { pictureOf, plainQty } from '../../inventory/simple.js';
+import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.js';
+import { supabase } from '../../supabase.js';
+import { icon } from '../../../../shared/icons.js';
+import { divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst } from './kit.js';
-import { loadHistory, historyList, bindUndo } from './history.js';
+import { loadHistory, itemHistory, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
+
+const SHOWN = 8;        // so much of its history is here; the rest is one click away
+let unfolded = '';      // the item whose details are open: they stay open when the page is drawn again
+const shortDay = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+
+/** How many there were, day by day; the dashed line is the amount to keep. The words are HTML, so they stay readable on a phone. */
+function chartHtml(p, item, keep) {
+  const top = Math.max(...p.points.map((x) => x.n), Number(keep) || 0) * 1.04 || 1;
+  const y = (n) => 100 - (n / top) * 100;
+  const last = p.points.length - 1;
+  const line = p.points.map((x, i) => (i ? `H${((i / last) * 100).toFixed(2)}V${y(x.n).toFixed(2)}` : `M0 ${y(x.n).toFixed(2)}`)).join('');
+  const [first, now] = [p.points[0], p.points[last]];
+  return `<div class="part-chart" role="img" aria-label="${esc(`${plainQty(first.n, item.unit)} on ${shortDay(first.day)}, ${plainQty(now.n, item.unit)} today${keep > 0 ? `. Keep ${keep}` : ''}`)}">
+    <div class="part-plot">${ticks(top, keep).map((n) => `<i class="part-tick" style="bottom:${(100 - y(n)).toFixed(2)}%"><span>${esc(n.toLocaleString('en-US'))}</span></i>`).join('')}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="part-area" d="${line}V100H0Z"/><path class="part-line" d="${line}"/></svg>
+      ${keep > 0 ? `<i class="part-keep${y(keep) > 86 ? ' is-low' : ''}" style="bottom:${(100 - y(keep)).toFixed(2)}%"><span>Keep ${esc(Number(keep).toLocaleString('en-US'))}</span></i>` : ''}
+      <b class="part-end" style="bottom:${(100 - y(now.n)).toFixed(2)}%"><span>${esc(now.n.toLocaleString('en-US'))}</span></b></div>
+    <div class="part-days"><span>${esc(shortDay(first.day))}</span><span>${esc(shortDay(p.points[last / 2].day))}</span><span>Today</span></div></div>`;
+}
+
+/** Which subsystem used how much. Never which person: that's in the history. */
+function usedHtml(p) {
+  const most = p.by[0].n;
+  const rows = p.by.length > 6 ? [...p.by.slice(0, 5), { name: `${p.by.length - 5} others`, division: '', n: p.by.slice(5).reduce((t, g) => t + g.n, 0) }] : p.by;
+  return `<div class="part-used"><h2>Who used it <span class="muted">${esc(p.used.toLocaleString('en-US'))} in ${PACE_DAYS} days</span></h2>
+    <ul>${rows.map((g) => `<li>${divisionDot(g.division)}<span>${esc(g.name)}</span><i aria-hidden="true"><i style="width:${Math.min(100, (g.n / most) * 100).toFixed(1)}%"></i></i><b>${esc(g.n.toLocaleString('en-US'))}</b></li>`).join('')}</ul></div>`;
+}
 
 export async function renderInvItem(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
   const id = ctx.params.id;
   const load = softReads();
-  const [b, item, stock, lots, parts, prefs, history, audit, reserved] = await Promise.all([
+  const [b, item, stock, lots, parts, prefs, history, audit, reserved, moves] = await Promise.all([
     loadBase(), inv.item(id), inv.stock({ itemId: id }), inv.lots(id), inv.supplierParts(id), inv.myPrefs().catch(() => null),
     loadHistory({ itemId: id }, 60), load(inv.audit(id), [], 'the changes made to it'),
     load(inv.reserved([id]).then((r) => r[id] || null), null, 'what\'s reserved, so more may look available than is'),   // 061
+    load(inv.movements({ itemId: id, from: dayBefore(teamToday()) }, 1000), [], 'how it was used lately'),
   ]);
   if (!item) {
     el.innerHTML = `<section class="card no-access"><h1>Item not found</h1><p>It may have been removed, or the label is from somewhere else.</p>
@@ -35,32 +69,45 @@ export async function renderInvItem(el, ctx) {
   const here = stock.filter((s) => Number(s.qty) > 0).sort((a, c) => locLabel(b, a.location_id).localeCompare(locLabel(b, c.location_id)));
   const category = b.categories.find((c) => c.id === item.category_id);
   const actions = actionsFor(item);
+  loadDivisionColors(supabase);   // not waited for: a division is slate until they're here
+  const keep = item.reorder_point === null ? null : Number(item.reorder_point);
+  const p = pace({ have: Number(totals.available), keep, moves, today: teamToday(), made: item.created_at ? String(item.created_at).slice(0, 10) : '' });
+  // one plain shelf is said at the top; more of them, lots or something set aside need the table
+  const manyPlaces = here.length > 1 || item.track_lots || here.some((s) => s.status !== 'available');
+  const place = here.length === 1 ? here[0].location_id : here.length ? null : item.default_location_id;
+  const placeName = place ? b.locById.get(place)?.name || locLabel(b, place) : '';
+  // none left: there is nothing to use, so receiving takes its place for people who may
+  const first = Number(totals.available) <= 0 && actions.some(([k]) => k === 'receive') ? ['receive', 'return'] : ['use', 'return'];
+  const main = first.map((k) => actions.find(([a]) => a === k)).filter(Boolean), others = actions.filter(([k]) => !first.includes(k));
+  const front = main.length ? main : others.splice(0, 1);
+  const facts = [Number(totals.quarantined) && `${qty(totals.quarantined, item)} set aside`, Number(totals.unusable) && `${qty(totals.unusable, item)} in expired lots`,
+    Number(totals.on_order) && `${qty(totals.on_order, item)} on order`, Number(totals.requested) && `${qty(totals.requested, item)} requested, not ordered yet`].filter(Boolean);
+  const state = stateChip(totals);
   const lastCount = totals.last_counted ? fmtDate(totals.last_counted) : 'never';
 
   noteVisit({ id: item.sku, title: item.name, href: `inventory/#/inventory/items/${id}`, app: 'inventory' });
-  el.innerHTML = `${takeFlash()}<div data-result></div>${header(esc(item.name),
-    `<span class="mono">${esc(item.sku)}</span>${item.mpn ? ` · ${esc(item.manufacturer)} ${esc(item.mpn)}` : ''}${category ? ` · ${esc(category.name)}` : ''}
+  el.innerHTML = `${takeFlash()}<div data-result></div>${header(`<span class="os-tile is-lg tone-teal" aria-hidden="true">${icon(pictureOf(item, category?.name), 22)}</span><span>${esc(item.name)}</span>`,
+    `<span class="mono">${esc(item.sku)}</span>${item.mpn ? ` · ${esc(item.manufacturer)} ${esc(item.mpn)}` : ''}${place ? ` <a class="part-place" href="${locHref(place)}">${icon('orders', 14)} ${esc(placeName)}</a>` : here.length > 1 ? ` · ${here.length} places` : ''}
      ${item.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(item.status)}</span>` : ''}`,
-    `${can.manage() ? `<a class="btn" href="#/inventory/items/${esc(id)}/edit">Edit</a>` : ''}${moreMenu(['<button type="button" data-print-label>Print label</button>'])}`)}
+    moreMenu([...others.map(([k, l]) => `<button type="button" data-act="${k}">${esc(l)}</button>`), can.manage() && `<a href="#/inventory/items/${esc(id)}/edit">Edit</a>`, '<button type="button" data-print-label>Print label</button>']))}
     ${load.note()}
     ${item.hazardous ? `<div class="alert alert-warning inv-safety"><strong>Hazardous.</strong> ${hazardChips(item.hazard_classes)}
       ${item.storage_notes ? `<div>Storage: ${esc(item.storage_notes)}</div>` : ''}${item.sds_url ? `<div><a href="${esc(item.sds_url)}" target="_blank" rel="noopener">Safety data sheet (SDS)</a></div>` : ''}
       <div class="small">This complements UF's official hazardous-material inventory and safety procedures; it doesn't replace them.</div></div>` : ''}
 
-    <div class="inv-summary">
-      <div class="inv-big"><span class="fin-tile-label">Available</span><strong>${esc(qty(totals.available, item))}</strong>${stateChip(totals)}</div>
-      <div><span class="fin-tile-label">On hand</span><strong>${esc(qty(totals.on_hand, item))}</strong>${Number(totals.quarantined) ? `<span class="muted small">${esc(qty(totals.quarantined, item))} set aside</span>` : ''}${Number(totals.unusable) ? `<span class="muted small">${esc(qty(totals.unusable, item))} in expired lots</span>` : ''}</div>
-      <div><span class="fin-tile-label">On order</span><strong>${esc(qty(totals.on_order, item))}</strong>${Number(totals.requested) ? `<span class="muted small">${esc(qty(totals.requested, item))} requested, not ordered yet</span>` : ''}</div>
-      <div><span class="fin-tile-label">Reorder at</span><strong>${item.reorder_point === null ? '—' : esc(qty(item.reorder_point, item))}</strong><span class="muted small">Count every ${esc(b.settings?.countDays?.[item.count_class] ?? { A: 30, B: 90, C: 180 }[item.count_class])} days · ${lastCount === 'never' ? 'never counted' : `counted ${esc(lastCount)}`}</span></div>
-    </div>
-
-    ${actions.length ? `<div class="inv-actions">${actions.map(([k, l]) => `<button type="button" class="btn ${k === 'use' ? 'btn-primary' : ''} btn-lg" data-act="${k}">${esc(l)}</button>`).join('')}</div>` : ''}
+    <section class="card part-now" data-next>
+      <div class="part-top"><div class="inv-big"><p><strong>${esc(plainQty(totals.available, item.unit))}</strong> left${/data-state="ok"/.test(state) ? '' : ` ${state}`}</p>
+        ${p.days === null ? '' : `<p class="part-pace">At this pace it ${p.to ? `is down to ${esc(p.to.toLocaleString('en-US'))}` : 'runs out'} in ${esc(inDays(p.days))}</p>`}
+        ${facts.length ? `<p class="part-facts">${esc(facts.join(' · '))}</p>` : ''}</div>
+        ${front.length ? `<div class="inv-actions">${front.map(([k, l], i) => `<button type="button" class="btn ${i ? '' : 'btn-primary'}" data-act="${k}">${esc(k === 'use' ? 'Use some' : l)}</button>`).join('')}</div>` : ''}</div>
+      ${p.moved || p.by.length ? `<div class="part-month">${p.moved ? chartHtml(p, item, keep) : ''}${p.by.length ? usedHtml(p) : ''}</div>` : ''}
+    </section>
 
     ${reserved ? `<section class="card"><div class="card-head"><h2>Reserved for work</h2></div>
       <p><strong>${esc(qty(reserved.total, item))}</strong> reserved by open Workbench items${Number(totals.available) < Number(reserved.total) ? ` <span class="chip chip-tone tone-red">${esc(qty(Number(reserved.total) - Number(totals.available), item))} more than available</span>` : ` · <strong>${esc(qty(Number(totals.available) - Number(reserved.total), item))}</strong> free`}</p>
       <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}` : `due ${esc(fmtDate(r.due))}`}</span>` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Workbench items reserve parts when they say how many it needs. Using them for that item takes them out of stock and off this list.</p></section>` : ''}
-    <section class="card"><div class="card-head"><h2>Where it is</h2></div>
+    ${manyPlaces ? `<section class="card"><div class="card-head"><h2>Where it is</h2></div>
       ${here.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Location</th>${item.track_lots ? '<th>Lot</th><th>Expires</th>' : ''}<th>Status</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
         ${here.map((s) => {
           const lot = lotById.get(s.lot_id);
@@ -72,7 +119,7 @@ export async function renderInvItem(el, ctx) {
             <td class="nowrap">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
               ${can.receive() ? `<button type="button" class="btn btn-sm btn-ghost" data-act="move" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}" data-status="${esc(s.status)}">Move</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>` : `<p class="empty">None in stock.${can.receive() ? ' Use Receive to add some.' : ''}</p>`}
-    </section>
+    </section>` : ''}
 
     ${item.track_lots || lots.length ? `<section class="card"><div class="card-head"><h2>Lots</h2></div>
       ${lots.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Lot</th><th>Received</th><th>Opened</th><th>Expires</th><th>Retest</th><th>Condition</th><th></th></tr></thead><tbody>
@@ -83,12 +130,18 @@ export async function renderInvItem(el, ctx) {
         <p class="muted small">Use the lot that expires first. Expired, damaged or suspect lots can't be used or released until their dates or condition are fixed.</p>` : '<p class="empty">No lots yet: you\'re asked for the lot each time stock is received.</p>'}
     </section>` : ''}
 
+    <section class="card part-past"><div class="card-head"><h2>History</h2>${history.groups.length > SHOWN ? `<a class="btn btn-sm btn-ghost" href="#/inventory/activity?item=${esc(id)}">All</a>` : ''}</div>
+      <div data-history>${itemHistory([...history.groups].sort((a, c) => String(c.lines[0].occurred_on).localeCompare(String(a.lines[0].occurred_on))).slice(0, SHOWN), b, item)}</div></section>
+
+    <details class="part-fold" data-more ${unfolded === id ? 'open' : ''}><summary>Details, label and suppliers</summary>
     <div class="two-col">
       <section class="card"><div class="card-head"><h2>Details</h2></div>
         <dl class="meta-grid">
           <div><dt>Unit</dt><dd>${esc(item.unit)}${item.decimals ? ` (to ${item.decimals} decimal place${item.decimals === 1 ? '' : 's'})` : ' (whole numbers)'}</dd></div>
+          ${category ? `<div><dt>Category</dt><dd>${esc(category.name)}</dd></div>` : ''}
           <div><dt>Usual place</dt><dd>${item.default_location_id ? `<a href="${locHref(item.default_location_id)}">${esc(locLabel(b, item.default_location_id))}</a>` : '—'}</dd></div>
           <div><dt>Reorder</dt><dd>${item.reorder_point === null ? 'No reorder point' : `at ${esc(qty(item.reorder_point, item))}${item.reorder_qty ? `, order ${esc(qty(item.reorder_qty, item))}` : ''}`}</dd></div>
+          <div><dt>Counting</dt><dd>every ${esc(b.settings?.countDays?.[item.count_class] ?? { A: 30, B: 90, C: 180 }[item.count_class])} days, ${lastCount === 'never' ? 'never counted' : `last counted ${esc(lastCount)}`}</dd></div>
           <div><dt>Unit cost</dt><dd>${item.unit_cost === null ? '—' : `${fmtMoney(item.unit_cost)} per ${esc(item.unit)} (estimate)`}</dd></div>
           ${!item.hazardous && item.storage_notes ? `<div><dt>Storage</dt><dd>${esc(item.storage_notes)}</dd></div>` : ''}
           ${Object.entries(item.specs || {}).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
@@ -107,16 +160,14 @@ export async function renderInvItem(el, ctx) {
 
     <section class="card inv-where-used" data-where-used></section>
 
-    <section class="card"><div class="card-head"><h2>History</h2><a class="btn btn-sm btn-ghost" href="#/inventory/activity?item=${esc(id)}">All</a></div>
-      <div data-history>${historyList(history.groups, b)}</div></section>
-
     <div data-part-files></div>
-
-    <div class="card" data-part-comments></div>
 
     <details class="card inv-changes"><summary><h2>Changes to this item's record</h2></summary>
       ${audit.length ? `<ul class="plain-list small">${audit.map((a) => `<li><strong>${esc(a.action)}</strong> by ${esc(a.actor_name || 'someone')} · ${esc(fmtDateTime(a.created_at))}
-        <span class="muted">${esc(Object.keys(a.changes || {}).filter((k) => k !== 'id').join(', '))}</span></li>`).join('')}</ul>` : '<p class="empty">No changes recorded.</p>'}</details>`;
+        <span class="muted">${esc(Object.keys(a.changes || {}).filter((k) => k !== 'id').join(', '))}</span></li>`).join('')}</ul>` : '<p class="empty">No changes recorded.</p>'}</details></details>
+
+    <div class="card" data-part-comments></div>`;
+  el.querySelector('[data-more]').addEventListener('toggle', (e) => e.target.matches('[data-more]') && (unfolded = e.target.open ? id : ''));
 
   // Where used (approved record layout): Workbench items linked to it, and the requests that ordered it
   inventoryWhereUsed(id).catch(() => []).then((rows) => relatedPanel(el.querySelector('[data-where-used]'), { kind: 'inventory', refId: id, rows, title: 'Where used' }));

@@ -17,17 +17,18 @@ export const framed = () => window.top !== window.self;
 /** What people paste into their AI app (guides.js says where). */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 
-/** The third is put away for now: the pages offer what the database says is the highest there is (home.highest, 133). */
+/** The third is back since 168, for who the Admin opens it to: until the team's limit is raised, only Admins see that it exists. */
+export const offered = (home) => (home.highest === 'admin' && home.ceiling !== 'admin' && !home.admin ? 'act' : home.highest);
 export const LEVELS = [
   { key: 'read', label: 'Read only', short: 'Looks things up. Changes nothing.',
-    can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, and which evals there are'],
+    can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, the CE Scope Map, and the evals you can open'],
     cannot: ['Change or add anything', "See anything you can't"] },
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
-    can: ['Everything in Read only', 'Comment, and add or update Workbench items'],
+    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself'],
     cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
-  { key: 'admin', label: 'Changes and admin requests', short: 'Also asks for changes to roles, settings and orders. Each one waits until its person approves it on one.solar.',
-    can: ['Everything in Everyday changes', 'Ask to change roles or settings, or to approve an order'],
-    cannot: ['Do any of those by itself: each one waits until you approve it on this site', "Ask for anything you couldn't do yourself"] },
+  { key: 'admin', label: 'Changes and admin requests', short: 'Also prepares approvals and changes to roles and settings. Each one waits until its person confirms it on one.solar.',
+    can: ['Everything in Everyday changes', 'Prepare a decision on an order: approve, send back, reject, mark as ordered', 'Prepare a change to roles or to a simple setting'],
+    cannot: ['Do any of those by itself: each one waits until you confirm it on this site', "Prepare anything you couldn't do yourself"] },
 ];
 export const level = (key) => LEVELS.find((l) => l.key === key) || LEVELS[0];
 export const levelsUpTo = (highest = 'act') => LEVELS.filter((l) => within(l.key, highest));
@@ -85,7 +86,9 @@ export const ai = {
   connect: (client, name, lvl) => rpc('ai_connect', { p_client: client, p_name: name, p_level: lvl }),
   setLevel: (client, lvl) => rpc('ai_set_level', { p_client: client, p_level: lvl }),
   disconnect: (client) => rpc('ai_disconnect', { p_client: client }),
-  decide: (id, yes) => rpc('ai_request_decide', { p_id: id, p_yes: yes }),
+  /** Yes, to exactly what the page showed (facts.seen); the database refuses if anything in it changed since. */
+  confirm: (id, seen) => rpc('ai_request_confirm', { p_id: id, p_seen: seen }),
+  refuse: (id) => rpc('ai_request_decide', { p_id: id, p_yes: false }),
   saveTeam: (team) => rpc('ai_save_team', { p: team }),
   log: () => rpc('ai_log_recent'),
 };

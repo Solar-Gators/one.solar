@@ -41,7 +41,8 @@ export function describeRoleChange(c, roles) {
   const parts = [added.length ? `Added ${added.join(', ')}` : '', taken.length ? `removed ${taken.join(', ')}` : ''].filter(Boolean);
   if (!parts.length) return before.includes('guest') && !after.includes('guest') ? 'Accepted as Member' : 'No change';
   const text = parts.join('; ');
-  return text[0].toUpperCase() + text.slice(1);
+  const ai = /Prepared by their AI, confirmed by .+$/.exec(c.note || '');   // 168
+  return text[0].toUpperCase() + text.slice(1) + (ai ? `. ${ai[0]}` : '');
 }
 
 /** Why this person's roles can't be changed by me ('' when they can). 035: an Admin's only by an Admin. 042: never your own. */

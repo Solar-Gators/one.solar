@@ -80,7 +80,7 @@ export function peopleStats(data, f = {}) {
   const events = countedEvents(data, f);
   const opts = { now: f.now || new Date(), noIsExcused: f.noIsExcused !== false };
   return peopleIn(data, f).map((p) => {
-    const row = { person: p, invited: 0, came: 0, cameInvited: 0, late: 0, walkIns: 0, excused: 0, missed: 0, lastCame: '', byCategory: {} };
+    const row = { person: p, invited: 0, came: 0, cameInvited: 0, late: 0, lateInvited: 0, walkIns: 0, excused: 0, missed: 0, lastCame: '', byCategory: {} };
     for (const e of events) {
       const r = recs.get(key(e.id, p.id));
       if (!r) continue;
@@ -92,6 +92,7 @@ export function peopleStats(data, f = {}) {
         if (r.invited) row.cameInvited++;
         else row.walkIns++;
         if (s === 'late') row.late++;
+        if (s === 'late' && r.invited) row.lateInvited++;
         if (e.starts_at > row.lastCame) row.lastCame = e.starts_at;
         row.byCategory[e.category_id || ''] = (row.byCategory[e.category_id || ''] || 0) + 1;
       } else if (s === 'excused') row.excused++;
@@ -170,6 +171,28 @@ export function eventStats(data, e, f = {}) {
   out.turnout = rate(out.cameInvited, out.invited);
   out.groups = [...groups.values()].sort((a, z) => (a.kind === z.kind ? a.name.localeCompare(z.name) : a.kind === 'division' ? -1 : 1));
   return out;
+}
+
+/** From this many people invited, an event is in the chart of attendance over time: one of three people says nothing about the team. */
+export const BIG_EVENT = 20;
+/**
+ * The bigger events that are over, oldest first: { event, invited, came, rate }, came being the invited people who came. With a
+ * division, subsystem or position chosen, only its people are counted (the event is still a big one or not by its whole list).
+ */
+export function bigEvents(data, f = {}, least = BIG_EVENT) {
+  const now = f.now || new Date();
+  const only = f.division || f.subsystem || f.role ? new Set(peopleIn(data, f).map((p) => p.id)) : null;
+  const rows = new Map(countedEvents(data, f).filter((e) => new Date(e.ends_at || e.starts_at) < now).map((e) => [e.id, { event: e, all: 0, invited: 0, came: 0 }]));
+  const here = new Set((data.attendance || []).map((a) => key(a.event_id, a.user_id)));
+  for (const i of data.invitees || []) {
+    const row = rows.get(i.event_id);
+    if (!row) continue;
+    row.all++;
+    if (only && !only.has(i.user_id)) continue;
+    row.invited++;
+    if (here.has(key(i.event_id, i.user_id))) row.came++;
+  }
+  return [...rows.values()].filter((r) => r.all >= least && r.invited).map(({ all, ...r }) => ({ ...r, rate: rate(r.came, r.invited) }));
 }
 
 /** Every counted event's numbers, for the Events tab (newest first). */

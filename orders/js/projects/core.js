@@ -161,18 +161,6 @@ export function progressOf(rows) {
 /** A kind's symbol. A tick reads as "done", so a kind set up with one (Task, in the templates) shows a square instead. */
 export const kindIcon = (t) => (/^[✓✔☑✅]\uFE0F?$/u.test(t.icon || '') ? '■' : t.icon || t.name[0]);
 
-/** Does a project need someone to step in? → the reasons (empty: it's fine). */
-export function attention(p) {
-  const why = [];
-  if (p.msLate) why.push(`${p.msLate} milestone${p.msLate === 1 ? '' : 's'} late`);
-  // compared with what's still open: against everything ever done, the warning went quiet as a season went on
-  const open = p.total - p.done;
-  if (open && p.overdue / open >= 0.2) why.push(`${p.overdue} of ${open} open items overdue`);
-  if (p.blocked >= 3) why.push(`${p.blocked} items blocked`);
-  if (open >= 5 && p.unassigned / open >= 0.4) why.push(`${p.unassigned} open items have no owner`);
-  return why;
-}
-
 /** Hours of open work per person per week (by due date; undated work in "No date"). → { weeks: [iso], rows: [{ id, total, byWeek, hours }] } */
 export function workload(items, people, prefs = [], { weeks = 6, today = new Date() } = {}) {
   const monday = (d) => {
