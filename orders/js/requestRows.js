@@ -57,7 +57,7 @@ export const quote = (name, words) => `<span class="oj-quote">${esc(name || 'A r
  * did; the others that were, and your drafts, are rows. button: what the card's button says; asked: "Lee asked for changes: …".
  */
 export function yourTurn(unfinished, { button, asked = false }) {
-  const edit = (r) => `#/requests/${r.request_number}/edit`;
+  const edit = (r) => (r.trip_id ? `#/bought/${r.request_number}` : `#/requests/${r.request_number}/edit`);   // 172: bought at a competition
   const said = (r) => (r.latest_approval?.decision === 'request_changes' ? r.latest_approval : null);
   const words = (r) => quote(said(r)?.approver, said(r)?.comment);
   const back = unfinished.filter((r) => r.status === STATUS.CHANGES_REQUESTED).sort(firstUp((r) => ({ due: r.needed_by })));
@@ -70,7 +70,7 @@ export function yourTurn(unfinished, { button, asked = false }) {
     }) : '',
     rest: [
       ...more.map((r) => row(r, { line: words(r), cells: [date(neededChip(r)), act(openButton(r, 'Fix', { href: edit(r) }))] })),
-      ...unfinished.filter((r) => r.status === STATUS.DRAFT).map((r) => row(r, { line: 'Draft: not submitted yet', cells: [date(neededChip(r)), act(openButton(r, 'Finish', { href: edit(r) }))] })),
+      ...unfinished.filter((r) => r.status === STATUS.DRAFT).map((r) => row(r, { line: r.trip_id ? 'A receipt without an amount: it isn\'t counted yet' : 'Draft: not submitted yet', cells: [date(neededChip(r)), act(openButton(r, r.trip_id ? 'How much?' : 'Finish', { href: edit(r) }))] })),
     ],
   };
 }

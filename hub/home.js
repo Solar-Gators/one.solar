@@ -36,6 +36,7 @@ import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js'
 import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
+import { keepTrips, tripsNow, onNow, notSent } from '../shared/trip-open.js';
 import { recentVisits } from '../shared/recent.js';
 import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
@@ -150,6 +151,7 @@ async function loadMe() {
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
   await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek()]);
+  if (!me.guest) keepTrips(openTrips).then(drawTrip);
   await countOnTheWay();
 }
 /** "5 from earlier seasons", for whoever has orders on their way in the list. */
@@ -241,6 +243,7 @@ let onTheWayNow = null;   // this season's orders on their way; the line in "Wai
 
 let today = null;   // my_today(): null until loaded (signed out, not on the team, the database is older than 078, or todayFailed)
 let todayFailed = false;
+const openTrips = () => sb.rpc('trips_open', {}).then(({ data, error }) => { if (error) throw error; return data; });
 async function loadToday() {
   today = null;
   todayFailed = false;
@@ -301,6 +304,16 @@ function requestsHTML() {
 function recentHTML() {
   const rows = recentVisits().slice(0, 8);
   return rows.length ? `<h2 class="today-label">Recently visited</h2><div class="today-chips">${rows.map((v) => `<a href="${esc(appUrl(safeHref(v.href) || ''))}">${v.id ? `<span class="today-id">${esc(v.id)}</span>` : ''}${esc(v.title)}</a>`).join('')}</div>` : '';
+}
+
+/** During a competition: one line to add what somebody bought there, or that some of it hasn't left this device yet. */
+function drawTrip() {
+  const box = $('#trip-line');
+  const trip = me.user && !me.guest ? onNow(tripsNow(), new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())) : null;
+  const n = me.user && !me.guest ? notSent(me.user.id) : 0;
+  box.hidden = editing || !(trip || n);
+  if (box.hidden) return;
+  box.innerHTML = `<span aria-hidden="true">🧾</span><span>${n ? `${n === 1 ? '1 purchase' : `${n} purchases`} on this device ${n === 1 ? 'isn\'t' : 'aren\'t'} sent yet.` : `<strong>${esc(trip.name)}</strong> <span class="muted">Bought something yourself?</span>`}</span><a class="btn btn-sm" href="${esc(appUrl('orders/#/bought'))}">${n ? 'Send now' : 'I bought something'}</a>`;
 }
 
 function drawToday() {
@@ -685,7 +698,7 @@ function draw() {
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
-  if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest });
+  if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest, trips: openTrips });
   if (inbox) setInboxCount(waitingCount());
   $('#hello').innerHTML = greeting();
   // Today: the date and how much is waiting, under the greeting (team members).
@@ -709,6 +722,7 @@ function draw() {
   drawWaiting();
   drawInbox();
   drawToday();
+  drawTrip();
   if (editing) return drawEditing();
   drawWelcome();
   drawSeasonWelcome();

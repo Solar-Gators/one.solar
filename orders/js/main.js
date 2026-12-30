@@ -339,6 +339,7 @@ function frame() {
     can: (p) => auth.can(p),
     member,
     inboxCount: async () => (await api.myInbox()).length,
+    trips: () => api.openTrips(),
   });
 }
 

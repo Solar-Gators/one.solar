@@ -509,9 +509,74 @@ export const api = {
     return owed === null ? null : Number(owed);
   },
   /** 149: how many are still owed in earlier seasons: [{ season, n }]. */
-  async owedBefore(season) {
-    const rows = unwrapOr([], await supabase.from('requests').select('season').eq('already_paid', true).eq('status', 'Received').is('paid_back_on', null).lt('season', season).order('season', { ascending: false }).limit(PAGE_SIZE));
+  async owedBefore(season, { cards = false } = {}) {   // cards: the database knows which were paid with the team's (172)
+    const all = supabase.from('requests').select('season').eq('already_paid', true).eq('status', 'Received');
+    const rows = unwrapOr([], await (cards ? all.eq('team_card', false) : all).is('paid_back_on', null).lt('season', season).order('season', { ascending: false }).limit(PAGE_SIZE));
     return [...new Set(rows.map((r) => r.season))].map((s) => ({ season: s, n: rows.filter((r) => r.season === s).length }));
+  },
+
+  // ---- Competitions: what people buy themselves (172) ----------------------------------------------
+
+  /** The trips that are open now: [{ id, name, starts_on, ends_on, kinds }]. */
+  async openTrips() {
+    return unwrapOr([], await supabase.rpc('trips_open'));
+  },
+  /** For a request's page: the competition it was bought at, and whether its receipt is there. */
+  async tripOf(r) {
+    const [trip, files] = await Promise.all([supabase.from('finance_trips').select('name').eq('id', r.trip_id).maybeSingle(), supabase.from('attachments').select('id').eq('entity_type', 'request').eq('entity_id', r.id).limit(1)]);
+    const name = trip.data?.name || (r.created_by ? (await this.myTripPurchases()).find((p) => p.id === r.id)?.trip : '');
+    return { name: name || '', receipt: files.error ? null : files.data.length > 0 };
+  },
+  /** What I bought on this season's trips. */
+  async myTripPurchases() {
+    return unwrapOr([], await supabase.rpc('trip_mine'));
+  },
+  /** once: the page's own id for it, so sending it again is still one purchase. fields: { amount, what, kind, shop, paid_on, team_card }. */
+  async addTripPurchase(once, trip, fields) {
+    return unwrap(await supabase.rpc('trip_add', { p_once: once, p_trip: trip, p: fields }));
+  },
+  async changeTripPurchase(id, fields, seen) {
+    return unwrap(await supabase.rpc('trip_change', { p_id: id, p: fields, p_seen: seen }));
+  },
+  async removeTripPurchase(id) {
+    unwrap(await supabase.rpc('trip_remove', { p_id: id }));
+  },
+  async putBackTripPurchase(id) {
+    return unwrap(await supabase.rpc('trip_put_back', { p_id: id }));
+  },
+  /** The photo's path has its own id in it, so sending it again after a lost answer adds nothing. */
+  async addTripReceipt(id, once, file) {
+    const path = `request/${id}/${once}.${({ 'image/jpeg': 'jpg', 'application/pdf': 'pdf' })[file.type] || file.type.split('/')[1]}`;
+    const up = await supabase.storage.from('attachments').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error && !/exists/i.test(up.error.message)) throw toError({ message: up.error.message });
+    return unwrap(await supabase.rpc('trip_add_receipt', { p_id: id, p_path: path, p_file_name: file.name, p_size: file.size, p_mime: file.type }));
+  },
+  /** For people who see Finances: every trip of a season. */
+  async listTrips(season) {
+    return unwrapOr([], await supabase.from('finance_trips').select('*').eq('season', season).order('starts_on', { ascending: false }).order('created_at'));
+  },
+  /** A trip's purchases, waiting ones and ones without an amount too, each with its receipts: [{ id, path, mime, file_name }]. */
+  async tripPurchases(trip) {
+    const rows = remember('request', unwrap(await selectRequests((select) => allPages(() => supabase.from('requests').select(select).eq('trip_id', trip).order('created_at', { ascending: false }).order('id'))))).map(hydrate);
+    const files = rows.length ? unwrap(await allPages(() => supabase.from('attachments').select('id, request_id, path, mime, file_name').in('request_id', rows.map((r) => r.id)).order('created_at').order('id'))) : [];
+    for (const r of rows) r.receipts = files.filter((x) => x.request_id === r.id && x.path && (/^image\/|^application\/pdf$/.test(x.mime) || /\.(pdf|png|jpe?g|webp|gif)$/i.test(x.file_name)));
+    return rows;
+  },
+  async saveTrip(id, fields) {
+    return unwrap(await supabase.rpc('save_trip', { p_id: id, p: fields }));
+  },
+  async closeTrip(id, closed) {
+    unwrap(await supabase.rpc('close_trip', { p_id: id, p_closed: closed }));
+  },
+  async deleteTrip(id) {
+    unwrap(await supabase.rpc('delete_trip', { p_id: id }));
+  },
+  /** Everything complete that one person bought. amount: what the page showed. → { ids, amount, name, on } */
+  async payBackTrip(trip, person, on, amount) {
+    return unwrap(await supabase.rpc('trip_pay_back', { p_trip: trip, p_person: person, p_on: on, p_amount: amount }));
+  },
+  async undoPayBackTrip(ids) {
+    unwrap(await supabase.rpc('trip_pay_back_undo', { p_ids: ids }));
   },
   /** 138: categories renamed or combined, oldest first: [{ id, season, from_name, to_name }]. */
   async categoryRenames() {

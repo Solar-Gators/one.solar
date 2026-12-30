@@ -78,6 +78,7 @@ export async function renderRequestForm(el, ctx) {
     source = await api.getRequest(params.id);
   } else if (params.id) {
     existing = await api.getRequest(params.id);
+    if (existing.trip_id) return void location.replace(`#/bought/${encodeURIComponent(existing.request_number)}`);   // 172: it has a short page of its own
     if (existing.created_by !== auth.user.id) {
       el.innerHTML = `
         <div class="alert alert-info">Only the person who created ${esc(existing.request_number)} can edit it.</div>

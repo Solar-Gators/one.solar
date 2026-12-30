@@ -179,9 +179,9 @@ export const statusBadge = (status) =>
  * it's approved it's "To be paid back", then "Paid back".
  */
 export const isPaidAlready = (r) => !!r?.already_paid && r.status === STATUS.RECEIVED;
-export const stateLabel = (r) => (isPaidAlready(r) ? (r.paid_back_on ? 'Paid back' : 'To be paid back') : statusLabel(r.status));
+export const stateLabel = (r) => (isPaidAlready(r) ? (r.team_card ? 'Paid with the team card' : r.paid_back_on ? 'Paid back' : 'To be paid back') : statusLabel(r.status));
 export const stateBadge = (r) => (isPaidAlready(r)
-  ? `<span class="badge tone-${r.paid_back_on ? 'teal' : 'green'}" data-status="${r.paid_back_on ? 'paid-back' : 'owed'}">${stateLabel(r)}</span>` : statusBadge(r.status));
+  ? `<span class="badge tone-${r.team_card ? 'gray' : r.paid_back_on ? 'teal' : 'green'}" data-status="${r.team_card ? 'team-card' : r.paid_back_on ? 'paid-back' : 'owed'}">${stateLabel(r)}</span>` : statusBadge(r.status));
 
 export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';

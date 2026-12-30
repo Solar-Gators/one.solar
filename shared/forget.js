@@ -13,6 +13,7 @@ const LISTS = [
   'onesolar:recent',    // recent.js: Today's "Recently visited"
   'pm.recentItems',     // the Workbench's search box
   'onesolar:apps',      // app-switcher.js: the apps the home screen last showed them
+  'onesolar:trips',     // trip-open.js: the competitions that are open
   'onesolar:logos',     // logos.js: the names and logos they may see; the pictures are LOGO below
 ];
 const LOGO = 'onesolar:logo:';
