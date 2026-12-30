@@ -66,7 +66,7 @@ main.container:has(> .scope-page) { max-width: 1360px; }
 .sm-row:focus-visible { outline-offset: -3px; }
 .sm-row b { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .sm-row > span { min-width: 0; font-size: 13px; }
-.sm-row .d { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-row .d { color: var(--muted); line-height: 1.4; }
 
 /* Where two meet */
 .sm-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; align-items: start; }
@@ -130,7 +130,7 @@ a.sm-link:hover { border-color: var(--control-border, var(--muted)); background:
   .sm-stage { min-width: 1080px; }
   .sm-bar { gap: 8px; }
   .sm-find { flex-basis: 100%; max-width: none; }
-  .sm-quick { flex-wrap: nowrap; overflow-x: auto; width: 100%; scrollbar-width: none; }
+  .sm-quick { width: 100%; }
   .sm-quick button { flex: none; height: 38px; }
   .sm-group { margin: 0; width: 100%; }
   .sm-group select { flex: 1; }

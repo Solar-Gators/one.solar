@@ -475,7 +475,7 @@ export async function renderRequestForm(el, ctx) {
     const line = (mark, words) => `<li>${mark}<span>${words}</span></li>`;
     const mark = (name) => `<span class="rf-mark">${icon(name, 14)}</span>`;
     const many = plan.approval_plan.needAll && plan.approval_plan.people.length > 1;
-    const html = `<div class="rf-from">${vendorTile(vendors[0])}<span><strong>${esc(vendors.join(', ') || 'No vendor yet')}</strong><span class="muted small">${items.length} item${items.length === 1 ? '' : 's'}</span></span></div>
+    const html = `<div class="rf-from">${vendorTile(vendors[0])}<span><strong title="${esc(vendors.join(', '))}">${esc(vendors.join(', ') || 'No vendor yet')}</strong><span class="muted small">${items.length} item${items.length === 1 ? '' : 's'}</span></span></div>
       <div class="rf-total"><span class="muted small">Total so far</span><strong class="mono" data-side-total>${fmtMoney(total)}</strong>${missing ? `<span class="muted small">${esc(missing)}</span>` : ''}</div>
       ${!paid && r.needed_by ? `<div class="rf-date">${dateChip(r.needed_by, { what: 'Needed by' })} <span class="muted small">needed</span></div>` : ''}
       <ul class="rf-who">${a ? line(a.name ? face(a.name, { alone: false }) : mark('shield'), `<strong>${esc(a.name || a.role)}</strong> approve${many ? '' : 's'} it`) : line(mark('check'), 'It’s approved by itself')}

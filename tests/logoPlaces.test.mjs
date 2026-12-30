@@ -60,8 +60,6 @@ const LEFT_OUT = [
   ['osInbox.js', 'class="os-inbox-what"', 'a sentence'],
   ['requestForm.js', 'These items are from', 'a sentence'],
   ['requestForm.js', '.map((d) => `${esc(d.vendor)}', 'a sentence'],
-  // not a company
-  ['newSeason.js', 'open, ${s.late} late', 'a subsystem'],
 ];
 /** Rows of requests that don't write the vendor's name but have its picture: the search above can't find these when it goes. */
 const ROWS = [

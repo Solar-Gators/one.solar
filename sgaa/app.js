@@ -1025,7 +1025,7 @@ function eventForm(e, going) {
   </form>
   ${e ? `<section class="block"><div class="block-head"><h2>Going (${total})</h2></div>
     ${going.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Guests</th><th>Note</th><th>Email</th></tr></thead>
-      <tbody>${going.map((r) => `<tr><td>${esc(r.full_name)}${r.alum ? ' <span class="tag">Alum</span>' : ''}</td><td>${r.guests}</td><td>${esc(r.note)}</td><td>${esc(r.email)}</td></tr>`).join('')}</tbody></table></div>`
+      <tbody>${going.map((r) => `<tr><td>${esc(r.full_name)}${r.alum ? ' <span class="tag">Alum</span>' : ''}</td><td data-label="Guests">${r.guests}</td><td>${esc(r.note)}</td><td>${esc(r.email)}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="empty small">Nobody yet.</div>'}</section>` : ''}`;
 }
 
@@ -1060,7 +1060,7 @@ async function manageContacts(id) {
   }
   return `<div class="toolbar"><a class="btn btn-primary" href="#/manage/contacts/new">+ New contact</a></div>
   ${all.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Shown as</th><th>Person</th><th>Listed</th></tr></thead>
-    <tbody>${all.map((c) => `<tr><td><a href="#/manage/contacts/${c.id}">${esc(c.title)}</a></td><td>${esc(nameOf(c.user_id))}${onTeam.has(c.user_id) ? '' : ' <span class="tag tag-high">Not on the team: hidden</span>'}</td><td>${c.active ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody>
+    <tbody>${all.map((c) => `<tr><td><a href="#/manage/contacts/${c.id}">${esc(c.title)}</a></td><td>${esc(nameOf(c.user_id))}${onTeam.has(c.user_id) ? '' : ' <span class="tag tag-high">Not on the team: hidden</span>'}</td><td data-label="Listed">${c.active ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody>
   </table></div>` : '<div class="empty">No contacts yet. Add the people alumni should talk to (for example the Business Coordinator and the Chief Engineers).</div>'}`;
 }
 

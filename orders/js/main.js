@@ -176,7 +176,7 @@ function updateChrome() {
 
   const account = document.getElementById('account-btn');
   account.innerHTML = auth.signedIn
-    ? `<span class="account-name">${esc(auth.displayName)}</span>${roleBadge(auth.roleLabel)}`
+    ? `<span class="account-name" title="${esc(auth.displayName)}">${esc(auth.displayName)}</span>${roleBadge(auth.roleLabel)}`
     : '';
 }
 

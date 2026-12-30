@@ -26,7 +26,7 @@ export const date = (chip) => `<span class="oj-date">${chip === '—' ? '' : chi
 export const neededStill = (r) => dateChip(r.needed_by, { what: 'Needed by' }) || '';
 /** Who asked, with their subsystem: a face and two lines, or the subsystem alone. */
 export const person = (r, { name = true } = {}) => `<span class="oj-person"${name ? '' : ` title="${esc(r.requester || '')}"`}>${r.requester ? face(r.requester, { alone: !name }) : ''}<span>${
-  name ? `<span class="n">${esc(r.requester || '—')}</span>` : ''}<span class="${name ? 'muted ' : ''}s">${esc(r.subsystem || '')}</span></span></span>`;
+  name ? `<span class="n" title="${esc(r.requester || '')}">${esc(r.requester || '—')}</span>` : ''}<span class="${name ? 'muted ' : ''}s" title="${esc(r.subsystem || '')}">${esc(r.subsystem || '')}</span></span></span>`;
 /** How far it is and who has it (journey.js whereNow). */
 export const wayCell = (w) => `<span class="oj-track">${w.stopped ? '' : track(w.done, w.of, { back: w.back })}<span class="oj-who${w.slow ? ' late-text' : ''}">${
   w.name ? face(w.name, { size: 'sm', alone: false }) : icon(w.icon, 15)}<span>${esc(w.text)}</span></span></span>`;

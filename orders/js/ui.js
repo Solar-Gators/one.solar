@@ -210,7 +210,7 @@ export function isOverdue(r) {
  */
 /** A person's face and name, in lists and on record pages. */
 export { initials };
-export const personChip = (name) => `<span class="os-person">${face(name, { size: 'sm', alone: false })}<span>${esc(name)}</span></span>`;
+export const personChip = (name) => `<span class="os-person" title="${esc(name)}">${face(name, { size: 'sm', alone: false })}<span>${esc(name)}</span></span>`;
 
 export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', sort = null, group = null) {
   if (!rows.length) return `<div class="empty">${esc(emptyMessage)}</div>`;
@@ -228,8 +228,9 @@ export function requestTable(rows, columns, emptyMessage = 'Nothing here yet.', 
     .join('');
   // Phones hide the header row (card layout), so offer a "Sort by" menu instead.
   const sortBar = sort ? `<div class="sort-bar"><label>Sort by ${sortSelect(columns, sort)}</label></div>` : '';
+  const plain = (html) => (html.length > 8 && !html.includes('<') ? ` title="${html}"` : '');   // words alone, already escaped: whole on hover when the column cuts them
   const rowHTML = (r) => `<tr class="clickable" data-href="#/requests/${esc(r.request_number)}">
-        ${columns.map((c) => `<td class="${c.className || ''}${c.primary ? ' cell-primary' : ''}" data-col="${esc(c.key)}" data-label="${c.primary ? '' : esc(c.label)}">${c.cell(r)}</td>`).join('')}
+        ${columns.map((c) => { const html = String(c.cell(r) ?? ''); return `<td class="${c.className || ''}${c.primary ? ' cell-primary' : ''}" data-col="${esc(c.key)}" data-label="${c.primary ? '' : esc(c.label)}"${plain(html)}>${html}</td>`; }).join('')}
       </tr>`;
   let body;
   if (group) {

@@ -348,7 +348,7 @@ function firstCard(r) {
   const plain = rest.includes('undo') ? 'undo' : rest.includes('stuck') ? 'stuck' : '';
   const card = nextCard({
     level: 3, why: 'Start here', title: r.title, href: r.kind === 'join' ? '#waiting' : appUrl(r.href), tileHtml: tileOf(r, 'lg'), chipHtml: chipOf(r),
-    factsHtml: `<span class="today-meta">${esc(!r.did && r.holding.length ? heldWords(r) : metaOf(r))}</span>`,
+    factsHtml: `<span class="today-meta" title="${esc(!r.did && r.holding.length ? heldWords(r) : metaOf(r))}">${esc(!r.did && r.holding.length ? heldWords(r) : metaOf(r))}</span>`,
     actionsHtml: `${main ? actButton(r, main, 'btn btn-primary') : `<a class="btn btn-primary" href="${esc(href)}">${esc(label)}</a>`}${plain ? actButton(r, plain, 'btn') : ''}${
       moreMenu(rest.filter((k) => k !== plain).map((k) => actButton(r, k, '')), `More for ${r.title}`)}`,
   });
@@ -361,7 +361,7 @@ function rowHTML(r) {
   const to = r.kind === 'join' ? '#waiting' : appUrl(r.href);
   const rest = (acts.length ? acts.slice(1) : actsOf(r)).map((k) => actButton(r, k, ''));
   return `<li class="today-line${r.key ? ' today-do' : ''}"${r.key ? ` data-do="${esc(r.key)}"` : ''}><a class="today-row inbox-row today-wait${r.group === 'late' && !r.did ? ' is-urgent' : ''}" href="${esc(to)}">
-      ${tileOf(r)}<span class="today-text"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${esc(metaOf(r))}</span></span>${chipOf(r)}</a>
+      ${tileOf(r)}<span class="today-text" title="${esc([r.title, metaOf(r)].filter(Boolean).join(' · '))}"><span class="today-title">${esc(r.title)}</span><span class="today-meta">${esc(metaOf(r))}</span></span>${chipOf(r)}</a>
     <span class="today-acts">${acts.length ? actButton(r, acts[0]) : `<a class="btn btn-sm" href="${esc(href)}" aria-label="${esc(`${label}: ${r.title}`)}">${esc(label)}</a>`}${moreMenu(rest, `More for ${r.title}`)}</span></li>`;
 }
 

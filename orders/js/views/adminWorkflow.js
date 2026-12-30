@@ -382,7 +382,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
     return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
         "Handed to Teams" means Teams took it. one.solar can't see whether it arrived. After a year, a message's address and text are cleared.</p>
-      <div class="table-wrap flat"><table class="table notif-log stack-mobile">
+      <div class="table-wrap flat"><table class="table notif-log stack-mobile" data-fit>
       <thead><tr><th>When</th><th>Event</th><th>To</th><th>Via</th><th>Status</th><th></th></tr></thead>
       <tbody>${log
         .map(
@@ -436,7 +436,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
     <section class="card">
       <h2>Who gets what</h2>
-      <div class="table-wrap flat"><table class="table events-table stack-mobile">
+      <div class="table-wrap flat"><table class="table events-table stack-mobile" data-fit>
         <thead><tr><th>When…</th><th class="center">Email</th><th class="center">Teams</th><th></th></tr></thead>
         <tbody id="events"></tbody>
       </table></div>

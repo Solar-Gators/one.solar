@@ -8,7 +8,7 @@ import { esc, fmtDate, fmtDateTime, about } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, workload, PRIORITIES, relDay } from '../../projects/core.js';
 import { schedule, toDay, toISO, todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf } from './kit.js';
+import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf, spaceLink, typeBadge } from './kit.js';
 import { progressBar } from './projects.js';
 import { fromAddress } from './list.js';
 import { from } from '../../wayBack.js';
@@ -52,7 +52,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const items = open.items;
   const today = todayISO();
   const isMs = (i) => !!shapes.cfgOf(i)?.typeById.get(i.type_id)?.is_milestone;
-  const li = (i, extra = '') => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> ${dueChip(i)} ${avatar(b, i.owner_id)} ${extra}</li>`;
+  const li = (i, extra = '') => `<li>${typeBadge(shapes.cfgOf(i)?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> ${dueChip(i)} ${avatar(b, i.owner_id)} ${extra}</li>`;
   // a number opens the list it counts: the same scope (and car, when this dashboard has its own) in the address
   const listHref = (q) => `#/projects/list?${new URLSearchParams({ ...q, ...(sc.project ? { space: b.projectById.get(sc.project)?.key || '' } : {}), ...(sc.division && !q.division ? { division: sc.division } : {}), ...(sc.program && !q.car ? { car: sc.program } : {}) })}`;
   const to = (q, label, cls = '', how = '') => `<a class="${cls}" href="${esc(listHref(q))}"${from('Dashboards')}${how ? ` title="${esc(how)}"` : ''}>${label}</a>`;
@@ -190,7 +190,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       }
       case 'milestones': {
         const ms = items.filter(isMs).sort((x, y) => (x.due_date || '9') < (y.due_date || '9') ? -1 : 1);
-        const list = (rows) => `<ul class="pm-mini">${rows.slice(0, 12).map((i) => li(i, `<span class="muted small">${esc(b.projectById.get(i.project_id)?.name || '')}</span>`)).join('')}</ul>`;
+        const list = (rows) => `<ul class="pm-mini">${rows.slice(0, 12).map((i) => li(i, spaceLink(b, b.projectById.get(i.project_id), { small: true }))).join('')}</ul>`;
         const missed = ms.filter((i) => i.due_date && i.due_date < today);
         const next = ms.filter((i) => !missed.includes(i));
         return `${next.length ? list(next) : none('No milestones ahead.')}${missed.length ? `<h3>Past their date <span class="muted">${missed.length}</span></h3>${list(missed)}` : ''}`;
@@ -213,16 +213,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
           const worst = late.sort((x, y) => y.days - x.days)[0];
           return { p, plan, late, worst, its };
         }).filter((r) => r.its.length);
-        return rows.length ? `<div class="table-wrap"><table class="table pm-table"><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
-          <td><a href="${projectHref(r.p.key, 'timeline')}">${esc(r.p.name)}</a></td><td>${esc(fmtDate(r.plan.finish))}</td><td class="${r.late.length ? 'is-late' : ''}">${r.late.length} item${r.late.length === 1 ? '' : 's'}</td>
-          <td>${r.worst ? `<a href="${itemHref(r.its.find((i) => i.id === r.worst.id).key)}">${esc(r.its.find((i) => i.id === r.worst.id).key)}</a> ${r.worst.days} working day${r.worst.days === 1 ? '' : 's'}` : '<span class="muted">—</span>'}</td>
-          <td>${r.plan.critical.length ? r.plan.critical.slice(0, 5).map((id) => `<a href="${itemHref(r.its.find((i) => i.id === id).key)}">${esc(r.its.find((i) => i.id === id).key)}</a>`).join(' → ') + (r.plan.critical.length > 5 ? ' …' : '') : '<span class="muted">No chain yet</span>'}</td></tr>`).join('')}</tbody></table></div>
+        return rows.length ? `<div class="table-wrap"><table class="table pm-table stack-mobile" data-fit><thead><tr><th>Space</th><th>Forecast finish</th><th>Forecast to finish late</th><th>Worst slip</th><th>Critical path</th></tr></thead><tbody>${rows.map((r) => `<tr>
+          <td class="cell-primary">${spaceLink(b, r.p, { tab: 'timeline' })}</td><td data-label="Forecast finish">${esc(fmtDate(r.plan.finish))}</td><td data-label="Forecast to finish late" class="${r.late.length ? 'is-late' : ''}">${r.late.length} item${r.late.length === 1 ? '' : 's'}</td>
+          <td data-label="Worst slip">${r.worst ? `<a href="${itemHref(r.its.find((i) => i.id === r.worst.id).key)}">${esc(r.its.find((i) => i.id === r.worst.id).key)}</a> ${r.worst.days} working day${r.worst.days === 1 ? '' : 's'}` : '<span class="muted">—</span>'}</td>
+          <td data-label="Critical path">${r.plan.critical.length ? r.plan.critical.slice(0, 5).map((id) => `<a href="${itemHref(r.its.find((i) => i.id === id).key)}">${esc(r.its.find((i) => i.id === id).key)}</a>`).join(' → ') + (r.plan.critical.length > 5 ? ' …' : '') : '<span class="muted">No chain yet</span>'}</td></tr>`).join('')}</tbody></table></div>
           <p class="hint">Forecast from dependencies, working days and actual progress; target dates aren't changed by it.</p>` : none('No items in scope.');
       }
       case 'workload': {
         const w2 = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), [], prefs, { weeks: 2 });
         const most = Math.max(1, ...w2.rows.map((r) => r.total));
-        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((r.total / most) * 100)}%"></span>
+        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span${r.id ? ` title="${esc(personName(b, r.id))}"` : ''}>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((r.total / most) * 100)}%"></span>
           <span>${Math.round(r.total)} h · ${r.items}</span>`)}</li>`).join('')}</ul><p class="hint">Estimated hours of open work and number of items. <a href="#/projects/dashboards/workload">By week</a></p>` : none('No open items.');
       }
       case 'trend': {

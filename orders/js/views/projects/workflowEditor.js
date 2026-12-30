@@ -113,12 +113,19 @@ export function workflowSvg(m, { current = null, cfg = null, mode = modeOf(m), s
   };
   const arrow = ({ t, d, label: [x, y], from }) => `<g class="pm-wf-arrow${t.id === sel ? ' is-sel' : ''}${can && !can.has(t.id) ? ' is-off' : ''}" data-arrow="${esc(t.id)}"${edit ? ` tabindex="0" role="button" aria-label="${esc(`Arrow from ${stepName(m, t.from_status)} to ${stepName(m, t.to_status)}: ${words(t)}`)}"` : ''}>
     <title>${esc(words(t))}</title><path class="pm-wf-hit" d="${d}"/><path class="pm-wf-line" d="${d}"/>${tag(t, x, y === from[1] ? y - 16 : y)}</g>`;
+  // a step's name: on two lines when it's long and nothing stands under it; what still doesn't fit is in its tooltip
+  const cut = (t) => (t.length > 15 ? `${t.slice(0, 14).trimEnd()}…` : t);
+  const nameOf = (name, sub) => {
+    const at = name.lastIndexOf(' ', 15);
+    if (sub || name.length <= 15 || at < 1) return `<text class="pm-wf-name" x="26" y="${sub ? 24 : 31}">${esc(cut(name))}</text>`;
+    return `<text class="pm-wf-name" y="23"><tspan x="26">${esc(name.slice(0, at + 1))}</tspan><tspan x="26" dy="17">${esc(cut(name.slice(at + 1)))}</tspan></text>`;
+  };
   const node = (s, n) => {
     const any = m.transitions.find((t) => !t.from_status && t.to_status === s.id), p = any && pill(cfg, any), bad = lost.includes(s);
     const sub = bad ? 'nothing leads here' : mode === 'free' && p ? `${p} to enter` : n === 0 ? 'new items start here' : '';
     return `<g class="pm-wf-node${s.id === sel ? ' is-sel' : ''}${bad ? ' is-bad' : ''}${s.id === current ? ' is-current' : ''}" data-node="${esc(s.id)}" transform="translate(${l.pos[s.id]} ${l.base})">
       <g class="pm-wf-step" data-step="${esc(s.id)}"${edit || can ? ` tabindex="0" role="button" aria-label="${esc(`Step ${n + 1}: ${s.name}${sub ? `, ${sub}` : ''}`)}"` : ''}><title>${esc(s.name)}</title><rect class="pm-wf-box" width="${NODE.w}" height="${l.h}" rx="9"/>
-        <circle class="pm-wf-color tone-${esc(s.color)}" cx="15" cy="${sub ? 20 : 27}" r="5"/><text class="pm-wf-name" x="26" y="${sub ? 24 : 31}">${esc(s.name.length > 15 ? `${s.name.slice(0, 14)}…` : s.name)}</text>
+        <circle class="pm-wf-color tone-${esc(s.color)}" cx="15" cy="${sub ? 20 : 27}" r="5"/>${nameOf(s.name, sub)}
         ${sub ? `<text class="pm-wf-sub" x="13" y="43">${esc(sub)}</text>` : ''}</g>
       ${any && mode !== 'free' ? `<g class="pm-wf-any${any.id === sel ? ' is-sel' : ''}" data-arrow="${esc(any.id)}"${edit ? ` tabindex="0" role="button" aria-label="${esc(`From any step to ${s.name}: ${words(any)}`)}"` : ''}><title>${esc(words(any))}</title><rect x="1" y="${NODE.h}" width="${NODE.w - 2}" height="${NODE.any - 1}" rx="8"/><text x="13" y="${NODE.h + 16}">↳ from any step${p ? ` · ${esc(p)}` : ''}</text></g>` : ''}
       ${edit ? `<g class="pm-wf-pull" data-pull><title>Drag to another step to draw an arrow</title><circle class="pm-wf-reach" cx="${NODE.w}" cy="${NODE.h / 2}" r="15"/><circle cx="${NODE.w}" cy="${NODE.h / 2}" r="7.5"/></g>` : ''}</g>`;

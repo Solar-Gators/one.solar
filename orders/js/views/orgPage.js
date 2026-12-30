@@ -74,7 +74,7 @@ export async function renderOrgPage(el, ctx) {
   const avatar = (p) => `<span class="os-avatar" aria-hidden="true">${esc(initials(nameOf(p)))}</span>`;
   const leadCell = (s) => {
     const list = leadsOf(s.id);
-    const who = list.length ? `${avatar(list[0])}<span class="orgl-who">${esc(list.map(nameOf).join(', '))}</span>` : `<span class="muted">${mayLead ? 'Choose a lead' : 'Nobody yet'}</span>`;
+    const who = list.length ? `${avatar(list[0])}<span class="orgl-who" title="${esc(list.map(nameOf).join(', '))}">${esc(list.map(nameOf).join(', '))}</span>` : `<span class="muted">${mayLead ? 'Choose a lead' : 'Nobody yet'}</span>`;
     return mayLead
       ? `<button type="button" class="orgl-lead" data-lead="${esc(s.id)}" aria-haspopup="dialog" aria-label="Lead of ${esc(s.name)}: ${esc(list.map(nameOf).join(', ') || 'nobody yet')}. Change">${who}<span class="orgl-v" aria-hidden="true">▾</span></button>`
       : `<span class="orgl-lead">${who}</span>`;

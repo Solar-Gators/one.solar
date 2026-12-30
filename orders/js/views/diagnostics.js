@@ -34,7 +34,7 @@ export async function renderDiagnostics(el, { config, rerender }) {
     <section class="card">
       <h2>Problem reports ${open.length ? `<span class="nav-count">${open.length}</span>` : ''}</h2>
       ${about('People send these from <strong>Report a problem</strong> in their account menu. Mark one resolved once it\'s dealt with.')}
-      ${reports.length ? `<div class="table-wrap flat"><table class="table stack-mobile">
+      ${reports.length ? `<div class="table-wrap flat"><table class="table stack-mobile" data-fit>
         <thead><tr><th>When</th><th>Who</th><th>Where</th><th>What they said</th><th></th></tr></thead>
         <tbody>${reports.map((r) => `<tr class="${r.status === 'resolved' ? 'muted' : ''}">
           <td class="nowrap" data-label="When">${esc(fmtDateTime(r.at))}</td>
@@ -48,7 +48,7 @@ export async function renderDiagnostics(el, { config, rerender }) {
     <section class="card">
       <h2>Errors</h2>
       ${about('Errors that pages ran into, with the same message and version grouped together. A spike right after a release usually means that release broke something: check <a href="https://github.com/Solar-Gators/one.solar/actions" target="_blank" rel="noopener">Actions</a> and roll back if needed (docs/RELEASING.md).')}
-      ${errors.length ? `<div class="table-wrap flat"><table class="table stack-mobile">
+      ${errors.length ? `<div class="table-wrap flat"><table class="table stack-mobile" data-fit>
         <thead><tr><th>Error</th><th class="num">Times</th><th>People</th><th>Version</th><th>First seen</th><th>Last seen</th></tr></thead>
         <tbody>${errors.map((g) => `<tr>
           <td class="cell-primary" data-label=""><details><summary>${esc(g.message || '(no message)')}</summary>

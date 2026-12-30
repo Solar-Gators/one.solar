@@ -8,7 +8,7 @@ import { esc } from '../../ui.js';
 import { movesFor } from '../../projects/core.js';
 import { icon } from '../../../../shared/icons.js';
 import { stepPath, ring, dateWords, daysTo, face, statusShape, dateChip, stepFills } from '../../../../shared/look.js';
-import { ie, itemHref, mayMoveItem, personName } from './kit.js';
+import { ie, itemHref, mayMoveItem, personName, spaceName } from './kit.js';
 
 /** The statuses of an item's workflow, in order. Only one ending shows: the one it is at, else the first. */
 export function pathOf(cfg, item) {
@@ -68,7 +68,7 @@ export function factInner(b, item, field, { ownerWord = 'Owner' } = {}) {
 export function stepsFact(steps) {
   if (!steps.length) return '';
   const done = steps.filter((c) => c.done).length, next = steps.find((c) => !c.done);
-  return `${ring(done, steps.length, { size: 36, what: 'steps done' })}<span class="pm-fact-words" aria-hidden="true"><b>${done} of ${steps.length} step${steps.length === 1 ? '' : 's'}</b><small>${next ? `Next: ${esc(next.text)}` : 'All done'}</small></span>${next ? `<span class="sr-only">, next: ${esc(next.text)}</span>` : ''}`;
+  return `${ring(done, steps.length, { size: 36, what: 'steps done' })}<span class="pm-fact-words" aria-hidden="true"><b>${done} of ${steps.length} step${steps.length === 1 ? '' : 's'}</b><small${next ? ` title="${esc(next.text)}"` : ''}>${next ? `Next: ${esc(next.text)}` : 'All done'}</small></span>${next ? `<span class="sr-only">, next: ${esc(next.text)}</span>` : ''}`;
 }
 
 const link = (o) => (o ? `<a href="${itemHref(o.key)}">${esc(o.title)}</a>` : 'an item you can\'t see');
@@ -115,10 +115,10 @@ export function dependsPicture(b, cfg, item, x, otherById, { words, tools }) {
   const card = (o, d, mine) => {
     const done = o?.category === 'done';
     const late = o && !done && daysTo(o.due_date) < 0;
-    const space = o && o.project_id !== item.project_id ? b.projectById.get(o.project_id)?.name || 'another Space' : '';
+    const space = o && o.project_id !== item.project_id ? spaceName(b, b.projectById.get(o.project_id), { small: true }) || 'another Space' : '';
     const at = o && (cfg.statusById.get(o.status_id)?.name || { todo: 'Not started', done: 'Done' }[o.category] || 'Started');
     return `<li class="pm-dep${late && !mine ? ' is-overdue' : ''}${mine ? ' is-this' : ''}"><div class="pm-dep-name">${o ? mine ? `<span>${esc(o.title)}</span>` : `<a href="${itemHref(o.key)}">${esc(o.title)}</a>` : '<span class="muted">An item in a Space you can\'t see</span>'}${d ? tools(d) : ''}</div>
-      ${o ? `<div class="pm-dep-at">${statusShape(fillOf(cfg, o))} ${esc(at)}</div><div class="pm-dep-facts">${dateChip(o.due_date, { done })}${space ? `<span class="chip">${esc(space)}</span>` : ''}${o.owner_id ? face(personName(b, o.owner_id)) : done ? '' : '<span class="os-avatar pm-dep-nobody" role="img" aria-label="No owner" title="No owner">?</span>'}</div>` : ''}${d && words(d) ? `<div class="muted small">${esc(words(d))}</div>` : ''}</li>`;
+      ${o ? `<div class="pm-dep-at">${statusShape(fillOf(cfg, o))} ${esc(at)}</div><div class="pm-dep-facts">${dateChip(o.due_date, { done })}${space ? `<span class="chip">${space}</span>` : ''}${o.owner_id ? face(personName(b, o.owner_id)) : done ? '' : '<span class="os-avatar pm-dep-nobody" role="img" aria-label="No owner" title="No owner">?</span>'}</div>` : ''}${d && words(d) ? `<div class="muted small">${esc(words(d))}</div>` : ''}</li>`;
   };
   // the one that decides comes first: not finished, and due last (before) or soonest (after)
   const side = (list, end, last) => {
