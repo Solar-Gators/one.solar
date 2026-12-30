@@ -15,6 +15,7 @@ import { carsOf } from './sponsors.js';
 import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';
 import { isInKind, stepOf } from '../ledger.js';
+import { spaceNames } from '../spaceNames.js';
 import { seesBudgets } from '../workflow.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { adminHeader } from './admin.js';
@@ -323,12 +324,13 @@ export async function renderNewSeason(el, ctx) {
   if (at === 4) {
     const sum = (k) => plan.spaces.reduce((n, s) => n + s[k], 0);
     const asked = choices.work_asked;
+    const spaceHtml = await spaceNames(plan.spaces);
     box.innerHTML = `<p class="muted">Each lead decides for their own Space, so this isn't one person's job.</p>
       <div class="ns-nums"><span><strong>${sum('open')}</strong> open items</span><span><strong>${sum('late')}</strong> past their date</span><span><strong>${sum('unowned')}</strong> without an owner</span></div>
       ${plan.spaces.map((s) => {
         const c = choices.work?.[s.id];
         const fixed = started && ['carry', 'archive'].includes(c?.choice);
-        return row(esc(s.name), `${s.open} open, ${s.late} late${c ? ` · ${esc(c.by || 'Someone')} decided` : ''}`, s.mine && !fixed
+        return row(spaceHtml(s), `${s.open} open, ${s.late} late${c ? ` · ${esc(c.by || 'Someone')} decided` : ''}`, s.mine && !fixed
           ? select(`data-work="${s.id}"`, [...(c ? [] : [['', 'Lead still to decide']]), ...WORK], c?.choice || '', `${s.name}'s unfinished work`)
           : `<span class="muted small">${esc(WORK.find(([k]) => k === c?.choice)?.[1] || 'Lead still to decide')}</span>`);
       }).join('') || '<p>No open work in the Spaces you can see.</p>'}

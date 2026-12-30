@@ -101,7 +101,7 @@ export function renderAccount(host, { user, name = '', role = '', onSignOut, ai 
   const was = host.querySelector('.account-pop:not([hidden])'), held = host.contains(document.activeElement);
   host.innerHTML = `<div class="account-menu">
       <button type="button" class="account-link" aria-expanded="false" aria-haspopup="true" title="${esc(user.email || '')}">
-        <span class="account-name">${esc(name || user.email || '')}</span>
+        <span class="account-name" title="${esc(name || user.email || '')}">${esc(name || user.email || '')}</span>
         ${role ? roleBadge(role) : ''}
       </button>
       <div class="account-pop" hidden>

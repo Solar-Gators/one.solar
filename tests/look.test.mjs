@@ -5,7 +5,7 @@
  *   node tests/look.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import * as look from '../shared/look.js';
 import { ICONS } from '../shared/icons.js';
@@ -229,6 +229,13 @@ await test('a subsystem\'s icon: chosen by whoever may rename it, from the list\
   assert.equal(await by(mem, 'select icon as r from org_subsystems where id = $1', [sub]), 'wing', 'everyone on the team sees it');
   await choose(admin, '');
   assert.equal(await icon(), null);
+});
+await test('a Space in a list has its icon: Workbench links to one with spaceLink, never with its name alone', () => {
+  const dir = new URL('../orders/js/views/projects/', import.meta.url);
+  const bare = readdirSync(dir).filter((f) => f.endsWith('.js')).flatMap((f) => readFileSync(new URL(f, dir), 'utf8').split('\n').map((line, n) => [f, n + 1, line]))
+    .filter(([, , line]) => /projectHref\([^`]*>(<strong>)?\$\{esc\([^}]*name/.test(line))
+    .filter(([f, , line]) => !(f === 'kit.js' && /export const spaceLink/.test(line)) && !/pm-g-prefix/.test(line));   // the narrow Timeline names a Space before its only item
+  assert.deepEqual(bare.map(([f, n]) => `${f}:${n}`), []);
 });
 
 console.log(`${passed} passed`);

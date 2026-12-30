@@ -15,7 +15,7 @@ import { pictureOf, plainQty } from '../../inventory/simple.js';
 import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.js';
 import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
-import { divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
+import { dateChip, divisionDot, loadDivisionColors, teamToday } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
@@ -105,28 +105,28 @@ export async function renderInvItem(el, ctx) {
 
     ${reserved ? `<section class="card"><div class="card-head"><h2>Reserved for work</h2></div>
       <p><strong>${esc(qty(reserved.total, item))}</strong> reserved by open Workbench items${Number(totals.available) < Number(reserved.total) ? ` <span class="chip chip-tone tone-red">${esc(qty(Number(reserved.total) - Number(totals.available), item))} more than available</span>` : ` · <strong>${esc(qty(Number(totals.available) - Number(reserved.total), item))}</strong> free`}</p>
-      <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}` : `due ${esc(fmtDate(r.due))}`}</span>` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
+      <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}</span>` : `</span>${dateChip(r.due)}`}` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Workbench items reserve parts when they say how many it needs. Using them for that item takes them out of stock and off this list.</p></section>` : ''}
     ${manyPlaces ? `<section class="card"><div class="card-head"><h2>Where it is</h2></div>
-      ${here.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Location</th>${item.track_lots ? '<th>Lot</th><th>Expires</th>' : ''}<th>Status</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
+      ${here.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Location</th>${item.track_lots ? '<th>Lot</th><th>Expires</th>' : ''}<th>Status</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
         ${here.map((s) => {
           const lot = lotById.get(s.lot_id);
           const problem = lotProblem(lot);
-          return `<tr><td data-label="Location"><a href="${locHref(s.location_id)}">${esc(locLabel(b, s.location_id))}</a></td>
+          return `<tr><td class="cell-primary" data-label="Location"><a href="${locHref(s.location_id)}">${esc(locLabel(b, s.location_id))}</a></td>
             ${item.track_lots ? `<td data-label="Lot">${lot ? esc(lotLabel(lot)) : '—'}</td><td data-label="Expires">${lot?.expires_on ? esc(lot.expires_on) : '—'}${problem ? ` <span class="chip chip-tone tone-red">${esc(problem)}</span>` : ''}</td>` : ''}
             <td data-label="Status">${s.status === 'quarantine' ? '<span class="chip chip-tone tone-amber">Set aside</span>' : 'Available'}</td>
             <td class="num" data-label="Quantity"><strong>${esc(qty(s.qty, item))}</strong></td>
-            <td class="nowrap">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
+            <td class="nowrap row-acts" data-label="">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
               ${can.receive() ? `<button type="button" class="btn btn-sm btn-ghost" data-act="move" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}" data-status="${esc(s.status)}">Move</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>` : `<p class="empty">None in stock.${can.receive() ? ' Use Receive to add some.' : ''}</p>`}
     </section>` : ''}
 
     ${item.track_lots || lots.length ? `<section class="card"><div class="card-head"><h2>Lots</h2></div>
-      ${lots.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Lot</th><th>Received</th><th>Opened</th><th>Expires</th><th>Retest</th><th>Condition</th><th></th></tr></thead><tbody>
-        ${firstExpiringFirst(lots).map((l) => `<tr><td data-label="Lot">${esc(lotLabel(l))}</td><td data-label="Received">${esc(l.received_on || '—')}</td><td data-label="Opened">${esc(l.opened_on || '—')}</td>
+      ${lots.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Lot</th><th>Received</th><th>Opened</th><th>Expires</th><th>Retest</th><th>Condition</th><th></th></tr></thead><tbody>
+        ${firstExpiringFirst(lots).map((l) => `<tr><td class="cell-primary" data-label="Lot">${esc(lotLabel(l))}</td><td data-label="Received">${esc(l.received_on || '—')}</td><td data-label="Opened">${esc(l.opened_on || '—')}</td>
           <td data-label="Expires">${esc(l.expires_on || '—')}</td><td data-label="Retest">${esc(l.retest_on || '—')}</td>
           <td data-label="Condition">${l.condition === 'good' && !lotProblem(l) ? 'Good' : `<span class="chip chip-tone tone-red">${esc(lotProblem(l) || l.condition)}</span>`}</td>
-          <td>${can.setAside() ? `<button type="button" class="btn btn-sm btn-ghost" data-lot-edit="${esc(l.id)}">Edit</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
+          <td class="row-acts" data-label="">${can.setAside() ? `<button type="button" class="btn btn-sm btn-ghost" data-lot-edit="${esc(l.id)}">Edit</button>` : ''}</td></tr>`).join('')}</tbody></table></div>
         <p class="muted small">Use the lot that expires first. Expired, damaged or suspect lots can't be used or released until their dates or condition are fixed.</p>` : '<p class="empty">No lots yet: you\'re asked for the lot each time stock is received.</p>'}
     </section>` : ''}
 

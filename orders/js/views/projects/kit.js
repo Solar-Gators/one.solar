@@ -18,7 +18,7 @@ import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
-import { pickPerson } from './pick.js';
+import { openPicker, pickPerson } from './pick.js';
 import { factInner } from './itemTop.js';
 import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
@@ -122,8 +122,10 @@ export const avatar = (b, id) => (id
   ? `<span class="pm-avatar" role="img" title="${esc(personName(b, id))}" aria-label="${esc(personName(b, id))}">${esc(initials(personName(b, id)))}</span>`
   : '<span class="pm-avatar is-none" title="No owner" aria-label="No owner">–</span>');
 export const statusChip = statusPill;
-export const typeBadge = (t, withName = false) => (t
-  ? `<span class="pm-type tone-${esc(t.color)}" title="${esc(t.name)}">${esc(kindIcon(t))}</span>${withName ? ` ${esc(t.name)}` : ''}` : '');
+/** The icon of a kind of work, in every list and field; withName: its name behind it. */
+export const typeBadge = (t, withName = false) => (t ? `${kindTile(workKind(t), { size: 'sm', name: withName ? '' : t.name })}${withName ? ` ${esc(t.name)}` : ''}` : '');
+/** The letter and color chosen for a kind: only where they are chosen (settings). */
+export const typeSwatch = (t, withName = false) => `<span class="pm-type tone-${esc(t.color)}" title="${esc(t.name)}">${esc(kindIcon(t))}</span>${withName ? ` ${esc(t.name)}` : ''}`;
 export const priorityChip = (p) => {
   const hit = PRIORITIES.find(([k]) => k === p);
   return hit && p !== 'medium' ? `<span class="chip-tone tone-${hit[2]} pm-priority">${hit[1]}</span>` : '';
@@ -233,7 +235,7 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
       return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
     // a face; the name shows on pointing at it or tabbing to it, and is what a screen reader says
     case 'owner': if (look === 'face') return i.owner_id ? `${face(personName(b, i.owner_id), { alone: false })}<span class="pm-who">${esc(personName(b, i.owner_id))}</span>` : noOwner({ may: more.may !== false });
-      return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
+      return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : noOwner({ may: more.may !== false });
     case 'due': if (look === 'date' && i.due_date) return esc(new Date(`${i.due_date.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }));
       return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
@@ -686,10 +688,20 @@ export const moreMenu = (items, label = 'More') => {
   return list.length ? `<details class="pm-pop pm-dots"><summary class="btn btn-sm" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="pm-more-pop">${list.map(([attr, l]) => `<button type="button" ${attr}>${l}</button>`).join('')}</div></details>` : '';
 };
 // a click outside an open toolbar menu closes it; a click on one of its buttons closes it too
+/** An open menu that would leave the screen at the right moves left until it fits. */
+export function popInView(d) {
+  const body = d.open && d.querySelector(':scope > :not(summary)');
+  if (!body) return;
+  body.style.translate = '';
+  const { left, right } = body.getBoundingClientRect();
+  const over = right - (document.documentElement.clientWidth - 8);
+  if (over > 0) body.style.translate = `${-Math.min(over, left - 8)}px 0`;
+}
 let popsBound = false;
 function bindPops() {
   if (popsBound) return;
   popsBound = true;
+  document.addEventListener('toggle', (e) => e.target.matches?.('details.pm-pop') && popInView(e.target), true);   // toggle doesn't bubble
   document.addEventListener('click', (e) => {
     document.querySelectorAll('details.pm-pop[open]').forEach((d) => {
       if (!d.contains(e.target) || (e.target.closest('button') && !e.target.closest('summary') && !d.classList.contains('pm-filter-pop'))) d.removeAttribute('open');
@@ -901,9 +913,30 @@ function stuckOn(i) {
     n ? `<span class="chip-tone tone-amber pm-with-ico" title="It can't be finished until ${n === 1 ? 'that is' : 'they are'}">${icon('hourglass', 13)}<span>After ${n} other item${n === 1 ? '' : 's'}</span></span>` : ''}`;
   return chips && `<div class="pm-t-stuck">${chips}</div>`;
 }
-const kindOf = (t) => (t ? kindTile(workKind(t), { size: 'sm', name: t.name }) : '');
-/** A Space's own icon in its division's color; one without a subsystem has the icon its name asks for. Call loadDivisionColors on the page. */
-export const spaceTile = (b, p, size = 'sm') => (p ? subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: p.division_id }, { size }) : '');
+/** A Space's own icon in its division's color; one without a subsystem has the icon its name asks for. */
+export const spaceTile = (b, p, size = 'sm') => (p ? loadDivisionColors(supabase) && subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: p.division_id }, { size }) : '');
+/**
+ * A Space wherever one is listed: its icon, then its name. The link goes to its page (tab: to that tab); the name alone is for inside another link
+ * or a button. small: in a line of small text. Not on that Space's own pages, in a sentence, or in an email.
+ */
+export const spaceName = (b, p, { small = false } = {}) => (p ? `<span class="pm-list-space${small ? ' is-small' : ''}">${spaceTile(b, p)}<span>${esc(p.name)}</span></span>` : '');
+export const spaceLink = (b, p, { tab = '', small = false } = {}) => (p ? `<a class="pm-list-space${small ? ' is-small' : ''}" href="${projectHref(p.key, tab)}">${spaceTile(b, p)}<span>${esc(p.name)}</span></a>` : '');
+/** Choosing a Space in a form, by icon and name: an input called `project` and the button that fills it. */
+export const spaceField = (b, spaces, { id, label = 'Space' }) => `<label for="${id}">${esc(label)}</label><input type="hidden" name="project" value="${esc(spaces[0]?.id || '')}">
+  <button type="button" class="pm-space-pick" id="${id}" data-space-pick="${esc(spaces.map((p) => p.id).join(' '))}" data-label="${esc(label)}" aria-haspopup="listbox" aria-label="${esc(`${label}: ${spaces[0]?.name || ''}`)}">${spaceName(b, spaces[0])}<span class="pm-caret" aria-hidden="true">▾</span></button>`;
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest?.('[data-space-pick]');
+  if (!btn) return;
+  const b = await loadBase();
+  const input = btn.previousElementSibling, { label } = btn.dataset;
+  const v = await openPicker(btn, { label, value: input.value, placeholder: 'Find a Space', width: Math.max(260, btn.offsetWidth),
+    options: btn.dataset.spacePick.split(' ').map((id) => b.projectById.get(id)).filter(Boolean).map((p) => ({ value: p.id, label: p.name, hint: p.key, html: spaceName(b, p) })) });
+  if (!v || v === input.value) return;
+  input.value = v;
+  btn.firstElementChild.outerHTML = spaceName(b, b.projectById.get(v));
+  btn.setAttribute('aria-label', `${label}: ${b.projectById.get(v).name}`);
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+});
 
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
@@ -916,7 +949,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     // the kind's icon, the title with its key and what's linked under it (`under`: 101), and what it is stuck on at the right (wb-11)
     title: ['Item', (i, c) => {
       const extra = `${columns.includes('key') ? '' : `<span class="pm-t-key">${esc(i.key)}</span>`}${under?.(i) || ''}`;
-      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${kindOf(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
+      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
         Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div>${stuckOn(i)}</div>`;
     }],
     waiting: ['Waiting on', (i) => waitingOn(i)],
@@ -925,7 +958,7 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
     priority: ['Priority', E('priority', 'quiet')],
     due_date: ['Due', E('due', due)],
     start_date: ['Start', E('start', 'short')],
-    project: ['Space', (i) => `<a class="pm-list-space" href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${spaceTile(b, b.projectById.get(i.project_id))}${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
+    project: ['Space', (i) => spaceLink(b, b.projectById.get(i.project_id))],
     subsystem: ['Subsystem', (i) => esc(b.subsystemById.get(i.subsystem_id)?.name || b.divisionById.get(i.division_id)?.name || '—')],
     estimate_hours: ['Estimate', E('estimate')],
     progress: ['Progress', E('progress')],
@@ -986,7 +1019,7 @@ export function openMenu(x, y, entries, label = 'Actions') {
   pop.className = 'pm-more-pop pm-float-menu';
   pop.setAttribute('role', 'menu');
   pop.setAttribute('aria-label', label);
-  pop.innerHTML = entries.map((e, n) => `<button type="button" role="menuitem" data-n="${n}">${esc(e.label)}</button>`).join('');
+  pop.innerHTML = entries.map((e, n) => `<button type="button" role="menuitem" data-n="${n}">${e.iconHtml || ''}${esc(e.label)}</button>`).join('');
   document.body.append(pop);
   const r = pop.getBoundingClientRect();
   pop.style.left = `${Math.max(8, Math.min(x, innerWidth - r.width - 8))}px`;
@@ -1056,7 +1089,7 @@ document.addEventListener('click', async (e) => {
   const list = open.sort((x, y) => (rank.get(x.key) ?? 99) - (rank.get(y.key) ?? 99) || x.name.localeCompare(y.name)).slice(0, 8);
   const r = btn.getBoundingClientRect();
   openMenu(r.left, r.bottom + 4, [
-    ...list.map((p) => ({ label: `${p.name} (${p.key})`, run: () => (location.hash = projectHref(p.key, tab)) })),
+    ...list.map((p) => ({ label: `${p.name} (${p.key})`, iconHtml: spaceTile(b, p), run: () => (location.hash = projectHref(p.key, tab)) })),
     { label: 'All Spaces…', run: () => (location.hash = '#/projects/all') },
   ], 'Switch Space');
 });

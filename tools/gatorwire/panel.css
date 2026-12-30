@@ -141,6 +141,21 @@
 
 /* ---- The toolbar ---- */
 .gw-more { display: none; }
+@media (min-width: 641px) {
+  .topbar-actions button { white-space: nowrap; }
+}
+/* A narrow window: the search and the car's name give way, so ••• at the end stays on the screen. */
+@media (min-width: 641px) and (max-width: 1180px) {
+  .studio-shell > .topbar { gap: 8px; padding-inline: 12px; }
+  .topbar-actions { flex: 1 1 auto; min-width: 0; }
+  .topbar-actions > .gw-find { flex: 1 1 110px; min-width: 0; }
+  .topbar-actions > .gw-find input { width: 100%; }
+  .studio-shell .gwt-car { flex: 0 1 auto; min-width: 110px; }
+}
+@media (min-width: 641px) and (max-width: 940px) { .studio-shell .gwt-state small { display: none; } .studio-shell > .topbar { flex-wrap: wrap; } }
+/* The name of a new pin gets a line of its own: beside its two buttons there is room for four letters. */
+:root .ce-contact-add { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+:root .ce-contact-add input { grid-column: 1 / -1; }
 .gw-more-menu .gw-more button { width: 100%; }
 /* Only looking: nothing in "•••" would work, so on a computer it isn't there. On a phone it holds the files. */
 :root[data-gw-edit="no"] .gw-more-menu > button { display: none; }

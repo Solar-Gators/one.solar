@@ -580,7 +580,7 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
         .join('')}</select>
     </div>
     <div class="table-wrap">
-      <table class="table stack-mobile history-table">
+      <table class="table stack-mobile history-table" data-fit>
         <thead><tr><th>When</th><th>Who</th><th>What</th><th>Change</th><th></th></tr></thead>
         <tbody>${rows
           .map(

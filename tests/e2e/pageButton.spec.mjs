@@ -25,9 +25,10 @@ test('the page\'s main button is in the top bar, and follows the page and the pe
   await expect(btn).toHaveText('Create');
   await expect.poll(orange).toEqual(['Submit Request']);   // the form's own button is the orange one
   await open(page, '/events/#/events/all', '.ev-head');
-  await expect(btn).toHaveText('New event');
+  await expect(btn).toHaveText('New');   // several things to make: newMenu.spec.mjs
   await open(page, '/inventory/', '.shelf-bar');
-  await expect(btn).toHaveText('Add item');
+  await expect(btn).toHaveText('New');
+  await expect(page.locator('main [data-main]')).toBeHidden();
   await page.keyboard.press('c');   // the same as pressing it
   await expect(page.locator('dialog[open]')).toBeVisible();
   await page.keyboard.press('Escape');

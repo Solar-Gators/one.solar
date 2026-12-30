@@ -12,15 +12,15 @@
  *   });
  *
  * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work, the apps you can open under the home screen's
- * own headings and in its order (the one you're in shows its own pages under it; a heading folds), Help, and you. The page's top bar keeps the app's name, one "+ Create" menu (the
- * same everywhere, the app you're in first; a page can make it its own button, setMainAction) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
+ * own headings and in its order (the one you're in shows its own pages under it; a heading folds), Help, and you. The page's top bar keeps the app's name, one orange button with one list ("+ Create", the
+ * same everywhere, the app you're in first; "+ New" in an app with several things to make; or the page's own, setMainAction) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
  * drawer) and Me along the bottom.
  *
  * The app list is the one the home screen saves (app-switcher.js listApps), so admins' names and order carry over.
  * Styles are in shared/onesolar.css ("Frame").
  */
 import { appUrl } from './onesolar.js';
-import { ICONS, appMark, icon } from './icons.js';
+import { appIcon, icon } from './icons.js';
 import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
@@ -30,18 +30,19 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 export { ICONS, icon } from './icons.js';
 
 /**
- * Everything "+ Create" can make, from every app. `perm`: any of these permissions (omitted: every team member).
- * The app you're in goes first.
+ * Everything the top bar's list can make, from every app. `perm`: any of these permissions (omitted: every team member).
+ * `what`: one line saying what it's for. `short`: its name under "Something in another app".
+ * An app with two or more of these for this person has one button for them, "+ New" (createItems, showMain).
  */
 export const CREATE = [
-  { app: 'orders', label: 'New request', where: 'Orders', href: 'orders/#/new' },
-  { app: 'projects', label: 'Work item', where: 'Workbench', href: 'projects/#/projects?create=1', perm: ['projects.view', 'projects.create', 'projects.manage'] },
-  { app: 'events', label: 'Event', where: 'Events', href: 'events/#/events/new', perm: ['events.create'] },
-  { app: 'events', label: '"Find a time" poll', where: 'Events', href: 'events/#/events/poll/new', perm: ['events.create'] },
-  { app: 'events', label: 'Shift schedule', where: 'Events', href: 'events/#/events/schedule/new', perm: ['events.create'] },
-  { app: 'inventory', label: 'Inventory part', where: 'Inventory', href: 'inventory/#/inventory/items/new', perm: ['inventory.manage'] },
-  { app: 'inventory', label: 'Scan a label', where: 'Inventory', href: 'inventory/#/inventory/scan', perm: ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'] },
-  { app: 'inventory', label: 'Receive a delivery', where: 'Inventory', href: 'inventory/#/inventory/receive', perm: ['inventory.receive', 'inventory.manage'] },
+  { app: 'orders', label: 'New request', what: 'Something the team needs to buy', short: 'request', ico: 'cart', where: 'Orders', href: 'orders/#/new' },
+  { app: 'projects', label: 'Work item', what: 'Something to do or make, with an owner', short: 'work item', ico: 'task', where: 'Workbench', href: 'projects/#/projects?create=1', perm: ['projects.view', 'projects.create', 'projects.manage'] },
+  { app: 'events', label: 'Event', what: 'A date and a place, and who\'s invited', short: 'event', ico: 'events', where: 'Events', href: 'events/#/events/new', perm: ['events.create'] },
+  { app: 'events', label: 'Find a time', what: 'Ask when people are free, then pick', ico: 'clock', where: 'Events', href: 'events/#/events/poll/new', perm: ['events.create'] },
+  { app: 'events', label: 'Shift schedule', what: 'People sign up for time slots', ico: 'people', where: 'Events', href: 'events/#/events/schedule/new', perm: ['events.create'] },
+  { app: 'inventory', label: 'Inventory part', what: 'Something new to keep in the shop', short: 'part', ico: 'inventory', where: 'Inventory', href: 'inventory/#/inventory/items/new', perm: ['inventory.manage'] },
+  { app: 'inventory', label: 'Scan a label', what: 'Point the camera at a part or a shelf', ico: 'camera', where: 'Inventory', href: 'inventory/#/inventory/scan', perm: ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'] },
+  { app: 'inventory', label: 'Receive a delivery', what: 'Say what arrived and where it goes', short: 'delivery', ico: 'truck', where: 'Inventory', href: 'inventory/#/inventory/receive', perm: ['inventory.receive', 'inventory.manage'] },
 ];
 
 /** Names and addresses of the apps built from the shared code, for when the list above doesn't have them. */
@@ -76,7 +77,7 @@ const isCurrent = (href) => {
 };
 
 function row({ href, label, ico, current = false, count = '', countAttr = '', cls = '' }) {
-  return `<a class="os-row${cls ? ` ${cls}` : ''}" href="${esc(href)}" title="${esc(label)}"${current ? ' aria-current="page"' : ''}>${ico === 'people' ? appMark(ico) : icon(ico)}<span class="os-row-label">${esc(label)}</span>${
+  return `<a class="os-row${cls ? ` ${cls}` : ''}" href="${esc(href)}" title="${esc(label)}"${current ? ' aria-current="page"' : ''}>${ico === 'people' ? appIcon(ico) : icon(ico)}<span class="os-row-label">${esc(label)}</span>${
     countAttr ? `<span class="os-count" ${countAttr} hidden></span>` : count ? `<span class="os-count">${esc(count)}</span>` : ''}</a>`;
 }
 
@@ -97,7 +98,7 @@ async function appsHTML({ app, apps }) {
     const external = /^https?:/i.test(a.href);
     const on = a.id === app;
     return `<div class="os-app${on ? ' open' : ''}" data-app-id="${esc(a.id)}">
-      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${appMark(a.id)}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
+      <a class="os-row" href="${esc(external ? a.href : appUrl(on && a.id === 'projects' ? 'projects/#/projects' : a.href))}"${external ? ' target="_blank" rel="noopener"' : ''}${on ? ' data-here' : ''} title="${esc(a.name)}">${appIcon(a)}<span class="os-row-label">${esc(a.name)}${external ? ' ↗' : ''}</span></a>
       ${on ? '<div class="os-subs" data-os-subs></div>' : ''}
     </div>`;
   };
@@ -122,7 +123,6 @@ function sidebarHTML({ app, apps, groups, member }) {
       ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
     </nav>
     <div class="os-apps" data-os-apps>${groups}</div>
-    <div class="os-grow"></div>
     <nav class="os-foot" aria-label="Help">
       ${member ? row({ href: appUrl('inbox/#/deleted'), label: 'Recently deleted', ico: 'trash', current: app === 'inbox' && /^#\/deleted/.test(location.hash || '') }) : ''}
       ${row({ href: appUrl('help/'), label: 'Help', ico: 'help', current: app === 'help' })}
@@ -135,24 +135,33 @@ function createItems(app, can) {
   const ok = CREATE.filter((c) => !c.perm || c.perm.some((p) => can(p)));
   return [...ok.filter((c) => c.app === app), ...ok.filter((c) => c.app !== app)];
 }
-function createMenuHTML(items) {
+const createRow = (ico, label, what, where = '') => `<span class="os-create-ico">${icon(ico, 17)}</span><span class="os-create-text"><span class="os-create-label">${esc(label)}</span>${where ? `<span class="os-create-where">${esc(where)}</span>` : ''}${what ? `<span class="os-create-what">${esc(what)}</span>` : ''}</span>`;
+/** One list for every app. With "+ New" it has two pages: this app's own, and "Something in another app" (showMain says which rows show). */
+function createMenuHTML(items, app) {
+  const others = items.filter((c) => c.app !== app).map((c) => c.short).filter(Boolean).join(', ');
   return `<div class="os-create-pop" role="menu" aria-label="Create" hidden>
     <p class="os-create-note" data-os-create-note hidden></p>
+    <p class="os-create-head" data-os-create-head hidden></p>
+    <button type="button" role="menuitem" data-os-create-back hidden><span class="os-create-ico is-back">${icon('arrow', 16)}</span><span class="os-create-label"></span></button>
     <button type="button" role="menuitem" class="os-create-main" data-os-create-main hidden></button>
-    ${items.map((c) => `<a role="menuitem" href="${esc(appUrl(c.href))}"><span class="os-create-label">${esc(c.label)}</span><span class="os-create-where">${esc(c.where)}</span></a>`).join('')}
+    ${items.map((c) => `<a role="menuitem" href="${esc(appUrl(c.href))}"${c.app === app ? ' data-os-own' : ''}>${createRow(c.ico, c.label, c.what, c.where)}</a>`).join('')}
     <div class="os-create-sep" role="separator"></div>
-    <button type="button" role="menuitem" data-os-report><span class="os-create-label">Report a problem</span><span class="os-create-where">one.solar</span></button>
+    ${others ? `<button type="button" role="menuitem" data-os-create-others hidden>${createRow('apps', 'Something in another app', others[0].toUpperCase() + others.slice(1))}<span class="os-create-go">${icon('arrow', 16)}</span></button>` : ''}
+    <button type="button" role="menuitem" class="os-create-report" data-os-report><span class="os-create-ico">${icon('bug', 17)}</span><span class="os-create-label">Report a problem</span></button>
   </div>`;
 }
 
 /**
  * The orange button in the top bar, as this page's own: setMainAction({ label: 'New item', act: () => … }) (or href).
- * One click does it; the arrow beside it opens the menu with everything else. setMainAction() is the plain "+ Create".
- *   without: ['projects/#/projects?create=1']   menu entries the button already covers, or that can't be used here
+ * One click does it; the arrow beside it opens the list with everything else. setMainAction() is the plain "+ Create".
+ *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
+ * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
+ * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.
  *   note: "You can't add items here."           a line on top of the menu
  */
 let main = null;
 let showMain = () => {};
+let showHere = () => {};   // the page you're on, in view in the sidebar's list (mountFrame)
 export function setMainAction(action = null) {
   main = action;
   showMain();
@@ -176,6 +185,7 @@ export function updateCrumbs() {
     (bar.querySelector('a.brand-app') || bar.querySelector('.brand'))?.after(box);
   }
   const main = document.getElementById('app') || document.querySelector('main');   // (Solar Evals has its own page code)
+  showHere();
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
   const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
   const entry = link && !/^home$/i.test(nameOf(link)) ? link : null, section = entry?.hidden ? null : entry;
@@ -193,7 +203,7 @@ export function updateCrumbs() {
   document.querySelectorAll('.os-subnav details').forEach((d) => { if (d.querySelector('a.active')) d.open = true; });
   box.innerHTML = [
     inside ? (inside.name ? `${sep}<a href="${esc(inside.href)}" data-up>${esc(inside.name)}</a>` : '') : section ? (last ? `${sep}<a href="${esc(section.getAttribute('href'))}">${esc(nameOf(section))}</a>` : `${sep}<span aria-current="page">${esc(nameOf(section))}</span>`) : '',
-    last ? `${sep}<span aria-current="page" class="${/^[A-Z0-9]+-\d+$/i.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
+    last ? `${sep}<span aria-current="page" title="${esc(last)}" class="${/^[A-Z0-9]+-\d+$/i.test(named) ? 'os-crumb-id' : ''}">${esc(last.length > 60 ? `${last.slice(0, 57)}…` : last)}</span>` : '',
   ].join('');
 }
 
@@ -254,7 +264,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     const items = member ? createItems(app, can) : [];
     tools.innerHTML = `
       <button type="button" class="os-menu" aria-controls="os-side" aria-expanded="false" aria-label="Open the menu">${icon('menu', 18)}</button>
-      ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span></button><button type="button" class="btn btn-primary btn-sm os-create-more" aria-haspopup="true" aria-expanded="false" aria-label="Create something else" title="Create something else" hidden>${icon('down', 14)}</button>${createMenuHTML(items)}</div>` : ''}
+      ${items.length ? `<div class="os-create"><button type="button" class="btn btn-primary btn-sm os-create-btn" aria-haspopup="true" aria-expanded="false">${icon('plus', 14)}<span>Create</span>${icon('down', 14)}</button><button type="button" class="btn btn-primary btn-sm os-create-more" aria-haspopup="true" aria-expanded="false" aria-label="Create something else" title="Create something else" hidden>${icon('down', 14)}</button>${createMenuHTML(items, app)}</div>` : ''}
       <button type="button" class="os-find" data-os-find aria-label="Search" title="Search">${icon('search', 18)}</button>
       ${member ? `<a class="os-bell" href="${esc(appUrl('inbox/'))}" aria-label="Inbox" title="Inbox">${icon('bell', 16)}<span class="os-count" data-os-inbox-count hidden></span></a>` : ''}`;
     bar.append(tools);
@@ -290,32 +300,73 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   const moreBtn = createBox?.querySelector('.os-create-more');
   const menuItems = () => [...createBox.querySelectorAll('[role="menuitem"]')].filter((n) => n.offsetParent);
   const opener = () => (moreBtn.hidden ? mainBtn : moreBtn);
+  const part = (name) => createBox.querySelector(`[data-os-${name}]`);
+  let others = false;   // "+ New", turned to "Something in another app"
+  let isNew = false;
+  let said = null;   // what the button said last
+  /** Which rows of the list show. */
+  const drawList = () => {
+    const covered = (a) => !!main?.without?.some((h) => appUrl(h) === a.href);
+    createBox.querySelectorAll('.os-create-pop a').forEach((a) => {
+      const own = a.hasAttribute('data-os-own');
+      a.hidden = isNew ? own === others : covered(a);
+      a.querySelector('.os-create-where').hidden = isNew && own;
+    });
+    part('create-head').hidden = !isNew || others;
+    part('create-back').hidden = !isNew || !others;
+    part('create-others')?.toggleAttribute('hidden', !isNew || others);
+  };
+  const turn = (to) => {
+    others = to;
+    drawList();
+    (to ? menuItems()[1] : part('create-others')).focus();   // the first thing there, not the way back
+  };
   const setCreate = (open) => {
     if (!createBox) return;
+    others = false;
+    drawList();
     createBox.querySelector('.os-create-pop').hidden = !open;
     opener().setAttribute('aria-expanded', String(open));
     if (open) menuItems()[0]?.focus();
   };
   const toggleCreate = (e) => (e.stopPropagation(), setCreate(createBox.querySelector('.os-create-pop').hidden));
   const doMain = () => (setCreate(false), main.act ? main.act() : location.assign(appUrl(main.href)));
-  mainBtn?.addEventListener('click', (e) => (main?.label ? doMain() : toggleCreate(e)));
+  mainBtn?.addEventListener('click', (e) => (main?.label && !isNew ? doMain() : toggleCreate(e)));
   moreBtn?.addEventListener('click', toggleCreate);
   createBox?.querySelector('[data-os-create-main]').addEventListener('click', doMain);
+  createBox?.querySelector('[data-os-create-others]')?.addEventListener('click', () => turn(true));
+  createBox?.querySelector('[data-os-create-back]').addEventListener('click', () => turn(false));
+  // What this page does itself is done here (a dialog, say); with Ctrl or the middle button the row is a link like any other.
+  createBox?.querySelector('.os-create-pop').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-os-own]');
+    if (!a || !isNew || !main?.act || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !main.without?.some((h) => appUrl(h) === a.href)) return;
+    e.preventDefault();
+    doMain();
+  });
   showMain = () => {
     if (!createBox) return;
-    const own = !!main?.label;
+    const mine = [...createBox.querySelectorAll('a[data-os-own]')];
+    isNew = mine.length > 1 && (!main?.label || mine.some((a) => main.without?.some((h) => appUrl(h) === a.href)));
+    const own = !!main?.label && !isNew;
+    // The page drew itself again (saved something, came back online): a list that says the same stays open.
+    const says = isNew ? 'new' : JSON.stringify([main?.label, main?.where, main?.note, main?.without]);
+    if (says === said) return;
+    said = says;
     setCreate(false);
+    createBox.classList.toggle('is-new', isNew);
     createBox.classList.toggle('is-split', own);
     moreBtn.hidden = !own;
-    mainBtn.querySelector('span').textContent = own ? main.label : 'Create';
+    mainBtn.querySelector('span').textContent = own ? main.label : isNew ? 'New' : 'Create';
     for (const k of ['aria-haspopup', 'aria-expanded']) own ? mainBtn.removeAttribute(k) : mainBtn.setAttribute(k, k === 'aria-expanded' ? 'false' : 'true');
     const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
     first.hidden = !own;
-    first.innerHTML = own ? `<span class="os-create-label">${esc(main.label)}</span><span class="os-create-where">${esc(main.where || '')}</span>` : '';
+    first.innerHTML = own ? createRow('plus', main.label, main.where || '') : '';
     const note = createBox.querySelector('[data-os-create-note]');
     note.hidden = !main?.note;
     note.textContent = main?.note || '';
-    createBox.querySelectorAll('.os-create-pop a').forEach((a) => (a.hidden = !!main?.without?.some((h) => appUrl(h) === a.href)));
+    const here = `In ${document.querySelector('.topbar .brand-app')?.textContent.trim() || THIS_APP[app]?.name || 'this app'}`;
+    part('create-head').textContent = here;
+    part('create-back').querySelector('.os-create-label').textContent = here;
   };
   showMain();
   tabs.querySelector('.os-tab-create')?.addEventListener('click', (e) => {
@@ -371,6 +422,38 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     if (e.key !== '[' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
     setMini(!document.body.classList.contains('os-side-mini'));
   });
+
+  // ---- the list of apps scrolls by itself: it stays where it was on the next page, with the app you're in in view ----
+  const list = side.querySelector('[data-os-apps]'), PLACE = 'onesolar:side-place';
+  const yOf = (el) => el.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  const bring = (el) => {   // only as far as needed, and not at all when it's in view
+    if (!el || !el.offsetParent) return;
+    const y = yOf(el), over = y + el.offsetHeight + 8 - list.clientHeight;
+    if (y < 8) list.scrollTop += y - 8;
+    else if (over > 0) list.scrollTop += Math.min(over, y - 8);
+  };
+  const openApp = () => list.querySelector('.os-app.open');
+  const hereLink = () => list.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
+  let pressed = null, shown = null;
+  list.addEventListener('click', (e) => {
+    const r = e.target.closest('.os-app > .os-row');
+    pressed = r && !e.ctrlKey && !e.metaKey && !e.shiftKey ? { app: r.parentElement.dataset.appId, y: yOf(r) } : null;
+  });
+  addEventListener('hashchange', () => (pressed = null));
+  addEventListener('pageshow', () => (pressed = null));
+  addEventListener('pagehide', () => { try { sessionStorage.setItem(PLACE, JSON.stringify({ top: list.scrollTop, ...pressed })); } catch {} });
+  try {
+    const was = JSON.parse(sessionStorage.getItem(PLACE));
+    if (was) list.scrollTop = was.top;
+    // The app just pressed stays under the pointer, also when the pages of the one before it are no longer above it
+    if (was?.app && was.app === app && openApp()) list.scrollTop += yOf(openApp()) - was.y;
+  } catch {}
+  showHere = () => {   // when the page changed, not each time it draws: whoever scrolled the list keeps their place
+    const link = hereLink();
+    if (link && link !== shown) bring(shown = link);
+  };
+  const showApp = () => { bring(openApp()); bring(hereLink()); };
+  new ResizeObserver(showApp).observe(list);   // now, and when the window gets lower
 
   // ---- the Inbox number ----
   const cached = cachedCount();

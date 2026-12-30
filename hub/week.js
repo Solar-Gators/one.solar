@@ -72,6 +72,6 @@ export function weekHTML(week, { url = (h) => h } = {}) {
     const more = `${whoHTML(e)}${answerHTML(e)}`;
     return `<li data-event="${esc(e.id)}"><a class="today-row" href="${esc(url(e.href || 'events/'))}">
       <span class="today-date" aria-hidden="true"><span>${month(e, { month: 'short' })}</span><b>${month(e, { day: 'numeric' })}</b></span>
-      <span class="today-text"><span class="today-title">${esc(e.title)}</span><span class="today-meta">${esc([when(e), e.location, e.kind === 'shift' && e.role].filter(Boolean).join(', '))}</span></span></a>${more ? `<div class="week-more">${more}</div>` : ''}</li>`;
+      <span class="today-text" title="${esc([e.title, e.location].filter(Boolean).join(', '))}"><span class="today-title">${esc(e.title)}</span><span class="today-meta">${esc([when(e), e.location, e.kind === 'shift' && e.role].filter(Boolean).join(', '))}</span></span></a>${more ? `<div class="week-more">${more}</div>` : ''}</li>`;
   }).join('')}</ul>` : ''}`;
 }

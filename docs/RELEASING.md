@@ -21,19 +21,23 @@ No approval from a second person is needed, so the tests are what protects the s
 
 **The two workflows** (`.github/workflows/`):
 - **`ci.yml` ("CI")** runs on every pull request (once: a branch is tested through its pull request, not on each push as well; a newer push stops the older run).
-  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 6 machines by how long each file takes (`node tests/run-browser.mjs 1/6` … `6/6`). Every machine finishes, also when another one failed, so one run shows everything that is wrong.
+  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 8 machines by how long each file takes (`node tests/run-browser.mjs 1/6` … `6/6`). Every machine finishes, also when another one failed, so one run shows everything that is wrong.
   - `npm run test:times` refreshes those times (`tests/browser-times.json`) from GitHub's logs. Do it about once a month, or when one machine finishes long after the others.
   - The last job, **"Tests"**, is the check pull requests wait for. It fails unless every part passed. It runs even when a part failed, because a skipped required check counts as passed on GitHub.
   - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
   - `npm ci` installs exactly what `package-lock.json` lists.
   - `npm test`:
-    - every script parses;
+    - every script parses, and uses no name it neither imports nor makes (`tests/names.test.mjs`);
     - only the site gets published, and none of its links are broken;
     - CDN libraries name exact versions;
     - the workflows keep these rules;
     - unit tests;
     - the database security and workflow tests.
   - `npm run test:smoke` (`tests/e2e/`): every app opens in Chromium on the fake backend with no JavaScript errors (Content-Security-Policy violations count as errors), signed out and as an Admin; the app switcher and tabs work; and the everyday workflows: submit → approve → order → Finances, a Finances purchase, a sponsor card, Recently deleted, an eval draft, and what a Guest or a new member sees.
+  - **Nothing cut off (`tests/e2e/fits*.spec.mjs`):** GitHub runs the short version: the main pages, and every page that was once cut off, at a width where it was.
+    **Before a release that changes layouts** (widths, columns, the side bar, shared styles), run the full one on your computer: every page, window, menu and kind of person, from 1920 to 375 px.
+    It takes long (fitsPeople alone needed 14 minutes for three of its six widths), so leave it running. In PowerShell: `$env:FITS = 'full'; npx playwright test fits`; elsewhere: `FITS=full npx playwright test fits`.
+    `SHOTS=folder` also saves pictures (`PICS=folder` for fitsFinances), and `DARK=1` runs fitsPeople in dark with the side bar folded. A new fix goes in the short list (`SHORT`) of its file, at the width where it was wrong.
 - **`deploy.yml` ("Deploy site")** runs on every push to `main`. It runs the same tests first; **if they fail, nothing is built or published.**
   - **Tested already?** When a pull request's tests all pass, CI leaves a note: an empty artifact whose name is the fingerprint of every file plus the commit on `main` it was tested on. The deploy skips the tests only if it finds that note for the merge it is publishing, from a passed run of our own `ci.yml` for that very commit (`tools/already-tested.mjs`). If `main` moved on in between, the note is over 3 days old, GitHub doesn't answer, or the deploy was started by hand, every test runs.
   - **Build:** `tools/build-site.mjs` copies only the site: the home page, one folder per app, `hub/` and `shared/` (the list is `SITE_PATHS` in that file). It adds `version.json` (the commit) so you can tell what's live. It also writes each page's list of its own files into that page's `<head>` (`tools/page-files.mjs`), so a browser fetches them together instead of finding them one round after another; the repo's pages stay without it.

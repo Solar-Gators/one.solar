@@ -87,7 +87,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
   }
   const card = (r) => `<a class="os-rel-card" href="${esc(appUrl(r.href))}">
       <span class="os-rel-top"><span class="os-rel-app">${esc(APP_NAMES[r.app] || r.app)}</span>${r.code ? `<span class="os-rel-code">${esc(r.code)}</span>` : ''}<span class="os-rel-how">${esc(r.rel || '')}</span></span>
-      <span class="os-rel-title">${esc(r.title || '')}</span>
+      <span class="os-rel-title" title="${esc(r.title || '')}">${esc(r.title || '')}</span>
       ${r.meta ? `<span class="os-rel-meta">${r.tone ? `<span class="os-rel-dot tone-${esc(r.tone)}" aria-hidden="true"></span>` : ''}${esc(r.meta)}</span>` : ''}
     </a>`;
   box.innerHTML = `<section class="os-rel" aria-label="${esc(title)}">

@@ -10,6 +10,7 @@
  *   #/inventory/receive?location=<id>       manual receive, into that location
  */
 import { esc, fmtDate, fmtMoney, takeFlash, setFlash } from '../../ui.js';
+import { vendorTile } from '../../../../shared/look.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
@@ -53,12 +54,12 @@ export async function renderInvReceive(el, ctx) {
     ${groups.size ? [...groups.values()].map((g) => `<section class="card inv-receive-req">
       <div class="card-head"><h2><a href="${requestHref(g.request_id)}">${esc(g.request_number)}</a> · ${esc(g.title)}</h2>
         <span class="muted small">${esc(g.status)}${g.ordered_on ? ` · ordered ${esc(fmtDate(g.ordered_on))}` : ''}${g.subsystem ? ` · ${esc(g.subsystem)}` : ''}</span></div>
-      <div class="table-wrap"><table class="table" data-fit><thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Received</th><th>Item in Inventory</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Line</th><th class="num">Ordered</th><th class="num">Received</th><th>Item in Inventory</th><th></th></tr></thead><tbody>
       ${g.lines.map((l) => {
         const done = Number(l.outstanding) <= 0;
         return `<tr data-line="${esc(l.line_id)}" class="${done ? 'is-done' : ''}">
-          <td data-label="Line"><strong>${esc(l.item_name || 'Item')}</strong>${l.part_number ? ` <span class="mono small">${esc(l.part_number)}</span>` : ''}
-            <div class="muted small">${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
+          <td class="cell-primary" data-label="Line"><strong>${esc(l.item_name || 'Item')}</strong>${l.part_number ? ` <span class="mono small">${esc(l.part_number)}</span>` : ''}
+            <div class="muted small">${l.vendor ? `${vendorTile(l.vendor, { size: 'sm' })} ` : ''}${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
           <td class="num" data-label="Ordered">${esc(fmtNum(l.quantity))}</td>
           <td class="num" data-label="Received">${esc(fmtNum(l.received))}${done ? ' <span class="chip chip-tone tone-green">all here</span>' : ''}</td>
           <td data-label="Item in Inventory">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}
@@ -66,7 +67,7 @@ export async function renderInvReceive(el, ctx) {
             : l.suggest?.length ? `<span class="muted small">Same part number:</span> ${l.suggest.map((s) => `<button type="button" class="btn btn-sm" data-use-suggest="${esc(l.line_id)}" data-item="${esc(s.item_id)}" data-per="${esc(s.pack_qty)}">${esc(s.name)} (${esc(s.sku)})</button>`).join(' ')}
               <button type="button" class="link-btn small" data-link="${esc(l.line_id)}">another</button>`
             : `<button type="button" class="btn btn-sm" data-link="${esc(l.line_id)}">Link to an item</button>`}</td>
-          <td class="nowrap">${!done && receivable(l) ? `<button type="button" class="btn btn-sm" data-receive="${esc(l.line_id)}">Receive</button>` : ''}</td></tr>`;
+          <td class="nowrap row-acts" data-label="">${!done && receivable(l) ? `<button type="button" class="btn btn-sm" data-receive="${esc(l.line_id)}">Receive</button>` : ''}</td></tr>`;
       }).join('')}</tbody></table></div></section>`).join('')
     : `<p class="empty">${request ? 'This request has no lines.' : 'Nothing ordered is waiting to be received.'} ${request ? '' : 'Requests show up here once the Treasurer marks them Ordered.'}</p>`}`;
 

@@ -40,16 +40,16 @@ export async function renderInvLocation(el, ctx) {
     ${loc.description ? `<p>${esc(loc.description)}</p>` : ''}
     ${children.length ? `<p class="inv-children">Inside: ${children.map((c) => `<a class="chip" href="${locHref(c.id)}">${esc(c.code)}</a>`).join(' ')}</p>` : ''}
     <section class="card"><div class="card-head"><h2>What's here</h2>${can.receive() ? '<a class="btn btn-sm" href="#/inventory/receive?location=' + esc(id) + '">Receive here</a>' : ''}</div>
-      ${rows.length ? `<div class="table-wrap"><table class="table" data-fit><thead><tr><th>Item</th>${ids.length > 1 ? '<th>Place</th>' : ''}<th>Lot</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
+      ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Item</th>${ids.length > 1 ? '<th>Place</th>' : ''}<th>Lot</th><th class="num">Quantity</th><th></th></tr></thead><tbody>
         ${rows.map((s) => {
           const lot = lotById.get(s.lot_id);
           const problem = lotProblem(lot);
-          return `<tr><td data-label="Item"><a href="${itemHref(s.item_id)}">${esc(s.item.name)}</a> <span class="muted small mono">${esc(s.item.sku)}</span>
+          return `<tr><td class="cell-primary" data-label="Item"><a href="${itemHref(s.item_id)}">${esc(s.item.name)}</a> <span class="muted small mono">${esc(s.item.sku)}</span>
               ${s.status === 'quarantine' ? ' <span class="chip chip-tone tone-amber">Set aside</span>' : ''}</td>
             ${ids.length > 1 ? `<td data-label="Place">${s.location_id === id ? 'here' : `<a href="${locHref(s.location_id)}">${esc(locLabel(b, s.location_id))}</a>`}</td>` : ''}
             <td data-label="Lot">${lot ? `${esc(lotLabel(lot))}${problem ? ` <span class="chip chip-tone tone-red">${esc(problem)}</span>` : ''}` : '—'}</td>
             <td class="num" data-label="Quantity"><strong>${esc(qty(s.qty, s.item))}</strong></td>
-            <td class="nowrap">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
+            <td class="nowrap row-acts" data-label="">${s.status === 'available' && can.use() && !problem ? `<button type="button" class="btn btn-sm" data-act="use" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}">Use</button>` : ''}
               ${can.receive() ? `<button type="button" class="btn btn-sm btn-ghost" data-act="move" data-item="${esc(s.item_id)}" data-loc="${esc(s.location_id)}" data-lot="${esc(s.lot_id || '')}" data-status="${esc(s.status)}">Move</button>` : ''}</td></tr>`;
         }).join('')}</tbody></table></div>` : '<p class="empty">Nothing is here.</p>'}
     </section>
