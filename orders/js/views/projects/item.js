@@ -14,7 +14,7 @@ import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
-  fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords } from './kit.js';
+  fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords, spaceField } from './kit.js';
 import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
 import { itemTop, dependsPicture, whereItStands, around, holdLines, stepsFact } from './itemTop.js';
 import { changeRow, commentRow, foldOlder } from '../../activity.js';
@@ -993,7 +993,7 @@ async function moveDialog(b, item) {
     title: `Move ${esc(item.key)} to another Space`, submit: 'Move it',
     body: `<p class="muted">It gets the other Space's next number; its old name still opens it. History, comments, checklist, documents and links come along. Items under it stay here.
         Custom fields the other Space doesn't have are kept in the history only.</p>
-      <div class="field"><label for="mv-project">Space</label><select id="mv-project" name="project">${targets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.key)})</option>`).join('')}</select></div>
+      <div class="field">${spaceField(b, targets, { id: 'mv-project' })}</div>
       <div class="field"><label for="mv-type">It becomes a</label><select id="mv-type" name="type" required></select></div>`,
     onOpen(form) {
       const fill = async () => (form.elements.type.innerHTML = (await typesOf(form.elements.project.value)).map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join(''));

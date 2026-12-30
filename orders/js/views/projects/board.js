@@ -14,7 +14,7 @@ import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, isProcess, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, spaceName } from './kit.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { updateAfterStandup } from './updates.js';
@@ -127,7 +127,7 @@ export async function renderBoard(el, scope) {
       <span class="card-actions"><button type="button" class="btn btn-sm" data-su-step="-1" ${su.n ? '' : 'disabled'}>Back</button>
         <button type="button" class="btn btn-sm btn-primary" data-su-step="1">${su.n === su.order.length - 1 ? 'Finish' : 'Next'}</button></span></div>` : ''}
     ${total > found.length ? `<p class="alert alert-info">Showing the first ${found.length} of ${total} items. Narrow the filter to see the rest.</p>` : ''}
-    ${lanes.map((l) => `${lane ? `<details class="pm-lane" ${st.closed.has(l) ? '' : 'open'} data-lane-id="${esc(l)}"><summary>${esc(laneName(l))} <span class="muted">${items.filter((i) => laneKey(i) === l).length}</span></summary>` : ''}
+    ${lanes.map((l) => `${lane ? `<details class="pm-lane" ${st.closed.has(l) ? '' : 'open'} data-lane-id="${esc(l)}"><summary>${lane === 'project' ? spaceName(b, b.projectById.get(l)) : esc(laneName(l))} <span class="muted">${items.filter((i) => laneKey(i) === l).length}</span></summary>` : ''}
       <div class="kanban pm-kanban">${columns.map((c, ci) => column(c, ci, l)).join('')}</div>${lane ? '</details>' : ''}`).join('')}
     ${stray.length ? `<details class="card"><summary>${stray.length} item${stray.length === 1 ? ' is' : 's are'} in a status that no column shows</summary>
       <ul class="pm-mini">${stray.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> <span class="muted">${esc(scope.statuses.find((s) => s.id === i.status_id)?.name || '')}</span></li>`).join('')}</ul>

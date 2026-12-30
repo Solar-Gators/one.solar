@@ -10,6 +10,7 @@
  *   #/inventory/receive?location=<id>       manual receive, into that location
  */
 import { esc, fmtDate, fmtMoney, takeFlash, setFlash } from '../../ui.js';
+import { vendorTile } from '../../../../shared/look.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
@@ -58,7 +59,7 @@ export async function renderInvReceive(el, ctx) {
         const done = Number(l.outstanding) <= 0;
         return `<tr data-line="${esc(l.line_id)}" class="${done ? 'is-done' : ''}">
           <td class="cell-primary" data-label="Line"><strong>${esc(l.item_name || 'Item')}</strong>${l.part_number ? ` <span class="mono small">${esc(l.part_number)}</span>` : ''}
-            <div class="muted small">${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
+            <div class="muted small">${l.vendor ? `${vendorTile(l.vendor, { size: 'sm' })} ` : ''}${esc(l.vendor || '')}${l.unit_price !== null ? ` · ${fmtMoney(l.unit_price)} each` : ''}</div>${!done && l.arrived_on ? '<div class="small"><strong>Arrived, not put away</strong></div>' : ''}</td>
           <td class="num" data-label="Ordered">${esc(fmtNum(l.quantity))}</td>
           <td class="num" data-label="Received">${esc(fmtNum(l.received))}${done ? ' <span class="chip chip-tone tone-green">all here</span>' : ''}</td>
           <td data-label="Item in Inventory">${l.link ? `<a href="${itemHref(l.link.item_id)}">${esc(l.link.name)}</a>${Number(l.link.units_per) !== 1 ? ` <span class="muted small">(1 ordered = ${esc(fmtNum(l.link.units_per))} ${esc(l.link.unit)})</span>` : ''}

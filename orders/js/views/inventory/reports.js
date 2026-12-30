@@ -5,6 +5,8 @@
  * A month, person, project, division or subsystem opens the uses it adds up: the same page with ?month=, ?person=, …
  */
 import { esc, fmtMoney } from '../../ui.js';
+import { divisionDot, face, loadDivisionColors } from '../../../../shared/look.js';
+import { supabase } from '../../supabase.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { rollup, byItem, groupTotals, byMonth } from '../../inventory/reports.js';
@@ -37,6 +39,7 @@ export async function renderInvReports(el, ctx) {
   const range = (extra = {}) => `#/inventory/reports?${new URLSearchParams({ from, to, ...extra })}`;
   const go = (extra) => `href="${esc(range(extra))}"${backTo('Reports')}`;
   const tree = rollup(rows);
+  loadDivisionColors(supabase);
   const total = rows.reduce((s, r) => s + (Number(r.cost) || 0), 0);
   const unknown = rows.filter((r) => !r.cost_known).length;
   const items = byItem(rows);
@@ -69,7 +72,7 @@ export async function renderInvReports(el, ctx) {
     ${picks.length ? `<p class="os-linked">${picks.map((k) => `<span class="chip">${esc(PICKS[k][1](query.get(k), rows[0]))}</span>`).join('')}<a class="small" href="${esc(range())}">Show everything used</a></p>${usesHtml(rows, table)}` : rows.length ? `
     ${pie ? `<section class="card"><div class="card-head"><h2>Parts used by subsystem</h2><span class="muted small">Click one for its parts</span></div>${pie}</section>` : ''}
     <section class="card"><div class="card-head"><h2>By CE division and subsystem</h2></div>
-      ${tree.map((d) => `<details class="inv-roll" ${tree.length <= 3 ? 'open' : ''}><summary><strong>${esc(d.name)}</strong> <span class="inv-roll-cost">${fmtMoney(d.cost)}</span>
+      ${tree.map((d) => `<details class="inv-roll" ${tree.length <= 3 ? 'open' : ''}><summary>${d.id === 'general' ? '' : `${divisionDot(d.id)} `}<strong>${esc(d.name)}</strong> <span class="inv-roll-cost">${fmtMoney(d.cost)}</span>
           <span class="muted small">${d.lines} entr${d.lines === 1 ? 'y' : 'ies'}${d.costUnknown ? ' · some without a cost' : ''}</span></summary>
         ${table('<th>Subsystem and item</th><th class="num">Used</th><th class="num">Cost</th>',
           d.subsystems.map((s) => under(s.name, s.id, s.cost, d, s.items)).join('') + under(d.id === 'general' ? 'General shop' : 'Whole division', d.id === 'general' ? '' : 'none', d.whole.cost, d, d.whole.items), ' os-tree')}
@@ -110,5 +113,5 @@ function usesHtml(rows, table) {
   return `<section class="card" data-uses>${table('<th>Month</th><th>Item</th><th class="num">Used</th><th class="num">Cost</th><th>Who</th><th>For</th>', sorted.map((r) => `<tr>
     <td data-label="Month">${esc(monthName(r.month))}</td><td class="cell-primary" data-label="Item">${r.item_id ? `<a href="${itemHref(r.item_id)}">${esc(r.item_name)}</a>` : esc(r.item_name)}</td>
     <td class="num" data-label="Used">${esc(fmtNum(r.qty))} ${esc(r.unit)}</td><td class="num" data-label="Cost">${r.cost_known === false ? '<span class="muted">Not known</span>' : fmtMoney(r.cost)}</td>
-    <td data-label="Who">${esc(r.used_by || 'Not recorded')}</td><td data-label="For">${esc([[r.division_name, r.subsystem_name].filter(Boolean).join(' · ') || 'General shop', r.project].filter(Boolean).join(', '))}</td></tr>`).join(''), ' stack-mobile request-cards')}</section>`;
+    <td data-label="Who">${r.used_by ? `${face(r.used_by, { alone: false })} ${esc(r.used_by)}` : 'Not recorded'}</td><td data-label="For">${esc([[r.division_name, r.subsystem_name].filter(Boolean).join(' · ') || 'General shop', r.project].filter(Boolean).join(', '))}</td></tr>`).join(''), ' stack-mobile request-cards')}</section>`;
 }

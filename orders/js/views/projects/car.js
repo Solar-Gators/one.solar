@@ -14,7 +14,7 @@ import { draftOwner, signedOutOnPurpose } from '../../../../shared/drafts.js';
 import { bySubsystem, subsystemOf } from '../../car/areas.js';
 import { kindOf } from '../../car/pit.js';
 import { lookOf, weatherNow, sunAt } from '../../car/outside/sky.js';
-import { projectHref } from './kit.js';
+import { projectHref, spaceName } from './kit.js';
 
 let shown = null;   // { path, view, tap, hover, fold, moved }: the car that's open, kept while the page redraws itself
 let file = null;    // { path, blob }: so coming back doesn't fetch it again
@@ -76,7 +76,7 @@ export function carPart(b, model) {
   return `<section class="pm-car${drawn ? '' : ' is-list'}" aria-label="Spaces by subsystem">
     ${drawn ? `<div class="pm-car-stage" data-car><p class="pm-car-wait">Loading the 3D car…</p></div>
       <p class="pm-car-how">${touch ? 'Tap a division or a part of the car' : 'Click a division, or a part of the car. Drag to look around, Ctrl + wheel to zoom.'}</p>` : ''}
-    ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2${id ? ` data-car-div="${esc(id)}"` : ''}>${esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${esc(p.name)}</a></li>`).join('')}</ul></div>`).join('')
+    ${drawn ? `<details class="pm-car-all"${openList() ? ' open' : ''}><summary>All Spaces</summary>` : ''}<nav class="pm-car-list" aria-label="Spaces">${list.length ? list.map(([name, spaces, id]) => `<div>${name ? `<h2${id ? ` data-car-div="${esc(id)}"` : ''}>${esc(name)}</h2>` : ''}<ul>${spaces.map((p) => `<li><a href="${projectHref(p.key)}" data-car-key="${esc(p.subsystem_id || `space:${p.id}`)}">${spaceName(b, p, { small: true })}</a></li>`).join('')}</ul></div>`).join('')
       : '<p class="muted">There are no Spaces you can open yet.</p>'}</nav>${drawn ? '</details>' : ''}</section>`;
 }
 

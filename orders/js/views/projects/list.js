@@ -5,7 +5,7 @@
 import { esc, fmtDate } from '../../ui.js';
 import { PRIORITIES } from '../../projects/core.js';
 import { pm } from '../../projects/api.js';
-import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref, spaceLink, statusChip, typeBadge } from './kit.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearches } from './saved.js';
 import { emptySpace } from './emptySpace.js';
 import { recentItems } from './command.js';
@@ -13,7 +13,7 @@ import { bindInline } from './inline.js';
 import { bindSelection } from './select.js';
 import { describeLinks } from '../../related.js';
 import { appUrl } from '../../../../shared/onesolar.js';
-import { loadDivisionColors } from '../../../../shared/look.js';
+import { face, loadDivisionColors } from '../../../../shared/look.js';
 import { supabase } from '../../supabase.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
@@ -279,10 +279,10 @@ async function renderArchived(el, scope, st) {
     const c = scope.cfgOf?.(i);
     const space = b.projectById.get(i.project_id);
     return `<tr data-item="${esc(i.id)}"><td data-label="Key"><a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a></td>
-      <td data-label="Title"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${Number(i.under) ? ` <span class="muted small">+${Number(i.under)} under it</span>` : ''}</td>
-      ${project ? '' : `<td data-label="Space"><a href="${projectHref(space?.key || '')}">${esc(space?.name || '')}</a></td>`}
-      <td data-label="Status">${esc(c?.statusById?.get(i.status_id)?.name || '—')}</td>
-      <td data-label="Owner">${i.owner_id ? esc(personName(b, i.owner_id)) : '<span class="muted">—</span>'}</td>
+      <td data-label="Title">${typeBadge(c?.typeById?.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.title)}</a>${Number(i.under) ? ` <span class="muted small">+${Number(i.under)} under it</span>` : ''}</td>
+      ${project ? '' : `<td data-label="Space">${spaceLink(b, space)}</td>`}
+      <td data-label="Status">${statusChip(c?.statusById?.get(i.status_id)) || '—'}</td>
+      <td data-label="Owner">${i.owner_id ? `<span class="pm-with-ico">${face(personName(b, i.owner_id), { alone: false })}${esc(personName(b, i.owner_id))}</span>` : '<span class="muted">—</span>'}</td>
       <td data-label="Archived">${esc(fmtDate(i.archived_at))}</td>
       <td class="pm-archived-act">${can(b, i.project_id, 'archive') ? `<button type="button" class="btn btn-sm" data-restore="${esc(i.id)}" data-key="${esc(i.key)}">Restore</button>` : ''}</td></tr>`;
   };

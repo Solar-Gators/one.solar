@@ -27,6 +27,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Nothing here yet** | `emptyPage({ drawing: 'board' / 'box', icon, title, text, actionHtml, moreHtml })` |
 | **Division**: its color | `loadDivisionColors(supabase)` once, then `divisionDot(id)`, or `data-division="<id>"` and `var(--ink)` in CSS (`.os-division-edge`) |
 | The tone of a division, for a picture (0: none) | `await loadDivisionColors(supabase)`, then `divisionTone(idOrName)` gives 1 to 6: `var(--tone-4)`, or `.pie-4` in Finances |
+| **Space**, wherever one is listed: its icon and name | In Workbench `spaceLink(b, space)`, or `spaceName(b, space)` inside another link (kit.js); in a form `spaceField`. In another app `await spaceNames(spaces)` (orders/js/spaceNames.js). Not on the Space's own pages, in a sentence or in an email |
 | **Subsystem**: its icon in its division's color | `subsystemTile(subsystem, { size })`; `subsystemIcon(subsystem)` for the name alone |
 
 ## Rules
