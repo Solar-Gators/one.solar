@@ -809,7 +809,9 @@ test.describe('projects', () => {
     await tap(page, '.os-create-btn:has-text("New item")');
     await pickKind(page, 'Design Task');
     await expect(dialog(page).locator('[data-field="cf.chemistry"]')).toContainText('*');
-    await dialog(page).locator('[data-cancel]').click();
+    await dialog(page).locator('[data-cancel]').click();   // a kind was picked: it asks first
+    await page.getByRole('button', { name: 'Close without saving' }).click();
+    await expect(dialog(page)).toHaveCount(0);
 
     // a very different project from another template
     await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
