@@ -34,7 +34,7 @@ export function drawSource(box, s) {
   const table = (rows) => `<table class="fo-table">${rows.join('')}</table>`;
   box.innerHTML = `
     <section class="card fin-cat fin-source">
-      <div class="fin-row fin-top"><div><h2 class="fo-name">${board ? kindTile('sponsors', { size: 'lg', name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(f.name, { size: 'lg', name: '' })}${esc(f.name || 'A source without a name')}</h2><span class="fin-big" title="${esc(fmtMoney(received))}">${whole(received)} in</span>
+      <div class="fin-row fin-top"><div><h2 class="fo-name">${board ? kindTile('sponsors', { size: 'lg', name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(f.name, { size: 'lg', name: '' })}<span class="fo-called">${esc(f.name || 'A source without a name')}</span></h2><span class="fin-big" title="${esc(fmtMoney(received))}">${whole(received)} in</span>
         <span class="muted">${expected ? `of ${whole(expected)}` : ''}${board ? ', from sponsor cards that aren\'t part of another source' : f.kind ? `${expected ? ', ' : ''}${esc(f.kind)}` : ''}${gift ? '. Donated parts, so it isn\'t counted as money' : ''}</span></div>
         ${board ? '<div class="card-actions"><a class="btn btn-sm" href="#/sponsors">Open Sponsors</a></div>'
           : canEdit ? `<div class="card-actions">${act.dated ? `<button type="button" class="btn btn-sm" data-money-in="${esc(f.id)}">+ Money in</button>` : ''}<button type="button" class="btn btn-sm" data-edit-fund="${esc(f.id)}">Edit</button>${moreMenu([`<button type="button" class="danger-link" data-delete-fund="${esc(f.id)}">Delete</button>`], `More for ${f.name}`)}</div>` : ''}</div>

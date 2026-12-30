@@ -294,7 +294,7 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await page.fill('#fd-name', 'UF');
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page).toHaveURL(/#\/finances\/funding\/UF$/);
-  await expect(page.locator('.fin-source h2')).toHaveText('UF');
+  await expect(page.locator('.fin-source h2 .fo-called')).toHaveText('UF');
   await page.locator('[data-back]').click();
   await art.locator('[data-go-category="Motor"]').focus();
   await page.keyboard.press('Enter');
