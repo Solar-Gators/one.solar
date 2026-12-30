@@ -53,7 +53,7 @@ export async function aiTeam(options) {
    *   number, date    one more and one less
    *   a person        somebody else
    *   anything        left out, when it isn't needed
-   * What can't be guessed (another order, somebody who also asks) the test gives: t.does(uid, name, fields, { other: { order: 'ORD-13' } }).
+   * What can't be guessed (another order, somebody who also asks) the test gives: t.does(uid, name, fields, { other: { order: 'ORD-13' } }), inside a list { other: { 'items.0.order': 'ORD-13' } }.
    * done() fails for a field that no call in the file passed, or that couldn't be tried.
    */
   async function showsAll(uid, name, fields, other = {}) {
@@ -119,7 +119,7 @@ export async function aiTeam(options) {
       if (without !== null && without !== asIs) count(path);
     }
     for (const k of Object.keys(fields)) await walk(fields[k], [k]);
-    for (const [k, v] of Object.entries(other)) assert.ok(await instead([k], [v]), `${name}: the other value for "${k}" (${JSON.stringify(v)}) is refused, so it proves nothing`);
+    for (const [k, v] of Object.entries(other)) assert.ok(await instead(k.split('.').map((x) => (/^\d+$/.test(x) ? Number(x) : x)), [v]), `${name}: the other value for "${k}" (${JSON.stringify(v)}) is refused, so it proves nothing`);
     assert.deepEqual(hidden, [], `${name}: the page the person confirms on must show these fields in full, or aix_${name}_shows must refuse them`);
   }
   const good = async (uid, name, args, more) => { const r = await tool(uid, name, args, more); assert.equal(r.error, undefined, `${name} ${args?.name ?? ''}: ${r.error}`); return r.data; };

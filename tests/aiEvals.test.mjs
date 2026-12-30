@@ -217,6 +217,7 @@ await test('questions, questionnaires and forms', async () => {
   await t.refused(/./, mel, 'evals_questions');
   await t.does(admin, 'evals_save_questionnaire', { name: 'Leads', questions: [{ question: 'One?' }, { question: 'Two?', hint: 'Optional' }] });
   await t.confirm(admin);
+  await t.refused(/no questionnaire called "Nobody" to rename.*There are: Leads/, admin, 'evals_save_questionnaire', { name: 'Nobody', new_name: 'All leads', questions: [{ question: 'Two?' }] });
   await t.does(admin, 'evals_save_questionnaire', { name: 'Leads', new_name: 'All leads', questions: [{ question: 'Two?' }] });
   await t.confirm(admin);
   assert.deepEqual((await t.look(mel, 'evals_setup', { questionnaire: 'All leads' })).questions, [{ question: 'Two?' }]);
@@ -237,6 +238,64 @@ await test('questions, questionnaires and forms', async () => {
   await t.confirm(admin);
   await t.refused(/./, mel, 'evals_save_form', { action: 'rename', form: 'Member eval', new_name: 'x' });
   assert.match((await t.look(mel, 'evals_setup', { kind: 'Member eval' })).who_evaluates, /chart/);
+});
+await test('a self-eval never goes into a draft of another kind, and one that is there keeps its form', async () => {
+  await db.exec('delete from evals');
+  await db.query(`insert into eval_types (id, name, description, sort, settings) select 'zeta', 'Zeta eval', '', 9, settings from eval_types where id = 'member'`);
+  const a = await t.does(mel, 'evals_save_self', { kind: 'Member eval', evaluator: 'Cee Chief', answers: [{ n: 1, answer: 'About the member' }] });
+  const b = await t.does(mel, 'evals_save_self', { kind: 'Zeta eval', evaluator: 'Cee Chief', answers: [{ n: 1, answer: 'About Zeta' }] });
+  assert.notEqual(a.id, b.id);
+  assert.deepEqual((await all('select type_id from evals order by type_id')).map((x) => x.type_id), ['member', 'zeta']);
+  await t.refused(/more than one self-eval open: Member eval, Zeta eval/, mel, 'evals_save_self', { answers: [{ n: 2, answer: 'x' }] });
+  await t.refused(/is a "Member eval", not a "Zeta eval"/, mel, 'evals_save_self', { id: a.id, kind: 'Zeta eval', answers: [{ n: 2, answer: 'x' }] });
+  await t.refused(/more than one self-eval open/, mel, 'evals_submit_self');
+  await t.does(mel, 'evals_submit_self', { id: a.id, note: 'x' }, { other: { id: b.id } });
+  await t.confirm(mel);
+  assert.equal((await one('select status from evals where id = $1', [a.id])).status, 'final');
+  await t.refused(/Their self-eval is on the form/, cee, 'evals_start', { person: 'Mel Member', kind: 'Member eval', form: 'Secretary' });
+  const e = await t.does(cee, 'evals_start', { person: 'Max Member', kind: 'Member eval' });
+  await t.refused(/The evaluation is on the form/, cee, 'evals_start', { person: 'Max Member', kind: 'Member eval', form: 'Secretary' });
+  assert.equal((await t.does(cee, 'evals_start', { person: 'Max Member', kind: 'Member eval' })).id, e.id);
+  await t.does(mel, 'evals_delete_draft', { id: b.id, note: 'x' });
+  assert.equal((await t.waiting(mel))[0].facts.twice, true);
+});
+
+await test('every field somebody says yes to is on the page', async () => {
+  const no = async (who) => t.by(who, 'ai_request_decide', (await t.waiting(who))[0].id, false);
+  await db.exec('delete from evals');
+  const [one1, two] = [await made(cee, mel, { status: 'final' }), await made(cee, max, { status: 'final' })];
+  await t.does(cee, 'evals_set_stage', { id: one1, stage: 'shared', note: 'x' }, { other: { id: two } });
+  await no(cee);
+  await t.does(cee, 'evals_meeting', { id: one1, at: '2027-03-31 18:00', place: 'MAE-A', note: 'x' }, { other: { id: two } });
+  await no(cee);
+  await db.query(`update evals set status = 'draft'`);
+  await t.does(cee, 'evals_delete_draft', { id: one1, note: 'x' }, { other: { id: two } });
+  await no(cee);
+  await t.does(pia, 'evals_assign', { action: 'add', who: 'Max Member', by: 'Lee Lead', kind: 'Member eval', note: 'x' }, { other: { kind: 'Zeta eval' } });
+  await no(pia);
+  // nobody decides here who evaluates a position they have themselves
+  await t.refused(/have that position themselves/, pia, 'evals_assign', { action: 'add', who: 'President', by: 'Vice President' });
+  await t.refused(/have that position themselves/, pia, 'evals_save_chart', { position: 'President', evaluated_by: ['Vice President'] });
+  await t.does(pia, 'evals_save_chart', { position: 'Treasurer', evaluated_by: ['Vice President', 'Chief Engineer'], feedback_from: ['President'], feedback_picked_from: ['Secretary'], under: 'Vice President', kind: 'Zeta eval', form: 'Treasurer', about: 'Money', note: 'x' },
+    { other: { position: 'Secretary', 'evaluated_by.0': 'President', 'feedback_from.0': 'Secretary', 'feedback_picked_from.0': 'President', under: 'Chief Engineer', kind: 'E-board eval', form: 'Secretary' } });
+  await no(pia);
+  await t.does(pia, 'evals_save_chart', { position: 'Treasurer', take_off: true });
+  await no(pia);
+  await t.does(admin, 'evals_save_questionnaire', { name: 'All leads', remove: true, note: 'x' });
+  await no(admin);
+  const form = await t.look(mel, 'evals_setup', { form: 'Member eval' }), page = form.to_rate[0].part, last = form.to_rate.at(-1).part;
+  const levels = ['a', 'b', 'c', 'd', 'e'], [box, box2] = form.to_write;
+  await t.does(admin, 'evals_save_form', { action: 'new_version', form: 'Member eval', version_name: 'v10', about: 'Better', note: 'x', to_rate: [{ name: 'Speed', about: 'How fast', levels, part: page }], to_write: [{ name: 'Plans', part: page }, { name: box, new_name: 'Highlights' }] },
+    { other: { 'to_rate.0.part': last, 'to_write.0.part': last, 'to_write.1.name': box2 } });
+  const items = (await t.waiting(admin))[0].facts.items;
+  assert.ok(items.includes(`New box to write in: Plans (in ${page})`) && items.includes(`Box renamed: Highlights (was ${box})`), say(items));
+  assert.ok(!items.some((x) => x.includes(box2)), 'what stays is not listed');
+  await no(admin);
+  await t.does(admin, 'evals_save_form', { action: 'new_version', form: 'Member eval', version_name: 'v10', to_write: [{ name: box2, remove: true }] });
+  assert.deepEqual((await t.waiting(admin))[0].facts.items, [`Box taken out: ${box2}`]);
+  await no(admin);
+  await t.does(admin, 'evals_save_form', { action: 'rename', form: 'Member eval', new_name: 'Everyone' }, { other: { form: 'Secretary' } });
+  await no(admin);
 });
 await db.close();
 done();

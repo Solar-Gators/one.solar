@@ -69,7 +69,7 @@ await test('emails, cancelling, reminders, weekly events, links and deleting onl
   assert.equal(await mails(), before);
   const [w] = await t.waiting(lee);
   assert.deepEqual(w.facts.items.map((x) => x.replace(' (it moved)', '')).sort(), ['Max Member', 'Mel Member', 'Zoe Member']);
-  assert.match(w.facts.rows.find((x) => x[0] === 'Starts')[1], /→/);
+  assert.match(w.facts.rows.find((x) => x[0] === 'Starts')[2], /17:00/, 'now, and after');
   await t.confirm(lee);
   assert.ok(await mails() > before);
   await t.does(lee, 'events_remind', { event: 'Workday' });
@@ -84,12 +84,15 @@ await test('emails, cancelling, reminders, weekly events, links and deleting onl
   assert.equal((await one('select cancel_note from ev_events where id = $1', [id])).cancel_note, 'Rain');
   await t.does(lee, 'events_cancel', { event: id, bring_back: true });
   await t.confirm(lee);
+  await t.refused(/no invite link/, lee, 'events_link', { id, action: 'off' });
   await t.does(lee, 'events_link', { id });
   await t.confirm(lee);
+  await t.refused(/on already/, lee, 'events_link', { id });
   assert.equal((await one('select invite from ev_events where id = $1', [id])).invite.link, true);
   const { token } = await one('select token from ev_links where event_id = $1', [id]);
   assert.doesNotMatch(JSON.stringify(await t.look(lee, 'events_open', { event: id })), new RegExp(token));
   assert.match((await t.does(out, 'events_join', { link: `https://one.ufsolargators.org/events/#/events/join/${token}` })).done, /Joined/);
+  await t.refused(/is in the past/, lee, 'events_repeat', { title: 'Weekly', start: local(-2, '18:00'), invite: { people }, until: local(24) });
   await t.does(lee, 'events_repeat', { title: 'Weekly', start: local(2, '18:00'), end: local(2, '19:00'), invite: { people }, until: local(24), skip: [local(9)] });
   assert.equal((await t.waiting(lee))[0].facts.items.length, 3);
   await t.confirm(lee);
@@ -288,6 +291,73 @@ await test('categories, lists and question sets are saved by who makes events', 
   const seen = await t.look(mel, 'events_setup');
   assert.equal(seen.categories.find((c) => c.name === 'Socials').color, 'pink');
   assert.deepEqual(seen.question_sets, [], 'as on the page: only for who makes events');
+});
+await test('a reminder that would go out right away needs a yes', async () => {
+  const soon = new Date(Date.now() + 30 * 6e4).toLocaleString('sv-SE', { timeZone: 'America/New_York' }).slice(0, 16);
+  const before = await mails();
+  await t.refused(/within the hour.*events_save_and_tell/, lee, 'events_save', { title: 'Now', start: soon, invite: { people }, remind_hour_before: true });
+  const now = (await t.does(lee, 'events_save', { title: 'Now', start: soon, invite: { people } })).id;
+  const version = async (e) => (await t.look(lee, 'events_open', { event: e })).version;
+  await t.refused(/within the hour/, lee, 'events_save', { event: now, version: await version(now), remind_hour_before: true });
+  await t.does(lee, 'events_save', { event: now, version: await version(now), place: 'Shop' });
+  const later = (await t.does(lee, 'events_save', { title: 'Later', start: local(3, '10:00'), invite: { people }, remind_hour_before: true })).id;
+  await t.refused(/within the hour/, lee, 'events_save', { event: later, version: await version(later), start: soon });
+  await db.query('select evx_remind_hour()');
+  assert.equal(await mails(), before, 'nobody got an email without a yes');
+  await t.does(lee, 'events_save_and_tell', { event: now, remind_hour_before: true });
+  assert.match((await t.waiting(lee))[0].facts.warning, /reminder by email in the next minutes/);
+  await t.confirm(lee);
+  await db.query('select evx_remind_hour()');
+  assert.ok(await mails() > before);
+  await t.does(lee, 'events_repeat', { title: 'Weekly soon', start: soon, invite: { people }, until: local(10), remind_hour_before: true });
+  assert.match((await t.waiting(lee))[0].facts.warning, /reminder by email/);
+  await t.by(lee, 'ai_request_decide', (await t.waiting(lee))[0].id, false);
+});
+
+await test('every field somebody says yes to is on the page', async () => {
+  const no = async () => t.by(lee, 'ai_request_decide', (await t.waiting(lee))[0].id, false);
+  const ev = async (title, days = 9) => (await t.does(lee, 'events_save', { title, start: local(days, '18:00'), invite: { people } })).id;
+  const [a, b] = [await ev('Alpha'), await ev('Beta')];
+  const role = (await one("select label from roles where key = 'treasurer'")).label;
+  const all1 = { title: 'Big one', start: local(9, '18:00'), end: local(9, '20:00'), place: 'Shop', notes: 'Bring gloves', category: 'Socials', invite: { everyone: false, people, divisions: [p2.division], subsystems: [p1.name], positions: [role] }, host: 'Mel Member', cohosts: ['Max Member'],
+    ask_coming: true, walk_ins: true, remind_hour_before: true, late_after_minutes: 10, teams_link: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc1%40thread.v2/0?context=%7b%7d', questions: [{ question: 'Size?', answer: 'choice', needed: true, choices: ['S', 'M'] }], note: 'Because' };
+  await t.does(lee, 'events_save_setup', { kind: 'category', name: 'Talks', color: 'teal' });
+  const others = { category: 'Talks', 'invite.divisions.0': p1.division, 'invite.subsystems.0': p2.name, 'invite.positions.0': 'Chief Engineer', 'invite.people.0': 'Ola Outside', teams_link: 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc2%40thread.v2/0?context=%7b%7d' };
+  await t.does(lee, 'events_save_and_tell', all1, { other: others });
+  await no();
+  await t.does(lee, 'events_save_and_tell', { event: a, start: local(10, '18:00') }, { other: { event: b } });
+  await no();
+  const { remind_hour_before, ...rest } = all1;
+  await t.does(lee, 'events_repeat', { ...rest, remind_hour_before, until: local(24), skip: [local(16)], email: true }, { other: { ...others, 'skip.0': local(23) } });
+  await no();
+  await t.does(lee, 'events_cancel', { event: a, reason: 'Rain', note: 'x' }, { other: { event: b } });
+  await no();
+  await t.does(lee, 'events_remind', { event: a, note: 'x' }, { other: { event: b } });
+  await no();
+  await t.does(lee, 'events_excuse_rest', { event: a, reason: 'Storm', note: 'x' }, { other: { event: b } });
+  await no();
+  await t.does(lee, 'events_delete', { kind: 'event', id: a, note: 'x' }, { other: { id: b } });
+  await no();
+  await t.does(lee, 'events_link', { kind: 'event', id: a, action: 'on', note: 'x' }, { other: { id: b } });
+  await no();
+  const polls = [];
+  for (const title of ['Poll one', 'Poll two']) polls.push((await t.does(lee, 'events_save_poll', { title, days: [local(12), local(13)], from: '16:00', to: '20:00', ask: { people } })).id);
+  const { cohosts, note, notes } = all1;
+  await t.does(lee, 'events_email_poll', { title: 'Ask', notes, ask: { ...all1.invite }, days: [local(12), local(13)], from: '16:00', to: '20:00', step_minutes: 30, meeting_minutes: 60, must_come: ['Max Member'], cohosts, maybe_allowed: true, show_names: true, answer_by: local(11, '20:00'), note },
+    { other: { 'ask.divisions.0': p1.division, 'ask.subsystems.0': p2.name, 'ask.positions.0': 'Chief Engineer', 'ask.people.0': 'Ola Outside', from: '17:00', to: '21:00', step_minutes: 60, meeting_minutes: 90 } });
+  await no();
+  await t.does(lee, 'events_email_poll', { poll: polls[0], ask: { people: [...people, 'Ola Outside'] } }, { other: { poll: polls[1] } });
+  await no();
+  await t.does(lee, 'events_pick_time', { poll: polls[0], start: `${local(12)} 17:00`, minutes: 90, title: 'Meeting', place: 'Shop', note }, { other: { poll: polls[1], start: `${local(12)} 18:00` } });
+  await no();
+  const scheds = [], shifts = [];
+  for (const title of ['Sched one', 'Sched two']) { const s = (await t.does(lee, 'events_save_schedule', { title, ask: { people }, how: 'sign_up' })).id; scheds.push(s); shifts.push((await t.does(lee, 'events_save_shift', { schedule: s, start: local(6, '10:00'), end: local(6, '12:00') })).id); }
+  await t.does(lee, 'events_publish', { schedule: scheds[0], what: 'publish', email: true, note }, { other: { schedule: scheds[1] } });
+  await no();
+  await t.does(lee, 'events_change_shift', { shift: shifts[0], action: 'move', start: local(6, '11:00'), end: local(6, '13:00'), note }, { other: { shift: shifts[1] } });
+  await no();
+  await t.does(lee, 'events_change_shift', { shift: shifts[0], action: 'cancel', reason: 'Late truck' });
+  await no();
 });
 await db.close();
 done();
