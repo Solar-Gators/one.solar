@@ -154,13 +154,15 @@ export async function signOut(page) {
   await expect(page.locator('#auth-form')).toBeVisible();
 }
 
-/** "+ Create" in the top bar (shared/frame.js), then the item whose link ends with `hrefEnd` (e.g. '#/events/new'). */
+/** "+ Create" or "+ New" in the top bar (shared/frame.js), then the item whose link ends with `hrefEnd` (e.g. '#/events/new'). */
 export async function createFromMenu(page, hrefEnd) {
   // a page's own button may be in its place; the arrow beside it opens the menu then (shared/main-action.js)
   const more = page.locator('.os-create-more');
   await page.locator('.os-create-btn').waitFor();
   await (await more.isVisible() ? more : page.locator('.os-create-btn')).click();
   const entry = page.locator(`.os-create-pop a[href$="${hrefEnd}"]`);
+  const others = page.locator('[data-os-create-others]');   // "+ New": what other apps make is one step further
+  if (!(await entry.isVisible()) && await others.isVisible()) await others.click();
   if (await entry.isVisible()) return entry.click();
   await page.keyboard.press('Escape');   // left out of the menu: the orange button itself does it here
   await page.click('.os-create-btn');

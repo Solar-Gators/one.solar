@@ -33,7 +33,8 @@ app's stylesheet: dark mode only follows the variables.
   left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
   parts of the breadcrumb before the last are links one level up.
 - **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
-  (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. Buttons that
+  (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. An app with two
+  or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that
   add something inside the page are plain. A form's Save stays orange.
 
 ## Lists and tables
