@@ -1,7 +1,7 @@
 /**
  * ai — the address a person's own AI connects to: https://<project>.supabase.co/functions/v1/ai
  *
- * Deployed at each merge (supabase/config.toml), for Admins only at first. Until the steps in docs/ai-access.md are done it
+ * Deployed at each merge (supabase/config.toml), for everyone on the team (133). Until the steps in docs/ai-access.md are done it
  * answers every call with 401 or a refusal: nobody has a sign-in it accepts, and the database has it turned off.
  *
  * It holds no power of its own. It uses the public key and the caller's own token, never the service key, so the database

@@ -167,4 +167,5 @@ export const MIGRATIONS = [
   '165_division_look.sql',
   '166_whos_going.sql',
   '167_more_in_one_look.sql',
+  '168_ai_abilities.sql',
 ];

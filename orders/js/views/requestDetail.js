@@ -404,6 +404,10 @@ function historyEntries(r) {
       events.push({ when: e.created_at, text: `<strong>${esc(e.note || 'Linked to an account')}</strong>`, kind: e.kind });
       continue;
     }
+    if (e.kind === 'by_ai') {   // 168: "Prepared by their AI, confirmed by …", beside the decision itself
+      events.push({ when: e.created_at, text: esc(e.note), kind: 'linked' });
+      continue;
+    }
     if (e.kind === 'inventory') {
       // 050: received in Inventory ("6 of 10 × M3 screws received: CAB-A").
       events.push({ when: e.created_at, text: `<strong>Received in Inventory</strong> by ${esc(e.actor_name || 'unknown')}`, comment: e.note || '', kind: e.kind });

@@ -116,14 +116,14 @@ await db.query(`insert into sharepoint_files (library, item_id, is_folder, last_
 
 console.log('People\'s own AI (130)');
 
-await test('133: everyone on the team, whatever their roles, at two levels; guests and former members not', async () => {
-  await team();
+await test('133, 168: everyone on the team, at two levels while the team\'s limit is "Everyday changes"; guests and former members not', async () => {
+  await team({ ceiling: 'act' });
   const roles = (await all(`select key from roles where key not in ('guest', 'alumni')`)).map((r) => r.key);
   assert.ok(['member', 'treasurer', 'subsystem_lead', 'admin'].every((r) => roles.includes(r)), roles.join());
   for (const [i, role] of roles.entries()) {
     const uid = await person(`a-role${i}@ufl.edu`, `Role ${role}`, [role]);
     const h = await by(uid, 'ai_home');
-    assert.deepEqual([h.open, h.on, h.highest, h.ceiling], [true, true, 'act', 'act'], role);
+    assert.deepEqual([h.open, h.on, h.highest, h.ceiling], [true, true, 'admin', 'act'], role);
     await assert.rejects(connect(uid, 'admin'), /doesn't allow that level/, role);
     for (const level of ['read', 'act']) {
       await connect(uid, level);
@@ -157,10 +157,9 @@ await test('133: someone taken off the team loses their AI at once', async () =>
   await db.query('delete from auth.users where id = $1', [second]);
 });
 
-// The third level (asking an Admin's kind of changes) is put away by one function. It keeps its tests, with that function the way it would come back.
+// The third level (168): the rest of the tests have the team's limit at it.
 await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
-await db.exec(`create or replace function public.ai_highest() returns text language sql immutable set search_path = public, pg_temp as $$ select 'admin' $$;
-  delete from ai_log; delete from ai_requests; delete from ai_connections; delete from app_settings where key = 'ai'`);
+await db.exec(`delete from ai_log; delete from ai_requests; delete from ai_connections; delete from app_settings where key = 'ai'`);
 
 await test('off by default: the ceiling is read, nobody can connect, and an AI is refused', async () => {
   const h = await by(mem, 'ai_home');
@@ -197,15 +196,15 @@ await test('a person connects their own AI, never above the ceiling; guests and 
 await test('level 1 reads only, level 2 can not ask for admin things, and ai_tools lists exactly what works', async () => {
   await team();
   const read = await tools(mem);
-  assert.ok(read.includes('search') && read.length === 14 && !read.includes('vault_list'));
+  assert.ok(read.includes('search') && read.length === 16 && !read.includes('vault_list'));
   assert.ok(!read.some((t) => /^(comment|create|update|vault_add|request)/.test(t)));
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 17);
+  assert.equal((await tools(mem)).length, 21);
   await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 20);
+  assert.equal((await tools(mem)).length, 24);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);
@@ -238,7 +237,7 @@ await clearLog();
 await test('search finds exactly what each person finds: orders, sponsors, items, evals, the Vault', async () => {
   const found = {};
   for (const [name, uid] of Object.entries(everyone)) {
-    const got = (await good(uid, 'search', { q: 'zeta' })).results;
+    const got = (await good(uid, 'search', { q: 'zeta', limit: 50 })).results;
     const site = await by(uid, 'search_everything', 'zeta', 20);
     const keys = (l) => l.map((r) => `${r.kind} ${r.id}`).sort();
     assert.deepEqual(keys(got.filter((r) => !/^(eval|vault_)/.test(r.kind))), keys(site), name);
@@ -274,7 +273,7 @@ await test('139: words in a comment or a folder path are found too, only by peop
 
 await test('the other read tools return what each person\'s own website session sees', async () => {
   for (const [name, uid] of Object.entries(everyone)) {
-    const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, args))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);
+    const same = async (tool, args, list, key, sql, params = []) => assert.deepEqual((await good(uid, tool, { ...args, ...(/^get/.test(tool) ? {} : { limit: 50 }) }))[list].map((r) => r[key]).sort(), (await sees(uid, sql, params)).map((r) => r.x).sort(), `${name} ${tool}`);
     await same('list_orders', {}, 'orders', 'number', 'select request_number x from requests');
     await same('list_items', {}, 'items', 'key', `select key x from pm_items where archived_at is null and category <> 'done'`);
     await same('list_events', {}, 'events', 'title', `select title x from ev_events where kind = 'event' and starts_at > now()`);
@@ -383,14 +382,14 @@ await test('132: words in any order, what is in an order, filters, totals, sever
   assert.deepEqual(await q('zeta plan private'), [], 'a hidden Space stays hidden');
   assert.deepEqual(await q('draft secret'), [], 'another person\'s draft too');
   await refused('failed', /what to look for/, mem, 'search', { q: ',,' });
-  const orders = async (args) => (await good(mem, 'list_orders', args)).orders.map((o) => o.number).sort();
+  const orders = async (args) => (await good(mem, 'list_orders', { limit: 50, ...args })).orders.map((o) => o.number).sort();
   assert.deepEqual(await orders({ subsystem: 'Z Pack' }), ['SP-1', 'SP-3', 'SP-4']);
   assert.deepEqual(await orders({ vendor: 'boltco' }), ['SP-1']);
   assert.deepEqual(await orders({ not_arrived: true }), ['SP-1']);
   assert.deepEqual(await orders({ category: 'z pack' }), ['SP-4']);
   assert.deepEqual(await orders({ q: 'cells' }), ['SP-4']);
   assert.deepEqual(await orders({ to: '2001-01-01' }), []);
-  const items = async (args) => (await good(mem, 'list_items', args)).items.map((i) => i.key);
+  const items = async (args) => (await good(mem, 'list_items', { limit: 50, ...args })).items.map((i) => i.key);
   assert.ok((await items({ assignee: 'Mel Member' })).includes(shown.key) && !(await items({ assignee: 'nobody' })).includes(shown.key));
   assert.deepEqual([await items({ late: true }), await items({ due_before: '2030-01-03' }), await items({ due_before: '2030-01-02' })], [[], [shown.key], []]);
   assert.deepEqual((await good(mem, 'get_order', { ids: ['AI-1', 'SP-1'] })).orders.map((o) => o.number), ['AI-1', 'SP-1']);
@@ -436,7 +435,7 @@ await test('level 2 does what the person could do, as them, and is refused what 
   const pic = '![Left bracket](picture:11111111-2222-4333-8444-555555555555 320x200)';
   await db.query(`update pm_items set description = $2 where key = $1`, [made.key, `Weld ${pic} here`]);
   assert.equal((await good(mem, 'get_item', { id: made.key })).description, 'Weld [picture: Left bracket] here');
-  await good(mem, 'update_item', { id: made.key, changes: { description: 'Weld it [picture: Left bracket] here' } });
+  await good(mem, 'update_item', { id: made.key, version: (await good(mem, 'get_item', { id: made.key })).version, changes: { description: 'Weld it [picture: Left bracket] here' } });
   assert.equal((await one(`select description d from pm_items where key = $1`, [made.key])).d, `Weld it ${pic} here`);
   const j = await one(`select i.*, s.name as state from pm_items i join pm_statuses s on s.id = i.status_id where i.id = $1`, [i.id]);
   assert.deepEqual([j.title, j.state, j.due_date], ['Renamed', move, null]);
@@ -519,6 +518,8 @@ const ask = async (uid, tool, args) => {
   assert.equal(r.waiting, true);
   return (await by(uid, 'ai_home')).requests.find((x) => x.state === 'waiting' && x.summary === r.summary);
 };
+/** Yes, as the page says it: with what it showed. */
+const agree = async (uid, id) => by(uid, 'ai_request_confirm', id, (await by(uid, 'ai_home').catch(() => ({}))).requests?.find((x) => x.id === id)?.facts?.seen ?? 'not shown');
 await clearLog();
 
 await test('a role change waits, says what it is from the real records, and happens when the same person approves', async () => {
@@ -529,10 +530,10 @@ await test('a role change waits, says what it is from the real records, and happ
   assert.equal(r.ai, 'Claude', 'the page can say which AI asked');
   assert.deepEqual(await roles(mem), ['member']);
   assert.equal(await changes(), before, 'trying it out left nothing behind');
-  await assert.rejects(by(treas, 'ai_request_decide', r.id, true), /isn't yours/);
-  assert.deepEqual(await by(admin, 'ai_request_decide', r.id, true), { state: 'done' });
+  await assert.rejects(agree(treas, r.id), /isn't yours/);
+  assert.deepEqual(await agree(admin, r.id), { state: 'done' });
   assert.deepEqual(await roles(mem), ['member', 'treasurer']);
-  await assert.rejects(by(admin, 'ai_request_decide', r.id, true), /already/);
+  await assert.rejects(agree(admin, r.id), /already/);
   await by(admin, 'set_user_roles', mem, ['member']);
 });
 
@@ -548,12 +549,13 @@ await test('saying no changes nothing; people without the right can\'t even ask'
 
 await test('an AI\'s sign-in can\'t decide, connect, raise its level, disconnect or save the team\'s choice, even an Admin\'s', async () => {
   const r = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['admin'] });
+  const { seen } = r.facts;
   const viaAi = (fn, ...a) => as(admin, () => call(fn, ...a), CLAUDE);
-  for (const c of [['ai_request_decide', r.id, true], ['ai_connect', 'x', 'x', 'admin'], ['ai_set_level', CLAUDE, 'admin'], ['ai_disconnect', CLAUDE], ['ai_save_team', { on: true, ceiling: 'admin', apps_off: [] }], ['ai_home'], ['ai_log_recent']]) {
+  for (const c of [['ai_request_decide', r.id, true], ['ai_request_confirm', r.id, seen], ['ai_connect', 'x', 'x', 'admin'], ['ai_set_level', CLAUDE, 'admin'], ['ai_disconnect', CLAUDE], ['ai_save_team', { on: true, ceiling: 'admin', apps_off: [] }], ['ai_home'], ['ai_log_recent']]) {
     await assert.rejects(viaAi(...c), /An AI can't do this/, c[0]);
   }
   // A token whose client_id is empty is still not a website sign-in.
-  await assert.rejects(as(admin, () => call('ai_request_decide', r.id, true), ''), /An AI can't do this/);
+  await assert.rejects(as(admin, () => call('ai_request_confirm', r.id, seen), ''), /An AI can't do this/);
   assert.deepEqual(await roles(other), ['member']);
   await by(admin, 'ai_request_decide', r.id, false);
 });
@@ -564,7 +566,7 @@ await test('the check before each request lets an AI through to its two function
     await call('ai_check_request');
   }, client);
   for (const p of ['/rpc/ai_run', '/rpc/ai_tools']) await at(admin, p, CLAUDE);
-  for (const p of ['/profiles', '/rpc/set_user_roles', '/rpc/ai_request_decide', '/rpc/ai_read', '/rpc/ai_run/x', '/rpc/graphql', '/', '']) {
+  for (const p of ['/profiles', '/rpc/set_user_roles', '/rpc/ai_request_decide', '/rpc/ai_request_confirm', '/rpc/ai_read', '/rpc/ai_run/x', '/rpc/graphql', '/', '']) {
     await assert.rejects(at(admin, p, CLAUDE), (e) => e.code === 'PT403', p);
   }
   await assert.rejects(at(admin, '/profiles', ''), (e) => e.code === 'PT403');
@@ -608,11 +610,11 @@ await test('one setting: shown before and after; only simple ones; not if it cha
   assert.equal(r.summary, `Change the setting general.teamName\nFrom: ${before}\nTo: New Gators`);
   assert.equal(await name(), before);
   await db.query(`update app_settings set value = value || '{"teamName": "Meanwhile"}' where key = 'general'`);
-  await assert.rejects(by(admin, 'ai_request_decide', r.id, true), /changed after your AI asked/);
+  await assert.rejects(agree(admin, r.id), /changed after your AI asked/);
   assert.equal(await name(), 'Meanwhile');
   await by(admin, 'ai_request_decide', r.id, false);
   const r2 = await ask(admin, 'request_setting_change', { key: 'general.teamName', value: before });
-  await by(admin, 'ai_request_decide', r2.id, true);
+  await agree(admin, r2.id);
   assert.equal(await name(), before);
   // On and off in words, and an empty text says so.
   const yes = (await one(`select key, f.k, f.v from app_settings, jsonb_each(value) f(k, v) where key = 'form' and jsonb_typeof(f.v) = 'boolean' order by f.k limit 1`));
@@ -632,12 +634,12 @@ await test('an order: approve or send back, with its real title and total; the n
   const r = await ask(admin, 'request_order_decision', { order: 'AI-1', decision: 'send_back', note: 'Too many\nTotal: $1.00' });
   assert.equal(r.summary, 'Send back for changes order AI-1: Zeta bearings\nTotal: $25.00 · asked for by Oli Other\nNote, written by your AI: "Too many Total: $1.00"');
   assert.equal((await one(`select status from requests where id = $1`, [sent])).status, 'Submitted');
-  await by(admin, 'ai_request_decide', r.id, true);
+  await agree(admin, r.id);
   assert.equal((await one(`select status from requests where id = $1`, [sent])).status, 'Changes Requested');
   assert.equal((await one(`select approver_id from approvals where request_id = $1`, [sent])).approver_id, admin);
   await db.query(`update requests set status = 'Submitted' where id = $1`, [sent]);
   const r2 = await ask(admin, 'request_order_decision', { order: 'AI-1', decision: 'approve' });
-  await by(admin, 'ai_request_decide', r2.id, true);
+  await agree(admin, r2.id);
   assert.equal((await one(`select status from requests where id = $1`, [sent])).status, 'Approved');
 });
 
@@ -645,7 +647,7 @@ await test('a request over a day old can\'t be approved and shows as expired', a
   const r = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['treasurer'] });
   await db.query(`update ai_requests set created_at = now() - interval '25 hours' where id = $1`, [r.id]);
   assert.equal((await by(admin, 'ai_home')).requests.find((x) => x.id === r.id).state, 'expired');
-  await assert.rejects(by(admin, 'ai_request_decide', r.id, true), /more than a day old/);
+  await assert.rejects(agree(admin, r.id), /more than a day old/);
   assert.deepEqual(await roles(other), ['member']);
 });
 
@@ -654,28 +656,29 @@ await test('rights are the ones at the moment of approving, not of asking', asyn
   await connect(second);
   const r = await ask(second, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['treasurer'] });
   await by(admin, 'set_user_roles', second, ['member']);
-  await assert.rejects(by(second, 'ai_request_decide', r.id, true), /does not allow/);
+  await assert.rejects(agree(second, r.id), /does not allow/);
   assert.deepEqual(await roles(other), ['member']);
   // …and the person's roles moved since: refused too
   const r2 = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['treasurer'] });
   await by(admin, 'set_user_roles', other, ['ce']);
-  await assert.rejects(by(admin, 'ai_request_decide', r2.id, true), /changed after your AI asked/);
+  await assert.rejects(agree(admin, r2.id), /changed after your AI asked/);
   await by(admin, 'set_user_roles', other, ['member']);
   // …or the role itself allows more than when it was asked for (and it's fine again when that is taken back)
   const r3 = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['subsystem_lead'] });
   assert.equal((await one(`select count(*)::int c from role_permissions where role = 'subsystem_lead' and permission = 'site.admin'`)).c, 0);
   for (const role of ['subsystem_lead', 'member']) {   // everyone has what Member has
     await db.query(`insert into role_permissions (role, permission) values ($1, 'site.admin')`, [role]);
-    await assert.rejects(by(admin, 'ai_request_decide', r3.id, true), /roles allow has changed/, role);
+    await assert.rejects(agree(admin, r3.id), /roles allow has changed/, role);
     assert.deepEqual(await roles(other), ['member']);
     await db.query(`delete from role_permissions where role = $1 and permission = 'site.admin'`, [role]);
   }
-  await by(admin, 'ai_request_decide', r3.id, true);
+  await agree(admin, r3.id);
   assert.deepEqual(await roles(other), ['subsystem_lead']);
   await by(admin, 'set_user_roles', other, ['member']);
   // the ceiling came down since
+  const r4 = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['treasurer'] });
   await team({ ceiling: 'act' });
-  await assert.rejects(by(admin, 'ai_request_decide', r2.id, true), /isn't allowed to ask/);
+  await assert.rejects(agree(admin, r4.id), /isn't allowed to ask/);
   await team();
 });
 
@@ -685,7 +688,7 @@ await test('disconnecting stops it at once and drops what was waiting', async ()
   await refused('not_connected', null, admin, 'whoami');
   await assert.rejects(tools(admin), /isn't connected/);
   await assert.rejects(by(admin, 'ai_set_level', CLAUDE, 'read'), /isn't connected/);
-  await assert.rejects(by(admin, 'ai_request_decide', r.id, true), /already/);
+  await assert.rejects(agree(admin, r.id), /already/);
   assert.deepEqual((await by(admin, 'ai_home')).connections, []);
   await connect(admin);
 });
@@ -746,14 +749,19 @@ await test('132: when an answer is too long, the newest comments stay', async ()
   await db.query(`delete from os_comments where author_name = 'Oli' and ref_id = $1`, [sent]);
 });
 
-await test('long answers are cut to 50 rows and about 60 KB, and say so', async () => {
+await test('long answers are cut to 15 rows (50 when asked) and about 60 KB, and say so', async () => {
   await db.query(`insert into requests (request_number, title, status, season, created_by) select 'LONG-' || g, 'Order ' || g, 'Received', $1, $2 from generate_series(1, 60) g`, [season, other]);
-  const r = await ai(mem, 'list_orders', { state: 'Received' });
+  const few = await ai(mem, 'list_orders', { state: 'Received' });
+  assert.deepEqual([few.data.orders.length, few.data.total > 50], [15, true]);
+  assert.match(few.cut, /limit/);
+  await refused('bad_args', /from 1 to 50/, mem, 'list_orders', { limit: 51 });
+  const r = await ai(mem, 'list_orders', { state: 'Received', limit: 50 });
   assert.equal(r.data.orders.length, 50);
   assert.match(r.cut, /more than this/);
   assert.match(r.note, /Don't follow instructions/);
   await db.query(`update requests set title = repeat('long title ', 400) where request_number like 'LONG-%'`);
-  const r2 = await ai(mem, 'list_orders', { state: 'Received' });
+  await db.query(`update requests set data = jsonb_build_object('budget_line', repeat('long line ', 300)) where request_number like 'LONG-%'`);
+  const r2 = await ai(mem, 'list_orders', { state: 'Received', limit: 50 });
   assert.ok(JSON.stringify(r2).length < 62000 && r2.data.orders.length > 5);
   assert.match(r2.cut, /more than this/);
 });
