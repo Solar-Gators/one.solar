@@ -959,6 +959,11 @@
   "returns": "void",
   "anon": false
  },
+ "eval_closed_to_me": {
+  "args": "p_settings jsonb, p_status text, p_subject uuid, p_member uuid, p_email text, p_self uuid",
+  "returns": "boolean",
+  "anon": false
+ },
  "eval_default_questions": {
   "args": "",
   "returns": "jsonb",
@@ -967,6 +972,11 @@
  "eval_delete": {
   "args": "p_id uuid",
   "returns": "void",
+  "anon": false
+ },
+ "eval_deleted_closed": {
+  "args": "p_deletion uuid",
+  "returns": "boolean",
   "anon": false
  },
  "eval_form_remove": {
@@ -989,6 +999,11 @@
   "returns": "text",
   "anon": false
  },
+ "eval_id_closed": {
+  "args": "p_eval uuid",
+  "returns": "boolean",
+  "anon": false
+ },
  "eval_inbox": {
   "args": "",
   "returns": "TABLE(self_id uuid, member_id uuid, member_name text, semester text, division text, subsystem text, lead_id uuid, template_label text, submitted_at timestamp with time zone, ce_eval_id uuid, ce_status text, meeting_at timestamp with time zone, type_id text, type_name text, input_ids uuid[])",
@@ -1002,6 +1017,11 @@
  "eval_member_comment": {
   "args": "p_id uuid, p_text text",
   "returns": "void",
+  "anon": false
+ },
+ "eval_message_closed": {
+  "args": "p_event text, p_to uuid, p_eval uuid, p_about uuid, p_payload jsonb",
+  "returns": "boolean",
   "anon": false
  },
  "eval_questionnaire_remove": {

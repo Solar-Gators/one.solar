@@ -124,11 +124,21 @@ test('an Admin who can open every eval is told no more about their own than anyo
   // and somebody else's queue isn't theirs, though they may open the evals in it
   await person(page, 5, 'Isla Ishikawa');
   await self(page, 5, uid(5), 'Isla Ishikawa');
-  await evaluation(page, 6, uid(5), 'Isla Ishikawa', { status: 'final', from: id(5) });
+  await evaluation(page, 6, uid(5), 'Isla Ishikawa', { status: 'final', from: id(5), ratings: [4, 4, 4] });
   await list(page);
   await expect(page.locator('.ev-rows')).toContainText('Isla Ishikawa');
   expect(await card(page).innerHTML()).toBe(before);
   await expect(page.locator('.ev-queue')).toHaveCount(0);
+  // nor do the list, their self-eval, the evaluation's own address or the Summary (174)
+  await expect(page.locator('.ev-rows tr[data-id]')).toHaveCount(2);
+  await expect(page.locator(`.ev-rows tr[data-id="${id(2)}"]`)).toHaveCount(0);
+  await page.goto(`/evals/#/evals/${id(1)}`);
+  await expect(page.locator('#main')).toContainText('Submitted to');
+  await expect(page.locator('#main')).not.toContainText('is ready');
+  await page.goto(`/evals/#/evals/${id(2)}`);
+  await expect(page.locator('#main')).toContainText("Can't open this evaluation");
+  await page.goto('/evals/#/summary');
+  await expect(page.locator('.kpi', { hasText: 'Evals counted' }).locator('.v')).toHaveText('1');
   expect(problems).toEqual([]);
 });
 
