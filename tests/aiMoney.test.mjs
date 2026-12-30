@@ -61,18 +61,14 @@ await test('a purchase is added, changed and deleted; nothing goes in twice or w
   await t.refused(/website|finances_purchase_done/, tia, 'finances_add_purchase', { description: 'Glue', amount: 3, step: 'Received' });
   const p = await one(tape);
   assert.deepEqual([p.category, p.amount], ['Cells', 30]);
-  const r = await t.does(tia, 'finances_change_purchases', { purchases: [{ id: tape, version: p.version, notes: 'For the pack', step: 'Request sent' }] });
+  const r = await t.does(tia, 'finances_change_purchase', { id: tape, version: p.version, notes: 'For the pack', step: 'Request sent' });
   assert.equal(r.was[0].notes, '');
-  await t.refused(/changed since/, tia, 'finances_change_purchases', { purchases: [{ id: tape, version: p.version, amount: 5 }] });
+  await t.refused(/changed since/, tia, 'finances_change_purchase', { id: tape, version: p.version, amount: 5 });
   await yes('finances_purchase_done', { purchase: tape, step: 'Received', version: (await one(tape)).version });
   assert.equal((await one(tape)).step, 'Received');
   const junk = (await buy({ description: 'Mistake', amount: 1 })).id;
   await yes('finances_delete', { purchase: junk });
-  const d = await t.look(tia, 'finances_deleted');
-  assert.equal(d.deleted[0].name, 'Mistake');
-  await t.does(tia, 'finances_put_back', { id: d.deleted[0].id });
-  assert.equal((await one(junk)).description, 'Mistake');
-  await yes('finances_delete', { purchase: junk });
+  await t.refused(/no purchase/, tia, 'finances_purchase', { purchase: 'Mistake' });
 });
 
 let paid;
@@ -81,10 +77,10 @@ await test('several at once, orders too: all or none', async () => {
   paid = n;
   const [l] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;
   const p = await one(tape);
-  await t.refused(/changed since/, tia, 'finances_change_purchases', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: 'x', category: 'Cells' }] });
+  await t.refused(/changed since/, tia, 'finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: 'x', category: 'Cells' }] });
   assert.equal((await one(tape)).notes, 'For the pack');
-  await t.refused(/on the order/, tia, 'finances_change_purchases', { purchases: [{ id: n, version: l.version, amount: 3 }] });
-  await t.does(tia, 'finances_change_purchases', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: l.version, category: 'Cells', notes: 'mine' }] });
+  await t.refused(/on the order/, tia, 'finances_change_purchase', { id: n, version: l.version, amount: 3 });
+  await yes('finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: l.version, category: 'Cells', notes: 'mine' }] });
   const [after] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;
   assert.deepEqual([after.category, after.notes], ['Cells', 'mine']);
 });
@@ -206,7 +202,7 @@ await test('every line, total and month is what the page works out', async () =>
   await t.by(tia, 'save_purchase', null, J({ season, description: 'Loose', amount: '9', dept_status: 'paid' }));
   const gone = await order({ title: 'Never came' }, '50');
   const row = (await t.look(tia, 'finances_purchases', { q: gone })).purchases[0];
-  await t.does(tia, 'finances_change_purchases', { purchases: [{ id: gone, version: row.version, step: 'Quote asked' }] });
+  await t.does(tia, 'finances_change_purchase', { id: gone, version: row.version, step: 'Quote asked' });
   const off = await order({ title: 'Off' }, '7');
   await receive(off);
   await yes('finances_refund', { order: off, amount: 4 });
@@ -270,7 +266,7 @@ await test('a sponsor is added, contacted, promised to, changed; money in only w
   await yes('sponsors_tag', { tag: 'local', to: 'near' }, bea);
   assert.deepEqual((await t.look(bea, 'sponsors_open', { sponsor: id })).tags.sort(), ['boxes', 'near']);
   await yes('sponsors_delete', { sponsor: id }, bea);
-  await t.does(bea, 'sponsors_put_back', { id: (await t.look(bea, 'sponsors_deleted')).deleted[0].id });
+  await t.by(bea, 'restore_deleted_record', (await t.one("select id from deleted_records where kind = 'sponsor_card' order by id desc limit 1")).id);
   assert.equal((await t.look(bea, 'sponsors_open', { sponsor: id })).name, 'Uline');
 });
 
@@ -278,18 +274,36 @@ await test('past sponsors, the same ones under two names, claiming, and the boar
   const old = await t.by(bea, 'save_sponsor_card', null, J({ name: 'Tilton Engineering', season: `${y - 1}-${y}`, stage: 'received', amount: '50' }));
   const past = await t.look(bea, 'sponsors_past');
   assert.deepEqual(past.sponsors.map((x) => [x.name, x.gave]), [['Tilton Engineering', 50]]);
-  await t.does(bea, 'sponsors_again', { ids: [old] });
+  await yes('sponsors_again', { ids: [old] }, bea);
   assert.equal((await t.look(bea, 'sponsors_past')).total, 0);
   await t.refused(/already/, tia, 'sponsors_claim', { sponsor: 'Uline', on: true });
   await t.does(tia, 'sponsors_claim', { sponsor: 'Tilton', on: true });
   await t.does(tia, 'sponsors_contact', { sponsor: 'Tilton', note: 'Called' });
-  await t.does(bea, 'sponsors_same', { sponsor: 'Tilton', same: true, as: 'Uline' });
+  await yes('sponsors_same', { sponsor: 'Tilton', same: true, as: 'Uline' }, bea);
   assert.equal((await t.look(bea, 'sponsors_open', { sponsor: 'Uline' })).other_years.length, 2);
   await yes('sponsors_settings', { add: 'Contract sent', after: 'In talks' }, bea);
   assert.deepEqual((await t.look(bea, 'sponsors_list')).stages.slice(2, 4), ['In talks', 'Contract sent']);
   await yes('sponsors_settings', { stage: 'Contract sent', remove: true }, bea);
   await t.refused(/./, tia, 'sponsors_settings', { stage: 'In talks', name: 'X' });
   assert.equal((await t.one(`select value -> 'kinds' ->> 0 k from app_settings where key = 'sponsors'`)).k, 'Sponsorship');
+});
+
+await test('what is sent is shown before the yes, or refused: never left out without a word', async () => {
+  await yes('finances_competition', { name: 'Undo Cup', category: 'Travel', limit_without_approval: 20, from: '2099-01-01', to: '2099-01-03' });
+  await t.refused(/"on".*doesn't go with "undo"/, tia, 'finances_competition_paid_back', { competition: 'Undo Cup', person: 'Mel Member', undo: true, on: '2026-12-01' });
+  await t.refused(/"vendor".*doesn't go with "came_in"/, tia, 'finances_late_money', { season: '2020-2021', kind: 'came_in', amount: 5, on: '2021-08-01', source: 'Alumni', vendor: 'Uline' });
+  await t.refused(/"name".*doesn't go with/, tia, 'finances_steps', { version: (await t.look(tia, 'finances_settings')).version, add: 'Quote in', name: 'Other' });
+  const made = [];
+  for (const d of ['Tie wraps', 'Heat shrink']) { await t.does(tia, 'finances_add_purchase', { description: d, amount: 7, vendor: 'Uline' }); made.push((await t.one('select id from finance_purchases where description = $1', [d])).id); }
+  const purchases = [];
+  for (const id of made) purchases.push({ id, version: (await t.look(tia, 'finances_purchase', { purchase: id })).version, amount: 9, notes: 'Two bags' });
+  await t.does(tia, 'finances_change_many', { purchases });
+  const page = JSON.stringify((await t.waiting(tia))[0].facts);
+  for (const w of ['Tie wraps', 'Heat shrink', '$7.00 → $9.00', 'Two bags']) assert.ok(page.includes(w), w);
+  const costs = async () => (await t.all('select amount from finance_purchases where id = any($1)', [made])).map((x) => Number(x.amount));
+  assert.deepEqual(await costs(), [7, 7]);
+  await t.confirm(tia);
+  assert.deepEqual(await costs(), [9, 9]);
 });
 
 done();

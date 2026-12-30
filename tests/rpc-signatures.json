@@ -149,6 +149,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_change_purchases": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_changed": {
   "args": "p_now jsonb, p_said text, p_changes jsonb, p_name text, p_at text[]",
   "returns": "jsonb",
@@ -207,11 +212,6 @@
  "ai_cut": {
   "args": "p text, p_max integer",
   "returns": "text",
-  "anon": false
- },
- "ai_deleted_list": {
-  "args": "p_kinds text[], a jsonb",
-  "returns": "jsonb",
   "anon": false
  },
  "ai_disconnect": {
@@ -484,6 +484,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_only": {
+  "args": "a jsonb, p_allowed text[], p_with text",
+  "returns": "void",
+  "anon": false
+ },
  "ai_only_start": {
   "args": "p_new text, p_old text",
   "returns": "boolean",
@@ -654,11 +659,6 @@
   "returns": "jsonb",
   "anon": false
  },
- "ai_put_back": {
-  "args": "p_kinds text[], a jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "ai_questions": {
   "args": "p_type uuid",
   "returns": "TABLE(n integer, key text, name text, type text, choices jsonb, needed boolean)",
@@ -799,6 +799,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_steps_seen": {
+  "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
  "ai_stock_done": {
   "args": "p_part uuid, p_done text, r jsonb, p_op uuid",
   "returns": "jsonb",
@@ -826,6 +831,11 @@
  },
  "ai_trip_fields": {
   "args": "t finance_trips, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_trip_kinds": {
+  "args": "p_old jsonb, p_new jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -872,6 +882,11 @@
  "ai_waiting": {
   "args": "p_off jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_was": {
+  "args": "p_old text, p_new text",
+  "returns": "text",
   "anon": false
  },
  "ai_when": {
