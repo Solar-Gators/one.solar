@@ -20,6 +20,20 @@ const stored = async (page) => JSON.parse((await sql(page, 'select v.body from g
 const by = async (page, email, fn, args) => (await sql(page,   // a teammate, on another computer
   `select ${fn}(${args.map((_, i) => `$${i + 2}`).join(', ')}) as r from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), false)) who`, [email, ...args]))[0].r;
 
+/**
+ * A teammate saves in the very moment this person commits theirs (`type`: their key press or leaving the box): the page can't have
+ * looked in between, which it does by itself now and then, and neither change knows of the other.
+ */
+async function meanwhile(page, event, email, id, project, type) {
+  await expect(state(page)).toHaveText('Saved');
+  await page.evaluate(([name, params]) => {
+    window.theirSave = new Promise((ok, no) => addEventListener(name, () => window.fakeSql(`select gw_save($2, (select version from gw_cars where id = $2), $3) as r
+      from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), false)) who`, params).then(() => ok(true), no), { once: true, capture: true }));
+  }, [event, [email, id, project]]);
+  await type();
+  await page.evaluate(() => window.theirSave);
+}
+
 async function become(page, email, path = '/gatorwire/', landmark = '.studio-shell') {
   const [who] = await sql(page, 'select id, email from auth.users where email = $1', [email]);
   await page.evaluate((u) => { const s = JSON.parse(localStorage.getItem('sg-orders-fake-session')); s.user = { ...s.user, ...u }; localStorage.setItem('sg-orders-fake-session', JSON.stringify(s)); }, who);
@@ -185,13 +199,12 @@ test('two people at once: both changes are kept, and the same thing changed twic
   await expect.poll(async () => { const c = (await stored(page)).connectors; return [c.find((x) => x.id === 'J-001').overrides?.manufacturer?.value, c.find((x) => x.id === 'J-001').notes]; }).toEqual(['Deutsch', 'Gia was here']);
   await page.locator('.gw-close').click();
 
-  const { version, text: now } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
+  const { text: now } = await by(page, 'gia@ufl.edu', 'gw_open', [id, null]);
   const next = JSON.parse(now);
   next.dataset.connectors.find((c) => c.id === 'J-004').notes = 'Gia: for the horn';
-  await by(page, 'gia@ufl.edu', 'gw_save', [id, version, JSON.stringify(next)]);
   await shape(page, 'J-004').click();
   await side(page, 'Notes').fill('Eli: for the fan');
-  await side(page, 'Notes').blur();
+  await meanwhile(page, 'focusout', 'gia@ufl.edu', id, JSON.stringify(next), () => side(page, 'Notes').blur());
   await page.locator('.gw-close').click();
   await expect(page.getByRole('dialog', { name: 'Changes that clash' })).toBeVisible();
   await page.getByText('Take theirs').first().click();
@@ -217,12 +230,10 @@ test('the legend belongs to the car: a viewer only reads it, and two people chan
   await expect(card.getByLabel(/^Words for: Light grey box/)).toHaveValue('A plug');   // on this screen too
 
   // The same row both ways: it asks, in words.
-  const { version } = (await sql(page, 'select version from gw_cars')).at(0);
   const theirs = await stored(page);
   theirs.project.legend.rows.find((r) => r.id === 'connector').words = 'Their plug';
-  await by(page, LEAD.email, 'gw_save', [id, version, JSON.stringify({ ...colorProject(), dataset: theirs })]);
   await card.getByLabel(/^Words for: Light grey box/).fill('My plug');
-  await page.keyboard.press('Enter');
+  await meanwhile(page, 'keydown', LEAD.email, id, JSON.stringify({ ...colorProject(), dataset: theirs }), () => page.keyboard.press('Enter'));
   await expect(page.locator('.conflict-item')).toContainText('The legend: yours “My plug”  ·  theirs “Their plug”', { timeout: 60_000 });
   await page.getByRole('button', { name: 'All theirs' }).click();
   await page.getByRole('button', { name: 'Keep these' }).click();

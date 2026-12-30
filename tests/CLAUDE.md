@@ -4,7 +4,9 @@
   gives each a copy of one that is made once a day and after every change to a migration. `npm test` runs all of them
   (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
 - `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
-  over an hour on one computer: run what you touched and let GitHub run the rest (on 10 machines, two at a time). One Playwright command at a time per folder.
+  about an hour on one computer: run what you touched and let GitHub run the rest (on 10 machines, two at a time). One Playwright command at a time per folder.
+- In the browser tests each browser's Postgres runs beside the dev server (`tools/fake-databases.mjs`), so opening a page is cheap: half a
+  second. With `npm run dev:fake` it runs in the page.
 - `npm run test:like-github -- phone projects`: the same browser tests with wider letters and a slower processor, like
   GitHub's computers. Worth it before a pull request that changes how a page looks or saves.
 
@@ -19,7 +21,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
 | Sponsors | `node tests/run-all.mjs sponsor`; `workflows` spec |
-| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (7 minutes), `phone` spec |
+| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (2 minutes), `phone` spec |
 | Inventory | `node tests/run-all.mjs inventory`; `inventory` spec |
 | Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |
@@ -45,6 +47,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
   the rest `helpers.mjs` has `pause` (the page's own clock), `still`, `atOnce` (double clicks), `undoStays` and `toTop` (before a "⋯" menu).
 - `e2e/workbenchSpace.mjs` makes a Workbench Space with late, blocked and waiting work, steps and a picture, and takes its pictures (`shots`).
 - `watch(page)` first in every browser test: it collects errors and keeps other sites (weather, letters, code libraries) from
-  failing the test.
+  failing the test. A test that answers for another site itself names it: `watch(page, { leave: ['stub.example.test'] })`, then `page.route()`.
+  Use `page.route()` only where a test needs it: it stops every file of the page on its way, which doubles the time a page takes.
 - Say why in the test's name. Wait for something on the page rather than for a number of seconds.
 - `projects.spec.mjs` is one long story: each step needs the ones before it, so it can't be run by picking one test.
