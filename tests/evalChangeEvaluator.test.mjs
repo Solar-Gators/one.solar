@@ -105,10 +105,11 @@ await test('a wrong eval can be deleted at any stage, kept, and put back (linked
   assert.equal(await row(self2), undefined);
   const linkOf = async (id) => (await db.query(`select self_eval_id from evals where id = $1`, [id])).rows[0].self_eval_id;
   assert.equal(await linkOf(review2), null);   // the evaluation started from it stays
-  const kept = (await as(admin, () => db.query(`select kind, status, subject_name, evaluator_name, note, deleted_by_name, linked from eval_deletions where id = $1`, [del]))).rows[0];
-  assert.deepEqual(kept, { kind: 'self', status: 'final', subject_name: 'Kai Member', evaluator_name: 'Rita Right', note: 'Wrong type', deleted_by_name: 'Ada Admin', linked: [review2] });
+  const kept = (await as(admin, () => db.query(`select kind, status, subject_name, evaluator_name, note, deleted_by_name from eval_deletions where id = $1`, [del]))).rows[0];
+  assert.deepEqual(kept, { kind: 'self', status: 'final', subject_name: 'Kai Member', evaluator_name: 'Rita Right', note: 'Wrong type', deleted_by_name: 'Ada Admin' });
+  assert.deepEqual((await db.query(`select linked from eval_deletions where id = $1`, [del])).rows[0].linked, [review2]);
   assert.equal((await as(kid2, () => db.query(`select count(*)::int c from eval_deletions`))).rows[0].c, 0);   // members don't see them
-  for (const col of ['snapshot', 'notes', '*']) {   // the kept copy is for putting it back only (135): nobody reads the answers here
+  for (const col of ['snapshot', 'notes', 'linked', '*']) {   // the kept copy is for putting it back only (135): nobody reads the answers here
     await rejects(as(admin, () => db.query(`select ${col} from eval_deletions`)), /permission denied/);
   }
   await rejects(by(kid2, 'eval_restore', del), /evals\.assign/);

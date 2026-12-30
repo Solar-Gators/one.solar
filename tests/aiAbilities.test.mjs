@@ -328,17 +328,19 @@ await test('M: evals: exactly the ones the person may open on the site, and neve
   const self = await make('self', mem, 'Mel Member', mem, 'final', { ce });
   const about = await make('ce', mem, 'Mel Member', ce, 'draft', { self });
   const boss = await make('ce', ce2, 'Cam Chief', ce, 'final');   // about someone whose role reads every finished member eval
+  // and the same with only their email address on it, no account
+  const byEmail = await make('ce', null, 'Cam Chief', ce, 'final');
+  await db.query('update evals set member_email = (select lower(email) from profiles where id = $2) where id = $1', [byEmail, ce2]);
   const everyone = { mem, other, lead, treas, admin, reader, ce, ce2, sublead, board };
   const ids = async (uid) => (await good(uid, 'evals', { limit: 50 })).evals.map((e) => e.id).sort();
-  /** What the site gives them, without what is about them and not theirs to read yet. */
-  const onSite = async (uid) => (await as(uid, () => all('select id, kind, status, evaluator_id, subject_id from evals'))).filter((e) => e.kind === 'self' || e.evaluator_id === uid || e.subject_id !== uid || e.status === 'shared').map((e) => e.id).sort();
+  const onSite = async (uid) => (await as(uid, () => all('select id from evals'))).map((e) => e.id).sort();
   const hint = async (uid, name) => JSON.stringify([await good(uid, 'evals', {}), await good(uid, 'evals', { person: 'me' }), await good(uid, 'search', { q: name }), await good(uid, 'my_work')]);
   for (const status of ['draft', 'final', 'shared']) {
     await db.query('update evals set status = $2 where id = $1', [about, status]);
     for (const [who, uid] of Object.entries(everyone)) {
       const got = await ids(uid);
       assert.deepEqual(got, await onSite(uid), `${who}, ${status}`);
-      for (const id of [self, about, boss]) if (!got.includes(id)) await no(/no eval with that id/, uid, 'evals', { id });
+      for (const id of [self, about, boss, byEmail]) if (!got.includes(id)) await no(/no eval with that id/, uid, 'evals', { id });
     }
     assert.equal((await ids(mem)).includes(about), status === 'shared');
     assert.equal((await hint(mem, 'Mel')).includes(about), status === 'shared');
@@ -346,8 +348,11 @@ await test('M: evals: exactly the ones the person may open on the site, and neve
     assert.deepEqual([(await ids(other)).length, (await ids(ce)).length], [0, (await onSite(ce)).length], 'someone unrelated; the evaluator');
     if (status !== 'shared') assert.doesNotMatch(JSON.stringify(await good(mem, 'evals', { id: self })), /draft|finished, not|started|Goalword/, 'the self-eval says nothing about the other one');
   }
-  assert.ok(!(await hint(ce2, 'Cam')).includes(boss), 'a role that reads every eval doesn\'t show someone their own early');
-  await no(/no eval with that id/, ce2, 'evals', { id: boss });
+  for (const id of [boss, byEmail]) {
+    assert.ok(!(await hint(ce2, 'Cam')).includes(id), 'a role that reads every eval doesn\'t show someone their own early');
+    await no(/no eval with that id/, ce2, 'evals', { id });
+    assert.ok((await ids(board)).includes(id), 'somebody else with such a role reads it');
+  }
   const read = await good(mem, 'evals', { id: about });
   assert.deepEqual([read.scores[0].score, read.scores[0].means, read.scores[1].score, read.written[0].text, read.evaluator], [4, 'Anticipates needs', 'Not observed', 'Goalword', 'Cy Chief']);
   assert.equal((await good(sublead, 'evals', { id: self })).answers[0].answer, 'Selfword', 'a lead reads what their member sent in (084)');
