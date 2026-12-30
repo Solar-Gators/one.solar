@@ -4,7 +4,7 @@
   gives each a copy of one that is made once a day and after every change to a migration. `npm test` runs all of them
   (2 to 4 minutes); `node tests/run-all.mjs events rpc` runs the files with those words in their names.
 - `e2e/*.spec.mjs`: a real browser on the fake backend. `npx playwright test tests/e2e/events.spec.mjs`. All of them take
-  over an hour on one computer: run what you touched and let GitHub run the rest (on 6 machines). One Playwright command at a time per folder.
+  over an hour on one computer: run what you touched and let GitHub run the rest (on 10 machines, two at a time). One Playwright command at a time per folder.
 - `npm run test:like-github -- phone projects`: the same browser tests with wider letters and a slower processor, like
   GitHub's computers. Worth it before a pull request that changes how a page looks or saves.
 
@@ -33,6 +33,9 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Guides (`docs/`, any `CLAUDE.md`), or `.claude/` | `node tests/run-all.mjs guides assistant` |
 
 ## Writing one
+- **A Node test first.** Rules, sums, permissions and texts are checked in seconds there. A browser test is for a way of clicking that
+  no test goes through yet; add the step to one that already sets up the same thing. Every release waits for the browser
+  tests, so together they have a limit (`workflows.test.mjs`).
 - Database: copy the top of `watch.test.mjs` (`freshDb`, `as(uid, fn)`, `person(email, name, roles)`). Test what each
   role is **refused**, not only what works.
 - Browser: `e2e/helpers.mjs` has `watch` (fails on any console error or call to the real Supabase), `open`, `signUp`,
