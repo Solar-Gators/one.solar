@@ -372,7 +372,7 @@ await test('every field of what is prepared in Finances is on the page for the y
   await t.confirm(tia);
   assert.equal(Number(await amount('Paint')), 15);
   await yes('finances_budget_start', { from: 'divisions' });
-  assert.match(J(await t.look(tia, 'finances_settings')), /Battery Box/);
+  assert.ok((await t.by(tia, 'ai_budget_names')).includes('Battery Box'));
   for (const link of ['https://example.org/a', 'https://example.org/b']) await t.does(tia, 'finances_add_link', { purchase: rope, link });
   const files = (await one(rope)).files;
   await shown(tia, 'finances_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
