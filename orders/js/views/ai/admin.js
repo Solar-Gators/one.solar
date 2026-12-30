@@ -7,11 +7,12 @@ import { setGroup, setRow, setSwitch } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { adminHeader } from '../admin.js';
-import { ai, level, levelChoices } from './core.js';
+import { ai, level, levelChoices, levelShown } from './core.js';
 
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
 export const AI_APPS = [['projects', 'Workbench'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
-  ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals']];
+  ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals'],
+  ['gatorwire', 'GatorWire'], ['sgaa', 'Alumni hub']];
 
 export async function renderAdminAi(el) {
   const head = adminHeader('ai', 'Everyone on the team can connect their own AI, like ChatGPT, Claude or Gemini. It signs in as them and never gets more than they have.');
@@ -36,7 +37,7 @@ export async function renderAdminAi(el) {
       ])}
       ${setGroup('Limits', [
         setRow({ name: 'The most any AI may do', line: 'People choose a level when they connect, up to this one', wide: true, spot: 'ai-limit',
-          control: `<div class="ai-choices" role="radiogroup" aria-label="The most any AI may do">${levelChoices('ceiling', team.ceiling, { highest: home.highest })}</div>` }),
+          control: `<div class="ai-choices" role="radiogroup" aria-label="The most any AI may do">${levelChoices('ceiling', team.ceiling)}</div>` }),
         setRow({ name: 'Apps an AI may use', line: "Untick an app to leave it out for everyone's AI", wide: true, spot: 'ai-apps',
           control: `<div class="ai-apps" role="group" aria-label="Apps an AI may use">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div>` }),
       ])}</div>
@@ -49,7 +50,7 @@ export async function renderAdminAi(el) {
   const show = () => {
     el.querySelector('#ai-on').checked = team.on;
     el.querySelector('#ai-yours').hidden = !team.on;
-    el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.checked = r.value === team.ceiling));
+    el.querySelectorAll('[name="ceiling"]').forEach((r) => (r.checked = r.value === levelShown(team.ceiling)));
     el.querySelectorAll('[data-app]').forEach((b) => (b.checked = !team.apps_off.includes(b.dataset.app)));
   };
   const save = async (change, words, undo = true) => {

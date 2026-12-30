@@ -17,22 +17,23 @@ export const framed = () => window.top !== window.self;
 /** What people paste into their AI app (guides.js says where). */
 export const AI_ADDRESS = `${SUPABASE_URL}/functions/v1/ai`;
 
-/** The third is back since 168, for who the Admin opens it to: until the team's limit is raised, only Admins see that it exists. */
-export const offered = (home) => (home.highest === 'admin' && home.ceiling !== 'admin' && !home.admin ? 'act' : home.highest);
+/**
+ * The two levels people choose from. The database knows a third, 'admin', from when preparing approvals was separate. Since 173
+ * "Everyday changes" covers that, so whoever still has the third (or a team limit set to it) sees it as that.
+ */
 export const LEVELS = [
   { key: 'read', label: 'Read only', short: 'Looks things up. Changes nothing.',
     can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, the CE Scope Map, and the evals you can open'],
-    cannot: ['Change or add anything', "See anything you can't"] },
-  { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
-    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself'],
-    cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
-  { key: 'admin', label: 'Changes and admin requests', short: 'Also prepares approvals and changes to roles and settings. Each one waits until its person confirms it on one.solar.',
-    can: ['Everything in Everyday changes', 'Prepare a decision on an order: approve, send back, reject, mark as ordered', 'Prepare a change to roles or to a simple setting'],
-    cannot: ['Do any of those by itself: each one waits until you confirm it on this site', "Prepare anything you couldn't do yourself"] },
+    cannot: ['Change, add or prepare anything', "See anything you can't"] },
+  { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work. Prepares approvals, money, roles, settings and access, and each of those waits until its person confirms it on one.solar.',
+    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself', 'Other everyday changes you can make yourself, like the wiring in GatorWire if you can edit it',
+      'Prepare approvals, money, roles, settings and access, where you could do it yourself. Each one waits until you confirm it on this site'],
+    cannot: ["Change or prepare anything you couldn't do yourself", 'Confirm what it prepared. Only you can, on this site'] },
 ];
-export const level = (key) => LEVELS.find((l) => l.key === key) || LEVELS[0];
-export const levelsUpTo = (highest = 'act') => LEVELS.filter((l) => within(l.key, highest));
-const rank = (key) => LEVELS.findIndex((l) => l.key === key);
+/** A level as it is offered. */
+export const levelShown = (key) => (key === 'admin' ? 'act' : key);
+const rank = (key) => LEVELS.findIndex((l) => l.key === levelShown(key));
+export const level = (key) => LEVELS[rank(key)] || LEVELS[0];
 export const within = (key, ceiling) => rank(key) <= rank(ceiling);
 
 /** An AI names itself, so its name is only ever shown as short plain text: no hidden or direction-changing characters. */
@@ -43,11 +44,11 @@ export function aiName(name) {
 }
 
 /** One choice per level, as a list to pick from. Levels over `ceiling` can't be picked, and say why. */
-export const levelChoices = (name, picked, { highest, ceiling = highest, lists = false } = {}) => levelsUpTo(highest).map((l) => {
+export const levelChoices = (name, picked, { ceiling = 'act', lists = false } = {}) => LEVELS.map((l) => {
   const ok = within(l.key, ceiling);
   const list = (title, items, cls) => `<div class="${cls}"><span>${title}</span><ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   return `<div class="ai-choice${ok ? '' : ' is-off'}">
-    <input type="radio" name="${name}" id="${name}-${l.key}" value="${l.key}" ${l.key === picked ? 'checked' : ''} ${ok ? '' : 'disabled'} aria-describedby="${name}-${l.key}-about">
+    <input type="radio" name="${name}" id="${name}-${l.key}" value="${l.key}" ${l.key === levelShown(picked) ? 'checked' : ''} ${ok ? '' : 'disabled'} aria-describedby="${name}-${l.key}-about">
     <label for="${name}-${l.key}">${esc(l.label)}</label>
     <div class="ai-choice-about" id="${name}-${l.key}-about">${lists ? `<div class="ai-lists">${list('It can', l.can, 'ai-can')}${list("It can't", l.cannot, 'ai-cannot')}</div>` : `<p>${esc(l.short)}</p>`}
       ${ok ? '' : '<p class="ai-over">The team doesn\'t allow this level right now.</p>'}</div></div>`;
