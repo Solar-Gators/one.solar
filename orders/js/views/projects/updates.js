@@ -1,5 +1,5 @@
 /**
- * Space updates (101): "On track / At risk / Off track" and a few words, on a Space's Overview and its card in Spaces.
+ * Space updates (101): "On track / At risk / Off track" and a few words, on a Space's Overview (with how much is done) and its card in Spaces.
  * Everyone who can see the Space reads them; people who manage it post them. Older ones are kept.
  */
 import { esc, fmtDateTime, plainText } from '../../ui.js';
@@ -8,11 +8,13 @@ import { relDay, standupText, firstNames } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { can, formDialog, rich, toast } from './kit.js';
 import { icon } from '../../../../shared/icons.js';
+import { face, ring } from '../../../../shared/look.js';
 
 export const HEALTH = { on_track: ['On track', 'green', 'check'], at_risk: ['At risk', 'amber', 'clock'], off_track: ['Off track', 'red', 'stop'] };
 const STALE_DAYS = 14;
-const chip = (health) => `<span class="chip-tone tone-${HEALTH[health][1]}">● ${HEALTH[health][0]}</span>`;
-const when = (u) => `<span class="muted small" title="${esc(fmtDateTime(u.created_at))}">${esc(relDay(localDay(u.created_at)))}</span>`;
+const MARKS = { on_track: 'check', at_risk: 'alert', off_track: 'cross' };   // on the Overview, where many stand in a row
+const MANY = 12;   // how many of them show at once
+const chip = (health) => `<span class="chip-tone tone-${HEALTH[health][1]} pm-with-ico">${icon(MARKS[health], 12)}${HEALTH[health][0]}</span>`;
 const localDay = (at) => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
 const old = (at) => Date.now() - Date.parse(at) > STALE_DAYS * 864e5;
 
@@ -29,16 +31,24 @@ export function updateWords(space, u) {
   return text && `<p class="pm-upd-text">${esc(text.length > 140 ? `${text.slice(0, 140).trimEnd()}…` : text)}</p>`;
 }
 
-/** The card at the top of a Space's Overview ('' when there's nothing to read and nothing you could post). */
-export function updateCard(b, project, updates) {
-  const [u, ...earlier] = updates;
+/**
+ * The card on top of a Space's Overview: how much is done, the newest update, and the last ones as marks (they open to be read).
+ * '' when nothing is done or said yet and you couldn't post either.
+ */
+export function howCard(b, project, updates, { done, total }) {
+  const [u] = updates;
   const may = can(b, project.id, 'configure') && !project.archived_at;
-  if (!u && !may) return '';
-  const entry = (x) => `${chip(x.health)} <span class="muted small">${esc(x.author_name || 'Someone')} ·</span> ${when(x)}<div class="rt-text">${rich(x.body, `space:${project.id}`)}</div>`;
-  return `<section class="card pm-wide pm-upd" aria-label="Space update"><div class="pm-upd-main">
-      ${u ? entry(u) : '<strong>No updates yet</strong><p class="muted">Say how this Space is doing, so nobody has to ask.</p>'}
-      ${earlier.length ? `<details><summary>Earlier updates (${earlier.length})</summary><ul>${earlier.map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
-    ${may ? '<button type="button" class="btn" data-post-update>Post an update</button>' : ''}</section>`;
+  if (!u && !may && !total) return '';
+  const who = (x) => { const name = x.author_name || 'Someone'; return `<span class="pm-how-who">${face(name, { size: 'sm', alone: false })} <span title="${esc(`${name}, ${fmtDateTime(x.created_at)}`)}">${esc(name.split(/\s+/)[0])}, ${esc(relDay(localDay(x.created_at)))}</span></span>`; };
+  const entry = (x) => `<div class="pm-how-line">${chip(x.health)} ${who(x)}</div><div class="rt-text">${rich(x.body, `space:${project.id}`)}</div>`;
+  const last = updates.slice(0, MANY).reverse();   // oldest first, so the newest stands at the end
+  const mark = (x) => `<i class="pm-how-mark tone-${HEALTH[x.health][1]}" title="${esc(`${HEALTH[x.health][0]}, ${relDay(localDay(x.created_at))}`)}">${icon(MARKS[x.health], 12)}</i>`;
+  return `<section class="card pm-wide pm-how pm-upd" aria-label="How it's going">
+    ${total ? `<div class="pm-how-ring" title="${done} of ${total} items done">${ring(done, total, { size: 92, what: 'items done' })}<b aria-hidden="true">${Math.floor((done / total) * 100)}%<small>done</small></b></div>` : ''}
+    <div class="pm-how-main">${u ? entry(u) : `<p class="muted">No updates yet.${may ? ' Say how this Space is doing, so nobody has to ask.' : ''}</p>`}
+      ${updates.length > 1 ? `<details><summary><span>Last ${last.length} updates</span><span class="sr-only">, oldest first: ${last.map((x) => HEALTH[x.health][0]).join(', ')}. Read them.</span><span class="pm-how-marks" aria-hidden="true">${last.map(mark).join('')}</span></summary>
+        <ul>${updates.slice(1).map((x) => `<li>${entry(x)}</li>`).join('')}</ul></details>` : ''}</div>
+    ${may ? `<button type="button" class="btn" data-post-update>${u ? 'Post an update' : 'Post the first update'}</button>` : ''}</section>`;
 }
 
 export function bindUpdateCard(el, project, updates, done) {

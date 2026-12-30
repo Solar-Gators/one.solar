@@ -948,7 +948,6 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--side-active); color: var(--navy); }
 .os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
 .os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
-.os-inbox-head { display: flex; justify-content: flex-end; padding: 10px 12px 0; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-group { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); color: var(--navy); font-size: 13px; font-weight: 600; }
 .os-inbox-group.is-late { color: var(--st-danger-fg); }
@@ -972,6 +971,29 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-way-who .os-ico { flex: none; color: var(--muted); }
 .os-inbox-rsvp { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .os-inbox-rsvp.is-on-line { display: none; margin: 6px 0 0; }
+/* Updates (day-11): the face of who did it, with a small icon for what it is about */
+.os-inbox-list { position: relative; }
+.os-inbox-day { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-bottom: 1px solid var(--border-soft); font-size: 14px; font-weight: 700; color: var(--navy); }
+.os-inbox-all { position: absolute; top: 8px; right: 12px; }
+.os-inbox-row.is-update { gap: 14px; min-height: 68px; }
+.os-inbox-by { position: relative; flex: none; width: 36px; height: 36px; }
+.os-inbox-by .os-avatar { width: 36px; height: 36px; font-size: 12px; }
+.os-inbox-by .os-tile { position: absolute; right: -9px; bottom: -8px; width: 20px; height: 20px; box-shadow: 0 0 0 2px var(--surface); }
+.os-inbox-row.is-update > .os-tile { width: 36px; height: 36px; }
+.os-inbox-row.is-update .os-inbox-when { align-self: center; }
+.os-inbox-row.is-update .os-inbox-dot { flex: none; margin: 0; }
+.os-inbox-row.is-update:not(.is-urgent) .os-inbox-dot { visibility: hidden; }
+.os-inbox-note b { font-weight: 500; color: var(--text); }
+.os-inbox-items { margin: 0 0 16px; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--r-lg); }
+.os-inbox-items li { display: flex; gap: 12px; padding: 12px 16px; }
+.os-inbox-items li + li, .os-inbox-news li + li { border-top: 1px solid var(--border-soft); }
+.os-inbox-items b { flex: none; min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.os-inbox-items span { min-width: 0; overflow-wrap: anywhere; }
+.os-inbox-news { margin: 0 0 16px; padding: 0; list-style: none; }
+.os-inbox-news li { display: flex; align-items: center; gap: 14px; padding: 10px 6px 10px 0; }
+.os-inbox-news li > span:nth-child(2) { flex: 1; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.os-inbox-news b { font-weight: 600; color: var(--text); }
+.os-inbox-news time { flex: none; font-size: 12px; color: var(--muted); }
 .os-inbox-many { list-style: none; margin: 0 0 12px; padding: 0; }
 .os-inbox-many li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }

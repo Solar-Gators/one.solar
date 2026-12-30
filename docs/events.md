@@ -133,18 +133,25 @@ it's answered; Undo brings it back.
 
 ### Who else is going
 
-People invited to an event see the names of the others who answered **Going**, until it's over. Only that: not who said Maybe or
+The page of an event you're invited to opens with its day, when, where and what kind, then the one question: **Are you coming?** Until you
+answer, that card is the highlighted one; after that it says what you answered, and pressing another answer changes it. Once check-in is open, its button is there.
+
+Under it, people invited to an event see the names of the others who answered **Going**, until it's over (the first 12 faces, then "+28"). Only that: not who said Maybe or
 Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
 its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
+The same names are on Home, in **Your week** (167): seven squares with a mark for an event and a ring for something of yours that is due, then your events of the next two weeks with **I'm coming** and **Can't**. An event you can answer there isn't also a line in Home's Waiting on you; the Inbox still has it.
 
 ### Stats
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
 from / to dates, categories, division, subsystem, position, and whether **"Can't make it" counts as excused** (on by
-default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": how much they
-came (a bar, "9 of 15", 60%), late, excused, missed, last time. The rest is behind **Columns**, remembered in this
-browser. The files always have every column.
+default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": each person as
+one bar (on time, late, excused, missed, with the numbers in it), their rate and the last time. The rest is behind **Columns**,
+remembered in this browser. The files always have every column.
 
+- **Over time** (above the people): the events for 20 people or more that are over, in order, as columns: how many were invited and
+  how many of them came, with the best and the lowest named. Smaller events are left out, and it says so. Click one to open it.
+  The filters count here too: with a division chosen it shows that division's people.
 - **People:** invited, came (walk-ins included), late, walk-ins, excused, missed, **rate**, last time they came, and
   how many of each category they came to. Click a name for every event they were invited to.
 - **Events:** invited, said going, came, walk-ins, late, excused, **turnout**, and came / invited by division. The

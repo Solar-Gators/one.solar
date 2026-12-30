@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { fill, render, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail } from '../supabase/functions/send-notifications/index.ts';
+import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail } from '../supabase/functions/send-notifications/index.ts';
 
 let passed = 0;
 function test(name, fn) {
@@ -47,10 +47,10 @@ test('render uses the saved template, falling back to the built-in one', () => {
   const m = render({ event: 'approved', payload }, settings);
   assert.equal(m.subject, 'SG26-014 was approved');
   assert.deepEqual(m.lines, ['Hi Mia, "Steering hardware" was approved by Griffin York.']);
-  assert.equal(m.linkLabel, 'Open SG26-014');
-  assert.deepEqual(m.facts.find(([k]) => k === 'Total'), ['Total', '$1,234.50']);
+  assert.equal(m.linkLabel, 'See your request');
+  assert.deepEqual([m.facts, m.request.title, m.request.amount, m.request.about], [[], 'Steering hardware', '$1,234.50', 'McMaster-Carr · SG26-014']);
   const fallback = render({ event: 'ordered', payload: { ...payload, ticket: 'PO-9' } }, {});
-  assert.equal(fallback.subject, 'SG26-014 has been ordered');
+  assert.equal(fallback.subject, 'Ordered: Steering hardware');
   assert.match(fallback.lines.join('\n'), /PO-9/);
   assert.equal(render({ event: 'test', payload: { recipient_name: 'Ada Admin' } }, {}).facts.length, 0);
 });
@@ -61,7 +61,40 @@ test('email HTML escapes what people typed', () => {
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /&lt;script&gt;x&lt;\/script&gt; &amp; bolts/);
   assert.match(html, /href="https:\/\/solar-gators\.github\.io\/Orders-Form\/#\/requests\/SG26-014"/);
-  assert.match(emailText(m), /Open SG26-014: https:/);
+  assert.match(emailText(m), /See your request: https:/);
+});
+
+test('167: a message about a request shows its steps above the text, in the email, its plain words and the Teams card', () => {
+  const steps = (...a) => requestSteps(...a).map((s) => `${s.label}:${s.look}`).join(' ');
+  assert.equal(steps('ordered', 'Ordered'), 'Sent:done Approved:done Ordered:now Here:todo');
+  assert.equal(steps('request_update', 'Received'), 'Sent:done Approved:done Ordered:done Here:now');
+  assert.equal(steps('changes_requested', 'Changes Requested'), 'Sent back:back Approved:todo Ordered:todo Here:todo');
+  assert.equal(steps('approved', 'To be paid back', true), 'Sent:done Approved:now Paid back:todo');
+  assert.equal(steps('submitted', 'Submitted', true), 'Sent:now Approved:todo Paid back:todo');
+  assert.deepEqual([steps('rejected', 'Rejected'), steps('request_update', 'Cancelled'), steps('request_update', 'Something new')], ['', '', '']);
+
+  const m = render({ event: 'ordered', payload: { ...payload, ticket: 'PO-9', status: 'Ordered' } }, { siteUrl: settings.siteUrl });
+  const html = emailHtml(m);
+  assert.match(html, /<strong>It&#39;s on the way\.<\/strong> We tell you when it arrives\./);
+  assert.match(html, /aria-label="Sent \(done\), Approved \(done\), Ordered \(now\), Here \(not yet\)"/);
+  assert.equal([...html.matchAll(/bgcolor="#0b2341"/g)].length, 3);
+  assert.doesNotMatch(html, /Requester|\*\*/);
+  assert.match(emailText(m), /^Steering hardware, \$1,234\.50\nMcMaster-Carr · SG26-014\nSent > Approved > \[Ordered\] > \(Here\)\n\nIt's on the way\./);
+  const card = flowPayload({ email: 'member@ufl.edu', channel: 'teams' }, m).attachments[0].content.body;
+  assert.deepEqual(card[2].columns.map((c) => [c.style, c.items[0].text]), [['accent', '✓ Sent'], ['accent', '✓ Approved'], ['accent', 'Ordered'], ['emphasis', 'Here']]);
+  assert.equal(card[0].columns[0].items[0].text, 'Ordered: Steering hardware');
+  // whoever didn't ask for it also reads who did
+  assert.match(render({ event: 'submitted', payload: { ...payload, status: 'Submitted' } }, {}).request.about, /from Austin Stang$/);
+  // a request without a name goes by its number
+  assert.equal(render({ event: 'ordered', payload: { ...payload, title: '' } }, {}).subject, 'Ordered: SG26-014');
+});
+
+test('167: every other message looks the way it did', () => {
+  for (const [event, more] of [['sponsor_update', { sponsor: 'Acme', what: 'moved' }], ['eval_update', { what: 'x', details: 'y **z**' }], ['project_update', { what: 'x', details: 'y' }], ['event_invite', { what: 'x', details: 'y' }], ['test', {}]]) {
+    const m = render({ event, payload: { recipient_name: 'Mia', ...more } }, settings);
+    assert.equal(m.request, undefined, event);
+    assert.doesNotMatch(emailHtml(m), /bgcolor|<strong>|#c84e0b/, event);
+  }
 });
 
 test('Power Automate payload: recipient, channel and an adaptive card', () => {

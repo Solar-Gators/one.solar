@@ -21,8 +21,8 @@ import { showsLine } from '../setRows.js';
 import { askSponsorMoney } from './sponsorMoney.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO } from '../ui.js';
-import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills } from '../../../shared/look.js';
+import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO, sortRows, sortSelect, bindSorting } from '../ui.js';
+import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track } from '../../../shared/look.js';
 import { icon } from '../../../shared/icons.js';
 import { whole } from './financeParts.js';
 import { toast } from '../../../shared/toast.js';
@@ -64,7 +64,7 @@ export function sponsorSettings(config) {
 }
 
 // Kept while moving around the app.
-const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '', now: '', nowAll: false };
+const view = { mode: 'board', season: '', car: '', q: '', who: '', sort: '', stage: '', now: '', nowAll: false, by: { key: 'far', dir: 'desc' } };
 let before = null;   // the view as it was, when a link opened one stage
 
 export const today = todayISO;
@@ -308,14 +308,15 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <span class="sp-now-do">${act(c)}</span></li>`).join('')}</ul>` : '<p class="muted">None of these are yours.</p>'}
       ${mine.length > list.length ? `<button type="button" class="link-btn sp-now-all" data-now-all>Show all ${mine.length}</button>` : ''}</section>`;
   };
+  /** How real a sponsor's amount is: in, promised, in talks, or only asked (or still to ask). */
+  const moneyPart = (c) => (['received', 'done'].includes(kindOf(c)) ? 'in' : /commit|promis|pledg/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'soon' : /talk|negotiat|meeting/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'talks' : 'ask');
   /** The season's money as one thin bar: in, promised, in talks, and what is asked or still to ask. Parts aren't money: they're said beside it, as in Finances. */
   const moneyLine = (shown) => {
     const sum = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
     const live = shown.filter((c) => kindOf(c) !== 'lost');
-    const part = (c) => (['received', 'done'].includes(kindOf(c)) ? 'in' : /commit|promis|pledg/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'soon' : /talk|negotiat|meeting/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'talks' : 'ask');
     const cash = live.filter((c) => !isInKind(c.kind));
     const parts = [['in', 'in', 'Received. Finances counts the same.'], ['soon', 'promised', 'Promised to us, not received yet'], ['talks', 'in talks', 'What we are talking about with them'], ['ask', 'asked or to ask', 'Not answered yet, or not asked yet']]
-      .map(([k, words, hint]) => ({ k, words, hint, n: sum(cash.filter((c) => part(c) === k)) })).filter((x) => x.n > 0);
+      .map(([k, words, hint]) => ({ k, words, hint, n: sum(cash.filter((c) => moneyPart(c) === k)) })).filter((x) => x.n > 0);
     const gifts = sum(live.filter((c) => isInKind(c.kind)));
     if (!parts.length && !gifts) return '';
     return `<section class="card sp-money" aria-label="This season's money">${parts.length ? `<ul>${parts.map((x) => `<li style="flex-grow:${x.n}" title="${esc(`${fmtMoney(x.n)}. ${x.hint}`)}"><i class="is-${x.k}" aria-hidden="true"></i><span><strong>${whole(x.n)}</strong> ${x.words}</span></li>`).join('')}</ul>` : ''}
@@ -397,6 +398,17 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       : `<div class="empty">${open.length ? 'No promises match.' : 'Nothing owed. Add promises on a sponsor\'s page.'}</div>`;
   };
 
+  // ---- A sponsor's row, in All sponsors and Ask again: who, how far, how much ----
+  /** The kind in a word or two: "In-kind (parts or services)" as "In-kind". */
+  const shortKind = (c) => (c.kind || '').replace(/ \(.*/, '');
+  const whoCell = (c, { sub = [], chips = '' } = {}) => `<td class="cell-primary" data-label=""><span class="sp-who">${kindTile(isInKind(c.kind) ? 'gift' : 'finances', { name: '' }).replace('tone-gray', 'tone-blue')}<span>
+      <a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>${chips}${sub.length ? `<span class="sp-who-sub">${esc(sub.join(' · '))}</span>` : ''}</span></span></td>`;
+  const stepOf = (c) => way.findIndex((s) => s.key === c.stage) + 1;   // 0: not on the way (Not this year)
+  const farCell = (c, label) => `<td data-label="${label}"><span class="sp-far">${stepOf(c) ? track(stepOf(c), way.length, { name: `Step ${stepOf(c)} of ${way.length}` }) : ''}<span>${esc(stageLabel(c.stage))}</span></span></td>`;
+  /** most: the longest bar on the page. look: in, soon (promised), ask. */
+  const sumCell = (n, look, most, label) => `<td data-label="${label}">${n === null || n === undefined ? '<span class="muted">no amount yet</span>'
+    : `<span class="sp-sum"><span class="sp-sum-bar" aria-hidden="true">${look && n > 0 ? `<i class="is-${look}" style="width:${Math.max(2, (n / most) * 100).toFixed(1)}%"></i>` : ''}</span><strong title="${esc(fmtMoney(n))}">${whole(n)}</strong></span>`}</td>`;
+
   // ---- Ask again: past sponsors who aren't on this season's board yet ----
   const picked = new Set();
   const askCar = () => el.querySelector('#ask-car')?.value.trim() ?? (carsOf(cards.filter((c) => c.season === config.season))[0] || cars[0] || '');
@@ -404,7 +416,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     const car = askCar();
     const rows = sponsorRows().filter(({ list }) => !list.some((c) => c.season === config.season || (car && c.car === car && !c.season)));
     for (const k of [...picked]) if (!rows.some((r) => sponsorKey(r.latest) === k)) picked.delete(k);
-    const lost = (c) => stages.find((s) => s.key === c.stage)?.kind === 'lost';
+    const most = Math.max(1, ...rows.map((r) => r.gave));
     body.innerHTML = `<section class="card ask-bar">
         <p>Sponsors from earlier cars and seasons who aren't on the <strong>${esc(config.season)}</strong> board yet, biggest givers first.
           Tick the ones to ask again: each gets a card in <strong>${esc(stages[0].label)}</strong> with their latest contacts, notes and tips${hasPromises(config) ? ', and anything we still owe them' : ''} (no lead or amount yet).</p>
@@ -415,17 +427,16 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           <button type="button" class="btn btn-primary" id="ask-go" ${picked.size ? '' : 'disabled'}>Add ${picked.size} to ${esc(config.season)}</button>
         </div>` : ''}
       </section>
-      ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile sponsor-list ask-list">
-        <thead><tr>${canEdit() ? `<th><input type="checkbox" id="ask-all" aria-label="Tick or untick all" ${picked.size === rows.length ? 'checked' : ''}></th>` : ''}<th>Sponsor</th><th>Before</th><th class="num">Gave</th><th>Last time</th><th>Contact</th></tr></thead>
+      ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile sponsor-list sp-rows ask-list">
+        <thead><tr>${canEdit() ? `<th><input type="checkbox" id="ask-all" aria-label="Tick or untick all" ${picked.size === rows.length ? 'checked' : ''}></th>` : ''}<th>Sponsor</th><th>How far last time</th><th>Gave in all</th><th>Before</th><th>Contact</th></tr></thead>
         <tbody>${rows
           .map(({ list, latest, gave }) => `<tr>
             ${canEdit() ? `<td class="item-tick"><input type="checkbox" data-ask="${esc(sponsorKey(latest))}" ${picked.has(sponsorKey(latest)) ? 'checked' : ''} aria-label="Ask ${esc(latest.name)} again"></td>` : ''}
-            <td class="cell-primary" data-label=""><a class="title-link" href="#/sponsors/${esc(latest.id)}">${esc(latest.name)}</a>${
-              list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time (see Over the years on the card)">Tips</span>' : ''}
-              ${latest.kind || latest.tags?.length ? `<div class="muted small">${esc([latest.kind?.replace(/ \(.*/, ''), ...(latest.tags || []).slice(0, 3)].filter(Boolean).join(' · '))}</div>` : ''}</td>
+            ${whoCell(latest, { sub: [shortKind(latest), ...(latest.tags || []).slice(0, 3)].filter(Boolean),
+              chips: list.some((c) => c.playbook) ? ' <span class="field-tag" title="Has tips for next time (see Over the years on the card)">Tips</span>' : '' })}
+            ${farCell(latest, 'Last time')}
+            ${gave ? sumCell(gave, 'in', most, 'Gave in all') : '<td data-label="Gave in all"><span class="muted">nothing yet</span></td>'}
             <td data-label="Before">${list.map((c) => esc(whenOf(c))).join(', ')}</td>
-            <td class="num" data-label="Gave">${gave ? fmtMoney(gave) : '—'}</td>
-            <td data-label="Last time">${lost(latest) ? `<span class="late-tag">${esc(stageLabel(latest.stage))}</span>` : esc(stageLabel(latest.stage))}</td>
             <td data-label="Contact">${latest.contact_email ? `<a href="mailto:${esc(latest.contact_email)}">${esc(latest.contact_name || latest.contact_email)}</a>` : esc(latest.contact_name || '—')}</td>
           </tr>`)
           .join('')}</tbody></table></div>` : `<div class="empty">Every past sponsor${view.q ? ' that matches' : ''} is already on the ${esc(config.season)} board.</div>`}`;
@@ -437,33 +448,50 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     btn.textContent = `Add ${picked.size} to ${config.season}`;
   };
 
+  // ---- All sponsors: closest to done first; "Not this year" always at the bottom, in gray ----
+  const isLost = (c) => kindOf(c) === 'lost';
+  const listColumns = [
+    { key: 'name', label: 'Sponsor', sort: (c) => c.name },
+    { key: 'far', label: 'How far', sort: stepOf, defaultDir: 'desc', dirLabels: { desc: 'closest to done first', asc: 'just started first' } },
+    { key: 'amount', label: 'Amount', sort: (c) => (hasSum(c) ? Number(c.amount) : null), defaultDir: 'desc', dirLabels: { desc: 'highest first', asc: 'lowest first' } },
+    { key: 'lead', label: 'Lead', sort: (c) => nameOf(c.owner_id) },
+    { key: 'follow', label: 'Follow up', sort: (c) => (isOpen(stages, c) ? c.follow_up : ''), dirLabels: { asc: 'soonest first', desc: 'latest first' } },
+  ];
+  const listRow = (c, most) => {
+    const other = [view.season === 'all' ? c.season : '', view.car ? '' : c.car].filter(Boolean);
+    return `<tr class="clickable${isLost(c) ? ' is-lost' : ''}" data-href="#/sponsors/${esc(c.id)}">
+      ${whoCell(c, { sub: [shortKind(c), ...other].filter(Boolean), chips: `${c.playbook ? ' <span class="field-tag" title="Has tips for next time">Tips</span>' : ''}${returning(c)}${(c.tags || []).map((t) => ` <span class="tag">${esc(t)}</span>`).join('')}` })}
+      ${farCell(c, 'How far')}
+      ${sumCell(hasSum(c) ? Number(c.amount) : null, isLost(c) ? '' : { in: 'in', soon: 'soon' }[moneyPart(c)] || 'ask', most, 'Amount')}
+      <td data-label="Lead">${c.owner_id ? face(nameOf(c.owner_id) || 'Someone who left') : '<span class="muted">nobody yet</span>'}</td>
+      <td data-label="Follow up">${isOpen(stages, c) ? dateChip(c.follow_up, { what: 'Follow up' }) : ''}</td></tr>`;
+  };
   const drawList = () => {
-    const shown = cards.filter(matches).sort((a, b) => (b.season || '').localeCompare(a.season || '') || a.name.localeCompare(b.name));
-    const total = shown.reduce((s, c) => s + (view.stage || ['received', 'done'].includes(stages.find((x) => x.key === c.stage)?.kind) ? Number(c.amount) || 0 : 0), 0);
+    // the bigger amount first where they are equally far; with every season, the newest season before that
+    const shown = cards.filter(matches).sort((a, b) => (b.season || '').localeCompare(a.season || '') || (Number(b.amount) || 0) - (Number(a.amount) || 0) || a.name.localeCompare(b.name));
+    const rows = [...sortRows(shown.filter((c) => !isLost(c)), listColumns, view.by), ...sortRows(shown.filter(isLost), listColumns, view.by)];
+    const live = shown.filter((c) => !isLost(c)), counted = live.length ? live : shown;
+    const total = counted.reduce((s, c) => s + (view.stage || moneyPart(c) === 'in' ? Number(c.amount) || 0 : 0), 0);
+    const most = Math.max(1, ...live.map((c) => Number(c.amount) || 0));
+    const head = listColumns.map((c) => {
+      const on = view.by.key === c.key;
+      return `<th class="sortable${on ? ' sorted' : ''}" aria-sort="${on ? (view.by.dir === 'desc' ? 'descending' : 'ascending') : 'none'}"><button type="button" class="sort-btn" data-sort="${c.key}" title="Sort by ${esc(c.label)}">${esc(c.label)}<span class="sort-ind" aria-hidden="true">${on ? (view.by.dir === 'desc' ? '▼' : '▲') : ''}</span></button></th>`;
+    }).join('');
     body.innerHTML = shown.length
-      ? `<p class="muted small">${shown.length} sponsor card${shown.length === 1 ? '' : 's'}${total ? ` · ${fmtMoney(total)}${view.stage ? '' : ' received'}` : ''}</p>
-        <div class="table-wrap"><table class="table stack-mobile sponsor-list">
-          <thead><tr><th>Sponsor</th><th>Season</th>${cars.length ? '<th>Car</th>' : ''}<th>Type</th><th>Stage</th><th class="num">Amount</th><th>Lead</th><th>Tags</th></tr></thead>
-          <tbody>${shown
-            .map(
-              (c) => `<tr class="clickable" data-href="#/sponsors/${esc(c.id)}">
-                <td class="cell-primary" data-label=""><a class="title-link" href="#/sponsors/${esc(c.id)}">${esc(c.name)}</a>${
-                  c.playbook ? ' <span class="field-tag" title="Has tips for next time">Tips</span>' : ''}${returning(c)}</td>
-                <td data-label="Season">${esc(c.season || '—')}</td>
-                ${cars.length ? `<td data-label="Car">${esc(c.car || '—')}</td>` : ''}
-                <td data-label="Type">${esc(c.kind || '—')}</td>
-                <td data-label="Stage">${esc(stageLabel(c.stage))}</td>
-                <td class="num" data-label="Amount">${c.amount !== null && c.amount !== undefined ? fmtMoney(c.amount) : '—'}</td>
-                <td data-label="Lead">${esc(nameOf(c.owner_id) || '—')}</td>
-                <td data-label="Tags">${(c.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join(' ') || '—'}</td>
-              </tr>`
-            )
-            .join('')}</tbody></table></div>`
+      ? `<p class="muted sp-says"><span>${counted.length} sponsor${counted.length === 1 ? '' : 's'}${view.season === config.season ? ' this season' : view.season === 'all' ? ' in every season' : ''}${total ? `, <span title="${esc(fmtMoney(total))}">${whole(total)}</span>${view.stage ? '' : ' in'}` : ''}</span>
+          ${live.some((c) => Number(c.amount) > 0) ? '<span class="sp-key" aria-hidden="true"><i class="is-in"></i>in</span><span class="sp-key" aria-hidden="true"><i class="is-soon"></i>promised</span><span class="sp-key" aria-hidden="true"><i class="is-ask"></i>asked</span>' : ''}</p>
+        <div class="sort-bar"><label>Sort by ${sortSelect(listColumns, view.by)}</label></div>
+        <div class="table-wrap"><table class="table stack-mobile sponsor-list sp-rows"><thead><tr>${head}</tr></thead>
+          <tbody>${rows.map((c) => listRow(c, most)).join('')}</tbody></table></div>`
       : `<div class="empty">No sponsors match. Try another season${cars.length ? ', car' : ''} or search.${
           view.mode === 'board' && cars.length ? ' Sponsors of earlier cars without a season are under <strong>All sponsors</strong> → Every season.' : ''}</div>`;
   };
 
   const draw = () => ({ board: drawBoard, sponsors: drawSponsors, again: drawAgain, promises: drawPromises }[view.mode] || drawList)();
+  bindSorting(body, view.by, listColumns, () => {
+    draw();
+    if (document.activeElement === document.body) body.querySelector(`[data-sort="${view.by.key}"]`)?.focus();
+  });
 
   const create = async (stage, name) => {
     try {

@@ -1,21 +1,22 @@
 /**
- * A Space's Overview: how it stands, in sentences that open the items they count, then what's coming, the big pieces, who's in it
- * and its money. Every number follows the car chosen at the top.
+ * A Space's Overview: how it's going (how much is done, the updates), three numbers to act on that open the items they count, then
+ * what's coming, who's in it and its money. Every number follows the car chosen at the top.
  */
 import { esc, fmtDate, fmtDateTime, fmtMoney, askText, softReads } from '../../ui.js';
 import { todayISO } from '../../projects/schedule.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
-import { LEVELS, relDay } from '../../projects/core.js';
-import { projectHref, itemHref, personName, avatar, can, rich, dueChip, attempt, invalidate } from './kit.js';
-import { progressBar } from './projects.js';
-import { updateCard, bindUpdateCard } from './updates.js';
+import { projectHref, itemHref, personName, can, rich, ie, dueChip, attempt, invalidate } from './kit.js';
+import { bindInline } from './inline.js';
+import { howCard, bindUpdateCard } from './updates.js';
 import { quickCounts } from './quickFilters.js';
 import { spaceAlumniCard, bindSpaceAlumni } from './alumni.js';
 import { from } from '../../wayBack.js';
+import { face, kindTile, workKind } from '../../../../shared/look.js';
+import { icon } from '../../../../shared/icons.js';
 
 const COMING = 5;
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const FACES = 4;
 
 export async function renderOverview(el, scope) {
   const { b, project, cfg, rerender, only } = scope;
@@ -32,14 +33,10 @@ export async function renderOverview(el, scope) {
   const latest = events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`);
 
   el.innerHTML = `${load.note()}<div class="pm-summary">
-    ${updateCard(b, project, updates)}
-    ${standing(scope, all, counts)}
-    ${comingUp(b, project, all)}
-    ${bigPieces(b, cfg, all)}
-    <section class="card"><h2>People</h2>
-      <ul class="pm-mini">${people.people.filter((x) => x.level !== 'sees').map((x) => `<li>${avatar(b, x.id)} ${esc(personName(b, x.id))} <span class="muted">${esc(LEVELS[x.level])}</span></li>`).join('')}</ul>
-      <p class="muted small">${project.visibility === 'team' ? 'Everyone on the team can see this Space.' : 'Only the people here can see this Space.'}${can(b, project.id, 'members') ? ` <a href="${projectHref(project.key, 'settings/people')}">Add people, or change what they can do</a>` : ''}</p>
-    </section>
+    ${howCard(b, project, updates, { done: all.filter((i) => i.category === 'done').length, total: all.length })}
+    ${toActOn(b, project, all, counts)}
+    ${comingUp(b, project, cfg, all)}
+    ${whoIsHere(b, project, people.people)}
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
     ${project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
@@ -48,105 +45,93 @@ export async function renderOverview(el, scope) {
 
   bindUpdateCard(el, project, updates, rerender);
   bindSpaceAlumni(el, project.id, () => rerender());
+  bindInline(el, { b, itemOf: (id) => all.find((i) => i.id === id), cfgOf: () => cfg, after: () => rerender() });   // "+ Owner"
   bindMoney(el, project, rerender);
 }
 
-/** How it stands: a sentence for each thing that needs someone, each one a link to exactly those items. */
-function standing({ project, cfg }, all, counts) {
-  const list = (q) => `${projectHref(project.key, 'list')}?${q}`;
-  const today = todayISO();
-  const day = (n) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** What needs someone, each a number that opens exactly those items, with the faces it belongs to. What is nought isn't there. */
+function toActOn(b, project, all, counts) {
+  if (!all.length) return `<section class="card pm-wide"><p>Nothing has been added yet. <a href="${projectHref(project.key, 'board')}">Add the first item on the Board</a>.</p></section>`;
   const open = all.filter((i) => i.category !== 'done');
-  const done = all.length - open.length;
-  const doing = open.filter((i) => i.category === 'doing').length;
-  const oldest = open.filter((i) => i.due_date && i.due_date < today).sort((x, y) => (x.due_date < y.due_date ? -1 : 1))[0];
+  const late = open.filter((i) => i.due_date && i.due_date < todayISO()).sort((x, y) => (x.due_date < y.due_date ? -1 : 1));
   const stuck = open.filter((i) => i.blocked);
-  const week = (k) => all.filter((i) => i[k] && String(i[k]).slice(0, 10) > day(-7)).length;
-  const [finished, added] = [week('completed_at'), week('created_at')];
-  const say = (href, strong, rest, tone = '') => `<li class="${tone}"><a href="${href}"><strong>${strong}</strong>${rest ? ` <span>${rest}</span>` : ''}</a></li>`;
-  const lines = [
-    counts.late && say(list('quick=late'), `${plural(counts.late, 'item is', 'items are')} late.`, oldest ? `The oldest, ${esc(oldest.title)}, was due ${esc(relDay(oldest.due_date))}.` : '', 'is-bad'),
-    counts.blocked && say(list('quick=blocked'), `${plural(counts.blocked, 'item is', 'items are')} blocked.`, stuck.length === 1 ? `${esc(stuck[0].title)}${stuck[0].blocked_reason ? `: ${esc(stuck[0].blocked_reason)}` : ''}` : '', 'is-bad'),
-    counts.noowner && say(list('quick=noowner'), `${plural(counts.noowner, 'item has', 'items have')} no owner.`, ''),
-    counts.week && say(list('quick=week'), `${plural(counts.week, 'item is', 'items are')} due in the next 7 days.`, ''),
-  ].filter(Boolean);
-  if (!all.length) return `<section class="card"><h2>How it stands</h2><p>Nothing has been added yet. <a href="${projectHref(project.key, 'board')}">Add the first item on the Board</a>.</p></section>`;
-  // the same work counted by its hours and by its milestones
-  const sum = (rows) => rows.reduce((s, i) => s + (Number(i.estimate_hours) || 0), 0);
-  const hours = sum(all);
-  const reached = all.filter((i) => i.category === 'done' && cfg.typeById.get(i.type_id)?.is_milestone).length;
-  const other = [hours && `${Math.round((sum(all.filter((i) => i.category === 'done')) / hours) * 100)}% of the estimated hours`, reached && plural(reached, 'milestone')].filter(Boolean).join(' and ');
-  return `<section class="card pm-stand"><h2>How it stands</h2>
-    <p class="pm-stand-top"><a href="${list('show=done')}">${done} of ${plural(all.length, 'item')} done</a>, <a href="${list('show=doing')}">${doing} in progress</a>, <a href="${list('show=open')}">${open.length} still open</a>.</p>
-    ${progressBar({ total: all.length, done, doing, todo: open.length - doing })}
-    <ul class="pm-say">${lines.join('') || '<li class="is-good"><strong>Nothing is late, blocked or without an owner.</strong></li>'}</ul>
-    <p class="muted small">In the last 7 days: <a href="${list('show=finished')}">${finished} finished</a>, <a href="${list('show=added')}">${added} added</a>, <a href="${list('show=changed')}">what changed</a>.${other ? ` Done so far: ${other}.` : ''}</p></section>`;
+  const why = stuck.map((i) => (i.blocked_reason || '').replace(/^waiting (on|for):?\s*/i, '')).filter(Boolean);
+  const often = why.sort((x, y) => why.filter((w) => w === y).length - why.filter((w) => w === x).length)[0];   // the reason most of them share
+  const faces = (rows) => {
+    const who = [...new Set(rows.map((i) => i.owner_id).filter(Boolean))].map((id) => personName(b, id));
+    return `<span class="pm-act-who"><span class="pm-faces">${who.slice(0, FACES).map((n) => face(n)).join('')}</span>${who.length > FACES ? `<span class="muted">+${who.length - FACES}</span>` : ''}</span>`;
+  };
+  const card = (quick, n, ico, word, about, end, bad) => (n ? `<a class="pm-act${bad ? ' is-bad' : ''}" href="${projectHref(project.key, 'list')}?quick=${quick}"><span class="pm-act-ico" aria-hidden="true">${icon(ico, 18)}</span>
+      <strong>${n}</strong> <span class="pm-act-word">${word} ${about ? `<small>${esc(about)}</small>` : ''}</span> ${end}</a>` : '');
+  const cards = card('late', counts.late, 'clock', 'late', late[0] && `oldest: ${late[0].title}`, faces(late), true)
+    + card('blocked', counts.blocked, 'hourglass', 'waiting on something', often, faces(stuck), true)
+    + card('noowner', counts.noowner, 'hand', 'free to take', 'nobody has them yet', '<span class="pm-act-who"><span class="btn btn-sm">See them</span></span>');
+  return cards && `<div class="pm-wide pm-acts">${cards}</div>`;
 }
 
-/** The next few dates. What's already late has its own sentence above. */
-function comingUp(b, project, all) {
+/** The next few dates. What's already late is counted above. */
+function comingUp(b, project, cfg, all) {
   const today = todayISO();
   const next = all.filter((i) => i.category !== 'done' && i.due_date && i.due_date >= today).sort((x, y) => (x.due_date < y.due_date ? -1 : 1));
   return `<section class="card"><h2>Coming up</h2>
-    ${next.length ? `<ul class="pm-mini pm-next">${next.slice(0, COMING).map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.title)}</a> ${dueChip(i)} ${avatar(b, i.owner_id)}</li>`).join('')}</ul>` : '<p class="muted">Nothing open has a date ahead of it.</p>'}
-    <p class="small"><a href="${projectHref(project.key, 'calendar')}">${next.length > COMING ? `${next.length - COMING} more in the Calendar` : 'Calendar'}</a></p></section>`;
+    ${next.length ? `<ul class="pm-coming">${next.slice(0, COMING).map((i) => { const t = cfg.typeById.get(i.type_id); return `<li>${kindTile(workKind(t), { size: 'sm', name: t?.name || '' })}<a href="${itemHref(i.key)}">${esc(i.title)}</a>${ie(b, cfg, i, 'owner', 'face')}<span class="pm-coming-day">${dueChip(i)}</span></li>`; }).join('')}</ul>` : '<p class="muted">Nothing open has a date ahead of it.</p>'}
+    ${next.length > COMING ? `<p class="small"><a href="${projectHref(project.key, 'calendar')}">${next.length - COMING} more in the Calendar</a></p>` : ''}</section>`;
 }
 
-/** The epics and how much under each is done; and by subsystem, when the work belongs to more than one. */
-function bigPieces(b, cfg, all) {
-  const top = cfg.types.filter((t) => t.level === 0 && !t.archived_at);
-  const bar = (rows) => {
-    const done = rows.filter((k) => k.category === 'done').length;
-    const pct = rows.length ? Math.round((done / rows.length) * 100) : 0;
-    return `<td class="pm-bar-cell">${rows.length ? `<progress max="100" value="${pct}" aria-label="${pct}% done"></progress>` : ''}</td><td class="pm-nowrap">${rows.length ? `${done} of ${rows.length}` : '<span class="muted small">nothing under it</span>'}</td>`;
-  };
-  const epics = all.filter((i) => top.some((t) => t.id === i.type_id)).slice(0, 30).map((p) => `<tr><td><a href="${itemHref(p.key)}">${esc(p.title)}</a></td>${bar(all.filter((k) => k.parent_id === p.id))}</tr>`);
-  const subs = [...new Set(all.map((i) => i.subsystem_id || i.division_id || ''))];
-  const bySub = subs.length > 1 ? subs.map((id) => `<tr><td>${esc(b.subsystemById.get(id)?.name || b.divisionById.get(id)?.name || 'No subsystem')}</td>${bar(all.filter((i) => (i.subsystem_id || i.division_id || '') === id))}</tr>`) : [];
-  if (!epics.length && !bySub.length) return '';
-  const table = (rows) => `<table class="table pm-table pm-pieces"><tbody>${rows.join('')}</tbody></table>`;
-  return `<section class="card"><h2>Finished so far</h2>${epics.length ? table(epics) : ''}${bySub.length ? `${epics.length ? '<h3>By subsystem</h3>' : ''}${table(bySub)}` : ''}</section>`;
+/** Who runs it, by name, and who works here, as faces. */
+function whoIsHere(b, project, people) {
+  const names = (level) => people.filter((x) => x.level === level).map((x) => personName(b, x.id));
+  const [run, work] = [names('runs'), names('works')];
+  const more = [project.visibility === 'team' ? '' : '<span class="muted">Only the people here can see this Space.</span>',
+    can(b, project.id, 'members') ? `<a href="${projectHref(project.key, 'settings/people')}">Add people</a>` : ''].filter(Boolean);
+  return `<section class="card pm-here"><h2>People</h2>
+    ${run.length ? `<h3>Run it</h3><ul>${run.map((n) => `<li>${face(n, { alone: false })} <strong>${esc(n)}</strong></li>`).join('')}</ul>` : ''}
+    ${work.length ? `<h3>Work here</h3><ul class="is-faces">${work.map((n) => `<li>${face(n, { size: 'lg' })}</li>`).join('')}</ul>` : ''}
+    ${run.length || work.length ? '' : '<p class="muted">Nobody yet.</p>'}
+    ${more.length ? `<p class="small">${more.join(' ')}</p>` : ''}</section>`;
 }
+
+/** An amount without its cents, which stand in its title. */
+const dollars = (n) => `<strong title="${esc(fmtMoney(n))}">${esc(fmtMoney(Math.round(n)).replace(/\.00$/, ''))}</strong>`;
 
 /**
- * 060: Orders & budget. The Orders requests linked to this project's items (on each item, "Parts & orders"),
- * added up: spent (ordered or received), committed (approved, not ordered yet) and waiting (submitted), next to
- * the project's own budget.
+ * Orders this season (060, 097): what the subsystem's requests come to; without a subsystem, the requests linked to this Space's
+ * items (on each item, "Parts & orders"). Spent: ordered or received; then approved, not ordered yet; then waiting for approval.
+ * The Space's own budget and the linked requests one by one are folded under it.
  */
 function spendCard(b, project, spend, late = [], whole = null) {
   if (!spend) return '';
   const sum = (sts) => spend.filter((r) => sts.includes(r.status)).reduce((s, r) => s + (Number(r.total) || 0), 0);
-  const spent = sum(['Ordered', 'Received']);
-  const committed = sum(['Approved']);
-  const waiting = sum(['Submitted']);
+  const committedHere = sum(['Ordered', 'Received', 'Approved']);
   const budget = project.settings?.budget ?? null;
-  const left = budget === null ? null : budget - spent - committed;
+  const left = budget === null ? null : budget - committedHere;
   const mayEdit = can(b, project.id, 'configure');
-  // each amount opens the requests it adds up (Orders)
-  const orders = (q, n, word) => (n ? `<a href="${esc(appUrl(`orders/#/requests?${new URLSearchParams(q)}`))}"${from(project.name)}>${word}</a>` : `<span>${word}</span>`);
-  const part = (st, sts, word) => {
-    const rows = spend.filter((r) => sts.includes(r.status));
-    return orders({ status: st, numbers: rows.map((r) => r.number).join(','), space: project.name }, rows.length && rows.length <= 100, `<strong>${esc(fmtMoney(sum(sts)))}</strong> ${word}`);
-  };
-  const team = (st, v, word) => orders({ status: st, subsystem_id: project.subsystem_id, season: whole.season }, v > 0, `<strong>${esc(fmtMoney(v))}</strong> ${word}`);
-  const all = whole?.count
-    ? `<p class="pm-spend-head"><strong>All of ${esc(whole.name)}'s orders in ${esc(whole.season)}</strong> <span class="muted small">${whole.count} request${whole.count === 1 ? '' : 's'}, linked to an item here or not</span></p>
-      <div class="pm-nums">${team('@spent', whole.spent, 'spent')}${team('Approved', whole.committed, 'approved, not ordered yet')}${team('Submitted', whole.waiting, 'waiting for approval')}</div>` : '';
-  if (!spend.length && budget === null && !mayEdit && !late.length && !all) return '';
-  if (!spend.length && budget === null && !late.length && !all) {
-    return `<section class="card pm-oneline"><h2>Orders &amp; budget</h2><span class="muted small">No orders and no budget yet.</span>
-      <button type="button" class="btn btn-sm" data-project-budget>Set budget…</button></section>`;
+  const season = whole?.count ? whole : null;
+  if (!spend.length && budget === null && !late.length && !season) {
+    return mayEdit ? `<section class="card pm-wide pm-oneline"><h2>Orders</h2><span class="muted small">No orders and no budget yet.</span>
+      <button type="button" class="btn btn-sm" data-project-budget>Set budget…</button></section>` : '';
   }
-  return `<section class="card"><h2>Orders &amp; budget</h2>
+  // each amount opens the requests it adds up (Orders)
+  const orders = (q, html, cls = '') => `<a${cls ? ` class="${cls}"` : ''} href="${esc(appUrl(`orders/#/requests?${new URLSearchParams(q)}`))}"${from(project.name)}>${html}</a>`;
+  const amount = (q, v, word) => { const inner = `${kindTile('request', { name: '' })}<span>${dollars(v)} <small>${word}</small></span>`; return q ? orders(q, inner, 'pm-money') : `<span class="pm-money">${inner}</span>`; };
+  const linked = (st, sts, word) => {
+    const rows = spend.filter((r) => sts.includes(r.status));
+    return sum(sts) > 0 ? amount(rows.length <= 100 && { status: st, numbers: rows.map((r) => r.number).join(','), space: project.name }, sum(sts), word) : '';
+  };
+  const team = (st, v, word) => (v > 0 ? amount({ status: st, subsystem_id: project.subsystem_id, season: whole.season }, v, word) : '');
+  const row = (html) => (html ? `<div class="pm-moneys">${html}</div>` : '');
+  const here = row(linked('@spent', ['Ordered', 'Received'], 'spent') + linked('Approved', ['Approved'], 'approved, not ordered yet') + linked('Submitted', ['Submitted'], 'waiting for approval'));
+  const list = spend.length ? `<ul class="pm-mini">${spend.slice(0, 12).map((r) => `<li><a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">${esc(r.number)}</a> ${esc(r.title)} <span class="muted small">${esc(r.status)} · ${esc(fmtMoney(r.total))} · ${r.items.map((k) => `<a href="${itemHref(k)}">${esc(k)}</a>`).join(', ')}</span></li>`).join('')}</ul>${spend.length > 12 ? `<p class="muted small">and ${spend.length - 12} more.</p>` : ''}` : '';
+  const budgetLine = budget === null ? '' : `<p>Budget <strong>${esc(fmtMoney(budget))}</strong> · <span class="${left < 0 ? 'is-late' : ''}">${left < 0 ? `${esc(fmtMoney(-left))} over` : `${esc(fmtMoney(left))} left`}</span></p>`;
+  const change = mayEdit ? `<p class="muted small">Orders not placed are flagged ${esc(String(project.settings?.order_lead_days ?? 7))} days before their item starts.
+      <button type="button" class="btn btn-sm" data-order-lead>Change…</button> <button type="button" class="btn btn-sm" data-project-budget>Set budget…</button></p>` : '';
+  const folded = `${season && spend.length ? here : ''}${list}${change}`;
+  return `<section class="card pm-wide pm-orders"><h2>${season ? 'Orders this season' : 'Orders'}</h2>
     ${late.length ? `<div class="alert alert-warning"><strong>Not ordered in time:</strong><ul class="pm-mini">${late.map((w) => `<li><a href="${itemHref(w.key)}">${esc(w.key)}</a> ${esc(w.title)} ${w.start < todayISO() ? 'started' : 'starts'} ${esc(fmtDate(w.start))}; <a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(w.number)}`))}">${esc(w.number)}</a> is ${esc(w.status)}.</li>`).join('')}</ul></div>` : ''}
-    ${all}${all ? '<p class="pm-spend-head"><strong>Linked to items in this Space</strong></p>' : ''}
-    <div class="pm-nums">${part('@spent', ['Ordered', 'Received'], 'spent')}${part('Approved', ['Approved'], 'approved, not ordered yet')}${part('Submitted', ['Submitted'], 'waiting for approval')}</div>
-    <p>${budget === null ? '<span class="muted">No Space budget set.</span>'
-      : `Budget <strong>${esc(fmtMoney(budget))}</strong> · <span class="${left < 0 ? 'is-late' : ''}">${left < 0 ? `${esc(fmtMoney(-left))} over` : `${esc(fmtMoney(left))} left`}</span>`}
-      ${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-project-budget>Set budget…</button>' : ''}</p>
-    <p class="muted small">Orders not placed are flagged ${esc(String(project.settings?.order_lead_days ?? 7))} days before their item starts.${mayEdit ? ' <button type="button" class="btn btn-sm btn-ghost" data-order-lead>Change…</button>' : ''}</p>
-    ${spend.length ? `<ul class="pm-mini">${spend.slice(0, 12).map((r) => `<li><a href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(r.number)}`))}">${esc(r.number)}</a> ${esc(r.title)} <span class="muted small">${esc(r.status)} · ${esc(fmtMoney(r.total))} · ${r.items.map((k) => `<a href="${itemHref(k)}">${esc(k)}</a>`).join(', ')}</span></li>`).join('')}</ul>${spend.length > 12 ? `<p class="muted small">and ${spend.length - 12} more.</p>` : ''}`
-      : '<p class="muted small">No Orders requests linked yet. Open an item, press "+ File or link", then "Link an order, part, person…".</p>'}
+    ${season ? row(team('@spent', season.spent, 'spent') + team('Approved', season.committed, 'approved, not ordered yet') + team('Submitted', season.waiting, 'waiting for approval')) : here}
+    ${season ? `<p class="small">${orders({ status: '@sent', subsystem_id: project.subsystem_id, season: season.season }, `${season.count} request${season.count === 1 ? '' : 's'}`)}</p>` : ''}
+    ${budgetLine}
+    ${folded ? `<details><summary>${spend.length ? `Linked to items here (${spend.length})${mayEdit ? ' and budget' : ''}` : 'Budget and warnings'}</summary>${folded}</details>` : ''}
   </section>`;
 }
 

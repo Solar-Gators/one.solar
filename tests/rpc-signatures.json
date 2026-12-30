@@ -1344,6 +1344,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_updates_116": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_updates_read": {
   "args": "p_ids text[]",
   "returns": "void",
@@ -2220,6 +2225,11 @@
   "anon": false
  },
  "search_everything": {
+  "args": "p_q text, p_limit integer",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "search_everything_143": {
   "args": "p_q text, p_limit integer",
   "returns": "jsonb",
   "anon": false

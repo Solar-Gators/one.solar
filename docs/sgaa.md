@@ -12,7 +12,7 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 
 | Page | Who sees it | What it's for |
 | --- | --- | --- |
-| **Home** | everyone | One idea the team is building, more ideas, what alumni made possible, the latest update and the next event. Anything empty isn't shown. |
+| **Home** | everyone | The car, one line and "See what we need"; how much is needed and sorted; a card for each need; what alumni made possible, the latest updates and the next events. Anything empty isn't shown. |
 | **What we need** (and **a need**) | everyone | Parts, materials, money or know-how the team is looking for, by subsystem. "I can help" needs no account (see below); "Contact the team" asks you to sign in. |
 | **I can help** | everyone | Offer money, the part itself, a discount, an introduction, machine time or advice. |
 | **Offers** (`#/offers/<need>`) | the Space's leads, and people with *See alumni messages* | Who offered to help with one need, and the answers. |
@@ -79,10 +79,18 @@ Also:
 - Offers are cleared after a year (name, address, words); one that was never confirmed is deleted after three days.
 - Without email (Admin → Notifications off) people who aren't signed in can't offer, because their address can't be checked.
 
+## The cards on Home and What we need
+
+- The photo of the car is `shared/assets/landing-flare.jpg`, the one on the sign-in page. The line under the title is the introduction from
+  Manage → Pages; while that is still the one the page came with, a shorter one shows.
+- A need with its own picture shows it; without one, an icon says what kind of help it is. The card opens the need. Its button opens the
+  reply form with a choice already made: "I can give" (money), "I know someone" (an introduction), "I can make or send this" (the part itself).
+- The date is amber from 3 days before. One that has passed is only the date, since a visitor isn't late.
+
 ## How it's built
 
-- `sgaa/`: `index.html`, `app.js` (pages and routing), `show.js` (Show alumni), `offers.js` (I can help, and the team's answers), `idea.js` (how an
-  idea looks, and what to point out), `picture.js`, `lib.js` (pure helpers, tested in Node like `idea.js`), `sgaa.css`. Like
+- `sgaa/`: `index.html`, `app.js` (pages and routing), `home.js` (the car, the counts and the card of a need), `show.js` (Show alumni), `offers.js` (I can help, and the team's answers), `idea.js` (how an
+  idea looks, and what to point out), `picture.js`, `lib.js` (pure helpers, tested in Node like `idea.js` and `home.js`), `sgaa.css`. Like
   Solar Evals, it's its own app, using one.solar's shared top bar and sign-in. It uses Orders' Supabase client
   (`orders/js/supabase.js`) so the fake dev server can swap it.
 - Public pages read everything in one call, `sgaa_hub()`, which also works without signing in. Since 163 it is the only way in
@@ -117,8 +125,8 @@ Also:
 - `node tests/sgaa.test.mjs`: the database (who sees what, alumni sign-up and approval, graduating, messages and the
   outbox, RSVPs, the directory's privacy, sharing from Projects).
 - `node tests/alumniAsk.test.mjs`: who may share, what a stranger may do, the limits, answers, endings.
-- `node tests/sgaaLib.test.mjs`: `sgaa/lib.js`, `sgaa/idea.js` and `shared/safe-next.js`.
-- `npx playwright test tests/e2e/sgaa.spec.mjs tests/e2e/alumniAsk.spec.mjs` (and the alumni test in `projects.spec.mjs`): in a browser on the fake
+- `node tests/sgaaLib.test.mjs`: `sgaa/lib.js`, `sgaa/idea.js`, `sgaa/home.js` and `shared/safe-next.js`.
+- `npx playwright test tests/e2e/sgaa.spec.mjs tests/e2e/alumniAsk.spec.mjs tests/e2e/alumniHome.spec.mjs` (and the alumni test in `projects.spec.mjs`): in a browser on the fake
   backend. Locally, `npm run dev:fake` and open `/sgaa/`.
 - All are part of `npm test` / `npm run test:smoke`.
 

@@ -11,8 +11,9 @@ import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, initials, rememberSteps, statusMark, statusPill } from '../../../../shared/look.js';
+import { dateChip, face, initials, kindTile, loadDivisionColors, noOwner, rememberSteps, statusMark, statusPill, subsystemTile, workKind } from '../../../../shared/look.js';
 import { pm } from '../../projects/api.js';
+import { supabase } from '../../supabase.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
@@ -23,6 +24,7 @@ import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 import { pictureAsk, bindPictureAsk } from './pictureAsk.js';
+import { kindTiles, bindKindTiles, soonButtons } from './kindTiles.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
 /** 063: leads (and Admins) change the team's kinds of work. */
@@ -161,12 +163,14 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const settings = ['configure', 'workflows', 'members', 'automations'].some((c) => can(b, project.id, c));
   const hidden = project.settings?.hidden_tabs || [];
   noteRecentProject(project.key);
+  loadDivisionColors(supabase);
+  const tile = subsystemTile(b.subsystemById.get(project.subsystem_id) || { name: project.name, division_id: project.division_id });   // as on its card in Spaces
   // W9: the name opens a short list of other projects (recent first); picking one keeps the tab
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another Space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
-  return `${header(`${name} <span class="pm-key">${esc(project.key)}</span>`,
+  return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
@@ -227,7 +231,9 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
       if (look === 'arrow') return '<span class="pm-caret" aria-hidden="true">▾</span>';
       if (look === 'moves') return 'Change status <span class="pm-caret" aria-hidden="true">▾</span>';
       return (statusChip(cfg?.statusById.get(i.status_id)) || '<span class="muted">—</span>') + (look === 'button' ? '<span class="pm-caret" aria-hidden="true">▾</span>' : '');
-    case 'owner': return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
+    // a face; the name shows on pointing at it or tabbing to it, and is what a screen reader says
+    case 'owner': if (look === 'face') return i.owner_id ? `${face(personName(b, i.owner_id), { alone: false })}<span class="pm-who">${esc(personName(b, i.owner_id))}</span>` : noOwner({ may: more.may !== false });
+      return look === 'avatar' ? avatar(b, i.owner_id) : i.owner_id ? `${avatar(b, i.owner_id)} ${esc(personName(b, i.owner_id))}` : '<span class="muted">No owner</span>';
     case 'due': if (look === 'date' && i.due_date) return esc(new Date(`${i.due_date.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }));
       return dueChip(i) || `<span class="muted">${{ short: '—', days: 'None' }[look] || 'No due date'}</span>`;
     case 'start': return i.start_date ? esc(fmtDate(i.start_date)) : `<span class="muted">${look === 'short' ? '—' : 'No start date'}</span>`;
@@ -240,10 +246,10 @@ export function ieInner(b, cfg, i, field, look = '', more = {}) {
 }
 /** A field you can click to change (or just its value, when I can't change it). */
 export function ie(b, cfg, i, field, look = '', more = {}) {
-  const inner = ieInner(b, cfg, i, field, look, more);
-  const said = (label) => (look === 'fact' ? '' : ` aria-label="${esc(label)}"`);   // a fact says its value; the title, what a click does
+  const said = (label) => (look === 'fact' || look === 'face' ? '' : ` aria-label="${esc(label)}"`);   // a fact or a face says its value; the title, what a click does
   const may = !cfg ? false : field === 'status' ? mayMoveItem(b, i) : field === 'due' || field === 'start' ? mayDateItem(b, i)
     : field === 'owner' ? mayEditItem(b, i) || (!i.archived_at && can(b, i.project_id, 'assign')) : mayEditItem(b, i);
+  const inner = ieInner(b, cfg, i, field, look, { ...more, may });
   if (!may) return cfg && !i.archived_at && !cfg.project?.archived_at && !can(b, i.project_id, 'edit')
     ? `<button type="button" class="pm-ie-ro is-ask" data-ask-access="works:${esc(i.project_id)}" title="Only people who work here can change this. Click to ask."${said(`${i.key}: ask to change ${IE_LABELS[field]}`)}>${inner}</button>`
     : `<span class="pm-ie-ro">${inner}</span>`;
@@ -340,14 +346,14 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
     case 'description': return wrap(`<textarea id="${id}" name="${name}" rows="5" data-rich data-mentions ${pics} ${req}>${esc(item.description || '')}</textarea>${pictureAsk(picture)}`, 'Type @ to mention someone.', true);
     case 'acceptance': return wrap(`<textarea id="${id}" name="${name}" rows="3" data-rich data-mentions ${pics} ${req}>${esc(item.acceptance || '')}</textarea>`, 'What has to be true for this to count as done.', true);
     case 'priority': return wrap(`<select id="${id}" name="${name}">${PRIORITIES.map(([k, l]) => opt(k, l, (item.priority || 'medium') === k)).join('')}</select>`);
-    case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required }), 'The one person accountable.');
+    case 'owner': return wrap(peopleField(name, id, b, item.owner_id, { blank: 'No owner yet', required, faces: !!ctx.quick }), 'The one person accountable.');
     case 'collaborators': return wrap(peopleField(name, id, b, ctx.collaborators || [], { multi: true }));
     case 'division': return wrap(`<select id="${id}" name="${name}" data-division ${req}>${opt('', '—', !item.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === item.division_id).map((d) => opt(d.id, d.name, d.id === item.division_id)).join('')}</select>`);
     case 'subsystem': return wrap(`<select id="${id}" name="${name}" data-subsystem ${req}>${opt('', '—', !item.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === item.subsystem_id)
       .map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === item.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>`,
       b.subsystems.length ? '' : 'No subsystems yet: an Admin adds them in Admin → Divisions & subsystems.');
     case 'vehicle': return wrap(`<input id="${id}" name="${name}" type="text" maxlength="80" value="${esc(item.vehicle || '')}" ${req}>`);
-    case 'start_date': case 'due_date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(item[key] || '')}" ${req}>`);
+    case 'start_date': case 'due_date': return wrap(`<input id="${id}" name="${name}" type="date" value="${esc(item[key] || '')}" ${req}>${ctx.quick && key === 'due_date' ? soonButtons() : ''}`);
     case 'estimate_hours': return wrap(`<input id="${id}" name="${name}" type="number" min="0" step="any" value="${esc(item.estimate_hours ?? '')}" ${req}>`, 'Optional. Used for workload and effort-weighted progress.');
     case 'progress': return wrap(`<input id="${id}" name="${name}" type="number" min="0" max="100" step="5" value="${esc(item.progress ?? 0)}">`, 'Percent');
     case 'labels': return wrap(`<input id="${id}" name="${name}" type="text" value="${esc((item.labels || []).join(', '))}" data-list ${req}>`, 'Separate with commas');
@@ -364,18 +370,19 @@ export function fieldInput(key, ctx, { required = false, label: called = '', hin
 }
 
 // ---- choosing people: one searchable picker everywhere (pick.js → pickPerson), never a list of every name ----------
-const personLabel = (b, id) => esc(b.personById.get(id)?.full_name || b.personById.get(id)?.email || 'Someone');
+const personLabel = (b, id, faced = false) => (faced ? `${face(personName(b, id), { alone: false })} ` : '') + esc(b.personById.get(id)?.full_name || b.personById.get(id)?.email || 'Someone');
 const personChip = (b, name, id) => `<span class="pm-person-chip">${personLabel(b, id)}<button type="button" data-person-off aria-label="Remove ${personLabel(b, id)}">×</button><input type="checkbox" name="${esc(name)}" value="${esc(id)}" checked hidden></span>`;
 /**
  * A person (or several) as a form field: the chosen names, and a button that opens the same "Find a person"
  * picker as the owner on a card. Single: an input named `name` holds the id (so form.elements[name].value works,
- * and `required` is checked). Several: one ticked hidden box per person, named `name`. `among`: only these ids.
+ * and `required` is checked). Several: one ticked hidden box per person, named `name`. `among`: only these ids. `faces`: a face
+ * before the name.
  */
-export function peopleField(name, id, b, picked, { multi = false, blank = 'Nobody', required = false, among = null } = {}) {
+export function peopleField(name, id, b, picked, { multi = false, blank = 'Nobody', required = false, among = null, faces = false } = {}) {
   const ids = [].concat(picked || []).filter(Boolean);
-  const attrs = `data-people="${esc(name)}" data-multi="${multi ? 1 : 0}" data-blank="${esc(blank)}"${among ? ` data-among="${esc(among.join(','))}"` : ''}`;
+  const attrs = `data-people="${esc(name)}" data-multi="${multi ? 1 : 0}" data-blank="${esc(blank)}"${among ? ` data-among="${esc(among.join(','))}"` : ''}${faces ? ' data-faces' : ''}`;
   if (multi) return `<div class="pm-people" ${attrs}>${ids.map((p) => personChip(b, name, p)).join('')}<button type="button" class="btn btn-sm pm-person-add" id="${esc(id)}">+ Add a person</button></div>`;
-  return `<div class="pm-people" ${attrs}><span class="pm-person-one">${ids[0] ? personLabel(b, ids[0]) : `<span class="muted">${esc(blank)}</span>`}</span>
+  return `<div class="pm-people" ${attrs}><span class="pm-person-one">${ids[0] ? personLabel(b, ids[0], faces) : `<span class="muted">${esc(blank)}</span>`}</span>
     <button type="button" class="btn btn-sm pm-person-add" id="${esc(id)}">${ids[0] ? 'Change' : 'Choose…'}</button><input class="pm-person-value" name="${esc(name)}" value="${esc(ids[0] || '')}" ${required ? 'required' : ''} tabindex="-1" aria-label="${esc(blank)}"></div>`;
 }
 if (typeof document !== 'undefined') {
@@ -399,7 +406,7 @@ if (typeof document !== 'undefined') {
     } else {
       value.value = v;
       value.setCustomValidity('');
-      box.querySelector('.pm-person-one').innerHTML = v ? personLabel(b, v) : `<span class="muted">${esc(box.dataset.blank)}</span>`;
+      box.querySelector('.pm-person-one').innerHTML = v ? personLabel(b, v, box.dataset.faces !== undefined) : `<span class="muted">${esc(box.dataset.blank)}</span>`;
       add.textContent = v ? 'Change' : 'Choose…';
     }
     changed();
@@ -495,7 +502,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       const pt = cfg.typeById.get(p.type_id);
       return pt && (type.parent_type_ids?.length ? type.parent_type_ids.includes(pt.id) : pt.level < type.level);
     });
-    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [] };
+    const ctx = { b, cfg, item: { ...type.defaults, ...defaults, ...unclaimed(cfg, typeId, given), custom: defaults.custom || {} }, parents: allowed, collaborators: [], quick: !isProcess(cfg, type) };
     const all = layoutFor(cfg, typeId, 'create').flatMap((s) => s.fields);
     const input = (f) => fieldInput(f.key, ctx, { required: !!f.required });
     // 148: a process's request form shows just what its lead chose, in that order
@@ -517,7 +524,7 @@ export async function createItemDialog(b, cfg, given = {}) {
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
     title: `New ${request ? 'request' : 'item'} in ${esc(cfg.project.name)}`, submit: request ? 'Send request' : 'Create', wide: true,
-    body: `<div class="pm-create-head"><label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>
+    body: `${request ? '' : kindTiles(types, typeId)}<div class="pm-create-head">${request ? `<label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>` : ''}
         <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="${request ? 'What do you need made?' : 'Title'}" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
       <label class="pm-check pm-create-again"><input type="checkbox" name="again"> Create another <span class="muted small">(keeps the kind and parent)</span></label>`,
@@ -532,7 +539,15 @@ export async function createItemDialog(b, cfg, given = {}) {
         grow();
       };
       drawFields();
-      form.querySelector('#pm-new-type').onchange = (e) => ((typeId = e.target.value), drawFields());
+      const choose = (id) => ((typeId = id), drawFields());
+      form.querySelector('#pm-new-type')?.addEventListener('change', (e) => choose(e.target.value));
+      bindKindTiles(form, choose);
+      form.addEventListener('click', (e) => {   // "Friday", "In a week"
+        const when = e.target.closest('[data-when]');
+        if (!when) return;
+        form.elements['f:due_date'].value = when.dataset.when;
+        touched(form.closest('dialog'));
+      });
       form.querySelector('#pm-new-title').focus();
       if (request) bindPictureAsk(form);
       // pasted or dropped anywhere on the form, a picture goes in the description (dropped on a question that takes it: there), a file under
@@ -572,7 +587,7 @@ export async function createItemDialog(b, cfg, given = {}) {
         kept(form.closest('dialog'));
         form.querySelector('[data-submit]').hidden = true;
         form.querySelector('[data-cancel]').textContent = 'Close';
-        form.querySelectorAll('.pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
+        form.querySelectorAll('.pm-kind-tiles, .pm-create-head, .pm-create-again, .field:not(:has([data-answer]))').forEach((n) => (n.inert = true));
         setTimeout(() => form.querySelector('.pm-dialog-error').scrollIntoView({ block: 'center' }));
         throw new Error(`${made.key} is sent, but ${left === 1 ? 'one file isn\'t' : `${left} files aren't`} with it yet. Press Try again below, or add ${left === 1 ? 'it' : 'them'} later on the page of ${made.key}.`);
       }
@@ -878,6 +893,18 @@ export function foundLine(i) {
 export const waitingOn = (i) => [i.blocked && i.category !== 'done' ? `<span class="pm-wait is-bad" title="${esc(i.blocked_reason || 'Blocked')}">Blocked${i.blocked_reason ? `: ${esc(i.blocked_reason)}` : ''}</span>` : '',
   Number(i.open_deps) ? `<span class="pm-wait" title="Can't finish until ${i.open_deps === 1 ? 'it does' : 'they do'}">${Number(i.open_deps)} item${Number(i.open_deps) === 1 ? '' : 's'}</span>` : ''].filter(Boolean).join(' ');
 
+/** What a row can't go on without, at the right of its title: why it's blocked, then how many others come first. */
+function stuckOn(i) {
+  if (i.category === 'done') return '';
+  const [why, n] = [i.blocked_reason || '', Number(i.open_deps) || 0];
+  const chips = `${i.blocked ? `<span class="chip-tone tone-red pm-with-ico" title="${esc(waitWords(i))}">${icon('hourglass', 13)}<span>${why ? `<span class="sr-only">Blocked: </span>${esc(why[0].toUpperCase() + why.slice(1))}` : 'Blocked'}</span></span>` : ''}${
+    n ? `<span class="chip-tone tone-amber pm-with-ico" title="It can't be finished until ${n === 1 ? 'that is' : 'they are'}">${icon('hourglass', 13)}<span>After ${n} other item${n === 1 ? '' : 's'}</span></span>` : ''}`;
+  return chips && `<div class="pm-t-stuck">${chips}</div>`;
+}
+const kindOf = (t) => (t ? kindTile(workKind(t), { size: 'sm', name: t.name }) : '');
+/** A Space's own icon in its division's color; one without a subsystem has the icon its name asks for. Call loadDivisionColors on the page. */
+export const spaceTile = (b, p, size = 'sm') => (p ? subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: p.division_id }, { size }) : '');
+
 /** Rows of items as a table. columns: keys from COLS. `cfgOf(item)` gives the item's project configuration (or null). */
 export { treeOrder };
 
@@ -886,19 +913,19 @@ export function itemTable(b, items, cfgOf, { columns = ['key', 'title', 'status'
   const E = (field, look) => (i, c) => (inline ? ie(b, c, i, field, look) : ieInner(b, c, i, field, look));
   const COLS = {
     key: ['Key', (i) => `<a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>`],
-    // the icons on the left, the title beside them, and under it what's in its way and what's linked (`under`: 101)
-    title: ['Title', (i, c) => {
-      const extra = `${i.blocked && i.category !== 'done' ? `<span class="chip-tone tone-red pm-card-wait" title="${esc(i.blocked_reason || 'Blocked')}">⛔ ${esc(waitWords(i))}</span>` : ''}${Number(i.open_deps) ? `<span class="chip-tone tone-amber" title="Waiting on ${i.open_deps} other item(s)">⏳ ${i.open_deps}</span>` : ''}${under?.(i) || ''}`;
-      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${typeBadge(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
-        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div></div>`;
+    // the kind's icon, the title with its key and what's linked under it (`under`: 101), and what it is stuck on at the right (wb-11)
+    title: ['Item', (i, c) => {
+      const extra = `${columns.includes('key') ? '' : `<span class="pm-t-key">${esc(i.key)}</span>`}${under?.(i) || ''}`;
+      return `<div class="pm-t"><span class="pm-t-lead">${tree?.kids.size ? treeToggle(i, tree) : ''}${kindOf(c?.typeById.get(i.type_id))}</span><div class="pm-t-main"><a href="${itemHref(i.key)}">${esc(i.title)}</a>${
+        Number(i.children) ? ` <span class="muted small" title="Items under it done">${i.children_done}/${i.children}</span>` : ''}${addUnder ? ` ${addUnder(c, i)}` : ''}${extra ? `<div class="pm-t-under">${extra}</div>` : ''}${foundLine(i)}</div>${stuckOn(i)}</div>`;
     }],
     waiting: ['Waiting on', (i) => waitingOn(i)],
     status: ['Status', E('status')],
-    owner: ['Owner', E('owner', 'name')],
-    priority: ['Priority', E('priority')],
+    owner: ['Owner', E('owner', 'face')],
+    priority: ['Priority', E('priority', 'quiet')],
     due_date: ['Due', E('due', due)],
     start_date: ['Start', E('start', 'short')],
-    project: ['Space', (i) => `<a href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
+    project: ['Space', (i) => `<a class="pm-list-space" href="${projectHref(b.projectById.get(i.project_id)?.key || '')}">${spaceTile(b, b.projectById.get(i.project_id))}${esc(b.projectById.get(i.project_id)?.name || '')}</a>`],
     subsystem: ['Subsystem', (i) => esc(b.subsystemById.get(i.subsystem_id)?.name || b.divisionById.get(i.division_id)?.name || '—')],
     estimate_hours: ['Estimate', E('estimate')],
     progress: ['Progress', E('progress')],
@@ -927,7 +954,7 @@ const treeToggle = (i, tree) => (tree.kids.has(i.id)
   ? `<button type="button" class="pm-tree-tog" data-tree-tog="${esc(i.id)}" aria-expanded="${!tree.closed.has(i.id)}" aria-label="${tree.closed.has(i.id) ? 'Show' : 'Hide'} the items under ${esc(i.key)}">${tree.closed.has(i.id) ? '▸' : '▾'}</button>`
   : '<span class="pm-tree-tog is-leaf" aria-hidden="true"></span>');
 
-export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Title'], ['waiting', 'Waiting on'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
+export const TABLE_COLUMNS = [['key', 'Key'], ['title', 'Item'], ['waiting', 'Waiting on'], ['status', 'Status'], ['owner', 'Owner'], ['priority', 'Priority'], ['due_date', 'Due'], ['start_date', 'Start'],
   ['project', 'Space'], ['subsystem', 'Subsystem'], ['estimate_hours', 'Estimate'], ['progress', 'Progress'], ['labels', 'Labels'], ['updated', 'Changed']];
 
 /** A configuration for items of several projects at once (cross-project pages): each item finds its own project's parts. */

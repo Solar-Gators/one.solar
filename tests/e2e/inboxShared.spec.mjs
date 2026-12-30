@@ -33,7 +33,7 @@ test('Inbox → Updates and the self-evals sent to you', async ({ page }) => {
   });
 
   await open(page, '/inbox/#/inbox/updates', '.os-inbox-row');
-  await expect(page.locator('.os-inbox-title')).toHaveText(['Cancelled: Track day', 'Sam Ortiz gave you 4 items']);
+  await expect(page.locator('.os-inbox-title')).toHaveText(['Track day', 'Sam Ortiz gave you 4 items']);
   await page.locator('.os-inbox-row').nth(1).click();
   await expect(page.locator('.os-inbox-many li')).toHaveCount(4);
   await expect(page.locator('.os-inbox-many a').first()).toHaveAttribute('href', /projects\/#\/projects\/item\/ARO-1$/);

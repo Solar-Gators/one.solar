@@ -21,7 +21,7 @@ import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingC
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
-import { eventTile, eventFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
+import { eventTile, eventFacts, memberFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
 import { lessonCard } from './lessons.js';
 import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
@@ -51,10 +51,51 @@ const COUNTED = { told_moved: (n) => `told ${peopleWords(n)} it moved`, asked_ag
 const GOING_SINCE = 166;
 /** This many faces, then "+23". */
 const FACES = 12;
-/** Who else said they're going, for someone invited: names only. Nothing while nobody has. */
-const goingHtml = (names) => (names.length ? `<div class="ev-going" data-going><p><strong>${names.length}</strong> ${names.length === 1 ? 'other is' : 'others are'} going</p>
-  <ul>${names.map((n, i) => `<li${i >= FACES ? ' hidden' : ''}>${face(n, { alone: false })}<span>${esc(n)}</span></li>`).join('')}</ul>
-  ${names.length > FACES ? `<button type="button" class="link-btn" data-more-going>+${names.length - FACES} more</button>` : ''}</div>` : '');
+/** First names; two people with the same one also get the first letter of their last name. */
+function shortNames(names) {
+  const first = names.map((n) => n.trim().split(/\s+/)[0]);
+  return names.map((n, i) => (first.filter((x) => x === first[i]).length > 1 && n.trim().includes(' ') ? `${first[i]} ${n.trim().split(/\s+/).at(-1)[0]}.` : first[i]));
+}
+/** "Battery is invited.", "Battery and Solar Array are invited." */
+const invitedWords = (text) => `${text} ${/ and |^\d+ (people|who)/.test(text) ? 'are' : 'is'} invited.`;
+/**
+ * For someone invited: who said they're going (the names of the others, 166), and a place for me: my face once I'm going, "You?"
+ * while I could still be. Then who is invited and from when you're late, in one quiet line.
+ */
+function goingCard(b, e, names, { answer, excused }) {
+  const mine = answer === 'yes' && !excused;
+  const n = names.length + (mine ? 1 : 0);
+  const short = shortNames(names);
+  const late = e.late_after_min;
+  return `<section class="card ev-going" data-going><h2>${n ? `${n} going` : 'Nobody has said they\'re going yet'}</h2>
+    <ul>${names.map((name, i) => `<li${i >= FACES ? ' hidden' : ''} title="${esc(name)}">${face(name, { size: 'lg', alone: false })}<span aria-hidden="true">${esc(short[i])}</span><span class="sr-only">${esc(name)}</span></li>`).join('')}${
+      names.length > FACES ? `<li><button type="button" data-more-going aria-label="Show ${names.length - FACES} more">+${names.length - FACES}</button></li>` : ''}${
+      mine ? `<li data-you>${face(personName(b, auth.user?.id), { size: 'lg', alone: false })}<span>You</span></li>` : answer !== 'no' && !excused ? '<li data-you><span class="ev-you">You?</span></li>' : ''}</ul>
+    <p class="ev-going-rules">${icon('people', 15)}<span>${esc(invitedWords(inviteWords(b, e)))} Everyone invited can see who's going.${
+      late === null || late === undefined ? '' : ` You count as late ${late ? `${late} minute${late === 1 ? '' : 's'} after it starts` : 'once it has started'}.`}</span></p></section>`;
+}
+/** "Nadia Nakamura is hosting", "Nadia Nakamura and Leo Lund are hosting", with the first one's face. */
+function hostLine(b, ids, more = ['', '']) {
+  const names = ids.map((id) => personName(b, id));
+  if (!names.length) return '';
+  return `<p class="ev-coming-host">${face(names[0], { alone: false })}<span>${esc(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])} ${names.length > 1 ? `are hosting${more[1]}` : `is hosting${more[0]}`}</span></p>`;
+}
+const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
+/**
+ * The one thing someone invited does here: say if they're coming; once check-in is open, check in. Highlighted while it waits for
+ * them, and a plain card with their answer after that. hosts: said here for whoever doesn't see them at the top.
+ */
+function comingCard(b, e, { myInvite, myRsvp, hosts, light }) {
+  const said = e.ask_rsvp && myRsvp?.answer, asks = e.ask_rsvp && !said && !myInvite.excused;
+  const title = e.checkin_open ? 'Check-in is open' : myInvite.excused ? 'You\'re excused' : said ? SAID[said] : 'Are you coming?';
+  const waits = light && (e.checkin_open || asks);
+  return `<section class="card ev-coming ev-info${waits ? ' os-next" data-next' : '"'} data-coming-card>
+    <div class="ev-coming-main"><h2>${title}</h2>
+      ${myInvite.excused ? `<p class="muted">${e.checkin_open ? 'You\'re excused. ' : ''}${esc(myInvite.excused_note || 'You don\'t have to come.')}</p>` : ''}
+      ${hostLine(b, hosts, asks ? [' and plans with your answer', ' and plan with your answer'] : undefined)}</div>
+    <div class="ev-coming-do">${e.checkin_open ? `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here: check in</a>` : ''}
+      ${e.ask_rsvp ? rsvpButtons(e, myRsvp, { tick: icon('check', 16) }) : ''}</div></section>`;
+}
 
 /** From this long before the start the page is about check-in; before that, about who's coming. */
 const CHECKIN_FROM = 2 * 36e5;
@@ -97,9 +138,9 @@ export async function renderEvent(el, ctx) {
   const host = runs(e);
   const lead = host || seesAll();
   // whoever sees every answer doesn't need the short list; the page opens without it when it can't be read
-  const asksGoing = !lead && e.ask_rsvp && Number(ctx.config.schemaVersion) >= GOING_SINCE && ['upcoming', 'now'].includes(phase(e));
+  const asksGoing = !lead && e.kind !== 'shift' && e.ask_rsvp && Number(ctx.config.schemaVersion) >= GOING_SINCE && ['upcoming', 'now'].includes(phase(e));
   const [invitees, rsvps, attendance, log, going] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : [],
-    asksGoing ? ev.going(id).catch(() => []) : []]);
+    asksGoing ? ev.going(id).catch(() => null) : null]);
   const myInvite = invitees.find((i) => i.user_id === me);
   const myRsvp = rsvps.find((r) => r.user_id === me) || null;
   const myAtt = attendance.find((a) => a.user_id === me);
@@ -120,35 +161,38 @@ export async function renderEvent(el, ctx) {
 
   const myBlock = answers ? '' : !myInvite && !myAtt ? (lead ? '' : '<p class="muted">You aren\'t invited to this event.</p>')
     : myAtt ? `<p class="ev-mine" data-me-in>✓ You checked in ${esc(fmtDateTime(myAtt.checked_in_at))}${myAtt.late ? ' (late)' : ''}.</p>`
-    : e.cancelled_at ? ''
+    : p !== 'over' || !myInvite ? ''
     : `${e.checkin_open ? `<p><a class="btn btn-primary" href="#/events/checkin/${esc(id)}" data-check-in="${esc(id)}">I'm here: check in</a></p>` : ''}
-       ${myInvite?.excused ? `<p class="muted">You're excused${myInvite.excused_note ? `: ${esc(myInvite.excused_note)}` : ''}.</p>` : ''}
-       ${e.ask_rsvp && p !== 'over' ? `<div class="ev-mine"><span>Are you going?</span> ${rsvpButtons(e, myRsvp)}</div>${
-    asksGoing ? '<p class="hint">Everyone invited can see who\'s going. Only the hosts and leads see the other answers.</p>' : ''}` : ''}
-       ${p === 'over' && myInvite ? `<p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>` : ''}`;
+       ${myInvite.excused ? `<p class="muted">You're excused${myInvite.excused_note ? `: ${esc(myInvite.excused_note)}` : ''}.</p>` : ''}
+       <p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>`;
 
   const hosts = [e.host_id, ...(e.cohosts || [])].filter(Boolean);
+  const coming = !answers && myInvite && !myAtt && ['upcoming', 'now'].includes(p) && (e.ask_rsvp || e.checkin_open || myInvite.excused)
+    ? comingCard(b, e, { myInvite, myRsvp, hosts: lead ? [] : hosts, light: !lead }) : '';
+  const whoGoes = going && myInvite ? goingCard(b, e, going, { answer: myRsvp?.answer, excused: myInvite.excused || (!!myAtt && myRsvp?.answer !== 'yes') }) : '';
   const others = hosts.filter((x) => x !== me).map((x) => esc(personName(b, x))).join(', ');
   const hosting = hosts.includes(me) ? `You're hosting${others ? ` with ${others}` : ''}` : others && `Hosted by ${others}`;
   const farOff = Math.abs(new Date(e.starts_at) - Date.now()) > 300 * 864e5;   // the day alone could be another year's
   const invited = esc(inviteWords(b, e));
   const about = [`${shift ? 'On it' : 'Invited'}: ${shift ? peopleWords(invitees.length) : invited}${lead && !shift && !/^\d+ people$/.test(invited) ? ` (${invitees.length})` : ''}`,
     e.late_after_min !== null && e.late_after_min !== undefined ? `late after ${e.late_after_min} min` : ''].filter(Boolean).join(' · ');
-  el.innerHTML = `${takeFlash()}<div class="page-header ev-head ev-head-event">${eventTile(e, 'lg')}
+  const place = placeHtml(e) && `<span data-join-place>${placeHtml(e)}</span>`;
+  const ahead = ['upcoming', 'now'].includes(p);
+  el.innerHTML = `${takeFlash()}<div class="page-header ev-head ev-head-event${lead ? '' : ' is-member'}">${eventTile(e, 'lg')}
     <div class="ev-facts"><h1>${esc(e.title)}</h1>
-      <div class="ev-row-facts">${whenChip(e)}${farOff ? fact('events', String(new Date(e.starts_at).getFullYear())) : ''}${eventFacts(b, e, { place: placeHtml(e) && `<span data-join-place>${placeHtml(e)}</span>` })}
-        ${hosting ? `<span class="ev-fact">${face(personName(b, hosts[0]), { alone: false })}<span>${hosting}</span></span>` : ''}</div>
-      <div class="ev-row-facts ev-about"><span>${about}</span>${shift ? `<a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}
-        ${['upcoming', 'now'].includes(p) ? '<button type="button" class="link-btn" data-calendar>Add to calendar</button>' : ''}</div></div>
-    ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>
+      <div class="ev-row-facts">${whenChip(e)}${farOff ? fact('events', String(new Date(e.starts_at).getFullYear())) : ''}${lead ? eventFacts(b, e, { place }) : memberFacts(b, e, place)}
+        ${hosting && (lead || !coming) ? `<span class="ev-fact">${face(personName(b, hosts[0]), { alone: false })}<span>${hosting}</span></span>` : ''}</div>
+      ${whoGoes && !shift ? '' : `<div class="ev-row-facts ev-about"><span>${about}</span>${shift ? `<a href="${scheduleHref(e.schedule_id, 'sheet')}">Sign-up sheet</a>` : ''}
+        ${lead && ahead ? '<button type="button" class="link-btn" data-calendar>Add to calendar</button>' : ''}</div>`}</div>
+    ${actions || (!lead && ahead) ? `<div class="card-actions">${actions || '<button type="button" class="btn" data-calendar>Add to calendar</button>'}</div>` : ''}</div>
     ${e.cancelled_at ? `<div class="alert alert-error" role="status"><strong>Cancelled.</strong> ${esc(e.cancel_note || '')}</div>` : ''}
     ${host && e.checkin_open && p === 'over' ? '<div class="alert alert-info" role="status" data-left-open>This event is over and check-in is still open. <button type="button" class="link-btn" data-close-checkin>Close it</button></div>' : ''}
     <div data-join-panel></div>
     ${answers ? answersCard(b, e, { answers, myInvite, myRsvp, host, ctx }) : ''}
-    ${e.notes || myBlock.trim() || going.length ? `<section class="card ev-info">
+    ${coming}${whoGoes}
+    ${e.notes || myBlock.trim() ? `<section class="card ev-info">
       ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : ''}
       ${myBlock}
-      ${goingHtml(going)}
     </section>` : ''}
     <div data-event-lesson></div>
     ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
@@ -164,7 +208,7 @@ export async function renderEvent(el, ctx) {
     hidden.forEach((li) => (li.hidden = false));
     hidden[0].tabIndex = -1;
     hidden[0].focus();
-    x.currentTarget.remove();
+    x.currentTarget.closest('li').remove();
   });
   el.querySelector('[data-answers] [data-remind]')?.addEventListener('click', () => remind(answers.none.map((uid) => ({ uid })), { e, ctx }));
   bindLinkBox(el);
