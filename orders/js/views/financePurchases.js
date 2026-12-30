@@ -123,7 +123,7 @@ export function nextButton(l, s) {
   return '';
 }
 /** 149: where paying somebody back is at, instead of the step. */
-export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 'lightgreen' : 'teal'}">${{ owed: 'To be paid back', back: 'Paid back', none: 'Refunded' }[l.pay]}</span>`;
+export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 'lightgreen' : 'teal'}">${{ owed: 'To be paid back', back: 'Paid back', none: 'Refunded', card: 'Team card' }[l.pay]}</span>`;
 /**
  * cols: which columns, in order: pick, name, category, status, since, date, cost, next. chip: false where the group
  * already says the status. tile: with the vendor's letters in front.

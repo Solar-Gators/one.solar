@@ -146,6 +146,8 @@ export const SETTINGS = [
   // ---- Finances & sponsors ----
   { id: 'budget', name: 'Budget', line: 'Budget lines and their amounts', group: 'money', app: 'Finances', href: 'finances/#/finances/edit-budgets', need: ['finances.edit'], and: ['request.order', 'workflow.edit'],
     words: ['budget', 'budget lines', 'money', 'amount for a subsystem', 'budget category', 'how much can we spend', 'limit', 'funds', 'move money'] },
+  { id: 'trips', name: 'Competitions', line: 'What people buy themselves there, and who is owed what', group: 'money', app: 'Finances', href: 'finances/#/finances/trips', need: ['finances.edit'],
+    words: ['competition', 'trip', 'receipts', 'i bought something', 'team card', 'approval on a trip', 'paid back', 'reimbursement'] },
   { id: 'steps', name: 'Purchasing steps', line: "The department's steps, from sent to paid", group: 'money', app: 'Finances', href: 'finances/#/finances/purchases', spot: 'edit-steps', need: ['finances.edit'],
     words: ['purchase steps', 'department steps', 'paid', 'submitted', 'stage', 'treasurer steps', 'status of a purchase', 'reimbursement'] },
   { id: 'sponsor-stages', name: 'Sponsor board settings', line: 'Stages, sponsor types, where money goes', group: 'money', app: 'Sponsors', href: 'sponsors/#/sponsors', spot: 'board-settings', need: ['sponsors.edit'],

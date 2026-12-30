@@ -244,7 +244,7 @@ function wordingFields(config) {
   return requestFields(config).filter((f) => ['text', 'textarea'].includes(f.type) && f.key !== 'requester' && !f.hidden && !used.has(f.key));
 }
 const canFixWording = (r, config) =>
-  Number(config.schemaVersion) >= 19 && !config.editableStatuses.includes(r.status) &&
+  Number(config.schemaVersion) >= 19 && !r.trip_id && !config.editableStatuses.includes(r.status) &&
   (r.created_by === auth.user.id || auth.can('request.review') || auth.can('request.order'));
 
 function wordingEditor(r, config) {
@@ -292,7 +292,7 @@ function wordingEditor(r, config) {
 const isLong = (f) => f.type === 'textarea' || f.type === 'section';
 const canChangeBudgetLine = (config) => Number(config.schemaVersion) >= 79 && (auth.can('request.order') || auth.can('finances.edit'));
 function longFields(r, config) {
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f));
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f) && !(r.trip_id && !getValue(r, f)));   // 172: something bought at a competition was never asked for those
   // A section heading with nothing long under it is left out (its short fields are in Properties).
   const shown = fields.filter((f, i) => f.type !== 'section' || (fields[i + 1] && fields[i + 1].type !== 'section'));
   return shown.map((f) => {
@@ -303,7 +303,7 @@ function longFields(r, config) {
   }).join('');
 }
 function propsList(r, config) {
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)));
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)) && !(r.trip_id && f.type !== 'budget' && !getValue(r, f)));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
   const imported = (r.events || []).find((e) => e.kind === 'imported');   // 142
@@ -319,7 +319,9 @@ function propsList(r, config) {
     }),
     r.already_paid && row('Paid by', r.paid_by_name ? personChip(r.paid_by_name) : '—'),   // 149
     r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
-    isPaidAlready(r) && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
+    r.trip_id && row('Bought at', `${esc(r.trip?.name || 'A competition')}${r.trip_kind ? ` <span class="muted">${esc(r.trip_kind)}</span>` : ''}`),   // 172
+    r.trip_id && row('Paid with', r.team_card ? 'The team card' : 'Their own money'),
+    isPaidAlready(r) && !r.team_card && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
@@ -341,14 +343,14 @@ function historyEntries(r) {
       // Typos fixed after submitting (019): what changed, old → new.
       events.push({
         when: e.created_at,
-        text: `<strong>Wording fixed</strong> by ${esc(e.actor_name || 'unknown')}<ul class="change-list">${(e.changes || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`,
+        text: `<strong>${r.trip_id ? 'Changed' : 'Wording fixed'}</strong> by ${esc(e.actor_name || 'unknown')}<ul class="change-list">${(e.changes || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`,
         kind: e.kind,
       });
       continue;
     }
     if (e.kind === 'cancelled' || e.kind === 'restored') {
       // The Treasurer cancelled it, or put it back (024; 025 says where it went back to).
-      const back = e.note === 'Paid' ? 'Put back (to be paid back)' : e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
+      const back = r.trip_id ? 'Put back' : e.note === 'Paid' ? 'Put back (to be paid back)' : e.note === 'Ordered' ? 'Put back (Ordered)' : 'Put back in To order';
       events.push({
         when: e.created_at,
         text: `<strong>${e.kind === 'cancelled' ? 'Cancelled' : back}</strong> by ${esc(e.actor_name || 'unknown')}`,
@@ -571,6 +573,13 @@ function changedNotice(err) {
 
 function actionPanel(r, config, { names = {}, budget = null, purchase = null, facts = null, owed = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
+  // 172: something bought at a competition is changed on its own short page
+  const changeIt = r.trip_id && isOwner && !r.paid_back_on ? `<a class="btn" href="#/bought/${esc(r.request_number)}">Change it</a>` : '';
+  if (r.trip_id && config.editableStatuses.includes(r.status)) {
+    const draft = r.status === STATUS.DRAFT;
+    return `<section class="card action-card"><h2>${draft ? 'No amount yet' : 'Sent back'}</h2>
+      <p class="muted">${draft ? 'It isn\'t counted until it says how much it was.' : 'It waits for approval again once it\'s changed.'}</p>${changeIt.replace('class="btn"', 'class="btn btn-primary"')}</section>`;
+  }
 
   if (config.editableStatuses.includes(r.status)) {
     const heading = r.status === STATUS.DRAFT ? 'Draft' : 'Changes requested';
@@ -591,10 +600,10 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
       ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
         ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
       : '';
-    const spentAlready = r.already_paid ? `<p class="small" data-paid-already><strong>${esc(r.paid_by_name || r.requester || 'The requester')}</strong> already paid for this${r.paid_on ? ` on ${fmtDate(r.paid_on)}` : ''}. Once it's approved, the department pays them back.</p>` : '';
+    const spentAlready = r.already_paid ? `<p class="small" data-paid-already><strong>${esc(r.paid_by_name || r.requester || 'The requester')}</strong> already paid for this${r.paid_on ? ` on ${fmtDate(r.paid_on)}` : ''}. ${r.team_card ? 'The team card paid for it.' : 'Once it\'s approved, the department pays them back.'}</p>` : '';
     const who = spentAlready + approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
     // The requester can pull it back (no longer needed, or to change it before review).
-    const withdraw = isOwner
+    const withdraw = r.trip_id ? changeIt : isOwner
       ? `<div id="action-errors"></div>
          <button type="button" class="btn btn-ghost btn-sm" id="withdraw-request">Withdraw request</button>
          <p class="muted small">Moves it back to a draft you can edit or delete.</p>`
@@ -656,6 +665,9 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     </section>`;
   }
 
+  if (isPaidAlready(r) && r.team_card) return `<section class="card action-card"><h2>Paid with the team card</h2><p class="muted small">It counts in the budget. Nobody is owed anything.</p>${changeIt}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+  // 172: a receipt first, then the money
+  if (isPaidAlready(r) && r.trip_id && !r.paid_back_on && r.trip?.receipt === false) return `<section class="card action-card"><h2>No receipt yet</h2><p class="muted">${r.paid_by === auth.user.id ? 'Add a photo of it and the Treasurer can pay you back.' : `${esc(r.paid_by_name || 'The person who bought it')} can be paid back once the receipt is here.`}</p>${changeIt.replace('Change it', 'Add the receipt')}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
   if (isPaidAlready(r)) {
     const mine = r.paid_by === auth.user.id;
     const name = esc(r.paid_by_name || 'the person who paid');
@@ -673,7 +685,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
       ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">The department paid them on</label>
           <input id="pay-on" name="on" type="date" value="${todayISO()}" min="${esc(r.paid_on || '')}" max="${todayISO()}"></div>
         <div id="action-errors"></div><button type="submit" class="btn btn-primary btn-block">Mark paid back</button></form>`
-        : `<p class="muted small">It’s approved. The Treasurer marks it here when the department has paid ${mine ? 'you' : 'them'}.</p><div id="action-errors"></div>`}
+        : `<p class="muted small">It’s approved. The Treasurer marks it here when the department has paid ${mine ? 'you' : 'them'}.</p>${changeIt}<div id="action-errors"></div>`}
       ${cancelBox(r, config, facts)}</section>`;
   }
 
@@ -792,7 +804,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // People (approvers' names, whose request it is) and the budget, for the side panel.
   const showWatchers = r.status !== STATUS.DRAFT;
   const load = softReads();
-  const [who, summary, purchase, facts, owed] = await Promise.all([
+  const [who, summary, purchase, facts, owed, trip] = await Promise.all([
     team({ fresh: isLead() }),   // whoever can change whose request it is picks from everyone who is here now
     isLead() && seesBudgets() && hasBudgets(config) && [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status)
       ? api.budgetUse().catch((err) => (console.error(err), null))
@@ -800,7 +812,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
     auth.can('request.order') && ([STATUS.APPROVED, STATUS.ORDERED].includes(r.status) || (isPaidAlready(r) && !r.paid_back_on)) && Number(config.schemaVersion) >= 144 ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
     isPaidAlready(r) && !r.paid_back_on ? load(api.owedBack(r.id), null, 'how much is owed') : null,
+    r.trip_id ? load(api.tripOf(r), null, 'the competition it was bought at') : null,   // 172
   ]);
+  r.trip = trip;
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const { people, names } = who;
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
@@ -829,7 +843,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
                 title="Copies every item as a table — paste into Excel, Sheets, or a form">Copy all items</button>` : ''}
               ${canEditItems(r, config) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-items" title="Out of stock? Remove, swap or add items">Edit items</button>' : ''}
               ${canEditCosts(r) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-costs">Edit costs</button>' : ''}
-              ${r.items.length ? `<a class="here-again" href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>` : ''}
+              ${r.items.length && !r.trip_id ? `<a class="here-again" href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>` : ''}
             </div>
           </div>
           <div id="items-body">${itemsTable(r, config)}</div>
@@ -847,7 +861,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         </div>
         <div id="request-files"></div>
         ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
-        ${isLead() ? ownerCard(r, people, names) : ''}
+        ${isLead() && !r.trip_id ? ownerCard(r, people, names) : ''}
         ${deleteCard(r, config)}
       </aside>
     </div>`;
@@ -922,6 +936,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   renderAttachments(el.querySelector('#request-files'), {
     kind: 'request', ownerId: r.id, framed: true,
     canEdit: r.created_by === auth.user.id || isLead(),
+    canRemove: !(r.trip_id && r.paid_back_on),   // 172: what they were paid back on stays
     hint: 'Attach a quote, receipt or spec sheet',
   }).catch(() => {});
 
@@ -1005,9 +1020,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   });
   el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
     const where = r.order ? 'Ordered (On the way)' : 'Approved (To order)';
-    if (!(await ask({ title: `Put ${r.request_number} back?`, text: `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
+    if (!(await ask({ title: `Put ${r.request_number} back?`, text: r.trip_id ? 'It counts again if it was approved, or if the trip\'s amount still allows it. Otherwise it waits for approval.' : `It's ${where} again and counts toward the budget. ${r.requester || 'The requester'} isn't sent a message about this.`, ok: 'Put it back' }))) return;
     let to = '';
-    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, on the way' : 'in To order'}.`);
+    run(e.target.closest('section'), async () => (to = await api.restoreRequest(r.id)), () => `${r.request_number} is back: ${to === 'Submitted' ? 'waiting for approval' : to === 'Draft' ? 'it still needs an amount' : to === 'Paid' ? 'to be paid back' : to === 'Ordered' ? 'Ordered, on the way' : 'in To order'}.`);
   });
 
   // ---- Treasurer: purchasing step, own notes, deleting (025) ------------------------------------

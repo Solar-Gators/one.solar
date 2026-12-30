@@ -235,6 +235,42 @@ test('Sponsors: the board, the list, a sponsor\'s page and their windows', async
   expect(problems).toEqual([]);
 });
 
+test('A competition: its page, opening one, and the form of whoever bought something, with long names (172)', async ({ page }) => {
+  test.setTimeout(300_000);
+  const problems = await watch(page);
+  await stayHome(page.context());
+  await treasurer(page);
+  const [{ id: trip }] = await sql(page, `insert into finance_trips (season, name, starts_on, ends_on, category, kinds, free_limit)
+    values (current_season(), 'Competition in Topeka and the qualifying days before it, 2027', os_today() - 1, os_today() + 5, $1, $2, 5000) returning id`,
+    [LONG, JSON.stringify([{ name: 'Car parts', line: LONG }, { name: 'Accommodation and camping', line: LONG }, { name: 'Food', line: LONG }, { name: 'Gas', line: LONG }])]);
+  await sql(page, `do $d$ declare who uuid; i int; begin
+    for i in 1..12 loop
+      select id into who from profiles order by email offset (i % 5) limit 1;
+      perform set_config('request.jwt.claim.sub', who::text, true), set_config('request.jwt.claims', json_build_object('sub', who)::text, true);
+      if public.is_member() then perform public.trip_add(gen_random_uuid(), '${trip}', jsonb_build_object('amount', case when i = 3 then '' else (i * 311.07)::text end,
+        'what', case when i % 2 = 0 then 'Ice' else 'Replacement tire and tube set for the front left wheel, bought on Sunday' end, 'kind', 'Accommodation and camping', 'shop', 'Topeka Bicycle and Hardware Company', 'team_card', i % 4 = 0)); end if;
+    end loop; end $d$`);
+  const found = {};
+  await open(page, `/finances/#/finances/trips/${trip}`, '.ft-big');
+  Object.assign(found, await look(page, 'competition', pick([1920, 1600, 1440, 1280, 1024, 375], [1280, 1024, 375])));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.locator('.ft-title summary').first().click();
+  await page.locator('[data-edit-trip]').click();
+  await expect(page.locator('.ft-dialog')).toBeVisible();
+  for (const [k, v] of Object.entries(await look(page, 'competition-change', pick([1280, 1024, 375], [1024, 375])))) {
+    const own = v.filter((x) => !x.startsWith('something lies over it'));   // the window itself, over the page
+    if (own.length) found[k] = own;
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('about:blank');
+  await open(page, '/orders/#/bought', '.tb-go');
+  Object.assign(found, await look(page, 'bought', pick([1440, 1280, 1024, 375, 320], [1024, 375])));
+  await sql(page, 'delete from requests where trip_id is not null');
+  await sql(page, 'delete from finance_trips');
+  expect(found).toEqual({});
+  expect(problems).toEqual([]);
+});
+
 test('A lead and a member see it whole too, and so is a season that ended', async ({ page }) => {
   test.setTimeout(400_000);
   const problems = await watch(page);

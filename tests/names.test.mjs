@@ -83,7 +83,7 @@ export function made(code) {
 
 const WORDS = new Set('const let var function return if else for while import export await async new of in null true false this typeof throw try catch finally class extends static get set as default break continue switch case instanceof delete void do yield super with arguments'.split(' '));
 // What the browser itself has, and Node (which runs this) hasn't. Something new from the browser goes here.
-const BROWSER = new Set(`document location localStorage sessionStorage window self history caches CSS matchMedia getComputedStyle getSelection requestAnimationFrame cancelAnimationFrame addEventListener removeEventListener dispatchEvent
+const BROWSER = new Set(`document location localStorage indexedDB sessionStorage window self history caches CSS matchMedia getComputedStyle getSelection requestAnimationFrame cancelAnimationFrame addEventListener removeEventListener dispatchEvent
   innerWidth innerHeight devicePixelRatio scrollX scrollY scrollBy scrollTo createImageBitmap OffscreenCanvas Image Option Worker onmessage postMessage Range Node NodeFilter Element HTMLElement HTMLDialogElement HTMLInputElement HTMLTextAreaElement SVGElement DOMPoint DOMParser
   FileReader XMLSerializer ResizeObserver MutationObserver IntersectionObserver WebGL2RenderingContext KeyboardEvent PointerEvent MouseEvent FocusEvent InputEvent HashChangeEvent PopStateEvent navigator alert confirm prompt open close print`.split(/\s+/));
 

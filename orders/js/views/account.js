@@ -14,6 +14,7 @@ import { openPicker } from './projects/pick.js';
 import { saved, typed } from '../keepTyping.js';
 import { renderRoleNotes, notesHref } from './roleNotes.js';
 import { ask } from '../../../shared/ask.js';
+import { maySignOut } from '../../../shared/forget.js';
 import { mayUseAi } from './ai/core.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
@@ -370,7 +371,7 @@ export async function renderAccount(el, { config, params, rerender }) {
     await rerender();
   });
 
-  el.querySelector('#sign-out').addEventListener('click', () => auth.signOut());
+  el.querySelector('#sign-out').addEventListener('click', async () => { if (await maySignOut()) await auth.signOut(); });
 }
 
 /** Landing page after clicking a password-reset email link. */

@@ -50,7 +50,7 @@ async function loadProfile() {
     state.session = null;
     personIs(null);
     state.permissions = new Set();
-    forgetPerson();
+    await forgetPerson();
     await supabase.auth.signOut().catch(() => {});
     return;
   }
@@ -237,7 +237,7 @@ export const auth = {
   },
 
   async signOut() {
-    forgetPerson();
+    await forgetPerson();
     await supabase.auth.signOut();
   },
 };

@@ -52,6 +52,7 @@ const { renderRequestList } = pageCode(() => import('./views/requestList.js'));
 const { renderRequestDetail } = pageCode(() => import('./views/requestDetail.js'));
 const { renderApprovals } = pageCode(() => import('./views/approvals.js'));
 const { renderTreasurer } = pageCode(() => import('./views/treasurer.js'));
+const { renderBought } = pageCode(() => import('./views/bought.js'));
 const { renderFinances } = pageCode(() => import('./views/finances.js'));
 const { renderSponsors } = pageCode(() => import('./views/sponsors.js'));
 const { renderSponsorCard } = pageCode(() => import('./views/sponsorCard.js'));
@@ -201,6 +202,8 @@ const GUEST_OK = /^\/(account|reset-password|help)$/;
 const ROUTES = [
   { pattern: /^\/home$/, nav: 'home', view: renderHome },
   { pattern: /^\/new$/, nav: 'new', view: renderRequestForm },
+  // 172: "I bought something", and one of them to change.
+  { pattern: /^\/bought(?:\/([^/]+))?$/, nav: 'home', view: renderBought },
   { pattern: /^\/requests$/, nav: 'requests', view: renderRequestList },
   { pattern: /^\/requests\/([^/]+)\/edit$/, nav: 'requests', view: renderRequestForm },
   // "Order again": a new request pre-filled from this one.

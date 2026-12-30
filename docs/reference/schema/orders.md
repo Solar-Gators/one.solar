@@ -26,12 +26,13 @@ Triggers: require_member_write
 id uuid pk, sponsor_card_id uuid → sponsor_cards, request_id uuid → requests, finance_row_id uuid → finance_rows, path text, url text, file_name text!, size bigint, mime text!, label text!, uploaded_by uuid → profiles, uploaded_by_name text!, created_at timestamptz!, finance_purchase_id uuid → finance_purchases, pm_item_id uuid → pm_items, inventory_item_id uuid → inventory_items, ev_event_id uuid → ev_events, folder text, field_key text, width int, place numeric, picture uuid, pm_project_id uuid → pm_projects
 
 Read: `attachment_access(attachment_kind(attachments.*), attachment_owner(attachments.*), false)`
-Triggers: require_member_write
+Triggers: require_member_write, trip_receipt_noted
 
 ### category_renames
 id bigint pk, season text!, from_name text!, to_name text!, at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
+Triggers: trips_follow_rename
 
 ### cost_changes
 id uuid pk, request_id uuid! → requests, item_id uuid, item_name text!, field text!, old_value numeric, new_value numeric, reason text!, changed_by uuid → profiles, changed_by_name text!, created_at timestamptz!
@@ -78,9 +79,9 @@ Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests 
 Triggers: deleted_person_stays, require_member_write
 
 ### requests
-id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!, already_paid bool!, paid_on date, paid_by uuid → profiles, paid_by_name text!, paid_back_on date, paid_back_amount numeric, paid_back_by uuid → profiles
+id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!, already_paid bool!, paid_on date, paid_by uuid → profiles, paid_by_name text!, paid_back_on date, paid_back_amount numeric, paid_back_by uuid → profiles, trip_id uuid → finance_trips, trip_kind text!, team_card bool!
 
-Read: `(( SELECT is_member() AS is_member) AND ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT has_permission('request.review'::t…`
+Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (trip_id IS NULL) THEN ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT h…`
 Triggers: already_paid_is_here, link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, os_request_saved, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
 
 ### season_answers
@@ -134,12 +135,12 @@ Triggers: season_plan_money
 - `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`
-- `delete_attachment(id uuid)` → text · 156:271
-- `delete_request(id uuid)` → void · 013:111 · The requester: delete a Draft or a request with Changes Requested.
+- `delete_attachment(id uuid)` → text · 172:1221
+- `delete_request(id uuid)` → void · 172:1279 · The requester: delete a Draft or a request with Changes Requested.
 - `edit_request_items(id uuid, items jsonb, reason text)` → jsonb · 120:63 · needs `request.order` · Same as 034, plus the two parts marked v_open.
 - `edit_request_items_checked(id uuid, items jsonb, reason text, expected_updated_at timestamptz)` → jsonb · 045:111
 - `finished_season(season text)` → jsonb · 138:179 · needs `sponsors.view` / `sponsors.edit`
-- `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 019:53 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
+- `fix_request_wording(id uuid, request jsonb, items jsonb)` → int · 172:1128 · needs `request.review` / `request.order` · p_request: { key: new text } for request fields; p_items: [{ id, item_name?, notes? }]. Returns how many thin…
 - `import_archive(season text, source_file text, sheet text, columns jsonb, rows jsonb)` → uuid · 008:352 · needs `seasons.manage` · Seasons & imports: same as before, now checking "seasons.manage".
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
 - `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
@@ -151,15 +152,15 @@ Triggers: season_plan_money
 - `orders_subsystem_links()` → jsonb · 146:569 · needs `settings.edit`
 - `orders_unlink_subsystem(change bigint)` → void · 146:534 · needs `settings.edit`
 - `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
-- `rename_category(from text, to text, drop_budget bool)` → int · 097:141 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
-- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 143:481 · "reserved" is what's still needed, as inventory_reserved() has it since 122: not what was used already.
-- `request_state(r requests)` → text · 149:41
+- `rename_category(from text, to text, drop_budget bool)` → int · 172:1451 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
+- `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 172:219 · "reserved" is what's still needed, as inventory_reserved() has it since 122: not what was used already.
+- `request_state(r requests)` → text · 172:104
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
-- `requests_waiting()` → jsonb · 117:65
-- `restore_request(id uuid)` → text · 149:482 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
-- `review_request(id uuid, decision text, comment text)` → void · 117:150 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
-- `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 119:64
-- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 146:477 · save_request: same as 010, plus History entries for submitting / resubmitting.
+- `requests_waiting()` → jsonb · 172:82
+- `restore_request(id uuid)` → text · 172:1039 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
+- `review_request(id uuid, decision text, comment text)` → void · 172:119 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
+- `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 172:1325
+- `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 172:365 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
@@ -169,14 +170,14 @@ Triggers: season_plan_money
 - `season_undo_problem()` → text · 115:820
 - `season_welcome()` → jsonb · 115:106
 - `set_items_arrived(request uuid, items uuid[], arrived bool, date date, note text)` → int · 033:43 · needs `request.order` · Ticking items: same as 025, and a ticked item is its own arrival.
-- `set_request_owner(id uuid, user_id uuid)` → void · 012:92 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
+- `set_request_owner(id uuid, user_id uuid)` → void · 172:1108 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
 - `start_planned_season(season text)` → jsonb · 138:479
 - `undo_new_season()` → text · 138:510 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 149:513 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
-- `withdraw_request(id uuid)` → void · 013:132 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
+- `withdraw_request(id uuid)` → void · 172:1256 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
 ## Helpers, only used inside the database (61)
 
@@ -200,18 +201,18 @@ Triggers: season_plan_money
 - `orders_link_describe(ids uuid[])` → SETOF os_link_row · 149:803 · Everyone signed in can read requests (001's "signed-in read"), so there's no extra check.
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
 - `os_request_text(r requests, leave_out jsonb)` → text · 164:50
-- `plan_approvers(plan jsonb)` → uuid[] · 117:140
+- `plan_approvers(plan jsonb)` → uuid[] · 172:73
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
 - `request_changes_since(id uuid, seen_at timestamptz)` → text[] · 143:38 · The total before a change is worked out the same way, or a change that never happened would show up.
 - `request_link_key(link text)` → text · 112:46
 - `request_name_key(name text)` → text · 112:34
-- `request_owed(id uuid)` → numeric · 149:49
+- `request_owed(id uuid)` → numeric · 172:110
 - `request_part_key(part text, vendor text)` → text · 112:20
 - `request_snapshot(id uuid)` → jsonb · 149:375 · The request and its items as one value, for comparing versions.
 - `request_subsystem(name text, person uuid)` → uuid · 146:444
 - `request_total(request_id uuid)` → numeric · 143:29 · Was: the lines added up, then never rounded.
-- `request_visible(id uuid)` → bool · 099:17 · needs `request.review` / `request.order`
+- `request_visible(id uuid)` → bool · 172:54 · needs `request.review` / `request.order`
 - `rule_matches(when jsonb, request jsonb, total numeric)` → bool · 010:75 · Does a rule's "when" match this request? Empty conditions match everything.
 - `save_request_106(id uuid, request jsonb, items jsonb, action text)` → text · 156:18 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_season_step_107(season text, step int, choices jsonb, done bool)` → void · 107:275 · needs `seasons.manage` / `request.order`
