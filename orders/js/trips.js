@@ -34,7 +34,7 @@ const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' });
 export function whenBought(paidOn, addedAt, today = DAY.format(new Date())) {
   const at = addedAt ? new Date(addedAt) : null;
   const day = !paidOn ? '' : paidOn === today ? 'Today' : fmtDate(paidOn).replace(/, \d{4}$/, '');
-  return [day, at && DAY.format(at) === paidOn ? TIME.format(at) : ''].filter(Boolean).join(', ');
+  return [day, at && DAY.format(at) === paidOn ? TIME.format(at).replace(' ', '\u00a0') : ''].filter(Boolean).join(', ');
 }
 
 /** "Oct 12 to 16", "Oct 30 to Nov 2", "Oct 12". */

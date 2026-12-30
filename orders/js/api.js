@@ -523,7 +523,7 @@ export const api = {
   },
   /** For a request's page: the competition it was bought at, and whether its receipt is there. */
   async tripOf(r) {
-    const [trip, files] = await Promise.all([supabase.from('finance_trips').select('name').eq('id', r.trip_id).maybeSingle(), supabase.from('attachments').select('id').eq('entity_type', 'request').eq('entity_id', r.id).limit(1)]);
+    const [trip, files] = await Promise.all([supabase.from('finance_trips').select('name').eq('id', r.trip_id).maybeSingle(), supabase.from('attachments').select('id').eq('request_id', r.id).not('path', 'is', null).limit(1)]);
     const name = trip.data?.name || (r.created_by ? (await this.myTripPurchases()).find((p) => p.id === r.id)?.trip : '');
     return { name: name || '', receipt: files.error ? null : files.data.length > 0 };
   },
@@ -561,6 +561,9 @@ export const api = {
     const files = rows.length ? unwrap(await allPages(() => supabase.from('attachments').select('id, request_id, path, mime, file_name').in('request_id', rows.map((r) => r.id)).order('created_at').order('id'))) : [];
     for (const r of rows) r.receipts = files.filter((x) => x.request_id === r.id && x.path && (/^image\/|^application\/pdf$/.test(x.mime) || /\.(pdf|png|jpe?g|webp|gif)$/i.test(x.file_name)));
     return rows;
+  },
+  async receiptFile(path) {
+    return unwrap(await supabase.storage.from('attachments').download(path));
   },
   async saveTrip(id, fields) {
     return unwrap(await supabase.rpc('save_trip', { p_id: id, p: fields }));

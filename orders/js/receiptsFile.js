@@ -2,7 +2,7 @@
  * "All receipts" of a competition (172): one PDF for the department, with the list of purchases and then every receipt on its own page.
  * Written here, byte by byte, so no library is needed: a PDF takes JPEG pictures as they are, and Helvetica is in every reader.
  *
- *   receiptsFile({ trip, season, purchases, links })   makes it and saves it. → { missed: the receipts it couldn't read }
+ *   receiptsFile({ trip, season, purchases, read })   read(path): the file. Makes it and saves it. → { missed: the receipts it couldn't read }
  *   listPages(…), pdfBytes(pages)                      the parts, tested in Node (tests/tripPages.test.mjs)
  */
 import { fmtMoney, fmtDate } from './ui.js';
@@ -146,16 +146,14 @@ function save(blob, name) {
 }
 const fileName = (s) => s.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
 
-export async function receiptsFile({ trip, season, purchases, links }) {
+export async function receiptsFile({ trip, season, purchases, read }) {
   const rows = [], shots = [], beside = [], missed = [];
   for (const [i, purchase] of purchases.entries()) {
     const said = [];
     for (const [k, r] of purchase.receipts.entries()) {
       const of = purchase.receipts.length > 1 ? `receipt ${k + 1} of ${purchase.receipts.length}` : '';
       try {
-        const res = await fetch(links.get(r.path));
-        if (!res.ok) throw new Error(String(res.status));
-        const blob = await res.blob();
+        const blob = await read(r.path);
         if (r.mime === 'application/pdf' || /\.pdf$/i.test(r.file_name)) {
           beside.push([blob, `${fileName(trip.name)}-receipt-${i + 1}${purchase.receipts.length > 1 ? `-${k + 1}` : ''}.pdf`]);
           said.push('own file');
@@ -169,7 +167,7 @@ export async function receiptsFile({ trip, season, purchases, links }) {
         said.push('not read');
       }
     }
-    rows.push({ purchase, said: [...new Set(said)].join(', ') || 'none' });
+    rows.push({ purchase, said: [...new Set(said), purchase.team_card && 'team card'].filter(Boolean).join(', ') || 'none' });
   }
   const pages = [...listPages({ trip, season, rows }), ...shots.map(receiptPage)];
   save(new Blob([pdfBytes(pages, `${trip.name}: receipts`)], { type: 'application/pdf' }), `${fileName(trip.name)}-receipts.pdf`);

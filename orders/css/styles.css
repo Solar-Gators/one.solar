@@ -2774,11 +2774,12 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .tb-cols { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .tb-page .page-header { margin-bottom: 14px; }
 .tb-form { display: grid; gap: 14px; }
+.tb-form > [data-form-errors]:empty { display: none; }
 .tb-form > .field { margin: 0; min-width: 0; }
 .tb-form fieldset.field { padding: 0; border: 0; }
 .tb-form legend, .tb-form .field > label { margin-bottom: 5px; padding: 0; font-size: 14px; font-weight: 600; color: var(--text); }
 .tb-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.tb-camera { position: relative; flex: 1 1 200px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 92px; padding: 10px; border: 1.5px dashed var(--control-border); border-radius: 12px; background: var(--surface-2); color: var(--navy); font-weight: 600; cursor: pointer; }
+.tb-camera { position: relative; flex: 1 1 200px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 76px; padding: 10px; border: 1.5px dashed var(--control-border); border-radius: 12px; background: var(--surface-2); color: var(--navy); font-weight: 600; cursor: pointer; }
 .tb-camera.is-small { flex: 0 1 auto; min-height: 44px; padding: 8px 14px; font-size: 14px; }
 .tb-camera:hover { border-color: var(--blue); }
 .tb-camera:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -2833,7 +2834,7 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .ft-page > section { min-width: 0; }
 .ft-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
 .ft-title :is(h2, h3, p) { margin: 0; }
-.ft-title h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ft-title h2 { font-size: var(--fs-xl); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ft-over { margin: -10px 0; }
 .ft-spent { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
 .ft-head p { margin: 0; }
@@ -2851,6 +2852,9 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .ft-amount { min-width: 84px; text-align: right; }
 .ft-owed .btn { flex: none; }
 .ft-dialog { width: min(600px, calc(100vw - 32px)); }
+.ft-dialog .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ft-dialog fieldset { margin: 14px 0 0; padding: 0; border: 0; }
+.ft-dialog legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 13px; }
 .ft-kinds-edit { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
 .ft-kind { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr) auto; align-items: center; gap: 8px; }
 @media (max-width: 640px) {

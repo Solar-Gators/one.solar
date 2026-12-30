@@ -244,7 +244,7 @@ function wordingFields(config) {
   return requestFields(config).filter((f) => ['text', 'textarea'].includes(f.type) && f.key !== 'requester' && !f.hidden && !used.has(f.key));
 }
 const canFixWording = (r, config) =>
-  Number(config.schemaVersion) >= 19 && !config.editableStatuses.includes(r.status) &&
+  Number(config.schemaVersion) >= 19 && !r.trip_id && !config.editableStatuses.includes(r.status) &&
   (r.created_by === auth.user.id || auth.can('request.review') || auth.can('request.order'));
 
 function wordingEditor(r, config) {
@@ -292,7 +292,7 @@ function wordingEditor(r, config) {
 const isLong = (f) => f.type === 'textarea' || f.type === 'section';
 const canChangeBudgetLine = (config) => Number(config.schemaVersion) >= 79 && (auth.can('request.order') || auth.can('finances.edit'));
 function longFields(r, config) {
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f));
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && isLong(f) && !(r.trip_id && !getValue(r, f)));   // 172: something bought at a competition was never asked for those
   // A section heading with nothing long under it is left out (its short fields are in Properties).
   const shown = fields.filter((f, i) => f.type !== 'section' || (fields[i + 1] && fields[i + 1].type !== 'section'));
   return shown.map((f) => {
@@ -303,7 +303,7 @@ function longFields(r, config) {
   }).join('');
 }
 function propsList(r, config) {
-  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)));
+  const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)) && !(r.trip_id && f.type !== 'budget' && !getValue(r, f)));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
   const imported = (r.events || []).find((e) => e.kind === 'imported');   // 142
@@ -343,7 +343,7 @@ function historyEntries(r) {
       // Typos fixed after submitting (019): what changed, old → new.
       events.push({
         when: e.created_at,
-        text: `<strong>Wording fixed</strong> by ${esc(e.actor_name || 'unknown')}<ul class="change-list">${(e.changes || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`,
+        text: `<strong>${r.trip_id ? 'Changed' : 'Wording fixed'}</strong> by ${esc(e.actor_name || 'unknown')}<ul class="change-list">${(e.changes || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>`,
         kind: e.kind,
       });
       continue;

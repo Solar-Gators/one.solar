@@ -144,9 +144,8 @@ async function allReceipts(btn, trip, list, s) {
   btn.textContent = 'Getting the receipts…';
   try {
     const { receiptsFile } = await import('../receiptsFile.js');
-    const { signedLinks } = await import('../pictureStore.js');
     const counted = list.filter((p) => p.status === STATUS.RECEIVED).sort((a, b) => String(a.paid_on).localeCompare(String(b.paid_on)) || a.created_at.localeCompare(b.created_at));
-    const { missed } = await receiptsFile({ trip, season: s.season, purchases: counted, links: await signedLinks(counted.flatMap((p) => p.receipts.map((r) => r.path))) });
+    const { missed } = await receiptsFile({ trip, season: s.season, purchases: counted, read: api.receiptFile });
     if (missed.length) toast(`Saved. ${plural(missed.length, 'receipt')} couldn't be read; the list says which.`, 'bad');
     else toast('Saved the list and the receipts.');
   } catch (err) {

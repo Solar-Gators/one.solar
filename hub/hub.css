@@ -230,7 +230,7 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 }
 
 /* Only during a competition (172) */
-.trip-line { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 10px 8px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.trip-line { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 8px 10px 8px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
 .trip-line > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .trip-line[hidden] { display: none; }
 @media (max-width: 760px) { .trip-line .btn { min-height: 40px; } }

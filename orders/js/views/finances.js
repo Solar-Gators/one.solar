@@ -45,7 +45,7 @@ import { addPurchase } from './financeAdd.js';
 import { sponsorIncome, budgetsOf, loadSeason, menuLines, closingCard, lateMoney, takeBack } from './financeSeason.js';
 import { drawCompare } from './financeCompare.js';
 import { drawTrips, openTripLine, isOpen, editTrip } from './financeTrip.js';
-import { appUrl } from '../appMode.js';
+import { appUrl } from '../../../shared/onesolar.js';
 import { appTitle } from '../../../shared/icons.js';
 
 const TABS = [['funding', 'Funding'], ['budget', 'Budget'], ['purchases', 'Purchases']];
@@ -236,7 +236,7 @@ export async function renderFinances(el, ctx) {
     budget: !over && count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
     funding: count(due.filter((d) => d.late), 'late'),
   };
-  const tabLink = ([k, label]) => `<a href="${placeAt(k)}" data-tab="${k}" ${k === view.tab ? 'aria-current="page"' : ''}>${esc(label)}${
+  const tabLink = ([k, label]) => `<a href="${placeAt(k)}" data-tab="${k}" ${k === (view.tab === 'trips' ? 'purchases' : view.tab) ? 'aria-current="page"' : ''}>${esc(label)}${
     marks[k] ? ` <span class="fin-tab-n">${marks[k][0]}<span> ${marks[k][1]}</span></span>` : ''}</a>`;
   const back = trail.at(-1) || (view.page && { name: 'Budget', hash: placeAt('budget') }) || (view.source && !view.edit && { name: 'Funding', hash: placeAt('funding') }) || (view.tab === 'trips' && { name: 'Purchases', hash: placeAt('purchases') });
   el.innerHTML = `
@@ -336,7 +336,7 @@ export async function renderFinances(el, ctx) {
   // the top bar's orange button, for people who change Finances; everyone else keeps the plain "+ Create"
   buttonIsOurs = true;
   const onTrip = view.tab === 'trips' && !over;
-  setMainAction(onTrip && trip && isOpen(trip) ? { label: 'I bought something', href: appUrl('orders/#/bought'), where: 'Orders' }
+  setMainAction(onTrip && trip && isOpen(trip) ? { label: 'I bought something', href: 'orders/#/bought', where: 'Orders' }
     : onTrip && canEdit ? { label: 'Open a competition', where: 'Finances', act: () => editTrip(null, shared) } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;

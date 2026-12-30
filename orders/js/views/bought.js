@@ -238,7 +238,7 @@ export async function renderBought(el, ctx) {
     drawMine();
     const r = await going;
     if (r.done) toast(r.saved?.status === STATUS.SUBMITTED ? 'Saved. Waiting for approval.' : row.request || !fields ? 'The photo is saved too.' : fields.amount ? `Added ${fmtMoney(fields.amount)}.` : 'Photo saved. Add the amount when you can.');
-    else if (r.away) toast(outbox.keeps ? 'No connection. It\'s kept on this device and goes by itself later.' : 'No connection. Keep this page open: it goes by itself once you\'re online.', 'bad');
+    else if (r.away) toast(outbox.keeps ? 'No connection. It\'s kept on this device and goes by itself later.' : 'No connection. Keep this page open: it goes by itself once you\'re online.');
     else toast(r.why, 'bad');
     await reload();
   }
@@ -278,9 +278,9 @@ export async function renderBought(el, ctx) {
     const missing = list.filter((p) => p.owed > 0 && !p.receipt).length;
     if (!list.length && !waiting.length) return void (mineBox.innerHTML = '');
     mineBox.innerHTML = `<div class="tb-mine-head"><h2>What you bought</h2>${owed ? `<p><strong class="num">${fmtMoney(owed)}</strong> <span class="muted">owed to you</span></p>` : back ? `<p class="muted"><span class="num">${fmtMoney(back)}</span> paid back</p>` : ''}</div>
-      ${missing ? `<p class="muted small">You're paid back once every receipt is there: ${plural(missing, 'is', 'are')} missing.</p>` : ''}
+      ${missing ? `<p class="muted small">${missing === 1 ? 'One has no receipt yet. Add it and you can be paid back for it too.' : `${missing} have no receipt yet. Add them and you can be paid back for those too.`}</p>` : ''}
       ${waiting.length ? `<ul class="tb-rows" data-waiting>${waiting.map(unsentHTML).join('')}</ul>
-        <p class="muted small" role="status">${outbox.keeps ? 'These are kept on this device until the site has them. They go by themselves once you\'re online.' : 'This browser keeps nothing: leave this page open until these are sent.'}</p>` : ''}
+        <p class="muted small" role="status">${outbox.keeps ? 'These are kept on this device until the site has them. They go by themselves when this page is open and you\'re online.' : 'This browser keeps nothing: leave this page open until these are sent.'}</p>` : ''}
       <ul class="tb-rows card">${list.map(rowHTML).join('')}</ul>`;
     if (!list.length) mineBox.querySelector('.tb-rows.card').remove();
   }
