@@ -354,6 +354,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_read_168": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_request_confirm": {
   "args": "p_id uuid, p_seen text",
   "returns": "jsonb",
@@ -644,6 +649,11 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_work_state_known": {
+  "args": "p_state text, p_space uuid",
+  "returns": "void",
+  "anon": false
+ },
  "ai_work_status": {
   "args": "p_status uuid",
   "returns": "text",
@@ -652,6 +662,11 @@
  "ai_work_status_of": {
   "args": "p_project uuid, p_name text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_steps": {
+  "args": "p_item uuid, p_said jsonb",
+  "returns": "uuid[]",
   "anon": false
  },
  "ai_work_template": {
@@ -672,6 +687,11 @@
  "ai_work_under": {
   "args": "p_item uuid, p_archived boolean",
   "returns": "TABLE(id uuid, key text, title text)",
+  "anon": false
+ },
+ "ai_work_waits": {
+  "args": "p_item uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "answer_season": {

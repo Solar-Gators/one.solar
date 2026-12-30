@@ -61,6 +61,31 @@ await test('any detail of an item changes, and it says what was there', async ()
   await t.refused(/no item/, mel, 'workbench_change_item', { id: secret.key, changes: { priority: 'low' } });
 });
 
+await test('update_item takes priority, stuck, steps and labels; get_item says what it waits on; list_items says which states there are', async () => {
+  const i = await make(pack.id, 'Everyday', { owner_id: mel });
+  await t.good(mel, 'update_item', { id: i.key, changes: { priority: 'high', stuck_on: 'No crimp tool', add_steps: ['Cut', 'Crimp', 'Test'], add_labels: ['wires', 'old'] } });
+  const r = await t.good(mel, 'update_item', { id: i.key, changes: { stuck_on: '', remove_steps: ['Test'], remove_labels: ['old'], tick: ['Cut'] } });
+  assert.deepEqual([r.was.stuck_on, r.was.steps_removed], ['No crimp tool', ['Test']]);
+  const steps = async () => (await all('select text, done from pm_checklist where item_id = $1 order by sort', [i.id])).map((x) => x.text + (x.done ? ' ✓' : ''));
+  assert.deepEqual([(await row(i.key)).priority, (await row(i.key)).labels, (await row(i.key)).blocked, await steps()], ['high', ['wires'], false, ['Cut ✓', 'Crimp']]);
+  await t.refused(plain, sam, 'workbench_change_item', { id: i.key, changes: { step_order: ['Crimp'] } });
+  const by1 = await one('select done_by, done_at from pm_checklist where item_id = $1 and done', [i.id]);
+  const c = await t.does(mel, 'workbench_change_item', { id: i.key, changes: { rename_steps: [{ step: 'cut', to: 'Cut to 40 mm' }], step_order: ['Crimp', 'Cut to 40 mm'] } });
+  assert.deepEqual([c.was.steps, await steps()], [['Cut', 'Crimp'], ['Crimp', 'Cut to 40 mm ✓']]);
+  assert.deepEqual(await one('select done_by, done_at from pm_checklist where item_id = $1 and done', [i.id]), by1);   // who ticked it, and when, stay
+  await t.refused(/not its number/, mel, 'workbench_change_item', { id: i.key, changes: { rename_steps: [{ step: '1', to: 'X' }] } });
+  await t.refused(/remove_steps/, mel, 'workbench_change_item', { id: i.key, changes: { rename_steps: [{ step: 'Crimp', to: ' ' }] } });
+  await by(admin, 'pm_link', { from: weld.id, to: i.id });
+  await by(admin, 'pm_link', { from: secret.id, to: i.id });
+  const g = await t.good(mel, 'get_item', { id: i.key });
+  assert.deepEqual([g.waits_on.map((x) => x.key), g.waits_on_hidden, JSON.stringify(g).includes('Secret plan')], [[weld.key], 1, false]);
+  assert.equal((await t.good(mel, 'get_item', { ids: [i.key, weld.key] })).items[0].waits_on[0].key, weld.key);
+  assert.match((await t.tool(mel, 'list_items', { state: 'waiting' })).error, /no state "waiting"\. There are: todo, doing, done, /);
+  assert.ok((await t.good(mel, 'list_items', { state: 'open', assignee: 'me' })).items.length);
+  assert.deepEqual((await t.good(mel, 'list_items', { state: 'done', assignee: 'me' })).items, []);
+  await db.query('delete from pm_items where id = $1', [i.id]);
+});
+
 await test('what done means needs the version, and an old one is refused', async () => {
   await t.does(mel, 'workbench_change_item', { id: weld.key, changes: { done_means: 'It holds 100 N' } });
   await t.refused(/with get_item first/, mel, 'workbench_change_item', { id: weld.key, changes: { done_means: 'It holds' } });
@@ -483,16 +508,16 @@ await test('Spaces, their settings and cars wait for the yes of who may', async 
 
 await test('kinds, fields, rules and templates: only who runs it, and only after the yes', async () => {
   for (const [name, f] of [['workbench_save_kind', { name: 'Chore' }], ['workbench_save_field', { name: 'Torque', type: 'decimal' }], ['workbench_rule', { name: 'R', when: 'created', does: [{ type: 'add_label', label: 'new' }] }]]) await t.refused(plain, mel, name, { space: pack.key, ...f });
-  await t.does(lea, 'workbench_save_kind', { space: pack.key, name: 'Chore', about: 'Small things' });
+  await t.does(lea, 'workbench_save_kind', { name: 'Chore', about: 'Small things' });
   assert.equal(await one(`select 1 from pm_types where project_id = $1 and name = 'Chore'`, [pack.id]), undefined);
   await t.confirm(lea);
   assert.ok(await one(`select 1 from pm_types where project_id = $1 and name = 'Chore'`, [pack.id]));
-  await t.does(lea, 'workbench_save_kind', { space: pack.key, kind: 'Chore', archived: true });
+  await t.does(lea, 'workbench_save_kind', { kind: 'Chore', archived: true });
   await t.confirm(lea);
   assert.ok((await one(`select archived_at from pm_types where project_id = $1 and name = 'Chore'`, [pack.id])).archived_at);
-  await t.does(lea, 'workbench_save_field', { space: pack.key, name: 'Torque spec', type: 'select', choices: ['5 Nm', '9 Nm'] });
+  await t.does(lea, 'workbench_save_field', { name: 'Torque spec', type: 'select', choices: ['5 Nm', '9 Nm'] });
   await t.confirm(lea);
-  await t.does(lea, 'workbench_save_field', { space: pack.key, field: 'Torque spec', hint: 'From the drawing' });
+  await t.does(lea, 'workbench_save_field', { field: 'Torque spec', hint: 'From the drawing' });
   await t.confirm(lea);
   assert.deepEqual(await one(`select key, description, options from pm_fields where project_id = $1 and name = 'Torque spec'`, [pack.id]), { key: 'torque_spec', description: 'From the drawing', options: ['5 Nm', '9 Nm'] });
   const doing = await one(`select s.name from pm_statuses s where project_id = $1 and category = 'doing' limit 1`, [pack.id]);
@@ -586,7 +611,7 @@ await test('many at once: the page says before the yes which stay as they are, a
   await assert.rejects(t.confirm(lea), /changed after your AI asked/);   // the page would say another name now
   await db.query("update profiles set full_name = case id when $1 then 'Sam Second' else 'Fay Second' end where id in ($1, $2)", [sam, fay]);
   await db.query('delete from pm_notifications where user_id = $1', [sam]);
-  await t.confirm(lea);
+  assert.equal((await t.confirm(lea)).said, 'Changed 2 of 3 items.');
   assert.deepEqual([(await row(a.key)).owner_id, (await row(b.key)).owner_id, (await row(c.key)).owner_id], [sam, null, sam]);
   assert.equal((await one('select count(*)::int n from pm_notifications where user_id = $1', [sam])).n, 2);   // so "nobody is told" would be untrue
   await t.refused(/Leave these out.*start date is after/, lea, 'workbench_change_more', { ids, changes: { due: await day(1) , priority: 'high' } });
@@ -612,14 +637,13 @@ await test('each setting of a Space alone, a sprint and a subsystem by name', as
     await db.query('delete from ai_requests');
     await t.does(admin, 'workbench_space_settings', { space: pack.key, [k]: value });
     const { rows } = (await t.waiting(admin))[0].facts;
-    assert.equal(rows.length, 1, k);
-    assert.equal(rows[0][0], label);
-    assert.ok(rows[0][1].endsWith(' → ' + words), k + ': ' + rows[0][1]);
+    assert.deepEqual([rows.length, rows[0].length, rows[0][0], rows[0][2]], [1, 3, label, words], k);
   }
   await db.query('delete from ai_requests');
   await db.query("update pm_projects set settings = settings || jsonb_build_object('holidays', (select jsonb_agg(d::date) from generate_series(date '2027-01-01', date '2027-03-30', '1 day') d)) where id = $1", [pack.id]);
   await t.does(admin, 'workbench_space_settings', { space: pack.key, days_off: ['2028-12-25'] });
-  assert.match((await t.waiting(admin))[0].facts.rows[0][1], /cut here.* → 2028-12-25$/);   // a long old value doesn't push the new one off the page
+  const [[, was, becomes]] = (await t.waiting(admin))[0].facts.rows;
+  assert.deepEqual([was.length > 1000, was.endsWith('2027-03-30'), becomes], [true, true, '2028-12-25']);   // both whole
   await db.query('delete from ai_requests');
   await t.does(admin, 'workbench_space_settings', { space: pack.key, budget: 700, hidden_tabs: ['calendar'] });
   await t.confirm(admin);
@@ -635,12 +659,12 @@ await test('a rule turned on is shown as it is stored, and a field or question a
   assert.deepEqual([f.rows, f.items], [[['When', 'updated']], ['type: notify, message: “Pay {now}, please”, to: watchers']]);
   await t.does(lea, 'workbench_rule', { space: pack.key, rule: 'Helper', when: 'comment', does: [{ type: 'add_label', label: 'seen' }] });
   f = (await t.waiting(lea))[0].facts;
-  assert.deepEqual([f.rows, f.items], [[['When', 'updated → comment'], ['Did until now', 'type: notify, message: “Pay {now}, please”, to: watchers']], ['type: add_label, label: seen']]);
+  assert.deepEqual([f.rows, f.items], [[['When', 'updated', 'comment'], ['Did until now', 'type: notify, message: “Pay {now}, please”, to: watchers']], ['type: add_label, label: seen']]);
   const [k1, k2] = (await all('select name from pm_types where project_id = $1 and archived_at is null order by sort limit 2', [pack.id])).map((x) => x.name);
-  const on = async (fields) => { await t.does(lea, 'workbench_save_field', { space: pack.key, ...fields }); const r = (await t.waiting(lea))[0].facts.rows.find((x) => x[0] === 'Only on')?.[1]; await t.confirm(lea); return r; };
-  assert.equal(await on({ name: 'Mat', type: 'text', only_on: [k1] }), k1);
-  assert.equal(await on({ field: 'Mat', only_on: [k2] }), k1 + ' → ' + k2);
-  assert.equal(await on({ field: 'Mat', only_on: [] }), k2 + ' → every kind');
+  const on = async (fields) => { await t.does(lea, 'workbench_save_field', { ...fields }); const r = (await t.waiting(lea))[0].facts.rows.find((x) => x[0] === 'Only on').slice(1); await t.confirm(lea); return r; };
+  assert.deepEqual(await on({ name: 'Mat', type: 'text', only_on: [k1] }), [k1]);
+  assert.deepEqual(await on({ field: 'Mat', only_on: [k2] }), [k1, k2]);
+  assert.deepEqual(await on({ field: 'Mat', only_on: [] }), [k2, 'every kind']);
   assert.deepEqual((await one("select type_ids from pm_fields where name = 'Mat'")).type_ids, []);
   await t.refused(/type can't change/, lea, 'workbench_save_field', { space: pack.key, field: 'Mat', type: 'date' });
   const q = { space: 'QBLD', process: 'Waterjet' };
@@ -648,7 +672,7 @@ await test('a rule turned on is shown as it is stored, and a field or question a
   assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Question', 'Grain'], ['Type', 'select'], ['Hint', 'Which way'], ['Choices', 'Up, Down'], ['Need', 'optional']]);
   await t.confirm(admin);
   await t.does(admin, 'workbench_question', { ...q, question: 'Grain', name: 'Grain side', hint: '', choices: ['Up'], need: 'required' });
-  assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Question', 'Grain → Grain side'], ['Type', 'select'], ['Hint', 'Which way → none'], ['Choices', 'Up, Down → Up'], ['Need', 'optional → required']]);
+  assert.deepEqual((await t.waiting(admin))[0].facts.rows, [['Question', 'Grain', 'Grain side'], ['Type', 'select'], ['Hint', 'Which way', ''], ['Choices', 'Up, Down', 'Up'], ['Need', 'optional', 'required']]);
   await t.confirm(admin);
   await t.refused(/type can't change/, admin, 'workbench_question', { ...q, question: 'Grain side', type: 'text' });
   await t.refused(/takes nothing else/, admin, 'workbench_question', { ...q, question: 'Grain side', remove: true, hint: 'x' });
@@ -698,6 +722,7 @@ await test('everything an AI prepares: each field it passes is on the page in fu
   const does = { type: [[{ type: 'add_label', label: 'zqlabel' }], 'type: add_label, label: zqlabel'], status: [[{ type: 'set_status', status: state.name }], 'status: '], user: [[{ type: 'assign', user: 'Sam Second' }], 'Sam Second'], to: [[{ type: 'notify', to: 'Sam Second', message: 'x' }], 'to: Sam Second'],
     message: [[{ type: 'notify', to: 'owner', message: last(500) }], last(500)], field: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], 'field: blocked_reason'], value: [[{ type: 'set_field', field: 'blocked_reason', value: last(200) }], last(200)],
     text: [[{ type: 'comment', text: last(1000) }], last(1000)], title: [[{ type: 'create_item', title: last(200), kind }], last(200)], kind: [[{ type: 'create_item', title: 'x', kind }], 'kind: ' + kind], label: [[{ type: 'add_label', label: 'zqlabel' }], 'label: zqlabel'] };
+  // Who has a Space of their own gets the same page with and without its name, so where "space" may be left out it is somebody without one.
   const cases = {
     workbench_change_more: [{ ids: [i.key, j.key], changes: { priority: 'low' } }, { ids: both,
       changes: { priority: ['urgent', 'urgent'], assignee: ['Sam Second', 'Sam Second'], due: [await day(40), await day(40)], start: [await day(2), await day(2)], sprint: ['MSprint', 'MSprint'], parent: [top.key, 'Marked top'], subsystem: ['Q Pack', 'Q Pack'], add_labels: [Array.from({ length: 9 }, (_, n) => 'label ' + n + ' ' + 'y'.repeat(30)), 'label 8 ' + 'y'.repeat(30)], stuck: [true, 'Stuck,yes'] } }],
@@ -711,16 +736,16 @@ await test('everything an AI prepares: each field it passes is on the page in fu
     workbench_answer_access: [{ space: pack.key, person: 'Sam Second', allow: true }, { space, person: ['Sam Second', 'Sam Second'], allow: [false, 'Say not now?'] }],
     workbench_set_person: [{ space: pack.key, person: 'Sam Second', level: 'sees' }, { space, person: ['Sam Second', 'Sam Second'], level: ['runs', 'Runs it'] }, admin],
     workbench_set_builder: [{ space: 'QBLD', process: 'Waterjet', person: 'Mel Member', on: false }, { space: shop, process: ['Waterjet', 'Waterjet'], person: ['Mel Member', 'Mel Member'], on: [false, 'Take this builder off'] }, admin],
-    workbench_close_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'], move_to: ['MOther', 'MOther'] }],
-    workbench_delete_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'] }],
+    workbench_close_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'], move_to: ['MOther', 'MOther'] }, admin],
+    workbench_delete_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'] }, admin],
     workbench_new_space: [{ name: 'Zq', key: 'ZQA' }, { name: [last(120), last(120)], key: ['zqb', '(ZQB)'], template: ['Like the pack', 'Like the pack'], subsystem: ['Q Pack', 'Q Pack'], who_sees: ['added', 'Only people added to it'] }, admin],
     workbench_space_settings: [{ space: pack.key, budget: 5 }, { space, name: [last(120), last(120)], lead: ['Mel Member', 'Mel Member'], car: [last(80), last(80)], subsystem: ['Q Electrical', 'Q Electrical'], who_sees: ['added', '→ only people added'], whole_team: ['works', '→ works there too'], sprints: [true, 'Plans in sprints'], sprint_days: [13, '→ 13'],
       hidden_tabs: [['list', 'backlog'], '→ list, backlog'], days_off: [Array.from({ length: 90 }, (_, n) => new Date(Date.UTC(2027, 1, n)).toISOString().slice(0, 10)), '2027-04-30'], order_days: [17, '→ 17'], budget: [812, '→ 812'] }, admin],
     workbench_archive_space: [{ space: pack.key }, { space, restore: [true, 'Bring this Space back?', { space: 'NEW' }] }, admin],
     workbench_car_cycle: [{ name: 'Car 11' }, { car: ['Car 9', 'Car 9', { name: undefined, about: 'x' }], name: [last(80), last(80)], number: [last(80), last(80)], about: [last(1000), last(1000)], from: [await day(50), await day(50)], to: [await day(51), await day(51)], current: [true, 'The current one,yes'], archived: [true, 'no → yes', { car: 'Car 9' }] }, admin],
-    workbench_delete_baseline: [{ space: pack.key, name: 'MBase' }, { space, name: ['MBase', 'MBase'] }],
+    workbench_delete_baseline: [{ space: pack.key, name: 'MBase' }, { space, name: ['MBase', 'MBase'] }, admin],
     workbench_save_kind: [{ space: pack.key, name: 'Zq kind' }, { space, whole_team: [true, 'in every Space', { space: undefined }], kind: [kind, kind, { name: 'Other' }], name: [last(40), last(40)], about: [last(500), last(500)], icon: ['🦎', '🦎'], color: ['teal', 'teal'], milestone: [true, 'A milestone,yes'], level: [2, 'Level,2'], archived: [true, 'no → yes', { kind }] }, admin],
-    workbench_save_field: [{ space: pack.key, name: 'Zq field', type: 'select', choices: ['a'] }, { space, field: ['Mat', 'Mat', { type: undefined, choices: undefined }], name: [text60, text60], type: ['multiselect', 'multiselect'], hint: [last(500), last(500)], choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], only_on: [[kind], 'Only on,' + kind], archived: [true, 'no → yes', { field: 'Mat', type: undefined, choices: undefined }] }],
+    workbench_save_field: [{ space: pack.key, name: 'Zq field', type: 'select', choices: ['a'] }, { space, field: ['Mat', 'Mat', { type: undefined, choices: undefined }], name: [text60, text60], type: ['multiselect', 'multiselect'], hint: [last(500), last(500)], choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], only_on: [[kind], 'Only on,' + kind], archived: [true, 'no → yes', { field: 'Mat', type: undefined, choices: undefined }] }, admin],
     workbench_question: [{ space: 'QBLD', process: 'Waterjet', name: 'Zq question', type: 'select', choices: ['a'] }, { space: shop, process: ['Waterjet', 'Waterjet'], question: ['Grain side', 'Grain side', { name: 'New words', type: undefined }], name: [text60, text60], type: ['files', 'files', { choices: ['STL'] }], hint: [last(500), last(500)],
       choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], need: ['required', 'Need,required'], remove: [true, 'Stop asking this?', { question: 'Grain side', name: undefined, type: undefined, choices: undefined }] }, admin],
     workbench_rule: [{ space: pack.key, name: 'Zq rule', when: 'created', does: does.label[0] }, { space, rule: ['Helper', 'Helper'], step: ['on', 'Turn this rule on?', { rule: 'Helper', name: undefined, when: undefined, does: undefined }], name: [last(80), last(80)], when: ['due_soon', 'due soon'], when_exactly: [{ days: 3, words: last(300) }, last(300)], does }],
@@ -731,7 +756,7 @@ await test('everything an AI prepares: each field it passes is on the page in fu
   };
   const register = await all("select name, takes from ai_abilities where kind = 'prepare' and (name like 'workbench\\_%' or name like 'record\\_%') order by name");
   assert.deepEqual(register.map((x) => x.name), Object.keys(cases).sort(), 'an ability without a case here');
-  const words = (f) => [f.title, f.yes, f.name, f.before, f.after, f.note, f.warning, ...(f.rows ?? []).map(String), ...(f.items ?? [])].join('\n');
+  const words = (f) => [f.title, f.yes, f.name, f.before, f.after, f.note, f.warning, ...(f.rows ?? []).map(([l, now, after]) => l + ',' + (after === undefined ? now : now + ' → ' + after)), ...(f.items ?? [])].join('\n');
   const wrong = [];
   for (const { name, takes } of register) {
     const [base, fields, who = lea] = cases[name];
@@ -747,7 +772,6 @@ await test('everything an AI prepares: each field it passes is on the page in fu
         const r = await t.tool(who, 'do', { name, fields: args });
         if (r.error) { wrong.push(at + ' refused: ' + r.error); continue; }
         const facts = (await t.waiting(who))[0].facts;
-        if (facts.rows?.some((x) => x[1].length >= 600)) facts.rows = (await t.raw(who, name + '_shows', args)).rows;   // how much of a long row the page takes is 173's, for every ability
         const page = words(facts);
         for (const w of [c[1]].flat()) if (!page.includes(w)) wrong.push(at + ' is not on the page: ' + String(w).slice(-60) + '\n' + page.slice(0, 700));
       }

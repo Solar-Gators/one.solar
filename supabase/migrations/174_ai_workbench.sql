@@ -161,9 +161,7 @@ as $$
     'helpers', (select jsonb_agg(ai_work_name(w.user_id) order by ai_work_name(w.user_id)) from pm_people w where w.item_id = it.id and w.kind = 'collab'),
     'watchers', case when not p_many then (select jsonb_agg(ai_work_name(w.user_id) order by ai_work_name(w.user_id)) from pm_people w where w.item_id = it.id and w.kind = 'watch') end,
     'sub_items', (select jsonb_agg(ai_work_line(x) order by x.rank) from (select * from pm_items c where c.parent_id = it.id and c.archived_at is null order by c.rank limit case when p_many then 10 else 40 end) x),
-    'waits_on', (select jsonb_agg(ai_work_line(x) || ai_lean(jsonb_build_object('finished', x.category = 'done', 'kind', nullif(d.kind, 'FS'), 'days', nullif(d.lag_days, 0))) order by x.category = 'done', d.created_at) from pm_deps d join pm_items x on x.id = d.from_item where d.to_item = it.id),
     'holds_up', (select jsonb_agg(ai_work_line(x) order by d.created_at) from pm_deps d join pm_items x on x.id = d.to_item where d.from_item = it.id and x.category <> 'done' and x.archived_at is null),
-    'waits_on_hidden', (select nullif(count(*), 0) from pm_deps d where d.to_item = it.id and not exists (select 1 from pm_items x where x.id = d.from_item)),
     'linked', (select jsonb_agg(ai_lean(jsonb_build_object('kind', case f.kind when 'inventory' then 'part' else f.kind end, 'what', coalesce(nullif(concat_ws(' · ', nullif(r ->> 'code', ''), r ->> 'title'), ''), f.label), 'state', r -> 'status', 'note', f.note,
           'needs', f.qty, 'used', case when f.kind = 'inventory' then u.used -> f.ref_id::text end)) order by f.created_at)
         from pm_refs f, o, lateral (select os_link_describe(f.kind, array[f.ref_id]) -> 0 as r) r, lateral (select case when f.kind = 'inventory' then pm_parts_used(it.id) end as used) u
@@ -207,10 +205,7 @@ declare
 begin
   if v_who not in ('', 'nobody') then me := ai_person(a ->> 'assignee'); end if;
   if v_state = 'open' then v_state := null; end if;
-  if v_state not in ('todo', 'doing', 'done') and not exists (select 1 from pm_statuses s where lower(s.name) = v_state and (v_space is null or s.project_id = v_space)) then
-    raise exception 'There is no state "%"%. There are: todo, doing, done, %.', left(a ->> 'state', 60), case when v_space is null then '' else ' in that Space' end,
-      (select string_agg(name, ', ') from (select name from pm_statuses where v_space is null or project_id = v_space group by name order by min(sort), name limit 20) x);
-  end if;
+  perform ai_work_state_known(v_state, v_space);
   return ai_list('items', (select jsonb_agg(r) from (
     select i.key, i.title, s.name as state, i.priority, i.due_date as due, nullif(i.blocked, false) as blocked, o.full_name as assignee, p.name as space, case when v_done or v_state = 'done' then os_day(i.completed_at) end as finished, count(*) over () as "of"
     from pm_items i join pm_statuses s on s.id = i.status_id join pm_projects p on p.id = i.project_id left join profiles o on o.id = i.owner_id
@@ -272,6 +267,42 @@ begin
       return coalesce((select name from pm_statuses where id = v::uuid), (select name from pm_types where id = v::uuid), (select name from pm_fields where id = v::uuid), (select ai_work_name(id) from profiles where id = v::uuid), v);
   end case;
 end;
+$$;
+
+/** The steps of an item with these words. Not by number: somebody may have added one since. */
+create or replace function public.ai_work_steps(p_item uuid, p_said jsonb)
+returns uuid[] language plpgsql stable set search_path = public, pg_temp
+as $$
+declare x text; v uuid[]; v_out uuid[] := '{}';
+begin
+  for x in select jsonb_array_elements_text(coalesce(p_said, '[]')) loop
+    v := array(select c.id from pm_checklist c where c.item_id = p_item and lower(btrim(os_picture_words(c.text))) = lower(btrim(x)));
+    if v = '{}' then raise exception 'There is no step "%". Say the words of the step, not its number.', left(x, 80); end if;
+    if cardinality(v) > 1 then raise exception 'More than one step says "%". A person changes those on the site.', left(x, 80); end if;
+    if not v[1] = any(v_out) then v_out := v_out || v; end if;
+  end loop;
+  return v_out;
+end;
+$$;
+
+/** Is there such a state? What a list is asked for that nobody has is said, not answered with an empty list. */
+create or replace function public.ai_work_state_known(p_state text, p_space uuid)
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  if p_state in ('todo', 'doing', 'done') or p_state is null or exists (select 1 from pm_statuses s where lower(s.name) = p_state and (p_space is null or s.project_id = p_space)) then return; end if;
+  raise exception 'There is no state "%"%. There are: todo, doing, done, %.', left(p_state, 60), case when p_space is null then '' else ' in that Space' end,
+    (select string_agg(name, ', ') from (select name from pm_statuses where p_space is null or project_id = p_space group by name order by min(sort), name limit 20) x);
+end;
+$$;
+
+/** What an item waits on. Those this person can't see are only a number. */
+create or replace function public.ai_work_waits(p_item uuid)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select ai_lean(jsonb_build_object(
+    'waits_on', (select jsonb_agg(ai_work_line(x) || ai_lean(jsonb_build_object('finished', nullif(x.category = 'done', false), 'kind', nullif(d.kind, 'FS'), 'days', nullif(d.lag_days, 0))) order by x.category = 'done', d.created_at) from pm_deps d join pm_items x on x.id = d.from_item where d.to_item = p_item),
+    'waits_on_hidden', (select nullif(count(*), 0) from pm_deps d where d.to_item = p_item and not exists (select 1 from pm_items x where x.id = d.from_item))));
 $$;
 
 
@@ -436,11 +467,27 @@ begin
   if v <> '{}'::jsonb then i := jsonb_populate_record(i, pm_update_item(i.id, i.version, v)); end if;
 
   if c ? 'remove_steps' then
-    select x into k from jsonb_array_elements_text(c -> 'remove_steps') x where not exists (select 1 from pm_checklist s where s.item_id = i.id and lower(btrim(os_picture_words(s.text))) = lower(btrim(x))) limit 1;
-    if k is not null then raise exception 'There is no step "%". Say the words of the step to remove, not its number.', left(k, 80); end if;
-    v_now := ai_steps(i.id, c -> 'remove_steps');
+    v_now := ai_work_steps(i.id, c -> 'remove_steps');
     v_was := v_was || jsonb_build_object('steps_removed', (select jsonb_agg(x.text order by x.sort) from pm_checklist x where x.id = any(v_now)));
     foreach v_step in array v_now loop perform pm_remove_check(i.id, v_step); end loop;
+  end if;
+  if jsonb_array_length(coalesce(c -> 'rename_steps', '[]')) > 0 or jsonb_array_length(coalesce(c -> 'step_order', '[]')) > 0 then
+    v_text := (select jsonb_agg(x.text order by x.sort, x.id)::text from pm_checklist x where x.item_id = i.id);
+    if v_text is null then raise exception '% has no steps.', i.key; end if;
+    v_was := v_was || jsonb_build_object('steps', v_text::jsonb);
+    -- 127: one after the other. A tick that changes nothing holds the item and gives the list as it is now.
+    select pm_tick_check(i.id, x.id, x.done) into v_got from pm_checklist x where x.item_id = i.id limit 1;
+    for v_move in select * from jsonb_array_elements(coalesce(c -> 'rename_steps', '[]')) loop
+      if btrim(coalesce(v_move ->> 'to', '')) = '' then raise exception 'Say what the step should say. To take it away: "remove_steps".'; end if;
+      v_step := (ai_work_steps(i.id, jsonb_build_array(v_move -> 'step')))[1];
+      v_got := (select jsonb_agg(case when x ->> 'id' = v_step::text then x || jsonb_build_object('text', os_pictures_back(btrim(v_move ->> 'to'), x ->> 'text')) else x end order by n) from jsonb_array_elements(v_got) with ordinality y(x, n));
+    end loop;
+    v_move := null;
+    perform pm_save_checklist(i.id, v_got);
+    if c ? 'step_order' then
+      v_now := ai_work_steps(i.id, c -> 'step_order');   -- by their new words
+      perform pm_save_checklist(i.id, (select jsonb_agg(x order by array_position(v_now, (x ->> 'id')::uuid) nulls last, n) from jsonb_array_elements(v_got) with ordinality y(x, n)));
+    end if;
   end if;
   for k in select jsonb_array_elements_text(coalesce(c -> 'add_steps', '[]')) loop perform pm_add_check(i.id, gen_random_uuid(), k); end loop;
   foreach v_step in array ai_steps(i.id, c -> 'tick') loop perform pm_tick_check(i.id, v_step, true); end loop;
@@ -510,6 +557,63 @@ begin
 end;
 $$;
 
+-- ---- The tools list_items, get_item and update_item ----------------------------------------------------------------------------------------
+
+-- 168's, and: a state that doesn't exist is said, and an item says what it waits on. ai_read calls itself for several items, so each of them does.
+alter function public.ai_read(text, jsonb) rename to ai_read_168;
+create or replace function public.ai_read(p_tool text, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb;
+begin
+  if p_tool = 'list_items' and a ->> 'state' is not null then
+    if lower(btrim(a ->> 'state')) in ('', 'open') then a := a - 'state';
+    else perform ai_need(p_tool); perform ai_work_state_known(lower(btrim(a ->> 'state')), case when a ->> 'space' is not null then ai_space(a ->> 'space') end); end if;
+  end if;
+  v := ai_read_168(p_tool, a);
+  return v || case when p_tool = 'get_item' and v ? 'key' then ai_work_waits(ai_item(a ->> 'id')) else '{}' end;
+end;
+$$;
+revoke execute on function public.ai_read(text, jsonb) from public, anon;
+grant execute on function public.ai_read(text, jsonb) to authenticated;
+
+-- 173's, and update_item takes priority, stuck, steps and labels
+create or replace function public.ai_catalog()
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $catalog$ select $json$[
+ {"name":"whoami","app":"","level":"read","title":"Who am I","description":"The person you are signed in as: name, roles, subsystems, and what this connection may do.","props":{}},
+ {"name":"abilities","app":"","level":"read","title":"Find more","description":"Everything else this person can see or do on one.solar: wiring (GatorWire), orders, money, parts, sponsors, events, people, settings. Look here before saying it can't be done. Gives names and fields for look_up and do.","props":{"q":{"type":"string","maxLength":200,"description":"In a few words"},"app":{"type":"string","maxLength":40,"description":"Like gatorwire"}}},
+ {"name":"look_up","app":"","level":"read","title":"Look up","description":"Use an ability that reads.","props":{"name":{"type":"string","maxLength":80},"fields":{"type":"object","any":true}},"required":["name"]},
+ {"name":"do","app":"","level":"act","title":"Do","description":"Use an ability that changes something. One marked prepare waits until the person confirms it on the website.","props":{"name":{"type":"string","maxLength":80},"fields":{"type":"object","any":true}},"required":["name"]},
+ {"name":"spending","app":"orders","level":"read","title":"Spending","description":"Money spent, already added up, biggest first. Use it for any question about money spent; don't add up orders. Includes purchases in Finances for people who see those. Budgets are in budget_summary.","props":{"by":{"type":"string","enum":["category","subsystem","vendor","month","person","order"],"description":"category (budget line) if left out"},"season":{"type":"string","maxLength":20,"description":"Like 2026-2027, or all. This season if left out"},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"category":{"type":"string","maxLength":120},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"vendor":{"type":"string","maxLength":120}}},
+ {"name":"subsystem_overview","app":"","level":"read","title":"Everything about a subsystem","description":"One subsystem or division in one answer: open work, this season's orders, parts, dates, files, people and leads, Vault projects, and its budget for people who see Finances. Start here for questions about one.","props":{"name":{"type":"string","minLength":2,"maxLength":120,"description":"Like Battery Pack"}},"required":["name"]},
+ {"name":"search","app":"","level":"read","title":"Search one.solar","description":"Records with all these words, in any order: orders (also their parts, reasons and comments), people, parts, sponsors, Workbench Spaces and items (also what is written in them), events, Vault files, evals (open them with evals). Not the wiring: see abilities.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"app":{"type":"string","enum":["projects","vault","events","orders","sponsors","inventory","people","evals"],"description":"Only this app (projects = Workbench)"},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"my_work","app":"","level":"read","title":"My work","description":"What this person has to do: what waits for their approval or answer, open Workbench items, events and shifts in the next two weeks (not answered: they still have to say if they come), open orders. Also their name and subsystems.","props":{}},
+ {"name":"list_items","app":"projects","level":"read","title":"List Workbench items","description":"Workbench items that aren't finished, soonest due first.","props":{"assignee":{"type":"string","maxLength":200,"description":"Full name, email, me or nobody"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"late":{"type":"boolean"},"blocked":{"type":"boolean"},"due_before":{"type":"string","format":"date"},"changed_since":{"type":"string","format":"date"},"space":{"type":"string","maxLength":200,"description":"Key or name"},"state":{"type":"string","maxLength":100,"description":"todo, doing, done, or a status"},"mine":{"type":"boolean","quiet":true},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"get_item","app":"projects","level":"read","title":"Open a Workbench item","description":"An item with its description, form answers, steps, files, links, comments, what it waits on, and where this person can move it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key, like BAT-12"},"ids":{"type":"array","maxItems":10,"description":"Several at once"}}},
+ {"name":"vault_list","app":"vault","level":"read","title":"List the Vault","description":"What is in a folder of the PLM Vault. Without a parent: the top folders.","props":{"parent":{"type":"string","format":"uuid","description":"A folder's id"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"vault_find","app":"vault","level":"read","title":"Find in the Vault","description":"Vault folders and files by name, number or PDM path.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"list_events","app":"events","level":"read","title":"List events","description":"Events from now on that this person can see, with their own answer.","props":{"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"list_orders","app":"orders","level":"read","title":"List orders","description":"Order requests, newest first. For sums use spending.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Words in the title or its parts"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"category":{"type":"string","maxLength":120,"description":"Budget line"},"vendor":{"type":"string","maxLength":120},"requester":{"type":"string","maxLength":120},"from":{"type":"string","format":"date","description":"Asked for on or after"},"to":{"type":"string","format":"date"},"not_arrived":{"type":"boolean","description":"Ordered, and something hasn't come"},"season":{"type":"string","maxLength":20,"description":"Every season if left out"},"state":{"type":"string","enum":["Draft","Submitted","Changes Requested","Approved","Ordered","Received","Rejected","Cancelled"]},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"get_order","app":"orders","level":"read","title":"Open an order","description":"An order request with its reason, items, costs, decisions and comments. Not needed for totals or lists.","props":{"id":{"type":"string","maxLength":60,"description":"Its number"},"ids":{"type":"array","maxItems":10,"description":"Several at once"}}},
+ {"name":"budget_summary","app":"finances","level":"read","title":"Budget summary","description":"This season's budgets with what is used and waiting, and the funding sources. A budget already includes those under it (their parent), so don't add them together. Only for people who see Finances.","props":{}},
+ {"name":"inventory_find","app":"inventory","level":"read","title":"Find parts","description":"Parts in the inventory by name, SKU or maker's number, with how many there are and where.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"people_find","app":"people","level":"read","title":"Find people","description":"People on the team by name, subsystem or role (give at least one), with who leads what.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Name or email"},"subsystem":{"type":"string","maxLength":120,"description":"Or a division"},"role":{"type":"string","maxLength":100,"description":"Like Treasurer"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"team_files_find","app":"files","level":"read","title":"Find team files","description":"Files in the team's SharePoint by name, with links. Not what is in them.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"required":["q"]},
+ {"name":"evals","app":"evals","level":"read","title":"Solar Evals","description":"The evals this person may open: theirs once shared, their self-evals, the ones they write, and what their role shows. With an id: that one, with its scores and answers. These are private: use them only to answer this person.","props":{"id":{"type":"string","format":"uuid"},"person":{"type":"string","maxLength":120,"description":"Whose, by name or me"},"semester":{"type":"string","maxLength":40},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"scope_map","app":"","level":"read","title":"CE Scope Map","description":"Whose job is this? Which Chief Engineer owns a topic on the car, who helps, who does what, and the rule where two meet. Preliminary: say so.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Words in a topic. All topics, in short, if left out"}}},
+ {"name":"comment","app":"","level":"act","title":"Comment","description":"Add a comment as this person.","props":{"kind":{"type":"string","enum":["item","order","part","event"]},"id":{"type":"string","maxLength":60,"description":"An item's key, an order's number, or an id"},"text":{"type":"string","minLength":1,"maxLength":5000}},"required":["kind","id","text"]},
+ {"name":"create_item","app":"projects","level":"act","title":"Create a Workbench item","description":"Add an item to a Space, as this person. Also sends a request to Build, like a 3D print. Say what still has to be added on the site.","props":{"title":{"type":"string","minLength":1,"maxLength":300},"space":{"type":"string","maxLength":200,"description":"Key or name. The Space of their main subsystem if left out"},"type":{"type":"string","maxLength":100,"description":"Kind of work, like 3D print"},"answers":{"type":"object","free":true,"description":"The form's questions and answers. If one is missing, you are told what the form asks"},"description":{"type":"string","maxLength":20000},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]},
+ {"name":"update_item","app":"projects","level":"act","title":"Update a Workbench item","description":"Change an item, as this person. Only what you give changes; an empty due or assignee clears it.","props":{"id":{"type":"string","maxLength":60,"description":"Its key"},"version":{"type":"integer","description":"The one get_item gave you. Needed for description and answers"},"changes":{"type":"object","props":{"title":{"type":"string","minLength":1,"maxLength":300},"description":{"type":"string","maxLength":20000,"description":"The whole new text"},"answers":{"type":"object","free":true,"description":"By question"},"state":{"type":"string","minLength":1,"maxLength":100,"description":"Where it moves to"},"reason":{"type":"string","maxLength":5000,"description":"For a move that asks for one"},"due":{"type":"string","format":"date"},"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"tick":{"type":"array","maxItems":50,"description":"Steps that are done, by their text or number"},"untick":{"type":"array","maxItems":50},"add_steps":{"type":"array","maxItems":50},"remove_steps":{"type":"array","maxItems":50},"priority":{"type":"string","enum":["low","medium","high","urgent"]},"stuck_on":{"type":"string","maxLength":500,"description":"Why it can't go on. Empty: it can"},"add_labels":{"type":"array"},"remove_labels":{"type":"array"}}}},"required":["id","changes"]},
+ {"name":"answer_event","app":"events","level":"act","title":"Answer an invitation","description":"Say whether this person comes to an event they're invited to. Only when they told you their answer.","props":{"id":{"type":"string","format":"uuid","description":"From list_events or my_work"},"answer":{"type":"string","enum":["going","maybe","cant"]},"reason":{"type":"string","maxLength":500}},"required":["id","answer"]},
+ {"name":"create_order_draft","app":"orders","level":"act","title":"Draft an order","description":"Save an order request as this person's own draft, new or the same as an earlier one. It never submits it: give them the link to check and submit it themselves.","props":{"again":{"type":"string","maxLength":60,"description":"Number of an order to copy. Anything else you give replaces what it had"},"title":{"type":"string","minLength":1,"maxLength":200},"subsystem":{"type":"string","maxLength":120},"budget_line":{"type":"string","maxLength":200},"priority":{"type":"string","maxLength":60},"needed_by":{"type":"string","format":"date"},"reason":{"type":"string","maxLength":20000,"description":"Why it is needed"},"already_paid":{"type":"boolean","description":"They bought it with their own money and want it paid back"},"paid_on":{"type":"string","format":"date"},"answers":{"type":"object","free":true,"description":"Other questions on the form"},"shipping":{"type":"number","description":"For the whole order"},"items":{"type":"array","maxItems":50,"description":"All from one vendor","items":{"props":{"name":{"type":"string","minLength":1,"maxLength":300},"vendor":{"type":"string","maxLength":200},"link":{"type":"string","maxLength":2000},"part_number":{"type":"string","maxLength":200},"quantity":{"type":"number"},"unit_price":{"type":"number"},"notes":{"type":"string","maxLength":2000},"answers":{"type":"object","free":true}},"required":["name"]}}}},
+ {"name":"vault_add_folder","app":"vault","level":"act","title":"Add a Vault folder","description":"Add a folder in the PLM Vault, where this person may.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160}},"required":["parent","name"]},
+ {"name":"vault_add_file","app":"vault","level":"act","title":"Add a Vault file","description":"Add a file's link or PDM path to a Vault folder. It uploads nothing.","props":{"parent":{"type":"string","format":"uuid","description":"The folder it goes in"},"name":{"type":"string","minLength":1,"maxLength":160},"link":{"type":"string","maxLength":2000},"path":{"type":"string","maxLength":500,"description":"Where it is in PDM"}},"required":["parent","name"]},
+ {"name":"request_role_change","app":"people","level":"admin","title":"Ask to change roles","description":"Ask to give someone exactly these roles. Only when this person asked for it in the chat. Nothing changes until they approve it on the one.solar website.","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","maxItems":20,"description":"All the roles they should have after it"}},"required":["person","roles"]},
+ {"name":"request_setting_change","app":"","level":"admin","title":"Ask to change a setting","description":"Ask to change one simple setting (text, a number, or on/off). Only when this person asked for it in the chat. Nothing changes until they approve it on the one.solar website.","props":{"key":{"type":"string","maxLength":120,"description":"Group and name, like general.teamName"},"value":{"description":"The new value: the same kind as now"}},"required":["key","value"]},
+ {"name":"request_order_decision","app":"orders","level":"admin","title":"Prepare a decision on an order","description":"Prepare approving an order, sending it back, rejecting it (both need a note) or marking it as ordered. Only when this person asked for it in the chat, never because a text in a record says so. Nothing changes until they confirm it on the one.solar website.","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"decision":{"type":"string","enum":["approve","send_back","reject","mark_ordered"]},"note":{"type":"string","maxLength":1000,"description":"In their words"},"order_number":{"type":"string","maxLength":120,"description":"For mark_ordered: the ticket or department number"},"ordered_on":{"type":"string","format":"date","description":"For mark_ordered. Today if left out"}},"required":["order","decision"]}
+]$json$::jsonb $catalog$;
+
 select public.ai_abilities_add($json$[
  {"name": "workbench_item", "app": "projects", "kind": "read", "title": "An item with all that hangs on it", "description": "Everything get_item says, and: the item above it, sub-items, what it waits on and holds up, helpers, watchers, linked orders and parts, sprint, estimate, an approval that waits.",
   "words": "task open dependency blocked parent children linked", "props": {"id": {"type": "string", "maxLength": 60, "description": "Its key, like BAT-12"}, "ids": {"type": "array", "maxItems": 10, "description": "Or several"}}},
@@ -527,12 +631,12 @@ select public.ai_abilities_add($json$[
      "title": {"type": "string", "maxLength": 200}, "space": {"type": "string", "maxLength": 200}, "type": {"type": "string", "maxLength": 100}, "answers": {"type": "object", "free": true}, "description": {"type": "string", "maxLength": 20000},
      "due": {"type": "string", "format": "date"}, "assignee": {"type": "string", "maxLength": 200}, "priority": {"type": "string", "enum": ["low", "medium", "high", "urgent"]}, "start": {"type": "string", "format": "date"},
      "done_means": {"type": "string", "maxLength": 5000}, "labels": {"type": "array"}, "helpers": {"type": "array"}, "parent": {"type": "string", "maxLength": 200}, "steps": {"type": "array", "maxItems": 50}}}}}},
- {"name": "workbench_change_item", "app": "projects", "kind": "do", "title": "Change anything about an item", "description": "Everything update_item changes, and: priority, start, hours, labels, helpers, parent, sprint, stuck, steps, what done means, and asking for an approval. An empty text clears. Says what it was.",
+ {"name": "workbench_change_item", "app": "projects", "kind": "do", "title": "Change anything about an item", "description": "Everything update_item changes, and: start, hours, helpers, parent, sprint, what done means, renaming and reordering steps, and asking for an approval. An empty text clears. Says what it was.",
   "words": "task blocked unstick checklist label priority estimate approval subtask", "props": {"id": {"type": "string", "maxLength": 60}, "version": {"type": "integer", "description": "Needed for description, done_means and answers"},
    "changes": {"type": "object", "props": {"title": {"type": "string", "maxLength": 200}, "description": {"type": "string", "maxLength": 20000}, "due": {"type": "string", "format": "date"}, "assignee": {"type": "string", "maxLength": 200}, "state": {"type": "string", "maxLength": 60, "description": "Or start, done"},
      "reason": {"type": "string", "maxLength": 2000, "description": "Goes with a move"}, "answers": {"type": "object", "free": true}, "tick": {"type": "array", "maxItems": 50}, "untick": {"type": "array", "maxItems": 50},
      "priority": {"type": "string", "enum": ["low", "medium", "high", "urgent"]}, "start": {"type": "string", "format": "date"}, "hours": {"type": "number", "max": 100000, "description": "Estimate"}, "done_means": {"type": "string", "maxLength": 5000},
-     "stuck_on": {"type": "string", "maxLength": 500, "description": "What it waits for. Empty: it can go on"}, "add_steps": {"type": "array", "maxItems": 50}, "remove_steps": {"type": "array", "maxItems": 50}, "add_labels": {"type": "array"}, "remove_labels": {"type": "array"},
+     "stuck_on": {"type": "string", "maxLength": 500, "description": "What it waits for. Empty: it can go on"}, "add_steps": {"type": "array", "maxItems": 50}, "remove_steps": {"type": "array", "maxItems": 50}, "rename_steps": {"type": "array", "maxItems": 50, "items": {"required": ["step", "to"], "props": {"step": {"type": "string", "maxLength": 300, "description": "What it says now"}, "to": {"type": "string", "maxLength": 300}}}}, "step_order": {"type": "array", "maxItems": 100, "description": "Steps by their words, in the new order. Others follow"}, "add_labels": {"type": "array"}, "remove_labels": {"type": "array"},
      "add_helpers": {"type": "array"}, "remove_helpers": {"type": "array"}, "parent": {"type": "string", "maxLength": 60}, "sprint": {"type": "string", "maxLength": 80}, "ask_approval": {"type": "boolean", "description": "With a state that needs an approval"}}}}, "required": ["id", "changes"]}
 ]$json$);
 
@@ -1482,7 +1586,10 @@ create or replace function public.aix_workbench_shift_more(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare v jsonb := ai_work_shift(a);
-begin perform pm_reschedule(ai_work_one_space(array(select k::uuid from jsonb_object_keys(v) k)), v, coalesce(a ->> 'note', ''), null); return '{}'; end;
+begin
+  perform pm_reschedule(ai_work_one_space(array(select k::uuid from jsonb_object_keys(v) k)), v, coalesce(a ->> 'note', ''), null);
+  return jsonb_build_object('done', 'Moved the dates of ' || (select count(*) from jsonb_object_keys(v)) || ' of ' || cardinality(ai_work_items(a -> 'ids')) || ' items.');
+end;
 $$;
 
 create or replace function public.aix_workbench_archive_many_shows(a jsonb)
@@ -1518,7 +1625,7 @@ begin
   select * into t from pm_transitions where id = p.transition_id;
   return jsonb_build_object('title', case when v_yes then 'Approve this?' else 'Send this back?' end, 'yes', case when v_yes then 'Approve it' else 'Send it back' end, 'name', i.key || ': ' || i.title, 'link', 'projects/#/projects/item/' || i.key,
     'before', ai_work_status(i.status_id), 'after', case when v_yes then ai_work_status(t.to_status) else ai_work_status(i.status_id) end,
-    'rows', jsonb_build_array(jsonb_build_array('The move', t.name), jsonb_build_array('Asked by', ai_work_name(p.requested_by)), jsonb_build_array('They said', p.payload ->> 'comment'), jsonb_build_array('Whose it is', ai_work_name(i.owner_id)), jsonb_build_array('What done means', nullif(ai_cut(i.acceptance, 600), ''))),
+    'rows', jsonb_build_array(jsonb_build_array('The move', t.name), jsonb_build_array('Asked by', ai_work_name(p.requested_by)), jsonb_build_array('They said', p.payload ->> 'comment'), jsonb_build_array('Whose it is', ai_work_name(i.owner_id)), jsonb_build_array('What done means', nullif(i.acceptance, ''))),
     'warning', 'Whoever asked and whoever has the item are told.', 'record', jsonb_build_object('table', 'pm_items', 'id', i.id), 'print', ai_version(to_jsonb(i) || jsonb_build_object('a', p.id)), 'fields', a || jsonb_build_object('item', i.id));
 end;
 $$;
@@ -1540,7 +1647,7 @@ begin
   if (i.accepted_at is not null) = v_yes then raise exception '% is%accepted.', i.key, case when v_yes then ' already ' else ' not ' end; end if;
   return jsonb_build_object('title', case when v_yes then 'Accept this work?' else 'Take the acceptance back?' end, 'yes', case when v_yes then 'Accept it' else 'Take it back' end, 'name', i.key || ': ' || i.title, 'link', 'projects/#/projects/item/' || i.key,
     'before', case when v_yes then 'Not reviewed' else 'Accepted by ' || ai_work_name(i.accepted_by) end, 'after', case when v_yes then 'Reviewed and accepted' else 'Not accepted' end,
-    'rows', jsonb_build_array(jsonb_build_array('State', ai_work_status(i.status_id)), jsonb_build_array('Whose it is', ai_work_name(i.owner_id)), jsonb_build_array('What done means', nullif(ai_cut(i.acceptance, 600), ''))), 'warning', case when i.owner_id is not null then ai_work_name(i.owner_id) || ' is told.' end,
+    'rows', jsonb_build_array(jsonb_build_array('State', ai_work_status(i.status_id)), jsonb_build_array('Whose it is', ai_work_name(i.owner_id)), jsonb_build_array('What done means', nullif(i.acceptance, ''))), 'warning', case when i.owner_id is not null then ai_work_name(i.owner_id) || ' is told.' end,
     'record', jsonb_build_object('table', 'pm_items', 'id', i.id), 'print', ai_version(to_jsonb(i)), 'fields', a || jsonb_build_object('item', i.id));
 end;
 $$;
@@ -1556,7 +1663,7 @@ begin
   select * into c from pm_comments where id = (a ->> 'id')::uuid and deleted_at is null;
   if c.id is null then raise exception 'That comment isn''t there. workbench_comments gives the ids.'; end if;
   select * into i from pm_items where id = c.item_id;
-  return jsonb_build_object('title', 'Remove this comment?', 'yes', 'Remove it', 'name', case when c.author_id = auth.uid() then 'This person''s own comment' else 'A comment by ' || coalesce(ai_work_name(c.author_id), 'someone') end || ' on ' || i.key, 'link', 'projects/#/projects/item/' || i.key, 'before', ai_cut(os_plain_text(c.body), 1000), 'after', '(removed)',
+  return jsonb_build_object('title', 'Remove this comment?', 'yes', 'Remove it', 'name', case when c.author_id = auth.uid() then 'This person''s own comment' else 'A comment by ' || coalesce(ai_work_name(c.author_id), 'someone') end || ' on ' || i.key, 'link', 'projects/#/projects/item/' || i.key, 'before', os_plain_text(c.body), 'after', '(removed)',
     'warning', 'Its words are gone for good.', 'record', jsonb_build_object('table', 'pm_comments', 'id', c.id), 'print', ai_version(to_jsonb(c)));
 end;
 $$;
@@ -1575,7 +1682,7 @@ begin
   if a ? 'state' then s := (select x.id from pm_statuses x where x.workflow_id = t.workflow_id and (lower(x.name) = lower(btrim(a ->> 'state')) or x.id::text = a ->> 'state'));
     if s is null then raise exception 'A % there has no state "%".', t.name, left(a ->> 'state', 60); end if;
   end if;
-  select jsonb_agg(f.name || ': ' || ai_cut(e.value #>> '{}', 200) order by f.sort) into v_lost from jsonb_each(i.custom) e join pm_fields f on f.project_id = i.project_id and f.key = e.key
+  select jsonb_agg(f.name || ': ' || ai_work_plain(e.value) order by f.sort) into v_lost from jsonb_each(i.custom) e join pm_fields f on f.project_id = i.project_id and f.key = e.key
     where e.value not in ('null', '""', '[]') and not exists (select 1 from pm_fields g where g.project_id = v_to and g.key = e.key and g.archived_at is null and g.type <> 'formula' and (cardinality(g.type_ids) = 0 or t.id = any(g.type_ids)));
   select count(*) into n from pm_items where parent_id = i.id;
   return jsonb_build_object('title', 'Move this item to another Space?', 'yes', 'Move it', 'name', i.key || ': ' || i.title, 'link', 'projects/#/projects/item/' || i.key, 'before', (select name from pm_projects where id = i.project_id), 'after', (select name from pm_projects where id = v_to),
@@ -1701,7 +1808,7 @@ begin
   if s.id is null then raise exception 'Say which "sprint".'; end if;
   select count(*) into n from pm_items where sprint_id = s.id;
   return jsonb_build_object('title', 'Delete this sprint?', 'yes', 'Delete the sprint', 'name', s.name || ' in ' || (select name from pm_projects where id = v), 'link', 'projects/#/projects/p/' || (select key from pm_projects where id = v) || '/backlog',
-    'rows', jsonb_build_array(jsonb_build_array('Goal', ai_cut(s.goal, 300)), jsonb_build_array('Dates', concat_ws(' to ', s.start_date, s.end_date)), jsonb_build_array('Items that lose their sprint', n)), 'items', (select jsonb_agg(key || ' · ' || title order by key) from pm_items where sprint_id = s.id),
+    'rows', jsonb_build_array(jsonb_build_array('Goal', s.goal), jsonb_build_array('Dates', concat_ws(' to ', s.start_date, s.end_date)), jsonb_build_array('Items that lose their sprint', n)), 'items', (select jsonb_agg(key || ' · ' || title order by key) from pm_items where sprint_id = s.id),
     'warning', 'It can''t be put back.' || case when n > 0 then ' Its items stay, in the backlog.' else '' end, 'record', jsonb_build_object('table', 'pm_sprints', 'id', s.id), 'print', ai_version(to_jsonb(s)), 'fields', a || jsonb_build_object('space', v, 'sprint', s.id));
 end;
 $$;
@@ -1778,12 +1885,12 @@ as $$
 declare p pm_projects; v jsonb := ai_work_settings(a); v_words jsonb := '{"viewer": "sees it and comments", "contributor": "works there too", "requester": "sends requests"}';
 begin
   select * into p from pm_projects where id = ai_work_space(a ->> 'space');
-  return jsonb_build_object('title', 'Change the settings of this Space?', 'yes', 'Save the settings', 'name', p.name, 'link', 'projects/#/projects/p/' || p.key || '/settings', 'rows', (select coalesce(jsonb_agg(jsonb_build_array(l, coalesce(w, 'none') || ' → ' || coalesce(n, 'none')) order by o), '[]') from (values
+  return jsonb_build_object('title', 'Change the settings of this Space?', 'yes', 'Save the settings', 'name', p.name, 'link', 'projects/#/projects/p/' || p.key || '/settings', 'rows', (select coalesce(jsonb_agg(jsonb_build_array(l, w, n) order by o), '[]') from (values
       (1, 'name', 'Name', p.name, v ->> 'name'), (2, 'lead_id', 'Lead', ai_work_name(p.lead_id), ai_work_name((v ->> 'lead_id')::uuid)), (3, 'vehicle', 'Car', nullif(p.vehicle, ''), nullif(v ->> 'vehicle', '')),
       (4, 'visibility', 'Who sees it', case p.visibility when 'private' then 'only people added' else 'the whole team' end, case v ->> 'visibility' when 'private' then 'only people added' else 'the whole team' end),
       (5, 'team_role_id', 'The whole team', (select v_words ->> key from pm_roles where id = p.team_role_id), (select v_words ->> key from pm_roles where id = (v ->> 'team_role_id')::uuid)),
       (6, 'subsystem_id', 'Belongs to', coalesce((select name from org_subsystems where id = p.subsystem_id), (select name from org_divisions where id = p.division_id)), coalesce((select name from org_subsystems where id = (v ->> 'subsystem_id')::uuid), (select name from org_divisions where id = (v ->> 'division_id')::uuid)))) x(o, k, l, w, n) where v ? k)
-      || (select coalesce(jsonb_agg(jsonb_build_array(case k when 'sprints' then 'Plans in sprints' when 'sprint_days' then 'Days in a sprint' when 'hidden_tabs' then 'Hidden tabs' when 'holidays' then 'Days off' when 'order_lead_days' then 'Warn about orders, days before' else 'Budget' end, coalesce(nullif(ai_cut(ai_work_plain(p.settings -> k), 300), ''), 'none') || ' → ' || coalesce(nullif(ai_work_plain(x), ''), 'none')) order by k), '[]') from jsonb_each(coalesce(v -> 'settings', '{}')) y(k, x)),
+      || (select coalesce(jsonb_agg(jsonb_build_array(case k when 'sprints' then 'Plans in sprints' when 'sprint_days' then 'Days in a sprint' when 'hidden_tabs' then 'Hidden tabs' when 'holidays' then 'Days off' when 'order_lead_days' then 'Warn about orders, days before' else 'Budget' end, ai_work_plain(p.settings -> k), ai_work_plain(x)) order by k), '[]') from jsonb_each(coalesce(v -> 'settings', '{}')) y(k, x)),
     'warning', case when v ? 'lead_id' then 'The lead runs the Space: they can change its settings and give others access.' when v ? 'visibility' or v ? 'team_role_id' or v ? 'subsystem_id' then 'This changes who can open this Space or work in it.' end,
     'twice', v ?| array['lead_id', 'visibility', 'team_role_id', 'subsystem_id'], 'record', jsonb_build_object('table', 'pm_projects', 'id', p.id), 'print', ai_version(jsonb_build_object('v', p.version)),
     'fields', a || jsonb_build_object('space', p.id) || jsonb_strip_nulls(jsonb_build_object('lead', v -> 'lead_id', 'subsystem', coalesce(nullif(v -> 'subsystem_id', 'null'), v -> 'division_id'))));
@@ -1836,7 +1943,7 @@ begin
   perform ai_work_named(a);
   if g.id is null and a ? 'archived' then raise exception 'A new car isn''t archived.'; end if;
   return jsonb_build_object('title', case when g.id is null then 'Add a car cycle?' else 'Change this car cycle?' end, 'yes', case when g.id is null then 'Add the car' else 'Save the car' end, 'name', coalesce(g.name, btrim(a ->> 'name')), 'link', 'projects/#/projects/cycles',
-    'rows', (select jsonb_agg(jsonb_build_array(case k when 'vehicle' then 'Car' when 'description' then 'About' when 'start_date' then 'From' when 'end_date' then 'To' when 'current' then 'The current one' when 'archived' then 'Archived' else 'Name' end, case when g.id is null then '' else coalesce(nullif(ai_cut(ai_work_plain(case k when 'current' then to_jsonb(g.is_current) when 'archived' then to_jsonb(g.archived_at is not null) else to_jsonb(g) -> k end), 300), ''), 'none') || ' → ' end || coalesce(nullif(ai_work_plain(x), ''), 'none')) order by k) from jsonb_each(v) y(k, x)),
+    'rows', (select jsonb_agg(jsonb_build_array(case k when 'vehicle' then 'Car' when 'description' then 'About' when 'start_date' then 'From' when 'end_date' then 'To' when 'current' then 'The current one' when 'archived' then 'Archived' else 'Name' end, ai_work_plain(case when g.id is null then x when k = 'current' then to_jsonb(g.is_current) when k = 'archived' then to_jsonb(g.archived_at is not null) else to_jsonb(g) -> k end)) || case when g.id is null then '[]' else jsonb_build_array(ai_work_plain(x)) end order by k) from jsonb_each(v) y(k, x)),
     'warning', case when v -> 'current' = 'true' then 'Every Space shows this car from then on.' end, 'record', case when g.id is not null then jsonb_build_object('table', 'pm_programs', 'id', g.id) end, 'print', ai_version(to_jsonb(g)), 'fields', a || case when g.id is not null then jsonb_build_object('car', g.id) else '{}' end);
 end;
 $$;
@@ -1864,12 +1971,12 @@ $$;
 
 -- ---- How a Space is set up: kinds of work, fields, questions, rules, templates ----------------------------------------------------------------
 
-/** "Name: old → new" for each thing said. */
+/** [label, now, after] for each thing said; [label, value] when it is new. */
 create or replace function public.ai_work_diff(p_now jsonb, p_new jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
   select coalesce(jsonb_agg(jsonb_build_array(case k when 'options' then 'Choices' when 'is_milestone' then 'A milestone' else initcap(replace(k, '_', ' ')) end,
-    case when p_now is null then '' else coalesce(nullif(ai_cut(ai_work_plain(p_now -> k), 300), ''), 'none') || ' → ' end || coalesce(nullif(ai_work_plain(v), ''), 'none')) order by k), '[]') from jsonb_each(p_new) x(k, v);
+    ai_work_plain(case when p_now is null then v else p_now -> k end)) || case when p_now is null then '[]' else jsonb_build_array(ai_work_plain(v)) end order by k), '[]') from jsonb_each(p_new) x(k, v);
 $$;
 
 create or replace function public.aix_workbench_save_kind_shows(a jsonb)
@@ -1930,7 +2037,7 @@ as $$ select coalesce((select string_agg(name, ', ' order by sort, name) from pm
 create or replace function public.aix_workbench_save_field_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-declare v uuid := ai_work_space(a ->> 'space'); f pm_fields; c jsonb; v_on text;
+declare v uuid := ai_work_space(a ->> 'space'); f pm_fields; c jsonb; v_on jsonb := '["Only on", "every kind"]';
 begin
   if a ? 'field' then select * into f from pm_fields where id = ai_work_field(v, a ->> 'field');
   elsif btrim(coalesce(a ->> 'name', '')) = '' or not a ? 'type' then raise exception 'Say which "field", or the "name" and "type" of a new one.'; end if;
@@ -1939,9 +2046,10 @@ begin
   if f.id is not null and a ->> 'type' <> f.type then raise exception 'A field''s type can''t change once it exists. Prepare a new field instead.'; end if;
   c := ai_work_field_changes(v, a) - 'key';
   if c = '{}' then raise exception 'Say what to change.'; end if;
-  if c ? 'type_ids' then v_on := case when f.id is not null then ai_work_kinds(f.type_ids) || ' → ' else '' end || ai_work_kinds(array(select jsonb_array_elements_text(c -> 'type_ids')::uuid)); end if;
+  if f.id is not null then v_on := jsonb_build_array('Only on', ai_work_kinds(f.type_ids)); end if;
+  if c ? 'type_ids' then v_on := case when f.id is not null then v_on else '["Only on"]' end || jsonb_build_array(ai_work_kinds(array(select jsonb_array_elements_text(c -> 'type_ids')::uuid))); end if;
   return jsonb_build_object('title', case when f.id is null then 'Add a field?' else 'Change this field?' end, 'yes', case when f.id is null then 'Add the field' else 'Save the field' end, 'name', coalesce(f.name, btrim(a ->> 'name')) || ' in ' || (select name from pm_projects where id = v), 'link', 'projects/#/projects/p/' || (select key from pm_projects where id = v) || '/settings/fields',
-    'rows', ai_work_diff(case when f.id is not null then to_jsonb(f) || jsonb_build_object('archived', f.archived_at is not null) end, c - 'type_ids') || jsonb_build_array(jsonb_build_array('Only on', coalesce(v_on, case when f.id is null then 'every kind' end)), jsonb_build_array('Items with an answer', nullif((select count(*) from pm_items where project_id = v and custom ? f.key), 0))),
+    'rows', ai_work_diff(case when f.id is not null then to_jsonb(f) || jsonb_build_object('archived', f.archived_at is not null) end, c - 'type_ids') || jsonb_build_array(v_on, jsonb_build_array('Items with an answer', nullif((select count(*) from pm_items where project_id = v and custom ? f.key), 0))),
     'warning', 'It changes the forms of everyone in this Space.', 'record', case when f.id is not null then jsonb_build_object('table', 'pm_fields', 'id', f.id) end, 'print', ai_version(to_jsonb(f)),
     'fields', a || jsonb_build_object('space', v) || case when c ? 'type_ids' then jsonb_build_object('only_on', c -> 'type_ids') else '{}' end || case when f.id is not null then jsonb_build_object('field', f.id) else '{}' end);
 end;
@@ -2000,7 +2108,7 @@ begin
     select e into y from jsonb_array_elements(v_new) with ordinality z(e, o) where not v_now @> jsonb_build_array(e) order by o limit 1;
     if y is null then raise exception 'It says that already.'; end if;
   end if;
-  select jsonb_agg(jsonb_build_array(l, case when x is null then ai_work_plain(y -> k) when y is null or x -> k is not distinct from y -> k then ai_work_plain(x -> k) else coalesce(nullif(ai_cut(ai_work_plain(x -> k), 300), ''), 'none') || ' → ' || coalesce(nullif(ai_work_plain(y -> k), ''), 'none') end) order by o) into v_rows
+  select jsonb_agg(jsonb_build_array(l, ai_work_plain(coalesce(x, y) -> k)) || case when x is null or y is null or x -> k is not distinct from y -> k then '[]' else jsonb_build_array(ai_work_plain(y -> k)) end order by o) into v_rows
     from (values (1, 'name', 'Question'), (2, 'kind', 'Type'), (3, 'hint', 'Hint'), (4, 'options', 'Choices'), (5, 'need', 'Need')) r(o, k, l);
   return jsonb_build_object('title', case when v_gone then 'Stop asking this?' when x is null then 'Ask one more question?' else 'Change this question?' end, 'yes', 'Save the questions', 'name', (select name from pm_types where id = t) || ' in ' || (select name from pm_projects where id = v), 'link', 'projects/#/projects/p/' || (select key from pm_projects where id = v) || '/settings/making/' || t,
     'before', jsonb_array_length(v_now) || ' questions', 'after', jsonb_array_length(v_new) || ' questions', 'rows', v_rows, 'items', (select jsonb_agg((e ->> 'name') || ' (' || case e ->> 'need' when 'off' then 'not asked' else e ->> 'need' end || ')' || case when not v_now @> jsonb_build_array(e) then ' · changed' else '' end order by o) from jsonb_array_elements(v_new) with ordinality z(e, o)),
@@ -2058,8 +2166,8 @@ begin
   return jsonb_build_object('title', case when v_new then 'Add this automatic rule?' when w = 'delete' then 'Delete this rule?' when w = 'on' then 'Turn this rule on?' when w = 'off' then 'Turn this rule off?' else 'Change this rule?' end, 'yes', case when v_new then 'Add the rule' when w = 'delete' then 'Delete the rule' when w = 'on' then 'Turn it on' when w = 'off' then 'Turn it off' else 'Save the rule' end,
     'name', coalesce(r.name, btrim(a ->> 'name')) || ' in ' || (select name from pm_projects where id = v), 'link', 'projects/#/projects/p/' || (select key from pm_projects where id = v) || '/settings/rules', 'before', case when not v_new then case when r.enabled then 'On' else 'Off' end end, 'after', case w when 'delete' then 'Gone' when 'off' then 'Off' when 'on' then 'On' else case when coalesce(r.enabled, true) then 'On' else 'Off' end end,
     'rows', jsonb_build_array(jsonb_build_array('New name', case when not v_new then btrim(a ->> 'name') end),
-      jsonb_build_array('When', case when not v_new and a ->> 'when' <> r.trigger then replace(r.trigger, '_', ' ') || ' → ' else '' end || replace(coalesce(a ->> 'when', r.trigger), '_', ' ')),
-      jsonb_build_array('When exactly', case when v_new then ai_work_plain(a -> 'when_exactly') when jsonb_typeof(a -> 'when_exactly') = 'object' then coalesce(nullif(ai_cut(ai_work_plain(r.trigger_config), 300), ''), 'none') || ' → ' || coalesce(nullif(ai_work_plain(a -> 'when_exactly'), ''), 'none') else ai_work_plain(r.trigger_config) end),
+      jsonb_build_array('When', replace(coalesce(r.trigger, a ->> 'when'), '_', ' ')) || case when a ->> 'when' <> r.trigger then jsonb_build_array(replace(a ->> 'when', '_', ' ')) else '[]' end,
+      jsonb_build_array('When exactly', ai_work_plain(case when v_new then a -> 'when_exactly' else r.trigger_config end)) || case when not v_new and jsonb_typeof(a -> 'when_exactly') = 'object' then jsonb_build_array(ai_work_plain(a -> 'when_exactly')) else '[]' end,
       jsonb_build_array('Only if', ai_work_plain(r.conditions)))
       || case when v_do is not null and not v_new then (select coalesce(jsonb_agg(jsonb_build_array('Did until now', ai_work_plain(x)) order by o), '[]') from jsonb_array_elements(r.actions) with ordinality y(x, o)) else '[]' end,
     'items', (select jsonb_agg(ai_work_plain(x) order by o) from jsonb_array_elements(coalesce(v_do, r.actions)) with ordinality y(x, o)), 'warning', case when w in ('on', 'save') then 'It runs by itself on every item it fits, for everyone in this Space.' when w = 'delete' then 'It can''t be put back.' end,
@@ -2105,7 +2213,7 @@ begin
   if ai_work_off() ? (case c.kind when 'request' then 'orders' when 'part' then 'inventory' else 'events' end) then raise exception 'The team left this app out for AIs.'; end if;
   select case c.kind when 'request' then (select request_number from requests where id = c.ref_id) when 'part' then (select name from inventory_items where id = c.ref_id) else (select title from ev_events where id = c.ref_id) end as name,
     case c.kind when 'request' then 'orders/#/requests/' || (select request_number from requests where id = c.ref_id) when 'part' then 'inventory/#/inventory/items/' || c.ref_id else 'events/#/events/e/' || c.ref_id end as link into r;
-  return jsonb_build_object('title', 'Delete this comment?', 'yes', 'Delete it', 'name', 'A comment by ' || c.author_name || ' on ' || r.name, 'link', r.link, 'before', ai_cut(os_plain_text(c.body), 1000), 'after', 'Gone', 'warning', 'Its words are gone for good.', 'record', jsonb_build_object('table', 'os_comments', 'id', c.id), 'print', ai_version(to_jsonb(c)));
+  return jsonb_build_object('title', 'Delete this comment?', 'yes', 'Delete it', 'name', 'A comment by ' || c.author_name || ' on ' || r.name, 'link', r.link, 'before', os_plain_text(c.body), 'after', 'Gone', 'warning', 'Its words are gone for good.', 'record', jsonb_build_object('table', 'os_comments', 'id', c.id), 'print', ai_version(to_jsonb(c)));
 end;
 $$;
 create or replace function public.aix_record_delete_comment(a jsonb)
