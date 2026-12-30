@@ -418,7 +418,7 @@ await test('an icon, places from evaluations, and deleting an account', async ()
   assert.equal(await one("select id from profiles where full_name = 'Gil Guest' and deleted_at is null"), undefined);
 });
 await test('only for people on the team: every ability here, and every page before a yes, refuses a guest and a former member', async () => {
-  const mine = [...new Set([...readFileSync(new URL('../supabase/migrations/174_ai_people_and_events.sql', import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
+  const mine = [...new Set([...readFileSync(new URL('../supabase/migrations/177_ai_people_and_events.sql', import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
   assert.ok(mine.length > 150);
   for (const who of [await t.person('Gus Guest', ['guest']), await t.person('Fay Former', ['alumni'])]) for (const name of mine) await assert.rejects(t.raw(who, name, {}), undefined, name);   // in these words, or already because it finds nothing
   assert.deepEqual((await all("select proname from pg_proc where proname = any($1) and prosrc not like '%perform ai_team_only();%'", [mine.map((x) => 'aix_' + x)])).map((x) => x.proname), []);

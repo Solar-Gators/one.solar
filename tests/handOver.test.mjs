@@ -404,7 +404,9 @@ await test('nobody else takes over a finished evaluation, and an Admin never the
     assert.ok(!group(await list(who), 'finished'));
     await assert.rejects(save(who, [line('finished', finished, who)]), /can't hand over/);
   }
-  await assert.rejects(save(ada, [line('finished', own, ada)]), /can't hand over/);
+  assert.ok(!group(await list(ada), 'finished').lines.some((x) => x.id === own));
+  await assert.rejects(save(ada, [line('finished', own, ada)]), /Nothing was handed over/);
+  await assert.rejects(save(ada, [line('eval', own, ada)]), /can't hand over one of these/);
   const bea = await person('Bea', 'admin');
   await save(bea, [line('finished', own, bea)]);
 });

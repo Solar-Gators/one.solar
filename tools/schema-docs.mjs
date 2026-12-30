@@ -58,11 +58,11 @@ export function definitions() {
 }
 
 export async function build() {
-  // 114 edited the dates inside functions written before it, so the text to look for in the older files is from just before.
+  // 114 and 174 changed a few words inside functions written before them, so the text to look for in the older files is from just before.
   const written = new Map();
   const db = await freshDb({ before: async (d, file) => {
-    if (!file.endsWith('_florida_time.sql')) return;
-    for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, r.prosrc);
+    if (!/_(florida_time|ai_money_and_parts|ai_workbench)\.sql$/.test(file)) return;
+    for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, [...(written.get(r.id) || []), r.prosrc]);
   } });
   const rows = async (sql) => (await db.query(sql)).rows;
   const tables = await rows(`select c.oid::int, c.relname as name from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') order by c.relname`);
@@ -71,7 +71,7 @@ export async function build() {
       (select f.relname from pg_constraint k join pg_class f on f.oid = k.confrelid where k.conrelid = a.attrelid and k.contype = 'f' and k.conkey = array[a.attnum] order by k.conname limit 1) as ref
     from pg_attribute a join pg_class c on c.oid = a.attrelid
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and a.attnum > 0 and not a.attisdropped order by a.attrelid, a.attnum`);
-  const policies = await rows(`select tablename as t, roles::text[] as roles, qual from pg_policies where schemaname = 'public' order by tablename, policyname`);
+  const policies = await rows(`select tablename as t, roles::text[] as roles, qual, permissive = 'RESTRICTIVE' as always from pg_policies where schemaname = 'public' order by tablename, policyname`);
   const readable = new Set((await rows(`select relname as x from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and has_any_column_privilege('authenticated', oid, 'SELECT')`)).map((r) => r.x));
   const triggers = await rows(`select c.relname as t, p.proname as f from pg_trigger g join pg_class c on c.oid = g.tgrelid join pg_proc p on p.oid = g.tgfoid
     where c.relnamespace = 'public'::regnamespace and not g.tgisinternal group by 1, 2 order by 1, 2`);
@@ -96,7 +96,7 @@ export async function build() {
     if (!found.has(f)) {
       const find = (src) => (at[f.name] || []).findLast((d) => { const t = d.file < '040' ? d.text().replaceAll('OneSolar', 'one.solar') : d.text(); const i = t.indexOf(src.replace(/\r/g, '')); return i > 0 && !/\$\w*\$[^]*\$\w*\$/.test(t.slice(0, i)); });
       const before = written.get(`${f.name}(${f.args})`);
-      const hit = find(f.src) || (before && find(before));
+      const hit = find(f.src) || before?.map(find).findLast(Boolean);
       if (!hit) lost.push(f.name);
       found.set(f, hit);
     }
@@ -129,9 +129,9 @@ export async function build() {
     for (const x of t) {
       const cols = (colsOf[x.oid] || []).map((c) => `${c.name} ${shortType(c.type)}${c.pk ? ' pk' : c.req ? '!' : ''}${c.ref ? ` → ${c.ref}` : ''}`);
       out.push(`### ${x.name}`, cols.join(', '), '');
-      const reads = policiesOf[x.name] || [];
+      const reads = (policiesOf[x.name] || []).filter((p) => !p.always), always = (policiesOf[x.name] || []).filter((p) => p.always);
       out.push(!readable.has(x.name) ? 'Read: only through functions'
-        : `Read: ${reads.map((p) => `${p.roles.includes('anon') ? 'signed out: ' : ''}\`${short(p.qual, 160)}\``).join(' or ') || 'nobody directly'}`);
+        : `Read: ${reads.map((p) => `${p.roles.includes('anon') ? 'signed out: ' : ''}\`${short(p.qual, 160)}\``).join(' or ') || 'nobody directly'}${always.map((p) => `; and always \`${short(p.qual, 160)}\``).join('')}`);
       if (triggersOf[x.name]) out.push(`Triggers: ${triggersOf[x.name].map((g) => g.f).join(', ')}`);
       out.push('');
     }

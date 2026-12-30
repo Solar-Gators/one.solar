@@ -71,6 +71,7 @@ const FOR_EVERYONE = new Set([
   'my_today', 'request_steps', 'season_undo_problem',                         // an empty list, or "you can't"
   'eval_default_questions', 'eval_questions_for', 'old_pages_still_open',     // standard texts, nothing about anyone
   'ai_begin', 'ai_run', 'ai_end', 'ai_spending',                              // "not connected", or an empty table
+  'ai_season',                                                                // the season, from the public settings
   'order_line_total',                                                         // a quantity times a price, rounded
   'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
   'ai_may',                                                                   // the caller's own rights against the description it is given: an empty one asks for nothing

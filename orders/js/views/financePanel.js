@@ -5,7 +5,7 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundText } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundOf, refundText } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
@@ -124,7 +124,7 @@ async function refund(l, s) {
       const no = tooMuchBack(l, Number(amount));
       if (no) throw new Error(no);
       await api.addPurchaseOnce(once, { season: s.season, description: refundText(l.description, l.number), amount: `-${amount}`, category: l.category,
-        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...(l.request ? { refund_of: l.request.id } : {}) });
+        dept: l.dept, order_number: l.orderNumber, ...refundFor(l, s), purchased_on: f.elements.date.value || todayISO(), dept_status: 'received', notes: f.elements.note.value.trim(), ...refundOf(l) });
       return `Refund of ${fmtMoney(Number(amount))} recorded.`;
     } });
   if (!done) return;

@@ -1961,7 +1961,7 @@ function sumScoresHTML(s){
       ${shown.map(c => `<tr><td class="g">${esc(c)}</td>${sumCell(ct.get(c), labels, {sem, cat:c})}${active.map(d => sumCell(cd.get(d.name)?.get(c), labels, {sem, div:d.name, cat:c})).join("")}</tr>`).join("")}
       </tbody></table></div></section>`;
   }
-  h += helpBox(`<p>An eval's score is the average of its ratings (N/O doesn't count); a group's average is the average of its people's scores, so everyone counts once. Only finished or shared evals count, not drafts or self-evals.</p>`, { id: "evals-summary-scores", summary: "How the scores are worked out" });
+  h += helpBox(`<p>An eval's score is the average of its ratings (N/O doesn't count); a group's average is the average of its people's scores, so everyone counts once. Only finished or shared evals count, not drafts or self-evals. An eval of you counts for you from the moment its type lets you read it, so somebody else's numbers can differ a little from yours.</p>`, { id: "evals-summary-scores", summary: "How the scores are worked out" });
   return h;
 }
 /** One number's evals: whose, by whom, and the score each one adds. */

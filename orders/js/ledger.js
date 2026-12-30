@@ -89,7 +89,8 @@ export function dayOf(at) {
  * A refund counts only while its order does (144, p.refund from api.listPurchases): once that is cancelled, all of its cost is off
  * already, so the refund's line is cancelled with it (`refund` says which order).
  * `refunded` is what came back so far for a purchase: every refund of its order, whichever season it was recorded in; for a purchase
- * that isn't a request, the season's "Refund: <its name>" lines, when no other purchase has that name.
+ * that isn't a request, every refund that says it is for it (refund_of_purchase), and the season's older "Refund: <its name>" lines, when no
+ * other purchase has that name.
  * asEnded: a season that ended keeps the days it showed then (cut from world time, so an evening approval can be a day late).
  */
 export function ledgerLines({ requests = [], purchases = [], field = '', season = '', asEnded = false }) {
@@ -100,11 +101,13 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
   const back = new Map();   // request id → what came back
   const isBack = (p) => !p.request_id && num(p.amount) < 0 && p.dept_status !== 'cancelled';
   for (const p of purchases) if (p.refund?.request_id && isBack(p)) back.set(p.refund.request_id, (back.get(p.refund.request_id) || 0) - num(p.amount));
+  const byId = new Map();   // the same for a purchase of our own, when its refund says which one it was
+  for (const p of purchases) if (p.refund_of_purchase && isBack(p)) byId.set(p.refund_of_purchase, (byId.get(p.refund_of_purchase) || 0) - num(p.amount));
   const named = (p) => {
     const same = (x) => !x.request_id && x.season === p.season;
     if (!p.description || num(p.amount) <= 0 || purchases.some((x) => x !== p && same(x) && num(x.amount) > 0 && x.description === p.description)) return 0;
     const text = refundText(p.description);
-    return purchases.reduce((sum, x) => (same(x) && !x.refund && isBack(x) && x.description === text ? sum - num(x.amount) : sum), 0);
+    return purchases.reduce((sum, x) => (same(x) && !x.refund && !x.refund_of_purchase && isBack(x) && x.description === text ? sum - num(x.amount) : sum), 0);
   };
   for (const r of requests) {
     if (!['Approved', 'Ordered', 'Received', 'Cancelled'].includes(r.status)) continue;
@@ -153,7 +156,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       dept: p.dept || '',
       status: off(p) ? 'cancelled' : p.dept_status || 'to_submit',
       refund: off(p) ? p.refund : null,
-      refunded: round(named(p)),
+      refunded: round((num(p.amount) > 0 && byId.get(p.id) || 0) + named(p)),
       orderNumber: p.order_number || '',
       date: String(p.purchased_on || '').slice(0, 10), // blank when not known (e.g. imported)
       sortDate: String(p.purchased_on || p.created_at || ''),
@@ -167,6 +170,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
 
 /** What a refund's line is called. A request's says its number first: refunds of before 144 are found by it. */
 export const refundText = (description, number = '') => `Refund: ${number ? `${number} ` : ''}${description}`.slice(0, 200);
+/** Which purchase a refund is for: an order, or a purchase of our own (176). Its words can change, and two purchases can have one name. */
+export const refundOf = (l) => (l.request ? { refund_of: l.request.id } : l.purchaseId ? { refund_of_purchase: l.purchaseId } : {});
 /** What can still come back for a purchase. */
 export const refundLeft = (l) => Math.max(0, round((l.amount || 0) - (l.refunded || 0)));
 /** The order a typed text is about, by the number in it ("SG27-300, sent back"). null when it names none, or more than one. */

@@ -24,19 +24,35 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (510)
+## Functions the website calls (921)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
 - `ai_ability(tool text, name text)` → jsonb · 173:280
 - `ai_ability_run(tool text, a jsonb)` → jsonb · 173:306
 - `ai_act(tool text, a jsonb)` → jsonb · 168:1007 · 130's, with the parts above
+- `ai_add_link(kind text, id uuid, a jsonb)` → jsonb · 176:104
 - `ai_answer_event(a jsonb)` → jsonb · 168:855
 - `ai_answered(i pm_items, max int)` → jsonb · 168:169
 - `ai_answers(type uuid, answers jsonb, new bool)` → jsonb · 168:143
 - `ai_around(p text, words text[])` → text · 168:82
+- `ai_arrival(request uuid)` → TABLE(n int, line jsonb, part uuid, per numeric, place… · 176:2779
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 173:559 · 130's, and: for look_up and do, the ability's own level, app and fields count, and the log names the ability
+- `ai_board_changed(a jsonb)` → jsonb · 176:2397
+- `ai_bought(p text)` → jsonb · 176:629
+- `ai_budget_amount(p text)` → numeric · 176:1665
+- `ai_budget_card(name text, a jsonb)` → jsonb · 176:1662
+- `ai_budget_name(p text)` → text · 176:152
+- `ai_budget_names()` → text[] · 176:142
+- `ai_budget_org()` → jsonb · 176:1797
+- `ai_budget_over(p text)` → SETOF text · 176:383
+- `ai_budget_under(p text, budgets jsonb)` → text[] · 176:1027
+- `ai_budgets()` → jsonb · 176:1658
+- `ai_came_back(id uuid)` → numeric · 176:1012
+- `ai_category(p text)` → uuid · 176:2474
+- `ai_cents(a jsonb)` → jsonb · 176:29
+- `ai_change_purchases(a jsonb, sure bool)` → jsonb · 176:1324
 - `ai_changed(now jsonb, said text, changes jsonb, name text, at text[])` → jsonb · 173:339
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
@@ -45,299 +61,482 @@ Read: only through functions
 - `ai_confirm_own(id uuid, seen text)` → jsonb · 173:433 · 168's ai_request_confirm, for the three kinds it knows
 - `ai_confirmed_note()` → text · 173:428
 - `ai_connect(client text, name text, level text)` → void · 130:828
-- `ai_create_item(a jsonb)` → jsonb · 168:733
+- `ai_count(p text)` → uuid · 176:3005
+- `ai_count_card(p uuid, a jsonb)` → jsonb · 176:3068
+- `ai_create_item(a jsonb)` → jsonb · 175:363
 - `ai_cut(p text, max int)` → text · 168:8
+- `ai_days_ok(a jsonb, keys text[])` → void · 176:49
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_draft_needs(request jsonb, items jsonb, paid bool)` → text[] · 168:897
 - `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:1075 · 132's, saying how to get the rest
-- `ai_eval_check_kind(p jsonb)` → void · 174:3078 · needs `evals.types`
-- `ai_eval_kinds()` → TABLE(id text, name text, settings jsonb, writes bool, s… · 174:2407
-- `ai_eval_ok(e evals)` → bool · 168:360
-- `ai_eval_pairs(type text)` → TABLE(subject uuid, evaluator uuid, assigned bool) · 174:2388 · needs `evals.assign`
-- `ai_eval_rule_fits(r jsonb)` → bool · 174:3089
+- `ai_eval_check_kind(p jsonb)` → void · 177:3078 · needs `evals.types`
+- `ai_eval_kinds()` → TABLE(id text, name text, settings jsonb, writes bool, s… · 177:2407
+- `ai_eval_ok(e evals)` → bool · 174:77
+- `ai_eval_pairs(type text)` → TABLE(subject uuid, evaluator uuid, assigned bool) · 177:2388 · needs `evals.assign`
+- `ai_eval_rule_fits(r jsonb)` → bool · 177:3089
 - `ai_evals(a jsonb)` → jsonb · 168:368
 - `ai_fields(a jsonb)` → jsonb · 173:181
+- `ai_files(kind text, id uuid)` → jsonb · 176:97
+- `ai_fin()` → bool · 176:14
 - `ai_form_says(type uuid, all bool)` → text · 168:132
+- `ai_from_where(part uuid, a jsonb, qty numeric, status text)` → jsonb · 176:2638
 - `ai_full(p text)` → text · 173:360
+- `ai_fund_card(f finance_funds, a jsonb)` → jsonb · 176:1591
 - `ai_funding(season text, sponsors bool)` → jsonb · 143:130 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
-- `ai_going(event uuid)` → jsonb · 174:154
+- `ai_gift(kind text)` → bool · 176:1415
+- `ai_going(event uuid)` → jsonb · 177:154
 - `ai_has(p text, words text[])` → bool · 132:14
+- `ai_hold(kind text, id uuid)` → void · 176:65 · needs `request.review` / `request.order` / `finances.edit` / `workflow.edit` / `inventory.manage`
 - `ai_home()` → jsonb · 173:535 · 130's, with what each one waiting would do now
 - `ai_home_rows()` → jsonb · 173:514 · needs `site.admin` · 168's ai_home, without what an ability would do: that is read as the person, below
 - `ai_inbox()` → jsonb · 130:926
-- `ai_invite_names(invite jsonb, not uuid[])` → jsonb · 174:161
+- `ai_inventory_changed(a jsonb)` → jsonb · 176:3150
+- `ai_inventory_said(v jsonb)` → text · 176:3159
+- `ai_invite_names(invite jsonb, not uuid[])` → jsonb · 177:161
 - `ai_item(id text)` → uuid · 130:330
+- `ai_item_line(p jsonb)` → text · 176:795
+- `ai_items_merged(items jsonb, changes jsonb)` → jsonb · 176:436
+- `ai_late_fields(a jsonb)` → jsonb · 176:1830
 - `ai_lean(p jsonb)` → jsonb · 168:18
+- `ai_ledger(season text)` → TABLE(request_id uuid, purchase_id uuid, num text, descript… · 176:959
+- `ai_ledger_step(p text)` → text · 176:130
+- `ai_ledger_steps()` → TABLE(key text, label text, counts text, hidden bool, n… · 176:125
+- `ai_ledger_steps_of(p jsonb)` → TABLE(key text, label text, counts text, hidden bool, n… · 176:115
 - `ai_level_name(p text)` → text · 173:176
 - `ai_line_field()` → text · 168:57
 - `ai_link(p text)` → text · 132:59
+- `ai_link_off(a jsonb, page text)` → jsonb · 176:923
+- `ai_link_off_shows(kind text, a jsonb)` → jsonb · 176:919
 - `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 168:23
 - `ai_log_recent()` → jsonb · 173:626 · needs `site.admin` · 130's, and: an ability by its title
+- `ai_lot(part uuid, p text)` → uuid · 176:2471
+- `ai_lot_fields(a jsonb)` → jsonb · 176:2933
+- `ai_lot_name(l inventory_lots)` → text · 176:2451
+- `ai_lot_problem(lot uuid)` → text · 176:2448
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
-- `ai_moment(p text)` → timestamptz · 174:16
+- `ai_moment(p text)` → timestamptz · 177:16
 - `ai_money(p numeric)` → text · 168:1128
+- `ai_money_in(season text)` → jsonb · 176:1123
+- `ai_months(season text)` → TABLE(month text, came_in numeric, went_out numeric, expect… · 176:1148
 - `ai_moves(item uuid)` → jsonb · 168:103
-- `ai_my_hand_overs()` → jsonb · 174:1670
+- `ai_my_hand_overs()` → jsonb · 177:1670
+- `ai_n(p numeric)` → text · 176:2480
 - `ai_need(tool text)` → jsonb · 130:246
+- `ai_need_fin()` → void · 176:1022
+- `ai_need_inv()` → void · 176:2454
 - `ai_no_approval_passed()` → void · 130:528
+- `ai_no_uploads(kind text, id uuid, page text)` → void · 176:883
 - `ai_not_shown()` → jsonb · 168:39 · needs `request.review` / `request.order`
 - `ai_not_shown_says(not jsonb, fields text[])` → jsonb · 168:49
+- `ai_off(app text)` → bool · 176:9
+- `ai_one(rows jsonb, said text, what text)` → uuid · 176:80
+- `ai_only(a jsonb, allowed text[], with text)` → void · 176:19
 - `ai_only_start(new text, old text)` → bool · 168:90
 - `ai_order(id text)` → uuid · 143:358 · The number it has now comes first.
 - `ai_order_answers(fields jsonb, answers jsonb)` → jsonb · 168:879
+- `ai_order_called(id uuid)` → text · 176:197
+- `ai_order_card(id uuid, a jsonb)` → jsonb · 176:737
 - `ai_order_category(o requests, finances bool, not jsonb)` → text · 168:61
 - `ai_order_draft(a jsonb)` → jsonb · 168:914
+- `ai_order_form(now jsonb)` → jsonb · 176:458
+- `ai_order_lines(items jsonb)` → jsonb · 176:461
+- `ai_order_more(o requests, v_fin bool, v_not jsonb)` → jsonb · 176:214
+- `ai_order_now(id uuid)` → jsonb · 176:179
+- `ai_order_same(id uuid, version text)` → jsonb · 176:184
 - `ai_order_subsystem(o requests, finances bool, not jsonb)` → uuid · 168:68
+- `ai_order_total(id uuid)` → numeric · 176:201
+- `ai_order_who(p jsonb)` → text · 176:206
 - `ai_order_within(o requests, org jsonb, finances bool, not jsonb)` → bool · 168:74
+- `ai_orders_many(p jsonb)` → uuid[] · 176:746
 - `ai_org(p text)` → jsonb · 132:24
 - `ai_own_space()` → uuid · 168:719
+- `ai_part(p text)` → uuid · 176:2459
+- `ai_part_level(have numeric, point numeric, days int)` → text · 176:2492
+- `ai_part_runs()` → TABLE(item_id uuid, days int) · 176:2484
+- `ai_part_usable(id uuid)` → numeric · 176:234
+- `ai_parts()` → TABLE(id uuid, sku text, name text, unit text, status text,… · 176:2495
 - `ai_person(who text)` → uuid · 130:317
+- `ai_place(p text)` → uuid · 176:2468
+- `ai_places_under(p uuid)` → uuid[] · 176:2477
 - `ai_plain(p text)` → text · 130:621
 - `ai_plain_key(p text)` → text · 132:19
 - `ai_prepare(b jsonb, fields jsonb)` → jsonb · 173:412
 - `ai_prepared(b jsonb, now jsonb)` → jsonb · 173:387
+- `ai_purchase(p text)` → finance_purchases · 176:1064
+- `ai_purchase_card(p finance_purchases, a jsonb)` → jsonb · 176:1519
+- `ai_purchase_fields(a jsonb, done bool)` → jsonb · 176:1255
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
 - `ai_read(tool text, a jsonb)` → jsonb · 168:445 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
+- `ai_refund_fits(id uuid)` → void · 176:1304
+- `ai_refund_for(a jsonb)` → jsonb · 176:1542
+- `ai_refunds_of(p finance_purchases)` → SETOF finance_purchases · 176:1296
 - `ai_request_confirm(id uuid, seen text)` → jsonb · 173:494
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 168:1355 · 130's, for a no
+- `ai_row(label text, old text, new text)` → jsonb · 176:1896
 - `ai_run(tool text, args jsonb)` → jsonb · 173:595 · 168's, with abilities, look_up and do
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 173:644 · needs `site.admin` · 130's, with GatorWire and the Alumni hub among the apps that can be left out
-- `ai_scope_changes(before bigint, topic text)` → jsonb · 174:3541
-- `ai_scope_do(what text, p jsonb)` → jsonb · 174:3531
-- `ai_scope_edits()` → bool · 174:3549
+- `ai_scope_changes(before bigint, topic text)` → jsonb · 177:3541
+- `ai_scope_do(what text, p jsonb)` → jsonb · 177:3531
+- `ai_scope_edits()` → bool · 177:3549
 - `ai_scope_map(q text)` → jsonb · 168:419
-- `ai_scope_records(kind text)` → TABLE(id text, name text, body jsonb, meets text[], places… · 174:3522
+- `ai_scope_records(kind text)` → TABLE(id text, name text, body jsonb, meets text[], places… · 177:3522
+- `ai_season()` → text · 176:60
+- `ai_season_budgets(season text)` → jsonb · 176:947
+- `ai_season_of(said text)` → text · 176:34
+- `ai_season_open(request uuid)` → void · 176:571
 - `ai_set_level(client text, level text)` → void · 130:843
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
 - `ai_shows_now(name text, fields jsonb)` → jsonb · 173:370
 - `ai_since(i pm_items, version int)` → text · 168:691
+- `ai_source(p text, season text)` → uuid · 176:1118
+- `ai_source_kinds()` → text[] · 176:1418
+- `ai_sources(season text)` → TABLE(id uuid, name text, kind text, expected numeric, rece… · 176:1108
 - `ai_space(space text)` → uuid · 168:283 · 130's, naming the Spaces that come close
 - `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:302 · 144's, with the category and fields as above
+- `ai_sponsor(p text)` → uuid · 176:2067
+- `ai_sponsor_card(c sponsor_cards, a jsonb)` → jsonb · 176:2334
+- `ai_sponsor_due(c sponsor_cards)` → bool · 176:2077
+- `ai_sponsor_group(c sponsor_cards)` → text · 176:2062
+- `ai_sponsor_key(name text)` → text · 176:2054
+- `ai_sponsor_money(season text)` → TABLE(id uuid, name text, amount numeric, paid bool, gif… · 176:1092
+- `ai_sponsor_save(a jsonb, sure bool)` → jsonb · 176:2185
+- `ai_stage(p text)` → text · 176:2042
+- `ai_stages()` → TABLE(key text, label text, kind text, n int) · 176:2039
 - `ai_steps(item uuid, said jsonb)` → uuid[] · 168:699
+- `ai_steps_changed(a jsonb)` → jsonb · 176:1991
+- `ai_steps_seen(p jsonb)` → text · 176:2017
+- `ai_stock_done(part uuid, done text, r jsonb, op uuid)` → jsonb · 176:2659
+- `ai_take_from(part uuid)` → TABLE(location_id uuid, lot_id uuid, qty numeric, place tex… · 176:2629
 - `ai_takes(p jsonb)` → jsonb · 173:192
-- `ai_team_only()` → bool · 174:7
+- `ai_team_only()` → bool · 177:7
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
-- `ai_update_item(a jsonb)` → jsonb · 168:772
+- `ai_treasurer_line(request uuid)` → jsonb · 176:563 · needs `request.order`
+- `ai_trip(p text)` → uuid · 176:1209
+- `ai_trip_fields(t finance_trips, a jsonb)` → jsonb · 176:1880
+- `ai_trip_kinds(old jsonb, new jsonb)` → jsonb · 176:1900
+- `ai_trip_open(p text)` → uuid · 176:639
+- `ai_trip_owed(trip uuid)` → TABLE(person uuid, name text, ready numeric, n int, mis… · 176:1214
+- `ai_trip_paid(trip uuid, person uuid)` → uuid[] · 176:1948
+- `ai_update_item(a jsonb)` → jsonb · 175:392 · 168's, and: priority, start, hours, what done means, labels, helpers, parent, sprint, stuck, adding and remov…
 - `ai_url(path text)` → text · 168:32
+- `ai_used_by(a jsonb)` → jsonb · 176:2613
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_version(p jsonb)` → text · 173:326
 - `ai_waiting(off jsonb)` → jsonb · 168:344
+- `ai_was(old text, new text)` → text · 176:1892
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
-- `aix_account_messages(a jsonb)` → jsonb · 174:1958
-- `aix_account_save(a jsonb)` → jsonb · 174:1991
-- `aix_account_settings(a jsonb)` → jsonb · 174:1942
-- `aix_admin_home_card(a jsonb)` → jsonb · 174:4444
-- `aix_admin_home_card_shows(a jsonb)` → jsonb · 174:4447
-- `aix_admin_home_link(a jsonb)` → jsonb · 174:4503
-- `aix_admin_home_link_shows(a jsonb)` → jsonb · 174:4506
-- `aix_admin_list_line(a jsonb)` → jsonb · 174:4375
-- `aix_admin_list_line_shows(a jsonb)` → jsonb · 174:4387
-- `aix_admin_message(a jsonb)` → jsonb · 174:4545
-- `aix_admin_message_shows(a jsonb)` → jsonb · 174:4548
-- `aix_admin_only(perm text, what text)` → void · 174:4271
-- `aix_admin_position(a jsonb)` → jsonb · 174:4659
-- `aix_admin_position_shows(a jsonb)` → jsonb · 174:4670
-- `aix_admin_problems(a jsonb)` → jsonb · 174:4615 · problems
-- `aix_admin_restore_settings(a jsonb)` → jsonb · 174:4336
-- `aix_admin_restore_settings_shows(a jsonb)` → jsonb · 174:4339
-- `aix_admin_send_again(a jsonb)` → jsonb · 174:4586
-- `aix_admin_send_again_shows(a jsonb)` → jsonb · 174:4589
-- `aix_admin_sent(a jsonb)` → jsonb · 174:4574
-- `aix_admin_set_sharepoint(a jsonb)` → jsonb · 174:4705
-- `aix_admin_set_sharepoint_shows(a jsonb)` → jsonb · 174:4708
-- `aix_admin_settings(a jsonb)` → jsonb · 174:4277
-- `aix_admin_settings_history(a jsonb)` → jsonb · 174:4321
-- `aix_admin_sharepoint(a jsonb)` → jsonb · 174:4696 · SharePoint folders
-- `aix_admin_solve_problem(a jsonb)` → jsonb · 174:4627
-- `aix_admin_test_message(a jsonb)` → jsonb · 174:4607
-- `aix_alumni_answer_offer(a jsonb)` → jsonb · 174:3926
-- `aix_alumni_answer_offer_shows(a jsonb)` → jsonb · 174:3929
-- `aix_alumni_ask(a jsonb)` → jsonb · 174:3836
-- `aix_alumni_card_privacy(a jsonb)` → jsonb · 174:4054
-- `aix_alumni_card_privacy_shows(a jsonb)` → jsonb · 174:4057
-- `aix_alumni_decide(a jsonb)` → jsonb · 174:4240
-- `aix_alumni_decide_shows(a jsonb)` → jsonb · 174:4243
-- `aix_alumni_end_need(a jsonb)` → jsonb · 174:3958
-- `aix_alumni_end_need_shows(a jsonb)` → jsonb · 174:3967
-- `aix_alumni_find(a jsonb)` → jsonb · 174:3788
-- `aix_alumni_message(a jsonb)` → jsonb · 174:4002
-- `aix_alumni_message_shows(a jsonb)` → jsonb · 174:4005
-- `aix_alumni_messages(a jsonb)` → jsonb · 174:3992 · messages
-- `aix_alumni_my_card(a jsonb)` → jsonb · 174:4032 · their own card
-- `aix_alumni_offer_arrived(a jsonb)` → jsonb · 174:3944
-- `aix_alumni_offer_card(a jsonb)` → jsonb · 174:3955
-- `aix_alumni_offers(a jsonb)` → jsonb · 174:3910
-- `aix_alumni_one(k text, p text, OUT id uuid, OUT name text, OUT r jsonb, OUT public bool)` → record · 174:4087 · needs `sgaa.edit`
-- `aix_alumni_page(a jsonb)` → jsonb · 174:3761
-- `aix_alumni_page_fields(a jsonb)` → jsonb · 174:4207
-- `aix_alumni_publish(a jsonb)` → jsonb · 174:4134
-- `aix_alumni_publish_ask(a jsonb)` → jsonb · 174:3862
-- `aix_alumni_publish_ask_shows(a jsonb)` → jsonb · 174:3874
-- `aix_alumni_publish_shows(a jsonb)` → jsonb · 174:4153
-- `aix_alumni_put(k text, id uuid, p jsonb, public bool)` → uuid · 174:4098
-- `aix_alumni_rsvp(a jsonb)` → jsonb · 174:4017
-- `aix_alumni_save_ask(a jsonb)` → jsonb · 174:3847
-- `aix_alumni_save_card(a jsonb)` → jsonb · 174:4042
-- `aix_alumni_save_contact(a jsonb)` → jsonb · 174:4175
-- `aix_alumni_save_contact_shows(a jsonb)` → jsonb · 174:4185 · needs `sgaa.edit`
-- `aix_alumni_save_draft(a jsonb)` → jsonb · 174:4110 · needs `sgaa.edit`
-- `aix_alumni_save_page(a jsonb)` → jsonb · 174:4204
-- `aix_alumni_save_page_shows(a jsonb)` → jsonb · 174:4217 · needs `sgaa.edit`
-- `aix_alumni_say(k text, p jsonb)` → jsonb · 174:4105
-- `aix_alumni_waiting(a jsonb)` → jsonb · 174:4230
-- `aix_alumni_words(k text, a jsonb, id uuid)` → jsonb · 174:4071 · for people who edit the page
-- `aix_anyone(p text)` → uuid · 174:1316
-- `aix_ask(item text)` → jsonb · 174:3823
-- `aix_ask_all(n jsonb)` → jsonb · 174:3816
-- `aix_ask_fields(a jsonb)` → jsonb · 174:3801 · the ask of a work item: {title, summary, why, blocker, missing, cost, neededBy, fallback, body, subsystem, ki…
-- `aix_ask_words(n jsonb)` → jsonb · 174:3813
-- `aix_change(label text, old text, new text)` → jsonb · 174:90
-- `aix_clock(p int)` → text · 174:78
-- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 174:2097
-- `aix_day(p text)` → date · 174:109
-- `aix_div(p text)` → uuid · 174:32
-- `aix_ev_asks(p jsonb)` → jsonb · 174:234
-- `aix_ev_best(p ev_polls, rows jsonb, required uuid[])` → jsonb · 174:525
-- `aix_ev_can(shift uuid, from timestamptz, to timestamptz, eligible jsonb, u uuid, ans jsonb, on jsonb, count jsonb, busy jsonb, s ev_schedules)` → bool · 174:1192
-- `aix_ev_category(p text)` → uuid · 174:194
-- `aix_ev_fields(a jsonb, e ev_events)` → jsonb · 174:287
-- `aix_ev_form(e ev_events)` → jsonb · 174:242
-- `aix_ev_id(kind text, p text)` → uuid · 174:173
-- `aix_ev_ids(a jsonb)` → jsonb · 174:275
-- `aix_ev_invite(p jsonb)` → jsonb · 174:207
-- `aix_ev_invite_ids(p jsonb)` → jsonb · 174:267
-- `aix_ev_invited(p jsonb, names bool)` → text · 174:215
-- `aix_ev_marks(p ev_polls, marks jsonb)` → jsonb · 174:513
-- `aix_ev_not_there(event uuid)` → uuid[] · 174:944
-- `aix_ev_on_it(event uuid)` → jsonb · 174:1052
-- `aix_ev_poll_fields(a jsonb, p ev_polls)` → jsonb · 174:623
-- `aix_ev_poll_form(p ev_polls)` → jsonb · 174:619
-- `aix_ev_poll_says(n jsonb)` → jsonb · 174:692
-- `aix_ev_questions(p jsonb, now jsonb)` → jsonb · 174:226
-- `aix_ev_roles(p jsonb)` → jsonb · 174:1033
-- `aix_ev_says(p jsonb)` → jsonb · 174:249
-- `aix_ev_schedule_form(s ev_schedules)` → jsonb · 174:992
-- `aix_ev_shift_fields(a jsonb, e ev_events)` → jsonb · 174:1037
-- `aix_ev_shift_state(p text)` → text · 174:437
-- `aix_ev_soon(p jsonb)` → bool · 174:716
-- `aix_ev_soon_says(p jsonb)` → text · 174:719
-- `aix_ev_standing(e ev_events, invited bool, excused bool, answer text, came bool, late bool)` → text · 174:366
-- `aix_ev_suggest(schedule uuid)` → jsonb · 174:1152
-- `aix_ev_weekly(start timestamptz, end timestamptz, until date, skip jsonb)` → jsonb · 174:811
-- `aix_eval(p text)` → evals · 174:2359
-- `aix_eval_about_me(e evals)` → bool · 174:2369
-- `aix_eval_arr(p jsonb)` → jsonb · 174:2372
-- `aix_eval_boxes(rubric jsonb)` → TABLE(n bigint, id text, title text, role text, page text) · 174:2379
-- `aix_eval_five(p jsonb, levels int)` → float8 · 174:2788 · averages: evals/summary.js (compared in tests/aiEvals.test.mjs)
-- `aix_eval_form(t eval_types, user uuid, form text)` → eval_templates · 174:2428
-- `aix_eval_group(p text)` → eval_groups · 174:3029
-- `aix_eval_kind(p text, for text)` → eval_types · 174:2414
-- `aix_eval_kind_words(t eval_types)` → TABLE(n int, label text, says text) · 174:3059
-- `aix_eval_labels(p text[])` → text · 174:2838 · who evaluates whom
-- `aix_eval_make_rule(p jsonb, now jsonb, what text)` → jsonb · 174:3040
-- `aix_eval_opens_own(s jsonb)` → bool · 174:3098
-- `aix_eval_problems(e evals)` → text[] · 174:2576
-- `aix_eval_rows(rubric jsonb)` → TABLE(n bigint, page text, c jsonb) · 174:2375
-- `aix_eval_rubric(p jsonb, a jsonb)` → jsonb · 174:3301
-- `aix_eval_rule(r jsonb)` → text · 174:2709
-- `aix_eval_same_form(what text, label text, type text, user uuid, form text)` → void · 174:2590
-- `aix_eval_scored(type text)` → TABLE(id uuid, semester text, division text, subsystem text… · 174:2791
-- `aix_eval_semester()` → text · 174:2351
-- `aix_eval_semester_no(p text)` → numeric · 174:2355
-- `aix_eval_side(p text)` → text[] · 174:2860
-- `aix_eval_stage_reads(status text, s jsonb, who text)` → bool · 174:2705
-- `aix_eval_state(e evals)` → text · 174:2572
-- `aix_eval_told(e evals, old uuid[])` → text · 174:2586
-- `aix_eval_type(p text)` → eval_types · 174:3019 · kinds and groups
-- `aix_eval_variant(track text)` → text · 174:2452
-- `aix_eval_words(status text, kind text)` → text · 174:2455
-- `aix_evals_assign(a jsonb)` → jsonb · 174:2866
-- `aix_evals_assign_shows(a jsonb)` → jsonb · 174:2877
-- `aix_evals_change_evaluator(a jsonb)` → jsonb · 174:2933
-- `aix_evals_change_evaluator_shows(a jsonb)` → jsonb · 174:2936
-- `aix_evals_comment(a jsonb)` → jsonb · 174:2732
-- `aix_evals_compare(a jsonb)` → jsonb · 174:2821
-- `aix_evals_delete_draft(a jsonb)` → jsonb · 174:2756
-- `aix_evals_delete_draft_shows(a jsonb)` → jsonb · 174:2759
-- `aix_evals_form(a jsonb)` → jsonb · 174:2631
-- `aix_evals_input_note(a jsonb)` → jsonb · 174:2744
-- `aix_evals_kind_by_chart(a jsonb)` → jsonb · 174:3213
-- `aix_evals_kind_by_chart_shows(a jsonb)` → jsonb · 174:3216
-- `aix_evals_meeting(a jsonb)` → jsonb · 174:2715
-- `aix_evals_meeting_shows(a jsonb)` → jsonb · 174:2718
-- `aix_evals_my_self_eval(a jsonb)` → jsonb · 174:2477
-- `aix_evals_questions(a jsonb)` → jsonb · 174:2970
-- `aix_evals_save_chart(a jsonb)` → jsonb · 174:2894
-- `aix_evals_save_chart_shows(a jsonb)` → jsonb · 174:2904
-- `aix_evals_save_form(a jsonb)` → jsonb · 174:3332
-- `aix_evals_save_form_shows(a jsonb)` → jsonb · 174:3349
-- `aix_evals_save_group(a jsonb)` → jsonb · 174:3231
-- `aix_evals_save_group_shows(a jsonb)` → jsonb · 174:3241
-- `aix_evals_save_kind(a jsonb)` → jsonb · 174:3104
-- `aix_evals_save_kind_shows(a jsonb)` → jsonb · 174:3115
-- `aix_evals_save_questionnaire(a jsonb)` → jsonb · 174:3271
-- `aix_evals_save_questionnaire_shows(a jsonb)` → jsonb · 174:3281
-- `aix_evals_save_questions(a jsonb)` → jsonb · 174:2980
-- `aix_evals_save_self(a jsonb)` → jsonb · 174:2494
-- `aix_evals_set_stage(a jsonb)` → jsonb · 174:2681
-- `aix_evals_set_stage_shows(a jsonb)` → jsonb · 174:2684
-- `aix_evals_setup(a jsonb)` → jsonb · 174:2992
-- `aix_evals_start(a jsonb)` → jsonb · 174:2602
-- `aix_evals_submit_self(a jsonb)` → jsonb · 174:2544
-- `aix_evals_submit_self_shows(a jsonb)` → jsonb · 174:2547
-- `aix_evals_summary(a jsonb)` → jsonb · 174:2803
-- `aix_evals_to_do(a jsonb)` → jsonb · 174:2771
-- `aix_evals_who(a jsonb)` → jsonb · 174:2841 · needs `evals.assign`
-- `aix_evals_write(a jsonb)` → jsonb · 174:2644
-- `aix_events_answer_poll(a jsonb)` → jsonb · 174:581
-- `aix_events_assign(a jsonb)` → jsonb · 174:1125
-- `aix_events_attendance(a jsonb)` → jsonb · 174:373
-- `aix_events_cancel(a jsonb)` → jsonb · 174:775
-- `aix_events_cancel_shows(a jsonb)` → jsonb · 174:778
-- `aix_events_change_shift(a jsonb)` → jsonb · 174:1089
-- `aix_events_change_shift_shows(a jsonb)` → jsonb · 174:1100
-- `aix_events_check_in(a jsonb)` → jsonb · 174:916
-- `aix_events_copy_schedule(a jsonb)` → jsonb · 174:1118
-- `aix_events_delete(a jsonb)` → jsonb · 174:842
-- `aix_events_delete_shows(a jsonb)` → jsonb · 174:852
-- `aix_events_email_poll(a jsonb)` → jsonb · 174:681
-- `aix_events_email_poll_shows(a jsonb)` → jsonb · 174:696
-- `aix_events_excuse_rest(a jsonb)` → jsonb · 174:947
-- `aix_events_excuse_rest_shows(a jsonb)` → jsonb · 174:950
-- `aix_events_find(a jsonb)` → jsonb · 174:323
-- `aix_events_join(a jsonb)` → jsonb · 174:904
-- `aix_events_link(a jsonb)` → jsonb · 174:874
-- `aix_events_link_shows(a jsonb)` → jsonb · 174:889
-- `aix_events_log(a jsonb)` → jsonb · 174:977
-- `aix_events_next_time(a jsonb)` → jsonb · 174:964
-- `aix_events_open(a jsonb)` → jsonb · 174:341
-- `aix_events_pick_time(a jsonb)` → jsonb · 174:1248
-- `aix_events_pick_time_shows(a jsonb)` → jsonb · 174:1261
-- `aix_events_polls(a jsonb)` → jsonb · 174:547
-- `aix_events_publish(a jsonb)` → jsonb · 174:1217
-- `aix_events_publish_shows(a jsonb)` → jsonb · 174:1227
-- `aix_events_rates(a jsonb)` → jsonb · 174:394
-- `aix_events_remind(a jsonb)` → jsonb · 174:793
-- `aix_events_remind_shows(a jsonb)` → jsonb · 174:796
-- `aix_events_repeat(a jsonb)` → jsonb · 174:818
-- `aix_events_repeat_shows(a jsonb)` → jsonb · 174:828
-- `aix_events_save(a jsonb)` → jsonb · 174:722
-- `aix_events_save_and_tell(a jsonb)` → jsonb · 174:742
-- `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 174:753
-- `aix_events_save_poll(a jsonb)` → jsonb · 174:658
-- `aix_events_save_schedule(a jsonb)` → jsonb · 174:996
-- `aix_events_save_setup(a jsonb)` → jsonb · 174:1287
-- `aix_events_save_shift(a jsonb)` → jsonb · 174:1056
-- `aix_events_setup(a jsonb)` → jsonb · 174:1274
-- `aix_events_shift_answer(a jsonb)` → jsonb · 174:473
-- `aix_events_shifts(a jsonb)` → jsonb · 174:441
-- `aix_events_suggest_shifts(a jsonb)` → jsonb · 174:1200
-- `aix_flat(p jsonb, at text)` → TABLE(k text, v text) · 174:4260
-- `aix_flat_all(p jsonb, at jsonb, k text)` → TABLE(at jsonb, k text, j jsonb) · 174:4297
-- `aix_form_list(p text, OUT key text, OUT label text, OUT at text[], OUT lines jsonb)` → record · 174:4361 · one line of a dropdown on the order form
+- `ai_work_actions(space uuid, p jsonb)` → jsonb · 175:2221
+- `ai_work_around(it pm_items, many bool)` → jsonb · 175:157
+- `ai_work_asks(type uuid)` → jsonb · 175:2155
+- `ai_work_asks_with(type uuid, a jsonb)` → jsonb · 175:2167
+- `ai_work_can(project uuid, cap text)` → bool · 175:19
+- `ai_work_cannot(ids uuid[], p jsonb)` → jsonb · 175:1596
+- `ai_work_car(name text)` → uuid · 175:2003
+- `ai_work_car_changes(a jsonb)` → jsonb · 175:2014
+- `ai_work_create_one(a jsonb)` → jsonb · 175:319 · 168's, for one item: priority, start, what done means, labels, helpers, parent and steps in the same call
+- `ai_work_days(starts date, ends date, repeat text, until date, from date, to date)` → TABLE(day date, end_day date) · 175:122
+- `ai_work_deleted(id text)` → jsonb · 175:1515
+- `ai_work_diff(now jsonb, new jsonb)` → jsonb · 175:2062
+- `ai_work_event_off(e pm_events, off jsonb)` → bool · 175:251
+- `ai_work_field(project uuid, name text)` → uuid · 175:89
+- `ai_work_field_changes(space uuid, a jsonb)` → jsonb · 175:2108
+- `ai_work_items(said jsonb)` → uuid[] · 175:37
+- `ai_work_kind_changes(a jsonb)` → jsonb · 175:2094
+- `ai_work_kinds(types uuid[])` → text · 175:2122
+- `ai_work_level(key text)` → text · 175:1789
+- `ai_work_line(i pm_items)` → jsonb · 175:115
+- `ai_work_many(ids uuid[], c jsonb)` → jsonb · 175:1041
+- `ai_work_many_do(ids uuid[], p jsonb)` → jsonb · 175:1068
+- `ai_work_name(user uuid)` → text · 175:23
+- `ai_work_named(a jsonb)` → void · 175:246
+- `ai_work_off()` → jsonb · 175:14
+- `ai_work_on_schedule(projects uuid[], today date)` → TABLE(project uuid, answer text, why text) · 175:134
+- `ai_work_one_space(items uuid[])` → uuid · 175:52
+- `ai_work_org(p text)` → jsonb · 175:236
+- `ai_work_plain(p jsonb)` → text · 175:262
+- `ai_work_record(kind text, said text)` → jsonb · 175:940
+- `ai_work_rule(space uuid, said text)` → pm_automations · 175:2237
+- `ai_work_said(p jsonb)` → jsonb · 175:1582
+- `ai_work_settings(a jsonb)` → jsonb · 175:1938
+- `ai_work_shift(a jsonb)` → jsonb · 175:1262
+- `ai_work_space(said text)` → uuid · 175:629
+- `ai_work_sprint(project uuid, name text)` → uuid · 175:64
+- `ai_work_state_known(state text, space uuid)` → void · 175:296
+- `ai_work_status(status uuid)` → text · 175:32
+- `ai_work_status_of(project uuid, name text)` → uuid · 175:101
+- `ai_work_steps(item uuid, said jsonb)` → uuid[] · 175:280
+- `ai_work_template(name text)` → uuid · 175:1903
+- `ai_work_told(user uuid)` → text · 175:28
+- `ai_work_type(project uuid, name text)` → uuid · 175:77
+- `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
+- `ai_work_waits(item uuid)` → jsonb · 175:307
+- `aix_account_messages(a jsonb)` → jsonb · 177:1958
+- `aix_account_save(a jsonb)` → jsonb · 177:1991
+- `aix_account_settings(a jsonb)` → jsonb · 177:1942
+- `aix_admin_home_card(a jsonb)` → jsonb · 177:4444
+- `aix_admin_home_card_shows(a jsonb)` → jsonb · 177:4447
+- `aix_admin_home_link(a jsonb)` → jsonb · 177:4503
+- `aix_admin_home_link_shows(a jsonb)` → jsonb · 177:4506
+- `aix_admin_list_line(a jsonb)` → jsonb · 177:4375
+- `aix_admin_list_line_shows(a jsonb)` → jsonb · 177:4387
+- `aix_admin_message(a jsonb)` → jsonb · 177:4545
+- `aix_admin_message_shows(a jsonb)` → jsonb · 177:4548
+- `aix_admin_only(perm text, what text)` → void · 177:4271
+- `aix_admin_position(a jsonb)` → jsonb · 177:4659
+- `aix_admin_position_shows(a jsonb)` → jsonb · 177:4670
+- `aix_admin_problems(a jsonb)` → jsonb · 177:4615 · problems
+- `aix_admin_restore_settings(a jsonb)` → jsonb · 177:4336
+- `aix_admin_restore_settings_shows(a jsonb)` → jsonb · 177:4339
+- `aix_admin_send_again(a jsonb)` → jsonb · 177:4586
+- `aix_admin_send_again_shows(a jsonb)` → jsonb · 177:4589
+- `aix_admin_sent(a jsonb)` → jsonb · 177:4574
+- `aix_admin_set_sharepoint(a jsonb)` → jsonb · 177:4705
+- `aix_admin_set_sharepoint_shows(a jsonb)` → jsonb · 177:4708
+- `aix_admin_settings(a jsonb)` → jsonb · 177:4277
+- `aix_admin_settings_history(a jsonb)` → jsonb · 177:4321
+- `aix_admin_sharepoint(a jsonb)` → jsonb · 177:4696 · SharePoint folders
+- `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
+- `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
+- `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
+- `aix_alumni_answer_offer_shows(a jsonb)` → jsonb · 177:3929
+- `aix_alumni_ask(a jsonb)` → jsonb · 177:3836
+- `aix_alumni_card_privacy(a jsonb)` → jsonb · 177:4054
+- `aix_alumni_card_privacy_shows(a jsonb)` → jsonb · 177:4057
+- `aix_alumni_decide(a jsonb)` → jsonb · 177:4240
+- `aix_alumni_decide_shows(a jsonb)` → jsonb · 177:4243
+- `aix_alumni_end_need(a jsonb)` → jsonb · 177:3958
+- `aix_alumni_end_need_shows(a jsonb)` → jsonb · 177:3967
+- `aix_alumni_find(a jsonb)` → jsonb · 177:3788
+- `aix_alumni_message(a jsonb)` → jsonb · 177:4002
+- `aix_alumni_message_shows(a jsonb)` → jsonb · 177:4005
+- `aix_alumni_messages(a jsonb)` → jsonb · 177:3992 · messages
+- `aix_alumni_my_card(a jsonb)` → jsonb · 177:4032 · their own card
+- `aix_alumni_offer_arrived(a jsonb)` → jsonb · 177:3944
+- `aix_alumni_offer_card(a jsonb)` → jsonb · 177:3955
+- `aix_alumni_offers(a jsonb)` → jsonb · 177:3910
+- `aix_alumni_one(k text, p text, OUT id uuid, OUT name text, OUT r jsonb, OUT public bool)` → record · 177:4087 · needs `sgaa.edit`
+- `aix_alumni_page(a jsonb)` → jsonb · 177:3761
+- `aix_alumni_page_fields(a jsonb)` → jsonb · 177:4207
+- `aix_alumni_publish(a jsonb)` → jsonb · 177:4134
+- `aix_alumni_publish_ask(a jsonb)` → jsonb · 177:3862
+- `aix_alumni_publish_ask_shows(a jsonb)` → jsonb · 177:3874
+- `aix_alumni_publish_shows(a jsonb)` → jsonb · 177:4153
+- `aix_alumni_put(k text, id uuid, p jsonb, public bool)` → uuid · 177:4098
+- `aix_alumni_rsvp(a jsonb)` → jsonb · 177:4017
+- `aix_alumni_save_ask(a jsonb)` → jsonb · 177:3847
+- `aix_alumni_save_card(a jsonb)` → jsonb · 177:4042
+- `aix_alumni_save_contact(a jsonb)` → jsonb · 177:4175
+- `aix_alumni_save_contact_shows(a jsonb)` → jsonb · 177:4185 · needs `sgaa.edit`
+- `aix_alumni_save_draft(a jsonb)` → jsonb · 177:4110 · needs `sgaa.edit`
+- `aix_alumni_save_page(a jsonb)` → jsonb · 177:4204
+- `aix_alumni_save_page_shows(a jsonb)` → jsonb · 177:4217 · needs `sgaa.edit`
+- `aix_alumni_say(k text, p jsonb)` → jsonb · 177:4105
+- `aix_alumni_waiting(a jsonb)` → jsonb · 177:4230
+- `aix_alumni_words(k text, a jsonb, id uuid)` → jsonb · 177:4071 · for people who edit the page
+- `aix_anyone(p text)` → uuid · 177:1316
+- `aix_ask(item text)` → jsonb · 177:3823
+- `aix_ask_all(n jsonb)` → jsonb · 177:3816
+- `aix_ask_fields(a jsonb)` → jsonb · 177:3801 · the ask of a work item: {title, summary, why, blocker, missing, cost, neededBy, fallback, body, subsystem, ki…
+- `aix_ask_words(n jsonb)` → jsonb · 177:3813
+- `aix_change(label text, old text, new text)` → jsonb · 177:90
+- `aix_clock(p int)` → text · 177:78
+- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 177:2097
+- `aix_day(p text)` → date · 177:109
+- `aix_div(p text)` → uuid · 177:32
+- `aix_ev_asks(p jsonb)` → jsonb · 177:234
+- `aix_ev_best(p ev_polls, rows jsonb, required uuid[])` → jsonb · 177:525
+- `aix_ev_can(shift uuid, from timestamptz, to timestamptz, eligible jsonb, u uuid, ans jsonb, on jsonb, count jsonb, busy jsonb, s ev_schedules)` → bool · 177:1192
+- `aix_ev_category(p text)` → uuid · 177:194
+- `aix_ev_fields(a jsonb, e ev_events)` → jsonb · 177:287
+- `aix_ev_form(e ev_events)` → jsonb · 177:242
+- `aix_ev_id(kind text, p text)` → uuid · 177:173
+- `aix_ev_ids(a jsonb)` → jsonb · 177:275
+- `aix_ev_invite(p jsonb)` → jsonb · 177:207
+- `aix_ev_invite_ids(p jsonb)` → jsonb · 177:267
+- `aix_ev_invited(p jsonb, names bool)` → text · 177:215
+- `aix_ev_marks(p ev_polls, marks jsonb)` → jsonb · 177:513
+- `aix_ev_not_there(event uuid)` → uuid[] · 177:944
+- `aix_ev_on_it(event uuid)` → jsonb · 177:1052
+- `aix_ev_poll_fields(a jsonb, p ev_polls)` → jsonb · 177:623
+- `aix_ev_poll_form(p ev_polls)` → jsonb · 177:619
+- `aix_ev_poll_says(n jsonb)` → jsonb · 177:692
+- `aix_ev_questions(p jsonb, now jsonb)` → jsonb · 177:226
+- `aix_ev_roles(p jsonb)` → jsonb · 177:1033
+- `aix_ev_says(p jsonb)` → jsonb · 177:249
+- `aix_ev_schedule_form(s ev_schedules)` → jsonb · 177:992
+- `aix_ev_shift_fields(a jsonb, e ev_events)` → jsonb · 177:1037
+- `aix_ev_shift_state(p text)` → text · 177:437
+- `aix_ev_soon(p jsonb)` → bool · 177:716
+- `aix_ev_soon_says(p jsonb)` → text · 177:719
+- `aix_ev_standing(e ev_events, invited bool, excused bool, answer text, came bool, late bool)` → text · 177:366
+- `aix_ev_suggest(schedule uuid)` → jsonb · 177:1152
+- `aix_ev_weekly(start timestamptz, end timestamptz, until date, skip jsonb)` → jsonb · 177:811
+- `aix_eval(p text)` → evals · 177:2359
+- `aix_eval_about_me(e evals)` → bool · 177:2369
+- `aix_eval_arr(p jsonb)` → jsonb · 177:2372
+- `aix_eval_boxes(rubric jsonb)` → TABLE(n bigint, id text, title text, role text, page text) · 177:2379
+- `aix_eval_five(p jsonb, levels int)` → float8 · 177:2788 · averages: evals/summary.js (compared in tests/aiEvals.test.mjs)
+- `aix_eval_form(t eval_types, user uuid, form text)` → eval_templates · 177:2428
+- `aix_eval_group(p text)` → eval_groups · 177:3029
+- `aix_eval_kind(p text, for text)` → eval_types · 177:2414
+- `aix_eval_kind_words(t eval_types)` → TABLE(n int, label text, says text) · 177:3059
+- `aix_eval_labels(p text[])` → text · 177:2838 · who evaluates whom
+- `aix_eval_make_rule(p jsonb, now jsonb, what text)` → jsonb · 177:3040
+- `aix_eval_opens_own(s jsonb)` → bool · 177:3098
+- `aix_eval_problems(e evals)` → text[] · 177:2576
+- `aix_eval_rows(rubric jsonb)` → TABLE(n bigint, page text, c jsonb) · 177:2375
+- `aix_eval_rubric(p jsonb, a jsonb)` → jsonb · 177:3301
+- `aix_eval_rule(r jsonb)` → text · 177:2709
+- `aix_eval_same_form(what text, label text, type text, user uuid, form text)` → void · 177:2590
+- `aix_eval_scored(type text)` → TABLE(id uuid, semester text, division text, subsystem text… · 177:2791
+- `aix_eval_semester()` → text · 177:2351
+- `aix_eval_semester_no(p text)` → numeric · 177:2355
+- `aix_eval_side(p text)` → text[] · 177:2860
+- `aix_eval_stage_reads(status text, s jsonb, who text)` → bool · 177:2705
+- `aix_eval_state(e evals)` → text · 177:2572
+- `aix_eval_told(e evals, old uuid[])` → text · 177:2586
+- `aix_eval_type(p text)` → eval_types · 177:3019 · kinds and groups
+- `aix_eval_variant(track text)` → text · 177:2452
+- `aix_eval_words(status text, kind text)` → text · 177:2455
+- `aix_evals_assign(a jsonb)` → jsonb · 177:2866
+- `aix_evals_assign_shows(a jsonb)` → jsonb · 177:2877
+- `aix_evals_change_evaluator(a jsonb)` → jsonb · 177:2933
+- `aix_evals_change_evaluator_shows(a jsonb)` → jsonb · 177:2936
+- `aix_evals_comment(a jsonb)` → jsonb · 177:2732
+- `aix_evals_compare(a jsonb)` → jsonb · 177:2821
+- `aix_evals_delete_draft(a jsonb)` → jsonb · 177:2756
+- `aix_evals_delete_draft_shows(a jsonb)` → jsonb · 177:2759
+- `aix_evals_form(a jsonb)` → jsonb · 177:2631
+- `aix_evals_input_note(a jsonb)` → jsonb · 177:2744
+- `aix_evals_kind_by_chart(a jsonb)` → jsonb · 177:3213
+- `aix_evals_kind_by_chart_shows(a jsonb)` → jsonb · 177:3216
+- `aix_evals_meeting(a jsonb)` → jsonb · 177:2715
+- `aix_evals_meeting_shows(a jsonb)` → jsonb · 177:2718
+- `aix_evals_my_self_eval(a jsonb)` → jsonb · 177:2477
+- `aix_evals_questions(a jsonb)` → jsonb · 177:2970
+- `aix_evals_save_chart(a jsonb)` → jsonb · 177:2894
+- `aix_evals_save_chart_shows(a jsonb)` → jsonb · 177:2904
+- `aix_evals_save_form(a jsonb)` → jsonb · 177:3332
+- `aix_evals_save_form_shows(a jsonb)` → jsonb · 177:3349
+- `aix_evals_save_group(a jsonb)` → jsonb · 177:3231
+- `aix_evals_save_group_shows(a jsonb)` → jsonb · 177:3241
+- `aix_evals_save_kind(a jsonb)` → jsonb · 177:3104
+- `aix_evals_save_kind_shows(a jsonb)` → jsonb · 177:3115
+- `aix_evals_save_questionnaire(a jsonb)` → jsonb · 177:3271
+- `aix_evals_save_questionnaire_shows(a jsonb)` → jsonb · 177:3281
+- `aix_evals_save_questions(a jsonb)` → jsonb · 177:2980
+- `aix_evals_save_self(a jsonb)` → jsonb · 177:2494
+- `aix_evals_set_stage(a jsonb)` → jsonb · 177:2681
+- `aix_evals_set_stage_shows(a jsonb)` → jsonb · 177:2684
+- `aix_evals_setup(a jsonb)` → jsonb · 177:2992
+- `aix_evals_start(a jsonb)` → jsonb · 177:2602
+- `aix_evals_submit_self(a jsonb)` → jsonb · 177:2544
+- `aix_evals_submit_self_shows(a jsonb)` → jsonb · 177:2547
+- `aix_evals_summary(a jsonb)` → jsonb · 177:2803
+- `aix_evals_to_do(a jsonb)` → jsonb · 177:2771
+- `aix_evals_who(a jsonb)` → jsonb · 177:2841 · needs `evals.assign`
+- `aix_evals_write(a jsonb)` → jsonb · 177:2644
+- `aix_events_answer_poll(a jsonb)` → jsonb · 177:581
+- `aix_events_assign(a jsonb)` → jsonb · 177:1125
+- `aix_events_attendance(a jsonb)` → jsonb · 177:373
+- `aix_events_cancel(a jsonb)` → jsonb · 177:775
+- `aix_events_cancel_shows(a jsonb)` → jsonb · 177:778
+- `aix_events_change_shift(a jsonb)` → jsonb · 177:1089
+- `aix_events_change_shift_shows(a jsonb)` → jsonb · 177:1100
+- `aix_events_check_in(a jsonb)` → jsonb · 177:916
+- `aix_events_copy_schedule(a jsonb)` → jsonb · 177:1118
+- `aix_events_delete(a jsonb)` → jsonb · 177:842
+- `aix_events_delete_shows(a jsonb)` → jsonb · 177:852
+- `aix_events_email_poll(a jsonb)` → jsonb · 177:681
+- `aix_events_email_poll_shows(a jsonb)` → jsonb · 177:696
+- `aix_events_excuse_rest(a jsonb)` → jsonb · 177:947
+- `aix_events_excuse_rest_shows(a jsonb)` → jsonb · 177:950
+- `aix_events_find(a jsonb)` → jsonb · 177:323
+- `aix_events_join(a jsonb)` → jsonb · 177:904
+- `aix_events_link(a jsonb)` → jsonb · 177:874
+- `aix_events_link_shows(a jsonb)` → jsonb · 177:889
+- `aix_events_log(a jsonb)` → jsonb · 177:977
+- `aix_events_next_time(a jsonb)` → jsonb · 177:964
+- `aix_events_open(a jsonb)` → jsonb · 177:341
+- `aix_events_pick_time(a jsonb)` → jsonb · 177:1248
+- `aix_events_pick_time_shows(a jsonb)` → jsonb · 177:1261
+- `aix_events_polls(a jsonb)` → jsonb · 177:547
+- `aix_events_publish(a jsonb)` → jsonb · 177:1217
+- `aix_events_publish_shows(a jsonb)` → jsonb · 177:1227
+- `aix_events_rates(a jsonb)` → jsonb · 177:394
+- `aix_events_remind(a jsonb)` → jsonb · 177:793
+- `aix_events_remind_shows(a jsonb)` → jsonb · 177:796
+- `aix_events_repeat(a jsonb)` → jsonb · 177:818
+- `aix_events_repeat_shows(a jsonb)` → jsonb · 177:828
+- `aix_events_save(a jsonb)` → jsonb · 177:722
+- `aix_events_save_and_tell(a jsonb)` → jsonb · 177:742
+- `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 177:753
+- `aix_events_save_poll(a jsonb)` → jsonb · 177:658
+- `aix_events_save_schedule(a jsonb)` → jsonb · 177:996
+- `aix_events_save_setup(a jsonb)` → jsonb · 177:1287
+- `aix_events_save_shift(a jsonb)` → jsonb · 177:1056
+- `aix_events_setup(a jsonb)` → jsonb · 177:1274
+- `aix_events_shift_answer(a jsonb)` → jsonb · 177:473
+- `aix_events_shifts(a jsonb)` → jsonb · 177:441
+- `aix_events_suggest_shifts(a jsonb)` → jsonb · 177:1200
+- `aix_finances_add_link(a jsonb)` → jsonb · 176:1465
+- `aix_finances_add_purchase(a jsonb)` → jsonb · 176:1280
+- `aix_finances_budget(a jsonb)` → jsonb · 176:1686
+- `aix_finances_budget_move(a jsonb)` → jsonb · 176:1718
+- `aix_finances_budget_move_shows(a jsonb)` → jsonb · 176:1707
+- `aix_finances_budget_moves(a jsonb)` → jsonb · 176:1198
+- `aix_finances_budget_rename(a jsonb)` → jsonb · 176:1748 · needs `finances.edit`
+- `aix_finances_budget_rename_shows(a jsonb)` → jsonb · 176:1722
+- `aix_finances_budget_shows(a jsonb)` → jsonb · 176:1669
+- `aix_finances_budget_start(a jsonb)` → jsonb · 176:1816
+- `aix_finances_budget_start_shows(a jsonb)` → jsonb · 176:1779
+- `aix_finances_category_note(a jsonb)` → jsonb · 176:1469
+- `aix_finances_change_many(a jsonb)` → jsonb · 176:1411
+- `aix_finances_change_many_shows(a jsonb)` → jsonb · 176:1386
+- `aix_finances_change_purchase(a jsonb)` → jsonb · 176:1383
+- `aix_finances_competition(a jsonb)` → jsonb · 176:1929
+- `aix_finances_competition_close(a jsonb)` → jsonb · 176:1506
+- `aix_finances_competition_delete(a jsonb)` → jsonb · 176:1943
+- `aix_finances_competition_delete_shows(a jsonb)` → jsonb · 176:1940
+- `aix_finances_competition_paid_back(a jsonb)` → jsonb · 176:1979
+- `aix_finances_competition_paid_back_shows(a jsonb)` → jsonb · 176:1951
+- `aix_finances_competition_shows(a jsonb)` → jsonb · 176:1908
+- `aix_finances_competitions(a jsonb)` → jsonb · 176:1223
+- `aix_finances_delete(a jsonb)` → jsonb · 176:1643
+- `aix_finances_delete_shows(a jsonb)` → jsonb · 176:1627
+- `aix_finances_funding(a jsonb)` → jsonb · 176:1132
+- `aix_finances_late_money(a jsonb)` → jsonb · 176:1862
+- `aix_finances_late_money_remove(a jsonb)` → jsonb · 176:1876
+- `aix_finances_late_money_remove_shows(a jsonb)` → jsonb · 176:1865
+- `aix_finances_late_money_shows(a jsonb)` → jsonb · 176:1834
+- `aix_finances_money_in(a jsonb)` → jsonb · 176:1608
+- `aix_finances_money_in_remove(a jsonb)` → jsonb · 176:1623
+- `aix_finances_money_in_remove_shows(a jsonb)` → jsonb · 176:1612
+- `aix_finances_money_in_shows(a jsonb)` → jsonb · 176:1595
+- `aix_finances_months(a jsonb)` → jsonb · 176:1162
+- `aix_finances_purchase(a jsonb)` → jsonb · 176:1076
+- `aix_finances_purchase_done(a jsonb)` → jsonb · 176:1537
+- `aix_finances_purchase_done_shows(a jsonb)` → jsonb · 176:1526
+- `aix_finances_purchases(a jsonb)` → jsonb · 176:1035
+- `aix_finances_refund(a jsonb)` → jsonb · 176:1577
+- `aix_finances_refund_shows(a jsonb)` → jsonb · 176:1563
+- `aix_finances_remove_link(a jsonb)` → jsonb · 176:1654
+- `aix_finances_remove_link_shows(a jsonb)` → jsonb · 176:1653
+- `aix_finances_save_source(a jsonb)` → jsonb · 176:1440
+- `aix_finances_season(a jsonb)` → jsonb · 176:1176
+- `aix_finances_season_note(a jsonb)` → jsonb · 176:1486
+- `aix_finances_settings(a jsonb)` → jsonb · 176:1239
+- `aix_finances_source_kind(a jsonb)` → jsonb · 176:1436
+- `aix_finances_source_kind_shows(a jsonb)` → jsonb · 176:1422
+- `aix_finances_steps(a jsonb)` → jsonb · 176:2033
+- `aix_finances_steps_shows(a jsonb)` → jsonb · 176:2020
+- `aix_first_week(a jsonb)` → jsonb · 175:927
+- `aix_flat(p jsonb, at text)` → TABLE(k text, v text) · 177:4260
+- `aix_flat_all(p jsonb, at jsonb, k text)` → TABLE(at jsonb, k text, j jsonb) · 177:4297
+- `aix_form_list(p text, OUT key text, OUT label text, OUT at text[], OUT lines jsonb)` → record · 177:4361 · one line of a dropdown on the order form
 - `aix_gatorwire_access(a jsonb)` → jsonb · 173:1188
 - `aix_gatorwire_add_connector(a jsonb)` → jsonb · 173:1503
 - `aix_gatorwire_add_wires(a jsonb)` → jsonb · 173:1383
@@ -367,7 +566,7 @@ Read: only through functions
 - `aix_gatorwire_start_car(a jsonb)` → jsonb · 173:1688
 - `aix_gatorwire_start_car_shows(a jsonb)` → jsonb · 173:1675
 - `aix_gatorwire_wires(a jsonb)` → jsonb · 173:1068
-- `aix_gift(kind text)` → bool · 174:2095
+- `aix_gift(kind text)` → bool · 177:2095
 - `aix_gw_all_pins(x jsonb, id text)` → jsonb · 173:929
 - `aix_gw_asked(p text, OUT words text[], OUT gauge text)` → record · 173:1047
 - `aix_gw_asking(p text)` → jsonb · 173:1612
@@ -410,132 +609,344 @@ Read: only through functions
 - `aix_gw_wires(x jsonb)` → TABLE(id text, a_node text, a_pin text, a_words text, b_nod… · 173:822
 - `aix_gw_write(x jsonb, record jsonb, list text, field text, text text)` → jsonb · 173:1289
 - `aix_gw_write_all(x jsonb, record jsonb, list text, facts jsonb)` → jsonb · 173:1331
-- `aix_hand_over_lines(a jsonb, user uuid, to uuid)` → jsonb · 174:1632
-- `aix_held(user uuid)` → jsonb · 174:1602 · needs `users.manage`
-- `aix_held_app(p text)` → text · 174:1614
-- `aix_held_word(p text)` → text · 174:1617
-- `aix_home_apps()` → TABLE(n int, id text, name text, blurb text, icon text,… · 174:4408
-- `aix_home_card_say(id text, s jsonb)` → jsonb · 174:4436
-- `aix_home_cards(s jsonb)` → TABLE(n bigint, id text, name text, blurb text, icon text,… · 174:4428
-- `aix_home_link_say(l jsonb, s jsonb)` → jsonb · 174:4536
-- `aix_home_sections(s jsonb)` → TABLE(n bigint, id text, name text) · 174:4424
-- `aix_id(p text)` → uuid · 174:28
-- `aix_lead_role()` → text · 174:1373
-- `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 174:1380
-- `aix_lead_warning(rows jsonb)` → text · 174:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 174:1939
-- `aix_message_words()` → text[] · 174:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 174:1906 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
-- `aix_minutes(p text)` → int · 174:68
-- `aix_my_eval(p text)` → evals · 174:2563 · an eval this person writes
-- `aix_my_position(p text)` → jsonb · 174:1694
-- `aix_my_self(id text, draft bool)` → evals · 174:2463
-- `aix_name(p uuid)` → text · 174:62
-- `aix_need(p text)` → uuid · 174:3748
-- `aix_need_app(app text)` → void · 174:127
-- `aix_need_say(n sgaa_needs)` → jsonb · 174:3785
-- `aix_not_with(a jsonb, keys text[], what text)` → void · 174:94
-- `aix_offer(p text, OUT o jsonb, OUT n jsonb)` → record · 174:3895 · offers
-- `aix_offer_say(o jsonb)` → jsonb · 174:3907
-- `aix_on(app text)` → bool · 174:124
-- `aix_outbox_ok(m notification_outbox)` → bool · 174:4571
-- `aix_people_accept(a jsonb)` → jsonb · 174:1539
-- `aix_people_accept_shows(a jsonb)` → jsonb · 174:1551
-- `aix_people_choose_leads(a jsonb)` → jsonb · 174:1582
-- `aix_people_choose_leads_shows(a jsonb)` → jsonb · 174:1585 · needs `site.admin`
-- `aix_people_clear_mark(a jsonb)` → jsonb · 174:1785
-- `aix_people_clear_mark_shows(a jsonb)` → jsonb · 174:1788
-- `aix_people_fill_places(a jsonb)` → jsonb · 174:1801
-- `aix_people_fill_places_shows(a jsonb)` → jsonb · 174:1805
-- `aix_people_hand_over(a jsonb)` → jsonb · 174:1647
-- `aix_people_hand_over_role(a jsonb)` → jsonb · 174:1704
-- `aix_people_hand_over_role_shows(a jsonb)` → jsonb · 174:1714
-- `aix_people_hand_over_shows(a jsonb)` → jsonb · 174:1657
-- `aix_people_held_work(a jsonb)` → jsonb · 174:1620
-- `aix_people_ids(a jsonb, VARIADIC keys text[])` → jsonb · 174:98
-- `aix_people_leave(a jsonb)` → jsonb · 174:1741
-- `aix_people_leave_shows(a jsonb)` → jsonb · 174:1752
-- `aix_people_my_subsystems(a jsonb)` → jsonb · 174:1496
-- `aix_people_open(a jsonb)` → jsonb · 174:1401 · needs `events.attendance` / `site.admin`
-- `aix_people_remove(a jsonb)` → jsonb · 174:1816
-- `aix_people_remove_shows(a jsonb)` → jsonb · 174:1819
-- `aix_people_removed(a jsonb)` → jsonb · 174:1774
-- `aix_people_role_changes(a jsonb)` → jsonb · 174:1728
-- `aix_people_role_notes(a jsonb)` → jsonb · 174:1457
-- `aix_people_save_place(a jsonb)` → jsonb · 174:1853
-- `aix_people_save_place_shows(a jsonb)` → jsonb · 174:1874
-- `aix_people_save_role_notes(a jsonb)` → jsonb · 174:1476
-- `aix_people_set_subsystems(a jsonb)` → jsonb · 174:1511
-- `aix_people_set_subsystems_shows(a jsonb)` → jsonb · 174:1514
-- `aix_people_turn_away(a jsonb)` → jsonb · 174:1566
-- `aix_people_turn_away_shows(a jsonb)` → jsonb · 174:1569
-- `aix_people_undo_hand_over(a jsonb)` → jsonb · 174:1679
-- `aix_people_undo_hand_over_shows(a jsonb)` → jsonb · 174:1682
-- `aix_people_waiting(a jsonb)` → jsonb · 174:1527
-- `aix_people_who_may(a jsonb)` → jsonb · 174:1421 · needs `users.manage` / `people.accept`
-- `aix_permission(p text)` → text · 174:4653 · positions
-- `aix_place(kind text, p text, in text)` → uuid · 174:1841 · divisions and subsystems
-- `aix_places(p uuid)` → text · 174:1336
-- `aix_places_after(user uuid, a jsonb)` → jsonb · 174:1341
-- `aix_places_say(p jsonb)` → text · 174:1367
-- `aix_position(p text, any bool)` → jsonb · 174:1447
-- `aix_public_flags(p jsonb)` → text[] · 174:3722
-- `aix_public_warning(p jsonb, more text)` → text · 174:3744
-- `aix_put_settings(key text, value jsonb)` → void · 174:4356
-- `aix_questions_make(p jsonb, old jsonb)` → jsonb · 174:2955
-- `aix_questions_say(p jsonb)` → jsonb · 174:2951 · questions, questionnaires, forms, kinds
-- `aix_report_problem(a jsonb)` → jsonb · 174:4640
-- `aix_role(p text)` → text · 174:52
-- `aix_role_names(p text[])` → text · 174:1332
-- `aix_roles_of(p uuid)` → text[] · 174:1329
-- `aix_row(label text, text text)` → jsonb · 174:82
-- `aix_rows(VARIADIC p text[])` → jsonb · 174:86
-- `aix_says_rows(p jsonb, before jsonb)` → jsonb · 174:263
-- `aix_scope_ce(p text)` → text · 174:3558
-- `aix_scope_ce_name(p text)` → text · 174:3567
-- `aix_scope_changes(a jsonb)` → jsonb · 174:3662
-- `aix_scope_check(a jsonb)` → jsonb · 174:3690
-- `aix_scope_check_shows(a jsonb)` → jsonb · 174:3700
-- `aix_scope_may()` → void · 174:3555
-- `aix_scope_one(a jsonb, OUT kind text, OUT id text, OUT name text, OUT body jsonb)` → record · 174:3570
-- `aix_scope_open(a jsonb)` → jsonb · 174:3593
-- `aix_scope_part(p jsonb)` → jsonb · 174:3657
-- `aix_scope_save(a jsonb)` → jsonb · 174:3624
-- `aix_scope_say(kind text, b jsonb)` → jsonb · 174:3583
-- `aix_scope_set(kind text, a jsonb)` → jsonb · 174:3604
-- `aix_scope_undo(a jsonb)` → jsonb · 174:3674
-- `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 174:2266
-- `aix_season_answer(a jsonb)` → jsonb · 174:2009 · needs `seasons.manage`
-- `aix_season_finish_people(a jsonb)` → jsonb · 174:2242
-- `aix_season_finish_people_shows(a jsonb)` → jsonb · 174:2245
-- `aix_season_leads(p jsonb)` → TABLE(role text, sub text, label text, has uuid, gets uuid,… · 174:2023
-- `aix_season_left(from text)` → jsonb · 174:2124
-- `aix_season_money(a jsonb)` → jsonb · 174:2273
-- `aix_season_money_shows(a jsonb)` → jsonb · 174:2293 · needs `finances.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
-- `aix_season_open_money(from text)` → TABLE(kind text, id uuid, name text, amount numeric, says t… · 174:2111
-- `aix_season_past(a jsonb)` → jsonb · 174:2330
-- `aix_season_people_say(p jsonb)` → jsonb · 174:2223
-- `aix_season_plan(a jsonb)` → jsonb · 174:2036
-- `aix_season_save_step(a jsonb)` → jsonb · 174:2211
-- `aix_season_save_step_shows(a jsonb)` → jsonb · 174:2229
-- `aix_season_sponsor_key(key text, name text)` → text · 174:2258
-- `aix_season_step(a jsonb, p jsonb)` → jsonb · 174:2139 · needs `finances.edit`
-- `aix_season_step_no(p text)` → int · 174:2208
-- `aix_season_work(a jsonb)` → jsonb · 174:2075
-- `aix_season_work_shows(a jsonb)` → jsonb · 174:2078
-- `aix_self_answers(e evals)` → jsonb · 174:2460 · their own self-eval
-- `aix_setting_words(p jsonb)` → text · 174:4309
-- `aix_settings_app(key text)` → text · 174:4274
-- `aix_settings_diff(key text, then jsonb)` → TABLE(k text, v_then text, v_now text) · 174:4314
-- `aix_settings_now(key text)` → jsonb · 174:4293
-- `aix_spent_steps(ledger jsonb)` → SETOF text · 174:2105
-- `aix_sub(p text)` → uuid · 174:42
-- `aix_texts(p jsonb)` → SETOF text · 174:65
-- `aix_told(p text)` → text · 174:105
-- `aix_tone_name(p text)` → text · 174:3581
-- `aix_tones()` → jsonb · 174:3580
-- `aix_words_rows(new jsonb, old jsonb)` → jsonb · 174:3820
-- `aix_yes(p bool)` → text · 174:101
+- `aix_hand_over_lines(a jsonb, user uuid, to uuid)` → jsonb · 177:1632
+- `aix_held(user uuid)` → jsonb · 177:1602 · needs `users.manage`
+- `aix_held_app(p text)` → text · 177:1614
+- `aix_held_word(p text)` → text · 177:1617
+- `aix_home_apps()` → TABLE(n int, id text, name text, blurb text, icon text,… · 177:4408
+- `aix_home_card_say(id text, s jsonb)` → jsonb · 177:4436
+- `aix_home_cards(s jsonb)` → TABLE(n bigint, id text, name text, blurb text, icon text,… · 177:4428
+- `aix_home_link_say(l jsonb, s jsonb)` → jsonb · 177:4536
+- `aix_home_sections(s jsonb)` → TABLE(n bigint, id text, name text) · 177:4424
+- `aix_id(p text)` → uuid · 177:28
+- `aix_inbox_mark_read(a jsonb)` → jsonb · 175:1488
+- `aix_inbox_updates(a jsonb)` → jsonb · 175:913
+- `aix_inbox_waiting(a jsonb)` → jsonb · 175:899
+- `aix_inventory_activity(a jsonb)` → jsonb · 176:2547
+- `aix_inventory_add_link(a jsonb)` → jsonb · 176:3000
+- `aix_inventory_add_stock(a jsonb)` → jsonb · 176:2715
+- `aix_inventory_arrival(a jsonb)` → jsonb · 176:2789
+- `aix_inventory_changes(a jsonb)` → jsonb · 176:2592
+- `aix_inventory_correct(a jsonb)` → jsonb · 176:2761
+- `aix_inventory_count(a jsonb)` → jsonb · 176:3038
+- `aix_inventory_count_apply(a jsonb)` → jsonb · 176:3088
+- `aix_inventory_count_apply_shows(a jsonb)` → jsonb · 176:3071
+- `aix_inventory_count_cancel(a jsonb)` → jsonb · 176:3093
+- `aix_inventory_count_cancel_shows(a jsonb)` → jsonb · 176:3090
+- `aix_inventory_count_start(a jsonb)` → jsonb · 176:3027
+- `aix_inventory_counts(a jsonb)` → jsonb · 176:3008
+- `aix_inventory_list(a jsonb)` → jsonb · 176:2505
+- `aix_inventory_lot_ok(a jsonb)` → jsonb · 176:3132
+- `aix_inventory_lot_ok_shows(a jsonb)` → jsonb · 176:3117
+- `aix_inventory_move(a jsonb)` → jsonb · 176:2733
+- `aix_inventory_part(a jsonb)` → jsonb · 176:2523
+- `aix_inventory_places(a jsonb)` → jsonb · 176:2580
+- `aix_inventory_put_back(a jsonb)` → jsonb · 176:2679
+- `aix_inventory_receive_order(a jsonb)` → jsonb · 176:2802
+- `aix_inventory_release(a jsonb)` → jsonb · 176:3114
+- `aix_inventory_release_shows(a jsonb)` → jsonb · 176:3098
+- `aix_inventory_remove_link(a jsonb)` → jsonb · 176:3148
+- `aix_inventory_remove_link_shows(a jsonb)` → jsonb · 176:3147
+- `aix_inventory_remove_supplier(a jsonb)` → jsonb · 176:3145
+- `aix_inventory_remove_supplier_shows(a jsonb)` → jsonb · 176:3134
+- `aix_inventory_restock(a jsonb)` → jsonb · 176:2854 · needs `inventory.receive` / `inventory.manage`
+- `aix_inventory_save_category(a jsonb)` → jsonb · 176:2978
+- `aix_inventory_save_lot(a jsonb)` → jsonb · 176:2936
+- `aix_inventory_save_part(a jsonb)` → jsonb · 176:2889
+- `aix_inventory_save_place(a jsonb)` → jsonb · 176:2952
+- `aix_inventory_save_supplier(a jsonb)` → jsonb · 176:2913 · needs `inventory.manage`
+- `aix_inventory_set_aside(a jsonb)` → jsonb · 176:2747
+- `aix_inventory_settings(a jsonb)` → jsonb · 176:3173
+- `aix_inventory_settings_shows(a jsonb)` → jsonb · 176:3162
+- `aix_inventory_take(a jsonb)` → jsonb · 176:2663
+- `aix_inventory_undo(a jsonb)` → jsonb · 176:2704
+- `aix_inventory_use_report(a jsonb)` → jsonb · 176:2566
+- `aix_inventory_waiting(a jsonb)` → jsonb · 176:2606
+- `aix_lead_role()` → text · 177:1373
+- `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
+- `aix_lead_warning(rows jsonb)` → text · 177:1397
+- `aix_message_team(key text, channel text, default bool)` → bool · 177:1939
+- `aix_message_words()` → text[] · 177:4542
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 177:1906 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
+- `aix_minutes(p text)` → int · 177:68
+- `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
+- `aix_my_position(p text)` → jsonb · 177:1694
+- `aix_my_self(id text, draft bool)` → evals · 177:2463
+- `aix_my_week(a jsonb)` → jsonb · 175:996
+- `aix_name(p uuid)` → text · 177:62
+- `aix_need(p text)` → uuid · 177:3748
+- `aix_need_app(app text)` → void · 177:127
+- `aix_need_say(n sgaa_needs)` → jsonb · 177:3785
+- `aix_not_with(a jsonb, keys text[], what text)` → void · 177:94
+- `aix_offer(p text, OUT o jsonb, OUT n jsonb)` → record · 177:3895 · offers
+- `aix_offer_say(o jsonb)` → jsonb · 177:3907
+- `aix_on(app text)` → bool · 177:124
+- `aix_orders_add_link(a jsonb)` → jsonb · 176:622
+- `aix_orders_already_have(a jsonb)` → jsonb · 176:334
+- `aix_orders_approval(a jsonb)` → jsonb · 176:363
+- `aix_orders_archive(a jsonb)` → jsonb · 176:391
+- `aix_orders_arrived(a jsonb)` → jsonb · 176:520 · needs `inventory.receive` / `inventory.manage`
+- `aix_orders_bought_add(a jsonb)` → jsonb · 176:651
+- `aix_orders_bought_change(a jsonb)` → jsonb · 176:691
+- `aix_orders_bought_change_shows(a jsonb)` → jsonb · 176:672
+- `aix_orders_bought_remove(a jsonb)` → jsonb · 176:719
+- `aix_orders_bought_remove_shows(a jsonb)` → jsonb · 176:705
+- `aix_orders_budget_line(a jsonb)` → jsonb · 176:600
+- `aix_orders_cancel(a jsonb)` → jsonb · 176:825
+- `aix_orders_cancel_shows(a jsonb)` → jsonb · 176:814
+- `aix_orders_change_draft(a jsonb)` → jsonb · 176:465
+- `aix_orders_change_items(a jsonb)` → jsonb · 176:798
+- `aix_orders_change_items_shows(a jsonb)` → jsonb · 176:776
+- `aix_orders_competition(a jsonb)` → jsonb · 176:418
+- `aix_orders_delete(a jsonb)` → jsonb · 176:904
+- `aix_orders_delete_import(a jsonb)` → jsonb · 176:940
+- `aix_orders_delete_import_shows(a jsonb)` → jsonb · 176:929
+- `aix_orders_delete_shows(a jsonb)` → jsonb · 176:893
+- `aix_orders_deleted(a jsonb)` → jsonb · 176:405
+- `aix_orders_fields(a jsonb)` → jsonb · 176:268 · needs `request.order`
+- `aix_orders_fix_wording(a jsonb)` → jsonb · 176:546
+- `aix_orders_form(a jsonb)` → jsonb · 176:348
+- `aix_orders_history(a jsonb)` → jsonb · 176:317
+- `aix_orders_mark_ordered(a jsonb)` → jsonb · 176:765
+- `aix_orders_mark_ordered_shows(a jsonb)` → jsonb · 176:750
+- `aix_orders_owner(a jsonb)` → jsonb · 176:878
+- `aix_orders_owner_shows(a jsonb)` → jsonb · 176:866
+- `aix_orders_paid_back(a jsonb)` → jsonb · 176:853
+- `aix_orders_paid_back_shows(a jsonb)` → jsonb · 176:839
+- `aix_orders_queue(a jsonb)` → jsonb · 176:292
+- `aix_orders_remove_link(a jsonb)` → jsonb · 176:927
+- `aix_orders_remove_link_shows(a jsonb)` → jsonb · 176:926
+- `aix_orders_step(a jsonb)` → jsonb · 176:581
+- `aix_orders_submit(a jsonb)` → jsonb · 176:494
+- `aix_orders_uncancel(a jsonb)` → jsonb · 176:835
+- `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
+- `aix_orders_watcher(a jsonb)` → jsonb · 176:611
+- `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
+- `aix_outbox_ok(m notification_outbox)` → bool · 177:4571
+- `aix_people_accept(a jsonb)` → jsonb · 177:1539
+- `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
+- `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582
+- `aix_people_choose_leads_shows(a jsonb)` → jsonb · 177:1585 · needs `site.admin`
+- `aix_people_clear_mark(a jsonb)` → jsonb · 177:1785
+- `aix_people_clear_mark_shows(a jsonb)` → jsonb · 177:1788
+- `aix_people_fill_places(a jsonb)` → jsonb · 177:1801
+- `aix_people_fill_places_shows(a jsonb)` → jsonb · 177:1805
+- `aix_people_hand_over(a jsonb)` → jsonb · 177:1647
+- `aix_people_hand_over_role(a jsonb)` → jsonb · 177:1704
+- `aix_people_hand_over_role_shows(a jsonb)` → jsonb · 177:1714
+- `aix_people_hand_over_shows(a jsonb)` → jsonb · 177:1657
+- `aix_people_held_work(a jsonb)` → jsonb · 177:1620
+- `aix_people_ids(a jsonb, VARIADIC keys text[])` → jsonb · 177:98
+- `aix_people_leave(a jsonb)` → jsonb · 177:1741
+- `aix_people_leave_shows(a jsonb)` → jsonb · 177:1752
+- `aix_people_my_subsystems(a jsonb)` → jsonb · 177:1496
+- `aix_people_open(a jsonb)` → jsonb · 177:1401 · needs `events.attendance` / `site.admin`
+- `aix_people_remove(a jsonb)` → jsonb · 177:1816
+- `aix_people_remove_shows(a jsonb)` → jsonb · 177:1819
+- `aix_people_removed(a jsonb)` → jsonb · 177:1774
+- `aix_people_role_changes(a jsonb)` → jsonb · 177:1728
+- `aix_people_role_notes(a jsonb)` → jsonb · 177:1457
+- `aix_people_save_place(a jsonb)` → jsonb · 177:1853
+- `aix_people_save_place_shows(a jsonb)` → jsonb · 177:1874
+- `aix_people_save_role_notes(a jsonb)` → jsonb · 177:1476
+- `aix_people_set_subsystems(a jsonb)` → jsonb · 177:1511
+- `aix_people_set_subsystems_shows(a jsonb)` → jsonb · 177:1514
+- `aix_people_turn_away(a jsonb)` → jsonb · 177:1566
+- `aix_people_turn_away_shows(a jsonb)` → jsonb · 177:1569
+- `aix_people_undo_hand_over(a jsonb)` → jsonb · 177:1679
+- `aix_people_undo_hand_over_shows(a jsonb)` → jsonb · 177:1682
+- `aix_people_waiting(a jsonb)` → jsonb · 177:1527
+- `aix_people_who_may(a jsonb)` → jsonb · 177:1421 · needs `users.manage` / `people.accept`
+- `aix_permission(p text)` → text · 177:4653 · positions
+- `aix_place(kind text, p text, in text)` → uuid · 177:1841 · divisions and subsystems
+- `aix_places(p uuid)` → text · 177:1336
+- `aix_places_after(user uuid, a jsonb)` → jsonb · 177:1341
+- `aix_places_say(p jsonb)` → text · 177:1367
+- `aix_position(p text, any bool)` → jsonb · 177:1447
+- `aix_public_flags(p jsonb)` → text[] · 177:3722
+- `aix_public_warning(p jsonb, more text)` → text · 177:3744
+- `aix_put_settings(key text, value jsonb)` → void · 177:4356
+- `aix_questions_make(p jsonb, old jsonb)` → jsonb · 177:2955
+- `aix_questions_say(p jsonb)` → jsonb · 177:2951 · questions, questionnaires, forms, kinds
+- `aix_recently_deleted(a jsonb)` → jsonb · 175:983
+- `aix_record_comments(a jsonb)` → jsonb · 175:957
+- `aix_record_delete_comment(a jsonb)` → jsonb · 175:2315
+- `aix_record_delete_comment_shows(a jsonb)` → jsonb · 175:2301
+- `aix_record_put_back(a jsonb)` → jsonb · 175:1526
+- `aix_record_put_back_many(a jsonb)` → jsonb · 175:2329
+- `aix_record_put_back_many_shows(a jsonb)` → jsonb · 175:2319
+- `aix_record_watch(a jsonb)` → jsonb · 175:1503
+- `aix_report_problem(a jsonb)` → jsonb · 177:4640
+- `aix_role(p text)` → text · 177:52
+- `aix_role_names(p text[])` → text · 177:1332
+- `aix_roles_of(p uuid)` → text[] · 177:1329
+- `aix_row(label text, text text)` → jsonb · 177:82
+- `aix_rows(VARIADIC p text[])` → jsonb · 177:86
+- `aix_says_rows(p jsonb, before jsonb)` → jsonb · 177:263
+- `aix_scope_ce(p text)` → text · 177:3558
+- `aix_scope_ce_name(p text)` → text · 177:3567
+- `aix_scope_changes(a jsonb)` → jsonb · 177:3662
+- `aix_scope_check(a jsonb)` → jsonb · 177:3690
+- `aix_scope_check_shows(a jsonb)` → jsonb · 177:3700
+- `aix_scope_may()` → void · 177:3555
+- `aix_scope_one(a jsonb, OUT kind text, OUT id text, OUT name text, OUT body jsonb)` → record · 177:3570
+- `aix_scope_open(a jsonb)` → jsonb · 177:3593
+- `aix_scope_part(p jsonb)` → jsonb · 177:3657
+- `aix_scope_save(a jsonb)` → jsonb · 177:3624
+- `aix_scope_say(kind text, b jsonb)` → jsonb · 177:3583
+- `aix_scope_set(kind text, a jsonb)` → jsonb · 177:3604
+- `aix_scope_undo(a jsonb)` → jsonb · 177:3674
+- `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 177:2266
+- `aix_season_answer(a jsonb)` → jsonb · 177:2009 · needs `seasons.manage`
+- `aix_season_finish_people(a jsonb)` → jsonb · 177:2242
+- `aix_season_finish_people_shows(a jsonb)` → jsonb · 177:2245
+- `aix_season_leads(p jsonb)` → TABLE(role text, sub text, label text, has uuid, gets uuid,… · 177:2023
+- `aix_season_left(from text)` → jsonb · 177:2124
+- `aix_season_money(a jsonb)` → jsonb · 177:2273
+- `aix_season_money_shows(a jsonb)` → jsonb · 177:2293 · needs `finances.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
+- `aix_season_open_money(from text)` → TABLE(kind text, id uuid, name text, amount numeric, says t… · 177:2111
+- `aix_season_past(a jsonb)` → jsonb · 177:2330
+- `aix_season_people_say(p jsonb)` → jsonb · 177:2223
+- `aix_season_plan(a jsonb)` → jsonb · 177:2036
+- `aix_season_save_step(a jsonb)` → jsonb · 177:2211
+- `aix_season_save_step_shows(a jsonb)` → jsonb · 177:2229
+- `aix_season_sponsor_key(key text, name text)` → text · 177:2258
+- `aix_season_step(a jsonb, p jsonb)` → jsonb · 177:2139 · needs `finances.edit`
+- `aix_season_step_no(p text)` → int · 177:2208
+- `aix_season_work(a jsonb)` → jsonb · 177:2075
+- `aix_season_work_shows(a jsonb)` → jsonb · 177:2078
+- `aix_self_answers(e evals)` → jsonb · 177:2460 · their own self-eval
+- `aix_setting_words(p jsonb)` → text · 177:4309
+- `aix_settings_app(key text)` → text · 177:4274
+- `aix_settings_diff(key text, then jsonb)` → TABLE(k text, v_then text, v_now text) · 177:4314
+- `aix_settings_now(key text)` → jsonb · 177:4293
+- `aix_spent_steps(ledger jsonb)` → SETOF text · 177:2105
+- `aix_sponsors_add_link(a jsonb)` → jsonb · 176:2263
+- `aix_sponsors_again(a jsonb)` → jsonb · 176:2281
+- `aix_sponsors_again_shows(a jsonb)` → jsonb · 176:2268
+- `aix_sponsors_change_received(a jsonb)` → jsonb · 176:2242
+- `aix_sponsors_change_received_shows(a jsonb)` → jsonb · 176:2225
+- `aix_sponsors_claim(a jsonb)` → jsonb · 176:2181
+- `aix_sponsors_contact(a jsonb)` → jsonb · 176:2165 · needs `sponsors.edit`
+- `aix_sponsors_delete(a jsonb)` → jsonb · 176:2391
+- `aix_sponsors_delete_shows(a jsonb)` → jsonb · 176:2388
+- `aix_sponsors_list(a jsonb)` → jsonb · 176:2081
+- `aix_sponsors_money(a jsonb)` → jsonb · 176:2133
+- `aix_sponsors_money_received(a jsonb)` → jsonb · 176:2360
+- `aix_sponsors_money_received_shows(a jsonb)` → jsonb · 176:2337
+- `aix_sponsors_note(a jsonb)` → jsonb · 176:2178
+- `aix_sponsors_open(a jsonb)` → jsonb · 176:2098
+- `aix_sponsors_past(a jsonb)` → jsonb · 176:2149
+- `aix_sponsors_promise(a jsonb)` → jsonb · 176:2245
+- `aix_sponsors_promises(a jsonb)` → jsonb · 176:2118
+- `aix_sponsors_remove_link(a jsonb)` → jsonb · 176:2394
+- `aix_sponsors_remove_link_shows(a jsonb)` → jsonb · 176:2393
+- `aix_sponsors_same(a jsonb)` → jsonb · 176:2314
+- `aix_sponsors_same_shows(a jsonb)` → jsonb · 176:2298
+- `aix_sponsors_save(a jsonb)` → jsonb · 176:2222
+- `aix_sponsors_settings(a jsonb)` → jsonb · 176:2442
+- `aix_sponsors_settings_shows(a jsonb)` → jsonb · 176:2425
+- `aix_sponsors_tag(a jsonb)` → jsonb · 176:2385
+- `aix_sponsors_tag_shows(a jsonb)` → jsonb · 176:2371
+- `aix_sponsors_watcher(a jsonb)` → jsonb · 176:2265
+- `aix_sub(p text)` → uuid · 177:42
+- `aix_texts(p jsonb)` → SETOF text · 177:65
+- `aix_told(p text)` → text · 177:105
+- `aix_tone_name(p text)` → text · 177:3581
+- `aix_tones()` → jsonb · 177:3580
+- `aix_watching(a jsonb)` → jsonb · 175:968
+- `aix_words_rows(new jsonb, old jsonb)` → jsonb · 177:3820
+- `aix_workbench_about(a jsonb)` → jsonb · 175:1472
+- `aix_workbench_accept(a jsonb)` → jsonb · 175:1725
+- `aix_workbench_accept_shows(a jsonb)` → jsonb · 175:1711
+- `aix_workbench_add_link(a jsonb)` → jsonb · 175:1141
+- `aix_workbench_add_process(a jsonb)` → jsonb · 175:2343
+- `aix_workbench_add_process_shows(a jsonb)` → jsonb · 175:2333
+- `aix_workbench_answer_access(a jsonb)` → jsonb · 175:1807
+- `aix_workbench_answer_access_shows(a jsonb)` → jsonb · 175:1793
+- `aix_workbench_archive(a jsonb)` → jsonb · 175:1245
+- `aix_workbench_archive_many(a jsonb)` → jsonb · 175:1675
+- `aix_workbench_archive_many_shows(a jsonb)` → jsonb · 175:1662
+- `aix_workbench_archive_space(a jsonb)` → jsonb · 175:1999
+- `aix_workbench_archive_space_shows(a jsonb)` → jsonb · 175:1987
+- `aix_workbench_ask_access(a jsonb)` → jsonb · 175:1382
+- `aix_workbench_board(a jsonb)` → jsonb · 175:749
+- `aix_workbench_calendar(a jsonb)` → jsonb · 175:728
+- `aix_workbench_car_cycle(a jsonb)` → jsonb · 175:2036
+- `aix_workbench_car_cycle_shows(a jsonb)` → jsonb · 175:2020
+- `aix_workbench_cars(a jsonb)` → jsonb · 175:837
+- `aix_workbench_change_item(a jsonb)` → jsonb · 175:561
+- `aix_workbench_change_link(a jsonb)` → jsonb · 175:1158
+- `aix_workbench_change_many(a jsonb)` → jsonb · 175:1078
+- `aix_workbench_change_more(a jsonb)` → jsonb · 175:1625
+- `aix_workbench_change_more_shows(a jsonb)` → jsonb · 175:1610
+- `aix_workbench_close_sprint(a jsonb)` → jsonb · 175:1875
+- `aix_workbench_close_sprint_shows(a jsonb)` → jsonb · 175:1861
+- `aix_workbench_comment_change(a jsonb)` → jsonb · 175:1211
+- `aix_workbench_comments(a jsonb)` → jsonb · 175:778
+- `aix_workbench_copy_item(a jsonb)` → jsonb · 175:1422 · What comes along is what copyDialog() in orders/js/views/projects/item.js takes; a test compares the fields.
+- `aix_workbench_create_items(a jsonb)` → jsonb · 175:552
+- `aix_workbench_date(a jsonb)` → jsonb · 175:1295
+- `aix_workbench_decide(a jsonb)` → jsonb · 175:1701
+- `aix_workbench_decide_shows(a jsonb)` → jsonb · 175:1684
+- `aix_workbench_delete_baseline(a jsonb)` → jsonb · 175:2052
+- `aix_workbench_delete_baseline_shows(a jsonb)` → jsonb · 175:2040
+- `aix_workbench_delete_item(a jsonb)` → jsonb · 175:1783
+- `aix_workbench_delete_item_shows(a jsonb)` → jsonb · 175:1771
+- `aix_workbench_delete_sprint(a jsonb)` → jsonb · 175:1896
+- `aix_workbench_delete_sprint_shows(a jsonb)` → jsonb · 175:1882
+- `aix_workbench_history(a jsonb)` → jsonb · 175:789
+- `aix_workbench_item(a jsonb)` → jsonb · 175:179
+- `aix_workbench_items(a jsonb)` → jsonb · 175:195 · 168's part of ai_read, with more filters: archived, label, sprint, parent, finished between two days. A state…
+- `aix_workbench_link_items(a jsonb)` → jsonb · 175:1090
+- `aix_workbench_link_record(a jsonb)` → jsonb · 175:1107
+- `aix_workbench_links(a jsonb)` → jsonb · 175:801
+- `aix_workbench_money(a jsonb)` → jsonb · 175:883
+- `aix_workbench_move_item(a jsonb)` → jsonb · 175:1767
+- `aix_workbench_move_item_shows(a jsonb)` → jsonb · 175:1746
+- `aix_workbench_new_space(a jsonb)` → jsonb · 175:1927
+- `aix_workbench_new_space_shows(a jsonb)` → jsonb · 175:1915
+- `aix_workbench_order(a jsonb)` → jsonb · 175:1361
+- `aix_workbench_people(a jsonb)` → jsonb · 175:763
+- `aix_workbench_pin(a jsonb)` → jsonb · 175:1227
+- `aix_workbench_post_update(a jsonb)` → jsonb · 175:1190
+- `aix_workbench_question(a jsonb)` → jsonb · 175:2209
+- `aix_workbench_question_shows(a jsonb)` → jsonb · 175:2191
+- `aix_workbench_remove_comment(a jsonb)` → jsonb · 175:1742
+- `aix_workbench_remove_comment_shows(a jsonb)` → jsonb · 175:1729
+- `aix_workbench_review(a jsonb)` → jsonb · 175:669
+- `aix_workbench_rule(a jsonb)` → jsonb · 175:2270
+- `aix_workbench_rule_shows(a jsonb)` → jsonb · 175:2247
+- `aix_workbench_rule_test(a jsonb)` → jsonb · 175:870
+- `aix_workbench_save_baseline(a jsonb)` → jsonb · 175:1438
+- `aix_workbench_save_field(a jsonb)` → jsonb · 175:2147
+- `aix_workbench_save_field_shows(a jsonb)` → jsonb · 175:2126
+- `aix_workbench_save_kind(a jsonb)` → jsonb · 175:2097
+- `aix_workbench_save_kind_shows(a jsonb)` → jsonb · 175:2069
+- `aix_workbench_save_template(a jsonb)` → jsonb · 175:2295
+- `aix_workbench_save_template_shows(a jsonb)` → jsonb · 175:2284
+- `aix_workbench_set_builder(a jsonb)` → jsonb · 175:1855
+- `aix_workbench_set_builder_shows(a jsonb)` → jsonb · 175:1843
+- `aix_workbench_set_person(a jsonb)` → jsonb · 175:1832
+- `aix_workbench_set_person_shows(a jsonb)` → jsonb · 175:1817
+- `aix_workbench_setup(a jsonb)` → jsonb · 175:849
+- `aix_workbench_shift_dates(a jsonb)` → jsonb · 175:1282
+- `aix_workbench_shift_more(a jsonb)` → jsonb · 175:1651
+- `aix_workbench_shift_more_shows(a jsonb)` → jsonb · 175:1639
+- `aix_workbench_space(a jsonb)` → jsonb · 175:633
+- `aix_workbench_space_settings(a jsonb)` → jsonb · 175:1983
+- `aix_workbench_space_settings_shows(a jsonb)` → jsonb · 175:1965
+- `aix_workbench_sprint(a jsonb)` → jsonb · 175:1341
+- `aix_workbench_sprints(a jsonb)` → jsonb · 175:812
+- `aix_workbench_team_date(a jsonb)` → jsonb · 175:1319
+- `aix_workbench_timeline(a jsonb)` → jsonb · 175:705
+- `aix_workbench_undo_move(a jsonb)` → jsonb · 175:1201
+- `aix_workbench_updates(a jsonb)` → jsonb · 175:656
+- `aix_workbench_view(a jsonb)` → jsonb · 175:1393
+- `aix_workbench_views(a jsonb)` → jsonb · 175:825
+- `aix_workbench_what_if(a jsonb)` → jsonb · 175:1450
+- `aix_workbench_workload(a jsonb)` → jsonb · 175:688
+- `aix_yes(p bool)` → text · 177:101
 
 ## Helpers, only used inside the database (21)
 

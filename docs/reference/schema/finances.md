@@ -22,7 +22,7 @@ Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( S
 Triggers: require_member_write, season_closed_guard
 
 ### finance_purchases
-id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, refund_of uuid
+id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, refund_of uuid, refund_of_purchase uuid
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
 Triggers: notify_purchase_step, require_member_write, season_closed_guard, touch_updated_at

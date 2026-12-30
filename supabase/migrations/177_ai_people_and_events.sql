@@ -1,9 +1,9 @@
 -- Everything a person can do in Events, People and roles, Solar Evals, the CE Scope Map, the alumni page, My account, Admin and New season, their AI can do
 -- (the doors are 173's). Each ability is one row at the end of this file and one function aix_<name> that runs as the person and calls the function the page uses.
 -- Evaluations are read only through ai_eval_ok, and nothing here says that one about the reader exists before its page would.
-select public.migration_begin(174);
+select public.migration_begin(177);
 
-/** Every ability and every page before a yes asks this: only for people on the team. True, or refused in these words. (174's, the same.) */
+/** Every ability and every page before a yes asks this: only for people on the team. True, or refused in these words. (175's, the same.) */
 create or replace function public.ai_team_only()
 returns boolean language plpgsql stable set search_path = public, pg_temp
 as $$ begin if not coalesce(is_member(), false) then raise exception 'This is only for people on the team.'; end if; return true; end; $$;
@@ -4866,4 +4866,4 @@ select public.ai_abilities_add($json$[
  {"name":"admin_set_sharepoint","app":"","kind":"prepare","title":"Change where a SharePoint folder goes","description":"Which subsystem or division shows a SharePoint channel folder, or hide it.","words":"admin teams channel files","props":{"folder":{"type":"string","maxLength":200},"library":{"type":"string","maxLength":200,"description":"If several have it"},"goes_to":{"type":"string","maxLength":80,"description":"A subsystem, a division, or nowhere"},"hidden":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["folder"],"permissions":["site.admin"]}
 ]$json$);
 
-select public.migration_done(174, '174_ai_people_and_events.sql');
+select public.migration_done(177, '177_ai_people_and_events.sql');
