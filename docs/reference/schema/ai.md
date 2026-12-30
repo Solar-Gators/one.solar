@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (162)
+## Functions the website calls (268)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:233
 - `ai_abilities_open()` → jsonb · 173:202
@@ -38,10 +38,16 @@ Read: only through functions
 - `ai_around(p text, words text[])` → text · 168:82
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 173:543 · 130's, and: for look_up and do, the ability's own level, app and fields count, and the log names the ability
+- `ai_board_changed(a jsonb)` → jsonb · 174:1896
 - `ai_bought(p text)` → jsonb · 174:545
+- `ai_budget_amount(p text)` → numeric · 174:1328
+- `ai_budget_card(name text, a jsonb)` → jsonb · 174:1325
 - `ai_budget_name(p text)` → text · 174:107
 - `ai_budget_names()` → text[] · 174:97
+- `ai_budget_org()` → jsonb · 174:1444
 - `ai_budget_over(p text)` → SETOF text · 174:320
+- `ai_budget_under(p text)` → text[] · 174:847
+- `ai_budgets()` → jsonb · 174:1321
 - `ai_changed(now jsonb, said text, changes jsonb, name text, at text[])` → jsonb · 173:335
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
@@ -62,6 +68,7 @@ Read: only through functions
 - `ai_files(kind text, id uuid)` → jsonb · 174:55
 - `ai_fin()` → bool · 174:14
 - `ai_form_says(type uuid, all bool)` → text · 168:132
+- `ai_fund_card(f finance_funds, a jsonb)` → jsonb · 174:1266
 - `ai_funding(season text, sponsors bool)` → jsonb · 143:130 · The sources as Finances shows them (fundAmounts and seasonFunding in orders/js): the sponsor cards that count…
 - `ai_has(p text, words text[])` → bool · 132:14
 - `ai_hold(kind text, id uuid)` → void · 174:23 · needs `request.review` / `request.order` / `finances.edit` / `workflow.edit` / `inventory.manage`
@@ -71,8 +78,10 @@ Read: only through functions
 - `ai_item(id text)` → uuid · 130:330
 - `ai_item_line(p jsonb)` → text · 174:669
 - `ai_items_merged(items jsonb, changes jsonb)` → jsonb · 174:383
+- `ai_late_fields(a jsonb)` → jsonb · 174:1476
 - `ai_lean(p jsonb)` → jsonb · 168:18
-- `ai_ledger_step(p text)` → text · 174:85 · signed-out too
+- `ai_ledger(season text)` → TABLE(request_id uuid, purchase_id uuid, num text, descript… · 174:807
+- `ai_ledger_step(p text)` → text · 174:85
 - `ai_ledger_steps()` → TABLE(key text, label text, counts text, hidden bool, n… · 174:73
 - `ai_level_name(p text)` → text · 173:172
 - `ai_line_field()` → text · 168:57
@@ -84,8 +93,11 @@ Read: only through functions
 - `ai_may(b jsonb)` → bool · 173:216
 - `ai_may_names(p jsonb, app text)` → text · 173:228
 - `ai_money(p numeric)` → text · 168:1128
+- `ai_money_in(season text)` → jsonb · 174:929
+- `ai_months(season text)` → TABLE(month text, came_in numeric, went_out numeric, expect… · 174:953
 - `ai_moves(item uuid)` → jsonb · 168:103
 - `ai_need(tool text)` → jsonb · 130:246
+- `ai_need_fin()` → void · 174:842
 - `ai_no_approval_passed()` → void · 130:528
 - `ai_no_uploads(kind text, id uuid, page text)` → void · 174:742
 - `ai_not_shown()` → jsonb · 168:39 · needs `request.review` / `request.order`
@@ -117,9 +129,13 @@ Read: only through functions
 - `ai_plain_key(p text)` → text · 132:19
 - `ai_prepare(b jsonb, fields jsonb)` → jsonb · 173:399
 - `ai_prepared(b jsonb, now jsonb)` → jsonb · 173:374
+- `ai_purchase(p text)` → finance_purchases · 174:879
+- `ai_purchase_card(p finance_purchases, a jsonb)` → jsonb · 174:1204
+- `ai_purchase_fields(a jsonb, done bool)` → jsonb · 174:1058
 - `ai_put_back(kinds text[], a jsonb)` → jsonb · 174:351
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
 - `ai_read(tool text, a jsonb)` → jsonb · 168:445 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
+- `ai_refund_for(a jsonb)` → jsonb · 174:1226
 - `ai_request_confirm(id uuid, seen text)` → jsonb · 173:478
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 168:1355 · 130's, for a no
 - `ai_run(tool text, args jsonb)` → jsonb · 173:579 · 168's, with abilities, look_up and do
@@ -131,12 +147,27 @@ Read: only through functions
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
 - `ai_shows_now(name text, fields jsonb)` → jsonb · 173:360
 - `ai_since(i pm_items, version int)` → text · 168:691
+- `ai_source(p text, season text)` → uuid · 174:924
+- `ai_sources(season text)` → TABLE(id uuid, name text, kind text, expected numeric, rece… · 174:914
 - `ai_space(space text)` → uuid · 168:283 · 130's, naming the Spaces that come close
 - `ai_spending(a jsonb, org jsonb, season text, finances bool)` → jsonb · 168:302 · 144's, with the category and fields as above
+- `ai_sponsor(p text)` → uuid · 174:1652
+- `ai_sponsor_card(c sponsor_cards, a jsonb)` → jsonb · 174:1839
+- `ai_sponsor_due(c sponsor_cards)` → bool · 174:1662
+- `ai_sponsor_group(c sponsor_cards)` → text · 174:1647
+- `ai_sponsor_key(name text)` → text · 174:1639
+- `ai_sponsor_money(season text)` → TABLE(id uuid, name text, amount numeric, paid bool, gif… · 174:905
+- `ai_stage(p text)` → text · 174:1627
+- `ai_stages()` → TABLE(key text, label text, kind text, n int) · 174:1624
 - `ai_steps(item uuid, said jsonb)` → uuid[] · 168:699
+- `ai_steps_changed(a jsonb)` → jsonb · 174:1584
 - `ai_takes(p jsonb)` → jsonb · 173:188
 - `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
+- `ai_trip(p text)` → uuid · 174:1012
+- `ai_trip_fields(t finance_trips, a jsonb)` → jsonb · 174:1505
 - `ai_trip_open(p text)` → uuid · 174:555
+- `ai_trip_owed(trip uuid)` → TABLE(person uuid, name text, ready numeric, n int, mis… · 174:1017
+- `ai_trip_paid(trip uuid, person uuid)` → uuid[] · 174:1549
 - `ai_update_item(a jsonb)` → jsonb · 168:772
 - `ai_url(path text)` → text · 168:32
 - `ai_vendor_key(p text)` → text · 137:114
@@ -144,6 +175,55 @@ Read: only through functions
 - `ai_waiting(off jsonb)` → jsonb · 168:344
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
+- `aix_finances_add_link(a jsonb)` → jsonb · 174:1153
+- `aix_finances_add_purchase(a jsonb)` → jsonb · 174:1081
+- `aix_finances_budget(a jsonb)` → jsonb · 174:1346
+- `aix_finances_budget_move(a jsonb)` → jsonb · 174:1375
+- `aix_finances_budget_move_shows(a jsonb)` → jsonb · 174:1366
+- `aix_finances_budget_moves(a jsonb)` → jsonb · 174:1002
+- `aix_finances_budget_rename(a jsonb)` → jsonb · 174:1397 · needs `finances.edit`
+- `aix_finances_budget_rename_shows(a jsonb)` → jsonb · 174:1379
+- `aix_finances_budget_shows(a jsonb)` → jsonb · 174:1332
+- `aix_finances_budget_start(a jsonb)` → jsonb · 174:1463
+- `aix_finances_budget_start_shows(a jsonb)` → jsonb · 174:1427
+- `aix_finances_category_note(a jsonb)` → jsonb · 174:1157
+- `aix_finances_change_purchases(a jsonb)` → jsonb · 174:1095
+- `aix_finances_competition(a jsonb)` → jsonb · 174:1531
+- `aix_finances_competition_close(a jsonb)` → jsonb · 174:1192
+- `aix_finances_competition_delete(a jsonb)` → jsonb · 174:1544
+- `aix_finances_competition_delete_shows(a jsonb)` → jsonb · 174:1541
+- `aix_finances_competition_paid_back(a jsonb)` → jsonb · 174:1573
+- `aix_finances_competition_paid_back_shows(a jsonb)` → jsonb · 174:1552
+- `aix_finances_competition_shows(a jsonb)` → jsonb · 174:1513
+- `aix_finances_competitions(a jsonb)` → jsonb · 174:1026
+- `aix_finances_delete(a jsonb)` → jsonb · 174:1307
+- `aix_finances_delete_shows(a jsonb)` → jsonb · 174:1292
+- `aix_finances_deleted(a jsonb)` → jsonb · 174:1052
+- `aix_finances_funding(a jsonb)` → jsonb · 174:938
+- `aix_finances_late_money(a jsonb)` → jsonb · 174:1492
+- `aix_finances_late_money_remove(a jsonb)` → jsonb · 174:1501
+- `aix_finances_late_money_remove_shows(a jsonb)` → jsonb · 174:1495
+- `aix_finances_late_money_shows(a jsonb)` → jsonb · 174:1480
+- `aix_finances_money_in(a jsonb)` → jsonb · 174:1280
+- `aix_finances_money_in_remove(a jsonb)` → jsonb · 174:1288
+- `aix_finances_money_in_remove_shows(a jsonb)` → jsonb · 174:1284
+- `aix_finances_money_in_shows(a jsonb)` → jsonb · 174:1270
+- `aix_finances_months(a jsonb)` → jsonb · 174:967
+- `aix_finances_purchase(a jsonb)` → jsonb · 174:891
+- `aix_finances_purchase_done(a jsonb)` → jsonb · 174:1221
+- `aix_finances_purchase_done_shows(a jsonb)` → jsonb · 174:1211
+- `aix_finances_purchases(a jsonb)` → jsonb · 174:855
+- `aix_finances_put_back(a jsonb)` → jsonb · 174:1053
+- `aix_finances_refund(a jsonb)` → jsonb · 174:1253
+- `aix_finances_refund_shows(a jsonb)` → jsonb · 174:1241
+- `aix_finances_remove_link(a jsonb)` → jsonb · 174:1317
+- `aix_finances_remove_link_shows(a jsonb)` → jsonb · 174:1316
+- `aix_finances_save_source(a jsonb)` → jsonb · 174:1133
+- `aix_finances_season(a jsonb)` → jsonb · 174:980
+- `aix_finances_season_note(a jsonb)` → jsonb · 174:1173
+- `aix_finances_settings(a jsonb)` → jsonb · 174:1041
+- `aix_finances_steps(a jsonb)` → jsonb · 174:1618
+- `aix_finances_steps_shows(a jsonb)` → jsonb · 174:1607
 - `aix_orders_add_link(a jsonb)` → jsonb · 174:538
 - `aix_orders_already_have(a jsonb)` → jsonb · 174:278
 - `aix_orders_approval(a jsonb)` → jsonb · 174:301
@@ -188,6 +268,32 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 174:700
 - `aix_orders_watch(a jsonb)` → jsonb · 174:528
 - `aix_orders_withdraw(a jsonb)` → jsonb · 174:453
+- `aix_sponsors_add_link(a jsonb)` → jsonb · 174:1799
+- `aix_sponsors_again(a jsonb)` → jsonb · 174:1804
+- `aix_sponsors_claim(a jsonb)` → jsonb · 174:1750
+- `aix_sponsors_contact(a jsonb)` → jsonb · 174:1735 · needs `sponsors.edit`
+- `aix_sponsors_delete(a jsonb)` → jsonb · 174:1890
+- `aix_sponsors_delete_shows(a jsonb)` → jsonb · 174:1887
+- `aix_sponsors_deleted(a jsonb)` → jsonb · 174:1732
+- `aix_sponsors_list(a jsonb)` → jsonb · 174:1666
+- `aix_sponsors_money(a jsonb)` → jsonb · 174:1711
+- `aix_sponsors_money_received(a jsonb)` → jsonb · 174:1861
+- `aix_sponsors_money_received_shows(a jsonb)` → jsonb · 174:1842
+- `aix_sponsors_note(a jsonb)` → jsonb · 174:1747
+- `aix_sponsors_open(a jsonb)` → jsonb · 174:1682
+- `aix_sponsors_past(a jsonb)` → jsonb · 174:1722
+- `aix_sponsors_promise(a jsonb)` → jsonb · 174:1782
+- `aix_sponsors_promises(a jsonb)` → jsonb · 174:1701
+- `aix_sponsors_put_back(a jsonb)` → jsonb · 174:1733
+- `aix_sponsors_remove_link(a jsonb)` → jsonb · 174:1893
+- `aix_sponsors_remove_link_shows(a jsonb)` → jsonb · 174:1892
+- `aix_sponsors_same(a jsonb)` → jsonb · 174:1820
+- `aix_sponsors_save(a jsonb)` → jsonb · 174:1754
+- `aix_sponsors_settings(a jsonb)` → jsonb · 174:1936
+- `aix_sponsors_settings_shows(a jsonb)` → jsonb · 174:1921
+- `aix_sponsors_tag(a jsonb)` → jsonb · 174:1884
+- `aix_sponsors_tag_shows(a jsonb)` → jsonb · 174:1871
+- `aix_sponsors_watch(a jsonb)` → jsonb · 174:1801
 
 ## Helpers, only used inside the database (21)
 

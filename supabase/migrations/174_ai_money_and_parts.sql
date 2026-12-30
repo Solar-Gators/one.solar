@@ -224,7 +224,7 @@ begin
           'answers', (select jsonb_object_agg(f ->> 'label', i.data ->> (f ->> 'key')) from jsonb_array_elements(v_form -> 'itemFields') f where f -> 'builtin' is distinct from 'true' and coalesce(i.data ->> (f ->> 'key'), '') <> '' and ai_shows(v_not, o.created_by, 'item:' || (f ->> 'key'))))) order by i.n)
         from (select *, row_number() over (order by position, id::text) as n from request_items where request_id = v_id) i)))
     || case when p.id is null and not (o.status in ('Approved', 'Ordered', 'Received') and (ai_fin() or has_permission('request.order'))) then '{}' else jsonb_build_object('treasurer', ai_lean(jsonb_build_object('step', (select s.label from ai_ledger_steps() s where s.key = coalesce(p.dept_status, 'to_submit')),
-        'note', p.notes, 'version', ai_version(coalesce(to_jsonb(p), '{}')), 'steps', (select jsonb_agg(s.label order by s.n) from ai_ledger_steps() s where s.counts = 'pipeline' and not s.hidden)))) end
+        'note', p.notes, 'version', ai_version(case when p.id is null then '{}' else to_jsonb(p) end), 'steps', (select jsonb_agg(s.label order by s.n) from ai_ledger_steps() s where s.counts = 'pipeline' and not s.hidden)))) end
     || case when o.created_by = auth.uid() then '{}' else ai_not_shown_says(v_not, array(select jsonb_array_elements_text(v_not))) end;
 end;
 $$;
@@ -509,7 +509,7 @@ begin
   if o.status not in ('Approved', 'Ordered', 'Received') then raise exception '% is "%". Steps and notes are for orders that were approved.', o.request_number, o.status; end if;
   if a ? 'step' and o.status <> 'Approved' then raise exception '% is "%", so its step comes from the order itself.', o.request_number, o.status; end if;
   select * into p from finance_purchases where request_id = v_id;
-  v := ai_changed(coalesce(to_jsonb(p), '{}'), a ->> 'version', jsonb_strip_nulls(jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step'), 'notes', a -> 'note')), 'The Treasurer''s line of ' || o.request_number);
+  v := ai_changed(case when p.id is null then '{}' else to_jsonb(p) end, a ->> 'version', jsonb_strip_nulls(jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step'), 'notes', a -> 'note')), 'The Treasurer''s line of ' || o.request_number);
   perform save_purchase_checked(p.id, jsonb_build_object('request_id', v_id) || jsonb_strip_nulls(jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step'), 'notes', a -> 'note')), p.updated_at);
   return jsonb_build_object('done', ai_order_called(v_id) || ' was changed' || coalesce(': the step is ' || (select s.label from ai_ledger_steps() s where s.key = ai_ledger_step(a ->> 'step')), '') || '.');
 end;
@@ -798,14 +798,1152 @@ create or replace function public.aix_orders_delete_import(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$ begin perform delete_archive_import((a ->> 'id')::uuid); return '{}'; end; $$;
 
---@@FINANCES
+-- ---- Finances: what is shown ------------------------------------------------------------------------------------------------
+
+/**
+ * The Treasurer's ledger of a season, a line for each purchase: orders that were approved, and purchases added in Finances. The rules are ledgerLines() and
+ * groupOf() in orders/js/ledger.js, and tests/aiMoney.test.mjs checks that both say the same. Reads as the person, so only for who sees Finances.
+ */
+create or replace function public.ai_ledger(p_season text)
+returns table (request_id uuid, purchase_id uuid, num text, description text, amount numeric, refunded numeric, pay text, owed numeric, category text, dept text, status text, grp text, counts text, order_number text, day date, notes text, vendor text, place text, who text, refund_of text, version text)
+language sql stable set search_path = public, pg_temp
+as $$
+  with refund as materialized (select (x ->> 'id')::uuid as id, (x ->> 'request_id')::uuid as request_id, x ->> 'number' as number, x ->> 'status' not in ('Approved', 'Ordered', 'Received') as gone from jsonb_array_elements(finance_refunds()) x),
+  own as materialized (select p.*, f.request_id as back_for, f.number as back_number, coalesce(f.gone, false) as gone, p.amount < 0 and p.dept_status <> 'cancelled' as is_back from finance_purchases p left join refund f on f.id = p.id where p.request_id is null),
+  back as (select back_for, -sum(amount) as amount from own where is_back and back_for is not null group by back_for),
+  orders as (
+    select r, p.id as pid, p.category as chosen, p.dept, p.notes, i.order_date, i.department_order_number as ticket, x.total, x.vendors, round(coalesce(b.amount, 0), 2) as refunded, to_jsonb(p) as line,
+      case r.status when 'Ordered' then 'ordered' when 'Received' then 'received' when 'Cancelled' then 'cancelled'
+        else case when p.dept_status = 'cancelled' or exists (select 1 from ai_ledger_steps() s where s.key = p.dept_status and s.counts = 'pipeline') then p.dept_status else 'to_submit' end end as status,
+      coalesce(i.order_date, os_day(coalesce((select max(a.created_at) from approvals a where a.request_id = r.id), r.created_at))) as day
+    from requests r left join finance_purchases p on p.request_id = r.id left join order_information i on i.request_id = r.id left join back b on b.back_for = r.id
+      cross join lateral (select coalesce(sum(order_line_total(q.quantity, q.unit_price) + coalesce(q.shipping_cost, 0)), 0) as total, string_agg(distinct nullif(btrim(q.vendor), ''), ', ') as vendors from request_items q where q.request_id = r.id) x
+    where r.status in ('Approved', 'Ordered', 'Received', 'Cancelled') and (p_season is null or r.season = p_season)
+  ), lines as (
+    select (o.r).id as request_id, o.pid as purchase_id, (o.r).request_number as num, coalesce(nullif((o.r).title, ''), 'Untitled request') as description, o.total as amount, o.refunded,
+      case when (o.r).already_paid and o.status = 'received' then case when (o.r).team_card then 'card' when (o.r).paid_back_on is not null then 'back' when round(o.total - o.refunded, 2) > 0 then 'owed' else 'none' end else '' end as pay,
+      (o.r).paid_back_amount as was_paid, coalesce(nullif(btrim(o.chosen), ''), btrim((o.r).data ->> ai_line_field()), btrim(to_jsonb(o.r) ->> ai_line_field()), '') as category, coalesce(o.dept, '') as dept, o.status, coalesce(o.ticket, '') as order_number, o.day,
+      coalesce(o.notes, '') as notes, coalesce(o.vendors, '') as vendor, (o.r).subsystem as place, case when (o.r).already_paid then coalesce(nullif((o.r).paid_by_name, ''), (o.r).requester) else (o.r).requester end as who, null::text as refund_of, ai_version(coalesce(o.line, '{}')) as version
+    from orders o
+    union all
+    select null, w.id, null, w.description, w.amount,
+      round(case when w.description <> '' and w.amount > 0 and not exists (select 1 from own z where z.id <> w.id and z.season = w.season and z.amount > 0 and z.description = w.description)
+        then coalesce((select -sum(z.amount) from own z where z.season = w.season and z.back_for is null and z.is_back and z.description = left('Refund: ' || w.description, 200)), 0) else 0 end, 2),
+      '', null, coalesce(w.category, ''), coalesce(w.dept, ''), case when w.gone then 'cancelled' else coalesce(nullif(w.dept_status, ''), 'to_submit') end, coalesce(w.order_number, ''), w.purchased_on, coalesce(w.notes, ''), coalesce(w.vendor, ''),
+      coalesce((select s.name from org_subsystems s where s.id = w.subsystem_id), (select d.name from org_divisions d where d.id = w.division_id), ''), null, w.back_number, ai_version(to_jsonb(p))
+    from own w join finance_purchases p on p.id = w.id where p_season is null or w.season = p_season
+  )
+  select l.request_id, l.purchase_id, l.num, l.description, l.amount, l.refunded, l.pay, case l.pay when 'owed' then round(l.amount - l.refunded, 2) when 'back' then coalesce(l.was_paid, 0) else 0 end, l.category, l.dept, l.status,
+    case when l.status = 'cancelled' then 'cancelled' when l.pay = 'owed' then 'owed' when l.status = 'to_submit' then 'to_submit' when s.counts = 'pipeline' or s.key is null then 'dept' when l.status = 'ordered' then 'way' else 'done' end,
+    case when l.status = 'cancelled' or l.amount is null then '' when s.counts = 'spent' then 'spent' else 'pipeline' end, l.order_number, l.day, l.notes, l.vendor, l.place, l.who, l.refund_of, l.version
+  from lines l left join ai_ledger_steps() s on s.key = l.status;
+$$;
+
+create or replace function public.ai_need_fin()
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$ begin if not sees_finances() then raise exception 'Only people who can see Finances can see this.' using errcode = '42501'; end if; end; $$;
+
+/** A category and everything under it, in small letters. */
+create or replace function public.ai_budget_under(p text)
+returns text[] language sql stable set search_path = public, pg_temp
+as $$
+  with recursive p(child, parent) as (select lower(btrim(e.key)), lower(btrim(e.value)) from app_settings s, jsonb_each_text(coalesce(s.value #> '{budgets,parents}', '{}')) e where s.key = 'workflow'),
+  down(name) as (select lower(btrim($1)) union select p.child from down join p on p.parent = down.name)
+  select array_agg(name) from down;
+$$;
+
+create or replace function public.aix_finances_purchases(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_season text := coalesce(nullif(a ->> 'season', ''), ai_season()); v_under text[]; v_step text := case when a ? 'step' then ai_ledger_step(a ->> 'step') end; v_rows jsonb; v_sum jsonb;
+  v_grp text := case a ->> 'group' when 'owed_to_people' then 'owed' when 'with_department' then 'dept' when 'on_the_way' then 'way' else a ->> 'group' end;
+begin
+  perform ai_need_fin();
+  if a ? 'category' then v_under := case when a ->> 'category' in ('', 'none') then array[''] else ai_budget_under(a ->> 'category') end; end if;
+  with x as materialized (select l.*, s.label from ai_ledger(case when v_season = 'all' then null else v_season end) l left join ai_ledger_steps() s on s.key = l.status
+    where (v_grp is null or l.grp = v_grp) and (v_step is null or l.status = v_step) and (v_grp is not null or v_step is not null or a -> 'cancelled' = 'true' or l.status <> 'cancelled')
+      and (v_under is null or lower(btrim(l.category)) = any(v_under)) and (a ->> 'vendor' is null or ai_has(l.vendor, ai_words(a ->> 'vendor'))) and (a ->> 'person' is null or ai_has(l.who, ai_words(a ->> 'person')))
+      and (a ->> 'q' is null or ai_has(concat_ws(' ', l.description, l.num, l.vendor, l.order_number, l.notes), ai_words(a ->> 'q')))
+      and (nullif(a ->> 'from', '') is null or l.day >= (a ->> 'from')::date) and (nullif(a ->> 'to', '') is null or l.day <= (a ->> 'to')::date))
+  select (select jsonb_agg(ai_lean(to_jsonb(r))) from (select coalesce(num, purchase_id::text) as id, description, amount, nullif(category, '') as category, label as step, day, case when grp in ('to_submit', 'dept', 'way') and day < os_day(now()) then os_day(now()) - day end as days_waiting, vendor,
+        order_number, place as for_whom, who, case pay when 'owed' then 'owed to them: ' || ai_money(owed) when 'back' then 'paid back' when 'card' then 'team card' end as paid_by_a_member, nullif(refunded, 0) as came_back, refund_of, ai_cut(notes, 300) as notes, version, count(*) over () as "of"
+      from x order by day desc nulls first, num desc nulls last, description limit 50) r),
+    jsonb_build_object('spent', round(coalesce(sum(amount) filter (where counts = 'spent'), 0), 2), 'approved_not_ordered', round(coalesce(sum(amount) filter (where counts = 'pipeline'), 0), 2), 'owed_to_people', round(coalesce(sum(owed) filter (where pay = 'owed'), 0), 2),
+      'groups', (select coalesce(jsonb_object_agg(g, jsonb_build_object('count', n, 'amount', m)), '{}') from (select case grp when 'owed' then 'owed_to_people' when 'dept' then 'with_department' when 'way' then 'on_the_way' else grp end as g, count(*) as n, round(coalesce(sum(case when grp = 'owed' then owed else amount end), 0), 2) as m from x group by 1) z))
+    into v_rows, v_sum from x;
+  return ai_list('purchases', v_rows, a) || jsonb_build_object('season', v_season, 'all_of_them', v_sum);
+end;
+$$;
+
+/** A purchase of Finances' own, by its id or what it's called this season. */
+create or replace function public.ai_purchase(p text)
+returns finance_purchases language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r finance_purchases;
+begin
+  if p ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then select * into r from finance_purchases where id = p::uuid; end if;
+  if r.id is null then select * into r from finance_purchases where id = ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.description, 'also', nullif(x.order_number, ''))), '[]') from finance_purchases x where x.request_id is null and x.season = ai_season()), p, 'purchase in Finances'); end if;
+  if r.request_id is not null then raise exception 'That line is the order %. Change it as an order.', (select request_number from requests where id = r.request_id); end if;
+  return r;
+end;
+$$;
+
+create or replace function public.aix_finances_purchase(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p finance_purchases; l record;
+begin
+  perform ai_need_fin();
+  p := ai_purchase(a ->> 'purchase');
+  select * into l from ai_ledger(p.season) x where x.purchase_id = p.id;
+  return ai_lean(jsonb_build_object('id', p.id, 'description', p.description, 'amount', p.amount, 'category', p.category, 'step', (select label from ai_ledger_steps() where key = l.status), 'vendor', p.vendor, 'for_whom', l.place, 'order_number', p.order_number, 'bought_on', p.purchased_on, 'season', p.season,
+    'notes', p.notes, 'came_back', nullif(l.refunded, 0), 'can_still_come_back', nullif(greatest(l.amount - l.refunded, 0), 0), 'refund_of', l.refund_of, 'files', ai_files('purchase', p.id), 'version', ai_version(to_jsonb(p)), 'link', ai_url('finances/#/finances/purchases')));
+end;
+$$;
+
+/** What the sponsor cards of a season add up from: paid ones, and ones promised (countedCards() in orders/js/seasonMath.js). Empty when the team left Sponsors out for AIs, or for who may not see the board. */
+create or replace function public.ai_sponsor_money(p_season text)
+returns table (id uuid, name text, amount numeric, paid boolean, gift boolean, fund_id uuid, received_on date) language sql stable set search_path = public, pg_temp
+as $$
+  select c.id, c.name, coalesce(c.amount, 0), s.x ->> 'kind' in ('received', 'done'), coalesce(c.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)', c.fund_id, c.received_on
+  from sponsor_cards c join (select y as x from app_settings, jsonb_array_elements(case when jsonb_typeof(value -> 'stages') = 'array' then value -> 'stages' else '[]' end) y where key = 'sponsors') s on s.x ->> 'key' = c.stage
+  where c.season = p_season and not ai_off('sponsors') and (s.x ->> 'kind' in ('received', 'done') or (coalesce(nullif(s.x ->> 'kind', ''), 'open') = 'open' and concat_ws(' ', s.x ->> 'key', s.x ->> 'label') ~* 'commit|pledge|promis'));
+$$;
+
+/** The funding sources of a season with what sponsor cards add to them: seasonFunding() and fundAmounts() in the page's code, checked against them in tests/aiMoney.test.mjs. */
+create or replace function public.ai_sources(p_season text)
+returns table (id uuid, name text, kind text, expected numeric, received numeric, own_received numeric, from_sponsors numeric, due numeric, expected_on date, received_on date, notes text, gift boolean, pos int, version text)
+language sql stable set search_path = public, pg_temp
+as $$
+  with f as (select x.*, coalesce(x.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)' as gift from finance_funds x where x.season = p_season),
+  c as (select * from ai_sponsor_money(p_season))
+  select f.id, f.name, f.kind, round(greatest(coalesce(f.expected, 0), coalesce(f.received, 0) + g.paid + g.due), 2), round(coalesce(f.received, 0) + g.paid, 2), f.received, g.paid, g.due, f.expected_on, f.received_on, f.notes, f.gift, f.position, ai_version(to_jsonb(f) - 'gift')
+  from f cross join lateral (select coalesce(sum(c.amount) filter (where c.paid), 0) as paid, coalesce(sum(c.amount) filter (where not c.paid), 0) as due from c where c.fund_id = f.id and (f.gift or not c.gift)) g;
+$$;
+
+create or replace function public.ai_source(p text, p_season text default null)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name)), '[]') from finance_funds f where f.season = coalesce(p_season, ai_season()) or f.id::text = lower(btrim(p))), p, 'funding source') $$;
+
+/** What is in, promised and still to come in a season, from sources and the Sponsors board together, donated parts apart. */
+create or replace function public.ai_money_in(p_season text)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with s as (select * from ai_sources(p_season)), c as (select c.*, exists (select 1 from s where s.id = c.fund_id) as in_source, exists (select 1 from s where s.id = c.fund_id and s.gift) as in_gift from ai_sponsor_money(p_season) c)
+  select jsonb_build_object('received', round((select coalesce(sum(received), 0) from s where not gift) + b.paid, 2), 'expected', round((select coalesce(sum(expected), 0) from s where not gift) + b.paid + b.due, 2),
+    'sponsors_not_in_a_source', jsonb_build_object('received', b.paid, 'promised', b.due), 'donated_parts', round((select coalesce(sum(received), 0) from s where gift) + (select coalesce(sum(amount), 0) from c where gift and paid and not in_gift), 2))
+  from (select coalesce(sum(amount) filter (where paid), 0) as paid, coalesce(sum(amount) filter (where not paid), 0) as due from c where not gift and not in_source) b;
+$$;
+
+create or replace function public.aix_finances_funding(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_season text := coalesce(nullif(a ->> 'season', ''), ai_season()); today date := os_day(now()); v_one uuid := case when a ? 'source' then ai_source(a ->> 'source', v_season) end;
+begin
+  perform ai_need_fin();
+  return jsonb_build_object('season', v_season, 'totals', ai_money_in(v_season)) || ai_list('sources', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select s.id, s.name, s.kind, s.expected, s.received, nullif(greatest(s.expected - s.received, 0), 0) as to_come, s.expected_on, case when s.expected_on < today and s.expected > s.received and not s.gift then today - s.expected_on end as days_late, nullif(s.from_sponsors, 0) as of_that_from_sponsors, s.gift as donated_parts, ai_cut(s.notes, 1000) as notes,
+      case when v_one is not null or a -> 'payments' = 'true' then (select jsonb_agg(ai_lean(jsonb_build_object('id', y.id, 'on', y.received_on, 'amount', y.amount, 'note', y.note)) order by y.received_on desc, y.created_at desc) from (select * from finance_payments y where y.fund_id = s.id order by y.received_on desc limit 50) y) end as payments, s.version, count(*) over () as "of"
+    from ai_sources(v_season) s where (v_one is null or s.id = v_one) and (a -> 'late' is distinct from 'true' or (s.expected_on < today and s.expected > s.received and not s.gift)) order by s.pos, s.name limit 50) r), a)
+    || case when ai_off('sponsors') then '{"left_out": "What sponsors gave: the team left Sponsors out for AIs."}'::jsonb else '{}' end;
+end;
+$$;
+
+/** The 12 months of a season, August to July, with what came in and went out: seasonMonths() in orders/js/financeMath.js, checked against it. */
+create or replace function public.ai_months(p_season text)
+returns table (month text, came_in numeric, went_out numeric, expected numeric) language sql stable set search_path = public, pg_temp
+as $$
+  with m as (select to_char(make_date(left(p_season, 4)::int, 8, 1) + make_interval(months => i), 'YYYY-MM') as k from generate_series(0, 11) i where p_season ~ '^\d{4}-\d{4}$'),
+  edge as (select min(k) as first, max(k) as last from m), s as (select * from ai_sources(p_season) where not gift),
+  moved as (
+    select received_on as d, amount as i, 0::numeric as o, 0::numeric as e from finance_payments y where fund_id in (select id from s)
+    union all select s.received_on, coalesce(s.own_received, 0) - coalesce((select sum(amount) from finance_payments y where y.fund_id = s.id), 0), 0, 0 from s
+    union all select c.received_on, c.amount, 0, 0 from ai_sponsor_money(p_season) c where c.paid and not c.gift and not exists (select 1 from ai_sources(p_season) g where g.id = c.fund_id and g.gift)
+    union all select l.day, 0, l.amount, 0 from ai_ledger(p_season) l where l.counts = 'spent'
+    union all select s.expected_on, 0, 0, greatest(s.expected - s.received, 0) from s where s.expected_on >= os_day(now()))
+  select x.k, coalesce(sum(i), 0), coalesce(sum(o), 0), coalesce(sum(e), 0) from (select k from m union all select '') x left join (select *, case when d is null then '' else least(greatest(to_char(d, 'YYYY-MM'), first), last) end as mk from moved, edge) t on t.mk = x.k group by x.k order by x.k = '', x.k;
+$$;
+
+create or replace function public.aix_finances_months(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_season text := coalesce(nullif(a ->> 'season', ''), ai_season());
+begin
+  perform ai_need_fin();
+  if v_season !~ '^\d{4}-\d{4}$' then raise exception 'The season''s name doesn''t say its years, like 2026-2027.'; end if;
+  return (select jsonb_build_object('season', v_season, 'months', jsonb_agg(ai_lean(jsonb_build_object('month', month, 'came_in', round(came_in, 2), 'went_out', round(went_out, 2), 'in_minus_out_so_far', total, 'still_expected', nullif(expected, 0))) order by month) filter (where month <> ''),
+      'without_a_date', (select jsonb_build_object('came_in', came_in, 'went_out', went_out) from ai_months(v_season) where month = ''))
+    from (select *, round(sum(came_in - went_out) over (order by month = '', month), 2) as total from ai_months(v_season)) z);
+end;
+$$;
+
+create or replace function public.aix_finances_season(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_season text := coalesce(nullif(a ->> 'season', ''), ai_season()); v_now boolean := v_season = ai_season(); v_past jsonb; v_b jsonb; v_in jsonb; v_spent numeric; v_wait numeric; n finance_seasons;
+begin
+  perform ai_need_fin();
+  if not v_now then
+    v_past := finished_season(v_season);
+    select budgets into v_b from season_budgets where season = v_season;
+    v_b := coalesce(v_past #> '{kept,budgets}', v_b);
+  else select value -> 'budgets' into v_b from app_settings where key = 'workflow'; end if;
+  v_in := ai_money_in(v_season);
+  select coalesce(sum(amount) filter (where counts = 'spent'), 0), coalesce(sum(amount) filter (where counts = 'pipeline'), 0) into v_spent, v_wait from ai_ledger(v_season);
+  select * into n from finance_seasons where season = v_season;
+  return jsonb_build_object('season', v_season, 'ended', not v_now, 'came_in', v_in -> 'received', 'expected', v_in -> 'expected', 'donated_parts', v_in -> 'donated_parts', 'spent', round(v_spent, 2), 'approved_not_ordered', round(v_wait, 2), 'left_over', round((v_in ->> 'received')::numeric - v_spent, 2),
+      'budgets', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('category', e.key, 'budget', e.value, 'under', (v_b -> 'parents') ->> e.key)) order by e.key), '[]') from jsonb_each_text(coalesce(v_b -> 'amounts', '{}')) e where e.value <> ''),
+      'notes', ai_cut(coalesce(n.notes, ''), 20000), 'notes_version', ai_version(to_jsonb(coalesce(n.notes, ''))),
+      'seasons', (select jsonb_agg(distinct s order by s) from (select season as s from requests where season <> '' union select season from finance_purchases where season <> '' union select season from finance_funds where season <> '') y))
+    || case when v_now then '{}' else jsonb_build_object('came_late', v_past -> 'late') end;
+end;
+$$;
+
+create or replace function public.aix_finances_budget_moves(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  perform ai_need_fin();
+  return ai_list('moves', (select jsonb_agg(ai_lean(to_jsonb(r))) from (select m.from_name as "from", m.to_name as "to", m.amount, m.note, m.moved_by_name as by, ai_when(m.moved_at) as at, count(*) over () as "of" from budget_moves m
+    where m.season = coalesce(nullif(a ->> 'season', ''), ai_season()) and (a ->> 'category' is null or lower(btrim(a ->> 'category')) in (lower(m.from_name), lower(m.to_name))) order by m.moved_at desc limit 50) r), a);
+end;
+$$;
+
+create or replace function public.ai_trip(p text)
+returns uuid language sql stable set search_path = public, pg_temp
+as $$ select ai_one((select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name)), '[]') from finance_trips t where t.season = ai_season() or t.id::text = lower(btrim(p))), p, 'competition') $$;
+
+/** What a competition owes each person: what trip_pay_back pays (ready), and what still misses its receipt. */
+create or replace function public.ai_trip_owed(p_trip uuid)
+returns table (person uuid, name text, ready numeric, n int, missing numeric, orders jsonb) language sql stable set search_path = public, pg_temp
+as $$
+  select r.paid_by, max(r.paid_by_name), coalesce(sum(o.owed) filter (where f.there), 0), (count(*) filter (where f.there))::int, coalesce(sum(o.owed) filter (where not f.there), 0),
+    coalesce(jsonb_agg(r.request_number order by r.request_number) filter (where not f.there), '[]')
+  from requests r cross join lateral (select owed_back(r.id) as owed) o cross join lateral (select exists (select 1 from attachments x where x.request_id = r.id and x.path is not null and (x.mime like 'image/%' or x.mime = 'application/pdf' or x.file_name ~* '\.(pdf|png|jpe?g|webp|gif)$')) as there) f
+  where r.trip_id = p_trip and r.status = 'Received' and r.paid_back_on is null and not r.team_card and o.owed > 0 and sees_finances() group by r.paid_by;
+$$;
+
+create or replace function public.aix_finances_competitions(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_one uuid := case when a ? 'competition' then ai_trip(a ->> 'competition') end;
+begin
+  perform ai_need_fin();
+  return ai_list('competitions', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select t.id, t.name, t.starts_on, t.ends_on, t.closed_at is not null as closed, t.category, t.kinds, t.free_limit as nobody_approves_up_to, x.spent, greatest(t.free_limit - x.spent, 0) as left_before_approval, x.waiting,
+      (select jsonb_agg(to_jsonb(k)) from (select nullif(r.trip_kind, '') as kind, round(sum(ai_order_total(r.id)), 2) as spent, count(*) as purchases from requests r where r.trip_id = t.id and r.status = 'Received' group by 1 order by 2 desc) k) as by_kind,
+      (select jsonb_agg(ai_lean(jsonb_build_object('person', o.name, 'owed', o.ready, 'receipt_missing_for', nullif(o.missing, 0), 'those_orders', o.orders)) order by o.name) from ai_trip_owed(t.id) o) as people, ai_version(to_jsonb(t)) as version, count(*) over () as "of"
+    from finance_trips t cross join lateral (select coalesce(sum(ai_order_total(r.id)) filter (where r.status = 'Received'), 0) as spent, count(*) filter (where r.status = 'Submitted') as waiting from requests r where r.trip_id = t.id) x
+    where (v_one is null and (a -> 'all' = 'true' or t.season = ai_season())) or t.id = v_one order by t.closed_at is not null, t.starts_on desc limit 50) r), a);
+end;
+$$;
+
+create or replace function public.aix_finances_settings(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := coalesce((select value from app_settings where key = 'ledger'), '{}');
+begin
+  perform ai_need_fin();
+  return jsonb_build_object('category_notes', coalesce(v -> 'categoryNotes', '{}'), 'steps', (select jsonb_agg(jsonb_build_object('step', label, 'counts_as', case counts when 'pipeline' then 'approved' when 'none' then 'nothing' else counts end, 'hidden', hidden) order by n) from ai_ledger_steps()),
+    'who_sees_steps_in_orders', coalesce(v ->> 'showStepsInOrders', 'finances'), 'version', ai_version(v));
+end;
+$$;
+
+create or replace function public.aix_finances_deleted(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_deleted_list(array['purchase', 'fund'], a) $$;
+create or replace function public.aix_finances_put_back(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_put_back(array['purchase', 'fund'], a); end; $$;
+
+-- ---- Finances: changes ----------------------------------------------------------------------------------------------------------
+
+/** The fields of a purchase as the page's function takes them, checked: a real category, division or subsystem and step, more than $0. p_done: may it be a step that counts as spent (Received, Paid)? */
+create or replace function public.ai_purchase_fields(a jsonb, p_done boolean default false)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; v_step text := case when a ? 'step' then ai_ledger_step(a ->> 'step') end; o jsonb;
+begin
+  if a ? 'description' and btrim(a ->> 'description') = '' then raise exception 'Say what was bought.'; end if;
+  if a ? 'amount' and (a ->> 'amount')::numeric <= 0 then raise exception 'Enter an amount more than $0. Money that came back is a refund: finances_refund.'; end if;
+  if not p_done and v_step is not null and v_step <> 'ordered' and exists (select 1 from ai_ledger_steps() where key = v_step and counts <> 'pipeline') then
+    raise exception 'The person confirms that on the website: prepare it with finances_purchase_done.';
+  end if;
+  v := jsonb_strip_nulls(jsonb_build_object('description', a -> 'description', 'amount', case when a ? 'amount' then to_jsonb(round((a ->> 'amount')::numeric, 2)::text) end, 'vendor', a -> 'vendor', 'order_number', a -> 'order_number', 'purchased_on', a -> 'on', 'notes', a -> 'notes',
+    'category', case when a ? 'category' then ai_budget_name(a ->> 'category') end, 'dept_status', v_step));
+  if a ? 'for_whom' then
+    if btrim(a ->> 'for_whom') = '' then v := v || '{"subsystem_id": "", "division_id": ""}';
+    else
+      o := ai_org(a ->> 'for_whom');
+      v := v || jsonb_build_object('subsystem_id', case when o ? 'division' then '' else o -> 'subs' ->> 0 end, 'division_id', coalesce(o ->> 'division', ''));
+    end if;
+  end if;
+  return v;
+end;
+$$;
+
+create or replace function public.aix_finances_add_purchase(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v jsonb := '{"purchased_on": ""}' || ai_purchase_fields(a); v_same uuid; r jsonb;
+begin
+  if not v ? 'amount' then raise exception 'Say what it cost.'; end if;
+  if v ->> 'purchased_on' = '' then v := v || jsonb_build_object('purchased_on', os_day(now())); end if;
+  select id into v_same from finance_purchases p where p.request_id is null and p.season = ai_season() and lower(btrim(p.description)) = lower(btrim(v ->> 'description')) and p.amount = (v ->> 'amount')::numeric and p.purchased_on = (v ->> 'purchased_on')::date limit 1;
+  if v_same is not null and a -> 'another' is distinct from 'true' then raise exception 'That is there already (id %). If it was bought twice, send "another": true.', v_same; end if;
+  r := os_save_once(gen_random_uuid(), 'purchase', jsonb_build_object('fields', v)) -> 'result';
+  return jsonb_build_object('done', 'Added: ' || (v ->> 'description') || ', ' || ai_money((v ->> 'amount')::numeric) || '.', 'id', r -> 'id', 'receipt', 'A receipt is added on its page.', 'undo', 'finances_delete_purchase');
+end;
+$$;
+
+create or replace function public.aix_finances_change_purchases(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare x jsonb; v_list jsonb := '[]'; v_fields jsonb; p finance_purchases; v_req uuid; v jsonb; v_was jsonb := '[]'; v_num text; v_line text;
+begin
+  for x in select * from jsonb_array_elements(a -> 'purchases') loop
+    v_fields := ai_purchase_fields(x);
+    if v_fields = '{}' then raise exception 'Say what to change on %.', x ->> 'id'; end if;
+    if x ->> 'id' ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' and exists (select 1 from finance_purchases where id = (x ->> 'id')::uuid and request_id is null) then
+      p := ai_purchase(x ->> 'id');
+      if p.amount < 0 and v_fields ? 'amount' then raise exception '% is a refund. Delete it and record it again to change its amount.', p.description; end if;
+      v := ai_changed(to_jsonb(p), x ->> 'version', case when v_fields ? 'amount' then v_fields || jsonb_build_object('amount', (v_fields ->> 'amount')::numeric) else v_fields end, coalesce(nullif(p.description, ''), 'That purchase'));
+      if v_fields ? 'amount' and (v_fields ->> 'amount')::numeric < coalesce((select l.refunded from ai_ledger(p.season) l where l.purchase_id = p.id), 0) then raise exception 'More than that came back for % already.', p.description; end if;
+      v_list := v_list || jsonb_build_object('id', p.id, 'fields', v_fields, 'expected', p.updated_at);
+      v_was := v_was || (jsonb_build_object('id', p.id) || (v -> 'was'));
+    else
+      v_req := ai_order(x ->> 'id');
+      if v_fields - array['category', 'dept_status', 'notes'] <> '{}' then raise exception 'For the order % only the category, the step and the Treasurer''s note are changed here. The rest is changed on the order.', x ->> 'id'; end if;
+      select request_number into v_num from requests where id = v_req;
+      p := null;
+      select * into p from finance_purchases where request_id = v_req;
+      if x ->> 'version' is distinct from ai_version(case when p.id is null then '{}' else to_jsonb(p) end) then raise exception '% was changed since you read it, or no "version" came with it, so nothing was saved. Look it up again.', v_num using errcode = 'OS409'; end if;
+      if v_fields ? 'category' then
+        v_line := coalesce((select data ->> 'budget_line' from requests where id = v_req), '');
+        if ai_line_field() = 'budget_line' then v_list := v_list || jsonb_build_object('request_id', v_req, 'line', v_fields -> 'category', 'was', v_line); v_fields := v_fields - 'category'; end if;
+        v_was := v_was || jsonb_build_object('id', v_num, 'category', v_line);
+      end if;
+      if v_fields <> '{}' then
+        v_list := v_list || (jsonb_build_object('id', p.id, 'request_id', v_req, 'fields', v_fields, 'expected', p.updated_at));
+        v_was := v_was || jsonb_build_object('id', v_num, 'step', p.dept_status, 'notes', p.notes);
+      end if;
+    end if;
+  end loop;
+  perform save_purchases(v_list);
+  return jsonb_build_object('done', jsonb_array_length(a -> 'purchases') || case when jsonb_array_length(a -> 'purchases') = 1 then ' purchase was changed.' else ' purchases were changed.' end, 'was', v_was);
+end;
+$$;
+
+create or replace function public.aix_finances_save_source(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f finance_funds; v jsonb := jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'kind', a -> 'kind', 'expected', case when a ? 'expected' then to_jsonb(round((a ->> 'expected')::numeric, 2)::text) end, 'expected_on', a -> 'expected_on', 'notes', a -> 'notes')); x jsonb; v_id uuid;
+begin
+  if not a ? 'source' then
+    if btrim(coalesce(a ->> 'name', '')) = '' then raise exception 'Give the source a "name", or say which "source" to change.'; end if;
+    if exists (select 1 from finance_funds where season = ai_season() and lower(btrim(name)) = lower(btrim(a ->> 'name'))) then raise exception 'There is a source called "%" this season already. Send it as "source" to change it.', a ->> 'name'; end if;
+    v_id := (save_fund_checked(null, v, null) ->> 'id')::uuid;
+    return jsonb_build_object('done', 'Added: ' || (a ->> 'name') || '. Money that came in is recorded with finances_money_in.', 'id', v_id);
+  end if;
+  v_id := ai_source(a ->> 'source');
+  perform ai_hold('fund', v_id);
+  select * into f from finance_funds where id = v_id;
+  x := ai_changed(to_jsonb(f), a ->> 'version', case when v ? 'expected' then v || jsonb_build_object('expected', (v ->> 'expected')::numeric) else v end, 'The source ' || f.name);
+  perform save_fund_checked(v_id, v, f.updated_at);
+  return jsonb_build_object('done', f.name || ' was changed.', 'was', x -> 'was');
+end;
+$$;
+
+create or replace function public.aix_finances_add_link(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin return ai_add_link('purchase', p.id, a); end; $$;
+
+create or replace function public.aix_finances_category_note(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare s app_settings; v jsonb; v_name text := ai_budget_name(a ->> 'category'); v_key text;
+begin
+  if v_name = '' then raise exception 'Say which category.'; end if;
+  select * into s from app_settings where key = 'ledger';
+  s.value := coalesce(s.value, '{}');
+  select k into v_key from jsonb_object_keys(coalesce(s.value -> 'categoryNotes', '{}')) k where lower(btrim(k)) = lower(v_name) limit 1;
+  v := ai_changed(s.value, a ->> 'version', jsonb_build_object(coalesce(v_key, v_name), btrim(a ->> 'note')), 'The settings of Finances', '{categoryNotes}');
+  v := jsonb_set(v, '{save,categoryNotes}', (select coalesce(jsonb_object_agg(k, x), '{}') from jsonb_each(v #> '{save,categoryNotes}') y(k, x) where x <> '""'));
+  perform update_settings_checked('ledger', v -> 'save', s.updated_at);
+  return jsonb_build_object('done', case when btrim(a ->> 'note') = '' then 'The note on ' || v_name || ' was taken off.' else 'The note on ' || v_name || ' was saved.' end, 'was', v -> 'was');
+end;
+$$;
+
+create or replace function public.aix_finances_season_note(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_was text;
+begin
+  perform ai_hold('season', null);
+  v_was := coalesce((select notes from finance_seasons where season = ai_season()), '');
+  if a ? 'add' then
+    if a ? 'text' then raise exception 'Send "add" or "text", not both.'; end if;
+    perform save_finance_season(ai_season(), jsonb_build_object('notes', concat_ws(E'\n', nullif(v_was, ''), a ->> 'add')));
+    return jsonb_build_object('done', 'Added to the notes of ' || ai_season() || '.');
+  end if;
+  if not a ? 'text' then raise exception 'Say what to "add", or send the whole new "text".'; end if;
+  perform ai_changed(jsonb_build_object('notes', v_was), case when a ->> 'version' = ai_version(to_jsonb(v_was)) then ai_version(jsonb_build_object('notes', v_was)) else coalesce(a ->> 'version', '') end, jsonb_build_object('notes', a -> 'text'), 'The notes of the season');
+  perform save_finance_season(ai_season(), jsonb_build_object('notes', a ->> 'text'));
+  return jsonb_build_object('done', 'The notes of ' || ai_season() || ' were changed.', 'was', ai_cut(v_was, 5000));
+end;
+$$;
+
+create or replace function public.aix_finances_competition_close(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid := ai_trip(a ->> 'competition');
+begin
+  perform close_trip(v_id, (a ->> 'closed')::boolean);
+  return jsonb_build_object('done', (select name from finance_trips where id = v_id) || case when (a ->> 'closed')::boolean then ' is closed: nobody can add purchases to it.' else ' is open again.' end);
+end;
+$$;
+
+-- ---- Finances: the person confirms -------------------------------------------------------------------------------------------------
+
+create or replace function public.ai_purchase_card(p finance_purchases, a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('name', coalesce(nullif(p.description, ''), 'A purchase without a name'), 'link', 'finances/#/finances/purchases', 'record', jsonb_build_object('table', 'finance_purchases', 'id', p.id), 'print', ai_version(to_jsonb(p)), 'fields', a || jsonb_build_object('purchase', p.id),
+    'rows', jsonb_build_array(jsonb_build_array('Cost', ai_money(p.amount)), jsonb_build_array('Category', p.category), jsonb_build_array('Vendor', p.vendor), jsonb_build_array('Bought on', p.purchased_on)));
+$$;
+
+create or replace function public.aix_finances_purchase_done_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p finance_purchases := ai_purchase(a ->> 'purchase'); v_step text := ai_ledger_step(a ->> 'step');
+begin
+  if a ->> 'version' is distinct from ai_version(to_jsonb(p)) then raise exception 'It was changed since you read it, or no "version" came with it. Look it up again.' using errcode = 'OS409'; end if;
+  if v_step = p.dept_status then raise exception 'It is at that step already.'; end if;
+  return ai_purchase_card(p, a) || jsonb_build_object('title', 'Change the step of this purchase?', 'yes', 'Change it', 'before', (select label from ai_ledger_steps() where key = p.dept_status), 'after', (select label from ai_ledger_steps() where key = v_step));
+end;
+$$;
+create or replace function public.aix_finances_purchase_done(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare p finance_purchases := ai_purchase(a ->> 'purchase'); begin perform save_purchase_checked(p.id, jsonb_build_object('dept_status', ai_ledger_step(a ->> 'step')), p.updated_at); return '{}'; end; $$;
+
+/** What a refund is for: the ledger line of an order or a purchase, and how much can still come back. */
+create or replace function public.ai_refund_for(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare l record; v_req uuid; p finance_purchases;
+begin
+  if (a ? 'order') = (a ? 'purchase') then raise exception 'Say which "order" or which "purchase" the money came back for.'; end if;
+  if a ? 'order' then v_req := ai_order(a ->> 'order'); else p := ai_purchase(a ->> 'purchase'); end if;
+  select * into l from ai_ledger(null) x where case when v_req is not null then x.request_id = v_req else x.purchase_id = p.id end;
+  if l is null or l.counts <> 'spent' then raise exception 'Nothing was spent on that, so nothing can come back for it.'; end if;
+  if l.pay = 'back' then raise exception 'They were paid back for it already. Undo that first, then record the refund.'; end if;
+  if (a ->> 'amount')::numeric <= 0 then raise exception 'Enter an amount more than $0.'; end if;
+  if round((a ->> 'amount')::numeric, 2) > greatest(0, round(l.amount - l.refunded, 2)) then raise exception 'At most % can still come back for it: it cost %, and % came back.', ai_money(greatest(0, l.amount - l.refunded)), ai_money(l.amount), ai_money(l.refunded); end if;
+  return to_jsonb(l);
+end;
+$$;
+create or replace function public.aix_finances_refund_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare l jsonb := ai_refund_for(a);
+begin
+  return jsonb_build_object('title', 'Record this refund?', 'yes', 'Record it', 'name', concat_ws(': ', l ->> 'num', l ->> 'description'), 'link', case when l ->> 'num' is null then 'finances/#/finances/purchases' else 'orders/#/requests/' || (l ->> 'num') end,
+    'before', ai_money((l ->> 'amount')::numeric - (l ->> 'refunded')::numeric) || ' after what came back so far', 'after', ai_money((l ->> 'amount')::numeric - (l ->> 'refunded')::numeric - (a ->> 'amount')::numeric),
+    'rows', jsonb_build_array(jsonb_build_array('Came back', ai_money((a ->> 'amount')::numeric)), jsonb_build_array('On', coalesce(nullif(a ->> 'on', ''), 'the day you confirm')), jsonb_build_array('Category', l ->> 'category')),
+    'warning', case when l ->> 'pay' = 'owed' then (l ->> 'who') || ' is owed that much less.' end, 'print', ai_version(l), 'fields', a || case when a ? 'order' then jsonb_build_object('order', l -> 'request_id') else jsonb_build_object('purchase', l -> 'purchase_id') end)
+    || jsonb_build_object('record', case when a ? 'order' then jsonb_build_object('table', 'requests', 'id', l -> 'request_id') else jsonb_build_object('table', 'finance_purchases', 'id', l -> 'purchase_id') end);
+end;
+$$;
+create or replace function public.aix_finances_refund(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare l jsonb := ai_refund_for(a); p finance_purchases;
+begin
+  select * into p from finance_purchases where id = (l ->> 'purchase_id')::uuid;
+  perform os_save_once(gen_random_uuid(), 'purchase', jsonb_build_object('fields', jsonb_build_object('season', ai_season(), 'description', left('Refund: ' || coalesce((l ->> 'num') || ' ', '') || (l ->> 'description'), 200), 'amount', (-round((a ->> 'amount')::numeric, 2))::text,
+    'category', l -> 'category', 'dept', l -> 'dept', 'order_number', l -> 'order_number', 'vendor', l -> 'vendor', 'subsystem_id', coalesce(p.subsystem_id::text, ''), 'division_id', case when p.subsystem_id is null then coalesce(p.division_id::text, '') else '' end,
+    'purchased_on', coalesce(nullif(a ->> 'on', ''), os_day(now())::text), 'dept_status', 'received', 'notes', concat_ws(' ', a ->> 'note', ai_confirmed_note()), 'refund_of', coalesce(l ->> 'request_id', ''))));
+  return '{}';
+end;
+$$;
+
+create or replace function public.ai_fund_card(f finance_funds, a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('name', f.name || ' (' || f.season || ')', 'link', 'finances/#/finances/funding', 'record', jsonb_build_object('table', 'finance_funds', 'id', f.id), 'print', ai_version(to_jsonb(f)), 'fields', a || jsonb_build_object('source', f.id)) $$;
+
+create or replace function public.aix_finances_money_in_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare f finance_funds;
+begin
+  select * into f from finance_funds where id = ai_source(a ->> 'source');
+  return ai_fund_card(f, a) || jsonb_build_object('title', 'Did this money come in?', 'yes', 'Record it', 'before', ai_money(f.received) || ' in so far', 'after', ai_money(coalesce(f.received, 0) + (a ->> 'amount')::numeric),
+    'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money((a ->> 'amount')::numeric)), jsonb_build_array('Came in on', a ->> 'on'), jsonb_build_array('Expected in all', ai_money(f.expected))));
+end;
+$$;
+create or replace function public.aix_finances_money_in(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform add_fund_payment(ai_source(a ->> 'source'), round((a ->> 'amount')::numeric, 2)::text, a ->> 'on', coalesce(a ->> 'note', '')); return '{}'; end; $$;
+
+create or replace function public.aix_finances_money_in_remove_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_fund_card(f, a) || jsonb_build_object('title', 'Take this payment off?', 'yes', 'Take it off', 'before', ai_money(f.received) || ' in so far', 'after', ai_money(coalesce(f.received, 0) - y.amount), 'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(y.amount)), jsonb_build_array('Came in on', y.received_on), jsonb_build_array('Note', y.note)),
+    'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_payments', 'id', y.id), 'fields', a) from finance_payments y join finance_funds f on f.id = y.fund_id where y.id = (a ->> 'id')::uuid $$;
+create or replace function public.aix_finances_money_in_remove(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform delete_fund_payment((a ->> 'id')::uuid); return '{}'; end; $$;
+
+create or replace function public.aix_finances_delete_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p finance_purchases; f finance_funds;
+begin
+  if (a ? 'purchase') = (a ? 'source') then raise exception 'Say which "purchase" or which "source".'; end if;
+  if a ? 'purchase' then
+    p := ai_purchase(a ->> 'purchase');
+    return ai_purchase_card(p, a) || jsonb_build_object('title', 'Delete this purchase?', 'yes', 'Delete it', 'after', 'Gone from Finances', 'warning', 'It can be put back for 90 days.');
+  end if;
+  select * into f from finance_funds where id = ai_source(a ->> 'source');
+  return ai_fund_card(f, a) || jsonb_build_object('title', 'Delete this funding source?', 'yes', 'Delete it', 'after', 'Gone from Finances', 'rows', jsonb_build_array(jsonb_build_array('Received', ai_money(f.received)), jsonb_build_array('Payments', (select count(*) from finance_payments y where y.fund_id = f.id))),
+    'warning', 'Its payments go with it. It can be put back for 90 days.');
+end;
+$$;
+create or replace function public.aix_finances_delete(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare p finance_purchases;
+begin
+  if a ? 'purchase' then p := ai_purchase(a ->> 'purchase'); perform delete_purchase(p.id); else perform delete_fund(ai_source(a ->> 'source')); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_finances_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('purchase', a) $$;
+create or replace function public.aix_finances_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'finances/#/finances/purchases'); end; $$;
+
+-- ---- Budgets: the person confirms ----------------------------------------------------------------------------------------------------
+
+create or replace function public.ai_budgets()
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select coalesce((select value -> 'budgets' from app_settings where key = 'workflow' and sees_finances()), '{}') $$;
+/** What every confirm page about the budgets shows and holds. */
+create or replace function public.ai_budget_card(p_name text, a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('name', p_name, 'link', 'finances/#/finances/budget', 'record', '{"table": "app_settings", "id": "workflow", "column": "key"}'::jsonb, 'print', ai_version(ai_budgets()), 'fields', a) $$;
+create or replace function public.ai_budget_amount(p text)
+returns numeric language sql stable set search_path = public, pg_temp
+as $$ select nullif(e.value, '')::numeric from jsonb_each_text(coalesce(ai_budgets() -> 'amounts', '{}')) e where lower(btrim(e.key)) = lower(btrim(p)) limit 1 $$;
+
+create or replace function public.aix_finances_budget_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_new boolean := not lower(btrim(a ->> 'category')) = any(array(select lower(x) from unnest(ai_budget_names()) x)); v_name text := case when v_new then btrim(a ->> 'category') else ai_budget_name(a ->> 'category') end;
+begin
+  if v_name = '' then raise exception 'Say which category.'; end if;
+  if v_new and a -> 'new' is distinct from 'true' then perform ai_budget_name(v_name); end if;
+  if not a ? 'amount' and not a ? 'under' then raise exception 'Say the new "amount", or what it goes "under".'; end if;
+  return ai_budget_card(v_name, a || jsonb_build_object('category', v_name)) || jsonb_build_object('title', case when v_new then 'Add this budget category?' else 'Change this budget?' end, 'yes', case when v_new then 'Add it' else 'Change it' end,
+    'before', case when v_new then 'Not there yet' else coalesce(ai_money(ai_budget_amount(v_name)), 'No budget') || coalesce(', under ' || (select x from ai_budget_over(v_name) x limit 1), '') end,
+    'after', case when a ? 'amount' then ai_money((a ->> 'amount')::numeric) else coalesce(ai_money(ai_budget_amount(v_name)), 'No budget') end || case when a ? 'under' then case when a ->> 'under' = '' then ', at the top' else ', under ' || ai_budget_name(a ->> 'under') end else coalesce(', under ' || (select x from ai_budget_over(v_name) x limit 1), '') end,
+    'warning', 'This sets the amount. To move money from one category to another and keep a note of it, use a budget move instead.');
+end;
+$$;
+create or replace function public.aix_finances_budget(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare b jsonb; v_name text := btrim(a ->> 'category'); v_key text;
+begin
+  perform ai_hold('budgets', null);
+  b := ai_budgets();
+  if a ? 'amount' then
+    select k into v_key from jsonb_object_keys(coalesce(b -> 'amounts', '{}')) k where lower(btrim(k)) = lower(v_name) limit 1;
+    b := jsonb_set(b, '{amounts}', coalesce(b -> 'amounts', '{}') || jsonb_build_object(coalesce(v_key, v_name), to_char((a ->> 'amount')::numeric, 'FM999999990.00')));
+  end if;
+  if a ? 'under' then
+    b := jsonb_set(b, '{parents}', (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(coalesce(b -> 'parents', '{}')) x(k, v) where lower(btrim(k)) <> lower(v_name)) || case when a ->> 'under' = '' then '{}' else jsonb_build_object(v_name, ai_budget_name(a ->> 'under')) end);
+  end if;
+  if not exists (select 1 from jsonb_array_elements_text(coalesce(b -> 'order', '[]')) x where lower(btrim(x)) = lower(v_name)) then b := jsonb_set(b, '{order}', coalesce(b -> 'order', '[]') || to_jsonb(v_name)); end if;
+  perform set_budgets(b);
+  return '{}';
+end;
+$$;
+
+create or replace function public.aix_finances_budget_move_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_from text := ai_budget_name(a ->> 'from'); v_to text := ai_budget_name(a ->> 'to'); m numeric := (a ->> 'amount')::numeric;
+begin
+  return ai_budget_card(v_from || ' → ' || v_to, a || jsonb_build_object('from', v_from, 'to', v_to)) || jsonb_build_object('title', 'Move this budget?', 'yes', 'Move it', 'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(m))),
+    'before', v_from || ' ' || coalesce(ai_money(ai_budget_amount(v_from)), 'none') || ', ' || v_to || ' ' || coalesce(ai_money(ai_budget_amount(v_to)), 'none'), 'warning', 'It stays in the list of moves, with your name and the note.');
+end;
+$$;
+create or replace function public.aix_finances_budget_move(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform move_budget(a ->> 'from', a ->> 'to', (a ->> 'amount')::numeric, left(concat_ws(' ', a ->> 'note', ai_confirmed_note()), 500)); return '{}'; end; $$;
+
+create or replace function public.aix_finances_budget_rename_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_name text := ai_budget_name(a ->> 'category'); v_del boolean := coalesce(a -> 'delete' = 'true', false); v_to text := btrim(coalesce(a ->> 'to', '')); v_into boolean; v_n int;
+begin
+  if v_name = '' then raise exception 'Say which category.'; end if;
+  select count(*) into v_n from ai_ledger(ai_season()) l where lower(btrim(l.category)) = lower(v_name);
+  v_into := v_to <> '' and lower(v_to) = any(array(select lower(x) from unnest(ai_budget_names()) x)) and lower(v_to) <> lower(v_name);
+  if v_into then v_to := ai_budget_name(v_to); end if;
+  if v_del and v_n > 0 and v_to = '' then raise exception '% purchases are in "%". Say in "to" which category they go to.', v_n, v_name; end if;
+  if v_del and v_to <> '' and not v_into then raise exception 'There is no other budget category "%" to move them to.', v_to; end if;
+  if not v_del and (v_to = '' or v_to = v_name) then raise exception 'Say its new name in "to".'; end if;
+  return ai_budget_card(v_name, a || jsonb_build_object('category', v_name, 'to', v_to)) || jsonb_build_object('title', case when v_del then 'Delete this budget category?' when v_into then 'Combine these budget categories?' else 'Rename this budget category?' end,
+    'yes', case when v_del then 'Delete it' when v_into then 'Combine them' else 'Rename it' end, 'before', v_name || ', ' || coalesce(ai_money(ai_budget_amount(v_name)), 'no budget'),
+    'after', case when v_del then case when v_to = '' then 'Gone' else 'Gone. Its purchases go to ' || v_to end when v_into then v_to || ', ' || ai_money(coalesce(ai_budget_amount(v_name), 0) + coalesce(ai_budget_amount(v_to), 0)) else v_to end,
+    'rows', jsonb_build_array(jsonb_build_array('Purchases in it this season', v_n)), 'twice', v_del or v_into, 'warning', case when v_into and not v_del then 'Combining can''t be undone.' when v_del then 'Its budget goes with it.' end);
+end;
+$$;
+create or replace function public.aix_finances_budget_rename(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_from text := a ->> 'category'; v_to text := coalesce(a ->> 'to', ''); v_del boolean := coalesce(a -> 'delete' = 'true', false); b jsonb; s app_settings; v_key text; v_other text; v_text text; v_notes jsonb;
+begin
+  -- the same steps as moveCategory() in orders/js/views/financeEditBudgets.js, here all or none
+  perform ai_hold('budgets', null);
+  if v_del and v_to = '' then
+    b := ai_budgets();
+    perform set_budgets(b || jsonb_build_object('amounts', (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(coalesce(b -> 'amounts', '{}')) x(k, v) where lower(btrim(k)) <> lower(btrim(v_from))),
+      'order', (select coalesce(jsonb_agg(x order by o), '[]') from jsonb_array_elements_text(coalesce(b -> 'order', '[]')) with ordinality y(x, o) where lower(btrim(x)) <> lower(btrim(v_from)))));
+  else perform rename_category(v_from, v_to, v_del); end if;
+  perform budget_rename_parents(v_from, case when v_del then '' else v_to end, v_del);
+  -- its note comes along
+  select * into s from app_settings where key = 'ledger';
+  v_notes := coalesce(s.value -> 'categoryNotes', '{}');
+  select k into v_key from jsonb_object_keys(v_notes) k where lower(btrim(k)) = lower(btrim(v_from)) limit 1;
+  if v_key is not null and has_permission('finances.edit') then
+    v_text := v_notes ->> v_key;
+    v_notes := v_notes - v_key;
+    if not v_del then
+      select k into v_other from jsonb_object_keys(v_notes) k where lower(btrim(k)) = lower(btrim(v_to)) limit 1;
+      v_notes := v_notes || jsonb_build_object(coalesce(v_other, v_to), case when v_other is null then v_text else (v_notes ->> v_other) || E'\n' || v_text end);
+    end if;
+    perform update_settings_checked('ledger', s.value || jsonb_build_object('categoryNotes', v_notes), s.updated_at);
+  end if;
+  return '{}';
+end;
+$$;
+
+create or replace function public.aix_finances_budget_start_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; v_season text;
+begin
+  if a ->> 'from' = 'divisions' then
+    v := ai_budget_org();
+    if v is null then raise exception 'Every division (with subsystems) is there already.'; end if;
+    return ai_budget_card('Categories from the divisions and subsystems', a) || jsonb_build_object('title', 'Add these budget categories?', 'yes', 'Add them', 'items', v -> 'added', 'warning', 'They have no budget yet. Nothing that is there changes.');
+  end if;
+  select max(season) into v_season from season_budgets where season < ai_season();
+  if v_season is null then raise exception 'No earlier season''s budgets were kept.'; end if;
+  return ai_budget_card('The budgets of ' || v_season, a) || jsonb_build_object('title', 'Copy last season''s budgets?', 'yes', 'Copy them', 'items', (select jsonb_agg(e.key || ': ' || ai_money(nullif(e.value, '')::numeric) order by e.key) from season_budgets s, jsonb_each_text(s.budgets -> 'amounts') e where s.season = v_season),
+    'warning', 'Only categories without a budget get one. A category that was renamed since gets its new name.');
+end;
+$$;
+/** "Start from divisions & subsystems": the categories it adds, as financeEditBudgets.js makes them. Null when there is nothing to add. */
+create or replace function public.ai_budget_org()
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare b jsonb := ai_budgets(); d record; x record; v_has text[]; v_tree jsonb := coalesce(b -> 'parents', '{}'); v_order jsonb := coalesce(b -> 'order', '[]'); v_added jsonb := '[]'; v_first boolean;
+begin
+  v_has := array(select lower(x1) from unnest(ai_budget_names()) x1) || array(select distinct lower(btrim(category)) from ai_ledger(ai_season()));
+  for d in select * from org_divisions where archived_at is null order by sort, name loop
+    v_first := true;
+    for x in select * from org_subsystems s where s.division_id = d.id and s.archived_at is null and not lower(btrim(s.name)) = any(v_has) order by s.sort, s.name loop
+      if v_first and not lower(btrim(d.name)) = any(v_has) then v_order := v_order || to_jsonb(d.name); v_added := v_added || to_jsonb(d.name); end if;
+      v_first := false;
+      v_tree := v_tree || jsonb_build_object(x.name, d.name);
+      v_order := v_order || to_jsonb(x.name);
+      v_added := v_added || to_jsonb(d.name || ' / ' || x.name);
+    end loop;
+  end loop;
+  return case when v_added <> '[]' then jsonb_build_object('added', v_added, 'budgets', b || jsonb_build_object('parents', v_tree, 'order', v_order)) end;
+end;
+$$;
+create or replace function public.aix_finances_budget_start(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  perform ai_hold('budgets', null);
+  if a ->> 'from' = 'divisions' then perform set_budgets(ai_budget_org() -> 'budgets');
+  else perform copy_season_budgets((select max(season) from season_budgets where season < ai_season())); end if;
+  return '{}';
+end;
+$$;
+
+-- ---- An ended season, competitions, steps: the person confirms ---------------------------------------------------------------------------
+
+create or replace function public.ai_late_fields(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_strip_nulls(jsonb_build_object('amount', a ->> 'amount', 'on', a -> 'on', 'description', a -> 'description', 'fund', case when a ? 'source' and exists (select 1 from finance_funds f where f.season = a ->> 'season' and (lower(btrim(f.name)) = lower(btrim(a ->> 'source')) or f.id::text = a ->> 'source')) then ai_source(a ->> 'source', a ->> 'season') end,
+    'source', a -> 'source', 'category', a -> 'category', 'vendor', a -> 'vendor', 'note', a -> 'note')) $$;
+create or replace function public.aix_finances_late_money_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  if a ->> 'season' >= ai_season() then raise exception 'That is for a season that ended.'; end if;
+  if a ->> 'kind' = 'came_in' and not a ? 'source' then raise exception 'Say in "source" where it came from.'; end if;
+  if a ->> 'kind' <> 'came_in' and not a ? 'description' then raise exception 'Say in "description" what it was for.'; end if;
+  return jsonb_build_object('title', case a ->> 'kind' when 'came_in' then 'Did this money come in late?' when 'refund' then 'Did this refund come late?' else 'Did this bill come late?' end, 'yes', 'Record it', 'name', (a ->> 'season') || ': ' || case when a ->> 'kind' = 'came_in' then a ->> 'source' else a ->> 'description' end, 'link', 'finances/#/finances',
+    'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money((a ->> 'amount')::numeric)), jsonb_build_array('On', a ->> 'on'), jsonb_build_array('Category', a ->> 'category'), jsonb_build_array('Vendor', a ->> 'vendor'), jsonb_build_array('Season', a ->> 'season'), jsonb_build_array('Also added to this season', case when a -> 'carry' = 'true' then 'Yes, to ' || ai_season() else 'No' end)),
+    'warning', 'The season has ended. This changes what was left over from it.', 'print', (select count(*) from jsonb_array_elements(finished_season(a ->> 'season') -> 'late'))::text);
+end;
+$$;
+create or replace function public.aix_finances_late_money(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform record_late_money(a ->> 'season', case a ->> 'kind' when 'came_in' then 'in' else a ->> 'kind' end, ai_late_fields(a), coalesce(a -> 'carry' = 'true', false)); return '{}'; end; $$;
+create or replace function public.aix_finances_late_money_remove_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select jsonb_build_object('title', 'Take this late money off?', 'yes', 'Take it off', 'name', (a ->> 'season') || ': ' || (x ->> 'what'), 'link', 'finances/#/finances', 'before', ai_money((x ->> 'amount')::numeric) || ' on ' || (x ->> 'on'), 'after', 'Gone', 'warning', 'What was left over from the season changes back.', 'print', ai_version(x))
+  from jsonb_array_elements(finished_season(a ->> 'season') -> 'late') x where x ->> 'id' = a ->> 'id';
+$$;
+create or replace function public.aix_finances_late_money_remove(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform take_back_late_money((a ->> 'id')::bigint); return '{}'; end; $$;
+
+create or replace function public.ai_trip_fields(t finance_trips, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  return jsonb_build_object('name', coalesce(a ->> 'name', t.name), 'starts_on', coalesce(a ->> 'from', t.starts_on::text), 'ends_on', coalesce(a ->> 'to', t.ends_on::text), 'category', case when a ? 'category' then ai_budget_name(a ->> 'category') else t.category end, 'free_limit', coalesce(a ->> 'limit_without_approval', t.free_limit::text),
+    'kinds', case when a ? 'kinds' then (select coalesce(jsonb_agg(jsonb_build_object('name', k ->> 'name', 'line', ai_budget_name(k ->> 'category')) order by o), '[]') from jsonb_array_elements(a -> 'kinds') with ordinality y(k, o)) else coalesce(t.kinds, '[]') end);
+end;
+$$;
+create or replace function public.aix_finances_competition_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare t finance_trips; n jsonb;
+begin
+  if a ? 'competition' then
+    select * into t from finance_trips where id = ai_trip(a ->> 'competition');
+    if a ->> 'version' is distinct from ai_version(to_jsonb(t)) then raise exception 'It was changed since you read it, or no "version" came with it. Look it up with finances_competitions.' using errcode = 'OS409'; end if;
+  end if;
+  n := ai_trip_fields(t, a);
+  if t.id is not null and n = ai_trip_fields(t, '{}') then raise exception 'It is already like that, so there is nothing to change.'; end if;
+  return jsonb_build_object('title', case when t.id is null then 'Open this competition for purchases?' else 'Change this competition?' end, 'yes', case when t.id is null then 'Open it' else 'Change it' end, 'name', coalesce(n ->> 'name', 'A competition'), 'link', 'finances/#/finances/competitions',
+      'rows', jsonb_build_array(jsonb_build_array('Days', (n ->> 'starts_on') || ' to ' || (n ->> 'ends_on')), jsonb_build_array('Counts toward', n ->> 'category'), jsonb_build_array('Nobody approves up to', ai_money((n ->> 'free_limit')::numeric) || case when t.free_limit is distinct from (n ->> 'free_limit')::numeric and t.id is not null then ', was ' || ai_money(t.free_limit) else '' end),
+        jsonb_build_array('Kinds', (select string_agg((k ->> 'name') || coalesce(' (' || nullif(k ->> 'line', '') || ')', ''), ', ') from jsonb_array_elements(n -> 'kinds') k))),
+      'warning', case when t.id is null then 'Everybody on the team can add what they bought.' when (n ->> 'free_limit')::numeric > t.free_limit then 'Purchases that wait and fit under the new limit count at once.' end, 'fields', a || case when t.id is null then '{}' else jsonb_build_object('competition', t.id) end)
+    || case when t.id is null then '{}' else jsonb_build_object('record', jsonb_build_object('table', 'finance_trips', 'id', t.id), 'print', ai_version(to_jsonb(t))) end;
+end;
+$$;
+create or replace function public.aix_finances_competition(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare t finance_trips;
+begin
+  if a ? 'competition' then select * into t from finance_trips where id = ai_trip(a ->> 'competition'); end if;
+  perform save_trip(t.id, ai_trip_fields(t, a) || case when t.id is null then '{}' else jsonb_build_object('seen', t.updated_at) end);
+  return '{}';
+end;
+$$;
+create or replace function public.aix_finances_competition_delete_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('title', 'Delete this competition?', 'yes', 'Delete it', 'name', t.name, 'link', 'finances/#/finances/competitions', 'before', t.starts_on || ' to ' || t.ends_on, 'after', 'Gone', 'warning', 'No copy is kept.', 'record', jsonb_build_object('table', 'finance_trips', 'id', t.id), 'print', ai_version(to_jsonb(t)), 'fields', a || jsonb_build_object('competition', t.id)) from finance_trips t where t.id = ai_trip(a ->> 'competition') $$;
+create or replace function public.aix_finances_competition_delete(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform delete_trip(ai_trip(a ->> 'competition')); return '{}'; end; $$;
+
+/** What was paid back to one person on one day for one competition: what "undo" takes back. */
+create or replace function public.ai_trip_paid(p_trip uuid, p_person uuid)
+returns uuid[] language sql stable set search_path = public, pg_temp
+as $$ select array_agg(r.id) from requests r where r.trip_id = p_trip and r.paid_by = p_person and r.paid_back_on = (select max(paid_back_on) from requests z where z.trip_id = p_trip and z.paid_by = p_person) $$;
+create or replace function public.aix_finances_competition_paid_back_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_trip uuid := ai_trip(a ->> 'competition'); v_who uuid; v_name text; o record; v_ids uuid[]; v_undo boolean := coalesce(a -> 'undo' = 'true', false);
+begin
+  -- somebody who left the team can still be owed something
+  select paid_by, max(paid_by_name) into v_who, v_name from requests where trip_id = v_trip and (paid_by::text = lower(btrim(a ->> 'person')) or lower(btrim(paid_by_name)) = lower(btrim(a ->> 'person'))) group by paid_by limit 1;
+  if v_who is null then v_who := ai_person(a ->> 'person'); v_name := (select full_name from profiles where id = v_who); end if;
+  if v_undo then
+    v_ids := ai_trip_paid(v_trip, v_who);
+    if v_ids is null then raise exception '% wasn''t marked paid back for this competition.', v_name; end if;
+  else
+    select * into o from ai_trip_owed(v_trip) x where x.person = v_who;
+    if o is null or o.ready <= 0 then raise exception 'Nothing can be paid back to % now.%', v_name, case when o.missing > 0 then ' Receipts are missing for ' || ai_money(o.missing) || '.' else '' end; end if;
+  end if;
+  return (select jsonb_build_object('title', case when v_undo then 'Undo that this person was paid back?' else 'Was this person paid back?' end, 'yes', case when v_undo then 'Undo it' else 'Mark paid back' end, 'name', v_name || ', ' || t.name, 'link', 'finances/#/finances/competitions',
+      'rows', jsonb_build_array(jsonb_build_array('Amount', ai_money(case when v_undo then (select sum(paid_back_amount) from requests where id = any(v_ids)) else o.ready end)), jsonb_build_array('On', case when v_undo then null else coalesce(nullif(a ->> 'on', ''), 'the day you confirm') end), jsonb_build_array('Purchases', case when v_undo then cardinality(v_ids) else o.n end),
+        jsonb_build_array('Receipt missing, so not in it', case when not v_undo and o.missing > 0 then ai_money(o.missing) end)), 'warning', case when v_undo then 'It counts as owed again.' else v_name || ' is told. This only writes it down: it doesn''t move any money.' end,
+      'record', jsonb_build_object('table', 'finance_trips', 'id', t.id), 'fields', a || jsonb_build_object('competition', t.id, 'person', v_who, 'amount', case when v_undo then 0 else o.ready end)) from finance_trips t where t.id = v_trip);
+end;
+$$;
+create or replace function public.aix_finances_competition_paid_back(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  if a -> 'undo' = 'true' then perform trip_pay_back_undo(ai_trip_paid((a ->> 'competition')::uuid, (a ->> 'person')::uuid));
+  else perform trip_pay_back((a ->> 'competition')::uuid, (a ->> 'person')::uuid, nullif(a ->> 'on', '')::date, (a ->> 'amount')::numeric); end if;
+  return '{}';
+end;
+$$;
+
+/** The purchasing steps with one change: renamed, hidden, added after another, or taken off. */
+create or replace function public.ai_steps_changed(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := coalesce((select value from app_settings where key = 'ledger'), '{}'); v_steps jsonb; v_key text; v_new text; v_after int;
+begin
+  if a ->> 'version' is distinct from ai_version(v) then raise exception 'The steps were changed since you read them, or no "version" came with it. Look them up with finances_settings.' using errcode = 'OS409'; end if;
+  if a ? 'who_sees_steps_in_orders' then v := v || jsonb_build_object('showStepsInOrders', a -> 'who_sees_steps_in_orders'); end if;
+  if a ? 'step' or a ? 'add' then
+    v_steps := case when jsonb_typeof(v -> 'steps') = 'array' and v -> 'steps' <> '[]' then v -> 'steps' else (select jsonb_agg(jsonb_build_object('key', key, 'label', label) order by n) from ai_ledger_steps()) end;
+    if a ? 'step' then
+      v_key := ai_ledger_step(a ->> 'step');
+      if a -> 'remove' = 'true' then v_steps := (select jsonb_agg(x order by o) from jsonb_array_elements(v_steps) with ordinality y(x, o) where x ->> 'key' <> v_key);
+      else v_steps := (select jsonb_agg(case when x ->> 'key' = v_key then x || jsonb_strip_nulls(jsonb_build_object('label', a -> 'name', 'hidden', a -> 'hidden')) else x end order by o) from jsonb_array_elements(v_steps) with ordinality y(x, o)); end if;
+    else
+      v_new := left('s_' || regexp_replace(lower(btrim(a ->> 'add')), '[^a-z0-9]+', '_', 'g'), 40);
+      select o::int into v_after from jsonb_array_elements(v_steps) with ordinality y(x, o) where x ->> 'key' = case when a ? 'after' then ai_ledger_step(a ->> 'after') else 'dept_approved' end;
+      v_steps := jsonb_insert(v_steps, array[(v_after - 1)::text], jsonb_build_object('key', v_new, 'label', btrim(a ->> 'add'), 'tone', 'gray', 'counts', case when a ->> 'counts_as' = 'spent' then 'spent' else 'pipeline' end), true);
+    end if;
+    v := v || jsonb_build_object('steps', v_steps);
+  end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_finances_steps_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := ai_steps_changed(a); w jsonb := coalesce((select value from app_settings where key = 'ledger'), '{}');
+begin
+  if v = w then raise exception 'It is already like that, so there is nothing to change.'; end if;
+  return jsonb_build_object('title', 'Change the purchasing steps?', 'yes', 'Change them', 'name', 'Purchasing steps in Finances', 'link', 'finances/#/finances/purchases', 'before', (select string_agg(label || case when hidden then ' (hidden)' else '' end, ', ' order by n) from ai_ledger_steps()),
+    'after', case when v ? 'steps' then (select string_agg((x ->> 'label') || case when x -> 'hidden' = 'true' then ' (hidden)' else '' end, ', ' order by o) from jsonb_array_elements(v -> 'steps') with ordinality y(x, o)) else 'The same steps' end,
+    'rows', jsonb_build_array(jsonb_build_array('Who sees the steps in Orders', case coalesce(v ->> 'showStepsInOrders', 'finances') when 'team' then 'Everybody' when 'requester' then 'Whoever asked for it' else 'People who see Finances' end)), 'record', '{"table": "app_settings", "id": "ledger", "column": "key"}'::jsonb, 'print', ai_version(w));
+end;
+$$;
+create or replace function public.aix_finances_steps(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform update_settings_checked('ledger', ai_steps_changed(a), (select updated_at from app_settings where key = 'ledger')); return '{}'; end; $$;
+
+-- ---- Sponsors ---------------------------------------------------------------------------------------------------------------------
+
+create or replace function public.ai_stages()
+returns table (key text, label text, kind text, n int) language sql stable set search_path = public, pg_temp
+as $$ select x ->> 'key', x ->> 'label', coalesce(nullif(x ->> 'kind', ''), 'open'), o::int from app_settings, jsonb_array_elements(case when jsonb_typeof(value -> 'stages') = 'array' then value -> 'stages' else '[]' end) with ordinality y(x, o) where app_settings.key = 'sponsors' $$;
+create or replace function public.ai_stage(p text)
+returns text language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text;
+begin
+  select s.key into v from ai_stages() s where lower(btrim(p)) in (lower(s.label), s.key) order by s.n limit 1;
+  if v is null then raise exception 'There is no stage "%" on the board. There are: %.', left(p, 60), (select string_agg(s.label, ', ' order by s.n) from ai_stages() s); end if;
+  return v;
+end;
+$$;
+
+/** What tells sponsors apart, whatever the spelling: normalizeName() in orders/js/sponsorGroups.js, and tests/aiMoney.test.mjs compares the two. */
+create or replace function public.ai_sponsor_key(p_name text)
+returns text language sql stable set search_path = public, pg_temp
+as $$
+  with w as (select x, o, x = any(array['the', 'inc', 'incorporated', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'company', 'companies', 'international', 'intl', 'usa', 'us', 'america', 'americas', 'group', 'holdings', 'technologies', 'technology', 'tech',
+      'engineering', 'stores', 'store', 'industries', 'manufacturing', 'mfg', 'plc', 'gmbh', 'ag', 'sa', 'of']) as filler
+    from regexp_split_to_table(regexp_replace(regexp_replace(replace(lower(regexp_replace(normalize(coalesce(p_name, ''), NFKD), '[\u0300-\u036f]', '', 'g')), '&', ' and '), '\([^)]*\)', ' ', 'g'), '[^a-z0-9]+', ' ', 'g'), ' ') with ordinality y(x, o) where x <> '')
+  select coalesce(string_agg(case when length(x) > 3 and x like '%s' and x not like '%ss' then left(x, -1) else x end, ' ' order by o), '') from w where not filler or not exists (select 1 from w z where not z.filler);
+$$;
+create or replace function public.ai_sponsor_group(c sponsor_cards)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select coalesce(nullif(c.sponsor_key, ''), nullif(ai_sponsor_key(c.name), ''), c.id::text) $$;
+
+/** A sponsor card by id or name: this season's first. */
+create or replace function public.ai_sponsor(p text)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_all jsonb; v_now jsonb;
+begin
+  select coalesce(jsonb_agg(x), '[]'), coalesce(jsonb_agg(x) filter (where c.season = ai_season()), '[]') into v_all, v_now from sponsor_cards c cross join lateral (select jsonb_build_object('id', c.id, 'name', c.name) as x) y;
+  if exists (select 1 from jsonb_array_elements(v_now) r where lower(btrim(p)) = lower(btrim(r ->> 'name')) or ai_has(r ->> 'name', ai_words(p))) then return ai_one(v_now, p, 'sponsor'); end if;
+  return ai_one(v_all, p, 'sponsor');
+end;
+$$;
+create or replace function public.ai_sponsor_due(c sponsor_cards)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select coalesce(c.follow_up <= os_day(now()), false) and exists (select 1 from ai_stages() s where s.key = c.stage and s.kind = 'open') $$;
+
+create or replace function public.aix_sponsors_list(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') end; v_lead uuid := case when a ? 'lead' and a ->> 'lead' <> 'none' then ai_person(a ->> 'lead') end; v_season text := coalesce(nullif(a ->> 'season', ''), ai_season());
+begin
+  return ai_list('sponsors', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select c.id, c.name, s.label as stage, c.amount, c.kind, p.full_name as lead, c.follow_up, nullif(ai_sponsor_due(c), false) as follow_up_now, c.contacted_on as last_contact, c.priority, c.car, c.category, nullif(to_jsonb(c.tags), '[]') as tags, case when v_season = 'all' then c.season end as season, count(*) over () as "of"
+    from sponsor_cards c left join ai_stages() s on s.key = c.stage left join profiles p on p.id = c.owner_id
+    where (v_season = 'all' or c.season = v_season) and (v_stage is null or c.stage = v_stage) and (v_lead is null or c.owner_id = v_lead) and (a ->> 'lead' is distinct from 'none' or c.owner_id is null)
+      and (a -> 'follow_up_now' is distinct from 'true' or ai_sponsor_due(c)) and (a -> 'mine' is distinct from 'true' or c.owner_id = auth.uid() or exists (select 1 from sponsor_watchers w where w.card_id = c.id and w.user_id = auth.uid()))
+      and (a ->> 'car' is null or lower(c.car) = lower(btrim(a ->> 'car'))) and (a ->> 'tag' is null or exists (select 1 from unnest(c.tags) x where lower(x) = lower(btrim(a ->> 'tag')))) and (a ->> 'priority' is null or c.priority = (a ->> 'priority')::int)
+      and (a ->> 'q' is null or ai_has(concat_ws(' ', c.name, c.category, c.contact_name, c.description, array_to_string(c.tags, ' ')), ai_words(a ->> 'q')))
+    order by case when a -> 'follow_up_now' = 'true' then c.follow_up end, s.n, c.position limit 50) r), a) || jsonb_build_object('stages', (select jsonb_agg(label order by n) from ai_stages()));
+end;
+$$;
+
+create or replace function public.aix_sponsors_open(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c sponsor_cards; v_group text;
+begin
+  select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
+  v_group := ai_sponsor_group(c);
+  return ai_lean(jsonb_build_object('id', c.id, 'name', c.name, 'season', c.season, 'car', c.car, 'stage', (select label from ai_stages() where key = c.stage), 'kind', c.kind, 'amount', c.amount, 'came_in_on', c.received_on, 'counts_toward', (select name from finance_funds where id = c.fund_id),
+      'priority', c.priority, 'category', c.category, 'lead', (select full_name from profiles where id = c.owner_id), 'last_contact', c.contacted_on, 'follow_up', c.follow_up, 'contact', nullif(jsonb_strip_nulls(jsonb_build_object('name', nullif(c.contact_name, ''), 'email', nullif(c.contact_email, ''), 'phone', nullif(c.contact_phone, ''))), '{}'),
+      'website', c.website, 'tags', to_jsonb(c.tags), 'about', ai_cut(c.description, 8000), 'tips_for_next_time', ai_cut(c.playbook, 8000)))
+    || ai_lean(jsonb_build_object('promises', (select jsonb_agg(ai_lean(jsonb_build_object('id', p.id, 'what', p.what, 'by', p.due_on, 'who', (select full_name from profiles where id = p.owner_id), 'done', nullif(p.done_at is not null, false))) order by p.due_on nulls last, p.created_at) from sponsor_promises p where p.card_id = c.id),
+      'files', ai_files('sponsor', c.id), 'watching', (select jsonb_agg(x.full_name order by x.full_name) from sponsor_watchers w join profiles x on x.id = w.user_id where w.card_id = c.id),
+      'history', (select jsonb_agg(ai_lean(jsonb_build_object('by', z.actor_name, 'what', case when z.kind = 'moved' then 'moved it from ' || coalesce((select label from ai_stages() where key = z.from_stage), z.from_stage, '?') || ' to ' || coalesce((select label from ai_stages() where key = z.to_stage), z.to_stage) when z.kind = 'comment' then 'note' else z.kind end, 'text', ai_cut(os_plain_text(z.body), 1000), 'at', ai_when(z.created_at))) order by z.id desc)
+        from (select * from sponsor_activity y where y.card_id = c.id order by y.id desc limit least(coalesce((a ->> 'limit')::int, 15), 50) offset greatest(coalesce((a ->> 'skip')::int, 0), 0)) z), 'history_total', (select count(*) from sponsor_activity y where y.card_id = c.id),
+      'other_years', (select jsonb_agg(ai_lean(jsonb_build_object('id', o.id, 'name', o.name, 'season', o.season, 'car', o.car, 'stage', (select label from ai_stages() where key = o.stage), 'amount', o.amount)) order by o.season desc) from sponsor_cards o where o.id <> c.id and ai_sponsor_group(o) = v_group)))
+    || jsonb_build_object('version', ai_version(to_jsonb(c)), 'link', ai_url('sponsors/#/sponsors/' || c.id));
+end;
+$$;
+
+create or replace function public.aix_sponsors_promises(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select ai_list('promises', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select p.id, c.name as sponsor, p.what, p.due_on as by, nullif(p.done_at is null and p.due_on < os_day(now()), false) as late, o.full_name as who, case when p.done_at is not null then os_day(p.done_at) end as done_on, count(*) over () as "of"
+    from sponsor_promises p join sponsor_cards c on c.id = p.card_id left join profiles o on o.id = p.owner_id
+    where (a -> 'done' = 'true' or p.done_at is null) and (a -> 'mine' is distinct from 'true' or p.owner_id = auth.uid()) and (a -> 'late' is distinct from 'true' or (p.done_at is null and p.due_on < os_day(now())))
+    order by p.done_at is not null, p.due_on nulls last, p.created_at limit 50) r), a);
+$$;
+
+create or replace function public.aix_sponsors_money(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with v as (select coalesce(nullif(a ->> 'season', ''), ai_season()) as season), c as (
+    select coalesce(x.amount, 0) as amount, x.amount is null as blank, coalesce(x.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)' as gift, s.label, s.n, s.kind, s.kind = 'open' and concat_ws(' ', s.key, s.label) ~* 'commit|pledge|promis' as said
+    from sponsor_cards x join ai_stages() s on s.key = x.stage, v where x.season = v.season)
+  select jsonb_build_object('season', (select season from v), 'money_in', coalesce(sum(amount) filter (where kind in ('received', 'done') and not gift), 0), 'promised', coalesce(sum(amount) filter (where said and not gift), 0), 'asked_or_in_talks', coalesce(sum(amount) filter (where kind = 'open' and not said and not gift), 0),
+    'donated_parts_in', coalesce(sum(amount) filter (where kind in ('received', 'done') and gift), 0), 'donated_parts_promised', coalesce(sum(amount) filter (where said and gift), 0), 'received_without_an_amount', count(*) filter (where kind in ('received', 'done') and blank),
+    'by_stage', (select jsonb_agg(jsonb_build_object('stage', label, 'sponsors', k, 'amount', m) order by n) from (select label, n, count(*) as k, sum(amount) as m from c group by label, n) z)) from c;
+$$;
+
+create or replace function public.aix_sponsors_past(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with c as materialized (select x.*, ai_sponsor_group(x) as grp, s.kind as sk, s.label from sponsor_cards x left join ai_stages() s on s.key = x.stage),
+  g as (select distinct on (grp) grp, id, name, season from c where season < ai_season() order by grp, season desc, created_at desc)
+  select ai_list('sponsors', (select jsonb_agg(ai_lean(to_jsonb(r))) from (
+    select g.id, g.name, g.season as last_season, (select jsonb_agg(ai_lean(jsonb_build_object('season', c.season, 'car', c.car, 'stage', c.label, 'amount', c.amount)) order by c.season desc) from c where c.grp = g.grp and c.season < ai_season()) as years, t.gave, count(*) over () as "of"
+    from g cross join lateral (select coalesce(sum(c.amount) filter (where c.sk in ('received', 'done')), 0) as gave from c where c.grp = g.grp) t
+    where not exists (select 1 from c where c.grp = g.grp and c.season >= ai_season()) and (a -> 'gave' is distinct from 'true' or t.gave > 0) and (a ->> 'q' is null or ai_has(g.name, ai_words(a ->> 'q'))) order by t.gave desc, g.name limit 50) r), a);
+$$;
+create or replace function public.aix_sponsors_deleted(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_deleted_list(array['sponsor_card'], a) $$;
+create or replace function public.aix_sponsors_put_back(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_put_back(array['sponsor_card'], a); end; $$;
+
+create or replace function public.aix_sponsors_contact(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid := ai_sponsor(a ->> 'sponsor'); v_next boolean := a ? 'follow_up' and has_permission('sponsors.edit'); c sponsor_cards;
+begin
+  if a ? 'follow_up' and not v_next then raise exception 'Only who may edit sponsors sets the follow-up date. Leave "follow_up" out.'; end if;
+  perform log_sponsor_contact(v_id, coalesce(nullif(a ->> 'on', ''), os_day(now())::text)::date, a ->> 'note');
+  if v_next then perform save_sponsor_card(v_id, jsonb_build_object('follow_up', a -> 'follow_up')); end if;
+  select * into c from sponsor_cards where id = v_id;
+  return jsonb_build_object('done', 'Written down: ' || c.name || ' was contacted.', 'stage', (select label from ai_stages() where key = c.stage));
+end;
+$$;
+create or replace function public.aix_sponsors_note(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform add_sponsor_comment(v_id, a ->> 'text'); return jsonb_build_object('done', 'The note was added to ' || (select name from sponsor_cards where id = v_id) || '. Who watches it is told.'); end; $$;
+create or replace function public.aix_sponsors_claim(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform claim_sponsor_card(v_id, (a ->> 'on')::boolean); return jsonb_build_object('done', case when (a ->> 'on')::boolean then 'They are reaching out to ' else 'They no longer reach out to ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
+
+create or replace function public.aix_sponsors_save(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare c sponsor_cards; f jsonb; x jsonb; v_id uuid; v_same text; v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') end; v_kinds jsonb := (select value -> 'kinds' from app_settings where key = 'sponsors');
+begin
+  if exists (select 1 from ai_stages() where key = v_stage and kind in ('received', 'done')) and (not a ? 'sponsor' or not exists (select 1 from sponsor_cards s join ai_stages() z on z.key = s.stage where s.id = ai_sponsor(a ->> 'sponsor') and z.kind in ('received', 'done'))) then
+    raise exception 'Money that came in is confirmed by the person on the website: prepare it with sponsors_money_received.';
+  end if;
+  if coalesce(a ->> 'kind', '') <> '' and jsonb_typeof(v_kinds) = 'array' and not v_kinds ? (a ->> 'kind') then raise exception 'The kind is one of: %.', (select string_agg(k, ', ') from jsonb_array_elements_text(v_kinds) k); end if;
+  f := jsonb_strip_nulls(jsonb_build_object('name', a -> 'name', 'stage', v_stage, 'season', a -> 'season', 'car', a -> 'car', 'kind', a -> 'kind', 'amount', a -> 'amount', 'priority', a -> 'priority', 'category', a -> 'category', 'contacted_on', a -> 'contacted_on', 'contact_name', a -> 'contact_name', 'contact_email', a -> 'contact_email',
+    'contact_phone', a -> 'contact_phone', 'website', a -> 'website', 'tags', a -> 'tags', 'description', a -> 'about', 'playbook', a -> 'tips', 'follow_up', a -> 'follow_up', 'owner_id', case when a ->> 'lead' = '' then '""'::jsonb when a ? 'lead' then to_jsonb(ai_person(a ->> 'lead')) end));
+  if not a ? 'sponsor' then
+    if btrim(coalesce(a ->> 'name', '')) = '' then raise exception 'Give the sponsor a "name", or say which "sponsor" to change.'; end if;
+    if a -> 'another' is distinct from 'true' then
+      select string_agg(s.name || ' (' || s.season || ', ' || s.id || ')', '; ') into v_same from (select * from sponsor_cards s where ai_sponsor_group(s) = ai_sponsor_key(a ->> 'name') order by season desc limit 5) s;
+      if v_same is not null then raise exception 'They are on the board already: %. Change that one, ask a past one again with sponsors_again, or send "another": true.', v_same; end if;
+    end if;
+    v_id := save_sponsor_card(null, f);
+    return jsonb_build_object('done', (a ->> 'name') || ' was added to the board.', 'id', v_id, 'link', ai_url('sponsors/#/sponsors/' || v_id));
+  end if;
+  v_id := ai_sponsor(a ->> 'sponsor');
+  select * into c from sponsor_cards where id = v_id;
+  x := ai_changed(to_jsonb(c), a ->> 'version', case when f ? 'tags' then f || jsonb_build_object('tags', to_jsonb(array(select distinct btrim(y) from jsonb_array_elements_text(f -> 'tags') y where btrim(y) <> '' order by 1))) else f end, c.name);
+  perform save_sponsor_card_checked(v_id, f, c.updated_at);
+  return jsonb_build_object('done', c.name || ' was changed.', 'was', case when x -> 'was' ? 'owner_id' then (x -> 'was') - 'owner_id' || jsonb_build_object('lead', (select full_name from profiles where id = c.owner_id)) else x -> 'was' end);
+end;
+$$;
+
+create or replace function public.aix_sponsors_promise(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid := (a ->> 'id')::uuid; f jsonb;
+begin
+  if a ? 'off' then
+    if v_id is null then raise exception 'Say which promise ("id").'; end if;
+    perform remove_sponsor_promise(v_id, (a ->> 'off')::boolean);
+    return jsonb_build_object('done', case when (a ->> 'off')::boolean then 'The promise was taken off. "off": false puts it back.' else 'The promise is back.' end);
+  end if;
+  if v_id is null and not a ? 'sponsor' then raise exception 'Say which "sponsor" was promised something, or the "id" of a promise.'; end if;
+  f := jsonb_strip_nulls(jsonb_build_object('what', a -> 'what', 'due_on', a -> 'by', 'done', a -> 'done', 'owner_id', case when a ->> 'who' = '' then '""'::jsonb when a ? 'who' then to_jsonb(ai_person(a ->> 'who')) end));
+  if v_id is not null and f = '{}' then raise exception 'Say what to change.'; end if;
+  v_id := save_sponsor_promise(v_id, case when v_id is null then ai_sponsor(a ->> 'sponsor') end, f);
+  return jsonb_build_object('done', case when a -> 'done' = 'true' then 'The promise is ticked off.' else 'The promise was saved.' end, 'id', v_id);
+end;
+$$;
+create or replace function public.aix_sponsors_add_link(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_add_link('sponsor', ai_sponsor(a ->> 'sponsor'), a); end; $$;
+create or replace function public.aix_sponsors_watch(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ declare v_id uuid := ai_sponsor(a ->> 'sponsor'); begin perform set_sponsor_watch(v_id, coalesce(ai_person(nullif(a ->> 'person', '')), auth.uid()), (a ->> 'on')::boolean); return jsonb_build_object('done', case when (a ->> 'on')::boolean then 'Watching ' else 'Not watching any more: ' end || (select name from sponsor_cards where id = v_id) || '.'); end; $$;
+create or replace function public.aix_sponsors_again(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_ids uuid[] := array(select (x #>> '{}')::uuid from jsonb_array_elements(a -> 'ids') x); v_season text := coalesce(nullif(a ->> 'season', ''), ai_season()); v_bad text; n int;
+begin
+  if v_season !~ '^\d{4}-\d{4}$' then raise exception 'The season is like 2026-2027.'; end if;
+  if v_season < ai_season() then raise exception 'That season has ended.'; end if;
+  select string_agg(c.name, ', ') into v_bad from sponsor_cards c where c.id = any(v_ids) and c.season >= v_season;
+  if v_bad is not null then raise exception 'On the board of that season already: %.', v_bad; end if;
+  if a -> 'keep_amount_and_lead' = 'true' then
+    if cardinality(v_ids) <> 1 then raise exception 'With "keep_amount_and_lead" send one sponsor.'; end if;
+    perform renew_sponsor_card(v_ids[1], v_season); n := 1;
+  else n := ask_sponsors_again(v_ids, v_season, coalesce(a ->> 'car', '')); end if;
+  return jsonb_build_object('done', n || ' of ' || cardinality(v_ids) || ' added to the board of ' || v_season || '. The others are on it already.');
+end;
+$$;
+create or replace function public.aix_sponsors_same(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_one sponsor_cards; v_two sponsor_cards; v_ids uuid[];
+begin
+  select * into v_one from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
+  if (a ->> 'same')::boolean then
+    if not a ? 'as' then raise exception 'Say "as" which other sponsor.'; end if;
+    select * into v_two from sponsor_cards where id = ai_sponsor(a ->> 'as');
+    if ai_sponsor_group(v_one) = ai_sponsor_group(v_two) then raise exception 'They count as the same sponsor already.'; end if;
+    v_ids := array(select c.id from sponsor_cards c where ai_sponsor_group(c) in (ai_sponsor_group(v_one), ai_sponsor_group(v_two)));
+    perform set_sponsor_key(v_ids, ai_sponsor_group(v_two));
+    return jsonb_build_object('done', v_one.name || ' and ' || v_two.name || ' count as the same sponsor now.');
+  end if;
+  perform set_sponsor_key(array[v_one.id], v_one.id::text);
+  return jsonb_build_object('done', v_one.name || ' (' || v_one.season || ') counts as a sponsor of its own now.');
+end;
+$$;
+
+create or replace function public.ai_sponsor_card(c sponsor_cards, a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('name', c.name || ' (' || c.season || ')', 'link', 'sponsors/#/sponsors/' || c.id, 'record', jsonb_build_object('table', 'sponsor_cards', 'id', c.id), 'print', ai_version(to_jsonb(c)), 'fields', a || jsonb_build_object('sponsor', c.id)) $$;
+create or replace function public.aix_sponsors_money_received_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c sponsor_cards; v_stage text := case when a ? 'stage' then ai_stage(a ->> 'stage') else (select key from ai_stages() where kind = 'received' order by n limit 1) end; v_fund finance_funds; v_gift boolean;
+begin
+  select * into c from sponsor_cards where id = ai_sponsor(a ->> 'sponsor');
+  if not exists (select 1 from ai_stages() where key = v_stage and kind in ('received', 'done')) then raise exception 'That stage doesn''t mean that money came in. Use sponsors_save to move it.'; end if;
+  v_gift := coalesce(c.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)';
+  if a ? 'source' and a ->> 'source' <> '' then
+    if not sees_finances() then raise exception 'This person can''t see funding sources. Leave "source" out.'; end if;
+    select * into v_fund from finance_funds where id = ai_source(a ->> 'source', c.season);
+    if v_fund.season <> c.season then raise exception 'That source is of another season.'; end if;
+    if v_gift <> (coalesce(v_fund.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)') then raise exception 'Donated parts and money are kept apart, so this can''t count toward %.', v_fund.name; end if;
+  end if;
+  return ai_sponsor_card(c, a || jsonb_build_object('stage', v_stage) || case when v_fund.id is not null then jsonb_build_object('source', v_fund.id) else '{}' end) || jsonb_build_object('title', case when v_gift then 'Did they give this?' else 'Did this sponsor''s money come in?' end, 'yes', 'Mark received', 'before', (select label from ai_stages() where key = c.stage) || coalesce(', ' || ai_money(c.amount), ''),
+    'after', (select label from ai_stages() where key = v_stage) || ', ' || ai_money((a ->> 'amount')::numeric), 'rows', jsonb_build_array(jsonb_build_array('Came in on', coalesce(nullif(a ->> 'on', ''), 'the day you confirm')), jsonb_build_array('Counts toward', case when a ? 'source' then coalesce(v_fund.name, 'On its own') when sees_finances() then coalesce((select name from finance_funds where id = c.fund_id), 'On its own') end)),
+    'warning', case when v_gift then 'Donated parts are kept apart from money in Finances.' else 'Finances adds it to what the team has received.' end);
+end;
+$$;
+create or replace function public.aix_sponsors_money_received(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  perform save_sponsor_card((a ->> 'sponsor')::uuid, jsonb_build_object('amount', round((a ->> 'amount')::numeric, 2)::text, 'received_on', coalesce(nullif(a ->> 'on', ''), os_day(now())::text)) || case when a ? 'source' then jsonb_build_object('fund_id', a -> 'source') else '{}' end);
+  perform move_sponsor_card((a ->> 'sponsor')::uuid, a ->> 'stage', null);
+  return '{}';
+end;
+$$;
+
+create or replace function public.aix_sponsors_tag_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_from text; v_to text := btrim(coalesce(a ->> 'to', '')); n int; m int;
+begin
+  select t into v_from from sponsor_cards c, unnest(c.tags) t where lower(t) = lower(btrim(a ->> 'tag')) order by (t = btrim(a ->> 'tag')) desc limit 1;
+  if v_from is null then raise exception 'No sponsor has the tag "%".', left(a ->> 'tag', 40); end if;
+  if v_to = v_from then raise exception 'That is its name already.'; end if;
+  select count(*) filter (where v_from = any(tags)), count(*) filter (where v_to = any(tags)) into n, m from sponsor_cards;
+  return jsonb_build_object('title', case when v_to = '' then 'Remove this tag everywhere?' when m > 0 then 'Combine these tags?' else 'Rename this tag?' end, 'yes', case when v_to = '' then 'Remove it' when m > 0 then 'Combine them' else 'Rename it' end, 'name', v_from, 'link', 'sponsors/#/sponsors', 'before', v_from || ' on ' || n || ' sponsors',
+    'after', case when v_to = '' then 'Gone' else v_to end, 'warning', case when v_to = '' or m > 0 then 'This can''t be undone.' end, 'print', n || '/' || m, 'fields', a || jsonb_build_object('tag', v_from, 'to', v_to));
+end;
+$$;
+create or replace function public.aix_sponsors_tag(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform rename_sponsor_tag(a ->> 'tag', coalesce(a ->> 'to', '')); return '{}'; end; $$;
+
+create or replace function public.aix_sponsors_delete_shows(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select ai_sponsor_card(c, a) || jsonb_build_object('title', 'Delete this sponsor?', 'yes', 'Delete it', 'before', (select label from ai_stages() where key = c.stage) || coalesce(', ' || ai_money(c.amount), ''), 'after', 'Gone from the board', 'warning', 'Its notes and promises go with it. It can be put back for 90 days.') from sponsor_cards c where c.id = ai_sponsor(a ->> 'sponsor') $$;
+create or replace function public.aix_sponsors_delete(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform delete_sponsor_card((a ->> 'sponsor')::uuid); return '{}'; end; $$;
+create or replace function public.aix_sponsors_remove_link_shows(a jsonb) returns jsonb language sql stable set search_path = public, pg_temp as $$ select ai_link_off_shows('sponsor', a) $$;
+create or replace function public.aix_sponsors_remove_link(a jsonb) returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin return ai_link_off(a, 'sponsors/#/sponsors'); end; $$;
+
+/** The board's settings with one change: a stage renamed, added, moved or removed, or the kinds of sponsoring. */
+create or replace function public.ai_board_changed(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := (select value from app_settings where key = 'sponsors'); v_key text := case when a ? 'stage' then ai_stage(a ->> 'stage') end; v_kind text := case a ->> 'means' when 'money_received' then 'received' else a ->> 'means' end; x jsonb; v_rest jsonb; i int;
+begin
+  if a ? 'kinds' then v := v || jsonb_build_object('kinds', a -> 'kinds'); end if;
+  if a ? 'add' then
+    v_key := left(coalesce(nullif(btrim(regexp_replace(lower(a ->> 'add'), '[^a-z0-9]+', '-', 'g'), '-'), ''), 'stage'), 40);
+    if exists (select 1 from ai_stages() where key = v_key or lower(label) = lower(btrim(a ->> 'add'))) then raise exception 'There is a stage "%" already.', a ->> 'add'; end if;
+    x := jsonb_build_object('key', v_key, 'label', btrim(a ->> 'add'), 'kind', coalesce(v_kind, 'open'));
+  elsif v_key is not null then
+    select y || jsonb_strip_nulls(jsonb_build_object('label', nullif(btrim(coalesce(a ->> 'name', '')), ''), 'kind', v_kind)) into x from jsonb_array_elements(v -> 'stages') y where y ->> 'key' = v_key;
+  end if;
+  if x is not null then
+    select coalesce(jsonb_agg(y order by o), '[]'), coalesce((min(o) filter (where y ->> 'key' = v_key))::int, 1000) into v_rest, i from jsonb_array_elements(v -> 'stages') with ordinality z(y, o);
+    v_rest := (select coalesce(jsonb_agg(y order by o), '[]') from jsonb_array_elements(v_rest) with ordinality z(y, o) where y ->> 'key' <> v_key);
+    if a ? 'after' then select o::int + 1 into i from jsonb_array_elements(v_rest) with ordinality z(y, o) where y ->> 'key' = ai_stage(a ->> 'after'); end if;
+    if a -> 'remove' is distinct from 'true' then
+      if i > jsonb_array_length(v_rest) then v_rest := v_rest || jsonb_build_array(x); else v_rest := jsonb_insert(v_rest, array[(i - 1)::text], x); end if;
+    end if;
+    v := v || jsonb_build_object('stages', v_rest);
+  end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_sponsors_settings_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := ai_board_changed(a); w jsonb := (select value from app_settings where key = 'sponsors'); v_n int := 0; v_said text;
+begin
+  if v = w then raise exception 'It is already like that, so there is nothing to change.'; end if;
+  if a -> 'remove' = 'true' then
+    select count(*) into v_n from sponsor_cards where stage = ai_stage(a ->> 'stage');
+    v_said := case when v_n > 0 then v_n || ' sponsors move to the first stage, and that can''t be undone.' end;
+  end if;
+  return jsonb_build_object('title', 'Change the Sponsors board?', 'yes', 'Change it', 'name', 'Settings of the Sponsors board', 'link', 'sponsors/#/sponsors', 'record', '{"table": "app_settings", "id": "sponsors", "column": "key"}'::jsonb, 'print', ai_version(w) || v_n,
+    'before', (select string_agg(x ->> 'label', ', ' order by o) from jsonb_array_elements(w -> 'stages') with ordinality y(x, o)), 'after', (select string_agg(x ->> 'label', ', ' order by o) from jsonb_array_elements(v -> 'stages') with ordinality y(x, o)),
+    'rows', jsonb_build_array(jsonb_build_array('Kinds of sponsoring', (select string_agg(k, ', ') from jsonb_array_elements_text(v -> 'kinds') k)), jsonb_build_array('The stage means', case when a ? 'means' then replace(a ->> 'means', '_', ' ') end)), 'warning', coalesce(v_said, case when a ? 'means' then 'What a stage means changes what counts as money in Finances.' end));
+end;
+$$;
+create or replace function public.aix_sponsors_settings(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp as $$ begin perform save_sponsor_settings(ai_board_changed(a)); return '{}'; end; $$;
+
+--@@INVENTORY
 
 -- ---- The register ----------------------------------------------------------------------------------------------------------
 
 do $$
 declare f text;
 begin
-  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_off', 'ai_fin', 'ai_season', 'ai_hold', 'ai_one', 'ai_files', 'ai_add_link', 'ai_ledger_steps', 'ai_step', 'ai_budget_names', 'ai_budget_name', 'ai_order_now', 'ai_order_same', 'ai_order_called', 'ai_order_total', 'ai_order_who', 'ai_order_more', 'ai_part_usable', 'ai_budget_over', 'ai_deleted_list', 'ai_put_back', 'ai_items_merged', 'ai_order_form', 'ai_order_lines', 'ai_bought', 'ai_trip_open', 'ai_order_card', 'ai_orders_many', 'ai_item_line', 'ai_no_uploads', 'ai_link_off_shows', 'ai_link_off']) loop
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = any(array['ai_off', 'ai_fin', 'ai_season', 'ai_hold', 'ai_one', 'ai_files', 'ai_add_link', 'ai_ledger_steps', 'ai_ledger_step', 'ai_budget_names', 'ai_budget_name', 'ai_order_now', 'ai_order_same', 'ai_order_called', 'ai_order_total', 'ai_order_who', 'ai_order_more', 'ai_part_usable', 'ai_budget_over', 'ai_deleted_list', 'ai_put_back', 'ai_items_merged', 'ai_order_form', 'ai_order_lines', 'ai_bought', 'ai_trip_open', 'ai_order_card', 'ai_orders_many', 'ai_item_line', 'ai_no_uploads', 'ai_link_off_shows', 'ai_link_off', 'ai_ledger', 'ai_need_fin', 'ai_budget_under', 'ai_purchase', 'ai_sponsor_money', 'ai_sources', 'ai_source', 'ai_money_in', 'ai_months', 'ai_trip', 'ai_trip_owed', 'ai_purchase_fields', 'ai_purchase_card', 'ai_refund_for', 'ai_fund_card', 'ai_budgets', 'ai_budget_card', 'ai_budget_amount', 'ai_budget_org', 'ai_late_fields', 'ai_trip_fields', 'ai_trip_paid', 'ai_steps_changed', 'ai_stages', 'ai_stage', 'ai_sponsor_key', 'ai_sponsor_group', 'ai_sponsor', 'ai_sponsor_due', 'ai_sponsor_card', 'ai_board_changed']) loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;
@@ -845,7 +1983,61 @@ select public.ai_abilities_add($json$[
  {"name":"orders_delete","app":"orders","kind":"prepare","title":"Delete an order","description":"Prepare deleting this person's own draft, or for the Treasurer any order (with the reason). It is gone for good.","words":"remove draft duplicate purge","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"note":{"type":"string","maxLength":500,"description":"Why"}},"required":["order"]},
  {"name":"orders_delete_comment","app":"orders","kind":"prepare","title":"Delete a comment","description":"Prepare deleting this person's own comment on an order or a part. The text isn't kept.","props":{"id":{"type":"string","format":"uuid","description":"From orders_comments or inventory_part"}},"required":["id"]},
  {"name":"orders_remove_link","app":"orders","kind":"prepare","title":"Remove a link from an order","description":"Prepare removing a link. An uploaded file is removed on its page.","props":{"id":{"type":"string","format":"uuid","description":"From get_order"}},"required":["id"]},
- {"name":"orders_delete_import","app":"orders","kind":"prepare","title":"Delete archived orders","description":"Prepare deleting one import of old orders.","props":{"id":{"type":"string","format":"uuid","description":"From orders_archive"}},"required":["id"],"permissions":["seasons.manage"]}
+ {"name":"orders_delete_import","app":"orders","kind":"prepare","title":"Delete archived orders","description":"Prepare deleting one import of old orders.","props":{"id":{"type":"string","format":"uuid","description":"From orders_archive"}},"required":["id"],"permissions":["seasons.manage"]},
+ {"name":"finances_purchases","app":"finances","kind":"read","title":"Purchases in Finances","description":"The Treasurer's list of all purchases of a season, orders and others, newest first, with steps, categories and totals. \"group\": what needs doing (to send, at the department, on the way, owed to people).","words":"ledger spending waiting refunds","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027, or \"all\""},"group":{"type":"string","enum":["to_submit","with_department","on_the_way","owed_to_people","done","cancelled"]},"step":{"type":"string","maxLength":60},"category":{"type":"string","description":"With those under it. \"none\": without one"},"vendor":{"type":"string"},"person":{"type":"string"},"q":{"type":"string","maxLength":100,"description":"Words in it"},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"cancelled":{"type":"boolean","description":"Cancelled ones too"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_purchase","app":"finances","kind":"read","title":"One purchase in Finances","description":"A purchase that isn't an order: everything about it, its files, and how much of it can still come back.","words":"receipt refund ledger","props":{"purchase":{"type":"string","maxLength":300,"description":"Its id or name"}},"required":["purchase"],"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_funding","app":"finances","kind":"read","title":"Funding sources","description":"Where the money comes from: expected, received and still to come for each source, with its payments and what sponsors gave. \"late\": past the day it was expected.","words":"income grant payment","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"},"source":{"type":"string","maxLength":200,"description":"Its name or id"},"late":{"type":"boolean"},"payments":{"type":"boolean","description":"List the payments of every source"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_months","app":"finances","kind":"read","title":"Money by month","description":"What came in and went out in each month of a season, and what is still expected.","words":"cash flow balance chart","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_season","app":"finances","kind":"read","title":"How a season went","description":"The result of a season: came in, spent, left over, its budgets and notes, and money that came late. Ask twice to compare two seasons.","words":"compare past last year result notes","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_budget_moves","app":"finances","kind":"read","title":"Moves between budgets","description":"Which budget was moved where, by whom and why.","words":"transfer history","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"},"category":{"type":"string"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_competitions","app":"finances","kind":"read","title":"Competitions and who is owed","description":"What each competition cost, by kind, and what is owed to each person, with the receipts that are missing.","words":"trip travel reimburse receipts","props":{"competition":{"type":"string","maxLength":200,"description":"Its name or id"},"all":{"type":"boolean","description":"Other seasons too"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_settings","app":"finances","kind":"read","title":"Steps and category notes","description":"The purchasing steps and the notes on budget categories, with the \"version\" to change them.","words":"purchasing status","props":{},"permissions":["finances.view","finances.edit"],"instead":"Only for people who see Finances."},
+ {"name":"finances_deleted","app":"finances","kind":"read","title":"Deleted purchases and sources","description":"What was deleted in Finances in the last 90 days.","words":"restore trash","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_add_purchase","app":"finances","kind":"do","title":"Add a purchase to Finances","description":"Write down something the team bought outside of Orders. For something still to be bought, draft an order instead.","words":"log expense spent","props":{"description":{"type":"string","maxLength":300,"description":"What it was"},"amount":{"type":"number","min":0.01},"vendor":{"type":"string"},"category":{"type":"string","description":"A budget category"},"for_whom":{"type":"string","maxLength":120,"description":"A subsystem or division"},"order_number":{"type":"string","maxLength":120},"on":{"type":"string","format":"date"},"notes":{"type":"string","maxLength":2000},"step":{"type":"string","maxLength":60,"description":"Like Request sent"},"another":{"type":"boolean","description":"It really was bought twice"}},"required":["description","amount"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_change_purchases","app":"finances","kind":"do","title":"Change purchases in Finances","description":"Change one or several purchases: all or none. For an order (its number as \"id\") only category, step and notes.","words":"category step department edit","props":{"purchases":{"type":"array","maxItems":50,"items":{"props":{"id":{"type":"string","maxLength":60,"description":"Its id, or an order's number"},"version":{"type":"string","description":"From the look-up"},"description":{"type":"string","maxLength":300},"amount":{"type":"number","min":0.01},"vendor":{"type":"string"},"category":{"type":"string","description":"A budget category"},"for_whom":{"type":"string","maxLength":120,"description":"A subsystem or division"},"order_number":{"type":"string","maxLength":120},"on":{"type":"string","format":"date"},"notes":{"type":"string","maxLength":2000},"step":{"type":"string","maxLength":60,"description":"Like Request sent"}},"required":["id","version"]}}},"required":["purchases"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_save_source","app":"finances","kind":"do","title":"Add or change a funding source","description":"Add a funding source, or change its name, kind, expected amount, day or notes. Money that came in: finances_money_in.","words":"grant income new","props":{"source":{"type":"string","maxLength":200,"description":"Its name or id"},"version":{"type":"string","description":"From finances_funding. Not for a new one"},"name":{"type":"string","maxLength":200},"kind":{"type":"string","maxLength":80},"expected":{"type":"number","min":0},"expected_on":{"type":"string","format":"date"},"notes":{"type":"string","maxLength":5000}},"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_add_link","app":"finances","kind":"do","title":"Add a link to a purchase","description":"Add a web address to a purchase. Files are added on its page.","words":"receipt attach","props":{"purchase":{"type":"string","maxLength":300,"description":"Its id or name"},"link":{"type":"string","maxLength":2000,"description":"Starts with https://"},"name":{"type":"string","maxLength":120}},"required":["purchase","link"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_category_note","app":"finances","kind":"do","title":"Note on a budget category","description":"Write the Treasurer's note on a budget category: the whole new text, or empty to take it off.","props":{"category":{"type":"string"},"note":{"type":"string","maxLength":2000},"version":{"type":"string","description":"From finances_settings"}},"required":["category","note","version"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_season_note","app":"finances","kind":"do","title":"Notes of this season","description":"Add a line to the notes of this season, or change the whole text.","props":{"add":{"type":"string","maxLength":5000},"text":{"type":"string","maxLength":20000,"description":"The whole new text"},"version":{"type":"string","description":"\"notes_version\" from finances_season, with \"text\""}},"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_competition_close","app":"finances","kind":"do","title":"Close or reopen a competition","description":"Stop people from adding purchases to a competition, or open it again.","words":"trip","props":{"competition":{"type":"string","maxLength":200,"description":"Its name or id"},"closed":{"type":"boolean"}},"required":["competition","closed"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_put_back","app":"finances","kind":"do","title":"Put back a purchase or source","description":"Put back something from finances_deleted.","words":"restore undo","props":{"id":{"type":"integer"}},"required":["id"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_purchase_done","app":"finances","kind":"prepare","title":"A purchase arrived or was paid","description":"Prepare setting a purchase to a step that counts as spent, like Received or Paid. An order arrives with orders_arrived.","words":"received paid","props":{"purchase":{"type":"string","maxLength":300,"description":"Its id or name"},"step":{"type":"string","maxLength":60},"version":{"type":"string","description":"From the look-up"}},"required":["purchase","step","version"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_refund","app":"finances","kind":"prepare","title":"Record a refund","description":"Prepare recording money that came back from a shop for an order or a purchase, all of it or a part.","words":"return money back","props":{"order":{"type":"string","maxLength":60,"description":"Its number"},"purchase":{"type":"string","maxLength":300,"description":"Its id or name"},"amount":{"type":"number","min":0.01},"on":{"type":"string","format":"date","description":"The day it is confirmed if left out"},"note":{"type":"string","maxLength":1000}},"required":["amount"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_money_in","app":"finances","kind":"prepare","title":"Money came in","description":"Prepare recording a payment that a funding source sent. For a sponsor on the board: sponsors_money_received.","words":"received payment income grant deposit","props":{"source":{"type":"string","maxLength":200,"description":"Its name or id"},"amount":{"type":"number","min":0.01},"on":{"type":"string","format":"date"},"note":{"type":"string","maxLength":300}},"required":["source","amount","on"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_money_in_remove","app":"finances","kind":"prepare","title":"Take a payment off","description":"Prepare taking a payment off a funding source.","words":"delete undo","props":{"id":{"type":"string","format":"uuid","description":"From finances_funding"}},"required":["id"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_delete","app":"finances","kind":"prepare","title":"Delete a purchase or source","description":"Prepare deleting a purchase that isn't an order, or a funding source.","words":"remove","props":{"purchase":{"type":"string","maxLength":300,"description":"Its id or name"},"source":{"type":"string","maxLength":200,"description":"Its name or id"}},"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_remove_link","app":"finances","kind":"prepare","title":"Remove a link from a purchase","description":"Prepare removing a link. An uploaded file is removed on its page.","props":{"id":{"type":"string","format":"uuid","description":"From finances_purchase"}},"required":["id"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_budget","app":"finances","kind":"prepare","title":"Set the budget of a category","description":"Prepare setting a category's budget, putting it under another, or adding a new category.","words":"amount cost center raise","props":{"category":{"type":"string","maxLength":80},"amount":{"type":"number","min":0},"under":{"type":"string","maxLength":80,"description":"Another category. Empty: at the top"},"new":{"type":"boolean","description":"It is a new category"}},"required":["category"],"permissions":["request.order","workflow.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_budget_move","app":"finances","kind":"prepare","title":"Move money between budgets","description":"Prepare moving budget from one category to another.","words":"transfer shift","props":{"from":{"type":"string"},"to":{"type":"string"},"amount":{"type":"number","min":0.01},"note":{"type":"string","maxLength":400,"description":"Why"}},"required":["from","to","amount"],"permissions":["request.order","workflow.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_budget_rename","app":"finances","kind":"prepare","title":"Rename, combine or delete a budget","description":"Prepare renaming a budget category, combining it with another (\"to\" is that one), or deleting it with its purchases going to \"to\".","words":"merge remove category","props":{"category":{"type":"string"},"to":{"type":"string","maxLength":80},"delete":{"type":"boolean"}},"required":["category"],"permissions":["request.order","workflow.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_budget_start","app":"finances","kind":"prepare","title":"Fill in the budgets","description":"Prepare copying last season's budgets, or adding a category for every division and subsystem.","words":"copy template","props":{"from":{"type":"string","enum":["last_season","divisions"]}},"required":["from"],"permissions":["request.order","workflow.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_late_money","app":"finances","kind":"prepare","title":"Late money of an ended season","description":"Prepare recording money that came in, a refund or a bill for a season that ended.","words":"past after","props":{"season":{"type":"string","maxLength":20,"description":"Like 2025-2026"},"kind":{"type":"string","enum":["came_in","refund","bill"]},"amount":{"type":"number","min":0.01},"on":{"type":"string","format":"date"},"source":{"type":"string","maxLength":120,"description":"Where it came from, for came_in"},"description":{"type":"string","maxLength":300,"description":"What it was for"},"category":{"type":"string"},"vendor":{"type":"string"},"note":{"type":"string","maxLength":1000},"carry":{"type":"boolean","description":"Also add it to what this season started with"}},"required":["season","kind","amount","on"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_late_money_remove","app":"finances","kind":"prepare","title":"Take late money off","description":"Prepare taking off something recorded late.","props":{"season":{"type":"string","maxLength":20},"id":{"type":"integer","description":"From \"came_late\" in finances_season"}},"required":["season","id"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_competition","app":"finances","kind":"prepare","title":"Open or change a competition","description":"Prepare a new competition that people can add purchases to, or changing one.","words":"trip race new","props":{"competition":{"type":"string","maxLength":200,"description":"To change one"},"version":{"type":"string","description":"From finances_competitions, to change one"},"name":{"type":"string","maxLength":120},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},"category":{"type":"string","description":"The budget it counts toward"},"limit_without_approval":{"type":"number","min":0,"description":"Nobody has to approve up to this. 0: all wait"},"kinds":{"type":"array","maxItems":20,"items":{"props":{"name":{"type":"string","maxLength":60},"category":{"type":"string","description":"Its own budget category"}},"required":["name"]}}},"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_competition_delete","app":"finances","kind":"prepare","title":"Delete a competition","description":"Prepare deleting a competition that has no purchases. With purchases it is closed instead.","words":"trip remove","props":{"competition":{"type":"string","maxLength":200,"description":"Its name or id"}},"required":["competition"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_competition_paid_back","app":"finances","kind":"prepare","title":"Pay somebody back for a competition","description":"Prepare marking everything one person is owed for a competition as paid back, or undoing the last time. It only writes it down and moves no money.","words":"reimburse trip","props":{"competition":{"type":"string","maxLength":200,"description":"Its name or id"},"person":{"type":"string","description":"Full name or email"},"on":{"type":"string","format":"date","description":"The day it is confirmed if left out"},"undo":{"type":"boolean"}},"required":["competition","person"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"finances_steps","app":"finances","kind":"prepare","title":"Change the purchasing steps","description":"Prepare renaming, hiding, adding or removing one purchasing step, or who sees the steps in Orders.","words":"status settings","props":{"version":{"type":"string","description":"From finances_settings"},"step":{"type":"string","maxLength":60},"name":{"type":"string","maxLength":40,"description":"Its new name"},"hidden":{"type":"boolean"},"remove":{"type":"boolean","description":"Only one the team added"},"add":{"type":"string","maxLength":40,"description":"Name of a new step"},"after":{"type":"string","maxLength":60,"description":"The step before it"},"counts_as":{"type":"string","enum":["approved","spent"]},"who_sees_steps_in_orders":{"type":"string","enum":["finances","requester","team"]}},"required":["version"],"permissions":["finances.edit"],"instead":"The Treasurer does this."},
+ {"name":"sponsors_list","app":"sponsors","kind":"read","title":"Sponsors on the board","description":"Sponsors of a season with stage, amount, lead and follow-up date. \"follow_up_now\": who has to be contacted again today or earlier.","words":"company donor prospect outreach follow up","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027, or \"all\""},"stage":{"type":"string","maxLength":60},"follow_up_now":{"type":"boolean"},"mine":{"type":"boolean","description":"They reach out to them, or watch them"},"lead":{"type":"string","description":"Full name or email, \"me\" or \"none\""},"car":{"type":"string","maxLength":40},"tag":{"type":"string","maxLength":40},"priority":{"type":"integer","min":1,"max":5},"q":{"type":"string","maxLength":100,"description":"Words in it"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_open","app":"sponsors","kind":"read","title":"One sponsor","description":"Everything about a sponsor: contact person, amount, lead, dates, write-ups, promises, files, notes and history, and their other years. \"skip\" goes further back in the history.","words":"company contact email phone notes","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"skip":{"type":"integer"},"limit":{"type":"integer","min":1,"max":50}},"required":["sponsor"],"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_promises","app":"sponsors","kind":"read","title":"What we promised sponsors","description":"Promises to sponsors that are still open, soonest first.","words":"logo owe thank","props":{"mine":{"type":"boolean"},"late":{"type":"boolean"},"done":{"type":"boolean","description":"Done ones too"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_money","app":"sponsors","kind":"read","title":"Money from sponsors","description":"What sponsors gave this season, promised, and might give, with donated parts apart.","words":"total raised income","props":{"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"}},"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_past","app":"sponsors","kind":"read","title":"Past sponsors to ask again","description":"Sponsors of earlier seasons that aren't on this season's board, with what they gave.","words":"previous last year renew","props":{"gave":{"type":"boolean","description":"Only who gave something"},"q":{"type":"string","maxLength":100},"limit":{"type":"integer","min":1,"max":50}},"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_deleted","app":"sponsors","kind":"read","title":"Deleted sponsors","description":"Sponsors deleted in the last 90 days.","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_contact","app":"sponsors","kind":"do","title":"Write down a contact","description":"Write down that a sponsor was contacted and what was said. A prospect moves to Contacted.","words":"call email log reached","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"note":{"type":"string","maxLength":5000,"description":"What was said"},"on":{"type":"string","format":"date","description":"Today if left out"},"follow_up":{"type":"string","format":"date","description":"When to follow up again"}},"required":["sponsor"],"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_note","app":"sponsors","kind":"do","title":"Add a note to a sponsor","description":"Add a note. Whoever watches the sponsor is told.","words":"comment","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"text":{"type":"string","maxLength":5000}},"required":["sponsor","text"],"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_claim","app":"sponsors","kind":"do","title":"I'll reach out to a sponsor","description":"Make this person the one who reaches out to a sponsor that nobody has, or stop.","words":"lead claim","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"on":{"type":"boolean"}},"required":["sponsor","on"],"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_save","app":"sponsors","kind":"do","title":"Add or change a sponsor","description":"Add a sponsor, or change one: only what is given changes. Without \"sponsor\" it is a new one. Money that came in: sponsors_money_received.","words":"company new move stage lead","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"version":{"type":"string","description":"From sponsors_open. Not for a new one"},"name":{"type":"string","maxLength":200},"stage":{"type":"string","maxLength":60},"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"},"car":{"type":"string","maxLength":40},"kind":{"type":"string","maxLength":80},"amount":{"type":"number","min":0,"description":"Hoped for or promised"},"priority":{"type":"integer","min":1,"max":5,"description":"1 is highest"},"category":{"type":"string","maxLength":80},"lead":{"type":"string","description":"Full name or email. Empty for nobody"},"follow_up":{"type":"string","format":"date"},"contacted_on":{"type":"string","format":"date"},"contact_name":{"type":"string"},"contact_email":{"type":"string"},"contact_phone":{"type":"string","maxLength":60},"website":{"type":"string","maxLength":500},"tags":{"type":"array","maxItems":20,"description":"All its tags"},"about":{"type":"string","maxLength":20000,"description":"The whole text"},"tips":{"type":"string","maxLength":20000,"description":"Tips for next time, the whole text"},"another":{"type":"boolean","description":"It really is a different one"}},"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_promise","app":"sponsors","kind":"do","title":"Promise to a sponsor","description":"Add a promise, change it, tick it as done, or take it off and put it back (\"off\"). Whoever is named may tick their own.","words":"logo owe tick","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"id":{"type":"string","format":"uuid","description":"To change one"},"what":{"type":"string","maxLength":200},"by":{"type":"string","format":"date"},"who":{"type":"string","description":"Full name or email"},"done":{"type":"boolean"},"off":{"type":"boolean"}},"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_add_link","app":"sponsors","kind":"do","title":"Add a link to a sponsor","description":"Add a web address to a sponsor. Files are added on its page.","words":"attach agreement","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"link":{"type":"string","maxLength":2000,"description":"Starts with https://"},"name":{"type":"string","maxLength":120}},"required":["sponsor","link"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_watch","app":"sponsors","kind":"do","title":"Watch a sponsor","description":"Start or stop messages about a sponsor, for this person or, for who edits sponsors, somebody else.","words":"follow notify","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"on":{"type":"boolean"},"person":{"type":"string","description":"This person if left out"}},"required":["sponsor","on"],"permissions":["sponsors.view","sponsors.edit"],"instead":"Only for people who see Sponsors."},
+ {"name":"sponsors_again","app":"sponsors","kind":"do","title":"Ask past sponsors again","description":"Add past sponsors to a season's board as prospects, with their contacts and open promises.","words":"renew next season","props":{"ids":{"type":"array","maxItems":20,"description":"From sponsors_past"},"season":{"type":"string","maxLength":20,"description":"Like 2026-2027. This one if left out"},"car":{"type":"string","maxLength":40},"keep_amount_and_lead":{"type":"boolean","description":"One sponsor only: renew it"}},"required":["ids"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_same","app":"sponsors","kind":"do","title":"Same sponsor, or not","description":"Say that two sponsors are the same company under two names, or that one isn't the same.","words":"duplicate link merge","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"same":{"type":"boolean"},"as":{"type":"string","maxLength":200,"description":"The other one, if the same"}},"required":["sponsor","same"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_put_back","app":"sponsors","kind":"do","title":"Put back a deleted sponsor","description":"Put back a sponsor from sponsors_deleted.","words":"restore","props":{"id":{"type":"integer"}},"required":["id"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_money_received","app":"sponsors","kind":"prepare","title":"A sponsor's money came in","description":"Prepare marking a sponsor as received, with the amount, the day and which funding source it counts toward.","words":"donation paid grant income","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"},"amount":{"type":"number","min":0.01,"description":"For parts: what they are worth"},"on":{"type":"string","format":"date","description":"The day it is confirmed if left out"},"source":{"type":"string","maxLength":200,"description":"A funding source. Empty: on its own"},"stage":{"type":"string","maxLength":60,"description":"A stage that means received"}},"required":["sponsor","amount"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_tag","app":"sponsors","kind":"prepare","title":"Rename or remove a tag","description":"Prepare renaming a tag on every sponsor, combining it with another, or removing it (without \"to\").","words":"merge label","props":{"tag":{"type":"string","maxLength":40},"to":{"type":"string","maxLength":40}},"required":["tag"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_delete","app":"sponsors","kind":"prepare","title":"Delete a sponsor","description":"Prepare deleting a sponsor from the board.","words":"remove","props":{"sponsor":{"type":"string","maxLength":200,"description":"Its name or id"}},"required":["sponsor"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_remove_link","app":"sponsors","kind":"prepare","title":"Remove a link from a sponsor","description":"Prepare removing a link. An uploaded file is removed on its page.","props":{"id":{"type":"string","format":"uuid","description":"From sponsors_open"}},"required":["id"],"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."},
+ {"name":"sponsors_settings","app":"sponsors","kind":"prepare","title":"Change the Sponsors board","description":"Prepare renaming, adding, moving or removing one stage, or changing the kinds of sponsoring.","words":"stages columns","props":{"stage":{"type":"string","maxLength":60},"name":{"type":"string","maxLength":60,"description":"Its new name"},"add":{"type":"string","maxLength":60,"description":"Name of a new stage"},"after":{"type":"string","maxLength":60,"description":"The stage before it"},"means":{"type":"string","enum":["open","money_received","done","lost"]},"remove":{"type":"boolean"},"kinds":{"type":"array","maxItems":20,"description":"All kinds"}},"permissions":["sponsors.edit"],"instead":"The Business Coordinator does this."}
 ]$json$);
 
 select public.migration_done(174, '174_ai_money_and_parts.sql');

@@ -89,8 +89,23 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_board_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_bought": {
   "args": "p text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_budget_amount": {
+  "args": "p text",
+  "returns": "numeric",
+  "anon": false
+ },
+ "ai_budget_card": {
+  "args": "p_name text, a jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -104,9 +119,24 @@
   "returns": "text[]",
   "anon": false
  },
+ "ai_budget_org": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_budget_over": {
   "args": "p text",
   "returns": "SETOF text",
+  "anon": false
+ },
+ "ai_budget_under": {
+  "args": "p text",
+  "returns": "text[]",
+  "anon": false
+ },
+ "ai_budgets": {
+  "args": "",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_changed": {
@@ -209,6 +239,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_fund_card": {
+  "args": "f finance_funds, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_funding": {
   "args": "p_season text, p_sponsors boolean",
   "returns": "jsonb",
@@ -254,15 +289,25 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_late_fields": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_lean": {
   "args": "p jsonb",
   "returns": "jsonb",
   "anon": false
  },
+ "ai_ledger": {
+  "args": "p_season text",
+  "returns": "TABLE(request_id uuid, purchase_id uuid, num text, description text, amount numeric, refunded numeric, pay text, owed numeric, category text, dept text, status text, grp text, counts text, order_number text, day date, notes text, vendor text, place text, who text, refund_of text, version text)",
+  "anon": false
+ },
  "ai_ledger_step": {
   "args": "p text",
   "returns": "text",
-  "anon": true
+  "anon": false
  },
  "ai_ledger_steps": {
   "args": "",
@@ -319,6 +364,16 @@
   "returns": "text",
   "anon": false
  },
+ "ai_money_in": {
+  "args": "p_season text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_months": {
+  "args": "p_season text",
+  "returns": "TABLE(month text, came_in numeric, went_out numeric, expected numeric)",
+  "anon": false
+ },
  "ai_moves": {
   "args": "p_item uuid",
   "returns": "jsonb",
@@ -327,6 +382,11 @@
  "ai_need": {
   "args": "p_tool text",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_need_fin": {
+  "args": "",
+  "returns": "void",
   "anon": false
  },
  "ai_no_approval_passed": {
@@ -484,6 +544,21 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_purchase": {
+  "args": "p text",
+  "returns": "finance_purchases",
+  "anon": false
+ },
+ "ai_purchase_card": {
+  "args": "p finance_purchases, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_purchase_fields": {
+  "args": "a jsonb, p_done boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_put_back": {
   "args": "p_kinds text[], a jsonb",
   "returns": "jsonb",
@@ -496,6 +571,11 @@
  },
  "ai_read": {
   "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_refund_for": {
+  "args": "a jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -554,6 +634,16 @@
   "returns": "text",
   "anon": false
  },
+ "ai_source": {
+  "args": "p text, p_season text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_sources": {
+  "args": "p_season text",
+  "returns": "TABLE(id uuid, name text, kind text, expected numeric, received numeric, own_received numeric, from_sponsors numeric, due numeric, expected_on date, received_on date, notes text, gift boolean, pos integer, version text)",
+  "anon": false
+ },
  "ai_space": {
   "args": "p_space text",
   "returns": "uuid",
@@ -564,9 +654,54 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_sponsor": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_sponsor_card": {
+  "args": "c sponsor_cards, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_sponsor_due": {
+  "args": "c sponsor_cards",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_sponsor_group": {
+  "args": "c sponsor_cards",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_sponsor_key": {
+  "args": "p_name text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_sponsor_money": {
+  "args": "p_season text",
+  "returns": "TABLE(id uuid, name text, amount numeric, paid boolean, gift boolean, fund_id uuid, received_on date)",
+  "anon": false
+ },
+ "ai_stage": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_stages": {
+  "args": "",
+  "returns": "TABLE(key text, label text, kind text, n integer)",
+  "anon": false
+ },
  "ai_steps": {
   "args": "p_item uuid, p_said jsonb",
   "returns": "uuid[]",
+  "anon": false
+ },
+ "ai_steps_changed": {
+  "args": "a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_takes": {
@@ -579,9 +714,29 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_trip": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "ai_trip_fields": {
+  "args": "t finance_trips, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_trip_open": {
   "args": "p text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_trip_owed": {
+  "args": "p_trip uuid",
+  "returns": "TABLE(person uuid, name text, ready numeric, n integer, missing numeric, orders jsonb)",
+  "anon": false
+ },
+ "ai_trip_paid": {
+  "args": "p_trip uuid, p_person uuid",
+  "returns": "uuid[]",
   "anon": false
  },
  "ai_update_item": {
