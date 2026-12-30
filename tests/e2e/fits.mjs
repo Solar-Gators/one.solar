@@ -1,4 +1,5 @@
 import { test as base } from '@playwright/test';
+import { sql } from './helpers.mjs';
 
 /**
  * The fits* tests: nothing cut off, off the page or covered. They have two sizes.
@@ -9,29 +10,46 @@ export const FULL = process.env.FITS === 'full';
 /**
  * In the short run the tests of a file share one browser with its made-up team (filling it takes longer than looking), each on a
  * page of its own; after a failure Playwright starts a new one. In the full run every test has its own.
+ * Playwright runs one file after another in the same process, and this file is read only once there: `file` says whose team it is.
  */
-let shared, session;
+let file, shared, team;
 export const test = base.extend({
-  page: async ({ page, browser }, use) => {
+  page: async ({ page, browser }, use, info) => {
     if (FULL) { await use(page); return; }
+    if (file !== info.file) {
+      await shared?.close();
+      [file, shared, team] = [info.file, null, null];
+    }
     shared ||= await browser.newContext();
     const mine = await shared.newPage();
     await use(mine);
     await mine.close();
   },
 });
-/** Fills the made-up team and signs somebody in. When this browser has it already: only signs the same person in again. */
+const SESSION = 'sg-orders-fake-session';
+/** Who is signed in, and how many people the made-up team has. */
+const teamNow = async (page) => {
+  const session = await page.evaluate((k) => localStorage.getItem(k), SESSION), me = session && JSON.parse(session).user?.id;
+  if (!me) return null;
+  const [{ people, here }] = await sql(page, 'select count(*)::int as people, coalesce(bool_or(id = $1), false) as here from profiles', [me]);
+  return here ? { session, people } : null;
+};
+/** Fills the made-up team and signs somebody in. When this browser has that team already: only signs the same person in again. */
 export async function once(page, make) {
-  const key = 'sg-orders-fake-session';
-  if (!FULL && session) {
+  if (!FULL && team) {
     // (before the app starts, and only this once: later pages may sign somebody else in, or out)
-    await page.addInitScript(([k, s]) => { if (location.protocol !== 'about:' && !sessionStorage.fitsIn) { sessionStorage.fitsIn = '1'; localStorage.setItem(k, s); } }, [key, session]);
+    await page.addInitScript(([k, s]) => { if (location.protocol !== 'about:' && !sessionStorage.fitsIn) { sessionStorage.fitsIn = '1'; localStorage.setItem(k, s); } }, [SESSION, team.session]);
     await page.goto('/account/');
     await page.locator('h1').first().waitFor();
-    return;
+    if ((await teamNow(page))?.people >= team.people) return;
+    // the team isn't (all) there: start again with an empty browser
+    await page.goto('about:blank');
+    await (await page.context().newCDPSession(page)).send('Storage.clearDataForOrigin', { origin: new URL(test.info().project.use.baseURL).origin, storageTypes: 'all' });
   }
+  team = null;
   await make();
-  session = await page.evaluate((k) => localStorage.getItem(k), key);
+  team = await teamNow(page);
+  if (!team) throw new Error('The made-up team was filled, but whoever is signed in is not in it.');
 }
 
 /** The widths a page is looked at. `short` is { page's name: its widths in the short run }; a page that isn't in it gives [] there: skip it. */
@@ -77,6 +95,7 @@ export const clipCheck = () => {
     for (let a = e.parentElement, fixed = cs.position === 'fixed'; a && a !== document.body && !fixed; a = a.parentElement) {
       const as = getComputedStyle(a), b = a.getBoundingClientRect(), x = as.overflowX;
       if (x !== 'visible' && (r.right > b.right + 1.5 || r.left < b.left - 1.5)) {
+        if (vw < 700 && a.matches('nav.page-tabs')) break;   // a phone's row of tabs slides
         say(/hidden|clip/.test(x) ? 'cut off by what it stands in' : 'only reachable by scrolling sideways', e, `${name(a)}: ${Math.round(Math.max(r.right - b.right, b.left - r.left))} px`);
         break;
       }

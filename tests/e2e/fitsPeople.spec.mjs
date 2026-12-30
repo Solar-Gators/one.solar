@@ -70,7 +70,7 @@ const FINE = [
   (f) => f.kind === 'a button on several lines' && f.what.includes('os-pstat'),   // a number with its words, made as a button
   (f) => f.kind === 'its own text is cut' && f.what.startsWith('input'),   // a box you type in: a long title moves along with the cursor
   (f) => f.kind === 'a button on several lines' && f.what.includes('ev-wk-press'),   // a day of the week with its events
-  (f) => f.kind.startsWith('only reachable by scrolling') && /page-tabs|div\.tabs|sb-list/.test(f.more),   // a phone's row of tabs slides
+  (f) => f.kind.startsWith('only reachable by scrolling') && /div\.tabs|sb-list/.test(f.more),   // a phone's row of tabs slides
   (f) => f.more.includes('btn-primary.btn-block') && f.kind === 'something lies over it',   // Alumni's "I can help" stays at the foot of a phone
   (f) => /button\.(lvb|ch-box|trk|sm-row|orgl-lead)/.test(f.what) && f.kind === 'a button on several lines',   // a score with its words, a box of the chart, a form in the list
 ];
