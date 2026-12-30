@@ -4,6 +4,7 @@
  *   node tests/aiScope.test.mjs
  */
 import assert from 'node:assert/strict';
+import { TONES } from '../shared/look.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
 
 const t = await aiTeam();
@@ -45,6 +46,25 @@ await test('a rule where two meet, and a division', async () => {
   const d = await t.look(cee, 'scope_open', { which: 'aero', kind: 'division' });
   await t.does(cee, 'scope_save', { which: 'aero', kind: 'division', version: d.version, tagline: 'The shell.' });
   assert.equal((await t.look(cee, 'scope_open', { which: 'aero', kind: 'division' })).tagline, 'The shell.');
+  const e = await t.look(cee, 'scope_open', { which: 'aero', kind: 'division' });
+  assert.deepEqual((await one('select aix_tones() as x')).x, Object.fromEntries(TONES.map(([hex, name]) => [name.toLowerCase(), hex])));
+  await t.does(cee, 'scope_save', { which: 'aero', kind: 'division', version: e.version, color: e.color === 'plum' ? 'teal' : 'plum' });
+  const now = await t.look(cee, 'scope_open', { which: 'aero', kind: 'division' });
+  assert.equal(now.color, e.color === 'plum' ? 'teal' : 'plum');
+  await db.query("insert into org_divisions (name) values ('Aerodynamics team')");
+  const div = 'Aerodynamics team';
+  if (now.division !== div) await t.does(cee, 'scope_save', { which: 'aero', kind: 'division', version: now.version, team_division: div });
+  assert.equal((await t.look(cee, 'scope_open', { which: 'aero', kind: 'division' })).division, div);
+});
+
+await test('a topic\'s label is moved, and nobody is told', async () => {
+  const { version } = await t.look(cee, 'scope_open', { which: topic });
+  await t.refused(/isn't on the map/, cee, 'scope_save', { which: topic, version, label_at: { x: 10 } });
+  const r = await t.does(cee, 'scope_save', { which: topic, version, label_at: { x: 100, y: 200 } });
+  assert.doesNotMatch(r.done, /told/);
+  assert.deepEqual((await t.look(cee, 'scope_open', { which: topic })).label_at, { x: 100, y: 200 });
+  await t.does(cee, 'scope_undo', { change: r.change });
+  assert.notDeepEqual((await t.look(cee, 'scope_open', { which: topic })).label_at, { x: 100, y: 200 });
 });
 
 await test('add a topic in a free place, check it, remove it', async () => {

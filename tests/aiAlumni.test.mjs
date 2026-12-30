@@ -137,6 +137,26 @@ await test('cards, the directory, who wants to join', async () => {
   await t.confirm(admin);
   assert.equal((await one('select status from sgaa_alumni where user_id = $1', [pend])).status, 'alum');
 });
+await test('a need that ended: other words, and open again', async () => {
+  const is = (id) => one('select status, title, outcome from sgaa_needs where id = $1', [id]);
+  await t.does(admin, 'alumni_save_draft', { what: 'need', title: 'Old need', summary: 'It was nice.', missing: 'A thing' });
+  await t.does(admin, 'alumni_publish', { what: 'need', id: 'Old need', action: 'publish' });
+  await t.confirm(admin);
+  const { id } = await one("select id from sgaa_needs where title = 'Old need'");
+  await t.refused(/Only a need that has ended/, admin, 'alumni_publish', { what: 'need', id, action: 'reopen' });
+  await t.does(admin, 'alumni_end_need', { need: id, action: 'end', how: 'bought' });
+  await t.confirm(admin);
+  await t.does(admin, 'alumni_publish', { what: 'need', id, action: 'publish', title: 'Older need' });
+  await t.confirm(admin);
+  assert.deepEqual(await is(id), { status: 'met', title: 'Older need', outcome: 'bought' });
+  await t.does(admin, 'alumni_publish', { what: 'need', id, action: 'reopen' });
+  assert.equal((await t.waiting(admin))[0].facts.before, 'Ended');
+  await t.confirm(admin);
+  assert.deepEqual(await is(id), { status: 'open', title: 'Older need', outcome: '' });
+  await t.does(admin, 'alumni_publish', { what: 'need', id, action: 'take_down' });
+  await t.confirm(admin);
+  assert.equal((await is(id)).status, 'draft');
+});
 await test('every field somebody says yes to is on the page', async () => {
   const no = async (who = admin) => t.by(who, 'ai_request_decide', (await t.waiting(who))[0].id, false);
   await db.exec(`insert into org_subsystems (division_id, name) select id, 'Zeta Two' from org_divisions where name = 'Zeta'`);
