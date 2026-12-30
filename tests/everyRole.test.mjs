@@ -50,7 +50,7 @@ const inRole = {};
 for (const r of roles) inRole[r] = r === 'guest' ? guest : r === 'alumni' ? former : await person(`Role${r.replace(/\W/g, '')}`, [...new Set(['member', r])]);
 
 const tables = await rows(`select c.relname as name, c.relrowsecurity as rls from pg_class c where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') order by 1`);
-const functions = await rows(`select p.oid::regprocedure::text as sig, p.proname as name, p.prosecdef as definer,
+const functions = await rows(`select p.oid::regprocedure::text as sig, p.proname as name, p.prosecdef as definer, p.provolatile as volatile, p.prosrc as body,
     has_function_privilege('anon', p.oid, 'execute') as signed_out, has_function_privilege('authenticated', p.oid, 'execute') as signed_in,
     array(select format_type(t, null) from unnest(p.proargtypes) with ordinality x(t, i) order by i) as args
   from pg_proc p where pronamespace = 'public'::regnamespace and prokind = 'f' and prorettype <> 'trigger'::regtype order by 1`);
@@ -73,8 +73,26 @@ const FOR_EVERYONE = new Set([
   'ai_begin', 'ai_run', 'ai_end', 'ai_spending',                              // "not connected", or an empty table
   'order_line_total',                                                         // a quantity times a price, rounded
   'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
+  'ai_may',                                                                   // the caller's own rights against the description it is given: an empty one asks for nothing
+  'aix_gw_done', 'aix_gw_top',                                                // what they are given, with the site's address
   'ai_has', 'ai_link', 'ai_plain_key', 'ai_words', 'ai_same_vendor', 'ai_vendor_key', 'os_plain_text', 'os_picture_words', 'os_pictures_back', 'attachment_kind',   // only change the text they are given
 ]);
+
+/**
+ * Only changes what it is given (a price as text, a wire as a line): runs with the caller's rights, says it depends on nothing but its input, and
+ * its text names no table, no signed-in person and no function that isn't of this kind. Such a one has nothing to give away.
+ */
+const plain = (() => {
+  const named = (f, names) => (f.body.replace(/--.*$|'(?:[^']|'')*'/gm, ' ').match(/[a-z_][a-z0-9_]*/gi) || []).filter((w) => names.has(w.toLowerCase()));
+  const tableNames = new Set(tables.map((t) => t.name)), all = new Set(functions.map((f) => f.name));
+  let ok = functions.filter((f) => /^aix?_/.test(f.name) && !f.definer && f.volatile === 'i' && !/\bauth\s*\.|\bexecute\b|current_setting/i.test(f.body) && !named(f, tableNames).length);
+  for (let before = -1; before !== ok.length;) {   // (one that calls another is only as good as that one)
+    before = ok.length;
+    const names = new Set(ok.map((f) => f.name));
+    ok = ok.filter((f) => named(f, all).every((n) => names.has(n) || FOR_EVERYONE.has(n)));
+  }
+  return new Set(ok.map((f) => f.sig));
+})();
 
 await test('signed out: only the functions the public pages need', async () => {
   assert.deepEqual(functions.filter((f) => f.signed_out).map((f) => f.name).sort(), SIGNED_OUT);
@@ -97,7 +115,7 @@ const empty = (v) => v === null || v === undefined || v === '' || v === false ||
 for (const [who, id] of [['a guest', guest], ['a former member', former]]) {
   await test(`${who} gets nothing from any function (${functions.filter((f) => f.signed_in).length} tried)`, async () => {
     const gave = [];
-    for (const f of functions.filter((x) => x.signed_in && !FOR_EVERYONE.has(x.name))) {
+    for (const f of functions.filter((x) => x.signed_in && !FOR_EVERYONE.has(x.name) && !plain.has(x.sig))) {
       for (const made of [true, false]) {
         if (!f.args.length && !made) continue;
         const got = await as(id, async () => {
