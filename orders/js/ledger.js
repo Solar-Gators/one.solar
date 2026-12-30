@@ -117,7 +117,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
     // 149: bought with somebody's own money. It counts like any other; what's left to do is paying them back.
     const refunded = round(back.get(r.id) || 0);
     const owed = Math.max(0, round(num(r.total) - refunded));
-    const pay = r.already_paid && status === 'received' ? (r.paid_back_on ? 'back' : owed > 0 ? 'owed' : 'none') : '';
+    const pay = r.already_paid && status === 'received' ? (r.team_card ? 'card' : r.paid_back_on ? 'back' : owed > 0 ? 'owed' : 'none') : '';
     const sortDate = String(r.order?.order_date || r.latest_approval?.created_at || r.created_at || '');
     lines.push({
       key: `r:${r.id}`,
@@ -128,7 +128,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       number: r.request_number,
       amount: num(r.total),
       refunded,
-      pay,   // '' for what the team ordered; else 'owed', 'back' (paid back) or 'none' (the shop refunded it all)
+      pay,   // '' for what the team ordered; else 'owed', 'back' (paid back), 'none' (the shop refunded it all) or 'card' (172: the team's card, so nobody is owed)
       owed: pay === 'owed' ? owed : pay === 'back' ? num(r.paid_back_amount) : 0,
       category: String(p?.category || '').trim() || (field ? answer(r, field) : ''),
       answer: field ? answer(r, field) : '',

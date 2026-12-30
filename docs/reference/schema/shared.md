@@ -87,16 +87,16 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (61)
+## Functions the website calls (62)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_inbox_075()` → jsonb · 101:225 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
+- `my_inbox_075()` → jsonb · 172:386 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 163:998
+- `my_notice_updates()` → jsonb · 172:978
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
@@ -104,6 +104,7 @@ Read: only through functions
 - `my_notice_updates_150()` → jsonb · 150:559
 - `my_notice_updates_158()` → jsonb · 158:257
 - `my_notice_updates_162()` → jsonb · 162:209
+- `my_notice_updates_171()` → jsonb · 163:998
 - `my_notice_updates_before_scope()` → jsonb · 159:578
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`

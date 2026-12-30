@@ -424,6 +424,11 @@
   "returns": "void",
   "anon": false
  },
+ "close_trip": {
+  "args": "p_id uuid, p_closed boolean",
+  "returns": "void",
+  "anon": false
+ },
  "copy_season_budgets": {
   "args": "p_from text",
   "returns": "integer",
@@ -495,6 +500,11 @@
   "anon": false
  },
  "delete_sponsor_card": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "delete_trip": {
   "args": "p_id uuid",
   "returns": "void",
   "anon": false
@@ -1449,6 +1459,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_notice_updates_171": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_notice_updates_before_scope": {
   "args": "",
   "returns": "jsonb",
@@ -2344,6 +2359,11 @@
   "returns": "void",
   "anon": false
  },
+ "save_trip": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
  "scope_add": {
   "args": "p_body jsonb",
   "returns": "jsonb",
@@ -2742,6 +2762,51 @@
  "take_off_receipts": {
   "args": "p_ids uuid[]",
   "returns": "text",
+  "anon": false
+ },
+ "trip_add": {
+  "args": "p_once uuid, p_trip uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "trip_add_receipt": {
+  "args": "p_id uuid, p_path text, p_file_name text, p_size bigint, p_mime text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "trip_change": {
+  "args": "p_id uuid, p jsonb, p_seen timestamp with time zone",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "trip_mine": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "trip_pay_back": {
+  "args": "p_trip uuid, p_person uuid, p_on date, p_amount numeric",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "trip_pay_back_undo": {
+  "args": "p_ids uuid[]",
+  "returns": "void",
+  "anon": false
+ },
+ "trip_put_back": {
+  "args": "p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "trip_remove": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "trips_open": {
+  "args": "",
+  "returns": "jsonb",
   "anon": false
  },
  "undo_new_season": {
