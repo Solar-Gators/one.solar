@@ -181,7 +181,7 @@ Read: only through functions
 - `os_logo_seen()` → SETOF uuid · 170:86 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
 - `os_logo_uses()` → TABLE(kind text, key text, name text, n int, here boole… · 170:66 · needs `finances.view` / `finances.edit` / `sponsors.view` / `sponsors.edit`
 - `os_logo_where(keys text[])` → text[] · 170:150
-- `os_logo_write(p jsonb, first bool)` → uuid · 170:211
+- `os_logo_write(p jsonb, first bool)` → uuid · 171:8
 - `os_name_key(p text)` → text · 146:72
 - `os_picture_in(kind text, ref text, picture uuid)` → bool · 164:61
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
