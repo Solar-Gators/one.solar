@@ -1,7 +1,7 @@
 -- What a person does in Workbench, the Inbox and around any record (comments, watching, Recently deleted), their AI can do too.
 -- All of it is abilities
 -- (173), found with "abilities"; the tools get_item, list_items, create_item and update_item stay as they are for the everyday things. Every change goes through the function its page uses. docs/ai-access.md, "Workbench and Inbox".
-select public.migration_begin(174);
+select public.migration_begin(175);
 
 -- ---- small helpers: they run as the person ---------------------------------------------------------------------------
 
@@ -2395,4 +2395,4 @@ begin
 end;
 $$;
 
-select public.migration_done(174, '174_ai_workbench.sql');
+select public.migration_done(175, '175_ai_workbench.sql');
