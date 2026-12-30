@@ -82,7 +82,7 @@ id uuid pk, template_id uuid → eval_templates, template_label text!, rubric js
 Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (kind = 'self'::text) THEN ((evaluator_id = auth.uid()) OR ((status <> 'draft'::text) AND eval_answers_visibl…` or `((keeper_id = ( SELECT auth.uid() AS uid)) AND (kind <> 'self'::text) AND (status <> 'draft'::text) AND (EXISTS ( SELECT 1 FROM profile_roles r WHERE ((r.user_…` or `(( SELECT has_permission('evals.all'::text) AS has_permission) AND ((kind <> 'self'::text) OR (status <> 'draft'::text)))`
 Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, evals_fill_person_org, os_notice_eval, require_member_write
 
-## Functions the website calls (37)
+## Functions the website calls (36)
 
 - `eval_answers_visible(self uuid)` → bool · 084:35 · needs `evals.view`
 - `eval_assign(p jsonb)` → uuid · 142:765 · needs `evals.assign`
@@ -111,7 +111,6 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
 - `eval_self_submit(id uuid, submit bool)` → void · 036:969
 - `eval_set_status(id uuid, status text)` → void · 150:37 · 036's, with the keeper: may share it and stop sharing it, never take it back to a draft.
-- `eval_stage_reads(status text, s jsonb, who text)` → bool · 174:2589 · signed-out too
 - `eval_start_review(self uuid)` → uuid · 036:1023
 - `eval_template_remove(id uuid)` → void · 036:1363 · needs `evals.templates`
 - `eval_template_save(track text, label text, note text, based_on uuid, rubric jsonb)` → uuid · 036:1339 · needs `evals.templates` · Rubrics (Edit eval rubrics)

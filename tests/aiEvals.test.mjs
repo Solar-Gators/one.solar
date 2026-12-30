@@ -312,7 +312,7 @@ await test('kinds of evaluation, the chart for a kind, and groups', async () => 
     who_is_evaluated: { who: 'position', which: 'Treasurer', except: ['President'] }, who_evaluates: { who: 'group', which: 'Advisors', except: ['Admin'] }, who_gives_input: { who: 'permission', which: 'evals.write', except: ['Admin'] }, who_else_reads: { who: 'person', which: 'Mel Member', except: ['Admin'] },
     call_them: { person_evaluated: 'Officer', evaluator: 'Advisor', input_giver: 'Peer', form_variant: 'Area' }, own_evaluation_first: true, assigned: true, only_assigned: true, input: { on: true, up_to: 3, picked_by: 'evaluator', private_notes: true },
     form: 'Member eval', form_variants: true, self_evaluation: true, questions: 'evaluator\'s own', meeting: false, comments: false,
-    reads_evaluation: { person_evaluated: 'final', input_giver: 'draft', see_all_evals: 'shared', others: 'final' }, reads_self_evaluation: { evaluator: 'submitted', input_giver: 'never', see_all_evals: 'never', subsystem_leads: 'final', others: 'shared' },
+    reads_evaluation: { person_evaluated: 'shared', input_giver: 'draft', see_all_evals: 'shared', others: 'final' }, reads_self_evaluation: { evaluator: 'submitted', input_giver: 'never', see_all_evals: 'never', subsystem_leads: 'final', others: 'shared' },
     emails: { submitted: false, asked_for_input: true, finished: true, meeting: false, shared: false },
   };
   const other = { 'who_is_evaluated.which': 'Admin', 'who_evaluates.which': 'Seniors', 'who_gives_input.which': 'users.manage', 'who_else_reads.which': 'Pia President', 'who_is_evaluated.except': ['Admin'], 'who_evaluates.except': ['President'], 'who_gives_input.except': ['President'], 'who_else_reads.except': ['President'] };
@@ -326,7 +326,7 @@ await test('kinds of evaluation, the chart for a kind, and groups', async () => 
   await no();
   // a change shows only what changes, and what comes with it on the page too
   await t.does(ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', reads_evaluation: { person_evaluated: 'never' } });
-  assert.deepEqual((await facts()).rows, [['The person evaluated reads the evaluation', 'Once the evaluation is finished', 'Never']]);
+  assert.deepEqual((await facts()).rows, [['The person evaluated reads the evaluation', 'Once the evaluation is shared', 'Never']]);
   await no();
   await t.refused(/how it is already/, ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', meeting: false });
   await t.refused(/can only comment/, ada, 'evals_save_kind', { action: 'change', kind: 'Officer eval', reads_evaluation: { person_evaluated: 'never' }, comments: true });
@@ -343,10 +343,50 @@ await test('kinds of evaluation, the chart for a kind, and groups', async () => 
   await t.does(ada, 'evals_save_kind', { action: 'apply_to_started', kind: 'Officer eval', note: 'x' });
   assert.equal((await facts()).twice, true);
   await no();
+  // nothing changes: it says so
+  await t.does(ada, 'evals_kind_by_chart', { kind: 'Officer eval', on: false }, { other: { on: true } });
+  assert.match(say(await facts()), /Nothing changes/);
+  await no();
   await t.does(ada, 'evals_save_kind', { action: 'delete', kind: 'Officer eval' });
   await t.confirm(ada);
   assert.equal(await one("select id from eval_types where name = 'Officer eval'"), undefined);
   await t.refused(/./, mel, 'evals_save_kind', { action: 'delete', kind: 'Member eval' });
+});
+await test('nobody opens an evaluation about themselves before it is shared: by the settings alone, in the same words', async () => {
+  const eve = await t.person('Eve Board', ['eboard', 'member']), own = /people read an evaluation about themselves before it is shared/;
+  await db.query("insert into role_permissions (role, permission) values ('eboard', 'evals.types'), ('eboard', 'evals.view') on conflict do nothing");
+  const go = (name, fields) => t.good(eve, 'do', { name, fields });
+  const kind = 'E-board eval', was = (await one("select settings from eval_types where id = 'eboard'")).settings, set = (s) => db.query("update eval_types set settings = $1 where id = 'eboard'", [s]);
+  const change = (more) => t.refused(own, eve, 'evals_save_kind', { action: 'change', kind, ...more }), apply = () => t.refused(own, eve, 'evals_save_kind', { action: 'apply_to_started', kind });
+  const tries = async () => {
+    const said = [await change({ reads_evaluation: { person_evaluated: 'final' } }), await t.refused(own, eve, 'evals_save_kind', { action: 'add', name: 'Another', like: kind, reads_evaluation: { person_evaluated: 'final' } })];
+    for (const [who, which] of [['position', 'eboard'], ['group', 'Readers'], ['permission', 'evals.types'], ['person', 'Eve Board'], ['anyone', undefined]]) said.push(await change({ who_else_reads: { who, ...(which && { which }) }, reads_evaluation: { others: 'draft' } }));
+    for (const s of [{ subject: 'final' }, { extra: 'final' }]) {   // set on the website by somebody else
+      await set({ ...was, visibility: { ...was.visibility, extraWho: { rule: 'role', value: 'eboard' }, eval: { ...was.visibility.eval, extra: 'never', ...s } } });
+      said.push(await apply());
+      await set(was);
+    }
+    return said;
+  };
+  await go('evals_save_group', { group: 'Readers', add: ['Eve Board'] });   // read by no kind yet
+  await t.confirm(eve);
+  const none = await tries();
+  assert.equal(new Set(none).size, 1);
+  await db.query(`insert into evals (kind, status, evaluator_id, subject_id, member_name, semester, division, subsystem, rubric, ratings, answers, type_id, type_settings)
+    select 'ce', 'final', $1, $2, 'Eve Board', 'Fall 2026', '', '', '{"scale":["1"],"pages":[]}', '{}', '{}', 'eboard', settings from eval_types where id = 'eboard'`, [admin, eve]);
+  assert.deepEqual(await tries(), none, 'the same with one there');
+  // for others who read, not fitting whoever asks: fine, and so is a change elsewhere
+  await go('evals_save_kind', { action: 'change', kind, who_else_reads: { who: 'person', which: 'Mel Member' }, reads_evaluation: { others: 'final' } });
+  await t.confirm(eve);
+  // a group that reads: nobody adds themselves
+  await go('evals_save_group', { group: 'Readers two', add: ['Mel Member'] });
+  await t.confirm(eve);
+  const g = (await one("select id from eval_groups where name = 'Readers two'")).id;
+  await set({ ...was, visibility: { ...was.visibility, extraWho: { rule: 'group', value: g }, eval: { ...was.visibility.eval, extra: 'final' } } });
+  await t.refused(/can't add themselves here/, eve, 'evals_save_group', { group: 'Readers two', add: ['Eve Board'] });
+  await go('evals_save_group', { group: 'Readers two', add: ['Max Member'] });
+  await t.confirm(eve);
+  await set(was);
 });
 await db.close();
 done();

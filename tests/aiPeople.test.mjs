@@ -4,6 +4,7 @@
  *   node tests/aiPeople.test.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs';
 import { normalizeName } from '../orders/js/sponsorGroups.js';
 import { seasonNumbers, unfinished, countedCards, endedSeason } from '../orders/js/seasonMath.js';
@@ -189,6 +190,12 @@ await test('handing over: never a word about evaluations, whoever they are about
     await t.by(mel, 'ai_request_decide', (await t.waiting(mel))[0].id, false);
     const ids = (await t.look(mel, 'people_held_work')).can_be_handed_over.flatMap((g) => g.list.map((x) => x.id));
     await t.does(mel, 'people_hand_over', { to: 'Lee Lead', ids: [ids[0]] }, { other: { ids: [ids[1]] } });
+    await t.by(mel, 'ai_request_decide', (await t.waiting(mel))[0].id, false);
+    const key = ids.find((x) => /^[A-Z]+-\d+$/.test(x));   // an item by its key, in any case
+    assert.ok(key, ids.join());
+    await t.does(mel, 'people_hand_over', { to: 'Lee Lead', ids: [key.toLowerCase()] }, { other: { ids: [ids.find((x) => x !== key)] } });
+    assert.match(JSON.stringify((await t.waiting(mel))[0].facts.items), new RegExp(key));
+    await t.refused(/aren't in what they hold/, mel, 'people_hand_over', { to: 'Lee Lead', ids: ['ZZZ-999'] });
     await t.by(mel, 'ai_request_decide', (await t.waiting(mel))[0].id, false);
     await db.query(`insert into ev_events (title, starts_at, ends_at, invite, host_id) values ('Tia''s', now() + interval '3 days', null, '{"all": true}', $1)`, [tia]);
     await t.does(admin, 'people_hand_over', { person: 'Mel Member', to: 'Lee Lead' });
@@ -409,6 +416,12 @@ await test('an icon, places from evaluations, and deleting an account', async ()
   assert.match(text(f), /kept for one year/);
   await t.confirm(admin);
   assert.equal(await one("select id from profiles where full_name = 'Gil Guest' and deleted_at is null"), undefined);
+});
+await test('only for people on the team: every ability here, and every page before a yes, refuses a guest and a former member', async () => {
+  const mine = [...new Set([...readFileSync(new URL('../supabase/migrations/174_ai_people_and_events.sql', import.meta.url), 'utf8').matchAll(/function public\.aix_(\w+)\(a jsonb\)/g)].map((m) => m[1]))];
+  assert.ok(mine.length > 150);
+  for (const who of [await t.person('Gus Guest', ['guest']), await t.person('Fay Former', ['alumni'])]) for (const name of mine) await assert.rejects(t.raw(who, name, {}), undefined, name);   // in these words, or already because it finds nothing
+  assert.deepEqual((await all("select proname from pg_proc where proname = any($1) and prosrc not like '%perform ai_team_only();%'", [mine.map((x) => 'aix_' + x)])).map((x) => x.proname), []);
 });
 await db.close();
 done();

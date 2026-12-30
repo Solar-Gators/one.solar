@@ -169,6 +169,11 @@
   "returns": "TABLE(subject uuid, evaluator uuid, assigned boolean)",
   "anon": false
  },
+ "ai_eval_rule_fits": {
+  "args": "r jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_evals": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -477,6 +482,11 @@
  "ai_takes": {
   "args": "p jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_team_only": {
+  "args": "",
+  "returns": "boolean",
   "anon": false
  },
  "ai_tools": {
@@ -1118,11 +1128,6 @@
   "args": "p_id uuid, p_status text",
   "returns": "void",
   "anon": false
- },
- "eval_stage_reads": {
-  "args": "p_status text, s jsonb, p_who text",
-  "returns": "boolean",
-  "anon": true
  },
  "eval_start_review": {
   "args": "p_self uuid",

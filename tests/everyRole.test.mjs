@@ -75,6 +75,9 @@ const FOR_EVERYONE = new Set([
   'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
   'ai_may',                                                                   // the caller's own rights against the description it is given: an empty one asks for nothing
   'aix_gw_done', 'aix_gw_top',                                                // what they are given, with the site's address
+  'aix_ev_invited', 'aix_ev_poll_says', 'aix_ev_standing', 'aix_places_say', 'aix_role_names', 'aix_public_warning',    // put what they are given into words, names only as far as the caller may read them
+  'aix_eval_kind_words', 'aix_eval_rule', 'aix_eval_problems', 'aix_eval_state', 'aix_eval_opens_own',                   // the same for an evaluation or its settings, handed over by the caller; none is looked up
+  'aix_eval_semester', 'aix_lead_role', 'aix_on', 'aix_told',                 // the semester of today, the key of the lead role, and what the settings the caller may read say
   'ai_has', 'ai_link', 'ai_plain_key', 'ai_words', 'ai_same_vendor', 'ai_vendor_key', 'os_plain_text', 'os_picture_words', 'os_pictures_back', 'attachment_kind',   // only change the text they are given
 ]);
 
@@ -112,18 +115,21 @@ const value = (type, made) => (!made ? null : type === 'uuid' ? SOMEONE : type =
   : type === 'text[]' ? ['x'] : type === 'boolean' ? true : /int|numeric|double/.test(type) ? 1 : type === 'date' ? '2026-01-01' : null);
 const empty = (v) => v === null || v === undefined || v === '' || v === false || v === 0 || v === '0' || (Array.isArray(v) ? v.every(empty) : typeof v === 'object' && Object.values(v).every(empty));
 
+/** Whether this refuses, asked inside the database: an error that reaches the test engine costs it memory for good, and after about 2,900 it answers everything with one. */
+await db.exec(`create function public.zz_refuses(q text) returns boolean language plpgsql as $$ begin execute q; return false; exception when others then return true; end $$;
+  revoke execute on function public.zz_refuses(text) from public, anon; grant execute on function public.zz_refuses(text) to authenticated`);
+const literal = (v) => (v === null ? 'null' : `'${Array.isArray(v) ? `{${v}}` : v}'`);
+
 for (const [who, id] of [['a guest', guest], ['a former member', former]]) {
   await test(`${who} gets nothing from any function (${functions.filter((f) => f.signed_in).length} tried)`, async () => {
     const gave = [];
     for (const f of functions.filter((x) => x.signed_in && !FOR_EVERYONE.has(x.name) && !plain.has(x.sig))) {
       for (const made of [true, false]) {
         if (!f.args.length && !made) continue;
-        const got = await as(id, async () => {
-          try {
-            return (await db.query(`select * from public.${f.name}(${f.args.map((t, i) => `$${i + 1}::${t}`).join(', ')})`, f.args.map((t) => value(t, made)))).rows;
-          } catch { return null; }   // refused
-        });
-        if (got && !empty(got)) gave.push(`${f.sig}: ${JSON.stringify(got).slice(0, 90)}`);
+        const call = `select * from public.${f.name}(${f.args.map((t) => `${literal(value(t, made))}::${t}`).join(', ')})`;
+        if (await as(id, async () => (await db.query('select public.zz_refuses($1) as no', [call])).rows[0].no)) continue;
+        const got = await as(id, () => rows(call));
+        if (!empty(got)) gave.push(`${f.sig}: ${JSON.stringify(got).slice(0, 90)}`);
       }
     }
     assert.deepEqual([...new Set(gave)], []);
