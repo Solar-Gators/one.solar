@@ -202,6 +202,9 @@ await test('suppliers, links, places and parts are taken off, and the app can be
   await t.refused(/no part/, mel, 'inventory_part', { part: 'Nut' });
   assert.match(J(await t.look(mel, 'inventory_changes', { part: nut.sku })), /archived/);
   assert.ok((await t.look(mel, 'inventory_places')).places.some((p) => p.inside === 'Flammables cabinet'));
+  await t.team(['orders']);
+  await t.refused(/left Orders out/, ina, 'inventory_restock', { parts: ['Washer'] });
+  assert.equal((await t.look(ina, 'inventory_waiting')).total, 0);
   await t.team(['inventory']);
   await t.refused(/./, ina, 'inventory_list');
   await t.team();
