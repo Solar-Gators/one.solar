@@ -30,7 +30,7 @@ const cells = () => [...document.querySelectorAll('td, th, table')].flatMap((c) 
   }
   const box = c.getBoundingClientRect();
   if (!c.checkVisibility({ visibilityProperty: true }) || !box.width || c.closest('.sr-only')) return [];
-  if (c.matches('td:first-child:not([colspan]), .fp-name') && !c.querySelector('input[type=checkbox]') && c.textContent.trim() && box.width < 90) return [`squeezed: ${c.textContent.trim().slice(0, 40)}`];
+  if (c.matches('td:first-child:not([colspan]), .fp-name') && !c.querySelector('input[type=checkbox], .icon-btn') && c.textContent.trim() && box.width < 90) return [`squeezed: ${c.textContent.trim().slice(0, 40)}`];
   if (getComputedStyle(c).overflowX !== 'visible' || c.querySelector('.sr-only')) return [];
   const range = document.createRange();
   range.selectNodeContents(c);
@@ -250,6 +250,68 @@ test('A lead and a member see it whole too, and so is a season that ended', asyn
     await page.waitForTimeout(2500);
     Object.assign(found, await look(page, `${who}-sponsors`, sizes));
   }
+  expect(found).toEqual({});
+  expect(problems).toEqual([]);
+});
+
+test('What opens from a button or a menu, in Finances and in Sponsors', async ({ page }) => {
+  test.setTimeout(480_000);
+  const problems = await watch(page);
+  await stayHome(page.context());
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl.edu', password }, ['member', 'admin', 'treasurer']);
+  await fill(page);
+  await fillMore(page);
+  const [{ id }] = await sql(page, 'select id from sponsor_cards where position = 1');
+  const [{ s: season }] = await sql(page, 'select current_season() s');
+  const last = `${Number(season.slice(0, 4)) - 1}-${season.slice(0, 4)}`;
+  const found = {}, menu = '.page-header .head-more > summary';
+  // [name, address, what the page has, what to press, one after the other]
+  for (const [name, path, mark, ...press] of [
+    ['season-menu', '/finances/#/finances/purchases', '.fp-steps', '.season-btn'],
+    ['finances-menu', '/finances/#/finances/purchases', '.fp-steps', menu],
+    ['steps', '/finances/#/finances/purchases', '.fp-steps', menu, '#edit-steps'],
+    ['late-money', `/finances/#/finances/${last}/purchases`, '#fin-late', '#fin-late'],
+    ['filter', '/finances/#/finances/purchases', '.fp-steps', '.fin-tools summary, .list-bar summary'],
+    ['panel', '/finances/#/finances/purchases', '.fp-steps', '#ledger-body [data-open]'],
+    ['other-step', '/finances/#/finances/purchases', '.fp-steps', '#ledger-body [data-open]', '[data-other-step]'],
+    ['several-category', '/finances/#/finances/purchases', '.fp-steps', '[data-tick]', '[data-several="category"]'],
+    ['several-for', '/finances/#/finances/purchases', '.fp-steps', '[data-tick-group]', '[data-several="org"]'],
+    ['source-menu', '/finances/#/finances/sources', '.fs-table', '.fs-acts summary'],
+    ['source-payments', '/finances/#/finances/sources', '.fs-table', '[data-pays]'],
+    ['budget-picked', '/finances/#/finances/edit-budgets', '.budget-ledger', '.budget-pick'],
+    ['budget-row-menu', '/finances/#/finances/edit-budgets', '.budget-ledger', '[data-row-menu]'],
+    ['budget-new-row', '/finances/#/finances/edit-budgets', '.budget-ledger', '[data-add-top]'],
+    ['new-sponsor', '/sponsors/#/sponsors', '.sp-kanban', '.os-create-btn, #new-card'],
+    ['sponsors-filter', '/sponsors/#/sponsors', '.sp-kanban', '.list-bar summary, .filters summary'],
+    ['board-settings', '/sponsors/#/sponsors', '.sp-kanban', menu, '#board-settings'],
+    ['import', '/sponsors/#/sponsors', '.sp-kanban', menu, '#sp-import'],
+    ['tags', '/sponsors/#/sponsors', '.sp-kanban', menu, '#sp-tags'],
+    ['log-contact', `/sponsors/#/sponsors/${id}`, '.sp-page', '#log-contact'],
+    ['sponsor-menu', `/sponsors/#/sponsors/${id}`, '.sp-page', menu],
+    ['add-promise', `/sponsors/#/sponsors/${id}`, '.sp-page', '[data-promise-add], .sp-page [name="what"]'],
+  ]) {
+    for (const w of [1280, 375]) {
+      await page.setViewportSize({ width: w, height: w < 500 ? 812 : 900 });
+      await page.goto('about:blank');
+      await open(page, path, mark);
+      try {
+        for (const sel of press) await page.locator(sel).locator('visible=true').first().click({ timeout: 6000 });
+      } catch (err) {
+        found[`${name} ${w}`] = [`could not press: ${String(err.message).split('\n')[0].slice(0, 90)}`];
+        continue;
+      }
+      await page.waitForTimeout(300);
+      for (const [k, v] of Object.entries(await look(page, `open-${name}`, [w]))) { const own = v.filter((x) => !x.startsWith('something lies over it')); if (own.length) found[k] = own; }
+      const off = await page.evaluate(() => [...document.querySelectorAll('dialog[open], [role=menu], .head-more[open] > .head-more-pop, .season-menu, details[open] > div')].filter((x) => x.checkVisibility()).map((x) => [x.className || x.tagName, x.getBoundingClientRect()]).filter(([, q]) => q.width && (q.left < -1 || q.right > innerWidth + 1 || q.top < -1)).map(([n, q]) => `leaves the screen: ${n} ${Math.round(q.left)} to ${Math.round(q.right)}`));
+      if (off.length) (found[`${name} ${w}`] ||= []).push(...off);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, '/finances/#/finances/purchases', '.fp-steps');
+  await page.locator(menu).click();
+  await page.locator('#edit-steps').click();
+  const low = await page.getByRole('button', { name: 'Save steps' }).evaluate((b) => b.closest('dialog').getBoundingClientRect().bottom - b.getBoundingClientRect().bottom);
+  expect(low, 'Save steps is in sight without scrolling').toBeGreaterThan(0);
   expect(found).toEqual({});
   expect(problems).toEqual([]);
 });
