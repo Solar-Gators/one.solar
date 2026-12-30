@@ -129,14 +129,16 @@ await test('133, 168: everyone on the team, at two levels while the team\'s limi
       await connect(uid, level);
       assert.equal((await good(uid, 'whoami')).name, `Role ${role}`);
       const names = await tools(uid);
-      assert.equal(names.some((n) => n.startsWith('request_')), false, `${role}: ${names}`);
+      assert.equal(names.filter((n) => n.startsWith('request_')).length, level === 'act' ? 3 : 0, `${role}: ${names}`);
       assert.equal(names.some((n) => n.startsWith('vault_')), (await one(`select count(*)::int c from role_permissions where role = $1 and permission = 'site.admin'`, [role])).c > 0, `${role}: the Vault's tools only for who it is open to`);
-      await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
+      if (level === 'read') await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
+      else if (role !== 'admin') await refused('failed', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });   // the right decides, not the level
     }
     await assert.rejects(by(uid, 'ai_set_level', CLAUDE, 'admin'), /doesn't allow that level/);
     // written straight into the table, the third level still counts as the second
     await db.query(`update ai_connections set level = 'admin' where user_id = $1`, [uid]);
-    await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
+    assert.equal((await good(uid, 'whoami')).level, 'act');
+    assert.equal((await one('select count(*)::int c from ai_requests where user_id = $1', [uid])).c, 0, `${role}: nothing waits`);
     await db.query('delete from auth.users where id = $1', [uid]);
   }
   const old = await person('a-old@ufl.edu', 'Al Umni', ['alumni']);
@@ -193,7 +195,7 @@ await test('a person connects their own AI, never above the ceiling; guests and 
   await refused('not_member', null, guest, 'whoami');
 });
 
-await test('level 1 reads only, level 2 can not ask for admin things, and ai_tools lists exactly what works', async () => {
+await test('level 1 reads only, level 2 may also prepare (173), the third has no more than that, and ai_tools lists exactly what works', async () => {
   await team();
   const read = await tools(mem);
   assert.ok(read.includes('search') && read.length === 18 && !read.includes('vault_list'));
@@ -201,10 +203,11 @@ await test('level 1 reads only, level 2 can not ask for admin things, and ai_too
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
-  assert.equal((await tools(mem)).length, 24);
-  await refused('level', null, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
+  const act = await tools(mem);
+  assert.equal(act.length, 27);
+  await refused('failed', /does not allow/, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
-  assert.equal((await tools(mem)).length, 27);
+  assert.deepEqual(await tools(mem), act);
   // The steps behind ai_run ask again, so going around it gains nothing.
   await by(mem, 'ai_set_level', CLAUDE, 'read');
   await assert.rejects(as(mem, () => call('ai_act', 'create_item', { title: 'x', space: 'opn' }), CLAUDE), /isn't allowed/);
@@ -677,7 +680,7 @@ await test('rights are the ones at the moment of approving, not of asking', asyn
   await by(admin, 'set_user_roles', other, ['member']);
   // the ceiling came down since
   const r4 = await ask(admin, 'request_role_change', { person: 'a-other@ufl.edu', roles: ['treasurer'] });
-  await team({ ceiling: 'act' });
+  await team({ ceiling: 'read' });
   await assert.rejects(agree(admin, r4.id), /isn't allowed to ask/);
   await team();
 });

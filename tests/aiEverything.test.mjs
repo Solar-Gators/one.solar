@@ -116,9 +116,9 @@ await test('a refusal is a plain sentence that says what is possible instead', a
   await t.refused(/isn't allowed/, rae, 'zz_dim', { lamp: 'desk', bright: 1 });
   assert.match((await t.tool(rae, 'look_up', { name: 'zz_dim', fields: { lamp: 'desk', bright: 1 } })).error, /needs the level "Everyday changes".*"Read only".*My account/);
   assert.match((await t.tool(mel, 'look_up', { name: 'zz_dim', fields: { lamp: 'desk', bright: 1 } })).error, /use it with "do"/);
-  await t.refused(/needs the level "Changes and admin requests"/, eve, 'zz_break', { lamp: 'desk' });
-  await t.team([], 'act');
-  await t.refused(/The team's limit is "Everyday changes": an Admin can raise it/, mel, 'zz_break', { lamp: 'desk' });
+  await t.team([], 'read');
+  await t.refused(/isn't allowed/, mel, 'zz_break', { lamp: 'desk' });
+  assert.match((await t.tool(mel, 'look_up', { name: 'zz_break', fields: { lamp: 'desk' } })).error, /The team's limit is "Read only": an Admin can raise it/);
   await t.team(['inventory']);
   await t.refused(/left this app out/, mel, 'zz_lamps');
   await t.team();
@@ -184,7 +184,7 @@ await test('prepare: refused at once when the person couldn\'t do it, and void o
   await t.does(mel, 'zz_break', { lamp: 'desk' });
   await t.team(['inventory']);
   await assert.rejects(t.confirm(mel), /left this app out/);
-  await t.team([], 'act');
+  await t.team([], 'read');
   await assert.rejects(t.confirm(mel), /isn't allowed to ask for this any more/);
   await t.team();
   await db.query(`update ai_requests set created_at = now() - interval '25 hours' where state = 'waiting'`);
@@ -232,15 +232,14 @@ await test('a field the page hides is found, whatever kind it is', async () => {
 });
 
 await test('one function decides at which level preparing is open', async () => {
-  assert.equal((await one('select ai_prepare_level() as r')).r, 'admin');
-  await db.exec(`create or replace function ai_prepare_level() returns text language sql immutable as $$ select 'act' $$`);
-  await t.team([], 'act');
+  assert.equal((await one('select ai_prepare_level() as r')).r, 'act');
   await t.does(eve, 'zz_break', { lamp: 'desk' });
   await t.confirm(eve);
   assert.equal(await bright(), 0);
   await t.refused(/isn't allowed|There is no such tool/, rae, 'zz_break', { lamp: 'desk' });
   await db.exec(`create or replace function ai_prepare_level() returns text language sql immutable as $$ select 'admin' $$`);
-  await t.team();
+  assert.match((await t.tool(eve, 'do', { name: 'zz_break', fields: { lamp: 'desk' } })).error, /needs the level/, 'and closes it');
+  await db.exec(`create or replace function ai_prepare_level() returns text language sql immutable set search_path = public, pg_temp as $$ select 'act' $$`);
 });
 
 await test('the register refuses an ability that would skip the person\'s rights, or that has no function', async () => {
@@ -283,7 +282,6 @@ await test('…and none is open to a guest, a former member, a lower level, or w
   for (const b of real) {
     for (const uid of [guest, gone]) await t.refused(/on the team/, uid, b.name);
     if (b.kind !== 'read') await t.refused(/isn't allowed/, rae, b.name);
-    if (b.kind === 'prepare') await t.refused(/needs the level/, eve, b.name);
   }
   await t.team(APPS);
   for (const b of real) if (b.app) await t.refused(/left this app out/, mel, b.name);
