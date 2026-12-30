@@ -71,10 +71,27 @@ $$;
 create or replace function public.aix_clock(p int)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select lpad((p / 60)::text, 2, '0') || ':' || lpad((p % 60)::text, 2, '0') $$;
-/** Two short lists of words side by side for a confirm page: rows whose value isn't empty. */
+/** A row for a confirm page. The page cuts a row at 600 characters, and nobody may say yes to words they didn't see: a longer text takes several. */
+create or replace function public.aix_row(p_label text, p_text text)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select coalesce(jsonb_agg(jsonb_build_array(p_label || case when i = 0 then '' else ', continued' end, substr(p_text, i * 550 + 1, 550)) order by i), '[]') from generate_series(0, (length(p_text) - 1) / 550) i where coalesce(p_text, '') <> '' $$;
+/** Labels and texts by turns, as rows: those with a text. */
 create or replace function public.aix_rows(variadic p text[])
 returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select coalesce(jsonb_agg(jsonb_build_array(p[i], p[i + 1]) order by i), '[]') from generate_series(1, cardinality(p) - 1, 2) i where coalesce(p[i + 1], '') <> '' $$;
+as $$ select coalesce(jsonb_agg(x order by i, n), '[]') from generate_series(1, cardinality(p) - 1, 2) i, jsonb_array_elements(aix_row(p[i], p[i + 1])) with ordinality y(x, n) $$;
+/** What a value was and will be: on one row, or below each other when long. '' is "Nothing". Nothing at all when neither is given. */
+create or replace function public.aix_change(p_label text, p_old text, p_new text)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select case when coalesce(p_old, '') = coalesce(p_new, '') then aix_row(p_label || ', stays', p_new) when length(coalesce(p_old, '') || coalesce(p_new, '')) <= 400 then aix_row(p_label, coalesce(nullif(p_old, ''), 'Nothing') || ' → ' || coalesce(nullif(p_new, ''), 'Nothing'))
+  else aix_row(p_label || ' now', coalesce(nullif(p_old, ''), 'Nothing')) || aix_row(p_label || ' then', coalesce(nullif(p_new, ''), 'Nothing')) end $$;
+/** Fields that would be left aside are refused, so what somebody says yes to is all that was asked for. */
+create or replace function public.aix_not_with(a jsonb, p_keys text[], p_what text)
+returns void language plpgsql immutable set search_path = public, pg_temp
+as $$ declare k text := (select x from unnest(p_keys) x where a ? x limit 1); begin if k is not null then raise exception '"%" isn''t used with %. Leave it out.', k, p_what; end if; end; $$;
+/** People by name as their ids, for what is kept until the yes: single fields and lists. */
+create or replace function public.aix_people_ids(a jsonb, variadic p_keys text[])
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select a || coalesce((select jsonb_object_agg(k, case when jsonb_typeof(a -> k) = 'array' then (select coalesce(jsonb_agg(ai_person(x) order by n), '[]') from jsonb_array_elements_text(a -> k) with ordinality y(x, n)) else to_jsonb(ai_person(a ->> k)) end) from unnest(p_keys) k where a ? k and a -> k <> 'null'), '{}') $$;
 create or replace function public.aix_yes(p boolean)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select case when p then 'Yes' when not p then 'No' end $$;
@@ -218,20 +235,32 @@ $$;
 create or replace function public.aix_ev_says(p jsonb)
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
-  select coalesce(jsonb_object_agg(w, v), '{}') from (select n, w, case k
+  select coalesce(jsonb_object_agg(w, coalesce(v, '')), '{}') from (select n, w, case k
       when 'starts_at' then ai_when((x #>> '{}')::timestamptz) when 'ends_at' then ai_when((nullif(x #>> '{}', ''))::timestamptz)
       when 'category_id' then (select name from ev_categories where id::text = x #>> '{}') when 'invite' then aix_ev_invited(x)
       when 'host_id' then aix_name(aix_id(x #>> '{}')) when 'cohosts' then (select string_agg(aix_name(aix_id(c)), ', ') from aix_texts(x) c)
-      when 'questions' then (select string_agg(q ->> 'label', '; ' order by o) from jsonb_array_elements(x) with ordinality y(q, o))
+      when 'questions' then (select string_agg((q ->> 'label') || ' (' || concat_ws(', ', case q ->> 'type' when 'check' then 'yes or no' when 'select' then 'one of: ' || (select string_agg(c, ', ') from jsonb_array_elements_text(q -> 'options') c) else q ->> 'type' end, case when (q ->> 'required')::boolean then 'needed' end) || ')', '; ' order by o) from jsonb_array_elements(x) with ordinality y(q, o))
       when 'ask_rsvp' then aix_yes((x #>> '{}')::boolean) when 'allow_walkins' then aix_yes((x #>> '{}')::boolean) when 'remind_hour' then aix_yes((x #>> '{}')::boolean)
       else x #>> '{}' end as v
     from (values (1, 'title', 'Title'), (2, 'starts_at', 'Starts'), (3, 'ends_at', 'Ends'), (4, 'location', 'Place'), (5, 'category_id', 'Category'), (6, 'invite', 'Invited'), (7, 'host_id', 'Host'), (8, 'cohosts', 'Co-hosts'),
       (9, 'notes', 'Notes'), (10, 'teams_link', 'Teams link'), (11, 'ask_rsvp', 'Asks who is coming'), (12, 'allow_walkins', 'Others may walk in'), (13, 'remind_hour', 'Reminder an hour before'), (14, 'late_after_min', 'Late after (minutes)'), (15, 'questions', 'Sign-in questions')) f(n, k, w),
-      lateral (select p -> k as x) y where p ? k) z where coalesce(v, '') <> '';
+      lateral (select p -> k as x) y where p ? k) z;
 $$;
 create or replace function public.aix_says_rows(p jsonb, p_before jsonb default null)
 returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select coalesce(jsonb_agg(jsonb_build_array(k, case when p_before is null then left(v, 500) else left(coalesce(nullif(p_before ->> k, ''), 'Nothing'), 250) || ' → ' || left(coalesce(nullif(v, ''), 'Nothing'), 250) end) order by k), '[]') from jsonb_each_text(p) x(k, v) $$;
+as $$ select coalesce(jsonb_agg(x order by k, n), '[]') from jsonb_each_text(p) y(k, v), jsonb_array_elements(case when p_before is null then aix_row(k, v) else aix_change(k, p_before ->> k, v) end) with ordinality z(x, n) $$;
+/** Who is invited or asked, with ids for names: kept until the yes. */
+create or replace function public.aix_ev_invite_ids(p jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  if (p ->> 'everyone')::boolean and p - 'everyone' <> '{}' then raise exception 'Everyone includes the others. Send only everyone.'; end if;
+  return aix_people_ids(p, 'people') || jsonb_strip_nulls(jsonb_build_object('divisions', (select jsonb_agg(aix_div(x)) from aix_texts(p -> 'divisions') x), 'subsystems', (select jsonb_agg(aix_sub(x)) from aix_texts(p -> 'subsystems') x), 'positions', (select jsonb_agg(aix_role(x)) from aix_texts(p -> 'positions') x)));
+end;
+$$;
+create or replace function public.aix_ev_ids(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select aix_people_ids(a, 'host', 'cohosts', 'must_come') || jsonb_strip_nulls(jsonb_build_object('invite', case when a ? 'invite' then aix_ev_invite_ids(a -> 'invite') end, 'ask', case when a ? 'ask' then aix_ev_invite_ids(a -> 'ask') end, 'category', case when coalesce(a ->> 'category', '') <> '' then aix_ev_category(a ->> 'category') end)) $$;
 
 /** The fields of an event, by name, as its form saves them. Only what was given. */
 create or replace function public.aix_ev_fields(a jsonb, e ev_events)
@@ -629,6 +658,10 @@ begin
   return '{}';
 end;
 $$;
+create or replace function public.aix_ev_poll_says(n jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_build_object('Title', n ->> 'title', 'Days', coalesce((select string_agg(d, ', ') from aix_texts(n -> 'dates') d), ''), 'Hours', aix_clock((n ->> 'day_start')::int) || ' to ' || aix_clock((n ->> 'day_end')::int), 'Steps', coalesce(n ->> 'slot_min', '30') || ' minutes', 'Meeting', (n ->> 'length_min') || ' minutes', 'Asked', aix_ev_invited(n -> 'invite'), 'Answer by', coalesce(ai_when((n ->> 'deadline')::timestamptz), ''), 'Notes', coalesce(n ->> 'notes', ''),
+  'Has to come', coalesce((select string_agg(aix_name(aix_id(x)), ', ') from aix_texts(n -> 'required') x), ''), 'Co-organizers', coalesce((select string_agg(aix_name(aix_id(x)), ', ') from aix_texts(n -> 'cohosts') x), ''), '"Maybe" can be answered', coalesce(aix_yes((n ->> 'allow_maybe')::boolean), ''), 'Everyone sees who answered what', coalesce(aix_yes((n ->> 'names_visible')::boolean), '')) $$;
 create or replace function public.aix_events_email_poll_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -640,8 +673,8 @@ begin
   v_who := ai_invite_names(n -> 'invite', array(select user_id from ev_poll_invitees where poll_id = p.id));
   if v_who = '[]' then raise exception 'Nobody new is asked by this, so nobody would be emailed. Use events_save_poll.'; end if;
   return jsonb_build_object('title', case when p.id is null then 'Make this poll and email the people asked?' else 'Save this poll and email the people newly asked?' end, 'yes', 'Save and email them', 'name', n ->> 'title', 'link', case when p.id is not null then 'events/#/events/poll/' || p.id end,
-    'rows', aix_rows('Days', (select string_agg(d, ', ') from aix_texts(n -> 'dates') d), 'Hours', aix_clock((n ->> 'day_start')::int) || ' to ' || aix_clock((n ->> 'day_end')::int), 'Meeting', (n ->> 'length_min') || ' minutes', 'Asked', aix_ev_invited(n -> 'invite'), 'Answer by', ai_when((n ->> 'deadline')::timestamptz), 'Notes', n ->> 'notes'),
-    'items', v_who, 'warning', aix_told('An email goes to ' || jsonb_array_length(v_who) || ' ' || case jsonb_array_length(v_who) when 1 then 'person' else 'people' end || ': the names below.'), 'print', to_jsonb(p)) || case when p.id is not null then jsonb_build_object('record', jsonb_build_object('table', 'ev_polls', 'id', p.id)) else '{}' end;
+    'rows', case when p.id is null then aix_says_rows(aix_ev_poll_says(n)) else (select aix_says_rows(jsonb_object_agg(k, x), aix_ev_poll_says(aix_ev_poll_form(p))) from jsonb_each_text(aix_ev_poll_says(n)) y(k, x) where x is distinct from aix_ev_poll_says(aix_ev_poll_form(p)) ->> k) end,
+    'items', v_who, 'warning', aix_told('An email goes to ' || jsonb_array_length(v_who) || ' ' || case jsonb_array_length(v_who) when 1 then 'person' else 'people' end || ': the names below.'), 'print', to_jsonb(p), 'fields', aix_ev_ids(a) || case when p.id is not null then jsonb_build_object('poll', p.id) else '{}' end) || case when p.id is not null then jsonb_build_object('record', jsonb_build_object('table', 'ev_polls', 'id', p.id)) else '{}' end;
 end;
 $$;
 
@@ -691,7 +724,7 @@ begin
   return jsonb_strip_nulls(jsonb_build_object('title', case when e.id is null then 'Make this event and email the people invited?' else 'Change this event and tell people?' end, 'yes', 'Save and tell them', 'name', n ->> 'title', 'link', case when e.id is not null then 'events/#/events/e/' || e.id end,
     'rows', case when e.id is null then aix_says_rows(aix_ev_says(v)) else aix_says_rows(aix_ev_says(v) , aix_ev_says(aix_ev_form(e))) end, 'items', v_items,
     'warning', aix_told('A message goes to ' || jsonb_array_length(v_items) || ' ' || case jsonb_array_length(v_items) when 1 then 'person' else 'people' end || ': the names below.'), 'print', case when e.id is not null then ai_version(aix_ev_form(e)) end,
-    'record', case when e.id is not null then jsonb_build_object('table', 'ev_events', 'id', e.id) end));
+    'record', case when e.id is not null then jsonb_build_object('table', 'ev_events', 'id', e.id) end, 'fields', aix_ev_ids(a) || case when e.id is not null then jsonb_build_object('event', e.id) else '{}' end));
 end;
 $$;
 
@@ -704,6 +737,7 @@ as $$
 declare e ev_events; v_back boolean := coalesce((a ->> 'bring_back')::boolean, false);
 begin
   select * into e from ev_events where id = aix_ev_id('event', a ->> 'event');
+  if v_back then perform aix_not_with(a, '{reason}', 'bring_back'); end if;
   if (e.cancelled_at is not null) <> v_back then raise exception '"%" is %.', e.title, case when v_back then 'not cancelled' else 'already cancelled' end; end if;
   return jsonb_build_object('title', case when v_back then 'Bring this event back?' else 'Cancel this event?' end, 'yes', case when v_back then 'Bring it back' else 'Cancel the event' end, 'name', e.title, 'link', 'events/#/events/e/' || e.id, 'before', case when v_back then 'Cancelled' else 'On' end, 'after', case when v_back then 'On again' else 'Cancelled' end,
     'rows', aix_rows('When', ai_when(e.starts_at), 'Place', e.location, 'Invited', (select count(*)::text from ev_invitees where event_id = e.id), 'Reason people see', case when not v_back then a ->> 'reason' end),
@@ -751,8 +785,8 @@ declare v jsonb := aix_ev_fields(a - array['note', 'until', 'skip', 'email'], nu
 begin
   t := aix_ev_weekly((v ->> 'starts_at')::timestamptz, (v ->> 'ends_at')::timestamptz, (a ->> 'until')::date, coalesce(a -> 'skip', '[]'));
   if t = '[]' then raise exception 'There is no date left in that.'; end if;
-  return jsonb_build_object('title', 'Make this event every week?', 'yes', 'Make ' || jsonb_array_length(t) || case jsonb_array_length(t) when 1 then ' event' else ' events' end, 'name', v ->> 'title', 'rows', aix_says_rows(aix_ev_says(v)),
-    'items', (select jsonb_agg(ai_when((x ->> 'starts_at')::timestamptz) order by x ->> 'starts_at') from jsonb_array_elements(t) x), 'warning', case when v_mail then aix_told('One email goes to the ' || jsonb_array_length(ai_invite_names(v -> 'invite')) || ' people invited.') when jsonb_array_length(t) = 26 then 'At most 26 at once: later weeks are made separately.' end);
+  return jsonb_build_object('title', 'Make this event every week?', 'yes', 'Make ' || jsonb_array_length(t) || case jsonb_array_length(t) when 1 then ' event' else ' events' end, 'name', v ->> 'title', 'rows', aix_says_rows(aix_ev_says(v)) || aix_rows('Every week until', to_char((a ->> 'until')::date, 'FMMon FMDD, YYYY'), 'Not on', (select string_agg(to_char(aix_day(d), 'FMMon FMDD, YYYY'), ', ') from aix_texts(a -> 'skip') d)), 'fields', aix_ev_ids(a),
+    'items', (select jsonb_agg(ai_when((x ->> 'starts_at')::timestamptz) order by x ->> 'starts_at') from jsonb_array_elements(t) x), 'warning', nullif(concat_ws(' ', case when v_mail then aix_told('One email goes to the ' || jsonb_array_length(ai_invite_names(v -> 'invite')) || ' people invited.') end, case when jsonb_array_length(t) = 26 then 'At most 26 at once: later weeks are made separately.' end), ''));
 end;
 $$;
 
@@ -1006,6 +1040,7 @@ as $$
 declare e ev_events; v jsonb; k text := a ->> 'action'; v_who jsonb;
 begin
   select * into e from ev_events where id = aix_ev_id('shift', a ->> 'shift'); v_who := aix_ev_on_it(e.id);
+  perform aix_not_with(a, case k when 'cancel' then '{start,end}'::text[] when 'move' then '{reason}' else '{start,end,reason}' end, k);
   v := aix_ev_shift_fields(a, e);
   if k = 'move' and not v ? 'starts_at' then raise exception 'Give the new start, or end.'; end if;
   if (k = 'cancel' and e.cancelled_at is not null) or (k = 'bring_back' and e.cancelled_at is null) then raise exception 'It is already like that.'; end if;
@@ -1129,6 +1164,7 @@ declare s ev_schedules; k text := a ->> 'what'; v jsonb := '[]'; v_mail boolean 
 begin
   select * into s from ev_schedules where id = aix_ev_id('schedule', a ->> 'schedule');
   if not ev_runs_schedule(s.id) then raise exception 'Only the schedule''s organizers or an Admin can do that.'; end if;
+  if k <> 'publish' then perform aix_not_with(a, '{email}', k); end if;
   if (k = 'publish' and s.status <> 'draft') or (k = 'reopen' and s.status <> 'closed') or (k = 'close' and s.status <> 'published') or (k = 'back_to_draft' and s.status = 'draft') then raise exception 'That schedule is %.', s.status; end if;
   if k = 'suggestions' then
     select coalesce(jsonb_agg(aix_name(c.user_id) || ': ' || e.title || ', ' || ai_when(e.starts_at) order by e.starts_at, aix_name(c.user_id)), '[]') into v from ev_commitments c join ev_events e on e.id = c.event_id where c.schedule_id = s.id and c.status = 'proposed';
@@ -1231,6 +1267,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb; t text; o jsonb;
 begin
+  if a ? 'places' then return a -> 'places'; end if;   -- worked out when it was prepared
   select coalesce(jsonb_agg(jsonb_build_object('division_id', division_id, 'subsystem_id', subsystem_id, 'main', main) order by main desc, id), '[]') into v from person_org where user_id = p_user;
   for t in select * from aix_texts(a -> 'leave') loop
     o := ai_org(t);
@@ -1368,7 +1405,7 @@ begin
   if u = auth.uid() then raise exception 'For themselves, use people_my_subsystems.'; end if;
   return jsonb_build_object('title', 'Change their subsystems?', 'yes', 'Change them', 'name', aix_name(u), 'link', 'people/#/people/' || u, 'before', coalesce(aix_places(u), 'Nowhere'), 'after', aix_places_say(v),
     'warning', 'Being in a subsystem gives access to its Space.' || case when exists (select 1 from person_org o where o.user_id = u and o.leads and not exists (select 1 from jsonb_array_elements(v) x where x ->> 'subsystem_id' = o.subsystem_id::text)) then ' They lead one of the places they leave.' else '' end,
-    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(coalesce(aix_places(u), ''))), 'fields', a || jsonb_build_object('person', u));
+    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(coalesce(aix_places(u), ''))), 'fields', a || jsonb_build_object('person', u, 'places', v));
 end;
 $$;
 
@@ -1385,7 +1422,7 @@ declare u uuid := aix_anyone(a ->> 'person');
 begin
   perform accept_member(u);
   if exists (select 1 from aix_texts(a -> 'roles')) then perform set_user_roles(u, array(select aix_role(x) from aix_texts(a -> 'roles') x)); end if;
-  if a ?| array['join', 'main'] then perform set_person_org(u, aix_places_after(u, a - 'leave')); end if;
+  if a ?| array['join', 'main'] then perform set_person_org(u, aix_places_after(u, a)); end if;
   return '{}';
 end;
 $$;
@@ -1398,8 +1435,8 @@ begin
   select * into w from waiting_people() where id = u;
   if w.id is null then raise exception '% isn''t waiting to join.', aix_name(u); end if;
   return jsonb_build_object('title', 'Accept this person into the team?', 'yes', 'Accept', 'name', aix_name(u), 'link', 'admin/#/admin/users', 'before', 'Waiting to join', 'after', 'On the team: ' || aix_role_names(coalesce(nullif(v_roles, '{}'), array['member'])),
-    'rows', aix_rows('Email', w.email, 'Subsystems', case when a ?| array['join', 'main'] then aix_places_say(aix_places_after(u, a - 'leave')) end, 'Removed before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null)),
-    'warning', 'They can open the team''s pages from then on.', 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u));
+    'rows', aix_rows('Email', w.email, 'Subsystems', case when a ?| array['join', 'main'] then aix_places_say(aix_places_after(u, a)) end, 'Removed before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null)),
+    'warning', 'They can open the team''s pages from then on.', 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u) || case when a ? 'roles' then jsonb_build_object('roles', to_jsonb(v_roles)) else '{}' end || case when a ?| array['join', 'main'] then jsonb_build_object('places', aix_places_after(u, a)) else '{}' end);
 end;
 $$;
 create or replace function public.aix_people_turn_away(a jsonb)
@@ -1524,7 +1561,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare v jsonb := my_positions() -> 'positions'; r jsonb;
 begin
-  select x into r from jsonb_array_elements(coalesce(v, '[]')) x where ai_plain_key(x ->> 'label') = ai_plain_key(p) limit 1;
+  select x into r from jsonb_array_elements(coalesce(v, '[]')) x where p in ((x ->> 'role') || ':' || (x ->> 'sub'), x ->> 'label') or ai_plain_key(x ->> 'label') = ai_plain_key(p) limit 1;
   if r is null then raise exception 'They don''t have a role called "%". They have: %.', left(p, 60), coalesce((select string_agg(x ->> 'label', ', ') from jsonb_array_elements(v) x), 'none that can be handed over'); end if;
   return r;
 end;
@@ -1547,7 +1584,7 @@ begin
   if t = auth.uid() then raise exception 'Pick someone else on the team.'; end if;
   return jsonb_build_object('title', case when t is null then 'Keep this role after all?' when v_next then 'Hand this role over next season?' else 'Hand this role over now?' end, 'yes', case when t is null then 'Keep it' else 'Hand it over' end, 'name', r ->> 'label', 'link', 'account/#/account',
     'before', aix_name(auth.uid()) || case when v_next and r ->> 'to' is not null then ', then ' || aix_name((r ->> 'to')::uuid) else '' end, 'after', case when t is null then aix_name(auth.uid()) when v_next then aix_name(t) || ' when ' || (v_s ->> 'season') || ' starts' else aix_name(t) end,
-    'warning', case when not v_next then 'You don''t keep the role: what only it may do, you can''t do any more from then on, and only somebody else can give it back.' end, 'record', jsonb_build_object('table', 'profiles', 'id', auth.uid()), 'print', ai_version(r), 'fields', a || jsonb_build_object('role', r ->> 'label', 'to', coalesce(t::text, 'nobody')));
+    'warning', case when not v_next then 'You don''t keep the role: what only it may do, you can''t do any more from then on, and only somebody else can give it back.' end, 'record', jsonb_build_object('table', 'profiles', 'id', auth.uid()), 'print', ai_version(r), 'fields', a || jsonb_build_object('role', (r ->> 'role') || ':' || (r ->> 'sub'), 'to', coalesce(t::text, 'nobody')));
 end;
 $$;
 
@@ -1578,6 +1615,8 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare u uuid := aix_anyone(a ->> 'person'); v_what text := a ->> 'what'; v_former boolean := 'alumni' = any(aix_roles_of(aix_anyone(a ->> 'person'))); v_roles text[] := array(select aix_role(x) from aix_texts(a -> 'roles') x); v_held jsonb;
 begin
+  if v_what <> 'back' then perform aix_not_with(a, '{roles}', v_what); end if;
+  if v_what not in ('graduated', 'left') then perform aix_not_with(a, '{note_for_the_log}', v_what); end if;
   if v_what in ('graduated', 'left') then
     if v_former then raise exception '% has left the team already.', aix_name(u); end if;
     if u = auth.uid() then raise exception 'You can''t deactivate yourself. Ask someone else who manages people.'; end if;
@@ -1588,7 +1627,7 @@ begin
     'before', case when v_former then 'Not on the team' else aix_role_names(aix_roles_of(u)) end, 'after', case v_what when 'back' then aix_role_names(coalesce(nullif(v_roles, '{}'), array['member'])) when 'left' then 'Not on the team' when 'not_alum' then 'Not on the team, no Alumni page' else 'Alumni: opens the Alumni page only' end,
     'rows', aix_rows('Note', a ->> 'note_for_the_log', 'Still holds', (select nullif(string_agg((g ->> 'n') || ' ' || replace(aix_held_word(g ->> 'kind'), '_', ' '), ', '), '') from jsonb_array_elements(coalesce((v_held -> 'groups') || (v_held -> 'others'), '[]')) g)),
     'warning', case when v_what in ('graduated', 'left') then 'They lose every role and access to the team''s pages. Their history stays, and they can be let back in. Hand over their work first.' when v_what = 'back' then 'They can open the team''s pages again.' end,
-    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u));
+    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u) || case when a ? 'roles' then jsonb_build_object('roles', to_jsonb(v_roles)) else '{}' end);
 end;
 $$;
 
@@ -1650,6 +1689,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare k text := a ->> 'kind'; w text := a ->> 'action'; v uuid; v_name text; v_div text; v_off boolean; v_people int; f jsonb := a; v_table text := case a ->> 'kind' when 'division' then 'org_divisions' else 'org_subsystems' end;
 begin
+  perform aix_not_with(a, array(select x from unnest('{name,division,after,which}'::text[]) x where not case x when 'name' then w in ('add', 'rename') when 'division' then w = 'move' or w = 'add' and k = 'subsystem' when 'after' then w = 'put_after' else w <> 'add' end), w || ' ' || k);
   if w in ('add', 'rename') and coalesce(btrim(a ->> 'name'), '') = '' then raise exception 'Give the % a name.', k; end if;
   if w = 'move' and k = 'division' then raise exception 'Only a subsystem can move to another division.'; end if;
   if (w = 'move' or w = 'add' and k = 'subsystem') and not a ? 'division' then raise exception 'Say which division.'; end if;
@@ -1663,7 +1703,7 @@ begin
   if a ? 'division' then f := f || jsonb_build_object('division', aix_place('division', a ->> 'division')); end if;
   if coalesce(a ->> 'after', '') <> '' then f := f || jsonb_build_object('after', aix_place(k, a ->> 'after')); end if;
   return jsonb_build_object('title', case w when 'add' then 'Add this ' when 'rename' then 'Rename this ' when 'move' then 'Move this ' when 'archive' then 'Archive this ' when 'bring_back' then 'Bring back this ' else 'Change the place in the list of this ' end || k || '?', 'yes', case w when 'add' then 'Add it' when 'rename' then 'Rename it' when 'move' then 'Move it' when 'archive' then 'Archive it' when 'bring_back' then 'Bring it back' else 'Change the order' end,
-    'name', coalesce(v_name, a ->> 'name'), 'link', 'admin/#/admin/org', 'before', case w when 'add' then 'Not there' when 'rename' then v_name when 'move' then v_div when 'put_after' then 'Where it is' else case when v_off then 'Archived' else 'In use' end end,
+    'name', coalesce(v_name, a ->> 'name'), 'link', 'admin/#/admin/org', 'before', case w when 'add' then 'Not there' when 'rename' then v_name when 'move' then v_div when 'put_after' then 'Order now: ' || case k when 'division' then (select string_agg(name, ', ' order by sort, name) from org_divisions where archived_at is null) else (select string_agg(name, ', ' order by sort, name) from org_subsystems where archived_at is null and division_id = (select division_id from org_subsystems where id = v)) end else case when v_off then 'Archived' else 'In use' end end,
     'after', case w when 'add' then a ->> 'name' when 'rename' then a ->> 'name' when 'move' then (select name from org_divisions where id = (f ->> 'division')::uuid) when 'archive' then 'Archived' when 'bring_back' then 'In use' else case when coalesce(a ->> 'after', '') = '' then 'First' else 'After ' || coalesce((select name from org_divisions where id::text = f ->> 'after'), (select name from org_subsystems where id::text = f ->> 'after')) end end,
     'rows', aix_rows('Division', case when w = 'add' and k = 'subsystem' then (select name from org_divisions where id = (f ->> 'division')::uuid) end, 'People in it', v_people::text), 'warning', case when w in ('rename', 'move', 'archive') then 'Spaces, budgets, events and evaluations follow.' end)
     || case when v is not null then jsonb_build_object('record', jsonb_build_object('table', v_table, 'id', v)) else '{}' end || jsonb_build_object('fields', f);
@@ -1847,6 +1887,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare c jsonb := p -> 'choices'; v jsonb; v_seen jsonb; v_says text[] := '{}'; x jsonb; u uuid; r record; k text; v_done boolean := coalesce((a ->> 'done')::boolean, false); v_id text; v_opts jsonb := '{"approved":["keep","move","cancel"],"ordered":["ask","leave"],"drafts":["move","delete","leave"],"submitted":["leave","move"]}';
 begin
+  perform aix_not_with(a, array(select w from unnest('{work_goes_to,orders,one_by_one,leads,accounts_done,done}'::text[]) w where not case a ->> 'step' when 'leavers' then w in ('work_goes_to', 'done') when 'orders' then w in ('orders', 'one_by_one', 'done') when 'leads' then w in ('leads', 'done') when 'accounts' then w = 'accounts_done' else false end), 'the step ' || (a ->> 'step'));
   case a ->> 'step'
     when 'leavers' then
       select coalesce(jsonb_object_agg(l.k, l.x), '{}') into v_seen from jsonb_each(coalesce(c -> 'leavers', '{}')) l(k, x) where exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = l.k and y ->> 'answer' in ('graduating', 'leaving'));
@@ -1891,7 +1932,7 @@ begin
       v_seen := coalesce(c -> 'outside', '{}'); v := v_seen;
       for k in select * from aix_texts(a -> 'accounts_done') loop
         if k not in ('supabase', 'github', 'email', 'gmail') then raise exception 'The accounts are supabase, github, email and gmail.'; end if;
-        if not v ? k then v := v || jsonb_build_object(k, jsonb_build_object('by', coalesce(aix_name(auth.uid()), ''), 'at', now())); v_says := v_says || (k || ' is handed over, checked by ' || aix_name(auth.uid())); end if;
+        if not v ? k then v := v || jsonb_build_object(k, jsonb_build_object('by', coalesce(aix_name(auth.uid()), ''), 'at', now())); v_says := v_says || (k || ' is handed over, checked by ' || aix_name(auth.uid())); else v_says := v_says || (k || ' was ticked already'); end if;
       end loop;
       v_done := v ?& array['supabase', 'github', 'email', 'gmail'];
   end case;
@@ -1927,7 +1968,7 @@ begin
   return jsonb_build_object('title', 'Save this step of the new season?', 'yes', case when v_now then 'Save and do it now' else 'Save' end, 'name', (p ->> 'season') || ': ' || case a ->> 'step' when 'leavers' then 'who is coming back' when 'orders' then 'last season''s orders' when 'leads' then 'this year''s leads' when 'ask_leads' then 'work not finished' else 'accounts outside one.solar' end,
     'link', 'admin/#/admin/new-season/' || aix_season_step_no(a ->> 'step'), 'rows', aix_rows('Marked as done', aix_yes((v ->> 'done')::boolean)), 'items', (v -> 'says') || case when v_now then aix_season_people_say(p) else '[]' end,
     'warning', case when v_now then 'The season has started, so this happens at once. People who leave lose access.' when a ->> 'step' in ('leavers', 'orders', 'leads') then 'Nothing changes until the season starts.' end,
-    'print', ai_version(jsonb_build_array(v -> 'seen', p -> 'season', case when v_now then p -> 'people' end)), 'fields', a);
+    'print', ai_version(jsonb_build_array(v -> 'seen', p -> 'season', case when v_now then p -> 'people' end)), 'fields', a || jsonb_strip_nulls(jsonb_build_object('work_goes_to', (select jsonb_agg(aix_people_ids(x, 'from') || case when x ->> 'to' = 'nobody' then '{}' else aix_people_ids(x - 'from', 'to') - 'from' end) from jsonb_array_elements(a -> 'work_goes_to') x), 'leads', (select jsonb_agg(aix_people_ids(x, 'to', 'instead_of')) from jsonb_array_elements(a -> 'leads') x))));
 end;
 $$;
 
@@ -2236,6 +2277,10 @@ as $$
       where btrim(coalesce(e.answers ->> b.id, '')) = '' and exists (select 1 from jsonb_each(e.ratings) x where jsonb_typeof(x.value) = 'number' and case when n.n % 2 = 1 then (x.value::text)::numeric <> (n.n + 1) / 2 else (x.value::text)::numeric not in (n.n / 2, n.n / 2 + 1) end))
     || array(select 'No name for the person.' where btrim(coalesce(e.member_name, '')) = '');
 $$;
+/** Whoever newly gives input is told by the database, where the kind says so. */
+create or replace function public.aix_eval_told(e evals, p_old uuid[])
+returns text language sql stable set search_path = public, pg_temp
+as $$ select case when (e.type_settings -> 'notify' ->> 'input')::boolean and exists (select 1 from unnest(e.input_ids) x where x <> all (p_old)) then ' ' || aix_told('Asked for input, and told: ' || (select string_agg(aix_name(x), ', ') from unnest(e.input_ids) x where x <> all (p_old))) || '.' else '' end $$;
 create or replace function public.aix_evals_start(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
@@ -2259,7 +2304,7 @@ begin
         'division', coalesce(nullif(aix_eval_variant(v.track_id), ''), (select d.name from person_org o join org_divisions d on d.id = o.division_id where o.user_id = u order by o.main desc limit 1), ''), 'subsystem', coalesce((select s.name from person_org o join org_subsystems s on s.id = o.subsystem_id where o.user_id = u order by o.main desc limit 1), '')));
     end if;
   end if;
-  return jsonb_build_object('done', case when v_had then 'They had started that evaluation already.' else 'A draft was started for ' || aix_name(u) || '.' end || ' evals_form shows its questions.', 'id', v_id, 'link', ai_url('evals/#/evals/' || v_id));
+  return jsonb_build_object('done', case when v_had then 'They had started that evaluation already.' else 'A draft was started for ' || aix_name(u) || '.' || (select aix_eval_told(e, '{}') from evals e where e.id = v_id) end || ' evals_form shows its questions.', 'id', v_id, 'link', ai_url('evals/#/evals/' || v_id));
 end;
 $$;
 create or replace function public.aix_evals_form(a jsonb)
@@ -2277,8 +2322,9 @@ $$;
 create or replace function public.aix_evals_write(a jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
-declare e evals := aix_my_eval(a ->> 'id'); x jsonb; r jsonb; b record; v_r jsonb; v_a jsonb; v_was jsonb := '{}'; p jsonb := '{}'; v_n int; v_val jsonb; k text;
+declare e evals := aix_my_eval(a ->> 'id'); x jsonb; r jsonb; b record; v_r jsonb; v_a jsonb; v_was jsonb := '{}'; p jsonb := '{}'; v_n int; v_val jsonb; k text; v_old uuid[];
 begin
+  v_old := e.input_ids;
   if e.status <> 'draft' then raise exception 'It is finished, so others may read it. Move it back to draft first (evals_set_stage).'; end if;
   if coalesce(a ->> 'version', '') = '' then raise exception 'Read it with evals_form first and send the "version" it gives you, so nothing written since is lost.'; end if;
   if a ->> 'version' <> aix_eval_state(e) then raise exception 'It was changed since you read it, so nothing was saved. Read it again with evals_form.' using errcode = 'OS409'; end if;
@@ -2305,7 +2351,7 @@ begin
   if p = '{}' then raise exception 'That is what it says already.'; end if;
   perform eval_save(e.id, p);
   select * into e from evals where id = e.id;
-  return jsonb_build_object('done', 'Draft saved. It isn''t finished or shared.', 'was', v_was, 'version', aix_eval_state(e), 'still_to_do', to_jsonb(aix_eval_problems(e)), 'link', ai_url('evals/#/evals/' || e.id));
+  return jsonb_build_object('done', 'Draft saved. It isn''t finished or shared.' || aix_eval_told(e, v_old), 'was', v_was, 'version', aix_eval_state(e), 'still_to_do', to_jsonb(aix_eval_problems(e)), 'link', ai_url('evals/#/evals/' || e.id));
 end;
 $$;
 
@@ -2350,6 +2396,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare e evals := aix_my_eval(a ->> 'id'); v timestamptz := ai_moment(a ->> 'at');
 begin
+  if v is null then perform aix_not_with(a, '{place}', 'taking the meeting off'); end if;
   if e.status = 'draft' then raise exception 'Mark the evaluation finished first.'; end if;
   if not coalesce((e.type_settings ->> 'meeting')::boolean, true) then raise exception 'This kind of evaluation doesn''t have a meeting.'; end if;
   return jsonb_build_object('title', case when v is null then 'Take the eval meeting off?' else 'Set this eval meeting?' end, 'yes', case when v is null then 'Take it off' else 'Set the meeting' end, 'name', e.member_name || ', ' || e.semester, 'link', 'evals/#/evals/' || e.id,
@@ -2523,6 +2570,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare k text := aix_role(a ->> 'position'); c eval_chart; n eval_chart; v_save jsonb; v_off boolean := coalesce((a ->> 'take_off')::boolean, false);
 begin
+  if v_off then perform aix_not_with(a, '{evaluated_by,feedback_from,feedback_picked_from,under,kind,form,about}', 'take_off'); end if;
   select * into c from eval_chart where role = k; n := c;
   if v_off then
     if c.role is null then raise exception 'That position isn''t on the chart.'; end if;
@@ -2539,8 +2587,9 @@ begin
   end if;
   return jsonb_build_object('title', case when v_off then 'Take this position off the evaluation chart?' else 'Change the evaluation chart?' end, 'yes', case when v_off then 'Take it off' else 'Change it' end, 'name', (select label from roles where key = k), 'link', 'evals/#/assign',
     'before', case when c.role is null then 'Not on the chart' else 'Evaluated by ' || coalesce(aix_eval_labels(c.evaluators), 'nobody') end, 'after', case when v_off then 'Not on the chart' else 'Evaluated by ' || coalesce(aix_eval_labels(n.evaluators), 'nobody') end,
-    'rows', case when v_off then '[]' else aix_rows('Kind', (select name from eval_types where id = coalesce(n.type_id, 'member')), 'Under', (select label from roles where key = n.reports_to), 'Feedback from', aix_eval_labels(n.feedback), 'Feedback picked from', aix_eval_labels(n.feedback_pick), 'Form', (select name from eval_tracks where id = n.form_id), 'Note', n.note) end,
-    'warning', case when v_off then 'Positions under it move up one place.' else 'This decides who writes, and with that who reads, evaluations of everyone in this position.' end, 'print', ai_version(coalesce(to_jsonb(c), '{}')), 'fields', a || jsonb_build_object('position', k) || case when v_off then '{}' else jsonb_build_object('save', v_save) end);
+    'rows', case when v_off then '[]' else aix_change('Kind', (select name from eval_types where id = c.type_id), (select name from eval_types where id = coalesce(n.type_id, 'member'))) || aix_change('Under', (select label from roles where key = c.reports_to), (select label from roles where key = n.reports_to)) || aix_change('Feedback from', aix_eval_labels(c.feedback), aix_eval_labels(n.feedback))
+      || aix_change('Feedback picked from', aix_eval_labels(c.feedback_pick), aix_eval_labels(n.feedback_pick)) || aix_change('Form', (select name from eval_tracks where id = c.form_id), (select name from eval_tracks where id = n.form_id)) || aix_change('Note', c.note, n.note) end,
+    'warning', case when v_off then 'Positions under it move up one place.' else 'This decides who writes, and with that who reads, evaluations of everyone in this position.' end, 'print', ai_version(coalesce(to_jsonb(c), '{}')), 'fields', a || jsonb_build_object('position', k) || case when v_off then '{}' else jsonb_build_object('save', v_save) || jsonb_strip_nulls(jsonb_build_object('under', case when a ? 'under' then coalesce(n.reports_to, '') end, 'kind', case when a ? 'kind' then n.type_id end, 'evaluated_by', case when a ? 'evaluated_by' then to_jsonb(n.evaluators) end, 'feedback_from', case when a ? 'feedback_from' then to_jsonb(n.feedback) end, 'feedback_picked_from', case when a ? 'feedback_picked_from' then to_jsonb(n.feedback_pick) end, 'form', case when a ? 'form' then coalesce(n.form_id, '') end)) end);
 end;
 $$;
 create or replace function public.aix_evals_change_evaluator(a jsonb)
@@ -2555,7 +2604,7 @@ begin
   if u = coalesce(case when e.kind = 'self' then e.evaluator_id end, e.subject_id, e.member_id) then raise exception 'Someone can''t be their own evaluator.'; end if;
   if e.kind <> 'self' and e.status <> 'draft' then raise exception 'It is finished. Its evaluator has to move it back to draft first.'; end if;
   return jsonb_build_object('title', 'Give this evaluation to someone else to write?', 'yes', 'Change the evaluator', 'name', e.member_name || ', ' || e.semester, 'link', 'evals/#/evals/' || e.id, 'before', aix_name(case when e.kind = 'self' then e.ce_id else e.evaluator_id end), 'after', aix_name(u), 'rows', aix_rows('Reason', a ->> 'reason'),
-    'warning', 'What was written goes along to the new evaluator.', 'record', jsonb_build_object('table', 'evals', 'id', e.id), 'fields', a || jsonb_build_object('id', e.id, 'to', u));
+    'warning', 'What was written goes along to the new evaluator.' || case when e.kind = 'self' and e.status <> 'draft' then ' ' || aix_told('They are told that it waits for them.') else '' end, 'record', jsonb_build_object('table', 'evals', 'id', e.id), 'fields', a || jsonb_build_object('id', e.id, 'to', u));
 end;
 $$;
 
@@ -2632,14 +2681,15 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare q eval_questionnaires; v jsonb; v_off boolean := coalesce((a ->> 'remove')::boolean, false);
 begin
+  if v_off then perform aix_not_with(a, '{questions,new_name}', 'remove'); end if;
   select * into q from eval_questionnaires where id = aix_id(a ->> 'id') or not a ? 'id' and ai_plain_key(name) = ai_plain_key(a ->> 'name') limit 1;
   if v_off and q.id is null then raise exception 'There is no questionnaire called "%".', left(a ->> 'name', 60); end if;
   if not v_off then
     if q.id is null and not a ? 'questions' then raise exception 'A new questionnaire needs questions.'; end if;
     v := case when a ? 'questions' then aix_questions_make(a -> 'questions', q.questions) else q.questions end;
   end if;
-  return jsonb_build_object('title', case when v_off then 'Remove this questionnaire?' when q.id is null then 'Add this questionnaire?' else 'Change this questionnaire?' end, 'yes', case when v_off then 'Remove it' when q.id is null then 'Add it' else 'Change it' end, 'name', coalesce(q.name, a ->> 'name'), 'link', 'evals/#/questionnaires',
-    'before', case when q.id is null then 'Not there' else jsonb_array_length(q.questions) || ' questions' end, 'after', case when v_off then 'Removed' else jsonb_array_length(v) || ' questions' end, 'items', (select coalesce(jsonb_agg(concat_ws(' — ', x ->> 'text', nullif(x ->> 'hint', ''))), '[]') from jsonb_array_elements(coalesce(v, q.questions)) x), 'rows', aix_rows('New name', case when q.id is not null then nullif(a ->> 'new_name', q.name) end),
+  return jsonb_build_object('title', case when v_off then 'Remove this questionnaire?' when q.id is null then 'Add this questionnaire?' else 'Change this questionnaire?' end, 'yes', case when v_off then 'Remove it' when q.id is null then 'Add it' else 'Change it' end, 'name', coalesce(q.name, a ->> 'new_name', a ->> 'name'), 'link', 'evals/#/questionnaires',
+    'before', case when q.id is null then 'Not there' else jsonb_array_length(q.questions) || ' questions' end, 'after', case when v_off then 'Removed' else jsonb_array_length(v) || ' questions' end, 'items', (select coalesce(jsonb_agg(concat_ws(' — ', x ->> 'text', nullif(x ->> 'hint', ''))), '[]') from jsonb_array_elements(coalesce(v, q.questions)) x), 'rows', aix_rows('New name', case when q.id is not null then nullif(a ->> 'new_name', q.name) end, 'Questions now', case when not v_off then (select string_agg(concat_ws(' — ', x ->> 'text', nullif(x ->> 'hint', '')), E'\n' order by n) from jsonb_array_elements(q.questions) with ordinality y(x, n)) end),
     'warning', case when not v_off then 'Kinds of evaluation that use it ask these questions from then on. Self-evals that were sent in keep theirs.' end, 'print', ai_version(coalesce(to_jsonb(q), '{}')), 'fields', a || jsonb_strip_nulls(jsonb_build_object('id', q.id, 'new_name', coalesce(a ->> 'new_name', q.name, a ->> 'name'), 'made', v)));
 end;
 $$;
@@ -2667,6 +2717,8 @@ begin
       it := it || case when coalesce(x ->> 'new_name', '') <> '' then jsonb_build_object(v_key, btrim(x ->> 'new_name')) else '{}' end || case when v_kind = 'criteria' and x ? 'levels' then jsonb_build_object('levels', x -> 'levels') else '{}' end || case when v_kind = 'criteria' and x ? 'about' then jsonb_build_object('sub', x -> 'about') else '{}' end;
       r := jsonb_set(r, array['pages', pg::text, v_kind, i::text], it);
     end if;
+    if it is not null and x ? 'part' and not exists (select 1 from jsonb_array_elements(r -> 'pages') with ordinality z(e, n) where n - 1 = pg and ai_plain_key(z.e ->> 'name') = ai_plain_key(x ->> 'part')) then raise exception '"%" can''t move to another part here.', left(x ->> 'name', 80); end if;
+    if v_kind = 'criteria' and coalesce((x ->> 'remove')::boolean, false) then perform aix_not_with(x, '{new_name,about,levels}', 'remove'); end if;
     it := null; pg := null;
   end loop;
   if not exists (select 1 from aix_eval_rows(r)) then raise exception 'A form needs at least one thing to rate.'; end if;
@@ -2694,6 +2746,7 @@ returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
 declare w text := a ->> 'action'; k eval_tracks; v eval_templates; r jsonb; v_diff jsonb;
 begin
+  perform aix_not_with(a, case w when 'new_version' then '{new_name}'::text[] when 'new_form' then '{}' when 'rename' then '{version_name,about,to_rate,to_write}' when 'remove_version' then '{new_name,about,to_rate,to_write}' else '{new_name,version_name,about,to_rate,to_write}' end, w);
   select * into k from eval_tracks where id = lower(btrim(a ->> 'form')) or ai_plain_key(name) = ai_plain_key(a ->> 'form') order by id <> lower(btrim(a ->> 'form')) limit 1;
   if k.id is null then raise exception 'There is no form called "%". evals_setup lists them.', left(a ->> 'form', 60); end if;
   if w in ('new_form', 'rename') and btrim(coalesce(a ->> 'new_name', '')) = '' then raise exception 'Give it a new_name.'; end if;
@@ -2705,15 +2758,339 @@ begin
     r := aix_eval_rubric(v.rubric, a);
     if w = 'new_version' and r = v.rubric then raise exception 'Say what is different in the new version: to_rate or to_write.'; end if;
     select coalesce(jsonb_agg(x order by o, n), '[]') into v_diff from (
-      select 1 as o, n.n, case when o.c is null then 'New: ' when n.c = o.c then 'Same: ' else 'Changed: ' end || (n.c ->> 'name') || case when o.c is not null and o.c ->> 'name' <> n.c ->> 'name' then ' (was ' || (o.c ->> 'name') || ')' else '' end || case when o.c is null or n.c -> 'levels' <> o.c -> 'levels' then ': ' || (select string_agg(l || '. ' || t, ' ' order by l) from jsonb_array_elements_text(n.c -> 'levels') with ordinality y(t, l)) else '' end as x
+      select 1 as o, n.n, case when o.c is null then 'New: ' when n.c = o.c then 'Same: ' else 'Changed: ' end || (n.c ->> 'name') || case when o.c is not null and o.c ->> 'name' <> n.c ->> 'name' then ' (was ' || (o.c ->> 'name') || ')' else '' end || case when n.c ->> 'sub' is distinct from o.c ->> 'sub' then ' — ' || coalesce(nullif(n.c ->> 'sub', ''), 'no line under it') else '' end || case when o.c is null then ' (in ' || n.page || ')' else '' end || case when o.c is null or n.c -> 'levels' <> o.c -> 'levels' then ': ' || (select string_agg(l || '. ' || t, ' ' order by l) from jsonb_array_elements_text(n.c -> 'levels') with ordinality y(t, l)) else '' end as x
         from aix_eval_rows(r) n left join aix_eval_rows(v.rubric) o on o.c ->> 'id' = n.c ->> 'id'
       union all select 2, o.n, 'Taken out: ' || (o.c ->> 'name') from aix_eval_rows(v.rubric) o where not exists (select 1 from aix_eval_rows(r) n where n.c ->> 'id' = o.c ->> 'id')
       union all select 3, b.n, 'To write: ' || b.title from aix_eval_boxes(r) b) z where x not like 'Same: %';
   end if;
   return jsonb_build_object('title', case w when 'new_version' then 'Save a new version of this form?' when 'new_form' then 'Add this form?' when 'rename' then 'Rename this form?' when 'remove_version' then 'Remove this version?' else 'Remove this form?' end, 'yes', case w when 'new_version' then 'Save the version' when 'new_form' then 'Add the form' when 'rename' then 'Rename it' else 'Remove it' end,
     'name', case w when 'new_form' then a ->> 'new_name' when 'remove_version' then k.name || ', ' || v.label else k.name end, 'link', 'evals/#/rubrics', 'before', case w when 'new_form' then 'Not there' when 'new_version' then v.label when 'rename' then k.name else 'In use' end, 'after', case w when 'new_form' then 'Made from ' || k.name || ', ' || v.label when 'new_version' then a ->> 'version_name' when 'rename' then a ->> 'new_name' else 'Removed' end,
-    'items', coalesce(v_diff, '[]'), 'rows', aix_rows('About', a ->> 'about'), 'warning', case when w = 'new_version' then 'New evaluations use the latest version. Ones already going keep theirs.' when w like 'remove%' then 'Evaluations written with it keep it.' end,
-    'print', ai_version(jsonb_build_array(k.name, v.id)), 'fields', a || jsonb_strip_nulls(jsonb_build_object('track', k.id, 'based_on', v.id, 'parent', coalesce(k.parent_id, k.id), 'rubric', r)));
+    'items', coalesce(v_diff, '[]'), 'rows', aix_rows('About', a ->> 'about', 'Name of the version', case when w = 'new_form' then coalesce(a ->> 'version_name', 'v1.0') end), 'warning', case when w = 'new_version' then 'New evaluations use the latest version. Ones already going keep theirs.' when w like 'remove%' then 'Evaluations written with it keep it.' end,
+    'print', ai_version(jsonb_build_array(k.name, v.id)), 'fields', a || jsonb_strip_nulls(jsonb_build_object('form', k.id, 'track', k.id, 'based_on', v.id, 'parent', coalesce(k.parent_id, k.id), 'rubric', r)));
+end;
+$$;
+
+-- ---- CE Scope Map ------------------------------------------------------------------------------------------------------------------
+-- The page's functions refuse an AI on purpose (162). Each body moves, word for word, to a closed function without the check of who asks;
+-- the page's function keeps its check, and the AI's door below makes its own: the same people, and nobody more.
+create or replace function public.scopex_get(p_kind text, p_id text)
+returns scope_records language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r scope_records;
+begin
+  select * into r from scope_records where kind = p_kind and id = p_id for update;
+  if r.id is null then raise exception 'That isn''t on the map.'; end if;
+  return r;
+end;
+$$;
+revoke execute on function public.scopex_get(text, text) from public, anon, authenticated;
+create or replace function public.scopex_save_do(p_kind text, p_id text, p_set jsonb, p_was jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r scope_records := scopex_get(p_kind, p_id); v jsonb := r.body; k text; w jsonb; v_theirs text[] := '{}';
+begin
+  if scopex_part(r.body, 'removed') = 'true' then raise exception 'Somebody removed this from the map meanwhile. Changes has it: Undo brings it back.' using errcode = 'OS409'; end if;
+  if jsonb_typeof(p_set) is distinct from 'object' then raise exception 'There is nothing to save.'; end if;
+  for k, w in select * from jsonb_each(p_set) loop
+    w := scopex_clean(p_kind, k, w);
+    if scopex_part(r.body, k) is distinct from w and scopex_part(r.body, k) is distinct from scopex_part(coalesce(p_was, '{}'), k) then v_theirs := v_theirs || k; end if;
+    v := v || jsonb_build_object(k, w);
+  end loop;
+  if cardinality(v_theirs) > 0 then raise exception 'Somebody changed % at the same time.', scopex_words(v_theirs) using errcode = 'OS409'; end if;
+  return jsonb_build_object('change', scopex_put(p_kind, p_id, v, null, null));
+end;
+$$;
+revoke execute on function public.scopex_save_do(text, text, jsonb, jsonb) from public, anon, authenticated;
+create or replace function public.scope_save(p_kind text, p_id text, p_set jsonb, p_was jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_edit(); return scopex_save_do(p_kind, p_id, p_set, p_was); end; $$;
+create or replace function public.scopex_add_do(p_body jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare v jsonb := '{"removed": true}'; k text; w jsonb; v_id text := gen_random_uuid()::text;
+begin
+  perform pg_advisory_xact_lock(hashtext('scope_add'));
+  if (select count(*) from scope_records where kind = 'topic' and scopex_part(body, 'removed') = 'false') >= 300 then raise exception 'The map is full (300 topics).'; end if;
+  if jsonb_typeof(p_body) is distinct from 'object' or not p_body ?& array['name', 'owner', 'region', 'x', 'y'] then raise exception 'A topic needs a name, an owner and a place on the map.'; end if;
+  for k, w in select * from jsonb_each(p_body) loop v := v || jsonb_build_object(k, scopex_clean('topic', k, w)); end loop;
+  insert into scope_records (kind, id, body) values ('topic', v_id, v);
+  return jsonb_build_object('id', v_id, 'change', scopex_put('topic', v_id, v || '{"removed": false}', 'Added ' || (v ->> 'name'), null));
+end;
+$$;
+revoke execute on function public.scopex_add_do(jsonb) from public, anon, authenticated;
+create or replace function public.scope_add(p_body jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_edit(); return scopex_add_do(p_body); end; $$;
+create or replace function public.scopex_remove_do(p_id text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r scope_records := scopex_get('topic', p_id);
+begin
+  return jsonb_build_object('change', scopex_put('topic', p_id, r.body || '{"removed": true}', 'Removed ' || (r.body ->> 'name') || ' from the map', null));
+end;
+$$;
+revoke execute on function public.scopex_remove_do(text) from public, anon, authenticated;
+create or replace function public.scope_remove(p_id text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_edit(); return scopex_remove_do(p_id); end; $$;
+create or replace function public.scopex_check_do(p_id text, p_on boolean, p_version integer)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare r scope_records := scopex_get('topic', p_id);
+begin
+  if scopex_part(r.body, 'removed') = 'true' then raise exception 'Somebody removed this from the map meanwhile.' using errcode = 'OS409'; end if;
+  if p_on is null then raise exception 'Checked, or not checked?'; end if;
+  if p_on and r.version is distinct from p_version then raise exception 'Somebody changed this topic meanwhile. Read it again, then mark it as checked.' using errcode = 'OS409'; end if;
+  if p_on = (scopex_part(r.body, 'checked') <> 'null') then return jsonb_build_object('change', null); end if;
+  return jsonb_build_object('change', scopex_put('topic', p_id, r.body || jsonb_build_object('checked', case when p_on then jsonb_build_object('at', now(), 'by', scopex_me()) end),
+    case when p_on then 'Marked ' || (r.body ->> 'name') || ' as checked' else 'Took the checked mark off ' || (r.body ->> 'name') end, null));
+end;
+$$;
+revoke execute on function public.scopex_check_do(text, boolean, integer) from public, anon, authenticated;
+create or replace function public.scope_check(p_id text, p_on boolean, p_version integer)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_edit(); return scopex_check_do(p_id, p_on, p_version); end; $$;
+create or replace function public.scopex_undo_do(p_change bigint, p_later boolean)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare h scope_history; r scope_records; l scope_history; v jsonb; v_keys text[]; v_ids bigint[]; k text; w jsonb; v_id bigint;
+begin
+  select * into h from scope_history where id = p_change;
+  if h.id is null or h.kind = 'start' or h.takes_back is not null then raise exception 'That can''t be taken back.'; end if;
+
+  if h.kind = 'places' then
+    perform 1 from scope_records where kind = 'topic' and h.after ? id order by id for update;
+    select * into h from scope_history where id = p_change for update;
+    if h.undone_at is not null then raise exception '% already took this back.', h.undone_by_name using errcode = 'OS409'; end if;
+    for k, w in select * from jsonb_each(h.before) loop   -- a label somebody moved since then stays there
+      update scope_records set body = body || jsonb_build_object('x', w -> 0, 'y', w -> 1)
+      where kind = 'topic' and id = k and jsonb_build_array(body -> 'x', body -> 'y') = h.after -> k;
+    end loop;
+    insert into scope_history (kind, text, before, after, by_id, by_name, takes_back) values ('places', 'Took back: ' || h.text, h.after, h.before, auth.uid(), scopex_me(), h.id) returning id into v_id;
+    update scope_history set undone_at = now(), undone_by_name = scopex_me() where id = h.id;
+    return jsonb_build_object('change', v_id);
+  end if;
+
+  r := scopex_get(h.kind, h.on_id);
+  select * into h from scope_history where id = p_change for update;
+  if h.undone_at is not null then raise exception '% already took this back.', h.undone_by_name using errcode = 'OS409'; end if;
+  if scopex_part(r.body, 'removed') = 'true' and not h.before ? 'removed' then raise exception 'This was removed from the map. Take that back first.'; end if;
+  if not coalesce(p_later, false) and exists (select 1 from jsonb_object_keys(h.after) x where scopex_part(r.body, x) is distinct from h.after -> x) then
+    raise exception 'This was changed again since then.' using errcode = 'OS409', detail = 'later';
+  end if;
+  v := r.body;
+  v_keys := array(select jsonb_object_keys(h.before));
+  v_ids := array[h.id];
+  for l in select * from scope_history where kind = h.kind and on_id = h.on_id and id > h.id and undone_at is null and takes_back is null order by id loop
+    if v_keys && array(select jsonb_object_keys(l.before)) then
+      v_keys := v_keys || array(select jsonb_object_keys(l.before));
+      v_ids := v_ids || l.id;
+    end if;
+  end loop;
+  for l in select * from scope_history where id = any (v_ids) order by id desc loop v := v || l.before; end loop;
+  v_id := scopex_put(h.kind, h.on_id, v, 'Took back: ' || h.text || case cardinality(v_ids) when 1 then '' when 2 then ', and one later change' else ', and ' || cardinality(v_ids) - 1 || ' later changes' end, h.id);
+  update scope_history set undone_at = now(), undone_by_name = scopex_me() where id = any (v_ids);
+  return jsonb_build_object('change', v_id);
+end;
+$$;
+revoke execute on function public.scopex_undo_do(bigint, boolean) from public, anon, authenticated;
+create or replace function public.scope_undo(p_change bigint, p_later boolean)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_edit(); return scopex_undo_do(p_change, p_later); end; $$;
+create or replace function public.scopex_changes_do(p_before bigint, p_topic text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'kind', h.kind, 'on', h.on_id, 'text', h.text, 'by', h.by_name, 'at', h.at, 'back', h.takes_back is not null,
+      'undone', h.undone_at, 'undone_by', h.undone_by_name, 'before', case when h.kind = 'places' then null else h.before end, 'after', case when h.kind = 'places' then null else h.after end) order by h.id desc), '[]')
+    from (select * from scope_history where (p_before is null or id < p_before) and (p_topic is null or (kind = 'topic' and on_id = p_topic)) order by id desc limit 60) h);
+end;
+$$;
+revoke execute on function public.scopex_changes_do(bigint, text) from public, anon, authenticated;
+create or replace function public.scope_changes(p_before bigint, p_topic text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$ begin perform scopex_need_look(); return scopex_changes_do(p_before, p_topic); end; $$;
+
+/** The records themselves, for the tools below: anyone accepted on the team, as scope_home gives them to the page. */
+create or replace function public.ai_scope_records(p_kind text)
+returns table(id text, name text, body jsonb, meets text[], places jsonb) language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null or not is_member(auth.uid()) then raise exception 'The CE Scope Map is only for people on the team.' using errcode = 'OS403'; end if;
+  return query select r.id, scopex_name(r.kind, r.body), r.body, scopex_ces(r.id), jsonb_build_array(r.body -> 'x', r.body -> 'y') from scope_records r where r.kind = p_kind and scopex_part(r.body, 'removed') = 'false';
+end;
+$$;
+/** Every change, with the check the page makes: Chief Engineers and Admins (scopex_edits). */
+create or replace function public.ai_scope_do(p_what text, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null or not is_member(auth.uid()) then raise exception 'The CE Scope Map is only for people on the team.' using errcode = 'OS403'; end if;
+  if not scopex_edits(auth.uid()) then raise exception 'Only Chief Engineers and Admins can change the CE Scope Map.' using errcode = 'OS403'; end if;
+  return case p_what when 'save' then scopex_save_do(p ->> 'kind', p ->> 'id', p -> 'set', p -> 'was') when 'add' then scopex_add_do(p -> 'body') when 'remove' then scopex_remove_do(p ->> 'id')
+    when 'check' then scopex_check_do(p ->> 'id', (p ->> 'on')::boolean, (select version from scope_records where kind = 'topic' and id = p ->> 'id')) when 'undo' then scopex_undo_do((p ->> 'change')::bigint, (p ->> 'later')::boolean) end;
+end;
+$$;
+create or replace function public.ai_scope_changes(p_before bigint, p_topic text)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null or not is_member(auth.uid()) then raise exception 'The CE Scope Map is only for people on the team.' using errcode = 'OS403'; end if;
+  return scopex_changes_do(p_before, p_topic);
+end;
+$$;
+create or replace function public.ai_scope_edits()
+returns boolean language sql stable security definer set search_path = public, pg_temp
+as $$ select coalesce(scopex_edits(auth.uid()), false) $$;
+revoke execute on function public.ai_scope_records(text), public.ai_scope_do(text, jsonb), public.ai_scope_changes(bigint, text), public.ai_scope_edits() from public, anon;
+grant execute on function public.ai_scope_records(text), public.ai_scope_do(text, jsonb), public.ai_scope_changes(bigint, text), public.ai_scope_edits() to authenticated;
+
+create or replace function public.aix_scope_may()
+returns void language plpgsql stable set search_path = public, pg_temp
+as $$ begin if not ai_scope_edits() then raise exception 'Only Chief Engineers and Admins can change the CE Scope Map.' using errcode = 'OS403'; end if; end; $$;
+create or replace function public.aix_scope_ce(p text)
+returns text language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v text := case when ai_plain_key(p) = 'shared' then 'shared' else (select d.id from ai_scope_records('division') d where d.id = lower(btrim(p)) or ai_plain_key(d.name) = ai_plain_key(p) or ai_plain_key(d.body ->> 'name') = ai_plain_key(p) limit 1) end;
+begin
+  if v is null then raise exception 'There is no Chief Engineer division called "%" on the map. There are: %, or shared.', left(p, 60), (select string_agg(name, ', ' order by id) from ai_scope_records('division')); end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_scope_ce_name(p text)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select case when p = 'shared' then 'Shared' else coalesce((select name from ai_scope_records('division') where id = p), p) end $$;
+create or replace function public.aix_scope_one(a jsonb, out kind text, out id text, out name text, out body jsonb)
+language plpgsql stable set search_path = public, pg_temp
+as $$
+begin
+  kind := case a ->> 'kind' when 'meeting' then 'rule' when 'division' then 'division' else 'topic' end;
+  select r.id, r.name, r.body into id, name, body from ai_scope_records(kind) r where r.id = a ->> 'which' or ai_plain_key(r.name) = ai_plain_key(a ->> 'which') or ai_plain_key(r.body ->> 'name') = ai_plain_key(a ->> 'which') order by r.id <> a ->> 'which' limit 1;
+  if id is null then raise exception 'There is nothing called "%" on the map. scope_map lists the topics; scope_open without a name lists the rest.', left(a ->> 'which', 80); end if;
+end;
+$$;
+/** A record in words an AI can send back. */
+create or replace function public.aix_scope_say(p_kind text, b jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select case p_kind when 'topic' then jsonb_build_object('name', b -> 'name', 'short', coalesce(b -> 'short', '""'), 'owner', aix_scope_ce_name(b ->> 'owner'), 'helps', (select coalesce(jsonb_agg(aix_scope_ce_name(x)), '[]') from jsonb_array_elements_text(coalesce(nullif(b -> 'helps', 'null'), '[]')) x),
+      'where', coalesce((select body ->> 'name' from ai_scope_records('rule') where id = b ->> 'region'), aix_scope_ce_name(b ->> 'region')), 'about', coalesce(b -> 'about', '""'), 'notes', coalesce(b -> 'notes', '""'), 'still_to_confirm', coalesce(b -> 'confirm', '""'), 'links', coalesce(nullif(b -> 'links', 'null'), '[]'),
+      'subsystems', (select coalesce(jsonb_agg(s.name order by s.name), '[]') from org_subsystems s where b -> 'subs' ? s.id::text), 'who_does_what', (select coalesce(jsonb_agg(jsonb_build_object('division', aix_scope_ce_name(substr(k, 6)), 'jobs', x) order by k), '[]') from jsonb_each(b) y(k, x) where k like 'does.%' and x <> '[]'),
+      'checked', coalesce(nullif(b -> 'checked', 'null') ->> 'by', 'no'))
+    when 'rule' then jsonb_build_object('name', b -> 'name', 'about', coalesce(b -> 'about', '""'), 'rule', coalesce(b -> 'rule', '""'), 'notes', coalesce(b -> 'notes', '""'))
+    else jsonb_build_object('division', (select name from org_divisions where id::text = b ->> 'division'), 'tagline', coalesce(b -> 'tagline', '""'), 'mission', coalesce(b -> 'mission', '""')) end;
+$$;
+create or replace function public.aix_scope_open(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r record;
+begin
+  if not a ? 'which' then return jsonb_build_object('divisions', (select coalesce(jsonb_agg(name order by id), '[]') from ai_scope_records('division')), 'meetings', (select coalesce(jsonb_agg(x.body ->> 'name' order by id), '[]') from ai_scope_records('rule') x), 'topics', (select count(*) from ai_scope_records('topic'))); end if;
+  r := aix_scope_one(a);
+  return aix_scope_say(r.kind, r.body) || jsonb_build_object('kind', case r.kind when 'rule' then 'meeting' else r.kind end, 'id', r.id, 'version', ai_version(r.body - 'x' - 'y'), 'link', ai_url('scope-map/'));
+end;
+$$;
+create or replace function public.aix_scope_set(p_kind text, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := '{}'; k text; x jsonb; v_ok text[] := case p_kind when 'topic' then '{name,short,owner,helps,where,about,notes,still_to_confirm,links,subsystems,who_does_what}'::text[] when 'rule' then '{name,about,rule,notes}' else '{tagline,mission}' end;
+begin
+  for k in select y from jsonb_object_keys(a) y where y in ('name', 'short', 'owner', 'helps', 'where', 'about', 'notes', 'still_to_confirm', 'links', 'subsystems', 'who_does_what', 'rule', 'tagline', 'mission') loop
+    if not k = any(v_ok) then raise exception '"%" isn''t part of that. It has: %.', k, array_to_string(v_ok, ', '); end if;
+    if k = 'owner' then v := v || jsonb_build_object('owner', aix_scope_ce(a ->> k));
+    elsif k = 'helps' then v := v || jsonb_build_object('helps', (select coalesce(jsonb_agg(aix_scope_ce(y)), '[]') from aix_texts(a -> k) y));
+    elsif k = 'where' then v := v || jsonb_build_object('region', coalesce((select id from ai_scope_records('rule') r where r.id = a ->> k or ai_plain_key(r.body ->> 'name') = ai_plain_key(a ->> k) limit 1), aix_scope_ce(a ->> k)));
+    elsif k = 'subsystems' then v := v || jsonb_build_object('subs', (select coalesce(jsonb_agg(aix_sub(y)), '[]') from aix_texts(a -> k) y));
+    elsif k = 'who_does_what' then for x in select * from jsonb_array_elements(a -> k) loop v := v || jsonb_build_object('does.' || aix_scope_ce(x ->> 'division'), x -> 'jobs'); end loop;
+    else v := v || jsonb_build_object(case k when 'still_to_confirm' then 'confirm' else k end, a -> k); end if;
+  end loop;
+  return v;
+end;
+$$;
+create or replace function public.aix_scope_save(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare r record; v jsonb; v_set jsonb; p float8[]; v_was jsonb;
+begin
+  perform aix_scope_may();
+  if not a ? 'which' then
+    if coalesce(a ->> 'kind', 'topic') <> 'topic' then raise exception 'Say which one to change. Only topics can be added.'; end if;
+    v_set := aix_scope_set('topic', a);
+    if not v_set ?& array['name', 'owner'] then raise exception 'A new topic needs a name and an owner.'; end if;
+    if exists (select 1 from ai_scope_records('topic') t where ai_plain_key(t.name) = ai_plain_key(a ->> 'name')) then raise exception 'There is a topic called "%" already. To change it, send which.', a ->> 'name'; end if;
+    if not v_set ? 'region' then v_set := v_set || jsonb_build_object('region', case when v_set ->> 'owner' = 'shared' then (select id from ai_scope_records('rule') order by cardinality(meets) desc, id limit 1) else v_set ->> 'owner' end); end if;
+    -- a free place near the others that are there; somebody moves the label on the map if it should be elsewhere
+    with t as (select (places ->> 0)::float8 as x, (places ->> 1)::float8 as y, body ->> 'region' = v_set ->> 'region' as here from ai_scope_records('topic')),
+    m as (select coalesce(avg(x) filter (where here), avg(x), 700) as x, coalesce(avg(y) filter (where here), avg(y), 450) as y from t),
+    c as (select least(greatest(m.x + q * 14 * cos(d * 0.7853981634), 40), 1360) as x, least(greatest(m.y + q * 14 * sin(d * 0.7853981634), 40), 1360) as y, q as r from m, generate_series(0, 40) q, generate_series(0, 7) d)
+    select array[c.x, c.y] into p from c order by coalesce((select min(greatest(abs(t.x - c.x) / 90, abs(t.y - c.y) / 26)) from t), 9) < 1, c.r limit 1;
+    v := ai_scope_do('add', jsonb_build_object('body', v_set || jsonb_build_object('x', round(p[1]::numeric), 'y', round(p[2]::numeric))));
+    return jsonb_build_object('done', '"' || (a ->> 'name') || '" was added to the map. The Chief Engineers it touches are told in their Inbox.', 'id', v -> 'id', 'change', v -> 'change', 'say_this', 'Its label was put in a free place; somebody can move it on the map.', 'link', ai_url('scope-map/'));
+  end if;
+  r := aix_scope_one(a); v_set := aix_scope_set(r.kind, a);
+  if v_set = '{}' then raise exception 'Say what to change.'; end if;
+  if coalesce(a ->> 'version', '') = '' then raise exception 'Read it with scope_open first and send the "version" it gives you, so nobody''s change is lost.'; end if;
+  if a ->> 'version' <> ai_version(r.body - 'x' - 'y') then raise exception 'It was changed since you read it, so nothing was saved. Read it again with scope_open.' using errcode = 'OS409'; end if;
+  v := ai_scope_do('save', jsonb_build_object('kind', r.kind, 'id', r.id, 'set', v_set, 'was', r.body));
+  if v ->> 'change' is null then raise exception 'It says that already.'; end if;
+  v_was := aix_scope_say(r.kind, r.body);
+  return jsonb_build_object('done', '"' || r.name || '" was changed. The Chief Engineers it touches are told in their Inbox. scope_undo takes it back.', 'change', v -> 'change', 'was', (select coalesce(jsonb_object_agg(k, x), '{}') from jsonb_each(v_was) y(k, x) where a ? k), 'link', ai_url('scope-map/'))
+    || case when r.kind = 'topic' and coalesce(r.body -> 'checked', 'null') <> 'null' then jsonb_build_object('say_this', 'It was marked as checked. That mark is gone, because the words changed.') else '{}' end;
+end;
+$$;
+/** What changed, without places and marks, and with names for ids. */
+create or replace function public.aix_scope_part(p jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select jsonb_object_agg(case when k like 'does.%' then 'jobs of ' || aix_scope_ce_name(substr(k, 6)) else case k when 'confirm' then 'still_to_confirm' when 'region' then 'where' when 'subs' then 'subsystems' else k end end,
+  case when k = 'owner' then to_jsonb(aix_scope_ce_name(x #>> '{}')) when k = 'helps' and jsonb_typeof(x) = 'array' then (select coalesce(jsonb_agg(aix_scope_ce_name(y)), '[]') from jsonb_array_elements_text(x) y) when k = 'subs' and jsonb_typeof(x) = 'array' then (select coalesce(jsonb_agg(s.name), '[]') from org_subsystems s where x ? s.id::text) when jsonb_typeof(x) = 'string' then to_jsonb(ai_cut(x #>> '{}', 300)) else x end)
+  from jsonb_each(case when jsonb_typeof(p) = 'object' then p else '{}' end) y(k, x) where k not in ('x', 'y', 'checked', 'color') $$;
+create or replace function public.aix_scope_changes(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; v_id text;
+begin
+  if a ? 'topic' then v_id := (aix_scope_one(jsonb_build_object('which', a -> 'topic'))).id; end if;
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('change', c -> 'id', 'what', c ->> 'text', 'by', c ->> 'by', 'at', ai_when((c ->> 'at')::timestamptz), 'taken_back_by', c ->> 'undone_by', 'before', aix_scope_part(c -> 'before'), 'after', aix_scope_part(c -> 'after'))) order by n), '[]') into v
+    from jsonb_array_elements(ai_scope_changes((a ->> 'before')::bigint, v_id)) with ordinality y(c, n);
+  return ai_list('changes', v, a);
+end;
+$$;
+create or replace function public.aix_scope_undo(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v jsonb;
+begin
+  perform aix_scope_may();
+  begin
+    v := ai_scope_do('undo', jsonb_build_object('change', a -> 'change', 'later', coalesce(a -> 'also_later', 'false')));
+  exception when sqlstate 'OS409' then
+    if sqlerrm like 'This was changed again%' then raise exception 'It was changed again since then. Ask the person; with also_later the later changes to the same words are taken back too.' using errcode = 'OS409'; end if;
+    raise;
+  end;
+  return jsonb_build_object('done', 'Taken back. The Chief Engineers it touches are told in their Inbox.', 'change', v -> 'change', 'link', ai_url('scope-map/'));
+end;
+$$;
+create or replace function public.aix_scope_check(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare f jsonb := aix_scope_check_shows(a) -> 'fields';
+begin
+  perform ai_scope_do(case when a ->> 'action' = 'remove' then 'remove' else 'check' end, jsonb_build_object('id', f -> 'which', 'on', a ->> 'action' = 'checked'));
+  return '{}';
+end;
+$$;
+create or replace function public.aix_scope_check_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r record; w text := a ->> 'action'; s jsonb; v_on boolean;
+begin
+  perform aix_scope_may();
+  r := aix_scope_one(jsonb_build_object('which', a -> 'which')); s := aix_scope_say('topic', r.body); v_on := s ->> 'checked' <> 'no';
+  if w = 'checked' and v_on or w = 'not_checked' and not v_on then raise exception 'It is % already.', case when v_on then 'marked as checked' else 'not marked as checked' end; end if;
+  return jsonb_build_object('title', case w when 'checked' then 'Mark this topic as checked?' when 'remove' then 'Remove this topic from the map?' else 'Take the checked mark off?' end, 'yes', case w when 'checked' then 'It is right' when 'remove' then 'Remove it' else 'Take it off' end, 'name', r.name, 'link', 'scope-map/',
+    'before', case when w = 'remove' then 'On the map' when v_on then 'Checked by ' || (s ->> 'checked') else 'Not checked' end, 'after', case w when 'checked' then 'Checked by you' when 'remove' then 'Not on the map' else 'Not checked' end,
+    'rows', aix_rows('Owner', s ->> 'owner', 'Helps', (select string_agg(x, ', ') from jsonb_array_elements_text(s -> 'helps') x), 'What it is', s ->> 'about', 'Notes', s ->> 'notes', 'Still to confirm', s ->> 'still_to_confirm'), 'items', (select coalesce(jsonb_agg((x ->> 'division') || ' — ' || (select string_agg(y, '; ') from jsonb_array_elements_text(x -> 'jobs') y)), '[]') from jsonb_array_elements(s -> 'who_does_what') x),
+    'warning', case w when 'checked' then 'This says that you read it and it is right.' when 'remove' then 'The Chief Engineers it touches are told in their Inbox. The list of changes can bring it back.' end, 'print', ai_version(r.body - 'x' - 'y'), 'fields', a || jsonb_build_object('which', r.id));
 end;
 $$;
 
@@ -2785,7 +3162,7 @@ select public.ai_abilities_add($json$[
  {"name":"evals_save_self","app":"evals","kind":"do","title":"Write in their self-eval","description":"Start a self-eval or save answers in the draft, in their own words. Never replaces an answer unless you send the old words as \"was\".","words":"self evaluation answer questions","props":{"id":{"type":"string","maxLength":40,"description":"Leave out for the open draft, or to start one"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"subsystem":{"type":"string","maxLength":80},"evaluator":{"type":"string","maxLength":200,"description":"Who evaluates them"},"input_from":{"type":"array","maxItems":3,"description":"Like their subsystem lead"},"answers":{"type":"array","maxItems":20,"items":{"props":{"n":{"type":"integer","min":1,"max":20,"description":"The question's number"},"answer":{"type":"string","maxLength":4000},"was":{"type":"string","description":"What it says now, to replace it"}},"required":["n","answer"]}}}},
  {"name":"evals_submit_self","app":"evals","kind":"prepare","title":"Submit their self-eval","description":"Send the self-eval to their evaluator. The page lists what is still empty.","words":"self evaluation send hand in","props":{"id":{"type":"string","maxLength":40,"description":"Leave out for the open draft"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}}},
  {"name":"evals_to_do","app":"evals","kind":"read","title":"Evaluations to write","description":"For people who evaluate: self-evals sent to them and how far each one is, who hasn't sent one, their own drafts, and evaluations they were asked for input on.","words":"queue waiting inbox pending who has not sent","props":{"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"limit":{"type":"integer","min":1,"max":50}}},
- {"name":"evals_start","app":"evals","kind":"do","title":"Start an evaluation","description":"Start a draft about someone, from the self-eval they sent in if there is one. Nobody is told.","words":"review write begin new","props":{"person":{"type":"string","maxLength":200,"description":"Who it is about"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"form":{"type":"string","maxLength":80,"description":"Only for another form than the usual one"}},"required":["person"]},
+ {"name":"evals_start","app":"evals","kind":"do","title":"Start an evaluation","description":"Start a draft about someone, from the self-eval they sent in if there is one. The person isn't told.","words":"review write begin new","props":{"person":{"type":"string","maxLength":200,"description":"Who it is about"},"kind":{"type":"string","maxLength":60,"description":"Like Member eval. Leave out for the usual one"},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"form":{"type":"string","maxLength":80,"description":"Only for another form than the usual one"}},"required":["person"]},
  {"name":"evals_form","app":"evals","kind":"read","title":"The form of an evaluation they write","description":"What to rate with every level described, the boxes to write in, what is there now, notes from input, and what is still missing.","words":"draft rubric review write","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"}},"required":["id"]},
  {"name":"evals_write","app":"evals","kind":"do","title":"Write in an evaluation","description":"Save words and ratings in their own draft. Only ratings the person told you: never suggest, guess or fill one in.","words":"draft rate score review","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"version":{"type":"string","maxLength":20,"description":"From evals_form"},"ratings":{"type":"array","maxItems":60,"items":{"props":{"what":{"type":"string","description":"As on the form"},"rating":{"type":"string","maxLength":12,"description":"1 to the top level, NO for not observed, none to take it out"}},"required":["what","rating"]}},"words":{"type":"array","maxItems":20,"items":{"props":{"title":{"type":"string","description":"The box"},"text":{"type":"string","maxLength":8000,"description":"The whole text"}},"required":["title","text"]}},"semester":{"type":"string","maxLength":20,"description":"Like Fall 2026"},"division":{"type":"string","maxLength":80},"subsystem":{"type":"string","maxLength":80},"review_date":{"type":"string","format":"date"},"input_from":{"type":"array","maxItems":10,"description":"Who gives input: all of them"}},"required":["id","version"]},
  {"name":"evals_set_stage","app":"evals","kind":"prepare","title":"Finish or share an evaluation","description":"Move an evaluation they wrote: finished (others may read it), shared (the person reads it), not_shared, or back to draft.","words":"complete publish submit draft","props":{"id":{"type":"string","maxLength":40,"description":"Its id, from evals or evals_to_do"},"stage":{"type":"string","enum":["finished","shared","not_shared","draft"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["id","stage"]},
@@ -2803,7 +3180,12 @@ select public.ai_abilities_add($json$[
  {"name":"evals_save_questions","app":"evals","kind":"do","title":"Change their self-eval questions","description":"Replace the questions of self-evals sent to this person: the whole list.","words":"questionnaire edit","props":{"questions":{"type":"array","maxItems":20,"description":"All of them, in order","items":{"props":{"question":{"type":"string","maxLength":500},"hint":{"type":"string","maxLength":200}},"required":["question"]}},"version":{"type":"string","maxLength":20,"description":"From evals_questions"}},"required":["questions","version"],"permissions":["evals.write"]},
  {"name":"evals_setup","app":"evals","kind":"read","title":"Kinds, forms and questionnaires","description":"How Solar Evals is set up: kinds and who reads what, forms with their versions and level descriptions, questionnaires, groups.","words":"rubric types settings template","props":{"kind":{"type":"string","maxLength":60},"form":{"type":"string","maxLength":80},"form_version":{"type":"string","maxLength":60},"questionnaire":{"type":"string","maxLength":80}}},
  {"name":"evals_save_questionnaire","app":"evals","kind":"prepare","title":"Change a questionnaire","description":"Add, change, rename or remove a questionnaire that kinds of self-eval can use.","words":"questions template","props":{"name":{"type":"string","maxLength":80},"new_name":{"type":"string","maxLength":80},"questions":{"type":"array","maxItems":20,"description":"All of them, in order","items":{"props":{"question":{"type":"string","maxLength":500},"hint":{"type":"string","maxLength":200}},"required":["question"]}},"remove":{"type":"boolean"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["name"],"permissions":["evals.templates"]},
- {"name":"evals_save_form","app":"evals","kind":"prepare","title":"Change an evaluation form","description":"Save a new version of a form with rows or boxes changed, add a form based on another, rename or remove one.","words":"rubric template criteria version","props":{"action":{"type":"string","enum":["new_version","new_form","rename","remove_version","remove_form"]},"form":{"type":"string","maxLength":80,"description":"The form, or the one to start from"},"new_name":{"type":"string","maxLength":80},"version_name":{"type":"string","maxLength":60,"description":"Like Spring 2027"},"about":{"type":"string","maxLength":500,"description":"What changed"},"to_rate":{"type":"array","maxItems":40,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"As it is now, or new"},"new_name":{"type":"string"},"about":{"type":"string"},"levels":{"type":"array","maxItems":10,"description":"A description for each level, lowest first"},"part":{"type":"string","description":"For a new one: the page"},"remove":{"type":"boolean"}},"required":["name"]}},"to_write":{"type":"array","maxItems":20,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"The box's title"},"new_name":{"type":"string"},"part":{"type":"string"},"remove":{"type":"boolean"}},"required":["name"]}},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action","form"],"permissions":["evals.templates"]}
+ {"name":"evals_save_form","app":"evals","kind":"prepare","title":"Change an evaluation form","description":"Save a new version of a form with rows or boxes changed, add a form based on another, rename or remove one.","words":"rubric template criteria version","props":{"action":{"type":"string","enum":["new_version","new_form","rename","remove_version","remove_form"]},"form":{"type":"string","maxLength":80,"description":"The form, or the one to start from"},"new_name":{"type":"string","maxLength":80},"version_name":{"type":"string","maxLength":60,"description":"Like Spring 2027"},"about":{"type":"string","maxLength":500,"description":"What changed"},"to_rate":{"type":"array","maxItems":40,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"As it is now, or new"},"new_name":{"type":"string"},"about":{"type":"string"},"levels":{"type":"array","maxItems":10,"description":"A description for each level, lowest first"},"part":{"type":"string","description":"For a new one: the page"},"remove":{"type":"boolean"}},"required":["name"]}},"to_write":{"type":"array","maxItems":20,"description":"Only what changes","items":{"props":{"name":{"type":"string","description":"The box's title"},"new_name":{"type":"string"},"part":{"type":"string"},"remove":{"type":"boolean"}},"required":["name"]}},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["action","form"],"permissions":["evals.templates"]},
+ {"name":"scope_open","app":"","kind":"read","title":"One topic of the CE Scope Map","description":"All the words of a topic, of the rule where divisions meet, or of a division, with the version for a change. Without a name: what there is besides topics.","words":"chief engineer responsibility owner","props":{"which":{"type":"string","maxLength":100,"description":"Its name"},"kind":{"type":"string","enum":["topic","meeting","division"],"description":"meeting: where divisions meet. Leave out for a topic"}}},
+ {"name":"scope_changes","app":"","kind":"read","title":"What changed on the CE Scope Map","description":"Who changed what, with the old and new words, newest first.","words":"history chief engineer responsibility","props":{"topic":{"type":"string","maxLength":100,"description":"Its name"},"before":{"type":"integer","description":"Older than this change"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"scope_save","app":"","kind":"do","title":"Change the CE Scope Map","description":"Change a topic, a rule where divisions meet, or a division's words; or, without which, put a topic on the map. Lists are replaced whole.","words":"chief engineer responsibility owner add topic","props":{"which":{"type":"string","maxLength":100,"description":"Its name. Leave out for a topic that isn't there"},"kind":{"type":"string","enum":["topic","meeting","division"],"description":"meeting: where divisions meet. Leave out for a topic"},"version":{"type":"string","maxLength":20,"description":"From scope_open"},"name":{"type":"string","maxLength":80},"short":{"type":"string","maxLength":30,"description":"Label on the map"},"owner":{"type":"string","maxLength":60,"description":"A division, or shared"},"helps":{"type":"array","maxItems":4,"description":"Divisions"},"where":{"type":"string","maxLength":80,"description":"A division, or a meeting by its name"},"about":{"type":"string","maxLength":4000},"notes":{"type":"string","maxLength":4000},"still_to_confirm":{"type":"string","maxLength":4000},"links":{"type":"array","maxItems":20},"subsystems":{"type":"array","maxItems":20},"who_does_what":{"type":"array","maxItems":4,"items":{"props":{"division":{"type":"string"},"jobs":{"type":"array","maxItems":40,"description":"All of them"}},"required":["division","jobs"]}},"rule":{"type":"string","maxLength":4000,"description":"Only for a meeting"},"tagline":{"type":"string","maxLength":200,"description":"Only for a division"},"mission":{"type":"string","maxLength":4000,"description":"Only for a division"}},"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."},
+ {"name":"scope_undo","app":"","kind":"do","title":"Undo a change on the CE Scope Map","description":"Take back one change from scope_changes.","words":"revert restore","props":{"change":{"type":"integer","description":"Its number"},"also_later":{"type":"boolean","description":"Also later changes to the same words. Ask first"}},"required":["change"],"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."},
+ {"name":"scope_check","app":"","kind":"prepare","title":"Check or remove a scope topic","description":"Mark a topic of the CE Scope Map as checked by this person, take the mark off, or remove the topic.","words":"chief engineer confirm verify delete","props":{"which":{"type":"string","maxLength":100,"description":"The topic"},"action":{"type":"string","enum":["checked","not_checked","remove"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["which","action"],"may":"ai_scope_edits","instead":"Only Chief Engineers and Admins change the CE Scope Map."}
 ]$json$);
 
 select public.migration_done(174, '174_ai_people_and_events.sql');
