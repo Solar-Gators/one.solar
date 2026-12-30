@@ -47,7 +47,7 @@ function formHTML(v, { trips, editing, photo }) {
   </form>`;
 }
 const photoHTML = (photo, editing) => `${photo ? `<div class="tb-shot"><img src="${esc(photo)}" alt="The receipt"><button type="button" class="btn btn-sm" data-no-photo>Remove</button></div>` : ''}
-  <label class="tb-camera${photo ? ' is-small' : ''}">${icon('camera', photo ? 18 : 28)}<span>${photo ? 'Another photo' : editing?.receipt ? 'Add another receipt' : 'Photo of the receipt'}</span><input type="file" accept="image/*,.pdf" data-camera></label>`;
+  <label class="tb-camera${photo ? ' is-small' : ''}">${icon('camera', photo ? 18 : 28)}<span>${photo ? 'Take it again' : editing?.receipt ? 'Add another receipt' : 'Photo of the receipt'}</span><input type="file" accept="image/*,.pdf" data-camera></label>`;
 
 /** One of mine. A press opens it, as long as it can still be changed. */
 function rowHTML(p) {
