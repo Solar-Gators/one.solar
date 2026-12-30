@@ -74,6 +74,7 @@ const far = async (page) => {
   const was = await still(page, () => document.querySelector('[data-car]').car.eye);
   return Math.hypot(...[0, 1, 2].map((i) => was[i] - was[i + 3]));
 };
+const foundAt = {};   // where a name was last time: looked at first
 /** Move the mouse over the car until it names this; returns where. */
 async function pointAt(page, name) {
   let box = null;
@@ -82,11 +83,13 @@ async function pointAt(page, name) {
     if (!box) console.log(`no picture while looking for ${name}:`, await page.evaluate(() => `${location.hash} ${document.querySelector('.pm-car')?.outerHTML.slice(0, 600)}`));
     return !!box;
   }, { timeout: 20000 }).toBe(true);
-  for (let fy = 0.94; fy > 0.55; fy -= 0.05) for (let fx = 0.05; fx < 0.96; fx += 0.04) {
+  const places = foundAt[name] ? [foundAt[name]] : [];
+  for (let fy = 0.94; fy > 0.55; fy -= 0.05) for (let fx = 0.05; fx < 0.96; fx += 0.04) places.push([fx, fy]);
+  for (const [fx, fy] of places) {
     const x = box.x + box.width * fx, y = box.y + box.height * fy;
     await page.mouse.move(x, y);
     await pause(page, 70);   // it looks at most every 60 ms
-    if (await tip(page).isVisible() && (await tip(page).locator('strong').innerText()) === name) return { x, y };
+    if (await tip(page).isVisible() && (await tip(page).locator('strong').innerText()) === name) { foundAt[name] = [fx, fy]; return { x, y }; }
   }
   throw new Error(`${name} isn't on the car`);
 }

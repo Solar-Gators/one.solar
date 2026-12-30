@@ -11,7 +11,7 @@
  * only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, answer, still, undoStays } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, answer, still, undoStays, quiet } from './helpers.mjs';
 
 const TEST_PASS = ['pm', 'fake', 'mode', 'only', '4826'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'pm-admin@ufl.edu', password: TEST_PASS };
@@ -241,6 +241,7 @@ test.describe('projects', () => {
 
     await open(page, '/projects/#/projects/p/BAT/settings/forms', '[data-save-form]');
     await page.locator('[data-form-type]').selectOption({ label: 'Design Task' });
+    await quiet(page);   // that kind's own form is there, and no longer the one before it (they look the same)
     await expect(page.locator('.chip-tone', { hasText: 'Using the default' })).toBeVisible();
     // keep Description and Owner, add the custom fields in their own section, make Chemistry required
     for (const label of ['Priority', 'Due date', 'Parent']) await page.locator('.pm-form-fields li', { hasText: label }).first().locator('[data-f-del]').click();
