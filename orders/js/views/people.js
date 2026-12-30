@@ -11,7 +11,7 @@
 import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
-import { esc, isDeleted, fmtDate, fmtMoney, initials, statusBadge, round2, STATUS } from '../ui.js';
+import { esc, isDeleted, fmtDate, fmtMoney, initials, stateBadge, round2, STATUS } from '../ui.js';
 import { calendarTile, dateChip, statusShape } from '../../../shared/look.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
