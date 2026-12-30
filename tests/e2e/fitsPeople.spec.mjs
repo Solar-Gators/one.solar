@@ -15,13 +15,14 @@ const WIDTHS = [1920, 1600, 1440, 1280, 1024, 375];
 /** The short run (fits.mjs): what was once broken, at a width where it was, and each app's main page. */
 const SHORT = {
   'people-admin': [1280, 375], 'people-admin-az': [1280, 1024], 'person-admin': [1024], org: [1280, 1024], 'people-member': [1024],
-  'evals-list': [1280, 1024], 'evals-summary': [1024], 'evals-assign': [1280], 'evals-setup': [1024], 'evals-forms-edit': [1600], 'evals-letter': [1024], 'evals-lead-list': [1024],
+  'evals-list': [1280, 1024], 'evals-summary': [1024], 'evals-assign': [1280, 1024], 'evals-setup': [1024, 375], 'evals-forms-edit': [1600], 'evals-letter': [1024], 'evals-lead-list': [1024],
   'events-all': [1280, 1024], 'events-event': [1280, 375], 'events-edit': [375], 'events-poll': [1024], 'events-poll-edit': [375], 'events-shifts': [1024, 375], 'events-shifts-settings': [375],
-  'events-stats': [1280, 1024], 'events-stats-events': [1280], 'events-stats-groups': [1024], 'events-member-mine': [1024],
+  'events-stats': [1280, 1024], 'events-stats-events': [1280, 1024], 'events-stats-groups': [1024], 'events-member-mine': [1024],
   'alumni-admin-home': [1280, 1024], 'alumni-manage-needs': [375], 'alumni-manage-contacts': [1024, 375], 'alumni-manage-updates-new': [375], 'alumni-visitor-need': [375],
   'wire-page': [1024], 'wire-board': [1280, 1024], 'wire-cars': [1024], 'wire-list': [1024],
   'scope-ce-map': [1024, 375], 'scope-ce-list': [1280], 'scope-ce-edit': [1024],
 };
+const PHONE_MENUS = ['events-event', 'evals-setup', 'scope-ce-map'];   // the short run opens a phone's menus only here, where one was wrong
 const SEEN = [1600, 1280, 1024, 768, 375];   // the widths a picture is taken at
 const DIVISIONS = {
   Aerostructures: ['Composite Shell Layup and Finishing', 'Aero'], 'Vehicle Dynamics': ['Suspension', 'Steering and Braking Systems'],
@@ -90,7 +91,7 @@ async function fits(page, name, { skip = [], widths = WIDTHS, menus = true, wind
     await page.evaluate(() => scrollTo(0, 0));
     await look(w);
     if (process.env.SHOTS && SEEN.includes(w)) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${w}.png`, fullPage: true });
-    if (menus && (w === 1280 || (FULL && w === 375))) {   // every menu, opened in turn
+    if (menus && (w === 1280 || ((FULL || PHONE_MENUS.includes(name)) && w === 375))) {   // every menu, opened in turn
       // one of each kind: the menu of the first row is the menu of the others
       const n = await page.evaluate(() => {
         const kinds = new Map();

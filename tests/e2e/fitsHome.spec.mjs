@@ -216,19 +216,19 @@ const sideState = () => {
   };
   return Object.keys(said).filter((k) => !said[k]);
 };
-const SIZES = [[1280, 900], [1280, 720], [1024, 700], [1600, 1000], [1280, 500]];
+const SIZES = FULL ? [[1280, 900], [1280, 720], [1024, 700], [1600, 1000], [1280, 500]] : [[1280, 720], [1280, 500]];
 
 test('the side bar: only its list scrolls; your name, Help and the app you are in stay in sight', async ({ page }) => {
   await watch(page);
   await busy(page);
   const shot = (name) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/side-${name}.png` });
-  for (const [app, path, landmark] of [['orders', '/orders/#/requests', '.request-cards'], ['workbench', '/projects/#/projects', 'h1'], ['admin', '/admin/', 'h1'], ['evals', '/evals/', 'h1, h2'], ['home', '/', '.os-next, .card'], ['help', '/help/', 'h1, h2']]) {
-    for (const mini of [false, true]) {
+  for (const [app, path, landmark] of [['orders', '/orders/#/requests', '.request-cards'], ['workbench', '/projects/#/projects', 'h1'], ['admin', '/admin/', 'h1'], ['evals', '/evals/', 'h1, h2'], ['home', '/', '.os-next, .card'], ['help', '/help/', 'h1, h2']].filter(([app]) => FULL || ['orders', 'evals'].includes(app))) {
+    for (const mini of FULL ? [false, true] : app === 'orders' ? [true, false] : [false]) {   // (ends unfolded: the short run's next test has the same browser)
       await page.goto('about:blank');
       await open(page, path, landmark);
       await expect(page.locator('.os-side .account-link')).toHaveCount(1);
       await page.evaluate((on) => { if (document.body.classList.contains('os-side-mini') !== on) document.querySelector('[data-os-collapse]').click(); }, mini);
-      for (const scheme of ['light', 'dark']) {
+      for (const scheme of FULL ? ['light', 'dark'] : ['light']) {
         await page.emulateMedia({ colorScheme: scheme });
         for (const [width, height] of SIZES) {
           const at = `${app}-${mini ? 'folded' : 'open'}-${scheme}-${width}x${height}`;
