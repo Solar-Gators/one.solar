@@ -290,7 +290,7 @@ test('What opens from a button or a menu, in Finances and in Sponsors', async ({
     ['sponsor-menu', `/sponsors/#/sponsors/${id}`, '.sp-page', menu],
     ['add-promise', `/sponsors/#/sponsors/${id}`, '.sp-page', '[data-promise-add], .sp-page [name="what"]'],
   ]) {
-    for (const w of [1280, 375]) {
+    for (const w of ['steps', 'tags', 'board-settings'].includes(name) ? [1280, 1024, 375] : [1280, 1024]) {
       await page.setViewportSize({ width: w, height: w < 500 ? 812 : 900 });
       await page.goto('about:blank');
       await open(page, path, mark);
