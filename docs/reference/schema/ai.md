@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (168)
+## Functions the website calls (232)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:233
 - `ai_abilities_open()` → jsonb · 173:202
@@ -73,6 +73,7 @@ Read: only through functions
 - `ai_moment(p text)` → timestamptz · 174:9 · signed-out too
 - `ai_money(p numeric)` → text · 168:1128
 - `ai_moves(item uuid)` → jsonb · 168:103
+- `ai_my_hand_overs()` → jsonb · 174:1495
 - `ai_need(tool text)` → jsonb · 130:246
 - `ai_no_approval_passed()` → void · 130:528
 - `ai_not_shown()` → jsonb · 168:39 · needs `request.review` / `request.order`
@@ -115,6 +116,10 @@ Read: only through functions
 - `ai_waiting(off jsonb)` → jsonb · 168:344
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
+- `aix_account_messages(a jsonb)` → jsonb · 174:1719
+- `aix_account_save(a jsonb)` → jsonb · 174:1751
+- `aix_account_settings(a jsonb)` → jsonb · 174:1708
+- `aix_anyone(p text)` → uuid · 174:1200
 - `aix_clock(p int)` → text · 174:71
 - `aix_day(p text)` → date · 174:86
 - `aix_div(p text)` → uuid · 174:25
@@ -184,12 +189,71 @@ Read: only through functions
 - `aix_events_shift_answer(a jsonb)` → jsonb · 174:414
 - `aix_events_shifts(a jsonb)` → jsonb · 174:383
 - `aix_events_suggest_shifts(a jsonb)` → jsonb · 174:1096
+- `aix_hand_over_lines(a jsonb, user uuid, to uuid)` → jsonb · 174:1461
+- `aix_held(user uuid)` → jsonb · 174:1435 · needs `users.manage`
+- `aix_held_word(p text)` → text · 174:1447
 - `aix_id(p text)` → uuid · 174:21
+- `aix_message_team(key text, channel text, default bool)` → bool · 174:1705
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 174:1672 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
 - `aix_minutes(p text)` → int · 174:61
+- `aix_my_position(p text)` → jsonb · 174:1518
 - `aix_name(p uuid)` → text · 174:55
+- `aix_people_accept(a jsonb)` → jsonb · 174:1377
+- `aix_people_accept_shows(a jsonb)` → jsonb · 174:1388
+- `aix_people_choose_leads(a jsonb)` → jsonb · 174:1416
+- `aix_people_choose_leads_shows(a jsonb)` → jsonb · 174:1419 · needs `site.admin`
+- `aix_people_clear_mark(a jsonb)` → jsonb · 174:1597
+- `aix_people_clear_mark_shows(a jsonb)` → jsonb · 174:1600
+- `aix_people_hand_over(a jsonb)` → jsonb · 174:1474
+- `aix_people_hand_over_role(a jsonb)` → jsonb · 174:1528
+- `aix_people_hand_over_role_shows(a jsonb)` → jsonb · 174:1537
+- `aix_people_hand_over_shows(a jsonb)` → jsonb · 174:1483
+- `aix_people_held_work(a jsonb)` → jsonb · 174:1450
+- `aix_people_leave(a jsonb)` → jsonb · 174:1562
+- `aix_people_leave_shows(a jsonb)` → jsonb · 174:1572
+- `aix_people_my_subsystems(a jsonb)` → jsonb · 174:1342
+- `aix_people_open(a jsonb)` → jsonb · 174:1255 · needs `events.attendance` / `site.admin`
+- `aix_people_removed(a jsonb)` → jsonb · 174:1591
+- `aix_people_role_changes(a jsonb)` → jsonb · 174:1550
+- `aix_people_role_notes(a jsonb)` → jsonb · 174:1305
+- `aix_people_save_place(a jsonb)` → jsonb · 174:1625
+- `aix_people_save_place_shows(a jsonb)` → jsonb · 174:1644
+- `aix_people_save_role_notes(a jsonb)` → jsonb · 174:1323
+- `aix_people_set_subsystems(a jsonb)` → jsonb · 174:1356
+- `aix_people_set_subsystems_shows(a jsonb)` → jsonb · 174:1359
+- `aix_people_turn_away(a jsonb)` → jsonb · 174:1401
+- `aix_people_turn_away_shows(a jsonb)` → jsonb · 174:1404
+- `aix_people_undo_hand_over(a jsonb)` → jsonb · 174:1504
+- `aix_people_undo_hand_over_shows(a jsonb)` → jsonb · 174:1507
+- `aix_people_waiting(a jsonb)` → jsonb · 174:1371
+- `aix_people_who_may(a jsonb)` → jsonb · 174:1274
+- `aix_place(kind text, p text, in text)` → uuid · 174:1613 · divisions and subsystems
+- `aix_places(p uuid)` → text · 174:1220
+- `aix_places_after(user uuid, a jsonb)` → jsonb · 174:1225
+- `aix_places_say(p jsonb)` → text · 174:1250
+- `aix_position(p text, any bool)` → jsonb · 174:1295
 - `aix_role(p text)` → text · 174:45
+- `aix_role_names(p text[])` → text · 174:1216
+- `aix_roles_of(p uuid)` → text[] · 174:1213
 - `aix_rows(VARIADIC p text[])` → jsonb · 174:75
 - `aix_says_rows(p jsonb, before jsonb)` → jsonb · 174:228
+- `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 174:1953
+- `aix_season_answer(a jsonb)` → jsonb · 174:1768 · needs `seasons.manage`
+- `aix_season_finish_people(a jsonb)` → jsonb · 174:1930
+- `aix_season_finish_people_shows(a jsonb)` → jsonb · 174:1933
+- `aix_season_leads(p jsonb)` → TABLE(role text, sub text, label text, has uuid, gets uuid,… · 174:1781
+- `aix_season_money(a jsonb)` → jsonb · 174:1960
+- `aix_season_money_shows(a jsonb)` → jsonb · 174:1973 · needs `sponsors.view` / `sponsors.edit`
+- `aix_season_past(a jsonb)` → jsonb · 174:1996
+- `aix_season_people_say(p jsonb)` → jsonb · 174:1912
+- `aix_season_plan(a jsonb)` → jsonb · 174:1794
+- `aix_season_save_step(a jsonb)` → jsonb · 174:1901
+- `aix_season_save_step_shows(a jsonb)` → jsonb · 174:1918
+- `aix_season_sponsor_key(key text, name text)` → text · 174:1945
+- `aix_season_step(a jsonb, p jsonb)` → jsonb · 174:1841
+- `aix_season_step_no(p text)` → int · 174:1898
+- `aix_season_work(a jsonb)` → jsonb · 174:1824
+- `aix_season_work_shows(a jsonb)` → jsonb · 174:1827
 - `aix_sub(p text)` → uuid · 174:35
 - `aix_texts(p jsonb)` → SETOF text · 174:58
 - `aix_told(p text)` → text · 174:82

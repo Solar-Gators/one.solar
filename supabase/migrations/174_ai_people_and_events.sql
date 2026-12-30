@@ -1194,6 +1194,819 @@ begin
 end;
 $$;
 
+-- ---- People and roles --------------------------------------------------------------------------------------------------------
+
+/** Anybody with an account: on the team, waiting to join, or gone. By full name, email or id; somebody on the team first. */
+create or replace function public.aix_anyone(p text)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text := lower(btrim(coalesce(p, ''))); v uuid[];
+begin
+  if k = 'me' then return auth.uid(); end if;
+  select array_agg(id) into v from profiles where deleted_at is null and is_member(id) and (lower(email) = k or lower(btrim(full_name)) = k or id::text = k);
+  if v is null then select array_agg(id) into v from profiles where deleted_at is null and (lower(email) = k or lower(btrim(full_name)) = k or id::text = k); end if;
+  if v is null then raise exception 'Nobody here is called "%". people_find has the full names.', left(p, 80); end if;
+  if cardinality(v) > 1 then raise exception 'More than one person is called "%". Use their email.', left(p, 80); end if;
+  return v[1];
+end;
+$$;
+create or replace function public.aix_roles_of(p uuid)
+returns text[] language sql stable set search_path = public, pg_temp
+as $$ select coalesce(array_agg(role order by role), '{}') from profile_roles where user_id = p $$;
+create or replace function public.aix_role_names(p text[])
+returns text language sql stable set search_path = public, pg_temp
+as $$ select coalesce((select string_agg(label, ', ' order by sort, key) from roles where key = any(p) and (key <> 'member' or p <@ array['member'])), 'Member') $$;
+/** "Battery (main, leads it), Mechanical" */
+create or replace function public.aix_places(p uuid)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select string_agg(coalesce(s.name, d.name) || case when o.main and o.leads then ' (main, leads it)' when o.main then ' (main)' when o.leads then ' (leads it)' else '' end, ', ' order by o.main desc, coalesce(s.name, d.name))
+  from person_org o join org_divisions d on d.id = o.division_id left join org_subsystems s on s.id = o.subsystem_id where o.user_id = p $$;
+/** What set_person_org takes, from names: added to, or taken from, what they are in now. "leads" is never sent, so it stays as it is. */
+create or replace function public.aix_places_after(p_user uuid, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb; t text; o jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object('division_id', division_id, 'subsystem_id', subsystem_id, 'main', main) order by main desc, id), '[]') into v from person_org where user_id = p_user;
+  for t in select * from aix_texts(a -> 'leave') loop
+    o := ai_org(t);
+    if not exists (select 1 from jsonb_array_elements(v) x where case when o ? 'division' then x ->> 'division_id' = o ->> 'division' and x ->> 'subsystem_id' is null else x ->> 'subsystem_id' = o -> 'subs' ->> 0 end) then raise exception '% isn''t in %.', aix_name(p_user), o ->> 'name'; end if;
+    select coalesce(jsonb_agg(x), '[]') into v from jsonb_array_elements(v) x where not case when o ? 'division' then x ->> 'division_id' = o ->> 'division' and x ->> 'subsystem_id' is null else x ->> 'subsystem_id' = o -> 'subs' ->> 0 end;
+  end loop;
+  for t in select * from aix_texts(a -> 'join') union all select a ->> 'main' where coalesce(a ->> 'main', '') <> '' loop
+    o := ai_org(t);
+    if not exists (select 1 from jsonb_array_elements(v) x where case when o ? 'division' then x ->> 'division_id' = o ->> 'division' and x ->> 'subsystem_id' is null else x ->> 'subsystem_id' = o -> 'subs' ->> 0 end) then
+      v := v || case when o ? 'division' then jsonb_build_object('division_id', o -> 'division', 'subsystem_id', null, 'main', false)
+        else jsonb_build_object('division_id', (select division_id from org_subsystems where id = (o -> 'subs' ->> 0)::uuid), 'subsystem_id', o -> 'subs' -> 0, 'main', false) end;
+    end if;
+  end loop;
+  if coalesce(a ->> 'main', '') <> '' then
+    o := ai_org(a ->> 'main');
+    select jsonb_agg(x || jsonb_build_object('main', case when o ? 'division' then x ->> 'division_id' = o ->> 'division' and x ->> 'subsystem_id' is null else x ->> 'subsystem_id' = o -> 'subs' ->> 0 end)) into v from jsonb_array_elements(v) x;
+  end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_places_say(p jsonb)
+returns text language sql stable set search_path = public, pg_temp
+as $$ select coalesce(string_agg(coalesce((select name from org_subsystems where id = (x ->> 'subsystem_id')::uuid), (select name from org_divisions where id = (x ->> 'division_id')::uuid)) || case when (x ->> 'main')::boolean then ' (main)' else '' end, ', ' order by (x ->> 'main')::boolean desc, n), 'Nowhere')
+  from jsonb_array_elements(p) with ordinality y(x, n) $$;
+
+create or replace function public.aix_people_open(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p profiles; v_season text := (select value ->> 'season' from app_settings where key = 'general'); v_roles text[]; v_att jsonb;
+begin
+  select * into p from profiles where id = aix_anyone(a ->> 'person');
+  v_roles := aix_roles_of(p.id);
+  if is_member(p.id) and (p.id = auth.uid() or has_permission('events.attendance') or has_permission('site.admin')) then v_att := aix_events_rates(jsonb_build_object('person', p.id)) -> 'rates' -> 0; end if;
+  return ai_lean(jsonb_build_object('person', aix_name(p.id), 'email', p.email, 'state', case when 'alumni' = any(v_roles) then 'not on the team any more' when not is_member(p.id) then 'waiting to join' end,
+    'roles', aix_role_names(v_roles), 'subsystems', aix_places(p.id), 'joined', os_day(coalesce(p.accepted_at, p.created_at)),
+    'open_work', (select ai_lean(jsonb_build_object('count', count(*), 'overdue', count(*) filter (where due_date < os_day(now())), 'next', (select jsonb_agg(ai_lean(jsonb_build_object('key', key, 'title', title, 'due', due_date)) order by due_date nulls last, key) from (select key, title, due_date from pm_items where owner_id = p.id and archived_at is null and category <> 'done' order by due_date nulls last, key limit 5) x)))
+      from pm_items where owner_id = p.id and archived_at is null and category <> 'done'),
+    'requests', (select ai_lean(jsonb_build_object('count', count(*), 'this_season', count(*) filter (where season = v_season), 'last', (select jsonb_agg(jsonb_build_object('number', request_number, 'title', title, 'status', status) order by created_at desc) from (select * from requests where created_by = p.id order by created_at desc limit 5) x))) from requests where created_by = p.id),
+    'shifts_coming', (select jsonb_agg(jsonb_build_object('shift', e.title, 'when', ai_when(e.starts_at)) order by e.starts_at) from ev_commitments c join ev_events e on e.id = c.event_id where c.user_id = p.id and c.status = 'confirmed' and e.cancelled_at is null and e.starts_at > now()),
+    'attendance', v_att - 'person', 'parts_used', (select jsonb_agg(ai_lean(jsonb_build_object('part', i.name, 'how_many', m.qty, 'on', m.occurred_on)) order by m.created_at desc) from (select * from inventory_movements where actor_id = p.id and kind in ('consume', 'direct_use') and not reversal order by created_at desc limit 5) m join inventory_items i on i.id = m.item_id),
+    'link', ai_url('people/#/people/' || p.id)));
+end;
+$$;
+
+create or replace function public.aix_people_who_may(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_words text[] := ai_words(coalesce(a ->> 'q', '')); v jsonb;
+begin
+  if a ? 'position' then
+    return (select jsonb_build_object('position', r.label, 'may', (select coalesce(jsonb_agg(coalesce(p.label, x.permission) order by p.sort, x.permission), '[]') from (select distinct permission from role_permissions where role in (r.key, 'member')) x left join permissions p on p.key = x.permission),
+      'people', (select coalesce(jsonb_agg(aix_name(u.user_id) order by aix_name(u.user_id)), '[]') from profile_roles u where u.role = r.key and (r.key in ('guest', 'alumni') or is_member(u.user_id)))) from roles r where r.key = aix_role(a ->> 'position'));
+  end if;
+  if v_words = '{}' then
+    return jsonb_build_object('positions', (select jsonb_agg(ai_lean(jsonb_build_object('position', r.label, 'people', (select count(*) from profile_roles u where u.role = r.key and is_member(u.user_id)))) order by r.sort, r.label) from roles r where r.key not in ('guest', 'alumni')),
+      'permissions', (select string_agg(label, ', ' order by sort, key) from permissions), 'note', 'Ask with q (like "approve") or position for who may do what.');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('permission', p.label, 'means', p.description, 'positions', (select string_agg(r.label, ', ' order by r.sort, r.key) from role_permissions x join roles r on r.key = x.role where x.permission = p.key),
+    'people', case when exists (select 1 from role_permissions where role = 'member' and permission = p.key) then '"Everyone on the team"'::jsonb else (select coalesce(jsonb_agg(distinct aix_name(u.user_id)), '[]') from profile_roles u join role_permissions x on x.role = u.role and x.permission = p.key where is_member(u.user_id)) end, 'of', p.of) order by p.sort, p.key), '[]') into v
+  from (select *, count(*) over () as of from permissions where ai_has(key || ' ' || label || ' ' || coalesce(description, ''), v_words) order by sort, key limit 50) p;
+  return ai_list('permissions', v, a);
+end;
+$$;
+
+/** One of this person's roles, or one whose notes they may read: "Treasurer", "Battery lead". {role, sub, label} */
+create or replace function public.aix_position(p text, p_any boolean default false)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := my_role_notes(); r jsonb;
+begin
+  select x into r from jsonb_array_elements(case when p_any then (v -> 'mine') || (v -> 'all') else (v -> 'mine') end) x where ai_plain_key(x ->> 'label') = ai_plain_key(p) limit 1;
+  if r is null then raise exception 'There is no role called "%" with notes for this person. There are: %.', left(p, 60), coalesce((select string_agg(distinct x ->> 'label', ', ') from jsonb_array_elements(case when p_any then (v -> 'mine') || (v -> 'all') else (v -> 'mine') end) x), 'none'); end if;
+  return r;
+end;
+$$;
+create or replace function public.aix_people_role_notes(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r jsonb; v jsonb;
+begin
+  if not a ? 'role' then
+    v := my_role_notes();
+    return ai_lean(jsonb_build_object('own_roles', (select jsonb_agg(ai_lean(jsonb_build_object('role', x -> 'label', 'has_it_now', x -> 'holds', 'own_notes_written', x -> 'written', 'finish_until', os_day((x ->> 'until')::timestamptz), 'notes_from_others', nullif(x ->> 'others', '0')::int))) from jsonb_array_elements(v -> 'mine') x),
+      'every_role_with_notes', (select jsonb_agg(jsonb_build_object('role', x -> 'label', 'notes', x -> 'notes')) from jsonb_array_elements(v -> 'all') x))) || jsonb_build_object('note', 'Ask with a role to read its notes.');
+  end if;
+  r := aix_position(a ->> 'role', true);
+  v := role_notes_of(r ->> 'role', aix_id(r ->> 'sub'));
+  return ai_lean(jsonb_build_object('role', v -> 'label', 'who_has_it', v -> 'holders', 'may_write', v -> 'may_write', 'finish_until', os_day((v ->> 'until')::timestamptz),
+    'own_notes', case when jsonb_typeof(v -> 'mine') = 'object' then ai_lean(jsonb_build_object('season', v -> 'mine' -> 'season', 'unfinished', v -> 'mine' -> 'unfinished', 'every_year', v -> 'mine' -> 'yearly', 'contacts', v -> 'mine' -> 'contacts', 'do_differently', v -> 'mine' -> 'differently', 'version', ai_version(v -> 'mine'))) end,
+    'from_others', (select jsonb_agg(ai_lean(jsonb_build_object('season', x -> 'season', 'by', x -> 'by', 'unfinished', x -> 'unfinished', 'every_year', x -> 'yearly', 'contacts', x -> 'contacts', 'do_differently', x -> 'differently'))) from jsonb_array_elements(v -> 'notes') x),
+    'link', ai_url('account/#/account/notes/' || (r ->> 'role') || case when r ->> 'sub' <> '' then '/' || (r ->> 'sub') else '' end)));
+end;
+$$;
+create or replace function public.aix_people_save_role_notes(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare r jsonb := aix_position(a ->> 'role'); v jsonb; v_mine jsonb; v_new jsonb; v_was jsonb;
+begin
+  v := role_notes_of(r ->> 'role', aix_id(r ->> 'sub'));
+  if not (v ->> 'may_write')::boolean then raise exception 'You can only write notes for a role you have, or for 30 days after you hand it over.'; end if;
+  v_mine := case when jsonb_typeof(v -> 'mine') = 'object' then v -> 'mine' end;
+  v_new := (select coalesce(jsonb_object_agg(case k when 'every_year' then 'yearly' when 'do_differently' then 'differently' else k end, x), '{}') from jsonb_each(a) y(k, x) where k in ('unfinished', 'every_year', 'contacts', 'do_differently'));
+  if v_new = '{}' then raise exception 'Say what to write: unfinished, every_year, contacts or do_differently.'; end if;
+  if v_mine is not null then
+    v_new := ai_changed(v_mine, a ->> 'version', v_new, 'Your notes for ' || (r ->> 'label'));
+    v_was := v_new -> 'was'; v_new := v_new -> 'save';
+  end if;
+  perform save_role_note(r ->> 'role', aix_id(r ->> 'sub'), v_new, (v_mine ->> 'written_at')::timestamptz);
+  return ai_lean(jsonb_build_object('done', 'Notes for ' || (r ->> 'label') || ' saved. Whoever has the role next can read them.', 'was', v_was));
+end;
+$$;
+
+create or replace function public.aix_people_my_subsystems(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_places_after(auth.uid(), a); v_was text := aix_places(auth.uid());
+begin
+  if cardinality(array(select aix_texts(a -> 'join'))) + cardinality(array(select aix_texts(a -> 'leave'))) = 0 and coalesce(a ->> 'main', '') = '' then raise exception 'Say which to join, leave, or make the main one.'; end if;
+  if exists (select 1 from person_org o where o.user_id = auth.uid() and o.leads and not exists (select 1 from jsonb_array_elements(v) x where x ->> 'subsystem_id' = o.subsystem_id::text)) then
+    raise exception 'They lead that subsystem. Hand the role over first (people_hand_over_role).';
+  end if;
+  perform set_person_org(auth.uid(), v);
+  return ai_lean(jsonb_build_object('done', 'They are now in: ' || coalesce(aix_places(auth.uid()), 'no subsystem') || '. The leads of a new one are told.', 'was', coalesce(v_was, 'no subsystem')));
+end;
+$$;
+
+create or replace function public.aix_people_set_subsystems(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform set_person_org(ai_person(a ->> 'person'), aix_places_after(ai_person(a ->> 'person'), a)); return '{}'; end; $$;
+create or replace function public.aix_people_set_subsystems_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := ai_person(a ->> 'person'); v jsonb := aix_places_after(u, a);
+begin
+  if u = auth.uid() then raise exception 'For themselves, use people_my_subsystems.'; end if;
+  return jsonb_build_object('title', 'Change their subsystems?', 'yes', 'Change them', 'name', aix_name(u), 'link', 'people/#/people/' || u, 'before', coalesce(aix_places(u), 'Nowhere'), 'after', aix_places_say(v),
+    'warning', 'Being in a subsystem gives access to its Space.' || case when exists (select 1 from person_org o where o.user_id = u and o.leads and not exists (select 1 from jsonb_array_elements(v) x where x ->> 'subsystem_id' = o.subsystem_id::text)) then ' They lead one of the places they leave.' else '' end,
+    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(coalesce(aix_places(u), ''))), 'fields', a || jsonb_build_object('person', u));
+end;
+$$;
+
+create or replace function public.aix_people_waiting(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select ai_list('waiting', coalesce((select jsonb_agg(ai_lean(jsonb_build_object('person', w.full_name, 'email', w.email, 'since', os_day(w.created_at))) || jsonb_build_object('email_confirmed', w.email_confirmed)
+      || ai_lean(jsonb_build_object('removed_before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null))) order by w.created_at desc) from waiting_people() w), '[]'), a);
+$$;
+create or replace function public.aix_people_accept(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person');
+begin
+  perform accept_member(u);
+  if exists (select 1 from aix_texts(a -> 'roles')) then perform set_user_roles(u, array(select aix_role(x) from aix_texts(a -> 'roles') x)); end if;
+  if a ?| array['join', 'main'] then perform set_person_org(u, aix_places_after(u, a - 'leave')); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_people_accept_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person'); w record; v_roles text[] := array(select aix_role(x) from aix_texts(a -> 'roles') x);
+begin
+  if is_member(u) then raise exception '% is on the team already.', aix_name(u); end if;
+  select * into w from waiting_people() where id = u;
+  if w.id is null then raise exception '% isn''t waiting to join.', aix_name(u); end if;
+  return jsonb_build_object('title', 'Accept this person into the team?', 'yes', 'Accept', 'name', aix_name(u), 'link', 'admin/#/admin/users', 'before', 'Waiting to join', 'after', 'On the team: ' || aix_role_names(coalesce(nullif(v_roles, '{}'), array['member'])),
+    'rows', aix_rows('Email', w.email, 'Subsystems', case when a ?| array['join', 'main'] then aix_places_say(aix_places_after(u, a - 'leave')) end, 'Removed before', (select string_agg(os_day(r.removed_at) || coalesce(': ' || nullif(r.note, ''), ''), ' · ' order by r.removed_at) from removed_people r where lower(r.email) = lower(w.email) and r.cleared_at is null)),
+    'warning', 'They can open the team''s pages from then on.', 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u));
+end;
+$$;
+create or replace function public.aix_people_turn_away(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform decline_guest(aix_anyone(a ->> 'person'), coalesce(a ->> 'reason', '')); return '{}'; end; $$;
+create or replace function public.aix_people_turn_away_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person'); w record;
+begin
+  select * into w from waiting_people() where id = u;
+  if w.id is null then raise exception '% isn''t waiting to join.', aix_name(u); end if;
+  return jsonb_build_object('title', 'Turn this person away?', 'yes', 'Turn away', 'name', aix_name(u), 'link', 'admin/#/admin/users', 'before', 'Waiting to join', 'after', 'Account deleted', 'rows', aix_rows('Email', w.email, 'Reason, for the team', a ->> 'reason'),
+    'warning', 'This deletes the account and can''t be undone. They can sign up again.', 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u));
+end;
+$$;
+
+create or replace function public.aix_people_choose_leads(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform org_choose_leads(aix_sub(a ->> 'subsystem'), array(select ai_person(x) from aix_texts(a -> 'people') x)); return '{}'; end; $$;
+create or replace function public.aix_people_choose_leads_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare s uuid := aix_sub(a ->> 'subsystem'); v uuid[] := array(select ai_person(x) from aix_texts(a -> 'people') x); v_was text;
+begin
+  if auth.uid() = any(v) and not has_permission('site.admin') then raise exception 'Nobody makes themselves a subsystem''s lead. Ask an Admin.'; end if;
+  select string_agg(aix_name(user_id), ', ' order by aix_name(user_id)) into v_was from person_org where subsystem_id = s and leads;
+  return jsonb_build_object('title', 'Change who leads this subsystem?', 'yes', 'Change the leads', 'name', (select name from org_subsystems where id = s), 'link', 'admin/#/admin/org', 'before', coalesce(v_was, 'Nobody'), 'after', coalesce((select string_agg(aix_name(u), ', ' order by aix_name(u)) from unnest(v) u), 'Nobody'),
+    'warning', 'Whoever is new gets the lead role if they don''t have it, and manages this subsystem''s Space.', 'record', jsonb_build_object('table', 'org_subsystems', 'id', s), 'print', ai_version(to_jsonb(coalesce(v_was, ''))), 'fields', a || jsonb_build_object('subsystem', s, 'people', to_jsonb(v)));
+end;
+$$;
+
+/**
+ * What somebody holds, for handing over. Evaluations are always left out, and said to be in the same words whether there are any or not: one of them can be about the reader.
+ * So somebody whose only reason to open the list is an evaluation gets the same refusal as somebody with no reason at all.
+ */
+create or replace function public.aix_held(p_user uuid)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb;
+begin
+  begin v := hand_over_list(p_user);
+  exception when insufficient_privilege then raise exception 'You can''t hand over this person''s work.'; end;
+  v := v || jsonb_build_object('groups', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'groups') g where g ->> 'kind' not in ('eval', 'finished')), 'others', (select coalesce(jsonb_agg(g), '[]') from jsonb_array_elements(v -> 'others') g where g ->> 'kind' not in ('eval', 'finished')));
+  if p_user <> auth.uid() and v -> 'groups' = '[]' and not has_permission('users.manage') then raise exception 'You can''t hand over this person''s work.'; end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_held_word(p text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select case p when 'item' then 'items' when 'space' then 'spaces' when 'builder' then 'builder_lists' when 'making' then 'things_to_make' when 'sponsor' then 'sponsors' when 'request' then 'orders' when 'event' then 'events' else p end $$;
+create or replace function public.aix_people_held_work(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_held(aix_anyone(coalesce(a ->> 'person', 'me')));
+begin
+  return jsonb_build_object('person', v -> 'name', 'can_be_handed_over', (select coalesce(jsonb_agg(ai_lean(jsonb_build_object('what', aix_held_word(g ->> 'kind'), 'space', g -> 'space', 'count', g -> 'n', 'suggested', aix_name((g -> 'to' ->> 'id')::uuid),
+      'list', (select jsonb_agg(ai_lean(jsonb_build_object('id', l -> 'id', 'title', concat_ws(' ', nullif(l ->> 'code', ''), l ->> 'title'), 'day', l -> 'day'))) from (select l from jsonb_array_elements(g -> 'lines') l limit 10) x)))), '[]') from jsonb_array_elements(v -> 'groups') g))
+    || ai_lean(jsonb_build_object('somebody_else_has_to', (select jsonb_agg(ai_lean(jsonb_build_object('what', aix_held_word(g ->> 'kind'), 'space', g -> 'space', 'count', g -> 'n', 'ask', g -> 'lead' -> 'name'))) from jsonb_array_elements(v -> 'others') g)))
+    || jsonb_build_object('note', 'Evaluations are never listed here. They are handed over on the website.');
+end;
+$$;
+create or replace function public.aix_hand_over_lines(a jsonb, p_user uuid, p_to uuid)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object('kind', l -> 'kind', 'id', l -> 'id', 'to', p_to, 'title', concat_ws(' ', nullif(l ->> 'code', ''), nullif(l ->> 'title', ''))) order by l ->> 'kind', l ->> 'id'), '[]') into v
+  from jsonb_array_elements(aix_held(p_user) -> 'groups') g, jsonb_array_elements(g -> 'lines') l
+  where (not a ? 'what' or a -> 'what' ? aix_held_word(g ->> 'kind')) and (not a ? 'space' or ai_plain_key(g ->> 'space') = ai_plain_key(a ->> 'space')) and (not a ? 'ids' or a -> 'ids' ? (l ->> 'id'));
+  if a ? 'ids' and jsonb_array_length(v) <> jsonb_array_length(a -> 'ids') then raise exception 'Some of those ids aren''t in what they hold and may be handed over. people_held_work lists them.'; end if;
+  if v = '[]' then raise exception 'There is nothing like that to hand over. people_held_work lists what there is.'; end if;
+  return v;
+end;
+$$;
+create or replace function public.aix_people_hand_over(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(coalesce(a ->> 'person', 'me')); t uuid := ai_person(a ->> 'to');
+begin
+  perform hand_over_save(gen_random_uuid(), u, (select jsonb_agg(l - 'title') from jsonb_array_elements(aix_hand_over_lines(a, u, t)) l));
+  return '{}';
+end;
+$$;
+create or replace function public.aix_people_hand_over_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(coalesce(a ->> 'person', 'me')); t uuid := ai_person(a ->> 'to'); v jsonb;
+begin
+  if u = t then raise exception 'That is the same person.'; end if;
+  v := aix_hand_over_lines(a, u, t);
+  return jsonb_build_object('title', case when u = auth.uid() then 'Hand over your work?' else 'Hand over this person''s work?' end, 'yes', 'Hand it over', 'name', jsonb_array_length(v) || case when jsonb_array_length(v) = 1 then ' thing of ' else ' things of ' end || aix_name(u), 'before', aix_name(u), 'after', aix_name(t),
+    'items', (select jsonb_agg(l -> 'title') from jsonb_array_elements(v) l), 'warning', 'Evaluations aren''t part of this. It can be undone for one day.', 'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(v), 'fields', a || jsonb_build_object('person', u, 'to', t));
+end;
+$$;
+/** This person's own hand-overs of the last day, which they can still take back. One with evaluations in it is taken back on the website. */
+create or replace function public.ai_my_hand_overs()
+returns jsonb language sql stable security definer set search_path = public, pg_temp
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'from', aix_name(h.user_id), 'at', h.at, 'things', (select jsonb_agg(jsonb_build_object('title', l -> 'title', 'to', aix_name((l ->> 'to')::uuid))) from jsonb_array_elements(h.lines) l)) order by h.at desc), '[]')
+  from hand_overs h where auth.uid() is not null and is_member(auth.uid()) and h.by_id = auth.uid() and h.undone_at is null and h.at > now() - interval '1 day'
+    and not exists (select 1 from jsonb_array_elements(h.lines) l where l ->> 'kind' in ('eval', 'finished'));
+$$;
+revoke execute on function public.ai_my_hand_overs() from public, anon;
+grant execute on function public.ai_my_hand_overs() to authenticated;
+create or replace function public.aix_people_undo_hand_over(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform hand_over_undo((aix_people_undo_hand_over_shows(a) -> 'fields' ->> 'id')::uuid); return '{}'; end; $$;
+create or replace function public.aix_people_undo_hand_over_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := (select x from jsonb_array_elements(ai_my_hand_overs()) x where not a ? 'id' or x ->> 'id' = a ->> 'id' limit 1);
+begin
+  if v is null then raise exception 'There is nothing they handed over in the last day that can be undone here.'; end if;
+  return jsonb_build_object('title', 'Take this hand-over back?', 'yes', 'Take it back', 'name', 'What was handed over on ' || ai_when((v ->> 'at')::timestamptz), 'before', 'Handed over', 'after', 'Back with ' || (v ->> 'from'), 'items', (select jsonb_agg((l ->> 'title') || ' (now ' || (l ->> 'to') || ')') from jsonb_array_elements(v -> 'things') l),
+    'warning', 'Something that was changed since stays where it is.', 'record', jsonb_build_object('table', 'profiles', 'id', auth.uid()), 'fields', a || jsonb_build_object('id', v -> 'id'));
+end;
+$$;
+
+create or replace function public.aix_my_position(p text)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := my_positions() -> 'positions'; r jsonb;
+begin
+  select x into r from jsonb_array_elements(coalesce(v, '[]')) x where ai_plain_key(x ->> 'label') = ai_plain_key(p) limit 1;
+  if r is null then raise exception 'They don''t have a role called "%". They have: %.', left(p, 60), coalesce((select string_agg(x ->> 'label', ', ') from jsonb_array_elements(v) x), 'none that can be handed over'); end if;
+  return r;
+end;
+$$;
+create or replace function public.aix_people_hand_over_role(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare r jsonb := aix_my_position(a ->> 'role'); t uuid := case when a ->> 'to' <> 'nobody' then ai_person(a ->> 'to') end;
+begin
+  if a ->> 'when' = 'next_season' then perform hand_over_role(r ->> 'role', aix_id(r ->> 'sub'), t); else perform hand_over_role_now(r ->> 'role', aix_id(r ->> 'sub'), t); end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_people_hand_over_role_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r jsonb := aix_my_position(a ->> 'role'); v_next boolean := a ->> 'when' = 'next_season'; t uuid := case when not (a ->> 'to' = 'nobody' and a ->> 'when' = 'next_season') then ai_person(a ->> 'to') end; v_s jsonb := season_questions();
+begin
+  if v_next and not (v_s ->> 'open')::boolean then raise exception 'The season has already started. Hand the role over now instead.'; end if;
+  if t = auth.uid() then raise exception 'Pick someone else on the team.'; end if;
+  return jsonb_build_object('title', case when t is null then 'Keep this role after all?' when v_next then 'Hand this role over next season?' else 'Hand this role over now?' end, 'yes', case when t is null then 'Keep it' else 'Hand it over' end, 'name', r ->> 'label', 'link', 'account/#/account',
+    'before', aix_name(auth.uid()) || case when v_next and r ->> 'to' is not null then ', then ' || aix_name((r ->> 'to')::uuid) else '' end, 'after', case when t is null then aix_name(auth.uid()) when v_next then aix_name(t) || ' when ' || (v_s ->> 'season') || ' starts' else aix_name(t) end,
+    'warning', case when not v_next then 'You don''t keep the role: what only it may do, you can''t do any more from then on, and only somebody else can give it back.' end, 'record', jsonb_build_object('table', 'profiles', 'id', auth.uid()), 'print', ai_version(r), 'fields', a || jsonb_build_object('role', r ->> 'label', 'to', coalesce(t::text, 'nobody')));
+end;
+$$;
+
+create or replace function public.aix_people_role_changes(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := case when a ? 'person' then aix_anyone(a ->> 'person') end; v jsonb;
+begin
+  select coalesce(jsonb_agg(ai_lean(jsonb_build_object('at', ai_when(c.changed_at), 'person', coalesce(nullif(c.target_name, ''), c.target_email), 'what', case c.via when 'accept_member' then 'accepted' when 'decline_guest' then 'turned away' when 'deactivate_person' then 'left the team' when 'graduate_person' then 'graduated' when 'reactivate_person' then 'came back' when 'rename' then 'changed their name' else 'roles changed' end,
+    'before', aix_role_names(c.old_roles), 'after', aix_role_names(c.new_roles), 'by', c.actor_name, 'note', c.note)) || jsonb_build_object('of', c.of) order by c.changed_at desc), '[]') into v
+  from (select *, count(*) over () as of from role_changes where (u is null or target_id = u) and (not a ? 'from' or os_day(changed_at) >= (a ->> 'from')::date) order by changed_at desc, id desc limit 50) c;
+  return ai_list('changes', v, a);
+end;
+$$;
+
+create or replace function public.aix_people_leave(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person');
+begin
+  case a ->> 'what' when 'graduated' then perform graduate_person(u, coalesce(a ->> 'note_for_the_log', '')); when 'left' then perform deactivate_person(u, coalesce(a ->> 'note_for_the_log', ''));
+    when 'back' then perform reactivate_person(u, array(select aix_role(x) from aix_texts(a -> 'roles') x)); when 'alum' then perform sgaa_set_alum(u, true); else perform sgaa_set_alum(u, false); end case;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_people_leave_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare u uuid := aix_anyone(a ->> 'person'); v_what text := a ->> 'what'; v_former boolean := 'alumni' = any(aix_roles_of(aix_anyone(a ->> 'person'))); v_roles text[] := array(select aix_role(x) from aix_texts(a -> 'roles') x); v_held jsonb;
+begin
+  if v_what in ('graduated', 'left') then
+    if v_former then raise exception '% has left the team already.', aix_name(u); end if;
+    if u = auth.uid() then raise exception 'You can''t deactivate yourself. Ask someone else who manages people.'; end if;
+    v_held := aix_held(u);
+  elsif not v_former then raise exception '% hasn''t left the team.', aix_name(u); end if;
+  return jsonb_build_object('title', case v_what when 'graduated' then 'Make this person an alum?' when 'left' then 'Take this person off the team?' when 'back' then 'Let this person back in?' when 'alum' then 'Mark as an alum?' else 'Not an alum after all?' end,
+    'yes', case v_what when 'graduated' then 'They graduated' when 'left' then 'Take them off the team' when 'back' then 'Let them back in' when 'alum' then 'Mark as alum' else 'Take the mark away' end, 'name', aix_name(u), 'link', 'people/#/people/' || u,
+    'before', case when v_former then 'Not on the team' else aix_role_names(aix_roles_of(u)) end, 'after', case v_what when 'back' then aix_role_names(coalesce(nullif(v_roles, '{}'), array['member'])) when 'left' then 'Not on the team' when 'not_alum' then 'Not on the team, no Alumni page' else 'Alumni: opens the Alumni page only' end,
+    'rows', aix_rows('Note', a ->> 'note_for_the_log', 'Still holds', (select nullif(string_agg((g ->> 'n') || ' ' || replace(aix_held_word(g ->> 'kind'), '_', ' '), ', '), '') from jsonb_array_elements(coalesce((v_held -> 'groups') || (v_held -> 'others'), '[]')) g)),
+    'warning', case when v_what in ('graduated', 'left') then 'They lose every role and access to the team''s pages. Their history stays, and they can be let back in. Hand over their work first.' when v_what = 'back' then 'They can open the team''s pages again.' end,
+    'record', jsonb_build_object('table', 'profiles', 'id', u), 'print', ai_version(to_jsonb(aix_roles_of(u))), 'fields', a || jsonb_build_object('person', u));
+end;
+$$;
+
+create or replace function public.aix_people_removed(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select ai_list('removed', coalesce((select jsonb_agg(ai_lean(jsonb_build_object('id', r.id, 'person', r.full_name, 'email', r.email, 'on', os_day(r.removed_at), 'by', r.removed_by_name, 'note', r.note, 'had', aix_role_names(r.roles), 'mark_cleared', os_day(r.cleared_at))) || jsonb_build_object('of', r.of) order by r.removed_at desc)
+    from (select *, count(*) over () as of from removed_people where not a ? 'q' or ai_has(full_name || ' ' || email, ai_words(a ->> 'q')) order by removed_at desc limit 50) r), '[]'), a);
+$$;
+create or replace function public.aix_people_clear_mark(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform clear_removed_flag(a ->> 'email'); return '{}'; end; $$;
+create or replace function public.aix_people_clear_mark_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare r removed_people;
+begin
+  select * into r from removed_people where lower(email) = lower(btrim(a ->> 'email')) and cleared_at is null order by removed_at desc limit 1;
+  if r.id is null then raise exception 'Nobody who was removed has that email and a mark.'; end if;
+  return jsonb_build_object('title', 'Clear the "removed before" mark?', 'yes', 'Clear the mark', 'name', coalesce(nullif(r.full_name, ''), r.email), 'link', 'admin/#/admin/users', 'before', 'Marked as removed', 'after', 'No mark when they sign up again', 'rows', aix_rows('Email', r.email, 'Removed on', os_day(r.removed_at)::text, 'Note', r.note),
+    'record', jsonb_build_object('table', 'removed_people', 'id', r.id));
+end;
+$$;
+
+-- divisions and subsystems
+create or replace function public.aix_place(p_kind text, p text, p_in text default null)
+returns uuid language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v uuid[];
+begin
+  if p_kind = 'division' then select array_agg(id order by archived_at is not null) into v from org_divisions where id = aix_id(p) or ai_plain_key(name) = ai_plain_key(p) and archived_at is null; if v is null then select array_agg(id) into v from org_divisions where ai_plain_key(name) = ai_plain_key(p); end if;
+  else select array_agg(id) into v from org_subsystems where id = aix_id(p) or ai_plain_key(name) = ai_plain_key(p) and archived_at is null; if v is null then select array_agg(id) into v from org_subsystems where ai_plain_key(name) = ai_plain_key(p); end if; end if;
+  if v is null then raise exception 'There is no % called "%".', p_kind, left(p, 60); end if;
+  if cardinality(v) > 1 then raise exception 'More than one % is called "%". Use its id: %.', p_kind, left(p, 60), array_to_string(v, ', '); end if;
+  return v[1];
+end;
+$$;
+create or replace function public.aix_people_save_place(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare k text := a ->> 'kind'; v uuid := case when a ? 'which' then aix_place(a ->> 'kind', a ->> 'which') end; d org_divisions; s org_subsystems;
+begin
+  if k = 'division' then select * into d from org_divisions where id = v; else select * into s from org_subsystems where id = v; end if;
+  case a ->> 'action'
+    when 'add' then if k = 'division' then perform org_save_division(null, a ->> 'name', null); else perform org_save_subsystem(null, aix_place('division', a ->> 'division'), a ->> 'name', null); end if;
+    when 'rename' then if k = 'division' then perform org_save_division(v, a ->> 'name', null); else perform org_save_subsystem(v, s.division_id, a ->> 'name', null); end if;
+    when 'move' then perform org_save_subsystem(v, aix_place('division', a ->> 'division'), s.name, null);
+    when 'put_after' then perform org_reorder(k, array(select id from (
+        select x.id, row_number() over (order by x.sort, x.name) * 2 as n from (select id, sort, name from org_divisions where k = 'division' and archived_at is null union all select id, sort, name from org_subsystems where k = 'subsystem' and archived_at is null and division_id = s.division_id) x where x.id <> v
+        union all select v, case when coalesce(a ->> 'after', '') = '' then 0 else (select n * 2 + 1 from (select x.id, row_number() over (order by x.sort, x.name) as n from (select id, sort, name from org_divisions where k = 'division' and archived_at is null union all select id, sort, name from org_subsystems where k = 'subsystem' and archived_at is null and division_id = s.division_id) x where x.id <> v) y
+          where y.id = aix_place(k, a ->> 'after')) end) z order by n));
+    else if k = 'division' then perform org_archive_division(v, a ->> 'action' = 'archive'); else perform org_archive_subsystem(v, a ->> 'action' = 'archive'); end if;
+  end case;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_people_save_place_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare k text := a ->> 'kind'; w text := a ->> 'action'; v uuid; v_name text; v_div text; v_off boolean; v_people int; f jsonb := a; v_table text := case a ->> 'kind' when 'division' then 'org_divisions' else 'org_subsystems' end;
+begin
+  if w in ('add', 'rename') and coalesce(btrim(a ->> 'name'), '') = '' then raise exception 'Give the % a name.', k; end if;
+  if w = 'move' and k = 'division' then raise exception 'Only a subsystem can move to another division.'; end if;
+  if (w = 'move' or w = 'add' and k = 'subsystem') and not a ? 'division' then raise exception 'Say which division.'; end if;
+  if w <> 'add' then
+    if not a ? 'which' then raise exception 'Say which %.', k; end if;
+    v := aix_place(k, a ->> 'which'); f := f || jsonb_build_object('which', v);
+    if k = 'division' then select name, archived_at is not null into v_name, v_off from org_divisions where id = v; select count(distinct user_id) into v_people from person_org where division_id = v;
+    else select s.name, s.archived_at is not null, d.name into v_name, v_off, v_div from org_subsystems s join org_divisions d on d.id = s.division_id where s.id = v; select count(*) into v_people from person_org where subsystem_id = v; end if;
+    if w in ('archive', 'bring_back') and v_off = (w = 'archive') then raise exception '% is % already.', v_name, case when v_off then 'archived' else 'in use' end; end if;
+  end if;
+  if a ? 'division' then f := f || jsonb_build_object('division', aix_place('division', a ->> 'division')); end if;
+  if coalesce(a ->> 'after', '') <> '' then f := f || jsonb_build_object('after', aix_place(k, a ->> 'after')); end if;
+  return jsonb_build_object('title', case w when 'add' then 'Add this ' when 'rename' then 'Rename this ' when 'move' then 'Move this ' when 'archive' then 'Archive this ' when 'bring_back' then 'Bring back this ' else 'Change the place in the list of this ' end || k || '?', 'yes', case w when 'add' then 'Add it' when 'rename' then 'Rename it' when 'move' then 'Move it' when 'archive' then 'Archive it' when 'bring_back' then 'Bring it back' else 'Change the order' end,
+    'name', coalesce(v_name, a ->> 'name'), 'link', 'admin/#/admin/org', 'before', case w when 'add' then 'Not there' when 'rename' then v_name when 'move' then v_div when 'put_after' then 'Where it is' else case when v_off then 'Archived' else 'In use' end end,
+    'after', case w when 'add' then a ->> 'name' when 'rename' then a ->> 'name' when 'move' then (select name from org_divisions where id = (f ->> 'division')::uuid) when 'archive' then 'Archived' when 'bring_back' then 'In use' else case when coalesce(a ->> 'after', '') = '' then 'First' else 'After ' || coalesce((select name from org_divisions where id::text = f ->> 'after'), (select name from org_subsystems where id::text = f ->> 'after')) end end,
+    'rows', aix_rows('Division', case when w = 'add' and k = 'subsystem' then (select name from org_divisions where id = (f ->> 'division')::uuid) end, 'People in it', v_people::text), 'warning', case when w in ('rename', 'move', 'archive') then 'Spaces, budgets, events and evaluations follow.' end)
+    || case when v is not null then jsonb_build_object('record', jsonb_build_object('table', v_table, 'id', v)) else '{}' end || jsonb_build_object('fields', f);
+end;
+$$;
+
+-- ---- My account ------------------------------------------------------------------------------------------------------------------
+
+/** The rows of My account → Notifications (myEvents and WORKBENCH in orders/js/views/account.js; compared in tests/aiPeople.test.mjs). */
+create or replace function public.aix_messages()
+returns table(key text, app text, what text, channels text[], by_default boolean, email_default boolean) language sql stable set search_path = public, pg_temp
+as $$
+  with s as (select (select value from app_settings where key = 'ledger') ->> 'showStepsInOrders' as steps, coalesce((select value -> 'rules' from app_settings where key = 'workflow'), '[]') as rules)
+  select v.key, v.app, v.what, v.channels, v.by_default, v.email_default from s, lateral (values
+    (1, 'submitted', 'Orders', 'A request needs your approval', '{email,teams}'::text[], false, null::boolean, has_permission('request.review') or has_permission('workflow.edit') or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(s.rules) = 'array' then s.rules else '[]' end) r where (r -> 'disabled') is distinct from 'true' and r -> 'then' -> 'people' ? auth.uid()::text)),
+    (2, 'ready_to_order', 'Orders', 'A request is approved and ready to order', '{email,teams}', false, null, has_permission('request.order')),
+    (3, 'approved', 'Orders', 'Your request was approved', '{inbox,email,teams}', false, null, true),
+    (4, 'changes_requested', 'Orders', 'Changes were requested on your request', '{email,teams}', false, null, true),
+    (5, 'rejected', 'Orders', 'Your request was rejected', '{inbox,email,teams}', false, null, true),
+    (6, 'cancelled', 'Orders', 'Your approved request was cancelled before ordering', '{inbox,email,teams}', false, null, true),
+    (7, 'ordered', 'Orders', 'Your request was ordered', '{inbox,email,teams}', false, null, true),
+    (8, 'received', 'Orders', 'Your request arrived', '{inbox,email,teams}', false, null, true),
+    (9, 'purchase_step', 'Orders', 'Your approved request (or one you watch) moves to another purchasing step', '{email,teams}', false, null, s.steps in ('requester', 'team')),
+    (10, 'items_changed', 'Orders', 'The Treasurer changed the items on your request', '{email,teams}', false, null, true),
+    (11, 'request_update', 'Orders', 'A request you watch changes status', '{inbox,email,teams}', false, null, true),
+    (12, 'project_update', 'Workbench', 'All Workbench messages', '{email,teams}', false, null, pm_can_open()),
+    (13, 'event_invite', 'Events', 'You''re invited to an event or a "Find a time" poll, or an event is cancelled', '{email}', true, null, true),
+    (14, 'event_reminder', 'Events', 'An event you''re invited to starts in an hour', '{email,teams}', true, null, true),
+    (15, 'event_schedule', 'Events', 'You were put on a shift, or a shift you signed up for changed', '{email}', true, null, true),
+    (16, 'sponsor_update', 'Sponsors', 'You''re made the lead for a sponsor, or a card you watch moves or gets a note', '{inbox,email,teams}', false, null, has_permission('sponsors.view') or has_permission('sponsors.edit')),
+    (17, 'eval_update', 'Solar Evals', 'News about evaluations you take part in', '{email,teams}', false, null, true),
+    (18, 'workbench_assigned', 'Workbench', 'Something is assigned to you', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (19, 'workbench_mentioned', 'Workbench', 'Someone mentions you', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (20, 'workbench_review', 'Workbench', 'Someone asks for your approval, or decides on a request you made', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (21, 'workbench_due', 'Workbench', 'Something of yours is due tomorrow, today, or overdue', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (22, 'workbench_dependency', 'Workbench', 'What you were waiting on is finished, or an order for it isn''t coming', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (23, 'workbench_automation', 'Workbench', 'A Space rule sends you a message', '{inbox,email_and_teams}', true, true, pm_can_open()),
+    (24, 'workbench_comment', 'Workbench', 'A comment on something you''re on', '{inbox,email_and_teams}', true, false, pm_can_open()),
+    (25, 'workbench_status', 'Workbench', 'A status change on something you''re on', '{inbox,email_and_teams}', true, false, pm_can_open()),
+    (26, 'workbench_updated', 'Workbench', 'Dates, priority or owner change on something you''re on', '{inbox,email_and_teams}', true, false, pm_can_open())) v(n, key, app, what, channels, by_default, email_default, mine)
+  where v.mine order by v.n;
+$$;
+create or replace function public.aix_message_team(p_key text, p_channel text, p_default boolean)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select case when p_channel not in ('email', 'teams') then true when p_default then coalesce((value -> 'events' -> p_key -> p_channel) <> 'false', true) else coalesce((value -> 'events' -> p_key -> p_channel) = 'true', false) end from (select (select value from app_settings where key = 'notifications') as value) x $$;
+create or replace function public.aix_account_settings(a jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select ai_lean(jsonb_build_object('name', p.full_name, 'email', p.email, 'roles', aix_role_names(aix_roles_of(p.id)), 'subsystems', aix_places(p.id), 'hours_a_week', w.hours_per_week, 'handed_over_lately', (select jsonb_agg(jsonb_build_object('id', x -> 'id', 'from', x -> 'from', 'things', jsonb_array_length(x -> 'things'))) from jsonb_array_elements(ai_my_hand_overs()) x)))
+    || jsonb_build_object('all_email', p.notify_email is not false, 'all_teams', p.notify_teams is not false,
+    'messages', (select jsonb_agg(jsonb_build_object('message', m.key, 'when', m.what) || (select jsonb_object_agg(c, case
+        when m.key like 'workbench\_%' then to_jsonb(case c when 'inbox' then coalesce((w.notify -> substr(m.key, 11) ->> 'inapp')::boolean, true) else coalesce((w.notify -> substr(m.key, 11) ->> 'email')::boolean, m.email_default) end)
+        when not aix_message_team(m.key, c, m.by_default) then '"off for the team"' else to_jsonb(coalesce(p.notify_events -> m.key -> c <> 'false', true)) end) from unnest(m.channels) c)) from aix_messages() m),
+    'note', 'Requests to approve or order, changes asked for, and invitations are always in the Inbox until they are done.')
+  from profiles p left join pm_prefs w on w.user_id = p.id where p.id = auth.uid();
+$$;
+create or replace function public.aix_account_messages(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare p profiles; v_ev jsonb; v_wb jsonb; c jsonb; m record; v_on boolean; v_was jsonb := '[]'; k text;
+begin
+  select * into p from profiles where id = auth.uid();
+  v_ev := coalesce(p.notify_events, '{}'); v_wb := coalesce((select notify from pm_prefs where user_id = auth.uid()), '{}');
+  if not a ?| array['changes', 'all_email', 'all_teams'] then raise exception 'Say which messages to turn on or off.'; end if;
+  if a ?| array['all_email', 'all_teams'] then
+    v_was := v_was || jsonb_build_object('all_email', p.notify_email is not false, 'all_teams', p.notify_teams is not false);
+    perform update_my_notification_prefs(coalesce((a ->> 'all_email')::boolean, p.notify_email), coalesce((a ->> 'all_teams')::boolean, p.notify_teams));
+  end if;
+  for c in select * from jsonb_array_elements(coalesce(a -> 'changes', '[]')) loop
+    select * into m from aix_messages() x where x.key = c ->> 'message';
+    if m.key is null then raise exception 'There is no message "%" for this person. account_settings lists them.', left(c ->> 'message', 40); end if;
+    k := c ->> 'where'; v_on := (c ->> 'on')::boolean;
+    if not k = any(m.channels) then raise exception '"%" can''t be changed for %. It can for: %.', m.what, k, array_to_string(m.channels, ', '); end if;
+    if not aix_message_team(m.key, k, m.by_default) then raise exception 'The team''s leads turned % off for "%", so there is nothing to choose.', k, m.what; end if;
+    if m.key like 'workbench\_%' then
+      v_was := v_was || jsonb_build_object('message', m.key, 'where', k, 'on', coalesce((v_wb -> substr(m.key, 11) ->> case k when 'inbox' then 'inapp' else 'email' end)::boolean, k = 'inbox' or m.email_default));
+      v_wb := v_wb || jsonb_build_object(substr(m.key, 11), coalesce(v_wb -> substr(m.key, 11), '{}') || jsonb_build_object(case k when 'inbox' then 'inapp' else 'email' end, v_on));
+    else   -- on is the default: only "off" is kept
+      v_was := v_was || jsonb_build_object('message', m.key, 'where', k, 'on', coalesce(v_ev -> m.key -> k <> 'false', true));
+      v_ev := case when v_on then v_ev || jsonb_build_object(m.key, coalesce(v_ev -> m.key, '{}') - k) else v_ev || jsonb_build_object(m.key, coalesce(v_ev -> m.key, '{}') || jsonb_build_object(k, false)) end;
+      if v_ev -> m.key = '{}' then v_ev := v_ev - m.key; end if;
+    end if;
+  end loop;
+  if v_ev is distinct from coalesce(p.notify_events, '{}') then perform update_my_notification_events(v_ev); end if;
+  if v_wb is distinct from coalesce((select notify from pm_prefs where user_id = auth.uid()), '{}') then perform pm_save_prefs(jsonb_build_object('notify', v_wb)); end if;
+  return jsonb_build_object('done', 'Message choices saved.', 'was', v_was, 'link', ai_url('account/#/account'));
+end;
+$$;
+create or replace function public.aix_account_save(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_was jsonb := '{}';
+begin
+  if not a ?| array['name', 'hours_a_week', 'no_hours'] then raise exception 'Say what to change: name or hours_a_week.'; end if;
+  if a ? 'name' then v_was := v_was || jsonb_build_object('name', (select full_name from profiles where id = auth.uid())); perform update_my_profile(a ->> 'name'); end if;
+  if a ?| array['hours_a_week', 'no_hours'] then
+    v_was := v_was || jsonb_build_object('hours_a_week', (select hours_per_week from pm_prefs where user_id = auth.uid()));
+    perform pm_save_prefs(jsonb_build_object('hours_per_week', case when coalesce((a ->> 'no_hours')::boolean, false) then null else a -> 'hours_a_week' end));
+  end if;
+  return jsonb_build_object('done', 'Saved in My account.', 'was', v_was, 'link', ai_url('account/#/account'));
+end;
+$$;
+
+-- ---- New season ------------------------------------------------------------------------------------------------------------------
+
+create or replace function public.aix_season_answer(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare u uuid := ai_person(coalesce(a ->> 'person', 'me')); q jsonb := season_questions(); v_was text;
+begin
+  if u = auth.uid() and not (q ->> 'asked')::boolean and not has_permission('seasons.manage') then raise exception 'Nobody is asked yet: the question comes in May.'; end if;
+  v_was := case when u = auth.uid() then q ->> 'answer' else (select answer from season_answers where season = q ->> 'season' and user_id = u) end;
+  perform answer_season(case a ->> 'answer' when 'coming_back' then 'back' when 'no_answer' then '' else a ->> 'answer' end, u);
+  return jsonb_build_object('done', 'Answer for ' || (q ->> 'season') || ' saved: ' || aix_name(u) || ', ' || replace(a ->> 'answer', '_', ' ') || '. Nothing changes until the season starts.', 'was', coalesce(case v_was when 'back' then 'coming_back' else v_was end, 'no_answer'));
+end;
+$$;
+
+/** Every lead position now and in the plan: who has it, and who gets it. */
+create or replace function public.aix_season_leads(p jsonb)
+returns table(role text, sub text, label text, has uuid, gets uuid, problem text, by_name text) language sql stable set search_path = public, pg_temp
+as $$
+  with r as (select x ->> 'key' as key, x ->> 'label' as label, coalesce((x ->> 'lead')::boolean, false) as lead, n from jsonb_array_elements(p -> 'roles') with ordinality y(x, n)),
+  pos as (
+    select r.key as role, '' as sub, r.label, r.n, 0::bigint as m from r where not r.lead and (r.key in ('treasurer', 'ce') or exists (select 1 from jsonb_array_elements(p -> 'people') u where u -> 'roles' ? r.key))
+    union all select r.key, s ->> 'id', (s ->> 'name') || ' lead', 1000, m from r, jsonb_array_elements(p -> 'subsystems') with ordinality z(s, m) where r.lead),
+  has as (select pos.*, (u ->> 'id')::uuid as uid, u ->> 'answer' as answer from pos left join jsonb_array_elements(p -> 'people') u on u -> 'roles' ? pos.role
+    and (pos.sub = '' or exists (select 1 from jsonb_array_elements(p -> 'places') o where o ->> 'user' = u ->> 'id' and o ->> 'sub' = pos.sub and (o ->> 'leads')::boolean))),
+  pick as (select x ->> 'role' as role, coalesce(x ->> 'sub', '') as sub, aix_id(x ->> 'from') as was, aix_id(x ->> 'to') as gets, x ->> 'problem' as problem, x ->> 'by_name' as by_name from jsonb_array_elements(p -> 'choices' -> 'leads') x)
+  select h.role, h.sub, h.label, h.uid, coalesce(k.gets, case when coalesce(h.answer, '') not in ('graduating', 'leaving') then h.uid end), k.problem, k.by_name from has h
+    left join pick k on k.role = h.role and k.sub = h.sub and k.was is not distinct from h.uid order by h.n, h.m, h.label;
+$$;
+create or replace function public.aix_season_plan(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p jsonb := season_plan(); w text := coalesce(a ->> 'show', 'steps'); v jsonb; v_steps text[] := '{Who is coming back,Last season''s orders,This year''s leads,Work not finished,Start the season,Money,Outside one.solar}';
+begin
+  case w
+    when 'people' then
+      select coalesce(jsonb_agg(ai_lean(jsonb_build_object('person', x -> 'name', 'answer', case x ->> 'answer' when 'back' then 'coming_back' else coalesce(x ->> 'answer', 'no_answer') end, 'filled_in_by', x -> 'answer_by', 'open_items', nullif(x ->> 'items', '0')::int, 'work_goes_to', case p -> 'choices' -> 'leavers' ->> (x ->> 'id') when 'none' then 'nobody' else aix_name(aix_id(p -> 'choices' -> 'leavers' ->> (x ->> 'id'))) end, 'waits_for', x -> 'leave_problem')) order by x ->> 'name'), '[]') into v
+      from jsonb_array_elements(p -> 'people') x where not a ? 'answer' or coalesce(x ->> 'answer', 'no_answer') = case a ->> 'answer' when 'coming_back' then 'back' else a ->> 'answer' end;
+      return ai_list('people', v, a) || jsonb_build_object('season', p -> 'season');
+    when 'leads' then
+      select coalesce(jsonb_agg(ai_lean(jsonb_build_object('role', l.label, 'has_it', aix_name(l.has), 'gets_it', aix_name(l.gets), 'needs_an_admin', l.problem))), '[]') into v from aix_season_leads(p) l;
+      return ai_list('leads', v, a) || jsonb_build_object('season', p -> 'season');
+    when 'orders' then
+      select coalesce(jsonb_agg(ai_lean(jsonb_build_object('number', x -> 'number', 'title', x -> 'title', 'who', x -> 'requester', 'status', x -> 'status', 'season', x -> 'season', 'total', ai_money((x ->> 'total')::numeric), 'own_choice', p -> 'choices' -> 'orders' -> 'one' -> (x ->> 'id'))) order by x ->> 'number'), '[]') into v from jsonb_array_elements(p -> 'requests') x;
+      return ai_list('orders', v, a) || jsonb_build_object('season', p -> 'season', 'choices', coalesce((p -> 'choices' -> 'orders') - array['one', 'purchases', 'funds'], '{}'));
+    when 'spaces' then
+      select coalesce(jsonb_agg(ai_lean(jsonb_build_object('space', x -> 'name', 'open', x -> 'open', 'late', x -> 'late', 'without_an_owner', nullif(x ->> 'unowned', '0')::int, 'decided', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'choice', 'by', p -> 'choices' -> 'work' -> (x ->> 'id') -> 'by', 'this_person_may_decide', x -> 'mine'))), '[]') into v from jsonb_array_elements(p -> 'spaces') x;
+      return ai_list('spaces', v, a) || jsonb_build_object('season', p -> 'season');
+    else
+      return ai_lean(jsonb_build_object('season', p -> 'season', 'after', p -> 'from', 'started', case when jsonb_typeof(p -> 'started') = 'object' then jsonb_build_object('on', os_day((p -> 'started' ->> 'at')::timestamptz), 'by', p -> 'started' -> 'by', 'cannot_be_undone_because', nullif(p -> 'started' ->> 'undo_problem', '')) end,
+        'steps', (select jsonb_agg(ai_lean(jsonb_build_object('step', n, 'what', v_steps[n], 'done', case when n = 5 then jsonb_typeof(p -> 'started') = 'object' else p -> 'done' ? n::text end, 'by', p -> 'done' -> n::text -> 'by'))) from generate_series(1, 7) n),
+        'answers', (select jsonb_object_agg(k, c) from (select case coalesce(x ->> 'answer', '') when 'back' then 'coming_back' when '' then 'no_answer' else x ->> 'answer' end as k, count(*) as c from jsonb_array_elements(p -> 'people') x group by 1) y),
+        'orders_open', nullif(jsonb_array_length(p -> 'requests'), 0), 'spaces_undecided', (select nullif(count(*), 0) from jsonb_array_elements(p -> 'spaces') x where p -> 'choices' -> 'work' -> (x ->> 'id') is null),
+        'no_treasurer_next', not exists (select 1 from aix_season_leads(p) l where l.role = 'treasurer' and l.gets is not null), 'open_items_without_an_owner', (select jsonb_agg(x -> 'key') from jsonb_array_elements(coalesce(p -> 'started' -> 'unowned', '[]')) x), 'link', ai_url('admin/#/admin/new-season/1')))
+        || jsonb_build_object('note', 'Starting the season, and undoing it, is only on the website.');
+  end case;
+end;
+$$;
+
+create or replace function public.aix_season_work(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform decide_season_work((aix_season_work_shows(a) -> 'fields' ->> 'space')::uuid, case a ->> 'choice' when 'carry_on' then 'carry' else a ->> 'choice' end); return '{}'; end; $$;
+create or replace function public.aix_season_work_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p pm_projects; v_open int; q jsonb := season_questions();
+begin
+  select * into p from pm_projects where archived_at is null and (id = aix_id(a ->> 'space') or lower(key) = lower(btrim(a ->> 'space')) or ai_plain_key(name) = ai_plain_key(a ->> 'space')) limit 1;
+  if p.id is null then raise exception 'There is no Space called "%" that this person can see.', left(a ->> 'space', 60); end if;
+  select count(*) into v_open from pm_items where project_id = p.id and archived_at is null and category <> 'done';
+  return jsonb_build_object('title', 'Decide about this Space''s unfinished work?', 'yes', 'Save the decision', 'name', p.name, 'link', 'projects/#/projects/' || p.key, 'after', case a ->> 'choice' when 'carry_on' then 'Carry on with it in ' || (q ->> 'season') when 'archive' then 'Archive all of it' else 'Leave it as it is' end,
+    'rows', aix_rows('Open items', v_open::text), 'warning', case when not (q ->> 'open')::boolean and a ->> 'choice' <> 'leave' then 'The season has started, so this happens right away.' else 'It happens when the season starts.' end, 'record', jsonb_build_object('table', 'pm_projects', 'id', p.id), 'print', v_open::text || (q ->> 'open'), 'fields', a || jsonb_build_object('space', p.id));
+end;
+$$;
+
+/** What New season saves for a step, from words, on top of what is saved now: {choices, done, seen, says}. */
+create or replace function public.aix_season_step(a jsonb, p jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare c jsonb := p -> 'choices'; v jsonb; v_seen jsonb; v_says text[] := '{}'; x jsonb; u uuid; r record; k text; v_done boolean := coalesce((a ->> 'done')::boolean, false); v_id text; v_opts jsonb := '{"approved":["keep","move","cancel"],"ordered":["ask","leave"],"drafts":["move","delete","leave"],"submitted":["leave","move"]}';
+begin
+  case a ->> 'step'
+    when 'leavers' then
+      select coalesce(jsonb_object_agg(l.k, l.x), '{}') into v_seen from jsonb_each(coalesce(c -> 'leavers', '{}')) l(k, x) where exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = l.k and y ->> 'answer' in ('graduating', 'leaving'));
+      v := v_seen;
+      for x in select * from jsonb_array_elements(coalesce(a -> 'work_goes_to', '[]')) loop
+        u := ai_person(x ->> 'from');
+        if not exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = u::text and y ->> 'answer' in ('graduating', 'leaving')) then raise exception '% isn''t leaving, so there is nothing to give away.', aix_name(u); end if;
+        v_id := case when x ->> 'to' = 'nobody' then 'none' else ai_person(x ->> 'to')::text end;
+        if v_id <> 'none' and exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = v_id and y ->> 'answer' in ('graduating', 'leaving')) then raise exception '% is leaving too.', aix_name(v_id::uuid); end if;
+        v := v || jsonb_build_object(u::text, v_id); v_says := v_says || (aix_name(u) || '''s work goes to ' || case v_id when 'none' then 'nobody' else aix_name(v_id::uuid) end);
+      end loop;
+    when 'orders' then
+      if jsonb_typeof(p -> 'started') = 'object' then raise exception 'The season has started, so these were already carried out.'; end if;
+      v_seen := c -> 'orders'; v := coalesce(v_seen, '{}');
+      for k, v_id in select e.k, e.x from jsonb_each_text(coalesce(a -> 'orders', '{}')) e(k, x) loop
+        if not coalesce(v_opts -> k ? v_id, false) then raise exception 'For % the choices are: %.', k, coalesce((select string_agg(o, ', ') from jsonb_array_elements_text(v_opts -> k) o), 'none. The groups are approved, ordered, drafts and submitted'); end if;
+        v := v || jsonb_build_object(k, v_id); v_says := v_says || (k || ' orders: ' || v_id);
+      end loop;
+      for x in select * from jsonb_array_elements(coalesce(a -> 'one_by_one', '[]')) loop
+        select y ->> 'id' as id, y ->> 'number' as nr, case y ->> 'status' when 'Approved' then 'approved' when 'Ordered' then 'ordered' when 'Submitted' then 'submitted' else 'drafts' end as g into r from jsonb_array_elements(p -> 'requests') y where lower(y ->> 'number') = lower(btrim(x ->> 'order'));
+        if r.id is null then raise exception 'Order % isn''t one of those to decide about.', left(x ->> 'order', 30); end if;
+        if not coalesce(v_opts -> r.g ? (x ->> 'choice'), false) then raise exception 'For % the choices are: %.', r.nr, (select string_agg(o, ', ') from jsonb_array_elements_text(v_opts -> r.g) o); end if;
+        v := v || jsonb_build_object('one', coalesce(v -> 'one', '{}') || jsonb_build_object(r.id, x ->> 'choice')); v_says := v_says || (r.nr || ': ' || (x ->> 'choice'));
+      end loop;
+    when 'leads' then
+      select coalesce(jsonb_agg(jsonb_build_object('role', l -> 'role', 'sub', coalesce(l ->> 'sub', ''), 'from', coalesce(l ->> 'from', ''), 'to', coalesce(l ->> 'to', ''))), '[]') into v_seen from jsonb_array_elements(coalesce(c -> 'leads', '[]')) l;
+      v := v_seen;
+      for x in select * from jsonb_array_elements(coalesce(a -> 'leads', '[]')) loop
+        select * into r from aix_season_leads(p) l where ai_plain_key(l.label) = ai_plain_key(x ->> 'role') and (not x ? 'instead_of' or l.has = ai_person(x ->> 'instead_of'));
+        if not found then raise exception 'There is no role called "%" in the plan. season_plan with show leads lists them.', left(x ->> 'role', 60); end if;
+        if (select count(*) from aix_season_leads(p) l where ai_plain_key(l.label) = ai_plain_key(x ->> 'role') and (not x ? 'instead_of' or l.has = ai_person(x ->> 'instead_of'))) > 1 then raise exception 'Several people are %. Say instead_of whom.', r.label; end if;
+        u := ai_person(x ->> 'to');
+        if exists (select 1 from jsonb_array_elements(p -> 'people') y where y ->> 'id' = u::text and y ->> 'answer' in ('graduating', 'leaving')) then raise exception '% is leaving.', aix_name(u); end if;
+        select coalesce(jsonb_agg(l), '[]') into v from jsonb_array_elements(v) l where not (l ->> 'role' = r.role and l ->> 'sub' = r.sub and l ->> 'from' = coalesce(r.has::text, ''));
+        if u is distinct from r.has or r.has <> auth.uid() then v := v || jsonb_build_array(jsonb_build_object('role', r.role, 'sub', r.sub, 'from', coalesce(r.has::text, ''), 'to', u)); end if;
+        v_says := v_says || (r.label || ': ' || aix_name(u) || case when r.has is null then '' when r.has = u then ' stays' else ' instead of ' || aix_name(r.has) end);
+      end loop;
+      -- saving makes a pick nobody who may give the role stands behind this person's own: said, as the page asks
+      v_says := v_says || array(select 'Also becomes your pick: ' || aix_name(l.gets) || ' as ' || l.label from aix_season_leads(p) l where l.gets is not null and l.gets is distinct from l.has and coalesce(l.problem, '') <> '' and l.by_name is null);
+    when 'ask_leads' then v := '{}'; v_done := true; v_says := '{Every lead who hasn''t decided is asked in their Inbox}';
+    else
+      v_seen := coalesce(c -> 'outside', '{}'); v := v_seen;
+      for k in select * from aix_texts(a -> 'accounts_done') loop
+        if k not in ('supabase', 'github', 'email', 'gmail') then raise exception 'The accounts are supabase, github, email and gmail.'; end if;
+        if not v ? k then v := v || jsonb_build_object(k, jsonb_build_object('by', coalesce(aix_name(auth.uid()), ''), 'at', now())); v_says := v_says || (k || ' is handed over, checked by ' || aix_name(auth.uid())); end if;
+      end loop;
+      v_done := v ?& array['supabase', 'github', 'email', 'gmail'];
+  end case;
+  if v_says = '{}' and not v_done then raise exception 'Say what to choose for this step.'; end if;
+  return jsonb_build_object('choices', v, 'seen', v_seen, 'done', v_done, 'says', to_jsonb(v_says));
+end;
+$$;
+create or replace function public.aix_season_step_no(p text)
+returns int language sql immutable set search_path = public, pg_temp
+as $$ select case p when 'leavers' then 1 when 'orders' then 2 when 'leads' then 3 when 'ask_leads' then 4 else 7 end $$;
+create or replace function public.aix_season_save_step(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare p jsonb := season_plan(); v jsonb := aix_season_step(a, p); n int := aix_season_step_no(a ->> 'step');
+begin
+  perform save_season_step_seen(p ->> 'season', n, v -> 'choices', case when (v ->> 'done')::boolean then true end, v -> 'seen');
+  if n in (1, 3) and jsonb_typeof(p -> 'started') = 'object' then perform finish_season_people(); end if;   -- as the page: after the start it happens at once
+  return '{}';
+end;
+$$;
+/** Who leaves and who gets a role if the plan is carried out now, by name. */
+create or replace function public.aix_season_people_say(p jsonb)
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  select coalesce((select jsonb_agg((x ->> 'name') || case x ->> 'answer' when 'graduating' then ' becomes an alum' else ' is taken off the team' end order by x ->> 'name') from jsonb_array_elements(p -> 'people') x where x ->> 'answer' in ('graduating', 'leaving') and coalesce(x ->> 'leave_problem', '') = ''), '[]')
+    || coalesce((select jsonb_agg(aix_name(l.gets) || ' becomes ' || l.label order by l.label) from aix_season_leads(p) l where l.gets is not null and l.gets is distinct from l.has and coalesce(l.problem, '') = ''), '[]');
+$$;
+create or replace function public.aix_season_save_step_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p jsonb := season_plan(); v jsonb := aix_season_step(a, p); v_now boolean := jsonb_typeof(p -> 'started') = 'object' and a ->> 'step' in ('leavers', 'leads');
+begin
+  return jsonb_build_object('title', 'Save this step of the new season?', 'yes', case when v_now then 'Save and do it now' else 'Save' end, 'name', (p ->> 'season') || ': ' || case a ->> 'step' when 'leavers' then 'who is coming back' when 'orders' then 'last season''s orders' when 'leads' then 'this year''s leads' when 'ask_leads' then 'work not finished' else 'accounts outside one.solar' end,
+    'link', 'admin/#/admin/new-season/' || aix_season_step_no(a ->> 'step'), 'rows', aix_rows('Marked as done', aix_yes((v ->> 'done')::boolean)), 'items', (v -> 'says') || case when v_now then aix_season_people_say(p) else '[]' end,
+    'warning', case when v_now then 'The season has started, so this happens at once. People who leave lose access.' when a ->> 'step' in ('leavers', 'orders', 'leads') then 'Nothing changes until the season starts.' end,
+    'print', ai_version(jsonb_build_array(v -> 'seen', p -> 'season', case when v_now then p -> 'people' end)), 'fields', a);
+end;
+$$;
+
+create or replace function public.aix_season_finish_people(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$ begin perform finish_season_people(); return '{}'; end; $$;
+create or replace function public.aix_season_finish_people_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare p jsonb := season_plan(); v jsonb := aix_season_people_say(season_plan());
+begin
+  if jsonb_typeof(p -> 'started') is distinct from 'object' then raise exception 'The season hasn''t started yet.'; end if;
+  if v = '[]' then raise exception 'There is nobody left that this person can finish.'; end if;
+  return jsonb_build_object('title', 'Finish the people changes of this season now?', 'yes', 'Do it now', 'name', p ->> 'season', 'link', 'admin/#/admin/new-season/5', 'items', v, 'warning', 'People who leave lose access to the team''s pages.', 'print', ai_version(jsonb_build_array(p -> 'people', p -> 'choices' -> 'leads', p -> 'places')));
+end;
+$$;
+
+/** One sponsor under several spellings: sponsorKey() in orders/js/sponsorGroups.js (compared in tests/aiPeople.test.mjs). */
+create or replace function public.aix_season_sponsor_key(p_key text, p_name text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$
+  with w as (select x, n from regexp_split_to_table(btrim(regexp_replace(regexp_replace(replace(lower(regexp_replace(normalize(coalesce(p_name, ''), NFKD), U&'[\0300-\036F]', '', 'g')), '&', ' and '), '\(.*?\)', ' ', 'g'), '[^a-z0-9]+', ' ', 'g')), ' ') with ordinality y(x, n) where x <> ''),
+  k as (select * from w where x <> all ('{the,inc,incorporated,llc,ltd,limited,corp,corporation,co,company,companies,international,intl,usa,us,america,americas,group,holdings,technologies,technology,tech,engineering,stores,store,industries,manufacturing,mfg,plc,gmbh,ag,sa,of}'::text[]))
+  select coalesce(nullif(p_key, ''), (select string_agg(case when length(x) > 3 and x like '%s' and x not like '%ss' then left(x, -1) else x end, ' ' order by n) from (select * from k union all select * from w where not exists (select 1 from k)) z));
+$$;
+/** Sponsors who gave last season and aren't on this season's board, as step 6 lists them. */
+create or replace function public.aix_season_again(p_from text, p_season text)
+returns table(id uuid, name text) language sql stable set search_path = public, pg_temp
+as $$
+  with paid as (select x ->> 'key' as key from jsonb_array_elements(coalesce((select value -> 'stages' from app_settings where key = 'sponsors'), '[]')) x where x ->> 'kind' in ('received', 'done')),
+  c as (select s.*, coalesce(aix_season_sponsor_key(s.sponsor_key, s.name), s.id::text) as who from sponsor_cards s)
+  select distinct on (c.who) c.id, c.name from c where exists (select 1 from c x where x.who = c.who and x.season = p_from and x.stage in (select key from paid)) and not exists (select 1 from c x where x.who = c.who and x.season = p_season) order by c.who, c.season desc, c.created_at desc;
+$$;
+create or replace function public.aix_season_money(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v jsonb := aix_season_money_shows(a) -> 'fields'; v_season text := season_questions() ->> 'season'; v_car text;
+begin
+  if (a ->> 'copy_budgets')::boolean then perform copy_season_budgets(v ->> 'from'); end if;
+  if jsonb_array_length(coalesce(v -> 'ids', '[]')) > 0 then
+    select car into v_car from sponsor_cards where car <> '' order by created_at desc limit 1;
+    perform ask_sponsors_again(array(select jsonb_array_elements_text(v -> 'ids')::uuid), v_season, coalesce(v_car, ''));
+  end if;
+  return '{}';
+end;
+$$;
+create or replace function public.aix_season_money_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare q jsonb := season_questions(); v_from text; v_ids jsonb := '[]'; v_names jsonb := '[]'; v_b jsonb; t text;
+begin
+  if (q ->> 'open')::boolean then raise exception 'This opens once the season has started.'; end if;
+  select from_season into v_from from season_changes where undone_at is null order by id desc limit 1;
+  if coalesce((a ->> 'copy_budgets')::boolean, false) then
+    select season, budgets into v_from, v_b from season_budgets where season = v_from;
+    if v_b is null then raise exception 'No budgets were kept for last season.'; end if;
+  end if;
+  if (a ->> 'all_sponsors')::boolean or a ? 'sponsors' then
+    if not (has_permission('sponsors.view') or has_permission('sponsors.edit')) then raise exception 'Whoever runs the Sponsors board does this.'; end if;
+    for t in select * from aix_texts(a -> 'sponsors') loop if not exists (select 1 from aix_season_again(v_from, q ->> 'season') s where ai_plain_key(s.name) = ai_plain_key(t)) then raise exception '"%" isn''t a sponsor to ask again. There are: %.', left(t, 60), coalesce((select left(string_agg(name, ', '), 500) from aix_season_again(v_from, q ->> 'season')), 'none'); end if; end loop;
+    select coalesce(jsonb_agg(s.id order by s.name), '[]'), coalesce(jsonb_agg(s.name order by s.name), '[]') into v_ids, v_names from aix_season_again(v_from, q ->> 'season') s where (a ->> 'all_sponsors')::boolean or exists (select 1 from aix_texts(a -> 'sponsors') x where ai_plain_key(x) = ai_plain_key(s.name));
+  end if;
+  if v_b is null and v_ids = '[]' then raise exception 'Say what to do: copy_budgets, or which sponsors to ask again.'; end if;
+  return jsonb_build_object('title', 'Set up the new season''s money?', 'yes', 'Set it up', 'name', q ->> 'season', 'link', 'admin/#/admin/new-season/6',
+    'rows', aix_rows('Budgets', case when v_b is not null then 'Copy ' || (select count(*) from jsonb_object_keys(coalesce(v_b -> 'amounts', '{}'))) || ' categories from ' || v_from || '. One that has an amount now keeps it' end, 'Sponsors to ask again', nullif(jsonb_array_length(v_ids), 0)::text), 'items', v_names,
+    'warning', 'Bringing in what was left over, and ticking the step, is on the website.', 'print', ai_version(jsonb_build_array(v_b, v_ids)), 'fields', a || jsonb_build_object('from', v_from, 'ids', v_ids));
+end;
+$$;
+
+create or replace function public.aix_season_past(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v_season text := coalesce(a ->> 'season', (select from_season from season_changes where undone_at is null order by id desc limit 1)); v jsonb; k jsonb;
+begin
+  if v_season is null then raise exception 'No season has ended on one.solar yet.'; end if;
+  v := finished_season(v_season); k := v -> 'kept';
+  return ai_lean(jsonb_build_object('season', v_season, 'ended', os_day((v ->> 'ended')::timestamptz), 'kept', jsonb_typeof(k) = 'object',
+    'budgets', (select jsonb_agg(jsonb_build_object('category', e.k, 'budget', ai_money(e.x::numeric)) order by e.k) from jsonb_each_text(coalesce(k -> 'budgets' -> 'amounts', '{}')) e(k, x) where e.x ~ '^\d+(\.\d+)?$'), 'notes', ai_cut(k ->> 'notes', 2000),
+    'sponsors', (select jsonb_agg(ai_lean(jsonb_build_object('sponsor', x -> 'name', 'stage', x -> 'stage', 'amount', ai_money((x ->> 'amount')::numeric))) order by x ->> 'name') from jsonb_array_elements(v -> 'cards') x),
+    'after_it_ended', (select jsonb_agg(ai_lean(jsonb_build_object('what', x -> 'what', 'amount', ai_money((x ->> 'amount')::numeric), 'on', x -> 'on', 'by', x -> 'by'))) from jsonb_array_elements(v -> 'late') x), 'link', ai_url('finances/#/finances?season=' || v_season)));
+end;
+$$;
+
 -- ---- The register ------------------------------------------------------------------------------------------------------------
 
 select public.ai_abilities_add($json$[
@@ -1228,7 +2041,36 @@ select public.ai_abilities_add($json$[
  {"name":"events_suggest_shifts","app":"events","kind":"do","title":"Suggest who takes which shift","description":"Fill open places from what people said they can do, spread fairly. Only the organizers see the suggestions.","words":"assign automatic fill volunteer","props":{"schedule":{"type":"string","maxLength":120,"description":"Its id or title"},"clear":{"type":"boolean","description":"Take the suggestions away again"}},"required":["schedule"]},
  {"name":"events_publish","app":"events","kind":"prepare","title":"Publish shifts","description":"Prepare publishing a schedule, giving out the suggested shifts, closing or reopening sign-up, or back to a draft.","words":"volunteer schedule send","props":{"schedule":{"type":"string","maxLength":120,"description":"Its id or title"},"what":{"type":"string","enum":["publish","suggestions","close","reopen","back_to_draft"]},"email":{"type":"boolean","description":"Email the people asked, when publishing"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["schedule","what"]},
  {"name":"events_setup","app":"events","kind":"read","title":"Categories, lists and question sets","description":"What event makers reuse: categories, lists of people, sign-in questions, schedule templates.","words":"settings","props":{}},
- {"name":"events_save_setup","app":"events","kind":"do","title":"Save a category, list or question set","description":"Add, rename or archive one, or change what is in it.","words":"settings people group color","props":{"kind":{"type":"string","enum":["category","people_list","question_set"]},"name":{"type":"string","maxLength":80},"new_name":{"type":"string","maxLength":80},"color":{"type":"string","enum":["gray","blue","teal","pink","purple","navy"]},"people":{"type":"array","maxItems":200,"description":"All its names"},"questions":{"type":"array","maxItems":20,"description":"Asked at sign-in","items":{"props":{"question":{"type":"string","maxLength":200},"answer":{"type":"string","enum":["text","yes_no","choice","number"]},"needed":{"type":"boolean"},"choices":{"type":"array"}},"required":["question"]}},"archive":{"type":"boolean"}},"required":["kind","name"],"permissions":["events.create","site.admin"]}
+ {"name":"events_save_setup","app":"events","kind":"do","title":"Save a category, list or question set","description":"Add, rename or archive one, or change what is in it.","words":"settings people group color","props":{"kind":{"type":"string","enum":["category","people_list","question_set"]},"name":{"type":"string","maxLength":80},"new_name":{"type":"string","maxLength":80},"color":{"type":"string","enum":["gray","blue","teal","pink","purple","navy"]},"people":{"type":"array","maxItems":200,"description":"All its names"},"questions":{"type":"array","maxItems":20,"description":"Asked at sign-in","items":{"props":{"question":{"type":"string","maxLength":200},"answer":{"type":"string","enum":["text","yes_no","choice","number"]},"needed":{"type":"boolean"},"choices":{"type":"array"}},"required":["question"]}},"archive":{"type":"boolean"}},"required":["kind","name"],"permissions":["events.create","site.admin"]},
+ {"name":"people_open","app":"people","kind":"read","title":"Open a person's page","description":"What someone is doing: roles, subsystems, open work, requests, coming shifts, parts used and, as far as this person may see it, attendance.","words":"profile member who is what is working on","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email, or me"}},"required":["person"]},
+ {"name":"people_who_may","app":"people","kind":"read","title":"Who may do what","description":"Who can do something, like approve orders: the permission, the positions that have it and the people. Or everything one position may do.","words":"permissions roles rights allowed can approve","props":{"q":{"type":"string","maxLength":100,"description":"Like approve, or budget"},"position":{"type":"string","maxLength":60,"description":"Like Treasurer"},"limit":{"type":"integer","min":1,"max":50}}},
+ {"name":"people_role_notes","app":"people","kind":"read","title":"Notes for whoever has a role next","description":"Notes that people with a role left for the next one: unfinished things, what happens every year, contacts, what to do differently.","words":"handover successor transition","props":{"role":{"type":"string","maxLength":100,"description":"Like Treasurer, or Battery lead. Leave out for the list"}}},
+ {"name":"people_save_role_notes","app":"people","kind":"do","title":"Write notes for a role","description":"Save this person's own notes for whoever has their role next. Give the whole text of a box; boxes you leave out stay.","words":"handover successor transition","props":{"role":{"type":"string","maxLength":100,"description":"Like Treasurer, or Battery lead"},"unfinished":{"type":"string","maxLength":10000},"every_year":{"type":"string","maxLength":10000},"contacts":{"type":"string","maxLength":10000},"do_differently":{"type":"string","maxLength":10000},"version":{"type":"string","description":"From the look-up. Needed for a change"}},"required":["role"]},
+ {"name":"people_my_subsystems","app":"people","kind":"do","title":"Change their own subsystems","description":"Put this person in a subsystem or division, take them out, or change their main one. The leads of a new one are told.","words":"join leave team division","props":{"join":{"type":"array","description":"Subsystem or division names"},"leave":{"type":"array","description":"The same"},"main":{"type":"string","description":"Their main one"}}},
+ {"name":"people_set_subsystems","app":"people","kind":"prepare","title":"Change someone's subsystems","description":"Put someone else in subsystems or take them out. Being in one gives access to its Space.","words":"join leave team division move","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"join":{"type":"array","description":"Subsystem or division names"},"leave":{"type":"array","description":"The same"},"main":{"type":"string","description":"Their main one"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person"],"permissions":["users.manage","people.subsystems"],"instead":"Someone in people_find with \"Manage people\" can do it."},
+ {"name":"people_waiting","app":"people","kind":"read","title":"Who waits to join","description":"People who signed up and aren't accepted yet, whether their email is confirmed, and if they were removed before.","words":"guests signup pending","props":{"limit":{"type":"integer","min":1,"max":50}},"permissions":["people.accept"]},
+ {"name":"people_accept","app":"people","kind":"prepare","title":"Accept someone into the team","description":"Let someone who waits to join in, with roles and subsystems if they said so.","words":"guest signup approve new member","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"roles":{"type":"array","description":"Besides Member, like Treasurer"},"join":{"type":"array","description":"Subsystem or division names"},"main":{"type":"string","description":"Their main one"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person"],"permissions":["people.accept"]},
+ {"name":"people_turn_away","app":"people","kind":"prepare","title":"Turn someone away","description":"Say no to someone who waits to join. Deletes their account for good.","words":"guest signup decline reject","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"reason":{"type":"string","maxLength":300,"description":"Kept for the team"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person"],"permissions":["people.accept"]},
+ {"name":"people_choose_leads","app":"people","kind":"prepare","title":"Choose who leads a subsystem","description":"Set the leads of a subsystem: the whole list, so anyone left out stops leading it.","words":"subsystem lead","props":{"subsystem":{"type":"string","maxLength":80},"people":{"type":"array","maxItems":10,"description":"Everyone who leads it from now on"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["subsystem","people"],"permissions":["users.manage"]},
+ {"name":"people_held_work","app":"people","kind":"read","title":"What someone still holds","description":"Work that could be handed over, of this person or somebody else: items, Spaces, sponsors, orders, events, with who could take it.","words":"hand over handover leaving responsibilities","props":{"person":{"type":"string","maxLength":200,"description":"Leave out for their own"}}},
+ {"name":"people_hand_over","app":"people","kind":"prepare","title":"Hand over work","description":"Give what someone holds to another person: all of it, one kind, one Space, or single things by id. Evaluations are handed over on the website.","words":"handover reassign leaving give","props":{"person":{"type":"string","maxLength":200,"description":"Whose work. Leave out for their own"},"to":{"type":"string","maxLength":200,"description":"Full name or email"},"what":{"type":"array","description":"Any of: items, spaces, builder_lists, things_to_make, sponsors, orders, events"},"space":{"type":"string","maxLength":100,"description":"Only from this Space"},"ids":{"type":"array","maxItems":200,"description":"From people_held_work"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["to"]},
+ {"name":"people_undo_hand_over","app":"people","kind":"prepare","title":"Take a hand-over back","description":"Give back what this person handed over in the last day.","words":"handover undo","props":{"id":{"type":"string","maxLength":40,"description":"From account_settings. Leave out for the last one"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}}},
+ {"name":"people_hand_over_role","app":"people","kind":"prepare","title":"Hand over a role","description":"Give one of this person's own roles to somebody, now or when the next season starts.","words":"successor resign step down","props":{"role":{"type":"string","maxLength":100,"description":"Like Treasurer, or Battery lead"},"to":{"type":"string","maxLength":200,"description":"Full name or email. nobody takes back a pick for next season"},"when":{"type":"string","enum":["now","next_season"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["role","to","when"]},
+ {"name":"people_role_changes","app":"people","kind":"read","title":"Role changes so far","description":"Who got or lost which roles, who was accepted, left or came back, when and by whom.","words":"history log","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"from":{"type":"string","format":"date"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["users.manage"]},
+ {"name":"people_leave","app":"people","kind":"prepare","title":"Someone leaves or comes back","description":"Graduated (becomes an alum), left (off the team), back (on the team again), or change the alum mark of someone who left.","words":"graduate deactivate reactivate alumni remove","props":{"person":{"type":"string","maxLength":200,"description":"Full name or email"},"what":{"type":"string","enum":["graduated","left","back","alum","not_alum"]},"roles":{"type":"array","description":"For back, besides Member"},"note_for_the_log":{"type":"string","maxLength":300},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["person","what"],"permissions":["users.manage"]},
+ {"name":"people_removed","app":"people","kind":"read","title":"People who were removed","description":"People who were turned away or removed from the site, with the reason, and whether the mark was cleared.","words":"deleted turned away","props":{"q":{"type":"string","maxLength":100,"description":"Name or email"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["users.manage"]},
+ {"name":"people_clear_mark","app":"people","kind":"prepare","title":"Clear a \"removed before\" mark","description":"So someone who was removed can sign up again without the warning.","words":"removed flag","props":{"email":{"type":"string","maxLength":200},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["email"],"permissions":["users.manage"]},
+ {"name":"people_save_place","app":"people","kind":"prepare","title":"Change divisions and subsystems","description":"Add, rename, archive, bring back or reorder a division or subsystem, or move a subsystem to another division.","words":"org structure new subsystem","props":{"kind":{"type":"string","enum":["division","subsystem"]},"action":{"type":"string","enum":["add","rename","move","archive","bring_back","put_after"]},"which":{"type":"string","maxLength":80,"description":"Its name or id. Not for add"},"name":{"type":"string","maxLength":80,"description":"The new name"},"division":{"type":"string","maxLength":80,"description":"For a new subsystem, or to move to"},"after":{"type":"string","maxLength":80,"description":"For put_after. Leave out for first"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["kind","action"],"permissions":["settings.edit","inventory.manage"]},
+ {"name":"account_settings","app":"","kind":"read","title":"This person's own settings","description":"Their name, roles, hours a week, and which messages they get in the Inbox, by email and on Teams.","words":"notifications preferences my account","props":{}},
+ {"name":"account_messages","app":"","kind":"do","title":"Turn their messages on or off","description":"Choose which messages this person gets, by place. \"off for the team\" can't be changed here.","words":"notifications email teams inbox mute","props":{"changes":{"type":"array","maxItems":30,"items":{"props":{"message":{"type":"string","maxLength":40,"description":"From account_settings"},"where":{"type":"string","enum":["inbox","email","teams","email_and_teams"]},"on":{"type":"boolean"}},"required":["message","where","on"]}},"all_email":{"type":"boolean"},"all_teams":{"type":"boolean"}}},
+ {"name":"account_save","app":"","kind":"do","title":"Change their name or hours","description":"Change this person's own name, or the hours a week they have for the team.","words":"profile rename availability","props":{"name":{"type":"string","maxLength":80},"hours_a_week":{"type":"number","min":0,"max":168},"no_hours":{"type":"boolean","description":"Empty it"}}},
+ {"name":"season_answer","app":"","kind":"do","title":"Answer: back next season?","description":"Say if this person is coming back, graduating or leaving. People who plan the season can answer for somebody who told them.","words":"new season returning graduating","props":{"answer":{"type":"string","enum":["coming_back","graduating","leaving","no_answer"]},"person":{"type":"string","maxLength":200,"description":"Leave out for themselves"}},"required":["answer"]},
+ {"name":"season_plan","app":"","kind":"read","title":"The plan for the new season","description":"What is done and left for the new season: steps, who comes back, leads, last season's orders, unfinished work by Space.","words":"next year transition returning","props":{"show":{"type":"string","enum":["steps","people","leads","orders","spaces"]},"answer":{"type":"string","enum":["coming_back","graduating","leaving","no_answer"],"description":"With people"},"limit":{"type":"integer","min":1,"max":50}},"permissions":["seasons.manage"]},
+ {"name":"season_work","app":"","kind":"prepare","title":"Decide about unfinished work","description":"For the new season: carry on with a Space's open work, archive all of it, or leave it.","words":"new season space archive","props":{"space":{"type":"string","maxLength":100},"choice":{"type":"string","enum":["carry_on","archive","leave"]},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["space","choice"]},
+ {"name":"season_save_step","app":"","kind":"prepare","title":"Save a step of the new season","description":"Who takes the work of people who leave, what happens to last season's orders, who gets which role, ask the leads about open work, or tick accounts handed over. What you leave out stays.","words":"transition leaders treasurer","props":{"step":{"type":"string","enum":["leavers","orders","leads","ask_leads","accounts"]},"work_goes_to":{"type":"array","maxItems":100,"description":"For leavers","items":{"props":{"from":{"type":"string"},"to":{"type":"string","description":"Or nobody"}},"required":["from","to"]}},"orders":{"type":"object","props":{"approved":{"type":"string","enum":["keep","move","cancel"]},"ordered":{"type":"string","enum":["ask","leave"]},"drafts":{"type":"string","enum":["move","delete","leave"]},"submitted":{"type":"string","enum":["leave","move"]}}},"one_by_one":{"type":"array","maxItems":100,"items":{"props":{"order":{"type":"string","description":"Its number"},"choice":{"type":"string","description":"Of the same choices"}},"required":["order","choice"]}},"leads":{"type":"array","maxItems":60,"items":{"props":{"role":{"type":"string","description":"Like Treasurer, or Battery lead"},"to":{"type":"string"},"instead_of":{"type":"string","description":"If several have it"}},"required":["role","to"]}},"accounts_done":{"type":"array","description":"supabase, github, email, gmail"},"done":{"type":"boolean","description":"Tick the step as done"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"required":["step"],"permissions":["seasons.manage"]},
+ {"name":"season_finish_people","app":"","kind":"prepare","title":"Finish the people changes","description":"After the season started: carry out who leaves and who gets a role, as far as it still waits.","words":"transition alumni roles","props":{"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["seasons.manage"]},
+ {"name":"season_money","app":"","kind":"prepare","title":"Set up the new season's money","description":"After the season started: copy last season's budgets and put last season's sponsors on the board to ask again.","words":"budgets sponsors treasurer","props":{"copy_budgets":{"type":"boolean"},"all_sponsors":{"type":"boolean"},"sponsors":{"type":"array","description":"Only these"},"note":{"type":"string","maxLength":1000,"description":"Why, in their words"}},"permissions":["finances.edit","request.order","sponsors.edit"]},
+ {"name":"season_past","app":"","kind":"read","title":"How a season ended","description":"Budgets, sponsors and notes kept from a season that ended, and money that came or went after it.","words":"last year previous history finances","props":{"season":{"type":"string","maxLength":9,"description":"Like 2025-2026. Leave out for the last one"}},"may":"sees_finances"}
 ]$json$);
 
 select public.migration_done(174, '174_ai_people_and_events.sql');

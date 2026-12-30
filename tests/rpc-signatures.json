@@ -264,6 +264,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_my_hand_overs": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_need": {
   "args": "p_tool text",
   "returns": "jsonb",

@@ -1,0 +1,249 @@
+/**
+ * People and roles, My account and New season through a person's AI.
+ *
+ *   node tests/aiPeople.test.mjs
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { normalizeName } from '../orders/js/sponsorGroups.js';
+import { aiTeam, tests } from './support/ai-team.mjs';
+
+const t = await aiTeam();
+const { db, one, all, admin } = t;
+const { test, done } = tests('People, My account and New season, through an AI');
+await db.exec(`insert into org_divisions (name, sort) values ('Zeta', 91), ('Yota', 92); insert into org_subsystems (division_id, name) select id, name || ' ' || x from org_divisions, unnest('{One,Two}'::text[]) x where name in ('Zeta', 'Yota')`);
+const places = await all(`select s.id as sub, s.name, s.division_id as div from org_subsystems s join org_divisions d on d.id = s.division_id where d.name in ('Zeta', 'Yota') order by d.sort, s.name`);
+const [z1, z2, y1] = places;
+const mel = await t.person('Mel Member', ['member'], { places: [z1] });
+const lee = await t.person('Lee Lead', ['subsystem_lead', 'member'], { places: [{ ...z1, leads: true }] });
+const cee = await t.person('Cee Chief', ['ce', 'member'], { places: [z1] });
+const tia = await t.person('Tia Treasurer', ['treasurer', 'member']);
+const guest = async (name) => {
+  const id = await t.person(name, ['member'], { level: null });
+  await t.setRoles(id, ['guest']);
+  await db.query('update auth.users set email_confirmed_at = now() where id = $1', [id]);
+  return id;
+};
+const org = async (id) => (await all('select coalesce(s.name, d.name) as name, o.main from person_org o join org_divisions d on d.id = o.division_id left join org_subsystems s on s.id = o.subsystem_id where o.user_id = $1 order by 1', [id])).map((o) => o.name + (o.main ? '*' : ''));
+const roles = async (id) => (await all('select role from profile_roles where user_id = $1 order by 1', [id])).map((r) => r.role);
+
+await test('a person\'s page: attendance only for themselves and people who may see it', async () => {
+  await db.query(`insert into ev_events (title, starts_at, ends_at, invite, host_id) values ('Old', now() - interval '3 days', null, '{"all": true}', $1)`, [cee]);
+  await db.query(`insert into ev_invitees (event_id, user_id) select id, $1 from ev_events where title = 'Old'`, [mel]);
+  const me = await t.look(mel, 'people_open', { person: 'me' });
+  assert.deepEqual([me.person, me.subsystems, me.open_work.count], ['Mel Member', 'Zeta One (main)', 0]);
+  assert.ok(me.attendance);
+  assert.equal((await t.look(mel, 'people_open', { person: 'Lee Lead' })).attendance, undefined);
+  assert.ok((await t.look(cee, 'people_open', { person: 'Mel Member' })).attendance);
+  await t.refused(/Nobody here is called/, mel, 'people_open', { person: 'Zz' });
+});
+
+await test('who may do what', async () => {
+  const r = await t.look(mel, 'people_who_may', { q: 'approve' });
+  const p = r.permissions.find((x) => x.permission === 'Approve requests');
+  assert.ok(p.people.includes('Cee Chief') && !p.people.includes('Mel Member'), JSON.stringify(p));
+  assert.deepEqual((await t.look(mel, 'people_who_may', { position: 'Treasurer' })).people, ['Tia Treasurer']);
+});
+
+await test('notes for a role: only its holder and Admins read them, and writing keeps what changed since', async () => {
+  await t.refused(/no role called/, mel, 'people_role_notes', { role: 'Treasurer' });
+  await t.refused(/no role called/, mel, 'people_save_role_notes', { role: 'Treasurer', contacts: 'x' });
+  await t.does(tia, 'people_save_role_notes', { role: 'Treasurer', contacts: 'Ann at the office', unfinished: 'Receipts' });
+  const v = (await t.look(tia, 'people_role_notes', { role: 'treasurer' })).own_notes;
+  await t.refused(/send the "version"/, tia, 'people_save_role_notes', { role: 'Treasurer', contacts: 'Bob' });
+  const r = await t.does(tia, 'people_save_role_notes', { role: 'Treasurer', contacts: 'Bob', version: v.version });
+  assert.equal(r.was.contacts, 'Ann at the office');
+  await t.refused(/changed since/, tia, 'people_save_role_notes', { role: 'Treasurer', contacts: 'Cy', version: v.version });
+  const seen = await t.look(admin, 'people_role_notes', { role: 'Treasurer' });
+  assert.deepEqual([seen.from_others[0].contacts, seen.from_others[0].unfinished], ['Bob', 'Receipts']);
+});
+
+await test('subsystems: their own at once, somebody else\'s only on a yes and only with the right', async () => {
+  const r = await t.does(mel, 'people_my_subsystems', { join: ['Zeta Two'], main: 'Zeta Two' });
+  assert.equal(r.was, 'Zeta One (main)');
+  assert.deepEqual(await org(mel), ['Zeta One', 'Zeta Two*']);
+  await t.refused(/Hand the role over first/, lee, 'people_my_subsystems', { leave: ['Zeta One'] });
+  await t.refused(/no subsystem or division/, mel, 'people_my_subsystems', { join: ['Nope'] });
+  await t.refused(/can't do that|Manage people/, mel, 'people_set_subsystems', { person: 'Lee Lead', join: ['Yota One'] });
+  await t.does(cee, 'people_set_subsystems', { person: 'Mel Member', leave: ['Zeta One'], join: ['Yota One'] });
+  assert.deepEqual(await org(mel), ['Zeta One', 'Zeta Two*']);
+  await t.does(mel, 'people_my_subsystems', { leave: ['Zeta Two'] });
+  await assert.rejects(t.confirm(cee), /changed after your AI asked/);
+  await t.by(cee, 'ai_request_decide', (await t.waiting(cee))[0].id, false);
+  await t.does(cee, 'people_set_subsystems', { person: 'Mel Member', leave: ['Zeta One'], join: ['Yota One'] });
+  assert.equal((await t.waiting(cee))[0].facts.after, 'Yota One');
+  await t.confirm(cee);
+  assert.deepEqual(await org(mel), ['Yota One*']);
+});
+
+await test('joining: who waits, accepting with a subsystem, turning away', async () => {
+  const [g1, g2] = [await guest('Gus Guest'), await guest('Gia Guest')];
+  await t.refused(/can't do that/, mel, 'people_waiting');
+  assert.deepEqual((await t.look(cee, 'people_waiting')).waiting.map((w) => w.person).sort(), ['Gia Guest', 'Gus Guest']);
+  await t.does(cee, 'people_accept', { person: 'Gus Guest', join: ['Zeta Two'] });
+  assert.deepEqual(await roles(g1), ['guest']);
+  await t.confirm(cee);
+  assert.deepEqual([await roles(g1), await org(g1)], [['member'], ['Zeta Two*']]);
+  await t.refused(/on the team already/, cee, 'people_accept', { person: 'Gus Guest' });
+  await t.does(cee, 'people_turn_away', { person: 'Gia Guest', reason: 'Wrong team' });
+  await t.confirm(cee);
+  assert.equal((await all('select 1 from auth.users where id = $1', [g2])).length, 0);
+  assert.equal((await t.look(admin, 'people_removed')).removed[0].person, 'Gia Guest');
+  await t.refused(/can't do that/, mel, 'people_removed');
+  await t.does(admin, 'people_clear_mark', { email: (await one(`select email from removed_people where full_name = 'Gia Guest'`)).email });
+  await t.confirm(admin);
+  assert.ok((await one('select cleared_at from removed_people')).cleared_at);
+});
+
+await test('leads, leaving and coming back', async () => {
+  await t.refused(/can't do that/, mel, 'people_choose_leads', { subsystem: 'Zeta One', people: ['Mel Member'] });
+  await t.refused(/Nobody makes themselves/, cee, 'people_choose_leads', { subsystem: 'Zeta One', people: ['me'] });
+  await t.does(admin, 'people_choose_leads', { subsystem: 'Zeta One', people: ['Lee Lead', 'Gus Guest'] });
+  await t.confirm(admin);
+  assert.equal((await all('select 1 from person_org where subsystem_id = $1 and leads', [z1.sub])).length, 2);
+  await t.does(admin, 'people_choose_leads', { subsystem: 'Zeta One', people: ['Lee Lead'] });
+  await t.confirm(admin);
+  await t.refused(/can't deactivate yourself/, admin, 'people_leave', { person: 'me', what: 'left' });
+  await t.refused(/hasn't left/, admin, 'people_leave', { person: 'Gus Guest', what: 'back' });
+  for (const [what, want] of [['graduated', ['alumni']], ['not_alum', ['alumni']], ['back', ['member']]]) {
+    await t.does(admin, 'people_leave', { person: 'Gus Guest', what });
+    await t.confirm(admin);
+    assert.deepEqual(await roles((await one(`select id from profiles where full_name = 'Gus Guest'`)).id), want, what);
+  }
+  assert.match(JSON.stringify(await t.look(admin, 'people_role_changes', { person: 'Gus Guest' })), /"came back".*Graduated.*"left the team"/);
+  await t.refused(/can't do that/, mel, 'people_role_changes');
+});
+
+await test('handing over: never a word about evaluations, whoever they are about', async () => {
+  await db.query(`insert into ev_events (title, starts_at, ends_at, invite, host_id) values ('Workday', now() + interval '3 days', null, '{"all": true}', $1)`, [mel]);
+  const before = await t.look(mel, 'people_held_work');
+  assert.deepEqual(before.can_be_handed_over.map((g) => [g.what, g.count]), [['events', 1]]);
+  // Pia may assign evaluations, nothing more. Rob writes one about Pia, and holds nothing else.
+  await db.query(`insert into roles (key, label, sort) values ('zz_assign', 'Assigner', 90)`);
+  await db.query(`insert into role_permissions (role, permission) values ('zz_assign', 'evals.assign')`);
+  const pia = await t.person('Pia President', ['zz_assign', 'member']);
+  const rob = await t.person('Rob Reviewer', ['member']);
+  const none = await t.refused(/can't hand over this person's work/, pia, 'people_held_work', { person: 'Rob Reviewer' });
+  await db.query(`insert into evals (kind, member_id, member_name, subject_id, evaluator_id, ce_id, status, semester, rubric) values ('ce', $1, 'Pia President', $1, $2, $2, 'draft', 'Fall 2026', '[]')`, [pia, rob]);
+  assert.ok((await t.by(pia, 'hand_over_list', rob)).groups.length, 'the website shows it to who may assign');
+  assert.equal(await t.refused(/./, pia, 'people_held_work', { person: 'Rob Reviewer' }), none, 'the same words as with nothing there');
+  assert.equal(await t.refused(/./, pia, 'people_hand_over', { person: 'Rob Reviewer', to: 'Mel Member' }), none);
+  assert.doesNotMatch(JSON.stringify(await t.look(admin, 'people_held_work', { person: 'Rob Reviewer' })), /Pia|"count"/);
+  await t.refused(/nothing like that/, mel, 'people_hand_over', { to: 'Lee Lead', what: ['orders'] });
+  await t.does(mel, 'people_hand_over', { to: 'Lee Lead' });
+  assert.deepEqual((await t.waiting(mel))[0].facts.items, ['Workday']);
+  await t.confirm(mel);
+  assert.equal((await one(`select host_id from ev_events where title = 'Workday'`)).host_id, lee);
+  await t.does(mel, 'people_undo_hand_over');
+  await t.confirm(mel);
+  assert.equal((await one(`select host_id from ev_events where title = 'Workday'`)).host_id, mel);
+  await t.refused(/nothing they handed over/, mel, 'people_undo_hand_over');
+  assert.deepEqual(await t.by(lee, 'ai_my_hand_overs'), []);
+});
+
+await test('handing over one\'s own role, now and next season', async () => {
+  await t.refused(/don't have a role called/, mel, 'people_hand_over_role', { role: 'Treasurer', to: 'Lee Lead', when: 'now' });
+  await t.does(tia, 'people_hand_over_role', { role: 'Treasurer', to: 'Mel Member', when: 'next_season' });
+  await t.confirm(tia);
+  assert.equal((await one('select to_user from season_handovers')).to_user, mel);
+  await t.does(tia, 'people_hand_over_role', { role: 'Treasurer', to: 'nobody', when: 'next_season' });
+  await t.confirm(tia);
+  assert.equal((await all('select 1 from season_handovers')).length, 0);
+  const tom = await t.person('Tom Two', ['treasurer', 'member']);
+  await t.does(tom, 'people_hand_over_role', { role: 'Treasurer', to: 'Rob Reviewer', when: 'now' });
+  assert.deepEqual(await roles(tom), ['member', 'treasurer']);
+  await t.confirm(tom);
+  assert.deepEqual(await roles(tom), ['member']);
+});
+
+await test('divisions and subsystems change only on a yes', async () => {
+  await t.refused(/can't do that/, mel, 'people_save_place', { kind: 'division', action: 'add', name: 'Beta' });
+  const go = async (f) => { await t.does(admin, 'people_save_place', f); await t.confirm(admin); };
+  await go({ kind: 'subsystem', action: 'add', name: 'Zeta Three', division: 'Zeta' });
+  await go({ kind: 'subsystem', action: 'put_after', which: 'Zeta Three', after: 'Zeta One' });
+  const list = async (div) => (await all(`select s.name from org_subsystems s join org_divisions d on d.id = s.division_id where d.name = $1 and s.archived_at is null order by s.sort, s.name`, [div])).map((x) => x.name);
+  assert.deepEqual(await list('Zeta'), ['Zeta One', 'Zeta Three', 'Zeta Two']);
+  await go({ kind: 'subsystem', action: 'put_after', which: 'Zeta Two' });
+  assert.deepEqual(await list('Zeta'), ['Zeta Two', 'Zeta One', 'Zeta Three']);
+  await go({ kind: 'subsystem', action: 'rename', which: 'Zeta Three', name: 'Zeta 3' });
+  await go({ kind: 'subsystem', action: 'move', which: 'Zeta 3', division: 'Yota' });
+  assert.ok((await list('Yota')).includes('Zeta 3'));
+  await go({ kind: 'subsystem', action: 'archive', which: 'Zeta 3' });
+  await t.refused(/already/, admin, 'people_save_place', { kind: 'subsystem', action: 'archive', which: 'Zeta 3' });
+  await go({ kind: 'subsystem', action: 'bring_back', which: 'Zeta 3' });
+});
+
+await test('My account: messages as on the page, name and hours', async () => {
+  const src = fs.readFileSync(new URL('../orders/js/views/account.js', import.meta.url), 'utf8');
+  const page = [...src.slice(src.indexOf('export function myEvents'), src.indexOf('const many')).matchAll(/key: '([a-z_]+)'/g)].map((m) => m[1]);
+  const wb = [...src.slice(src.indexOf('const WORKBENCH'), src.indexOf('function passwordForm')).matchAll(/\['([a-z]+)', (?:'[^']*'|"[^"]*"), (true|false)\]/g)].map((m) => [`workbench_${m[1]}`, m[2] === 'true']);
+  await db.query(`update app_settings set value = value || '{"showStepsInOrders": "team"}' where key = 'ledger'`);
+  const mine = await t.by(admin, 'aix_account_settings', '{}');
+  assert.deepEqual(mine.messages.map((m) => m.message).sort(), [...page, ...wb.map((w) => w[0])].sort());
+  for (const [k, on] of wb) assert.equal(mine.messages.find((m) => m.message === k).email_and_teams, on, k);
+  const inbox = [...src.match(/INBOX_CHOICE = \{(.*?)\};/s)[1].matchAll(/([a-z_]+):/g)].map((m) => m[1]).sort();
+  assert.deepEqual(mine.messages.filter((m) => 'inbox' in m && !m.message.startsWith('workbench')).map((m) => m.message).sort(), inbox);
+  await db.query(`update app_settings set value = jsonb_set(value, '{events,ordered}', '{"email": true, "teams": false}') where key = 'notifications'`);
+  await t.refused(/leads turned teams off/, mel, 'account_messages', { changes: [{ message: 'ordered', where: 'teams', on: true }] });
+  await t.refused(/can't be changed for inbox/, mel, 'account_messages', { changes: [{ message: 'submitted', where: 'inbox', on: false }].map((c) => ({ ...c, message: 'event_invite' })) });
+  const r = await t.does(mel, 'account_messages', { changes: [{ message: 'ordered', where: 'email', on: false }, { message: 'workbench_comment', where: 'email_and_teams', on: true }], all_teams: false });
+  assert.equal(r.was.find((w) => w.message === 'ordered').on, true);
+  const p = await one('select notify_email, notify_teams, notify_events from profiles where id = $1', [mel]);
+  assert.deepEqual(p, { notify_email: true, notify_teams: false, notify_events: { ordered: { email: false } } });
+  assert.deepEqual((await one('select notify from pm_prefs where user_id = $1', [mel])).notify, { comment: { email: true } });
+  await t.does(mel, 'account_messages', { changes: [{ message: 'ordered', where: 'email', on: true }] });
+  assert.deepEqual((await one('select notify_events from profiles where id = $1', [mel])).notify_events, {});
+  await t.refused(/168/, mel, 'account_save', { hours_a_week: 200 });
+  await t.does(mel, 'account_save', { hours_a_week: 12 });
+  await t.does(mel, 'account_save', { name: 'Mel M. Member' });
+  assert.deepEqual([(await t.look(mel, 'account_settings')).hours_a_week, (await t.look(mel, 'account_settings')).name], [12, 'Mel M. Member']);
+  await t.does(mel, 'account_save', { name: 'Mel Member' });
+});
+
+await test('New season: answers, the plan and its steps', async () => {
+  await t.refused(/comes in May/, mel, 'season_answer', { answer: 'coming_back' });
+  await t.refused(/can't do that/, mel, 'season_plan');
+  await t.refused(/seasons.manage/, mel, 'season_answer', { answer: 'leaving', person: 'Lee Lead' });
+  await t.does(admin, 'season_answer', { answer: 'graduating', person: 'Lee Lead' });
+  const ppl = await t.look(admin, 'season_plan', { show: 'people', answer: 'graduating' });
+  assert.deepEqual(ppl.people.map((p) => [p.person, p.filled_in_by]), [['Lee Lead', 'Ada Admin']]);
+  await t.refused(/isn't leaving/, admin, 'season_save_step', { step: 'leavers', work_goes_to: [{ from: 'Mel Member', to: 'nobody' }] });
+  await t.does(admin, 'season_save_step', { step: 'leavers', work_goes_to: [{ from: 'Lee Lead', to: 'Mel Member' }], done: true });
+  await t.confirm(admin);
+  await t.does(admin, 'season_save_step', { step: 'leads', leads: [{ role: 'Zeta One lead', to: 'Mel Member' }] });
+  await t.confirm(admin);
+  const lead = (await t.look(admin, 'season_plan', { show: 'leads', limit: 50 })).leads.find((l) => l.role === 'Zeta One lead');
+  assert.deepEqual([lead.has_it, lead.gets_it], ['Lee Lead', 'Mel Member']);
+  await t.refused(/isn't one of those/, admin, 'season_save_step', { step: 'orders', one_by_one: [{ order: 'SG0-1', choice: 'keep' }] });
+  await t.does(admin, 'season_save_step', { step: 'orders', orders: { drafts: 'move' } });
+  await t.confirm(admin);
+  await t.does(admin, 'season_save_step', { step: 'accounts', accounts_done: ['github'] });
+  await t.confirm(admin);
+  const c = (await one('select choices, done from season_plans'));
+  assert.deepEqual([c.choices.leavers, c.choices.orders, Object.keys(c.choices.outside), Object.keys(c.done)], [{ [lee]: mel }, { drafts: 'move' }, ['github'], ['1']]);
+  await t.refused(/hasn't started/, admin, 'season_finish_people');
+  await t.refused(/once the season has started/, admin, 'season_money', { copy_budgets: true });
+  // a choice saved by somebody else in the meantime stops it
+  await t.does(admin, 'season_save_step', { step: 'orders', orders: { drafts: 'delete' } });
+  await db.query(`update season_plans set choices = jsonb_set(choices, '{orders}', '{"drafts": "leave"}')`);
+  await assert.rejects(t.confirm(admin), /changed after your AI asked/);
+});
+
+await test('after the start: people changes, sponsors and what is kept', async () => {
+  const { season } = await t.look(admin, 'season_plan');
+  for (const x of ['The Café Group, Inc.', 'Fusion Filaments', 'AT&T (Florida)', 'Glass & Boss', 'Tech Co', 'Ford', '--']) assert.equal((await one(`select aix_season_sponsor_key('', $1) as k`, [x])).k || '', normalizeName(x), x);
+  await db.query(`insert into sponsor_cards (name, stage, season, position) values ('Ford', 'received', (select value ->> 'season' from app_settings where key = 'general'), 1), ('Fiat', 'prospect', (select value ->> 'season' from app_settings where key = 'general'), 2)`);
+  await t.by(admin, 'start_planned_season', season);
+  assert.deepEqual(await roles(lee), ['alumni']);
+  await t.does(admin, 'season_answer', { answer: 'leaving', person: 'Rob Reviewer' });
+  await t.does(admin, 'season_finish_people');
+  assert.ok((await t.waiting(admin))[0].facts.items.some((x) => /Rob Reviewer is taken off/.test(x)));
+  await t.confirm(admin);
+  await t.refused(/isn't a sponsor to ask again. There are: Ford\./, admin, 'season_money', { sponsors: ['Fiat'] });
+  await t.does(admin, 'season_money', { all_sponsors: true });
+  await t.confirm(admin);
+  assert.deepEqual((await all('select name from sponsor_cards where season = $1', [season])).map((x) => x.name), ['Ford']);
+  assert.ok((await t.look(admin, 'season_past')).season < season);
+});
+await db.close();
+done();
