@@ -49,6 +49,22 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   receipt for a refund) and submits it. The same draft asked for twice in a day is saved once.
 - **Build requests:** `create_item` answers with the form's questions if one is missing. An AI can't add files or pictures: it is told to say so, with the link.
 
+### Everything else, through three doors (migration 173)
+
+"If someone can do or see something themselves, their AI should too." There are far more things than tools fit in a list that every chat reads, so the rest is behind three tools:
+
+- **`abilities`** finds what there is, by words or by app, and says what each takes. It shows only what this person can use right now.
+- **`look_up`** uses one that reads. **`do`** uses one that changes something, or that *prepares* it: then nothing happens until the person confirms on the website.
+- `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI → What it did** names the ability.
+- What can't be done is answered with what is possible instead: another ability, another level, or the page on the website.
+
+**Adding an ability.** One row in the register `ai_abilities` and one function `aix_<name>(fields jsonb)`, in the app's own migration, ending with `select ai_abilities_add('[…]')`.
+The function is never `security definer`: it runs as the person and calls the function the page uses, never a copy of its rules. A *prepare* one has a second function, `aix_<name>_shows`,
+that says from the records what would happen; the yes counts only for exactly that (`ai_request_confirm`). Changing one thing in a record that is saved whole goes through `ai_changed`, which asks for the version.
+The comments in 173 say the rest; `tests/aiEverything.test.mjs` shows each kind on a made-up table, and goes through every real one.
+
+**At which level preparing is open** is decided by one function, `ai_prepare_level()`: `admin` now, so nobody's AI prepares anything until an Admin raises the team's limit.
+
 ## How it holds
 - **The database is the gate, not the AI and not the server.** An AI's sign-in is marked with the app it belongs to
   (`client_id`). With that mark the database allows two functions, `ai_tools` and `ai_run`, and refuses every other

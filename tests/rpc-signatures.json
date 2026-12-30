@@ -29,6 +29,26 @@
   "returns": "void",
   "anon": false
  },
+ "ai_abilities_find": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_abilities_open": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_ability": {
+  "args": "p_tool text, p_name text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_ability_run": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_act": {
   "args": "p_tool text, a jsonb",
   "returns": "jsonb",
@@ -64,6 +84,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_changed": {
+  "args": "p_now jsonb, p_said text, p_changes jsonb, p_name text, p_at text[]",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_check_request": {
   "args": "",
   "returns": "void",
@@ -73,6 +98,26 @@
   "args": "",
   "returns": "text",
   "anon": true
+ },
+ "ai_confirm_begin": {
+  "args": "p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_confirm_end": {
+  "args": "p_id uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_confirm_own": {
+  "args": "p_id uuid, p_seen text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_confirmed_note": {
+  "args": "",
+  "returns": "text",
+  "anon": false
  },
  "ai_connect": {
   "args": "p_client text, p_name text, p_level text",
@@ -114,6 +159,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_fields": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_form_says": {
   "args": "p_type uuid, p_all boolean",
   "returns": "text",
@@ -134,6 +184,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_home_rows": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -147,6 +202,11 @@
  "ai_lean": {
   "args": "p jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_level_name": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_line_field": {
@@ -167,6 +227,21 @@
  "ai_log_recent": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_may": {
+  "args": "b jsonb",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_may_names": {
+  "args": "p jsonb, p_app text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_money": {
+  "args": "p numeric",
+  "returns": "text",
   "anon": false
  },
  "ai_moves": {
@@ -244,9 +319,24 @@
   "returns": "uuid",
   "anon": false
  },
+ "ai_plain": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
  "ai_plain_key": {
   "args": "p text",
   "returns": "text",
+  "anon": false
+ },
+ "ai_prepare": {
+  "args": "b jsonb, p_fields jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_prepared": {
+  "args": "b jsonb, p_now jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_questions": {
@@ -299,6 +389,11 @@
   "returns": "boolean",
   "anon": false
  },
+ "ai_shows_now": {
+  "args": "p_name text, p_fields jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_since": {
   "args": "i pm_items, p_version integer",
   "returns": "text",
@@ -319,6 +414,11 @@
   "returns": "uuid[]",
   "anon": false
  },
+ "ai_takes": {
+  "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_tools": {
   "args": "",
   "returns": "jsonb",
@@ -336,6 +436,11 @@
  },
  "ai_vendor_key": {
   "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_version": {
+  "args": "p jsonb",
   "returns": "text",
   "anon": false
  },

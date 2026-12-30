@@ -36,10 +36,11 @@ const WHAT = {
   approve: ['Approve this order?', 'Approve the order'], request_changes: ['Send this order back for changes?', 'Send it back'], reject: ['Reject this order?', 'Reject the order'],
   ordered: ['Mark this order as ordered?', 'Mark as ordered'], roles: ['Change what this person may do?', 'Change the roles'], setting: ['Change this setting?', 'Change the setting'],
 };
-const words = (f) => { const [title, yes] = WHAT[f?.what] || ['This record is gone', 'Approve']; return { title, yes }; };
+/** An ability (173) brings its own two sentences, from the database. */
+const words = (f) => { const [title, yes] = f?.what === 'ability' ? [f.title, f.yes] : WHAT[f?.what] || ['This record is gone', 'Approve']; return { title, yes }; };
 const factsHtml = (f) => (f.gone ? '<p>The record this was about isn\'t there any more, so there is nothing to approve.</p>' : `
   <p class="ai-about">${f.link ? `<a href="../${esc(f.link)}" target="_blank" rel="noopener"><bdi>${esc(f.name)}</bdi></a>` : `<bdi>${esc(f.what === 'setting' ? settingName(f.name) : f.name)}</bdi>`}</p>
-  <dl class="ai-change"><div><dt>Now</dt><dd>${esc(f.before || 'Nothing')}</dd></div><div><dt>After</dt><dd>${esc(f.after || 'Nothing')}</dd></div></dl>
+  ${f.what === 'ability' && !f.before && !f.after ? '' : `<dl class="ai-change"><div><dt>Now</dt><dd>${esc(f.before || 'Nothing')}</dd></div><div><dt>After</dt><dd>${esc(f.after || 'Nothing')}</dd></div></dl>`}
   ${f.warning ? `<p class="hint hint-warn">${esc(f.warning)}</p>` : ''}
   ${f.rows?.length ? `<dl class="ai-facts">${f.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
   ${f.items?.length ? `<details class="ai-items"${f.items.length <= 5 ? ' open' : ''}><summary>${f.items.length === 1 ? '1 item' : `${f.items.length} items`}</summary><ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
@@ -58,9 +59,11 @@ const DID = {
   answer_event: ['Answered an invitation', 'answer an invitation'], create_order_draft: ['Saved an order as a draft', 'save an order as a draft'],
   vault_add_folder: ['Added a Vault folder', 'add a Vault folder'], vault_add_file: ['Added a Vault file', 'add a Vault file'],
   request_role_change: ['Asked you to change roles', 'ask for a role change'], request_setting_change: ['Asked you to change a setting', 'ask for a setting change'],
+  abilities: ['Looked at what it can do', 'look at what it can do'], look_up: ['Looked something up', 'look something up'], do: ['Made a change', 'make a change'],
   request_order_decision: ['Prepared a decision on an order', 'prepare a decision on an order'],
 };
-const didText = (r) => { const [did, tried] = DID[r.tool] || ['Used a tool', 'use a tool']; return r.ok ? did : `Tried to ${tried}`; };
+/** An ability's own title comes with the row: "Change a wire". */
+const didText = (r) => { if (r.title) return r.ok ? r.title : `Tried: ${r.title}`; const [did, tried] = DID[r.tool] || ['Used a tool', 'use a tool']; return r.ok ? did : `Tried to ${tried}`; };
 const LOG_STEP = 5;
 
 export async function renderYourAi(el) {
@@ -170,7 +173,7 @@ export async function renderYourAi(el) {
       const buttons = card.querySelectorAll('button');
       const decide = async (yes) => {
         const f = r.facts || {};
-        if (yes && ASK_TWICE.test(r.action) && !(await ask({ title: words(f).title, text: `${f.what === 'setting' ? settingName(f.name) : f.name}\n\nNow: ${f.before || 'Nothing'}\n\nAfter: ${f.after || 'Nothing'}\n\nIt happens right away.`, ok: words(f).yes }))) return;
+        if (yes && (f.twice || ASK_TWICE.test(r.action)) && !(await ask({ title: words(f).title, text: [f.what === 'setting' ? settingName(f.name) : f.name, ...(f.before || f.after ? [`Now: ${f.before || 'Nothing'}`, `After: ${f.after || 'Nothing'}`] : []), f.warning, 'It happens right away.'].filter(Boolean).join('\n\n'), ok: words(f).yes }))) return;
         buttons.forEach((b) => (b.disabled = true));
         try {
           await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));

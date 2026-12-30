@@ -24,10 +24,10 @@ export const LEVELS = [
     can: ['Look up what you can see: Workbench, files, events, orders, budget, sponsors, inventory, people, the CE Scope Map, and the evals you can open'],
     cannot: ['Change or add anything', "See anything you can't"] },
   { key: 'act', label: 'Everyday changes', short: 'Also comments, and adds and updates work.',
-    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself'],
+    can: ['Everything in Read only', 'Comment, and add or update Workbench items, steps and Build requests', 'Answer your event invitations', 'Save an order as a draft. You check it and submit it yourself', 'Other everyday changes you can make yourself, like the wiring in GatorWire if you can edit it'],
     cannot: ["Change anything you couldn't change yourself", 'Touch roles, settings or approvals'] },
   { key: 'admin', label: 'Changes and admin requests', short: 'Also prepares approvals and changes to roles and settings. Each one waits until its person confirms it on one.solar.',
-    can: ['Everything in Everyday changes', 'Prepare a decision on an order: approve, send back, reject, mark as ordered', 'Prepare a change to roles or to a simple setting'],
+    can: ['Everything in Everyday changes', 'Prepare a decision on an order: approve, send back, reject, mark as ordered', 'Prepare a change to roles or to a simple setting', 'Prepare other things that need your yes, like giving someone access to the wiring'],
     cannot: ['Do any of those by itself: each one waits until you confirm it on this site', "Prepare anything you couldn't do yourself"] },
 ];
 export const level = (key) => LEVELS.find((l) => l.key === key) || LEVELS[0];
