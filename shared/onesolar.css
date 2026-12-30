@@ -511,6 +511,10 @@ body { font-family: var(--font); }
 
 /* The app's name after "one.solar" in the top bar: "one.solar | Solar Evals". */
 .brand-app { color: var(--muted); font-weight: 600; padding-left: 10px; border-left: 1px solid var(--border); }
+/* It's a link beside the logo's (account-menu.js), and looks as if it were still in it. */
+a.brand-app { margin-left: -14px; font-size: 16px; text-decoration: none; white-space: nowrap; }
+a.brand-app:hover { text-decoration: underline; }
+@media (max-width: 960px) { body:not(.os-framed) .brand:has(+ a.brand-app) { flex: none; } a.brand-app { order: 1; margin-left: -2px; } }
 @media (max-width: 640px) { .brand-app { display: none; } }
 /* A simple account area for apps without the full account menu. */
 .topbar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -744,7 +748,6 @@ body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
 body.os-framed .topbar .brand-app { border-left: 0; padding-left: 0; color: var(--text); font-size: 14px; display: inline; }
-a.brand-app { text-decoration: none; }
 body.os-framed .topbar a.brand-app { padding: 5px 8px; margin: 0 -8px; border-radius: var(--r); font-weight: 600; }
 body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-decoration: underline; }
 .os-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }

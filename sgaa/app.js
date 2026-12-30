@@ -129,6 +129,15 @@ const ROUTES = {
 };
 
 let shownHash = null;   // the page on screen
+// Back and Forward return to where you were on a page; a link opens one at its top. Each entry in the history has a key (as in orders/js/keepPlace.js).
+const SPOTS = 'onesolar:alumni-places';
+let spots = {}, spot = null;
+try { spots = JSON.parse(sessionStorage.getItem(SPOTS) || '{}') || {}; } catch { /* private window */ }
+history.scrollRestoration = 'manual';
+window.addEventListener('pagehide', () => {
+  if (spot) spots[spot] = window.scrollY;
+  try { sessionStorage.setItem(SPOTS, JSON.stringify(Object.fromEntries(Object.entries(spots).slice(-40)))); } catch { /* as above */ }
+});
 async function route() {
   const [section = '', ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -141,6 +150,10 @@ async function route() {
   // the same page after an RSVP, an approval or a save: it stays where it is
   const same = location.hash === shownHash;
   const y = window.scrollY;
+  const known = history.state?.alumniSpot;
+  if (spot && spot !== known) spots[spot] = y;
+  spot = known || Math.random().toString(36).slice(2, 10);
+  if (!known) history.replaceState({ ...history.state, alumniSpot: spot }, '');
   try {
     const html = await page(rest, params);
     if (html !== undefined) main.innerHTML = flashHTML() + emailBanner() + html;
@@ -151,7 +164,7 @@ async function route() {
   }
   if (before.length) sweep(before);
   shownHash = location.hash;
-  window.scrollTo(0, same ? y : 0);
+  window.scrollTo(0, same ? y : (known && spots[spot]) || 0);
   // its message is at the top of the page: said where they are too, when that's out of view
   const said = main.querySelector(':scope > .flash');
   if (said && said.getBoundingClientRect().bottom < 0) toast(said.textContent, said.matches('.alert-error') ? 'bad' : 'ok');

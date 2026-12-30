@@ -23,7 +23,7 @@ import { appUrl } from './onesolar.js';
 import { ICONS, icon } from './icons.js';
 import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
-import { syncLogo } from './account-menu.js';
+import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -160,7 +160,8 @@ export function setMainAction(action = null) {
 
 /**
  * The breadcrumb in the top bar, after the app's name (Linear-style): "Orders / Requests / SG27-104".
- * The middle part is the app's menu entry for this page (the sidebar link marked active); the last part is the
+ * The middle part is the app's menu entry for this page (the sidebar link marked active; one they don't have in their menu is
+ * left out), a link unless it's the page they are on; the last part is the
  * record's ID or name: a page names it with data-crumb on any element (e.g. <h1 data-crumb="SG27-104">), otherwise a
  * page under that menu entry uses its heading. Called after every page draws (main.js).
  */
@@ -174,18 +175,20 @@ export function updateCrumbs() {
     box.setAttribute('aria-label', 'Breadcrumb');
     (bar.querySelector('a.brand-app') || bar.querySelector('.brand'))?.after(box);
   }
-  const main = document.getElementById('app');
+  const main = document.getElementById('app') || document.querySelector('main');   // (Solar Evals has its own page code)
   const link = document.querySelector('.os-subnav a.active, .os-subnav a[aria-current="page"]');
   const nameOf = (a) => [...a.childNodes].filter((n) => n.nodeType === 3 || n.classList?.contains('os-row-label')).map((n) => n.textContent).join('').trim();
-  const section = link && !/^home$/i.test(nameOf(link)) ? link : null;
+  const entry = link && !/^home$/i.test(nameOf(link)) ? link : null, section = entry?.hidden ? null : entry;
   const mark = [...(main?.querySelectorAll('[data-crumb]') || [])].find((x) => !x.closest('.peek'));
   const named = mark?.dataset.crumb || '';
   // A page can say what it's inside (data-crumb-up / -href), instead of the menu entry: "Workbench / Battery / BATT-3".
   const inside = mark?.dataset.crumbUp !== undefined ? { name: mark.dataset.crumbUp, href: mark.dataset.crumbHref } : null;
-  const heading = main?.querySelector('h1')?.textContent.trim() || '';
-  const linkHash = section ? (section.getAttribute('href') || '').replace(/^.*#/, '#') : '';
-  const deeper = section && linkHash && location.hash !== linkHash && location.hash.startsWith(linkHash.replace(/\/$/, '') + '/');
-  const last = named || (deeper && heading && heading !== nameOf(section) ? heading : '');
+  const heading = main?.querySelector('h1, .tb-t h2')?.textContent.trim() || '';
+  const at = isHome(location.hash, appHome()) ? appHome() : location.hash.split('?')[0];
+  const linkHash = entry ? (entry.getAttribute('href') || '').replace(/^.*#/, '#') : '';
+  // A page under that entry, also when its address doesn't say so ("#/inventory/items/…" is under More tools). The Queue is its two tabs.
+  const deeper = linkHash && at !== linkHash && !(linkHash === '#/queue' && /^#\/(approvals|treasurer)$/.test(at));
+  const last = named || (deeper && heading && heading !== nameOf(entry) ? heading : '');
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
   document.querySelectorAll('.os-subnav details').forEach((d) => { if (d.querySelector('a.active')) d.open = true; });
   box.innerHTML = [
@@ -245,13 +248,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   // ---- top bar: the app's name, Create, the bell ----
   const bar = document.querySelector('.topbar-inner');
   if (bar) {
-    // "Workbench" at the top left goes to its front page (it's inside the logo's link, which goes to Today: so it moves out of it)
-    const name = bar.querySelector('.brand > .brand-app');
-    if (name && app === 'projects') {
-      const a = Object.assign(document.createElement('a'), { className: 'brand-app', href: appUrl('projects/#/projects'), textContent: name.textContent, title: 'Workbench\'s front page' });
-      name.closest('.brand').after(a);
-      name.remove();
-    }
+    linkAppName();   // "Sponsors" at the top left goes to Sponsors' first page
     const tools = document.createElement('div');
     tools.className = 'os-tools';
     const items = member ? createItems(app, can) : [];

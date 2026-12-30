@@ -29,7 +29,9 @@ app's stylesheet: dark mode only follows the variables.
 - **Tabs:** `.page-tabs`. Keep the ones people use in view; a page's settings are a gear at the end, as in a Workbench Space. Only a
   long row puts the rest in a "More ▾" tab.
 - **Nothing here yet:** `.empty`, saying what to do next.
-- **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js).
+- **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js). The app's name at the top
+  left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
+  parts of the breadcrumb before the last are links one level up.
 - **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
   (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. Buttons that
   add something inside the page are plain. A form's Save stays orange.
