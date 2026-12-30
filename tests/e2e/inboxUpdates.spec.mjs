@@ -45,7 +45,8 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await expect(quick).toHaveText([/Mine\s*2/, /Due this week\s*1/, /Late\s*1/, /Blocked\s*1/, /No owner\s*1/]);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(0);
   const pack = page.locator('.pm-table tbody tr', { hasText: 'Pack drawing' });
-  await expect(pack.locator('.pm-t-under')).toHaveText(/Blocked.*SG27-950 Ordered.*1 file/s);
+  await expect(pack.locator('.pm-t-under')).toHaveText(/SG27-950 Ordered.*1 file/s);
+  await expect(pack.locator('.pm-t-stuck')).toContainText('Blocked');   // what is stuck stands at the right
   await expect(pack.locator('.pm-t-order')).toHaveAttribute('href', /orders\/#\/requests\/SG27-950$/);
   await quick.nth(4).click();
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);

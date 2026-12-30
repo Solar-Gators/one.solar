@@ -103,7 +103,7 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   await coming.locator('[data-ie="owner"]').click();
   await page.locator('.pm-pick-q').fill('Sam');
   await page.locator('.pm-pick-opt', { hasText: 'Sam Example' }).click();
-  await expect(coming.locator('.os-avatar')).toHaveAttribute('title', 'Sam Example');
+  await expect(coming.locator('.pm-who')).toHaveText('Sam Example');
   await expect(act('free to take')).toHaveCount(0);   // nothing to say, so it isn't there
 
   await act('late').click();

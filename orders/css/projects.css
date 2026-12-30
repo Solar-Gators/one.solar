@@ -1298,7 +1298,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-list-space { display: inline-flex; align-items: center; gap: 7px; color: var(--text); white-space: nowrap; }
 .pm-table td > .pm-list-space:hover { text-decoration: underline; }
 /* whose it is: the name beside the pointer, or while the button has the keyboard */
-[data-col="owner"] :is(.pm-ie, .pm-ie-ro) { position: relative; overflow: visible; }
+:is([data-col="owner"], .pm-coming) :is(.pm-ie, .pm-ie-ro) { position: relative; overflow: visible; }
 .pm-who { position: absolute; z-index: 5; right: calc(100% + 4px); top: 50%; transform: translateY(-50%); padding: 4px 9px; border-radius: var(--r); background: var(--text); color: var(--surface); font-size: 12.5px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; }
 :is(.pm-ie, .pm-ie-ro):is(:hover, :focus-visible) > .pm-who { opacity: 1; }
 @media (min-width: 761px) and (hover: hover) {   /* nothing set: silent until you come to that row */
