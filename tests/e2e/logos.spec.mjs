@@ -121,6 +121,15 @@ test('the Admin list, the window with Undo, many at once, and the tiles on every
   await expect(page.locator('.sp-top .os-tile.tone-blue svg.os-ico').first()).toBeVisible();
   expect((await sql(page, `select kinds from os_logos where name = 'Sunny Motors'`))[0].kinds).toEqual(['sponsor']);
 
+  // a person's requests, and Inventory's orders on the way
+  const [{ id: ada }] = await sql(page, 'select id from profiles where email = $1', [ADA.email]);
+  await open(page, `/people/#/people/${ada}?tab=requests`, '.os-plist .os-prow');
+  await expect(page.locator('.os-plist .os-prow .os-tile')).toHaveCount(8);
+  await expect(page.locator('.os-plist .os-tile.is-logo')).not.toHaveCount(0);
+  await sql(page, `update requests set status = 'Ordered' where id = (select request_id from request_items where vendor = 'volthut.com')`);
+  await open(page, '/inventory/', '.shelf-wait');
+  await expect(page.locator('.shelf-wait li').filter({ hasText: 'SG27-702' }).locator('.os-tile.is-logo')).toHaveCount(1);
+
   // no request, sponsor or source was changed
   expect((await sql(page, `select string_agg(vendor, '|' order by vendor) as v from request_items`))[0].v).toContain('volthut.com');
   expect(problems).toEqual([]);
