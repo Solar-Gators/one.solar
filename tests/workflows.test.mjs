@@ -87,6 +87,15 @@ test('every night all layout checks run in full, on their own: read only, and no
   assert.ok(night.jobs.fits.steps.some((s) => s.env?.FITS === 'full'));
 });
 
+/*
+ * Every release waits for these, so they have a limit. Over it? Don't raise it first: check rules in Node tests (seconds), join a
+ * browser test to one that already sets up the same thing, or make the slowest ones quicker (docs/RELEASING.md).
+ */
+test('the browser tests stay under their limit: 230 minutes together, on GitHub\'s machines', () => {
+  const minutes = shares(1)[0].seconds / 60;
+  assert.ok(minutes <= 230, `the browser tests take ${Math.round(minutes)} minutes together`);
+});
+
 test('the times come from the logs: tests of one file added up, the middle of the runs, only files that exist', () => {
   const log = '2026-12-28T11:08:09Z   ✓    1 tests/e2e/ai.spec.mjs:75:1 › a (b) c (19.6s)\n…Z   ✓   2 tests/e2e/ai.spec.mjs:9:1 › d (1.5m)\n…Z   ✘   3 tests/e2e/ai.spec.mjs:10:1 › e (9.0s)\n';
   assert.deepEqual(secondsIn(log), { ai: 109.6 });

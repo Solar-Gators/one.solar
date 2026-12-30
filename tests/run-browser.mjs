@@ -37,7 +37,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.error(`Nothing for share ${i} of ${n}: use fewer machines.`);
     process.exit(1);
   }
-  console.log(`Share ${i} of ${n} (about ${mine.seconds}s): ${mine.files.join(', ')}`);
+  console.log(`Share ${i} of ${n} (${mine.seconds}s of tests, two at a time): ${mine.files.join(', ')}`);
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const r = spawnSync(process.execPath, [cli, 'test', ...mine.files.map((f) => `tests/e2e/${f}`), ...process.argv.slice(3)],
     { stdio: 'inherit', cwd: fileURLToPath(new URL('../', import.meta.url)) });

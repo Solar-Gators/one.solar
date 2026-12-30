@@ -21,7 +21,7 @@ No approval from a second person is needed, so the tests are what protects the s
 
 **The two workflows** (`.github/workflows/`):
 - **`ci.yml` ("CI")** runs on every pull request (once: a branch is tested through its pull request, not on each push as well; a newer push stops the older run).
-  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 8 machines by how long each file takes (`node tests/run-browser.mjs 1/6` … `6/6`). Every machine finishes, also when another one failed, so one run shows everything that is wrong.
+  - It runs as parallel jobs: `npm test` on one machine, and the browser tests shared between 8 machines by how long each file takes (`node tests/run-browser.mjs 1/8` … `8/8`), two at a time on each. Every machine finishes, also when another one failed, so one run shows everything that is wrong.
   - `npm run test:times` refreshes those times (`tests/browser-times.json`) from GitHub's logs. Do it about once a month, or when one machine finishes long after the others.
   - The last job, **"Tests"**, is the check pull requests wait for. It fails unless every part passed. It runs even when a part failed, because a skipped required check counts as passed on GitHub.
   - The browser tests start each new browser from a ready-made database: with `--fake`, `tools/dev-server.mjs` runs the stub and every migration once and serves the result at `/__fake/snapshot.tar.gz`, instead of each browser running all the migrations itself.
