@@ -51,3 +51,22 @@ export function readFaults() {
   }
   return { small, unnamed, faint };
 }
+
+/** In the page: is a window, menu or sheet open over it, and which sideways rows show that they go on (a cut thing at the edge, a scroll bar)? */
+export function readLayers() {
+  const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }), floats = (e) => /fixed|absolute/.test(getComputedStyle(e).position);
+  const name = (e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/).slice(0, 3).join('.')}` : ''}`;   // as clipCheck writes it
+  const sheet = (e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).position === 'fixed' && r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.8 && getComputedStyle(e).pointerEvents !== 'none'; };
+  const all = [...document.body.querySelectorAll('*')].filter((e) => !e.ownerSVGElement);
+  const open = !!document.querySelector(':modal, :popover-open') || all.some((e) => seen(e) && ((e.matches('dialog[open], [role=menu], [role=listbox], [role=dialog], details[open] > :not(summary)') && floats(e)) || sheet(e)));
+  const hinted = all.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1 && seen(e)).filter((e) => {
+    const b = e.getBoundingClientRect(), s = getComputedStyle(e), bar = e.offsetHeight - e.clientHeight - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth) > 2;
+    // something with words or a picture that is cut by the edge, with enough of it to notice
+    const over = (r) => r.width > 0 && r.height > 0 && ((r.left < b.right - 8 && r.right > b.right + 4) || (r.right > b.left + 8 && r.left < b.left - 4));
+    return bar || [...e.querySelectorAll('*')].some((c) => c.matches('svg, img, canvas') ? over(c.getBoundingClientRect()) : !c.ownerSVGElement && [...c.childNodes].some((n) => { if (n.nodeType !== 3 || !n.data.trim()) return false; const range = document.createRange(); range.selectNodeContents(n); return [...range.getClientRects()].some(over); }));
+  }).map(name);
+  return { open, hinted };
+}
+/** What clipCheck found, without what is as it should be: the page behind an open window, and rows that visibly go on sideways. */
+export const realCuts = (list, { open, hinted }) => list.filter((x) => !/os-skip/.test(x.what) && x.kind !== 'a button on several lines' && !(open && x.kind === 'something lies over it')
+  && !(x.kind === 'only reachable by scrolling sideways' && hinted.some((h) => x.more.startsWith(`${h}: `))));

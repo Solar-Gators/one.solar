@@ -34,8 +34,16 @@ done 'what you did'           you reached the goal, stop (if you were asked some
 give-up 'why'                 you can't, stop
 Add to every step:  --expect 'what you think will happen'  --last yes (or no, partly: did the step before do what you expected?)`;
 
+const optionsIn = (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim());
+/** A click on a drop-down: its list isn't part of the page and can't be photographed, so what it holds is told. Nothing else on the page notices. */
+export async function openList(page, n) {
+  const list = await page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n);
+  await list.evaluate((e) => e.focus());
+  return list.evaluate(optionsIn);
+}
+
 // ---- the tester's side: one command, one answer --------------------------------------------------------------------------
-async function send(args) {
+export async function send(args) {
   const [tester, ...words] = args;
   if (!tester || !words.length || tester === 'help') { console.log(HELP); return; }
   try {
@@ -84,7 +92,7 @@ export function dateKeys(type, text) {
 
 // ---- the server ----------------------------------------------------------------------------------------------------------
 export async function startHands(run, { port = PORT, sitePort = port + 1, quietly = false, idle = 20 * 60_000 } = {}) {
-  const [{ chromium }, { stayHome, quiet }, { clipCheck }, world, { LAYOUTS, loadGoals }, eyes, { pack, unpack }, { readFaults }] = await Promise.all([
+  const [{ chromium }, { stayHome, quiet }, { clipCheck }, world, { LAYOUTS, loadGoals }, eyes, { pack, unpack }, { readFaults, readLayers, realCuts }] = await Promise.all([
     import('@playwright/test'), import('../../tests/e2e/helpers.mjs'), import('../../tests/e2e/fits.mjs'), import('./world.mjs'), import('./goals.mjs'), import('./screen.mjs'), import('../fake-wire.js'), import('./faults.mjs'),
   ]);
   process.env.TZ = 'America/New_York';
@@ -95,7 +103,9 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
   let siteSaid = '';
   site.stderr.on('data', (d) => { siteSaid += d; });
   await new Promise((ok, no) => { site.stdout.once('data', ok); site.once('exit', () => no(new Error(`The practice site didn't start: ${siteSaid.slice(0, 500)}`))); });
-  const browser = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const browser = await chromium.launch({ args: ['--disable-gpu', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
+    // nothing leaves this computer, not even the first request of a new tab, which comes before anybody can stop it
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'] });
   const drawer = await makeFiles(browser, join(run, 'files'));
   const testers = new Map();
 
@@ -125,6 +135,11 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       Real.prototype.constructor = Day;
       window.Date = Day;
       window.print = () => console.info('hands: print');
+      // a new tab takes a moment to appear: the hands wait for one that was asked for
+      const opened = () => { window[Symbol.for('hands opened')] = true; };
+      addEventListener('click', (e) => { const a = e.target.closest?.('a[target]'); if (a && a.href && !/^_(self|top|parent)$/.test(a.target)) setTimeout(() => { if (!e.defaultPrevented) opened(); }); }, true);
+      const open = window.open;
+      window.open = (...a) => { opened(); return open.apply(window, a); };
       const css = new CSSStyleSheet();
       css.replaceSync('.practice-mark { display: none !important }');
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, css];
@@ -141,16 +156,18 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     const first = goal.start ? await goal.start(db, w) : '/';
     // files that hang on records: a made-up picture at each address
     const kept = await ask(`select path, coalesce(mime, '') as mime from attachments where path is not null`, []);
-    const page = await context.newPage();
     if (kept.length) {
-      await page.goto('/shared/config.js');
-      await page.evaluate(([list, photo]) => new Promise((ok, no) => {
+      const side = await context.newPage();   // (its own tab: "back" must not lead there)
+      await side.goto('/shared/config.js');
+      await side.evaluate(([list, photo]) => new Promise((ok, no) => {
         const bytes = Uint8Array.from(atob(photo), (c) => c.charCodeAt(0)), open = indexedDB.open('sg-fake-files', 1);
         open.onupgradeneeded = () => open.result.createObjectStore('files');
         open.onerror = () => no(open.error);
         open.onsuccess = () => { const tx = open.result.transaction('files', 'readwrite'); for (const f of list) tx.objectStore('files').put(new Blob([bytes], { type: 'image/jpeg' }), `attachments/${f.path}`); tx.oncomplete = () => { open.result.close(); ok(); }; };
       }), [kept, readFileSync(drawer['receipt.jpg']).toString('base64')]);
+      await side.close();
     }
+    const page = await context.newPage();
     const listen = (p) => {
       p.on('pageerror', (e) => t.errors.push(e.message.slice(0, 300)));
       p.on('console', (m) => { if (/^hands: print/.test(m.text())) t.notes.push('The window for printing opens. You close it again.'); else if (m.type() === 'error' && !/favicon\.ico|204|ERR_FAILED|Failed to load resource/.test(m.text())) t.errors.push(m.text().slice(0, 300)); });
@@ -183,8 +200,8 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       await t.page.waitForLoadState('domcontentloaded', { timeout: 8000 }).catch(() => {});
       await quiet(t.page).catch(() => {});
       // the grey shapes of a page that is on its way: anybody waits for those
-      const loading = await t.page.evaluate(() => !!document.querySelector('.first-load, .sk-page, [class^="sk-"], .skeleton, body.is-loading')).catch(() => true);
-      if (loading) { await t.page.waitForFunction(() => !document.querySelector('.first-load, .sk-page, [class^="sk-"], .skeleton, body.is-loading'), null, { timeout: 8000 }).catch(() => {}); await quiet(t.page).catch(() => {}); }
+      const here = () => !document.querySelector('.first-load, .sk-page, [class^="sk-"], .skeleton, body.is-loading') && !/(^|\n)(Loading|Opening|Getting)\b[^\n]{0,40}(…|\.\.\.)/.test(document.body?.innerText || '');
+      if (!(await t.page.evaluate(here).catch(() => false))) { await t.page.waitForFunction(here, null, { timeout: 8000 }).catch(() => {}); await quiet(t.page).catch(() => {}); }
       await t.page.evaluate(() => new Promise((ok) => {
         const until = performance.now() + 1500;
         (function again() {
@@ -220,7 +237,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
   };
   /** Something in the page about the thing with this number. */
   const about = (t, n, fn, arg) => t.page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n).then((h) => h.evaluate(fn, arg));
-  const optionsOf = (t, n) => about(t, n, (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim()));
+  const optionsOf = (t, n) => about(t, n, optionsIn);
   const typing = (t) => t.page.evaluate(() => { const e = document.activeElement; return !!e && (e.isContentEditable || (e.matches('input, textarea') && !e.readOnly && !/^(button|submit|checkbox|radio|file)$/.test(e.type))); });
   const DO = {
     look: async () => {},
@@ -228,7 +245,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     click: async (t, what, twice) => {
       const i = target(t, what ?? no('Click what? Give a number.'));
       t.target = i;
-      if (i.select) { await t.page.keyboard.press('Escape'); await about(t, i.n, (e) => e.focus()); const all = await optionsOf(t, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
+      if (i.select) { const all = await openList(t.page, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
       await press(t, i.point, /^(twice|double|2)$/.test(twice || '') ? 2 : 1);
     },
     type: async (t, ...words) => {
@@ -349,11 +366,15 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     } catch (e) {
       miss = e.words || `That didn't work (${e.message.split('\n')[0].slice(0, 120)}).`;
     }
+    if (!t.dialog && await t.page.evaluate(() => { const k = Symbol.for('hands opened'), was = window[k]; window[k] = false; return was; }).catch(() => false)) for (let i = 0; i < 40 && !t.fresh; i++) await new Promise((ok) => { setTimeout(ok, 100); });
     await settle(t);
+    if (t.fresh && /^(https?|chrome-error):/.test(t.page.url()) && !t.page.url().startsWith(origin)) t.outside = t.page.url();
     if (t.outside) {
-      const p = t.page, blank = p.url() === 'about:blank';
+      const p = t.page, blank = t.fresh;
       t.notes.push('That goes to another website, outside one.solar. It is not available here.');
       if (blank && t.context.pages().length > 1) await p.close();
+      else if (!p.url().startsWith(origin)) await p.goBack({ timeout: 5000 }).catch(() => {});
+      await settle(t);
       t.fresh = false;
     }
     await look(t);
@@ -367,7 +388,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     const dead = nothing && action === 'click' && (samePicture || !!t.layout.touch) ? 'yes' : nothing && action === 'click' ? 'maybe' : undefined;
     // how the page itself is, once for every screen that looks different
     const faults = t.dialog || (d.same && t.n > 1) ? undefined : await t.page.evaluate(readFaults).catch(() => undefined);
-    if (faults) faults.cut = (await t.page.evaluate(clipCheck).catch(() => [])).filter((x) => !/os-skip/.test(x.what));
+    if (faults) faults.cut = realCuts(await t.page.evaluate(clipCheck).catch(() => []), await t.page.evaluate(readLayers).catch(() => ({ open: true, hinted: [] })));
     const i = t.target;
     appendFileSync(join(t.folder, 'steps.jsonl'), `${JSON.stringify({
       n: t.n, action, args, expect, last, miss: miss || undefined, dead, nothing: nothing || undefined, at: Date.now() - t.began, took: Date.now() - began,

@@ -32,6 +32,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | People, roles, Admin | `node tests/run-all.mjs db people`; `smoke`, `onboarding` specs |
 | Comments, mentions, watching, Inbox, links between apps | `node tests/run-all.mjs comments mentions watch inbox link` |
 | Notification emails | `node tests/run-all.mjs notify` |
+| The usability test (`tools/usability/`) | `node tests/run-all.mjs usability devServer fakeDatabases`; `usabilityEyes` spec; `node tools/usability/run.mjs par --app=…` |
 | Workflows in `.github/`, or how tests are run | `node tests/run-all.mjs workflows` |
 | Guides (`docs/`, any `CLAUDE.md`), or `.claude/` | `node tests/run-all.mjs guides assistant` |
 

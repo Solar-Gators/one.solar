@@ -10,8 +10,11 @@ How to run it: [the skill](../../.claude/skills/usability-test/SKILL.md). This p
 | `world.mjs` | The made-up team, on Tuesday 10 November 2026 at 10:05 in the morning. Every tester starts from a fresh copy. |
 | `goals.mjs`, `goals/*.mjs` | The goals: one file per app (`orders.mjs`, `workbench.mjs`, …), each a list. |
 | `hands.mjs` | What a tester can do and see. The par scripts use the same hands. |
-| `run.mjs` | `prepare`, `serve`, `par`, `check`, `measure`, `report`, `baseline`. |
-| `prompt.md` | What a tester is told. |
+| `run.mjs` | `prepare`, `serve`, `par`, `check`, `measure`, `replay`, `report`, `baseline`. |
+| `screen.mjs`, `faults.mjs` | What can be seen on the screen now; what is too small, nameless or hard to read. |
+| `results.mjs` | Counting, signs, comparison with the last run, the report. |
+| `prompt.md`, `people.mjs` | What a tester is told, and what kind of person they are. |
+| `only-hands.mjs` | Stands before a tester's tools: only the hands and their pictures go through. |
 | `baseline.json` | The last accepted result, to compare with. Made-up data only. |
 
 ## A goal

@@ -21,8 +21,8 @@ const RUNNING = 3;
 /** What is put away is thrown out only when its browser has closed (no connection is left) and hasn't asked for this long. */
 const FORGET_AFTER = 2 * 60_000;
 
-/** `blob()` gives the ready-made database (a tarball). `clock` and `forgetAfter` are for the test. */
-export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER, clock = Date.now } = {}) {
+/** `blob()` gives the ready-made database (a tarball). `clock` and `forgetAfter` are for the test. `ahead: false`: the next one isn't made ready in advance (it takes 350 MB). */
+export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER, clock = Date.now, ahead = true } = {}) {
   const used = new Map();   // cookie → { db (running), kept (a promise of what was put away), asked, lines (its connections) }, the last asked at the end
   let spare = null;
   const forgotten = new Set();
@@ -71,7 +71,7 @@ export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER,
     /** With every page: a browser that has no name yet gets one. */
     greet(req, res) {
       if (!nameOf(req)) res.setHeader('Set-Cookie', `${COOKIE}=${randomUUID()}; Path=/; HttpOnly; SameSite=Lax`);
-      spare ||= start(blob());
+      if (ahead) spare ||= start(blob());
     },
     /** One question from tools/fake-supabase.js: { as, role, sql, params, now } → { rows } or { error }. */
     async ask(req, question) {
@@ -89,7 +89,7 @@ export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER,
       used.set(name, u);
       const answer = u.db.ask(question);   // before making room: a question is never sent to one that is being put away
       makeRoom();
-      spare ||= start(blob());
+      if (ahead) spare ||= start(blob());
       return answer;
     },
     /** fakeReset(): the next question starts a new one. */

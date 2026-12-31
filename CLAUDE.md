@@ -33,6 +33,7 @@ Search the big files (`timeline.js`, `kit.js`, `finances.js`, `admin.js`, `evals
 ## How to work
 Project skills, in the order they come up: `plan-feature` (an idea → an approved spec), `ui-proposal` (before a visual change),
 `database-change`, `finish-change` (before saying "done"). The `permissions-reviewer` agent checks who can see or change what.
+`usability-test`: AI testers who never saw the site try everyday goals on a made-up team, before a bigger release.
 A typo or an obvious bug goes straight to the fix, then `finish-change`. Why things are the way they are:
 [docs/decisions/](docs/decisions/README.md).
 
