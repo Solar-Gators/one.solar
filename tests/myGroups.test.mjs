@@ -24,7 +24,7 @@ globalThis.addEventListener = () => {};
 globalThis.document = { documentElement: { setAttribute() {} } };
 globalThis.window = globalThis;
 globalThis.location = { href: 'http://localhost/', pathname: '/', hash: '' };
-const { askGroups, followGroups, giveGroups, groupsFrom, groupsNow, rowsFor, spaceAt } = await import('../shared/my-groups.js');
+const { askEarly, askGroups, followGroups, giveGroups, groupsFrom, groupsNow, rowsFor, spaceAt } = await import('../shared/my-groups.js');
 const { browserOf, forgetPerson } = await import('../shared/forget.js');
 const { isDue, sawAnswer } = await import('../shared/groups-due.js');
 
@@ -69,7 +69,7 @@ await test('which Space an address is in', () => {
 const db = (tables) => ({ asked: [], from(t) {
   this.asked.push(t);
   const answer = Promise.resolve(tables[t] instanceof Error ? { error: tables[t] } : { data: tables[t] });
-  return { select: () => ({ eq: () => answer, in: () => answer }) };
+  return { select: () => Object.assign(answer, { eq: () => answer }) };
 }, rpc: () => Promise.resolve({ error: new Error('no colors') }) });
 await test('remembered for the person who asked, and gone for the next one; a refusal keeps what was there', async () => {
   browserOf('u1');
@@ -83,10 +83,17 @@ await test('remembered for the person who asked, and gone for the next one; a re
   browserOf('u2');
   assert.equal(kept.has('onesolar:groups'), false);
 });
-await test('somebody without a group costs one question', async () => {
-  const none = db({ person_org: [] });
-  assert.deepEqual(await askGroups(none, 'u2'), []);
-  assert.deepEqual(none.asked, ['person_org']);
+await test('one wait: nothing is asked after another answer; asked early, the menu does not ask again', async () => {
+  const none = db({ person_org: [], org_subsystems: [sub('Battery')], pm_projects: [space('BAT', 'Battery')] });
+  const answer = askGroups(none, 'u2');
+  assert.deepEqual(none.asked, ['person_org', 'org_subsystems', 'pm_projects']);
+  assert.deepEqual(await answer, []);
+  browserOf('u6');
+  const d = db({ person_org: [place('Battery')], org_subsystems: [sub('Battery')], pm_projects: [space('BAT', 'Battery')] }), seen = [];
+  askEarly(d, 'u6');
+  followGroups({ db: d, uid: 'u6', inWorkbench: false, set: (l) => seen.push(l.length) });
+  await new Promise((ok) => setTimeout(ok, 5));
+  assert.deepEqual([d.asked.length, seen], [3, [0, 1]]);
 });
 await test('asked at most every 30 minutes; again after a sign-in, a change to groups, subsystems or a Space, and for somebody else', async () => {
   const real = Date.now;
