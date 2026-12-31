@@ -136,6 +136,11 @@ p { margin: 0 0 10px; }
 /* ---- Tables ------------------------------------------------------------- */
 
 .table-wrap { position: relative; overflow-x: auto;background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+/* A long list of tick boxes in columns: what each column is stays in sight under the top bar */
+@media (min-width: 761px) {
+  .table-wrap:has(> .events-table:not(.is-stacked)) { overflow: clip; }
+  .events-table:not(.is-stacked) > thead th { position: sticky; z-index: 5; top: 53px; background: var(--surface-2); box-shadow: 0 1px 0 var(--border); }
+}
 .table-wrap.flat { border-radius: var(--r-lg); }
 .table { width: 100%; border-collapse: collapse; }
 .table th {

@@ -39,6 +39,10 @@ test('a cancelled order, a problem report, and the Inbox column in My account', 
   await expect(page.locator('main')).toContainText('Blank page');
 
   await open(page, '/account/', '#notify-table');
+  // scrolled down in the list, Inbox / Email / Teams still stand above the ticks, right under the top bar
+  await page.evaluate(() => { const t = document.querySelector('#notify-table table').getBoundingClientRect(); scrollTo(0, t.top + scrollY + 250); });
+  const head = await page.locator('#notify-table thead th', { hasText: 'Teams' }).boundingBox(), bar = await page.locator('.topbar').boundingBox();
+  expect(Math.abs(head.y - (bar.y + bar.height))).toBeLessThan(3);
   const box = page.locator('[data-ev="cancelled"][data-ch="inbox"]');
   await expect(box).toBeChecked();
   await box.uncheck();
