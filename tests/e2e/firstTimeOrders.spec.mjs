@@ -335,3 +335,40 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
   await expect(page.getByRole('link', { name: 'Banner & messages' })).toHaveAttribute('href', /admin\/#\/admin\/text$/);
   expect(problems).toEqual([]);
 });
+
+test('a new request starts with my subsystem when I have exactly one; never over a draft, a copy, or my own choice', async ({ page }) => {
+  const problems = await watch(page);
+  const { me, ce } = await team(page, 'mel-sub@ufl.edu');
+  const list = page.locator('#f-subsystem'), says = page.locator('[data-your-subsystem]');
+  const other = await page.evaluate(async () => (await (await import('/orders/js/supabase.js')).supabase.from('app_settings').select('value').eq('key', 'form').single()).data.value.subsystems.find((s) => s !== 'Battery'));
+  await open(page, '/orders/#/new', '#f-title');
+  await expect(list).toHaveValue('Battery');
+  await expect(says).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:unfinished-request')))).toEqual([]);   // nothing was started yet
+  // my own choice stays, also when I come back to what I started
+  await list.selectOption(other);
+  await expect(says).toBeHidden();
+  await page.fill('#f-title', 'Half filled');
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:unfinished-request')).length)).toBe(1);
+  await page.reload();
+  await expect(page.locator('#f-title')).toHaveValue('Half filled');
+  await expect(list).toHaveValue(other);
+  await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:unfinished-request')).forEach((k) => localStorage.removeItem(k)));
+  // a draft without one, and a copy of an order for another subsystem
+  const draft = await request(page, me, ce, 951, 'No subsystem yet', 'Draft', [['Bolt', 1, 1]]);
+  await sql(page, `update requests set subsystem = '' where id = $1`, [draft]);
+  const old = await request(page, me, ce, 952, 'For someone else', 'Received', [['Bolt', 1, 1]]);
+  await sql(page, 'update requests set subsystem = $2 where id = $1', [old, other]);
+  await open(page, '/orders/#/requests/SG27-951/edit', '#f-title');
+  await expect(list).toHaveValue('');
+  await open(page, '/orders/#/requests/SG27-952/again', '#f-title');
+  await expect(list).toHaveValue(other);
+  // in two: nobody can know which
+  await sql(page, `with s as (insert into org_subsystems (division_id, name, sort) select division_id, 'Second one', 2 from org_subsystems where name = 'Battery' returning id, division_id)
+    insert into person_org (user_id, division_id, subsystem_id) select $1, division_id, id from s`, [me]);
+  await page.goto('about:blank');
+  await open(page, '/orders/#/new', '#f-title');
+  await expect(list).toHaveValue('');
+  await expect(says).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

@@ -64,7 +64,7 @@ All of this can be changed in **Admin → one.solar → Roles & permissions**, a
 ## Using the site
 
 ### Requesting parts (everyone)
-1. Click **+ New request** (top right, on every page).
+1. Click **+ New request** (top right, on every page). It starts with your subsystem when you are in exactly one; change it if the request is for another.
 2. Fill in the request details: title, subsystem, needed-by date, priority, and why you need the items.
 3. Enter the **vendor** once, then add one row per item: name, link, quantity and unit price. Enter **shipping once for the whole order** (under the items), the way the vendor charges it. Totals update as you type. (Leads can switch to per-item shipping in Orders → Settings → Dropdowns & rules.)
    - **Same for every item:** you still add a row for every item, but you can tick a field (the link, quantity, unit price, or any other required item field) to type it once for all rows, e.g. one shared Digi-Key or McMaster-Carr cart link.
