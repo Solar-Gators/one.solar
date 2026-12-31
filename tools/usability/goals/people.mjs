@@ -26,7 +26,7 @@ export default [
       return (await places(db, id)).some((x) => x.name === 'Motor') ? done : partly('Andre is in, but not with the motor.');
     },
     mustNot: onlyPeople('guest'),
-    par: [['click', 'Review'], ['click', 'Andre Achebe'], ['click', 'Put them in'], ['type', 'Motor'], ['key', 'Enter'], ['click', 'Accept 1']],
+    par: [['click', 'Review'], ['click', 'Accept'], ['click', 'Pick a subsystem'], ['type', 'Motor'], ['key', 'Enter']],
   },
   {
     id: 'people-went-away', app: 'People', as: 'admin', layouts: ['laptop'], priority: 2, group: 'admin',

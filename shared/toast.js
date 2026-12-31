@@ -7,6 +7,8 @@
  *   toast('Acme Volts deleted', 'ok', { undo: () => restore() });   // Undo runs undo() once
  *   toast('SG-104 approved.', 'ok', { go: { href, label: 'Next: Brake pads, $84', after: '3 left', open } });   // a link;
  *     open() (optional) opens it another way, and says true if it did
+ *   toast('Kai is on the team. Which subsystem?', 'ok', { ask: { label: 'Pick one', run: (button) => … } });   // a question:
+ *     it waits a minute for the answer, and the button opens a list
  *
  * It stays long enough to read (longer for long messages and with Undo), closes with ×, and is announced to screen
  * readers (role="status", or "alert" for errors). One at a time: a new one replaces the last. Styles are in
@@ -14,18 +16,20 @@
  */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function toast(message, kind = 'ok', { undo = null, undoLabel = 'Undo', go = null } = {}) {
+export function toast(message, kind = 'ok', { undo = null, undoLabel = 'Undo', go = null, ask = null } = {}) {
   document.querySelector('.os-toast')?.remove();
   const el = document.createElement('div');
   el.className = `os-toast pm-toast is-${kind}${undo ? ' has-undo' : ''}${go ? ' has-go' : ''}`;
   el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
-  el.innerHTML = `<span class="os-toast-text">${esc(message)}</span>${undo ? `<button type="button" class="os-toast-undo pm-toast-undo">${esc(undoLabel)}</button>` : ''}${go
+  el.innerHTML = `<span class="os-toast-text">${esc(message)}</span>${undo ? `<button type="button" class="os-toast-undo pm-toast-undo">${esc(undoLabel)}</button>` : ''}${ask
+    ? `<button type="button" class="os-toast-undo" data-toast-ask aria-haspopup="dialog" aria-expanded="false">${esc(ask.label)} <span aria-hidden="true">▾</span></button>` : ''}${go
     ? `<span class="os-toast-next"><a class="os-toast-go" href="${esc(go.href)}">${esc(go.label)}</a>${go.after ? ` <span class="os-toast-after">${esc(go.after)}</span>` : ''}</span>` : ''}<button type="button" class="os-toast-x pm-toast-x" aria-label="Close">×</button>`;
   document.body.append(el);
   const long = Math.min(12000, 2600 + String(message).length * 45);
-  const timer = setTimeout(() => el.remove(), go ? 20000 : undo ? Math.max(9000, long) : kind === 'ok' ? long : Math.max(8000, long));
+  const timer = setTimeout(() => el.remove(), ask ? 60000 : go ? 20000 : undo ? Math.max(9000, long) : kind === 'ok' ? long : Math.max(8000, long));
   el.querySelector('.os-toast-x').onclick = () => (clearTimeout(timer), el.remove());
-  el.querySelector('.os-toast-undo')?.addEventListener('click', () => {
+  el.querySelector('[data-toast-ask]')?.addEventListener('click', (e) => (clearTimeout(timer), ask.run(e.currentTarget)));
+  el.querySelector('.os-toast-undo:not([data-toast-ask])')?.addEventListener('click', () => {
     clearTimeout(timer);
     el.remove();
     undo();
