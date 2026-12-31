@@ -82,7 +82,7 @@ that contains it. With several: `'New#2'` is the second from the top. A box is f
 | `['scroll', 'down']` | Most of a screen: `down`, `up`, `left`, `right`; `['scroll', 'down', 'words']` scrolls the list those words are in. |
 | `['hover', 'words']` | Rests the mouse on it. |
 | `['drag', 'words', 'other words']` | Drags one thing onto another. |
-| `['file', 'receipt.jpg']` | Answers the computer's "choose a file" window. There are `receipt.jpg`, `photo.jpg`, `drawing.pdf` and `parts.csv`. |
+| `['file', 'receipt.jpg']` | Answers the computer's "choose a file" window. There are `receipt.jpg`, `photo.jpg`, `drawing.pdf`, `parts.csv` and `bracket.stl`. |
 | `['answer', 'yes']` | Answers a question of the browser itself (rare). |
 | `['back']`, `['tab', '1']`, `['wait', '2']`, `['look']` | The browser's back button; another tab; seconds; only look. |
 | `['say', 'words']` | The last one, for a goal with `asks`: the answer. |
