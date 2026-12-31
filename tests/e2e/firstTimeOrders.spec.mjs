@@ -113,6 +113,124 @@ test('my own request: answered and sent again, cancelled before it is ordered, a
   expect(problems).toEqual([]);
 });
 
+/** The page's own reads and writes: slow(ms) for each function, or refused. */
+const net = (page) => page.evaluate(async () => {
+  const { supabase } = await import('/orders/js/supabase.js');
+  const rpc = supabase.rpc.bind(supabase);
+  window.__net = { wait: {}, fail: {} };   // fail: { function: how many calls go through first }
+  supabase.rpc = async (fn, args) => {
+    if (window.__net.wait[fn]) await new Promise((r) => setTimeout(r, window.__net.wait[fn]));
+    if (fn in window.__net.fail && window.__net.fail[fn]-- <= 0) return { data: null, error: { message: 'No connection.' } };
+    return rpc(fn, args);
+  };
+});
+
+test('"Used 1", then Change: only a saved change changes anything, and the number is the one in the database', async ({ page }) => {
+  test.setTimeout(240000);
+  const problems = await watch(page);
+  await team(page, 'mel-count@ufl.edu');
+  await sql(page, 'delete from inventory_items');
+  await sql(page, 'delete from inventory_locations');
+  await sql(page, `insert into inventory_locations (code, name) values ('A', 'Cabinet A')`);
+  await sql(page, `insert into inventory_items (sku, name, unit, default_location_id) select 'P2', 'M6 nuts', 'ea', id from inventory_locations`);
+  await sql(page, `insert into inventory_stock (item_id, location_id, status, qty) select id, default_location_id, 'available', 40 from inventory_items`);
+  await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+  await net(page);
+  const one = page.getByRole('button', { name: 'Used one M6 nuts' }), notice = page.locator('.os-toast'), dialog = page.locator('dialog.inv-dialog');
+  const change = async () => { await notice.getByRole('button', { name: 'Change' }).click(); await expect(dialog).toBeVisible(); };
+  const uses = async () => Object.fromEntries((await sql(page, `select coalesce(s.name, 'General shop') as what, sum(-m.qty)::float8 as n from inventory_movements m left join org_subsystems s on s.id = m.subsystem_id
+    where m.kind = 'consume' group by 1 having sum(m.qty) <> 0`)).map((r) => [r.what, r.n]));
+  /** On the page, in the notice when it says one, and in the database. */
+  const left = async (n) => {
+    await expect(page.locator('.shelf-count strong')).toHaveText(String(n));
+    await expect.poll(async () => Number((await sql(page, 'select sum(qty) q from inventory_stock'))[0].q)).toBe(n);
+    await expect(page.locator('.shelf-count strong')).toHaveText(String(n));
+  };
+
+  // closed in each of the ways: the count goes on, and one Undo is for all of them
+  await one.click();
+  await change();
+  await dialog.locator('[data-cancel]').click();
+  await expect(notice).toContainText('Used 1 × M6 nuts, for General shop. 39 now.');
+  await one.click();
+  await expect(notice).toContainText('Used 2 × M6 nuts, for General shop. 38 now.');
+  await change();
+  await page.keyboard.press('Escape');
+  await expect(notice).toContainText('Used 2 × M6 nuts');
+  for (let i = 0; i < 4; i++) await one.click();
+  await expect(notice).toContainText('Used 6 × M6 nuts, for General shop. 34 now.');
+  await left(34);
+  expect(await uses()).toEqual({ 'General shop': 6 });
+  await change();
+  await dialog.locator('[data-cancel]').click();
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(notice).toContainText('Undone: M6 nuts');
+  await left(40);
+  expect(await uses()).toEqual({});
+
+  // tapped quickly while the first is still being saved, and Change at once
+  await page.evaluate(() => (window.__net.wait = { inventory_consume: 400 }));
+  for (let i = 0; i < 3; i++) await one.click();
+  await change();
+  await dialog.locator('[data-submit]').click();
+  await expect(notice).toContainText('3 × M6 nuts used, for Battery.', { timeout: 15000 });
+  await left(37);
+  expect(await uses()).toEqual({ Battery: 3 });
+  // a real change has its Undo too; what is tapped while it runs counts, and is shown
+  await page.evaluate(() => (window.__net.wait = { inventory_reverse: 500, inventory_overview: 500 }));
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await one.click();
+  await page.waitForTimeout(700);
+  await one.click();
+  await expect.poll(uses, { timeout: 15000 }).toEqual({ 'General shop': 2 });
+  await left(38);
+  await page.evaluate(() => (window.__net.wait = {}));
+  await page.waitForTimeout(1500);
+  await left(38);
+
+  // a save that fails, before and halfway: closed then, nothing has changed; saved after all, it's right
+  await page.reload();
+  await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+  await net(page);
+  await one.click();
+  await one.click();
+  await left(36);
+  for (const [fn, n] of [['inventory_reverse', 0], ['inventory_reverse', 1], ['inventory_consume', 0]]) {
+    await change();
+    await page.evaluate(([f, k]) => (window.__net.fail = { [f]: k }), [fn, n]);
+    await dialog.locator('[data-submit]').click();
+    await expect(dialog.locator('.inv-dialog-error')).toContainText('No connection.');
+    await page.evaluate(() => (window.__net.fail = {}));
+    await dialog.locator('[data-cancel]').click();
+    await expect(notice).toContainText('Used 2 × M6 nuts, for General shop. 36 now.');
+    await left(36);
+    expect(await uses()).toEqual({ 'General shop': 4 });
+  }
+  await change();
+  await page.evaluate(() => (window.__net.fail = { inventory_consume: 0 }));
+  await dialog.locator('[data-submit]').click();
+  await expect(dialog.locator('.inv-dialog-error')).toContainText('No connection.');
+  await page.evaluate(() => (window.__net.fail = {}));
+  await dialog.locator('[data-submit]').click();
+  await expect(notice).toContainText('2 × M6 nuts used, for Battery.');
+  await left(36);
+  expect(await uses()).toEqual({ 'General shop': 2, Battery: 2 });
+
+  // closed while it is being saved: it was saved, and says so
+  await one.click();
+  await change();
+  await page.evaluate(() => (window.__net.wait = { inventory_reverse: 600 }));
+  await dialog.locator('[data-submit]').click();
+  await page.keyboard.press('Escape');
+  await expect(notice).toContainText('1 × M6 nuts used, for Battery.');
+  await left(35);
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect(notice).toContainText('Undone: M6 nuts');
+  await left(36);
+  expect(await uses()).toEqual({ 'General shop': 2, Battery: 2 });
+  expect(problems).toEqual([]);
+});
+
 test('Inventory: what is on order, what "Used 1" counts for, my own division, a filled-in draft, and only what came is ticked', async ({ page }) => {
   test.setTimeout(240000);
   const problems = await watch(page);

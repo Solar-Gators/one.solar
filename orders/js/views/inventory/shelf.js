@@ -28,6 +28,30 @@ const isoDay = (d) => d.toLocaleDateString('en-CA');
 const LOW = 'Running low or out';
 const RANK = { out: 0, low: 1, ok: 2 };
 
+// ---- What is still being saved. Kept for the whole visit: the page is drawn again while someone goes on tapping. ----
+const queue = new Map();    // item id → its last change, done or not (never rejects)
+let run = null;             // taps in a row on one item share one notice and one Undo: { id, dir, at, takes: [{ op, location_id, lot_id, qty, failed }] }
+let begun = 0;              // how many changes were sent so far
+let shownItems = [];        // the items of the page that is drawn now
+/** One after the other for each item. The answer rejects when it fails; the next change goes on anyway. */
+const inTurn = (id, job) => {
+  begun += 1;
+  const p = (queue.get(id) || Promise.resolve()).then(job);
+  queue.set(id, p.catch(() => {}));
+  return p;
+};
+/** Draws the page again with what the database has, and once more if anything was tapped meanwhile. */
+const refresh = async (ctx) => {
+  for (let at = -1; at !== begun;) {
+    await Promise.all(queue.values());
+    at = begun;
+    invalidate();
+    await ctx.rerender();
+  }
+};
+const kept = (r) => r.takes.filter((x) => !x.failed);
+const sum = (takes) => Math.round(takes.reduce((n, x) => n + x.qty, 0) * 1e6) / 1e6;
+
 export async function renderInvShelf(el, ctx) {
   const missing = needsDatabase(ctx.config);
   if (missing) return (el.innerHTML = missing);
@@ -45,6 +69,7 @@ export async function renderInvShelf(el, ctx) {
   const levelOf = (i) => level(i, runs.get(i.id));
   const items = b.items.filter((i) => i.status !== 'archived')
     .sort((x, y) => RANK[levelOf(x).key] - RANK[levelOf(y).key] || x.name.localeCompare(y.name));   // kept while they tap: rows don't jump
+  shownItems = items;
   const chem = new Set(items.filter((i) => isChemical(i, catName.get(i.category_id))).map((i) => i.id));
   const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
   const isLow = (i) => levelOf(i).key !== 'ok';
@@ -216,75 +241,103 @@ export async function renderInvShelf(el, ctx) {
   };
 
   // ---- tapping: the number changes at once, the database follows in order ------------------------------
-  const queue = new Map();    // item id → the last change still being saved
-  let run = null;             // { id, dir, n, ops }: taps in a row on one item share one notice and one Undo
   const bump = (s, d) => { s.qty = Number(s.qty) + d; };
   const change = (i, d) => { i.available = Number(i.available) + d; i.on_hand = Number(i.on_hand) + d; };
-  const send = (i, job) => {
-    const p = (queue.get(i.id) || Promise.resolve()).then(job).catch((err) => {
-      run = null;
-      invalidate();
-      toast(err.message, 'bad');
-      return ctx.rerender();   // show what's really there
-    });
-    queue.set(i.id, p);
-    return p;
+  const send = (i, job, one = null) => inTurn(i.id, job).catch((err) => {
+    if (one) one.failed = true;
+    run = null;
+    toast(err.message, 'bad');
+    return refresh(ctx);   // show what's really there
+  });
+  const notice = (i, dir, one) => {
+    if (run?.id !== i.id || run.dir !== dir || Date.now() - run.at > 9000) run = { id: i.id, dir, takes: [] };
+    run.takes.push(one);
+    say(i, run);
   };
-  const notice = (i, dir, n, op, from = null) => {
-    if (run?.id !== i.id || run.dir !== dir || Date.now() - run.at > 9000) run = { id: i.id, dir, n: 0, ops: [], from: [] };
-    run.n += n;
-    run.at = Date.now();
-    run.ops.push(op);
-    if (from) run.from.push(from);
-    const mine = run;
+  const say = (i, mine) => {
+    const dir = mine.dir;
+    mine.at = Date.now();
     const l = levelOf(i);
-    toast(`${dir < 0 ? 'Used' : 'Added'} ${plainQty(run.n, i.unit)} × ${i.name}${dir < 0 ? ', for General shop' : ''}. ${dir < 0 && l.key !== 'ok' ? (l.key === 'out' ? 'That was the last one!' : `Only ${plainQty(i.available, i.unit)} left.`) : `${plainQty(i.available, i.unit)} now.`}`,
+    return toast(`${dir < 0 ? 'Used' : 'Added'} ${plainQty(sum(kept(mine)), i.unit)} × ${i.name}${dir < 0 ? ', for General shop' : ''}. ${dir < 0 && l.key !== 'ok' ? (l.key === 'out' ? 'That was the last one!' : `Only ${plainQty(i.available, i.unit)} left.`) : `${plainQty(i.available, i.unit)} now.`}`,
       'ok', { undo: () => undo(i, mine), ...(dir < 0 ? { also: { label: 'Change', title: 'Change what it was for', run: () => countFor(i, mine) } } : {}) });
   };
-  /** "Change" beside "for General shop": the same parts, counted for a division or subsystem instead (taken back, then taken out for it). */
+  /**
+   * "Change" beside "for General shop": the same parts, counted for a division or subsystem instead (taken back, then taken out for it).
+   * Unless it's saved everything stays: closed, or nothing picked, the same notice comes back and goes on counting. When it fails
+   * halfway, what was done is put back.
+   */
   const countFor = async (i, r) => {
-    run = null;
-    const start = await myStart();
-    const back = r.ops.map((op) => ({ op, by: newOpId(), done: false }));
-    const again = [];   // one use for each place it came from
-    for (const f of r.from) {
-      const same = again.find((x) => x.location_id === f.location_id && x.lot_id === f.lot_id);
-      if (same) same.qty += f.qty;
-      else again.push({ ...f, op: newOpId(), done: false });
-    }
-    const res = await formDialog({
+    list.inert = true;   // until the window is there: a tap now would not be in it
+    let start;
+    try { start = await myStart(); } finally { list.inert = false; }
+    let steps = null;   // what a save that failed may have done: { back: [{ one, by }], again: [{ op, location_id, lot_id, qty }] }
+    const putBack = async () => {
+      if (!steps) return;
+      const { back, again } = steps;
+      const did = new Set((await inv.movements({ opIds: [...back.map((x) => x.by), ...again.map((x) => x.op)] }, 1000)).map((m) => m.op_id));
+      for (const x of again) if (did.has(x.op)) await inv.reverse(x.undo, x.op, 'The change was not saved');
+      for (const x of back) if (did.has(x.by)) {
+        const { location_id, lot_id, qty } = x.one;
+        await inv.consume(x.redo, { item_id: i.id, location_id, lot_id, qty, ...GENERAL });
+        x.one.op = x.redo;
+        x.by = newOpId();   // done: not again if one of the others has to be tried again
+      }
+      steps = null;
+    };
+    const save = async (what) => {
+      await putBack();
+      const takes = kept(r), again = [];   // one use for each place it came from
+      for (const { location_id, lot_id, qty } of takes) {
+        const same = again.find((x) => x.location_id === location_id && x.lot_id === lot_id);
+        if (same) same.qty = sum([same, { qty }]);
+        else again.push({ location_id, lot_id, qty, op: newOpId(), undo: newOpId() });
+      }
+      if (!again.length) throw new Error('None of them were saved as used, so there is nothing to change.');
+      steps = { back: takes.map((one) => ({ one, by: newOpId(), redo: newOpId() })).reverse(), again };
+      try {
+        for (const x of steps.back) await inv.reverse(x.by, x.one.op, 'Counted for something else');
+        for (const { op, location_id, lot_id, qty } of again) await inv.consume(op, { item_id: i.id, location_id, lot_id, qty, ...what });
+      } catch (err) {
+        await putBack().catch(() => {});   // no connection, say: tried again with the next Save, or when it's closed
+        throw err;
+      }
+      steps = null;
+      const sub = b.subsystems.find((s) => s.id === what.subsystem_id), div = b.divisions.find((d) => d.id === what.division_id);
+      return { name: (sub || div)?.name || '', takes: again };
+    };
+    let saving = null;
+    const n = sum(kept(r));
+    let res = await formDialog({
       title: `What was ${esc(i.name)} for?`, submit: 'Save',
-      body: `<p class="hint">${esc(plainQty(r.n, i.unit))} used. This only changes what ${r.n === 1 ? 'it counts' : 'they count'} for.</p>${attributionFields(b, start)}`,
+      body: `<p class="hint">${esc(plainQty(n, i.unit))} used. This only changes what ${n === 1 ? 'it counts' : 'they count'} for.</p>${attributionFields(b, start)}`,
       onOpen: (f) => { f.readAttr = bindAttribution(f, b, start); },
-      onSubmit: async (f) => {
-        await queue.get(i.id);
+      onSubmit: (f) => {
         const what = f.readAttr();
         if (what.use_for === 'general') return { same: true };
-        for (const x of [...back].reverse()) if (!x.done) (await inv.reverse(x.by, x.op, 'Counted for something else'), (x.done = true));
-        for (const { op, done, ...x } of again) {
-          if (done) continue;
-          await inv.consume(op, { item_id: i.id, ...x, ...what });
-          again.find((a) => a.op === op).done = true;
-        }
-        const sub = b.subsystems.find((s) => s.id === what.subsystem_id), div = b.divisions.find((d) => d.id === what.division_id);
-        return { name: (sub || div)?.name || '' };
+        if (run === r) run = null;   // what is tapped after closing the window while it's being saved is a new count
+        return (saving = inTurn(i.id, () => save(what)));
       },
     });
-    if (res?.same) return;
-    if (!res && !back.some((x) => x.done)) return;
-    invalidate();
-    await ctx.rerender();
-    if (res) toast(`${plainQty(r.n, i.unit)} × ${i.name} used, for ${res.name}.`);
-    else toast(`${i.name} is back in stock: it wasn't counted for anything.`, 'bad');
+    if (!res && saving) res = await saving.catch(() => null);   // closed while it was being saved
+    if (res?.takes) {
+      await refresh(ctx);
+      return toast(`${plainQty(sum(res.takes), i.unit)} × ${i.name} used, for ${res.name}.`, 'ok', { undo: () => undo(i, res) });
+    }
+    if (steps) {
+      try { await inTurn(i.id, putBack); } catch (err) {
+        await refresh(ctx);
+        return toast(`${i.name}: the change was not saved, and what was used may be back in stock. Check the number. (${err.message})`, 'bad');
+      }
+    }
+    if (!kept(r).length || (run && run !== r)) return;
+    run = r;
+    say(shownItems.find((x) => x.id === i.id) || i, r).querySelector('.os-toast-also')?.focus({ preventScroll: true });   // where they were
   };
   const undo = (i, r) => {
     run = null;
-    send(i, async () => {
-      for (const op of [...r.ops].reverse()) await inv.reverse(newOpId(), op, 'Undo (tapped by mistake)');
-      invalidate();
-      await ctx.rerender();
-      toast(`Undone: ${i.name}`);
-    });
+    inTurn(i.id, async () => { for (const x of kept(r).reverse()) await inv.reverse(newOpId(), x.op, 'Undo (tapped by mistake)'); })
+      .then(() => `Undone: ${i.name}`, (err) => ({ bad: err.message }))
+      .then(async (said) => { await refresh(ctx); toast(said.bad || said, said.bad ? 'bad' : 'ok'); });
   };
   /** Take n out (n = Infinity: everything usable), a bucket at a time, soonest expiry first. */
   const take = (i, n) => {
@@ -293,12 +346,13 @@ export async function renderInvShelf(el, ctx) {
       if (left <= 0) break;
       const s = stock.find((x) => x.id === from.id);
       const amount = Math.min(left, Number(s.qty));
-      const op = newOpId();
+      const one = { op: newOpId(), location_id: s.location_id, lot_id: s.lot_id, qty: amount };
+      const { op, ...what } = one;
       bump(s, -amount);
       change(i, -amount);
       left -= amount;
-      send(i, () => inv.consume(op, { item_id: i.id, location_id: s.location_id, lot_id: s.lot_id, qty: amount, ...GENERAL }));
-      notice(i, -1, amount, op, { location_id: s.location_id, lot_id: s.lot_id, qty: amount });
+      send(i, () => inv.consume(op, { item_id: i.id, ...what, ...GENERAL }), one);
+      notice(i, -1, one);
     }
     invalidate();
     redraw(i);
@@ -324,15 +378,15 @@ export async function renderInvShelf(el, ctx) {
     const p = { item_id: i.id, location_id: place, qty: 1 };
     if (lot) {
       await send(i, () => inv.receive(op, { ...p, lot, source: 'Added by hand' }));
-      invalidate();
-      return ctx.rerender();
+      return refresh(ctx);
     }
     let s = stock.find((x) => x.item_id === i.id && x.location_id === place && !x.lot_id && x.status === 'available');
     if (!s) stock.push((s = { id: op, item_id: i.id, location_id: place, lot_id: null, status: 'available', qty: 0 }));
     bump(s, 1);
     change(i, 1);
-    send(i, () => (can.receive() ? inv.receive(op, { ...p, source: 'Added by hand' }) : inv.putBack(op, { ...p, ...GENERAL })));
-    notice(i, 1, 1, op);
+    const one = { op, qty: 1 };
+    send(i, () => (can.receive() ? inv.receive(op, { ...p, source: 'Added by hand' }) : inv.putBack(op, { ...p, ...GENERAL })), one);
+    notice(i, 1, one);
     invalidate();
     redraw(i);
   };
@@ -364,7 +418,7 @@ export async function renderInvShelf(el, ctx) {
     await queue.get(id);   // a tap still being saved
     const r = await editItemDialog(b, id);
     if (!r) return;
-    await ctx.rerender();
+    await refresh(ctx);
     toast(r.removed ? `${r.name} removed from inventory.` : `Saved: ${r.name}`);
   };
 
@@ -372,7 +426,7 @@ export async function renderInvShelf(el, ctx) {
   el.querySelector('[data-new]')?.addEventListener('click', async () => {
     const r = await addItemDialog(b);
     if (!r) return;
-    await ctx.rerender();
+    await refresh(ctx);
     toast(`${r.name} added to inventory.`);
   });
   /** The search is in the address, so it's still there after an item is changed, or on the way back. */
@@ -438,7 +492,7 @@ export async function renderInvShelf(el, ctx) {
     try {
       const r = await arriveDialog({ id: o.request_id, request_number: o.request_number });
       if (!r) return;
-      await ctx.rerender();
+      await refresh(ctx);
       toast(arrivedMessage(o.request_number, r));
     } catch (err) {
       toast(err.message, 'bad');
