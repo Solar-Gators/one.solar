@@ -44,7 +44,7 @@ export function drawMonths(box, s) {
       { lead: true, ...(toCome > 0 ? { label: s.over ? 'Never came in' : 'Still to come', ...money(toCome), note: `${whole(received)} is in` }
         : { label: 'In', ...money(received), note: s.over ? '' : expected ? 'Nothing more is expected' : 'No funding sources yet' }), barHtml: expected > 0 ? inBar(received, toCome, s.over) : '' },
       (received || s.table.total.spent) && (onHand < 0 ? { label: s.over ? 'Short' : 'Short now', bad: true, ...money(-onHand), note: 'more went out than came in' } : { label: s.over ? 'Left on hand' : 'On hand now', ...money(onHand) }),
-      end?.gap ? { label: 'Short at the end', bad: true, ...money(end.gap) } : end?.leftDue ? { label: 'Left over at the end', ...money(end.leftDue) }
+      end?.gap ? { label: 'Short at the end', bad: true, ...money(end.gap) } : end?.leftDue ? { label: 'Left over at the end', ...money(end.leftDue), title: '' }
         : s.over && budget && expected && short ? { label: short > 0 ? 'Expected less than the budget' : 'Expected more than the budget', ...money(Math.abs(short)) } : null,
     ]);
     // each late one: what came in (green), what didn't (striped), and how late. A donated part is never in this list

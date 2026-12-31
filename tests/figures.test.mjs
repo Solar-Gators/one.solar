@@ -1,10 +1,16 @@
 /** Numbers where you need them: the row of figures, the small card's place, what a band of the Funding picture adds, a request's budget. */
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { bar, figures } from '../shared/look.js';
 import { placeCard, pointAt } from '../shared/point-card.js';
 import { flowSays } from '../orders/js/financeMath.js';
 import { budgetAfter, budgetBar, budgetLeft } from '../orders/js/budgetBar.js';
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
 
 test('figures: empty ones are left out, and what people typed is made safe', () => {
   const html = figures([{ lead: true, label: 'Left <b>', value: '$5' }, null, 0, { label: 'Spent', value: '$2', note: 'a & b' }]);
@@ -48,3 +54,5 @@ test('a bar is read out in words, and only opens a card when asked', () => {
   assert.doesNotMatch(bar([{ n: 2, name: 'done' }]), /data-point|title=/);
   assert.match(bar([{ n: 4, name: 'left', says: '$4 left' }], { point: true }), /data-point="\$4 left"/);
 });
+
+console.log(`${passed} passed`);
