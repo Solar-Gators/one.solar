@@ -9,7 +9,7 @@ import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads, pla
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
-import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, moveTo, fieldLabel, findMentions, relDay, newId } from '../../projects/core.js';
+import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, moveTo, fieldLabel, findMentions, relDay, newId, saidOf } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -215,7 +215,7 @@ export async function renderItem(el, { config, params, rerender }) {
       : k === 'parent_id' ? otherById.get(v)?.key || 'another item' : Array.isArray(v) ? v.join(', ') || 'nothing' : String(v));
     const lines = ch ? Object.entries(ch).filter(([k, v]) => v.length === 2 && !(k === 'blocked' && ch.blocked_reason)).map(([k, [from, to]]) => `<li>${esc(k === 'blocked_reason' ? 'Waiting on' : k === 'actual_start' ? 'Started' : fieldLabel(k.replace(/_id$/, '').replace(/^estimate$/, 'estimate_hours'), cfg.fields))}: ${esc(show(k, from))} → <strong>${esc(show(k, to))}</strong></li>`).join('') : '';
     // blocked and its reason change together: say it the way people do
-    const says = !ch?.blocked || Object.keys(ch).some((k) => !k.startsWith('blocked')) ? e.summary : ch.blocked[1] ? 'Marked it as blocked' : 'Marked it as not blocked any more';
+    const says = !ch?.blocked || Object.keys(ch).some((k) => !k.startsWith('blocked')) ? saidOf(e.summary) : ch.blocked[1] ? 'Marked it as blocked' : 'Marked it as not blocked any more';
     return changeRow({ kind: e.kind, when: e.created_at, html: `<strong title="${esc(e.actor_name || 'one.solar')}">${esc((e.actor_name || 'one.solar').split(' ')[0])}</strong> ${esc(String(says).replace(/^[A-Z](?=[a-z])/, (l) => l.toLowerCase()))}`,
       more: `${lines ? `<ul class="pm-changes">${lines}</ul>` : ''}${e.kind === 'status' && e.data?.comment ? `<blockquote>${esc(e.data.comment)}</blockquote>` : ''}${e.data?.note ? `<blockquote>${esc(e.data.note)}</blockquote>` : ''}` });
   };

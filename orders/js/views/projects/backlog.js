@@ -61,7 +61,7 @@ export async function renderBacklog(el, scope) {
   const backlog = inList('');
 
   el.innerHTML = `${scope.pair ? `<div class="pm-quick-row"><p class="muted small">What to do first is at the top. Drag a row, or use its arrows, to change the order.</p>${scope.pair}</div>` : ''}<div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: cfg.types })}
-      <div class="card-actions"><label class="inline-field">Group <select data-group><option value="">None</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>By parent (epic)</option></select></label>
+      <div class="card-actions"><label class="inline-field">Group <select data-group><option value="">None</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>By parent (project)</option></select></label>
         ${plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : ''}</div></div>
     ${total > items.length ? `<p class="alert alert-info">Showing the first ${items.length} of ${total} open items. Narrow the filter to see the rest.</p>` : ''}
     ${sprintsOn ? open.map(sprintBox).join('') : ''}

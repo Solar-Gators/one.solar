@@ -120,7 +120,7 @@ Read: `(( SELECT inv_can_view() AS inv_can_view) AND (EXISTS ( SELECT 1 FROM pm_
 - `inventory_quarantine(op uuid, p jsonb)` → jsonb · 050:1650 · needs `inventory.manage` / `inventory.receive` / `inventory.count`
 - `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432 · needs `inventory.receive` / `inventory.manage`
 - `inventory_receive_order(op uuid, p jsonb)` → jsonb · 050:1791 · needs `inventory.manage` / `inventory.receive`
-- `inventory_reserved(items uuid[])` → jsonb · 122:58
+- `inventory_reserved(items uuid[])` → jsonb · 178:98 · 122's; a Space somebody can't see is called a Space
 - `inventory_return(op uuid, p jsonb)` → jsonb · 050:1513 · needs `inventory.use` / `inventory.manage`
 - `inventory_reverse(op uuid, target uuid, reason text)` → jsonb · 050:1978 · needs `inventory.manage` / `inventory.use` / `inventory.receive` / `inventory.count`
 - `inventory_save_category(id uuid, name text, parent uuid)` → uuid · 050:1036 · needs `inventory.manage`

@@ -6,7 +6,7 @@ import { kindTile, workKind } from '../../../../shared/look.js';
 /** The kinds every Space starts with: name → [icon, what it means]. Any other kind shows its name. */
 const MEANS = {
   task: ['task', 'One person, a few days'], bug: ['bug', 'Something is broken'], milestone: ['flag', 'A date that matters'],
-  epic: ['projects', 'Big work with items under it'], subtask: ['under', 'A step of another item'],
+  project: ['projects', 'Big work with items under it'], epic: ['projects', 'Big work with items under it'], subtask: ['under', 'A step of another item'],
 };
 const SHOWN = 5;   // the rest are under "More"
 

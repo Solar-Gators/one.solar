@@ -1075,8 +1075,8 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-table tr', { hasText: 'Calc' }).first()).toContainText('Team');   // C7: Fields share this page now
 
     // car cycles (074): spaces last across cars; each item has its car, and the switcher filters the work
-    const epicType = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'BAT' and t.name = 'Epic'`);
-    await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: epicType.project_id, type_id: epicType.id, title: 'Before cars' } });   // no car cycles yet: no car
+    const projectType = await one(page, `select t.id, t.project_id from pm_types t join pm_projects p on p.id = t.project_id where p.key = 'BAT' and t.name = 'Project'`);
+    await rpc(page, 'pm_create_item', { p_op: crypto.randomUUID(), p: { project_id: projectType.project_id, type_id: projectType.id, title: 'Before cars' } });   // no car cycles yet: no car
     await open(page, '/projects/#/projects/all', '.os-create-btn:has-text("New space")');
     await expect(page.locator('.pm-cycles')).toHaveCount(0);   // no switcher on the Spaces page
     await page.click('.page-header .head-more > summary');
@@ -1119,7 +1119,7 @@ test.describe('projects', () => {
     await expect(page.locator('main')).not.toContainText('Before cars');
     // new work here is for Car 8
     await tap(page, '.os-create-btn:has-text("New item")');
-    await pickKind(page, 'Epic');
+    await pickKind(page, 'Project');
     await dialog(page).locator('#pm-new-title').fill('Pack for Car 8');
     await save(page, 'Create');
     expect((await one(page, `select g.name from pm_items i join pm_programs g on g.id = i.program_id where i.title = 'Pack for Car 8'`)).name).toBe('Car 8');

@@ -35,7 +35,7 @@ export function quickOf(scope) {
   }
   return chosen.slot === slot(scope) ? chosen.k : '';
 }
-/** Its condition for pm_search, or null. Epics are headings, not work to hand out, so "No owner" leaves them out. */
+/** Its condition for pm_search, or null. Projects are headings, not work to hand out, so "No owner" leaves them out. */
 export function quickFilter(k, types = []) {
   const top = [...new Set(types.filter((t) => t.level === 0).map((t) => t.name))];
   return ({

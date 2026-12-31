@@ -38,7 +38,7 @@ export async function packSpace(page) {
       for (const from of waits) await q('insert into pm_deps (from_item, to_item, from_project, to_project) values ($1, $2, $3, $3)', [item[from].id, row.id, space]);
     };
     const pic = crypto.randomUUID();
-    await add('Build the pack', { kind: 'Epic', owner: 'lee', due: 40 });
+    await add('Build the pack', { kind: 'Project', owner: 'lee', due: 40 });
     await add('Busbar drawing', { at: 'doing', owner: 'lee', due: -2, priority: 'high', under: 'Build the pack', description: `Copper, 3 mm, for modules 5 and 6.\n![The bar](picture:${pic} 480x240)`,
       acceptance: 'Sam can cut the bars from the drawing without asking.', steps: [['Measure the gap between modules', true], ['Draw the bar', true], ['Add the bolt sizes', false], ['Ask Sam to check it', false]] });
     await add('Assemble module 5', { owner: 'mel', due: 4, priority: 'high', under: 'Build the pack', waits: ['Busbar drawing'] });

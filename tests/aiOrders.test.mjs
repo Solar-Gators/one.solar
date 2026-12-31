@@ -230,7 +230,8 @@ await test('a competition: what I bought is mine alone, counts up to the limit, 
   const mine = await t.look(mel, 'orders_competition');
   assert.deepEqual([mine.total, mine.owed_to_me_in_all], [2, 30]);
   assert.equal((await t.look(oli, 'orders_competition')).total, 0);
-  assert.doesNotMatch(J(mine), /limit|50/, 'nothing about the limit');
+  // (Not in a version or a time of day: those can have a 50 in them by chance)
+  assert.doesNotMatch(J(mine).replace(/"[^"]*(\d\d:\d\d|[0-9a-f]{8,})[^"]*"/g, '""'), /limit|\b50(\.0+)?\b/, 'nothing about the limit');
   const pizza = mine.i_bought.find((x) => x.what === 'Pizza');
   await t.refused(/no order|nothing with the number/, oli, 'orders_bought_change', { order: pizza.order, version: pizza.version, amount: 1 });
   assert.ok((await t.tool(oli, 'get_order', { id: pizza.order })).error);

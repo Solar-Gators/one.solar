@@ -9,7 +9,7 @@
  */
 import { esc, fmtDateTime } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, PRESS, pressWords, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses } from '../../projects/core.js';
+import { holdsValue, PRESS, pressWords, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses, saidOf } from '../../projects/core.js';
 import { NODE, STARTS, startFrom, layout, problems, modeOf, tidy, lostBy, startCustom, stepIx, stepName, defaultName, arrowBetween, connect, repoint, rename, addStep, removeStep, placeStep, nudge, dropAt } from '../../projects/flow.js';
 import { formDialog, toast, conditionDialog, personName, invalidate, loadConfig, can } from './kit.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
@@ -239,7 +239,7 @@ export async function renderWorkflows(el, scope) {
       <details class="card pm-wf-more" data-help="pm-wf-more"${helpOpen('pm-wf-more') || !wf ? ' open' : ''}><summary>Name${versions.length ? ', description and earlier versions' : ' and description'}</summary>
         <div class="form-grid"><div class="field span-2"><label for="wf-name">Name</label><input id="wf-name" type="text" maxlength="80" value="${esc(m.name)}"></div>
           <div class="field span-2"><label for="wf-desc">What it's for</label><input id="wf-desc" type="text" maxlength="300" value="${esc(m.description)}"></div></div>
-        ${versions.length ? `<h3>Earlier versions (${versions.length})</h3><ul class="pm-mini">${versions.map((v) => `<li>Version ${v.version} <span class="muted small">${esc(fmtDateTime(v.created_at))} · ${esc(personName(b, v.created_by) || 'one.solar')}${v.note ? ` · ${esc(v.note)}` : ''}</span>
+        ${versions.length ? `<h3>Earlier versions (${versions.length})</h3><ul class="pm-mini">${versions.map((v) => `<li>Version ${v.version} <span class="muted small">${esc(fmtDateTime(v.created_at))} · ${esc(personName(b, v.created_by) || 'one.solar')}${v.note ? ` · ${esc(saidOf(v.note))}` : ''}</span>
         ${v.version !== wf.version ? `<button type="button" class="btn btn-sm" data-restore="${v.version}">Load into the editor</button>` : '<span class="chip-tone tone-green">Current</span>'}</li>`).join('')}</ul>
         <p class="hint">Loading a version only fills the editor. It becomes the workflow when you save, as a new version; nothing is lost.</p>` : ''}</details>`;
     bindPick();

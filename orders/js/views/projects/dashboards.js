@@ -6,7 +6,7 @@
  */
 import { esc, fmtDate, fmtDateTime, about } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { progressOf, workload, PRIORITIES, relDay } from '../../projects/core.js';
+import { progressOf, workload, PRIORITIES, relDay, saidOf } from '../../projects/core.js';
 import { schedule, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf, spaceLink, typeBadge } from './kit.js';
 import { progressBar } from './projects.js';
@@ -59,7 +59,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const ownerOf = (i) => (b.people.some((p) => p.id === i.owner_id) ? i.owner_id : '');   // someone who left counts as no owner, like in the list
   const none = (text) => `<p class="muted">${esc(text)}</p>`;
   const scopeBar = `<div class="pm-filters"><select data-scope="program" aria-label="Car cycle"><option value="">${cyclesOf(b).length > 1 ? 'The car chosen above' : 'Every car cycle'}</option>${cyclesOf(b).map((g) => `<option value="${esc(g.id)}" ${sc.program === g.id ? 'selected' : ''}>${esc(g.name)}${g.vehicle ? ` (${esc(g.vehicle)})` : ''}</option>`).join('')}</select>
-    <select data-scope="project" aria-label="Project"><option value="">Every Space</option>${b.projects.filter((p) => !p.archived_at).map((p) => `<option value="${esc(p.id)}" ${sc.project === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+    <select data-scope="project" aria-label="Space"><option value="">Every Space</option>${b.projects.filter((p) => !p.archived_at).map((p) => `<option value="${esc(p.id)}" ${sc.project === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
     <select data-scope="division" aria-label="CE division"><option value="">Every CE division</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}" ${sc.division === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
   const tabs = `<nav class="pm-tabs" aria-label="Dashboards"><div class="pm-tabs-row">${[['', 'Dashboard'], ['schedule', 'On schedule?'], ['workload', 'Workload'], ['review', 'Weekly review']].map(([k, l]) => `<a href="#/projects/dashboards${k ? `/${k}` : ''}" ${(k || 'board') === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div></nav>`;
   const bindScope = () => (bindCycleSwitch(el, b, rerender), el.querySelectorAll('[data-scope]')).forEach((n) => (n.onchange = () => ((st.config = { ...st.config, scope: { ...sc, [n.dataset.scope]: n.value || undefined } }), (st.dirty = true), rerender())));
@@ -242,7 +242,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
         const risks = items.filter((i) => /risk/i.test(shapes.cfgOf(i)?.typeById.get(i.type_id)?.name || ''));
         return risks.length ? `<ul class="pm-mini">${risks.slice(0, 12).map((i) => li(i, statusChip(shapes.cfgOf(i)?.statusById.get(i.status_id)))).join('')}</ul>` : none('No open items of the kind "Risk". Add a kind of work called Risk to a Space to track them here.');
       }
-      case 'activity': return events.length ? `<ul class="pm-activity">${events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name)}</strong> ${esc(e.summary)}
+      case 'activity': return events.length ? `<ul class="pm-activity">${events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name)}</strong> ${esc(saidOf(e.summary))}
         ${evItems.get(e.item_id) ? `<a href="${itemHref(evItems.get(e.item_id).key)}">${esc(evItems.get(e.item_id).key)}</a>` : ''}</li>`).join('')}</ul>` : none('Nothing yet.');
       case 'filter': {
         const r = filterResults.get(w.view_id);

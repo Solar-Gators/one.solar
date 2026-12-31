@@ -171,7 +171,7 @@ await test('a private Space: nobody outside can use for its items, and the stock
   const m = await one(`select use_for, project from inventory_movements where op_id = $1`, [out.op]);
   assert.deepEqual(m, { use_for: 'general', project: 'shop day' });
   await by(admin, 'pm_set_ref_qty', (await one(`select id from pm_refs where item_id = $1`, [secret.id])).id, 5);
-  const row = (await reserved(strip, member)).items.find((i) => i.project === 'A private project');
+  const row = (await reserved(strip, member)).items.find((i) => i.project === 'A private Space');
   assert.deepEqual([row.item, row.key, Number(row.qty)], [null, null, 4]);
   assert.deepEqual(await by(member, 'pm_parts_used', secret.id), {});
   const uses = (uid) => as(uid, async () => (await db.query(`select work_item_id from inventory_work_uses where op_id = $1`, [out.op])).rows.length);

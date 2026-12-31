@@ -219,7 +219,7 @@ async function doNext(btn, m, rerender) {
   }
 }
 
-/** Something to sit down and do: not a heading with work under it (epic), and not a milestone. */
+/** Something to sit down and do: not a heading with work under it (project), and not a milestone. */
 const isWork = (i, type) => !Number(i.children) && type?.level !== 0 && !type?.is_milestone;
 /** The items one of which comes first (firstUp): what is late, else what is due soonest. Never what can't go on. */
 function canBeNext(open) {
@@ -258,7 +258,7 @@ async function aroundMine(b, open) {
 
 /**
  * 151: up to three jobs nobody has, for someone with nothing: from their subsystem first, then their division; not late, blocked or waiting on
- * other work, not a heading (epic) or a milestone, not a request for the builders of a making Space, and only where they may take work on.
+ * other work, not a heading (project) or a milestone, not a request for the builders of a making Space, and only where they may take work on.
  */
 async function freeJobs(b) {
   const { subsystem_id: sub, division_id: div } = b.myOrg || {};
