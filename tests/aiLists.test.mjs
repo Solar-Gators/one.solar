@@ -150,6 +150,11 @@ await test('the server knows which tools change something: those may have been s
   for (const x of (await one('select ai_catalog() as c')).c) assert.equal(CHANGES.test(x.name), x.level !== 'read', x.name);
 });
 
+await test('somebody without a Space of their own adds more than five items at once', async () => {
+  const r = await t.does(admin, 'workbench_create_items', { space: 'QO', items: Array.from({ length: 12 }, (_, i) => ({ title: `Added ${i}` })) });
+  assert.equal(r.items.length, 12);
+});
+
 // ---- do we have it already? ----
 const shelf = (await one(`insert into inventory_locations (name, code) values ('Drawer 3', 'D3') returning id`)).id;
 const part = async (name, qty) => {

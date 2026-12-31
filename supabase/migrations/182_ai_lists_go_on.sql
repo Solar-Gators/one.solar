@@ -6,6 +6,7 @@
 -- 2. "orders_already_have" found a part only by its whole name, its number or its link, and said "nothing" about a part that is on the
 --    shelf under a slightly longer name. It now also looks for the words, says which it found, and says when the shelf wasn't looked at.
 --    The hints on the request page (request_hints) stay as they are.
+-- 3. More than five items at once can be added by somebody without a Space of their own.
 
 select public.migration_begin(182);
 
@@ -141,7 +142,12 @@ begin
     ('public.aix_sponsors_list(jsonb)', $x$s.n, c.position limit 50) r$x$, $x$s.n, c.position, c.id limit 50 + ai_skip(a)) r$x$),
     ('public.aix_sponsors_past(jsonb)', $x$order by t.gave desc, g.name limit 50) r$x$, $x$order by t.gave desc, g.name, g.id limit 50 + ai_skip(a)) r$x$),
     ('public.aix_sponsors_promises(jsonb)', $x$p.created_at limit 50) r$x$, $x$p.created_at, p.id limit 50 + ai_skip(a)) r$x$),
-    -- the direct tools take it, and so does the door
+    -- Several items at once: from the sixth on, somebody without a Space of their own was told "Say which Space", also when it was said. The
+    -- database works out both sides of a "case" inside a "where" to guess how many rows there are, once it keeps a plan.
+    ('public.ai_work_create_one(jsonb)', $x$select * into v_space from pm_projects where id = case when btrim(coalesce(a ->> 'space', '')) = '' then ai_own_space() else ai_space(a ->> 'space') end;$x$,
+      $x$v_space.id := case when btrim(coalesce(a ->> 'space', '')) = '' then ai_own_space() else ai_space(a ->> 'space') end;
+  select * into v_space from pm_projects where id = v_space.id;$x$),
+    -- the tools of their own take it
     ('public.ai_catalog()', $x$"limit":{"type":"integer","min":1,"max":50}$x$, $x$"limit":{"type":"integer","min":1,"max":50},"skip":{"type":"integer"}$x$),
     -- every chat reads this list, so what "skip" adds is taken off elsewhere
     ('public.ai_catalog()', $x$Money spent, already added up, biggest first. Use it for any question about money spent; don't add up orders. Includes purchases in Finances for people who see those. Budgets are in budget_summary.$x$, $x$Money spent, added up, biggest first. Use it for any question about money; don't add up orders. Includes purchases in Finances if they see those.$x$),

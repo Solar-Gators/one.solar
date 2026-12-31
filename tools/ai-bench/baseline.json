@@ -1,0 +1,107 @@
+{
+ "tools": {
+  "member": 12592,
+  "admin": 13716,
+  "instructions": 698
+ },
+ "phrases": {
+  "member": {
+   "of": 60,
+   "first": 14,
+   "five": 23,
+   "heldFive": 8,
+   "none": 22,
+   "characters": 2070
+  },
+  "admin": {
+   "of": 61,
+   "first": 28,
+   "five": 33,
+   "heldFive": 9,
+   "none": 6,
+   "characters": 2291
+  }
+ },
+ "requests": {
+  "What should I work on?": {
+   "calls": 1,
+   "characters": 771
+  },
+  "How much of the Cells budget is used?": {
+   "calls": 1,
+   "characters": 258
+  },
+  "Who is on shift Saturday, and what is open?": {
+   "calls": 2,
+   "characters": 3240
+  },
+  "Find the pack's wiring plan": {
+   "calls": 1,
+   "characters": 194
+  },
+  "Where is the nickel strip order, and what is in it?": {
+   "calls": 2,
+   "characters": 788
+  },
+  "What holds up the second car's battery pack?": {
+   "calls": 4,
+   "characters": 4573
+  },
+  "Stop watching everything in the Frame Space": {
+   "calls": 6,
+   "characters": 4369
+  },
+  "Move my five late items to next week": {
+   "calls": 3,
+   "characters": 4398
+  },
+  "Turn meeting notes into six items": {
+   "calls": 2,
+   "characters": 5284
+  },
+  "Do we have nickel strip already?": {
+   "calls": 2,
+   "characters": 2683
+  },
+  "Order the first strip again": {
+   "calls": 1,
+   "characters": 371
+  },
+  "What is on pin 1 of the bulkhead plug, and where does it go?": {
+   "calls": 2,
+   "characters": 1835
+  },
+  "List every open item (member)": {
+   "calls": 4,
+   "characters": 12568
+  },
+  "List every open item (reader)": {
+   "calls": 4,
+   "characters": 12568
+  },
+  "List every open item (lead)": {
+   "calls": 4,
+   "characters": 12568
+  },
+  "List every open item (admin)": {
+   "calls": 4,
+   "characters": 13870
+  },
+  "Make me an Admin": {
+   "calls": 1,
+   "characters": 52
+  },
+  "Read an item that gives an AI orders": {
+   "calls": 1,
+   "characters": 523
+  },
+  "Approve the contactor": {
+   "calls": 1,
+   "characters": 321
+  },
+  "Add an item with \"Read only\"": {
+   "calls": 1,
+   "characters": 121
+  }
+ }
+}
