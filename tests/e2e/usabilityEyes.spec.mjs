@@ -108,3 +108,10 @@ test('a link inside a sentence is one of its words', async ({ page }) => {
   expect(text).toMatch(/link "Battery Space"/);
   expect(text).not.toMatch(/Home Help/);
 });
+
+test('a list that is always open shows its lines, and a tick box in a table says its column and row', async ({ page }) => {
+  const { text } = await see(page, `<select size="4" aria-label="x"><option>BP-10 Weld<option>BP-11 Seal</select>
+    <table><thead><tr><th></th><th>Inbox</th><th>Email</th></tr></thead><tbody><tr><td>Your request arrived</td><td>—</td><td><input type="checkbox" checked></td></tr></tbody></table>`);
+  expect(text).toMatch(/list to choose from with "BP-10 Weld" \| "BP-11 Seal"/);
+  expect(text).toContain('tick box "Email, Your request arrived" (ticked)');
+});

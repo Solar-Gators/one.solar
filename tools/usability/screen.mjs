@@ -120,22 +120,34 @@ export function readScreen(known) {
     const field = e.matches(fields), tick = type === 'checkbox' || type === 'radio' || /^(checkbox|radio|switch|menuitemradio|menuitemcheckbox)$/.test(role);
     let kind = e.tagName === 'SELECT' ? 'drop-down' : type === 'radio' || role === 'radio' || role === 'menuitemradio' ? 'round button' : tick ? 'tick box' : /^(date|datetime-local|time|month|week)$/.test(type) ? `${type === 'time' ? 'time' : 'date'} box`
       : field ? 'box' : role === 'tab' ? 'tab' : e.tagName === 'A' || role === 'link' ? 'link' : /^(menuitem|option)/.test(role) ? 'choice' : e.tagName === 'BUTTON' || role === 'button' || /^(button|submit|reset)$/.test(type) ? 'button' : e.tagName === 'SUMMARY' ? 'fold-out' : 'area';
-    let words = field ? '' : tidy(type && e.tagName === 'INPUT' ? e.value : wordsIn(e)), label = '', hint = '', value;
+    let words = field ? '' : tidy(type && e.tagName === 'INPUT' ? e.value : wordsIn(e)), label = '', hint = '', value, lines;
     if (field || (tick && !words)) {
       const near = [...(e.labels || [])].filter((l) => pieces.some((p) => l.contains(p.e)));
       for (const id of (e.getAttribute('aria-labelledby') || '').split(/\s+/)) { const l = id && document.getElementById(id); if (l && pieces.some((p) => l.contains(p.e))) near.push(l); }
       const own = (p) => p.e !== e && !e.contains(p.e) && !(p.e.closest('select, button, a'));
       if (type === 'file') kind = 'button for a file';
+      // in a table, what stands at the top of the column and the start of the row says what a tick box is for
+      const cell = tick && !near.length && e.closest('td'), row = cell && cell.parentElement, tops = cell && cell.closest('table').tHead?.rows;
+      const top = tops?.length ? tops[tops.length - 1].cells[cell.cellIndex] : null, start = row && row.cells[0] !== cell ? row.cells[0] : null;
+      const both = [top, start].map((c) => (c ? join(pieces.filter((p) => c.contains(p.e))) : '')).filter(Boolean);
       if (near.length) {
         const mine = pieces.filter((p) => near.some((l) => l.contains(p.e)) && own(p));
         label = join(mine);
         mine.forEach((p) => labels.add(p));
-      } else if (!e.placeholder) {   // no label of its own: what stands right before or above it is what people take for one
+      } else if (both.length) label = both.join(', ');
+      else if (cell && start) label = '';
+      else if (!e.placeholder) {   // no label of its own: what stands right before or above it is what people take for one
         const gap = (p) => { const left = r.left - p.box.right, up = r.top - p.box.bottom, side = tick ? p.box.left - r.right : -99; const row = p.box.bottom > r.top && p.box.top < r.bottom; const over = p.box.left < r.right && p.box.right > r.left; return row && left >= -2 && left < 60 ? left : row && side >= -2 && side < 40 ? side : over && up >= -2 && up < 26 ? up + 5 : Infinity; };
         const best = pieces.filter(own).map((p) => [gap(p), p]).filter(([g]) => g < Infinity).sort((a, b) => a[0] - b[0])[0];
         if (best) label = tidy(best[1].words);
       }
-      if (e.tagName === 'SELECT') value = tidy(e.selectedOptions[0]?.text || '');
+      if (e.tagName === 'SELECT' && (e.size > 1 || e.multiple)) {   // a list that is always open: its lines are on the screen
+        kind = 'list to choose from';
+        const high = e.options[0]?.getBoundingClientRect().height || 20, from = Math.round(e.scrollTop / high), all = [...e.options].filter((o) => !o.hidden);
+        value = [...e.selectedOptions].map((o) => tidy(o.text)).join(', ');
+        lines = all.slice(from, from + Math.max(1, Math.floor(r.height / high))).map((o) => tidy(o.text));
+        if (all.length > from + lines.length) lines.push('…');
+      } else if (e.tagName === 'SELECT') value = tidy(e.selectedOptions[0]?.text || '');
       else if (e.isContentEditable) {
         value = wordsIn(e);
         // the grey words a box draws itself; and words that are only out of view aren't "empty"
@@ -163,7 +175,7 @@ export function readScreen(known) {
     if (!book.gone.get(sig)?.includes(n)) book.gone.set(sig, [...(book.gone.get(sig) || []), n]);
     const box = [r.left, r.top, r.width, r.height].map(Math.round), whole = e.getBoundingClientRect();
     const left = kind.endsWith('e box') && !tick ? [r.left + Math.min(16, r.width / 4), r.top + r.height / 2] : f.point;
-    items.push({ e, n, kind, words, label, hint, value, state, icon, box, point: left.map(Math.round), select: e.tagName === 'SELECT' || undefined,
+    items.push({ e, n, kind, words, label, hint, value, lines, state, icon, box, point: left.map(Math.round), select: e.tagName === 'SELECT' || undefined,
       size: [Math.round(whole.width), Math.round(whole.height)], under: f.under || undefined, inline: kind === 'link' && css(e).display === 'inline' || undefined,
       named: !!(words || label || hint || e.getAttribute('aria-label') || e.title || e.labels?.length || e.getAttribute('aria-labelledby') || e.querySelector('title, img[alt]:not([alt=""])')) });
   }
@@ -211,7 +223,8 @@ export function say(i) {
   const name = i.words || i.label;
   const out = [`[${i.n}] ${i.kind}`];
   if (name) out.push(`"${cut(name, i.kind === 'area' ? 45 : 90)}"`);   // (what an area holds is listed below it)
-  if (i.select) out.push(`shows "${cut(i.value, 50)}"`);
+  if (i.lines) out.push(`${i.lines.length ? `with ${cut(i.lines.map((l) => `"${l}"`).join(' | '), 600)}` : 'with nothing in it'}${i.value ? `, chosen: "${cut(i.value, 80)}"` : ''}`);
+  else if (i.select) out.push(`shows "${cut(i.value, 50)}"`);
   else if (i.value) out.push(`contains "${cut(i.value, 80)}"`);
   else if (i.value === '') out.push(i.hint ? (i.hint.startsWith('what is in it') ? `(${i.hint})` : `(empty, in grey: ${cut(i.hint, 60)})`) : '(empty)');
   if (i.icon) out.push('without words, only a picture');
