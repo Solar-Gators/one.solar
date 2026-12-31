@@ -148,6 +148,8 @@ export function readScreen(known) {
     if (e.disabled || e.getAttribute('aria-disabled') === 'true') state.push('grey');
     if (tick) state.push(e.checked || e.getAttribute('aria-checked') === 'true' ? 'ticked' : 'not ticked');
     else if (e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-pressed') === 'true' || (e.getAttribute('aria-current') || 'false') !== 'false') state.push('on');
+    // a chip that is really the label of a round button nobody sees
+    if (e.tagName === 'LABEL' && /^(radio|checkbox)$/.test(e.control?.type) && !controls.has(e.control)) { kind = e.control.type === 'radio' ? 'round button' : 'tick box'; state.push(e.control.checked ? 'ticked' : 'not ticked'); }
     if (e.getAttribute('aria-expanded') === 'true' || (e.tagName === 'SUMMARY' && e.parentElement.open)) state.push('open');
     const icon = !words && !label && !hint && value === undefined;
     // the same number as long as it is the same thing, also after the page has drawn it again

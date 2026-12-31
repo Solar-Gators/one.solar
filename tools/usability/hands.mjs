@@ -35,6 +35,12 @@ give-up 'why'                 you can't, stop
 Add to every step:  --expect 'what you think will happen'  --last yes (or no, partly: did the step before do what you expected?)`;
 
 const optionsIn = (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim());
+/** In the page: the suggestions of the box with the cursor in it (a datalist), as the browser would show them. */
+export function suggestions() {
+  const e = document.activeElement, typed = (e?.value || '').trim().toLowerCase();
+  if (!e?.list || e.readOnly) return [];
+  return [...e.list.options].map((o) => o.value || o.text).filter((x) => x && x.toLowerCase() !== typed && x.toLowerCase().includes(typed));
+}
 /** A click on a drop-down: its list isn't part of the page and can't be photographed, so what it holds is told. Nothing else on the page notices. */
 export async function openList(page, n) {
   const list = await page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n);
@@ -392,6 +398,9 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       await settle(t);
       t.fresh = false;
     }
+    // what the browser suggests under a box is drawn outside the page, so no picture has it
+    const ideas = t.dialog || !/^(click|type|key)$/.test(action) ? null : await t.page.evaluate(suggestions).catch(() => null);
+    if (ideas?.length) t.notes.push(`Under the box the browser suggests: ${ideas.slice(0, 12).join(' | ')}${ideas.length > 12 ? ` … and ${ideas.length - 12} more` : ''}`);
     const bubble = t.dialog ? null : await t.page.evaluate(() => {
       const k = Symbol.for('hands bubble'), e = window[k]?.[0];
       window[k] = undefined;
