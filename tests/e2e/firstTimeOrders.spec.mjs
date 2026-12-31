@@ -306,7 +306,7 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
     i as (insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, 0, 'Old part', 'Digi-Key', 1, 1 from r)
     insert into order_information (request_id, order_date, received_date) select id, current_date - 30, current_date - 25 from r`);
   await open(page, '/orders/#/new', '#f-vendor');
-  const top = () => page.locator('[data-vendor-help]').evaluate((n) => Math.round(n.getBoundingClientRect().top + scrollY));
+  const top = () => page.locator('.vendor-field + *').evaluate((n) => Math.round(n.getBoundingClientRect().top + scrollY));
   const was = await top();
   await page.fill('#f-vendor', 'Digi-Key');
   await page.locator('#f-title').focus();

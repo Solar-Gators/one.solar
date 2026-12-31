@@ -2705,7 +2705,6 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .rf-who li { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rf-who li + li { display: none; }
 .rf-mark { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--st-info-bg); color: var(--st-info-fg); }
-#vendor-help { margin-top: 2px; }
 .page-header .subtitle:empty { display: none; }
 @container (min-width: 900px) {
   .rf:not(.is-folded) { grid-template-columns: minmax(0, 1fr) 270px; }

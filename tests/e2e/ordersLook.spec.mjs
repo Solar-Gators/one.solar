@@ -475,9 +475,6 @@ test('day-10: a new request shows its total and who gets it while you type', asy
   await expect(page.locator('[data-submit="submit"]')).toHaveCount(1);
   await expect(page.locator('main')).not.toContainText('Tick one to type it once');
   await expect(page.locator('#two-vendors')).toBeHidden();
-  await expect(page.locator('#vendor-help')).toBeHidden();
-  await page.getByRole('button', { name: 'Not sure of the vendor or price?' }).click();
-  await expect(page.locator('#vendor-help')).toContainText('put your best guess');
 
   await page.fill('#f-title', 'Balance board connectors');
   await page.fill('#f-vendor', 'Digi-Key');

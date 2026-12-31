@@ -186,8 +186,6 @@ export async function renderRequestForm(el, ctx) {
         <div class="hint" id="vendor-from-link" role="status"></div>
         <div class="hint vendor-time" id="vendor-hint" aria-live="polite"${paid ? ' hidden' : ''}></div>
         <div class="hint hint-warn" id="two-vendors" aria-live="polite" hidden>Every item in this request comes from one ${esc(vendorField.label.toLowerCase())}. Buying from another one too? Submit a separate request for it.</div>
-        <button type="button" class="link-btn small" data-vendor-help aria-expanded="false" aria-controls="vendor-help">Not sure of the vendor or price?</button>
-        <div class="hint" id="vendor-help" hidden>Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
         ${existingVendors.length > 1 ? `<div class="alert alert-warning small">This request has items from ${existingVendors.map(esc).join(', ')}. Keep one ${esc(vendorField.label.toLowerCase())} here and move the other items into a new request.</div>` : ''}
       </div>`
     : '';
@@ -501,11 +499,6 @@ export async function renderRequestForm(el, ctx) {
   const drawTwoVendors = () => { const x = form.querySelector('#two-vendors'); if (x) x.hidden = !twoVendors(form.querySelector('#f-vendor').value.trim()); };
   form.addEventListener('input', drawTwoVendors);
   form.addEventListener('change', drawSide);
-  form.querySelector('[data-vendor-help]')?.addEventListener('click', (e) => {
-    const help = form.querySelector('#vendor-help');
-    help.hidden = !help.hidden;
-    e.target.setAttribute('aria-expanded', String(!help.hidden));
-  });
 
   // ---- Heads-up when this request would go over its budget (Finances → Budget) ----
   const budgetBox = el.querySelector('#budget-heads');
