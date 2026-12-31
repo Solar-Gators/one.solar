@@ -381,7 +381,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-phone h1 { font-size: 24px; margin-bottom: 4px; }
 .ev-phone .ev-here { width: 100%; min-height: 54px; font-size: 18px; margin-top: 8px; }
 .ev-phone input, .ev-phone select { font-size: 16px; }
-.ev-code-field input { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; font-size: 22px; }
+.ev-code-field input { font-family: var(--font-mono); letter-spacing: .2em; text-transform: uppercase; font-size: 22px; }
 .ev-q-check { margin: 8px 0; }
 .ev-done { text-align: center; }
 .ev-done-mark { width: 72px; height: 72px; border-radius: 50%; margin: 6px auto 10px; display: grid; place-items: center; font-size: 40px; color: #fff; background: var(--green); }
@@ -398,7 +398,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-qr svg { width: 100%; height: auto; }
 .ev-screen-step { font-size: clamp(16px, 2vw, 26px); margin: 0 0 12px; }
 .ev-screen-or { color: #c9d6ea; margin: 0; font-size: clamp(14px, 1.5vw, 18px); }
-.ev-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(40px, 7vw, 96px); font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; color: #fff; }
+.ev-code { font-family: var(--font-mono); font-size: clamp(40px, 7vw, 96px); font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; color: #fff; }
 .ev-timer { height: 6px; background: rgba(255, 255, 255, .18); border-radius: 3px; overflow: hidden; max-width: 420px; }
 .ev-timer span { display: block; height: 100%; background: var(--orange); transition: width 1s linear; }
 .ev-count { font-size: clamp(18px, 2.2vw, 28px); margin: 16px 0 6px; }
@@ -588,7 +588,7 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
 .ev-link-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .ev-link-head h2 { margin: 0; font-size: 16px; }
 .ev-link-row { display: flex; gap: 8px; align-items: center; }
-.ev-link-url { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; color: var(--muted); }
+.ev-link-url { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .ev-link-box .hint { margin: 0; }
 @media (max-width: 560px) {
   .ev-link-row { flex-wrap: wrap; }

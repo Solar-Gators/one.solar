@@ -90,7 +90,7 @@ const CSS = `
 .os-switch-btn{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;border:1px solid transparent;background:transparent;color:#59616b;font:20px/1 system-ui,sans-serif;cursor:pointer;padding:0}
 .os-switch-btn:hover,.os-switch-btn[aria-expanded=true]{background:#f9f9fa;border-color:#e0e2e5;color:#f26b1d}
 .os-switch-btn:focus-visible,.os-switch-pop :focus-visible{outline:3px solid #f26b1d55;outline-offset:1px}
-.os-switch-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:1000;width:340px;max-width:calc(100vw - 24px);padding:10px;border-radius:12px;background:#fff;color:#1f242b;border:1px solid #e0e2e5;box-shadow:0 12px 32px rgba(11,37,69,.18);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left}
+.os-switch-pop{position:absolute;top:calc(100% + 8px);left:0;z-index:1000;width:340px;max-width:calc(100vw - 24px);padding:10px;border-radius:12px;background:#fff;color:#1f242b;border:1px solid #e0e2e5;box-shadow:0 12px 32px rgba(11,37,69,.18);font:14px/1.4 var(--font,Inter,system-ui,sans-serif);text-align:left}
 .os-switch-pop[hidden]{display:none}
 .os-switch-pop input{box-sizing:border-box;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:8px;border:1px solid #c4c8ce;background:#fff;color:inherit;font:inherit}
 .os-switch-pop input:focus{outline:none;border-color:#f26b1d;box-shadow:0 0 0 3px #f26b1d55}

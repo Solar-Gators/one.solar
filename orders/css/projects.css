@@ -1,7 +1,7 @@
 /* Projects (051): only loaded by projects/index.html. Uses the shared one.solar colours, so dark mode just works. */
 
 .pm-head h1 { overflow-wrap: anywhere; }
-.pm-key, .pm-keylink { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82em; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.pm-key, .pm-keylink { font-family: var(--font-mono); font-size: .82em; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .pm-key { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 6px; padding: 1px 6px; vertical-align: middle; }
 .form-grid .span-4 { grid-column: 1 / -1; }
 .form-grid .span-3 { grid-column: span 3; }
@@ -898,7 +898,7 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 .pm-other-car { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; padding: 9px 14px; border: 1px solid var(--orange); border-left-width: 5px; border-radius: 10px; background: var(--surface); }
 .pm-cycle-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle; }
 .pm-g-crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 14px; }
-.pm-g-crumbs button { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--link, var(--orange)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pm-g-crumbs button { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--orange); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .pm-g-crumbs [aria-current] { font-weight: 700; padding: 2px 4px; }
 .pm-g-crumb-sep { color: var(--muted); }
 .pm-g-crumbs .pm-g-crumb-mine { margin-left: 8px; border: 1px solid var(--border); text-decoration: none; padding: 2px 10px; border-radius: 999px; color: var(--text); }
@@ -1085,7 +1085,7 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-watch { font-variant-numeric: tabular-nums; }
 .pm-watch.is-on { color: var(--blue); }
 @media (max-width: 640px) { .page-header .card-actions > .pm-watch { flex: 0 0 auto; width: auto; margin-left: auto; } }
-.pm-key-copy { cursor: pointer; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .82em; }
+.pm-key-copy { cursor: pointer; font: inherit; font-family: var(--font-mono); font-size: .82em; }
 .pm-key-copy:hover { border-color: var(--border); color: var(--text); }
 .pm-activity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .pm-activity-head h2 { margin: 0; }
@@ -1255,7 +1255,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-cycle-chip.is-now { border-color: var(--navy); }
 
 /* the timeline is read on a laptop: it gets the whole width of the window */
-.container:has(.pm-gantt-wrap) { max-width: none; padding-inline: 24px; }
+.container:has(.pm-gantt-wrap) { max-width: none; }
 @media (max-width: 700px) {
   .container:has(.pm-gantt-wrap) { padding-inline: 12px; }
   .pm-g-label .pm-pickbox, .pm-g-label .pm-g-grip { display: none; }
@@ -1301,7 +1301,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .sp-when { flex: none; white-space: nowrap; }
 /* the file-naming tip: one line until the item has a file, and in the picker */
 .has-files .sp-tip-line { display: none; }
-.sp-key { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
+.sp-key { font-family: var(--font-mono); font-size: .92em; background: var(--surface); border: 1px solid var(--st-info-bd); border-radius: 5px; padding: 0 5px; color: var(--text); white-space: nowrap; }
 .sp-tip-line { margin: 8px 0 0; font-size: 13px; color: var(--st-info-fg); }
 .sp-tip-copy { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 
@@ -1332,7 +1332,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-t-main > a:hover { text-decoration: underline; }
 .pm-t-stuck { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 6px; flex: none; max-width: clamp(150px, calc(28vw - 190px), 400px); margin-left: auto; }   /* a real width: with a share of the cell, a long reason pushed the columns after it out of the table */
 .pm-t-stuck > span { max-width: 100%; padding: 1px 8px; border-radius: 6px; }
-.pm-t-key { color: var(--muted); font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pm-t-key { color: var(--muted); font: 11px/1.3 var(--font-mono); }
 .pm-t-stuck > .tone-red { border-color: var(--st-danger-bd); }
 .pm-t-stuck > .tone-amber { border-color: var(--st-warning-bd); }
 .pm-t-stuck > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1591,7 +1591,7 @@ button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 /* The 3D car on the first page, what lies over it, and the Spaces under it (views/projects/car.js). The picture fills the window from
    what's above it (--car-top) down to a strip where My work begins, so it's plain that the page goes on. */
 main:has(.pm-car-stage) { --gut: 20px; max-width: none; padding: 0 var(--gut) 40px; }
-main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; margin-left: auto; margin-right: auto; }
+main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; }
 .pm-car { position: relative; margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
 .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 96px)); margin: 0 calc(-1 * var(--gut)) 10px; border-width: 0 0 1px; border-radius: 0; }
 .pm-car:has(> .pm-car-stage):has(+ .os-next) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 134px)); }   /* the card to start with is in the strip under it */
@@ -1713,7 +1713,7 @@ main:has(.pm-car-stage) > * > .os-next { margin-bottom: 18px; }
 .pm-squares li b { text-align: right; }
 .pm-squares .chip-tone { padding: 1px 8px; border-color: var(--st-danger-bd); border-radius: 6px; }
 .pm-sqs { display: flex; flex-wrap: wrap; gap: 4px; border-radius: 6px; text-decoration: none; }
-.pm-sq { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: 5px; font: 700 12px/1 Inter, sans-serif; font-style: normal; }
+.pm-sq { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border-radius: 5px; font: 700 12px/1 var(--font); font-style: normal; }
 .pm-sq.is-late { background: var(--red); color: var(--surface); }
 .pm-sq.is-late::after { content: "!"; }
 .pm-sq.is-soon { border: 2px solid var(--amber); background: var(--st-warning-bg); }
