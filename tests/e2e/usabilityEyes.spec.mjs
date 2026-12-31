@@ -101,3 +101,10 @@ test('chips say which one is chosen, and the suggestions of a box are told', asy
   await page.fill('#to', 'batt');
   expect(await page.evaluate(suggestions)).toEqual(['Battery Pack']);
 });
+
+test('a link inside a sentence is one of its words', async ({ page }) => {
+  const { text } = await see(page, '<p>Its work is in the <a href="#x">Battery Space</a>: 3 items.</p><nav><a href="#y">Home</a> <a href="#z">Help</a></nav>');
+  expect(text).toContain('Its work is in the Battery Space: 3 items.');
+  expect(text).toMatch(/link "Battery Space"/);
+  expect(text).not.toMatch(/Home Help/);
+});

@@ -170,12 +170,14 @@ export function readScreen(known) {
   // ---- the other words, a block at a time
   const blocks = new Map();
   for (const p of pieces) {
-    if (labels.has(p) || controlOf(p.e)) continue;
-    const b = blockOf(p.e);
+    if (labels.has(p)) continue;
+    const c = controlOf(p.e), b = blockOf(p.e);
+    if (c && (c === b || c.contains(b) || css(c).display !== 'inline' || !c.matches('a'))) continue;   // a link inside a sentence is one of its words too
     if (!blocks.has(b)) blocks.set(b, []);
     blocks.get(b).push(p);
   }
   for (const [e, list] of blocks) {
+    if (list.every((p) => controlOf(p.e))) continue;
     const words = join(list), box = list.reduce((a, p) => ({ left: Math.min(a.left, p.box.left), top: Math.min(a.top, p.box.top), right: Math.max(a.right, p.box.right), bottom: Math.max(a.bottom, p.box.bottom) }), list[0].box);
     if (words) items.push({ e: list[0].e, words, head: /^H[1-6]$/.test(e.tagName) || undefined, box: [box.left, box.top, box.right - box.left, box.bottom - box.top].map(Math.round), point: [Math.round((list[0].box.left + list[0].box.right) / 2), Math.round((list[0].box.top + list[0].box.bottom) / 2)] });
   }

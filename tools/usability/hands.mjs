@@ -392,7 +392,8 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     if (t.fresh && /^(https?|chrome-error):/.test(t.page.url()) && !t.page.url().startsWith(origin)) t.outside = t.page.url();
     if (t.outside) {
       const p = t.page, blank = t.fresh;
-      t.notes.push('That goes to another website, outside one.solar. It is not available here.');
+      const mail = /^mailto:([^?]*)/i.exec(t.outside);
+      t.notes.push(mail ? `Your mail program would open now, with a new mail to ${decodeURIComponent(mail[1]) || 'nobody yet'}. There is none here.` : 'That goes to another website, outside one.solar. It is not available here.');
       if (blank && t.context.pages().length > 1) await p.close();
       else if (!p.url().startsWith(origin)) await p.goBack({ timeout: 5000 }).catch(() => {});
       await settle(t);
