@@ -119,7 +119,7 @@ async function noAccess(perms) {
     ${needs ? `<p data-needs>${esc(needs)}</p>` : ''}
     <p class="muted">Your role (${esc(auth.roleLabel)}) can't open it. If you need it, ask ${WHO_TO_ASK[APP]} to give you a role that can.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       ${appOpens() && APP !== 'orders' ? `<a class="btn" href="#${esc(homePath())}">${esc(name)}</a>` : APP !== 'orders' ? `<a class="btn" href="${esc(appUrl('orders/'))}">Orders</a>` : '<a class="btn" href="#/home">Orders home</a>'}
     </div>
   </section>`;
@@ -160,7 +160,7 @@ async function waitingPage() {
       Everything you did is still there, with your name on it.</p>
     <p class="muted">If this is a mistake, ask an Admin to reactivate you.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       <button type="button" class="btn" id="guest-check">Check again</button>
     </div>
   </section>`;
@@ -182,7 +182,7 @@ async function waitingPage() {
     </ul>
     <p class="muted">Until then you can use the public tools on Today. This page updates once you're in.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       <button type="button" class="btn" id="guest-check">Check again</button>
       <a class="btn btn-ghost" href="${esc(appUrl('account/'))}">My account</a>
     </div>

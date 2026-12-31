@@ -225,7 +225,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let menu = { apps: [], known: null };   // every app there is, for the ones this person can't open
 
   const builtIns = () => [
-    { id: 'os-home', title: 'one.solar home', icon: 'today', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
+    { id: 'os-home', title: 'Today', icon: 'today', href: appUrl(''), keywords: 'one.solar home screen apps start', group: 'Actions' },
     {
       id: 'os-theme', group: 'Actions', icon: 'eye', keywords: 'appearance theme dark light mode',
       title: document.documentElement.getAttribute('data-theme') === 'dark' ? 'Switch to light mode' : 'Switch to dark mode',

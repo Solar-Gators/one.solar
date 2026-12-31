@@ -88,12 +88,12 @@ test.describe('the look of Events', () => {
     const first = page.locator('.ev-needs .ev-row').first();
     await expect(first.locator('.os-date')).toHaveText('Tomorrow');
     await expect(first.locator('.os-cal')).toHaveAttribute('aria-label', /day, \w+ \d+, \d{4}/);
-    await expect(first.locator('[data-rsvp]')).toHaveText(['Going', 'Maybe', 'Can\'t make it']);
+    await expect(first.locator('[data-rsvp]')).toHaveText(['Going', 'Maybe', 'Can\'t']);
     await expect(page.locator('main')).not.toContainText('Upcoming');
     // answered: the answer, and a way to change it
     await expect(page.locator('[data-coming] .ev-row')).toHaveCount(1);
     await expect(page.locator('[data-coming] h2')).toHaveText('Answered');
-    await expect(page.locator('[data-coming] [data-answer]')).toHaveText('Can\'t make it');
+    await expect(page.locator('[data-coming] [data-answer]')).toHaveText('Can\'t');
     // the semester in squares, the table folded away
     await expect(page.locator('#ev-past')).toBeHidden();
     await shots(page, 'mp-01');

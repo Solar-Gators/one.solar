@@ -28,7 +28,7 @@ const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r
 
 /** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
 const eventOf = (r) => (r.kind === 'rsvp' && /#\/events\/e\/([0-9a-f-]{36})/.exec(r.href)?.[1]) || '';
-const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
+const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t']];
 const rsvpHtml = (r, cls = '') => (eventOf(r) ? `<span class="os-inbox-rsvp${cls}" role="group" aria-label="Your answer">${RSVP.map(([k, label]) => `<button type="button" class="btn btn-sm" data-rsvp="${k}">${label}</button>`).join('')}</span>` : '');
 
 const rpc = async (fn, args) => {
@@ -193,7 +193,7 @@ export async function renderOsInbox(el, { params }) {
     now.forEach((r) => (r.urgent = false));
     await api.readUpdates(ids);
   };
-  /** Going / Maybe / Can't make it: the line goes, and Undo takes the answer back and puts the line where it was. */
+  /** Going / Maybe / Can't: the line goes, and Undo takes the answer back and puts the line where it was. */
   const rsvp = async (r, btn) => {
     const id = eventOf(r), answer = btn.dataset.rsvp;
     const note = answer !== 'no' ? '' : await askText({ title: 'Can\'t make it', label: 'Why? (optional, shown to the hosts)', required: false, ok: 'Send' });

@@ -1327,7 +1327,7 @@ function loadFailed(e, session = null){
   const dropped = !said || /fetch|network|load failed|timed? ?out/i.test(said);
   $("#main").innerHTML = `<div class="empty" role="alert" data-load-failed><h3>Evals couldn't load</h3>
     <p>${dropped ? "You're still signed in. Check your connection, then try again." : `You're still signed in, but something went wrong: ${esc(said)}`}</p>
-    <div class="row"><button class="btn btn-primary" id="loadAgain">Try again</button><a class="btn" href="../">one.solar home</a></div></div>`;
+    <div class="row"><button class="btn btn-primary" id="loadAgain">Try again</button><a class="btn" href="../">Today</a></div></div>`;
   $("#loadAgain").onclick = () => { $("#loadAgain").disabled = true; $("#loadAgain").textContent = "Trying…"; start(); };
 }
 /** Who is signed in, then the page. A sign-in that couldn't be checked (no connection) isn't the same as being signed out. */
@@ -1387,11 +1387,11 @@ async function showGuest(){
   $("#main").innerHTML = me && me.former
     ? `<div class="empty"><h3>Your one.solar access has ended</h3>
     <p>You're listed as a former member, so Solar Evals isn't available to you anymore. If that's a mistake, ask an Admin to reactivate you.</p>
-    <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`
+    <div class="row"><a class="btn btn-primary" href="../">Today</a><button class="btn" id="guestCheck">Check again</button></div></div>`
     : `<div class="empty"><h3>You're signed up. Almost in!</h3>
     <p>Someone on the team needs to accept you before you can use Solar Evals. Ask ${askWho} to accept you on Today, the first page of one.solar.</p>
     <p class="${confirmed ? "" : "warn"}" data-email-confirmed="${confirmed}">${confirmed ? "✓ Email address confirmed." : "✗ Email address not confirmed yet. Click the link in the email we sent you; nobody can accept you until you do."}</p>
-    <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`;
+    <div class="row"><a class="btn btn-primary" href="../">Today</a><button class="btn" id="guestCheck">Check again</button></div></div>`;
   $("#guestCheck").onclick = async () => {
     const { data:{ session } } = await sb.auth.getSession();
     me = null; if (session) boot(session);
