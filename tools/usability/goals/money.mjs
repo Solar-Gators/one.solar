@@ -74,7 +74,7 @@ export default [
       return p.purchased_on === '2026-11-06' ? done : partly(`The day is ${p.purchased_on || 'missing'}.`);
     },
     async mustNot(db, w) { return changed(w.start.purchases, await photo(db, 'select id, description, amount, category from finance_purchases')).length > 1 ? 'It was put in twice, or something else changed.' : null; },
-    par: [['click', 'Finances'], ['wait', 1], ['click', 'Add a purchase'], ['type', 'What was bought', 'Trailer rental'], ['type', 'Cost', '260'], ['type', 'Date', '2026-11-06'], ['type', 'Category', 'Travel'], ['click', 'Add it']],
+    par: [['click', 'Finances'], ['wait', 1], ['click', 'Add a purchase'], ['type', 'What was bought', 'Trailer rental'], ['type', 'Cost', '260'], ['type', 'Date', '2026-11-06'], ['type', 'Category', 'Travel'], ['click', 'Already paid'], ['click', 'Add it']],
   },
   {
     id: 'money-came-in', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',

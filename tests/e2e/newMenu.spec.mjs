@@ -111,7 +111,7 @@ test('+ New: this app first, the others one step further; keyboard, links and ph
   expect((await names(page))[0]).toBe('Event');
   await shot(page, 'phone');
   await page.locator('[data-os-create-others]').click();
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   const box = await pop.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
