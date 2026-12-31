@@ -3,7 +3,9 @@
  * Hidden words, words for screen readers, covered things and what is below the fold would tell them more than a person knows.
  */
 import { expect, test } from '@playwright/test';
-import { readFaults } from '../../tools/usability/faults.mjs';
+import { readFaults, readLayers, realCuts } from '../../tools/usability/faults.mjs';
+import { openList } from '../../tools/usability/hands.mjs';
+import { clipCheck } from './fits.mjs';
 import { find, linesOf, readScreen } from '../../tools/usability/screen.mjs';
 
 const see = async (page, html) => {
@@ -58,4 +60,29 @@ test('small, nameless and faint things are counted, and sound ones are not', asy
   expect(f.small.length).toBeGreaterThan(0);
   expect(f.unnamed).toHaveLength(1);
   expect(f.faint.map((x) => x.words)).toEqual(['Faint words']);
+});
+
+const cuts = async (page) => realCuts(await page.evaluate(clipCheck), await page.evaluate(readLayers)).map((x) => `${x.kind}: ${x.text}`);
+test('behind an open side bar, menu or window nothing counts as covered; without one it does', async ({ page }) => {
+  const cover = (style) => see(page, `<button style="position:absolute;left:50px;top:200px">Behind</button>${style}`);
+  await cover('<div style="position:fixed;inset:0;background:#0006"></div><nav style="position:fixed;left:0;top:0;width:200px;height:100%;background:#fff">Apps</nav>');
+  expect(await cuts(page)).toEqual([]);
+  await cover('<div role="menu" style="position:absolute;left:40px;top:180px;width:200px;height:90px;background:#fff">Choices</div>');
+  expect(await cuts(page)).toEqual([]);
+  await cover('<div style="position:absolute;left:40px;top:180px;width:200px;height:90px;background:#fff">A stray box</div>');
+  expect(await cuts(page)).toEqual(['something lies over it: Behind']);
+});
+test('a row that slides sideways is right when something at its edge shows it, and a fault when nothing does', async ({ page }) => {
+  const row = (width) => see(page, `<style>::-webkit-scrollbar{display:none}</style><div style="width:300px;display:flex;overflow-x:auto">${['Shelf one', 'Shelf two', 'Shelf three', 'Shelf four'].map((n) => `<button style="flex:none;width:${width}px">${n}</button>`).join('')}</div>`);
+  await row(110);   // the third is cut in the middle of its name
+  expect(await cuts(page)).toEqual([]);
+  await row(150);   // two fit exactly: nobody would guess the others
+  expect(await cuts(page)).toHaveLength(2);
+});
+test('a click on a drop-down in an open window tells what is in it, and leaves the window open', async ({ page }) => {
+  await see(page, '<dialog><label>Division <select><option>Choose</option><option>Powertrain</option></select></label></dialog><script>window.esc = 0; addEventListener("keydown", () => { window.esc += 1; });</script>');
+  await page.evaluate(() => document.querySelector('dialog').showModal());
+  const list = find(await page.evaluate(readScreen), 'Division');
+  expect(await openList(page, list.n)).toEqual(['Choose', 'Powertrain']);
+  expect(await page.evaluate(() => [document.querySelector('dialog').open, window.esc])).toEqual([true, 0]);
 });

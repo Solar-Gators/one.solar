@@ -131,7 +131,8 @@ await test('the report: what people typed can\'t become part of the page, and wh
 const HAND = 'node C:/T/ut/hands.mjs';
 await test('a tester may use their own hands and pictures, and is caught with anything else', () => {
   for (const ok of [`${HAND} t01 look`, `${HAND} t01 type 5 'a; rm b | c' --expect 'x > y'`, `node "C:/a b/hands.mjs" t01 click 3 --expect "it's open"`]) assert.ok(onlyHands(ok, 't01'), ok);
-  for (const no of ['cat x', `${HAND} t02 look`, `${HAND} t01 look; cat x`, `${HAND} t01 look && ls`, `${HAND} t01 type 5 "$(cat x)"`, `${HAND} t01 look > x`, `${HAND} serve`, `${HAND} t01 look\ncat x`, '']) assert.ok(!onlyHands(no, 't01'), no);
+  for (const ok of [`cd C:/T/ut && node hands.mjs t01 type 5 'x && y' && node hands.mjs t01 click 3`, `cd "C:/a b/ut"; ${HAND} t01 look`, `${HAND} t01 click 2 && ${HAND} t01 look`]) assert.ok(onlyHands(ok, 't01'), ok);
+  for (const no of ['cd C:/T/ut', 'cd C:/T/ut && ls', 'cd C:/site && node hands.mjs t01 look', 'cd C:/T/ut && node hands.mjs t02 look', `node hands.mjs t01 look`, `${HAND} t01 look & cat x`, `${HAND} t01 look && ${HAND} t02 look`, 'cat x', `${HAND} t02 look`, `${HAND} t01 look; cat x`, `${HAND} t01 look && ls`, `${HAND} t01 type 5 "$(cat x)"`, `${HAND} t01 look > x`, `${HAND} serve`, `${HAND} t01 look\ncat x`, `cd C:/T/ut && cat hands.mjs`, '']) assert.ok(!onlyHands(no, 't01'), no);
   const use = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } });
   const log = [use('Bash', { command: `${HAND} t01 look` }), use('Read', { file_path: 'C:\\run\\testers\\t01\\003.jpg' }), use('Read', { file_path: 'C:/run/testers/t01/prompt.md' }), use('SubagentHandback', {}), 'not json',
     use('Read', { file_path: 'C:/run/testers/t02/003.jpg' }), use('Read', { file_path: 'C:/site/orders/js/api.js' }), use('Grep', { pattern: 'x' })].join('\n');

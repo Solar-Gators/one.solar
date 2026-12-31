@@ -116,12 +116,19 @@ export function cheatsIn(transcript, id, folder) {
   }
   return out;
 }
-/** Is this command nothing but the hands (of this tester)? What stands between quotes is only words. */
+/**
+ * Is this command nothing but the hands (of this tester)? What stands between quotes is only words. Several steps in one line are fine,
+ * and so is going to the hands' own folder (…/ut) first.
+ */
 export function onlyHands(command, id = '[\\w-]+') {
-  const text = String(command || '').trim();
-  const bare = text.replace(/'[^']*'/g, "''").replace(/"(?:\\.|[^"\\])*"/g, (m) => (/\$\(|`/.test(m) ? m : '""'));
-  if (/[;&|<>`\n]|\$\(/.test(bare)) return false;
-  return new RegExp(`^node\\s+("[^"$\`]*[\\\\/]hands\\.mjs"|'[^']*[\\\\/]hands\\.mjs'|[^\\s"']*[\\\\/]hands\\.mjs)\\s+['"]?${id}['"]?(\\s|$)`).test(text) && !new RegExp('hands\\.mjs["\']?\\s+serve').test(text);
+  const words = [];
+  const bare = String(command || '').trim().replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (m) => { if (m[0] === '"' && /\$\(|`/.test(m)) return m; words.push(m); return `\u0001${words.length - 1}\u0001`; });
+  const parts = bare.split(/\s*(?:&&|;|\n)\s*/).filter(Boolean).map((p) => p.replace(/\u0001(\d+)\u0001/g, (_, k) => words[k]));
+  if (!parts.length || /[|<>`]|\$\(|&(?!&)/.test(bare.replace(/&&/g, ''))) return false;
+  const home = /^cd\s+(["']?)[^"'$`]*[\\/]ut[\\/]?\1$/.test(parts[0]);
+  if (home) parts.shift();
+  const hands = home ? '(?:"[^"$`]*[\\\\/])?hands\\.mjs"?|(?:[^\\s"\']*[\\\\/])?hands\\.mjs' : '"[^"$`]*[\\\\/]hands\\.mjs"|\'[^\']*[\\\\/]hands\\.mjs\'|[^\\s"\']*[\\\\/]hands\\.mjs';
+  return parts.length > 0 && parts.every((p) => new RegExp(`^node\\s+(?:${hands})\\s+["']?(?!serve\\b)${id}["']?(?:\\s|$)`).test(p));
 }
 
 // ---- the report ------------------------------------------------------------------------------------------------------------

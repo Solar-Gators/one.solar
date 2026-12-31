@@ -34,6 +34,14 @@ done 'what you did'           you reached the goal, stop (if you were asked some
 give-up 'why'                 you can't, stop
 Add to every step:  --expect 'what you think will happen'  --last yes (or no, partly: did the step before do what you expected?)`;
 
+const optionsIn = (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim());
+/** A click on a drop-down: its list isn't part of the page and can't be photographed, so what it holds is told. Nothing else on the page notices. */
+export async function openList(page, n) {
+  const list = await page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n);
+  await list.evaluate((e) => e.focus());
+  return list.evaluate(optionsIn);
+}
+
 // ---- the tester's side: one command, one answer --------------------------------------------------------------------------
 export async function send(args) {
   const [tester, ...words] = args;
@@ -84,7 +92,7 @@ export function dateKeys(type, text) {
 
 // ---- the server ----------------------------------------------------------------------------------------------------------
 export async function startHands(run, { port = PORT, sitePort = port + 1, quietly = false, idle = 20 * 60_000 } = {}) {
-  const [{ chromium }, { stayHome, quiet }, { clipCheck }, world, { LAYOUTS, loadGoals }, eyes, { pack, unpack }, { readFaults }] = await Promise.all([
+  const [{ chromium }, { stayHome, quiet }, { clipCheck }, world, { LAYOUTS, loadGoals }, eyes, { pack, unpack }, { readFaults, readLayers, realCuts }] = await Promise.all([
     import('@playwright/test'), import('../../tests/e2e/helpers.mjs'), import('../../tests/e2e/fits.mjs'), import('./world.mjs'), import('./goals.mjs'), import('./screen.mjs'), import('../fake-wire.js'), import('./faults.mjs'),
   ]);
   process.env.TZ = 'America/New_York';
@@ -229,7 +237,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
   };
   /** Something in the page about the thing with this number. */
   const about = (t, n, fn, arg) => t.page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n).then((h) => h.evaluate(fn, arg));
-  const optionsOf = (t, n) => about(t, n, (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim()));
+  const optionsOf = (t, n) => about(t, n, optionsIn);
   const typing = (t) => t.page.evaluate(() => { const e = document.activeElement; return !!e && (e.isContentEditable || (e.matches('input, textarea') && !e.readOnly && !/^(button|submit|checkbox|radio|file)$/.test(e.type))); });
   const DO = {
     look: async () => {},
@@ -237,7 +245,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     click: async (t, what, twice) => {
       const i = target(t, what ?? no('Click what? Give a number.'));
       t.target = i;
-      if (i.select) { await about(t, i.n, (e) => e.focus()); const all = await optionsOf(t, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
+      if (i.select) { const all = await openList(t.page, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
       await press(t, i.point, /^(twice|double|2)$/.test(twice || '') ? 2 : 1);
     },
     type: async (t, ...words) => {
@@ -380,10 +388,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     const dead = nothing && action === 'click' && (samePicture || !!t.layout.touch) ? 'yes' : nothing && action === 'click' ? 'maybe' : undefined;
     // how the page itself is, once for every screen that looks different
     const faults = t.dialog || (d.same && t.n > 1) ? undefined : await t.page.evaluate(readFaults).catch(() => undefined);
-    if (faults) {   // an open window or menu lies over the page: that is what it is for
-      const open = await t.page.evaluate(() => [...document.querySelectorAll('dialog[open], [popover]:popover-open, [role=menu], [role=listbox], [role=dialog], details[open] > :not(summary)')].some((e) => e.checkVisibility() && getComputedStyle(e).position !== 'static')).catch(() => true);
-      faults.cut = (await t.page.evaluate(clipCheck).catch(() => [])).filter((x) => !/os-skip/.test(x.what) && x.kind !== 'a button on several lines' && !(open && x.kind === 'something lies over it'));
-    }
+    if (faults) faults.cut = realCuts(await t.page.evaluate(clipCheck).catch(() => []), await t.page.evaluate(readLayers).catch(() => ({ open: true, hinted: [] })));
     const i = t.target;
     appendFileSync(join(t.folder, 'steps.jsonl'), `${JSON.stringify({
       n: t.n, action, args, expect, last, miss: miss || undefined, dead, nothing: nothing || undefined, at: Date.now() - t.began, took: Date.now() - began,
