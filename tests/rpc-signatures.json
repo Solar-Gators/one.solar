@@ -1084,6 +1084,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_car_said": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
  "ai_work_create_one": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -1141,6 +1146,11 @@
  },
  "ai_work_line": {
   "args": "i pm_items",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_linked": {
+  "args": "p_kind text, p_ref uuid, p_short boolean",
   "returns": "jsonb",
   "anon": false
  },
@@ -1247,6 +1257,21 @@
  "ai_work_template": {
   "args": "p_name text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_text": {
+  "args": "x jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_texts": {
+  "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_ties": {
+  "args": "it pm_items, p_many boolean",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_work_told": {

@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (925)
+## Functions the website calls (930)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -212,7 +212,7 @@ Read: only through functions
 - `ai_take_from(part uuid)` → TABLE(location_id uuid, lot_id uuid, qty numeric, place tex… · 176:2629
 - `ai_takes(p jsonb)` → jsonb · 173:192
 - `ai_team_only()` → bool · 177:7
-- `ai_tools()` → jsonb · 133:27 · 130, without the Vault's tools for people the Vault isn't open to (they could only ever answer "not open")
+- `ai_tools()` → jsonb · 182:75 · 133's, without the tools that would refuse this person whatever they ask ("permissions" and "may" in ai_catal…
 - `ai_treasurer_line(request uuid)` → jsonb · 176:563 · needs `request.order`
 - `ai_trip(p text)` → uuid · 176:1209
 - `ai_trip_fields(t finance_trips, a jsonb)` → jsonb · 176:1880
@@ -237,6 +237,7 @@ Read: only through functions
 - `ai_work_cannot(ids uuid[], p jsonb)` → jsonb · 175:1596
 - `ai_work_car(name text)` → uuid · 175:2003
 - `ai_work_car_changes(a jsonb)` → jsonb · 175:2014
+- `ai_work_car_said(p text)` → uuid · 182:61 · The car somebody means, by its name or a part of it.
 - `ai_work_create_one(a jsonb)` → jsonb · 178:134 · 168's, for one item: priority, start, what done means, labels, helpers, parent and steps in the same call
 - `ai_work_days(starts date, ends date, repeat text, until date, from date, to date)` → TABLE(day date, end_day date) · 175:122
 - `ai_work_deleted(id text)` → jsonb · 175:1515
@@ -249,6 +250,7 @@ Read: only through functions
 - `ai_work_kinds(types uuid[])` → text · 175:2122
 - `ai_work_level(key text)` → text · 175:1789
 - `ai_work_line(i pm_items)` → jsonb · 175:115
+- `ai_work_linked(kind text, ref uuid, short bool)` → jsonb · 182:38 · The Workbench work linked to a record, as its page shows it (linkedProjectItems in orders/js/related.js): ope…
 - `ai_work_many(ids uuid[], c jsonb)` → jsonb · 175:1041
 - `ai_work_many_do(ids uuid[], p jsonb)` → jsonb · 175:1068
 - `ai_work_name(user uuid)` → text · 175:23
@@ -270,6 +272,9 @@ Read: only through functions
 - `ai_work_status_of(project uuid, name text)` → uuid · 175:101
 - `ai_work_steps(item uuid, said jsonb)` → uuid[] · 175:280
 - `ai_work_template(name text)` → uuid · 175:1903
+- `ai_work_text(x jsonb)` → text · 182:19 · Work as one line: "BAT-12 · Weld the tabs · Doing · due 2027-01-10 · Mel Member". For answers with several re…
+- `ai_work_texts(p jsonb)` → jsonb · 182:27 · The first 10 of a list, a line each, and how many more there are.
+- `ai_work_ties(it pm_items, many bool)` → jsonb · 182:50 · What an item hangs together with, for get_item: in full for one, a line each when several are opened at once.
 - `ai_work_told(user uuid)` → text · 175:28
 - `ai_work_type(project uuid, name text)` → uuid · 178:123 · 175's two: an AI that was told "epic" (an old chat, somebody's old habit) finds Project
 - `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
