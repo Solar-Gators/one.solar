@@ -29,6 +29,11 @@ export default [{
   // Optional. Changes this tester's copy before they start; what it returns is `w.start` in the checks.
   async prepare(db, w) { return { had: (await db.one('select count(*)::int as n from requests')).n }; },
 
+  // Optional: where the tester's page opens, when that isn't the home screen (after `prepare`; a link they were sent, a code they scanned).
+  // start: async (db, w) => '/events/#/events',
+  // Optional: the goal is to find something out. The tester is told to end with the answer; the checks read it in w.said.
+  // asks: true,
+
   // Did it work? Reads the database when they have stopped.
   async check(db, w) {
     const r = await db.one(`select * from requests where created_by = $1 and already_paid order by created_at desc limit 1`, [w.me.id]);
@@ -58,7 +63,8 @@ export default [{
 Tables and functions: [docs/reference/schema](../../docs/reference/schema/README.md). `date` columns come as `'2026-11-10'`.
 
 **`w`**: `w.me` (the person: `id`, `name`, `email`, `sub`, `division`, `roles`), `w.people.<key>` (the same for everybody), `w.things` (below),
-`w.today` = `'2026-11-10'`, `w.start` (from `prepare`). `now()` in the database is the pretend day, too.
+`w.today` = `'2026-11-10'`, `w.start` (what `prepare` returned), `w.said` (their words at the end, `''` if none), `w.seen` (the addresses they
+opened, in order). `now()` in the database is the pretend day, too.
 
 ## Steps in a par script
 Steps point at things by their **visible words**: `'New'` finds the control that says exactly that, else one that starts with it, else one
@@ -76,8 +82,9 @@ that contains it. With several: `'New#2'` is the second from the top. A box is f
 | `['file', 'receipt.jpg']` | Answers the computer's "choose a file" window. There are `receipt.jpg`, `photo.jpg`, `drawing.pdf` and `parts.csv`. |
 | `['answer', 'yes']` | Answers a question of the browser itself (rare). |
 | `['back']`, `['tab', '1']`, `['wait', '2']`, `['look']` | The browser's back button; another tab; seconds; only look. |
+| `['say', 'words']` | The last one, for a goal with `asks`: the answer. |
 
-Things have to be on the screen: scroll to them first, as a person would. `look` and `wait` aren't counted.
+Things have to be on the screen: scroll to them first, as a person would. `look`, `wait` and `say` aren't counted.
 Try one: `node tools/usability/run.mjs par orders-money-back` (`--layout phone`; `--show` prints what the hands see after each step;
 `--stop 4` stops after four steps). It says `done`, or which step couldn't be done and what was on the screen.
 

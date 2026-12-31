@@ -7,6 +7,8 @@
  *                            migration in an in-browser Postgres, PGlite) as orders/js/supabase.js. Data stays in your
  *                            browser. The real database can't be reached: its address is taken out of everything this
  *                            server sends (LIVE_HOST below), and the browser is told to refuse other sites (PRACTICE_CSP).
+ *   --team=<file>            with --fake and PRACTICE_DB=server: every new browser starts from this database instead of an empty one
+ *                            (tools/usability/hands.mjs)
  */
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -63,8 +65,10 @@ function forPractice(path, body) {
  * here, and hands the result to new browsers as a tarball. It's rebuilt when a migration changes.
  */
 const migrationNames = async () => (await readdir(join(ROOT, 'supabase/migrations'))).filter((f) => f.endsWith('.sql')).sort();
+const TEAM = process.argv.find((a) => a.startsWith('--team='))?.slice(7);
 let snapshot = null; // { key, blob: Promise<Buffer> }
 async function fakeSnapshot() {
+  if (TEAM) return (snapshot ||= { blob: readFile(TEAM) }).blob;
   const src = await readFile(join(ROOT, 'tools/fake-supabase.js'), 'utf8');
   const stub = src.match(/const STUB = `([\s\S]*?)`;/)[1];
   const names = await migrationNames();
@@ -115,6 +119,11 @@ createServer(async (req, res) => {
   if (here && path === '/__fake/sql' && req.method === 'POST') {
     const answer = await here.ask(req, await bodyOf(req)).catch((e) => JSON.stringify({ error: { message: String(e.message || e) } }));
     res.writeHead(200, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }).end(answer);
+    return;
+  }
+  if (here && TEAM && path === '/__fake/keep' && req.method === 'POST') {
+    const whole = await here.whole(req).catch((e) => String(e.message || e));
+    res.writeHead(typeof whole === 'string' ? 500 : 200, { 'Content-Type': 'application/gzip', 'Cache-Control': 'no-store' }).end(whole);
     return;
   }
   if (here && path === '/__fake/reset' && req.method === 'POST') {

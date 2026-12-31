@@ -9,9 +9,9 @@ export const LAYOUTS = {
 };
 export const APPS = ['Home', 'Orders', 'Finances', 'Sponsors', 'Admin', 'People', 'Inbox', 'Workbench', 'Inventory', 'Events', 'Solar Evals', 'Alumni hub', 'GatorWire', 'CE Scope Map', 'My account', 'Sign in', 'Help'];
 /** What a tester (and a par script) can do. The first word of each step in `par`. */
-export const ACTIONS = ['look', 'click', 'type', 'choose', 'key', 'scroll', 'hover', 'drag', 'back', 'file', 'answer', 'tab', 'wait'];
-/** Looking and waiting are not steps towards the goal. */
-export const COUNTED = ACTIONS.filter((a) => !['look', 'wait'].includes(a));
+export const ACTIONS = ['look', 'click', 'type', 'choose', 'key', 'scroll', 'hover', 'drag', 'back', 'file', 'answer', 'tab', 'wait', 'say'];
+/** Looking, waiting and the answer at the end are not steps towards the goal. */
+export const COUNTED = ACTIONS.filter((a) => !['look', 'wait', 'say'].includes(a));
 
 /** The steps of the par script for one layout. */
 export const parOf = (goal, layout) => (typeof goal.par === 'function' ? goal.par({ layout }) : goal.par);
@@ -28,6 +28,7 @@ export function faults(goal) {
   need(typeof goal.check === 'function', 'check: a function');
   need(!goal.mustNot || typeof goal.mustNot === 'function', 'mustNot: a function');
   need(!goal.prepare || typeof goal.prepare === 'function', 'prepare: a function');
+  need(!goal.start || typeof goal.start === 'function', 'start: a function that gives an address');
   need(goal.par, 'par: the steps, or a function that gives them');
   if (goal.par && Array.isArray(goal.layouts)) for (const l of goal.layouts) {
     const steps = parOf(goal, l);

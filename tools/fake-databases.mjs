@@ -98,6 +98,13 @@ export function databases(blob, { running = RUNNING, forgetAfter = FORGET_AFTER,
       used.get(name)?.db?.end();
       used.delete(name);
     },
+    /** All that is in this browser's database, to look at later (tools/usability/hands.mjs). Its next question goes on from there. */
+    async whole(req) {
+      const u = used.get(nameOf(req));
+      if (!u) throw new Error('This browser has no practice database.');
+      if (u.db) [u.kept, u.db] = [u.db.putAway(), null];
+      return Buffer.from(await u.kept);
+    },
     /** For the test. */
     count: () => ({ running: [...used.values()].filter((u) => u.db).length, putAway: [...used.values()].filter((u) => u.kept).length }),
   };
