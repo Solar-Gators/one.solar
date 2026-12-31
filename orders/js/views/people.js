@@ -10,12 +10,14 @@
  */
 import { handOver, mayHandOver } from './handOver.js';
 import { supabase } from '../supabase.js';
+import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { esc, isDeleted, fmtDate, fmtMoney, initials, stateBadge, round2, STATUS } from '../ui.js';
+import { bindCopyButtons, copyButton, errorBox, esc, isDeleted, moreMenu, fmtDate, fmtMoney, initials, stateBadge, round2, STATUS } from '../ui.js';
 import { calendarTile, dateChip, statusShape, vendorTile } from '../../../shared/look.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
 import { spaceNames } from '../spaceNames.js';
+import { toast } from '../../../shared/toast.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const ok = (res) => {
@@ -120,6 +122,7 @@ async function loadPerson(id, config) {
     spaceHtml,
     profile,
     roles: memberRoles((roles || []).map((r) => r.role)),
+    onTeam: (roles || []).some((r) => r.role === 'member') && !(roles || []).some((r) => r.role === 'alumni'),
     org: org.byPerson.get(id) || [],
     work: work && work.map((w) => ({ ...w, project: proj.get(w.project_id), status: stat.get(w.status_id) || '' })),
     requests: requests && reqs,
@@ -258,6 +261,19 @@ export async function renderPerson(el, { params, config, rerender }) {
   const since = p.profile.accepted_at || p.profile.created_at;
   const teams = `https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(p.profile.email)}`;
 
+  const writable = !p.me && !isDeleted(p.profile);   // who may write to them may read the address
+  const mayDeactivate = writable && p.onTeam && auth.hasRole('admin');   // the same thing as People → the pencil → Leaving?
+  const deactivate = async (button) => {
+    const fail = (err) => { const box = el.querySelector('[data-errors]'); box.innerHTML = errorBox(err); box.scrollIntoView({ block: 'nearest' }); };
+    try {
+      const [{ personActions }, people] = await Promise.all([import('./personEdit.js'), api.listProfiles()]);
+      const who = people.find((x) => x.id === id);
+      if (who) await personActions({ people, failed: fail, done: async (message) => { await rerender(); toast(message); } }).deactivate(who, button);
+    } catch (err) {
+      fail(err);
+    }
+  };
+
   el.innerHTML = `
     <div class="os-person-page">
       <span hidden data-crumb="${esc(name)}"></span>
@@ -265,6 +281,7 @@ export async function renderPerson(el, { params, config, rerender }) {
         <span class="os-avatar os-avatar-xl" aria-hidden="true">${esc(initials(name))}</span>
         <div class="os-phead-text">
           <h1>${esc(name)}</h1>
+          ${writable ? `<p class="os-phead-mail">${esc(p.profile.email)} ${copyButton(p.profile.email, 'email address', { keep: true })}</p>` : ''}
           <div class="os-phead-meta">
             ${roleLabels(p.roles).map((r) => `<span class="os-tag os-tag-blue">${esc(r)}</span>`).join('')}
             ${p.org.map((o) => `<span class="os-tag">${esc(o.name)}</span>`).join('')}
@@ -272,10 +289,12 @@ export async function renderPerson(el, { params, config, rerender }) {
           </div>
         </div>
         <div class="os-phead-actions">
-          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : isDeleted(p.profile) ? '<span class="muted small">Their account was deleted</span>' : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
+          ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : !writable ? '<span class="muted small">Their account was deleted</span>' : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
           <a class="btn btn-secondary" href="mailto:${esc(p.profile.email)}">Email</a>`}
+          ${mayDeactivate ? moreMenu(['<button type="button" class="danger-link" data-deactivate>Deactivate…</button>'], `More for ${name}`) : ''}
         </div>
       </header>
+      <div data-errors></div>
       ${statsHTML(p)}
       <div class="os-ptabs" role="tablist" aria-label="${esc(name)}">
         ${tabs.map(([k, label]) => `<button type="button" role="tab" id="ptab-${k}" aria-controls="ptab-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${esc(label)}${counts[k] != null ? `<span class="os-count-n">${counts[k]}</span>` : ''}</button>`).join('')}
@@ -283,7 +302,10 @@ export async function renderPerson(el, { params, config, rerender }) {
       <section id="ptab-panel" role="tabpanel" aria-labelledby="ptab-${tab}" class="os-ptab-panel">${tabBody(tab, p, only)}</section>
     </div>`;
 
+  bindCopyButtons(el);
   el.addEventListener('click', async (e) => {
+    const off = e.target.closest('[data-deactivate]');
+    if (off) return deactivate(off);
     const go = e.target.closest('[data-go-tab]');
     if (go) {
       show(go.dataset.goTab, false, go.dataset.only);

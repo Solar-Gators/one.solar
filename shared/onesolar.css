@@ -1308,6 +1308,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .os-phead-text { display: grid; gap: 6px; flex: 1 1 280px; min-width: 0; }
 .os-phead h1 { margin: 0; font-size: 24px; }
+.os-phead-mail { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.os-phead-mail .copy-btn { opacity: 1; }
 .os-phead-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .os-phead-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .os-pstats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--r-lg, 8px); background: var(--surface); }
