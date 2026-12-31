@@ -5,7 +5,7 @@
  *   node tests/inventorySimple.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, placeCode } from '../orders/js/inventory/simple.js';
+import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, placeCode, orderedThatFit } from '../orders/js/inventory/simple.js';
 import { PRESETS, presetsLeft, presetNamed } from '../orders/js/inventory/presets.js';
 
 let passed = 0;
@@ -79,6 +79,21 @@ test('an ordered line: its link, one part-number match, or exactly the same name
   assert.equal(matchLine({ item_name: 'PL 3X' }, items), null);
   assert.equal(matchLine({ item_name: 'Old' }, items), null);
   assert.equal(matchLine({ item_name: '' }, items), null);
+});
+
+test('what is on order is found by its name in any form and order, else by the title of its request', () => {
+  const l = (request_number, title, item_name, more = {}) => ({ request_number, title, item_name, status: 'Ordered', part_number: '', vendor: 'V', ...more });
+  const lines = [l('S1', 'Cell spacers', '3D printed cell spacer'), l('S1', 'Cell spacers', 'Kapton tape'), l('S2', 'Fan mount', 'M4 inserts', { part_number: '94180A' }), l('S2', 'Fan mount', 'PETG'), l('S3', 'Cell spacers', 'Old', { status: 'Received' })];
+  const loose = [{ request_number: 'S4', title: 'Brake order', vendor: 'V', lines: ['Batteries'] }];
+  const find = (q) => orderedThatFit(q, { lines, loose }).map((x) => [x.number, x.name, x.title].filter(Boolean).join('|'));
+  for (const q of ['cell spacers', 'spacers cell', 'Spacer', 'printed spacers', 'cell spac']) assert.deepEqual(find(q), ['S1|3D printed cell spacer'], q);
+  assert.deepEqual(find('fan mounts'), ['S2|M4 inserts|Fan mount', 'S2|PETG|Fan mount']);
+  assert.deepEqual(find('mount petg'), ['S2|PETG|Fan mount']);
+  assert.deepEqual(find('94180'), ['S2|M4 inserts']);
+  assert.deepEqual(find('battery'), ['S4|Batteries']);
+  assert.deepEqual(find('brakes'), ['S4|Batteries|Brake order']);
+  for (const q of ['', '  ', 'old', 'cell banana', '-']) assert.deepEqual(find(q), [], q);
+  assert.deepEqual(orderedThatFit('x', {}), []);
 });
 
 test('packs: the line\'s own link, else the pack size saved with the part number, else one for one', () => {

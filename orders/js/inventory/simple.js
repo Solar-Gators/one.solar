@@ -3,6 +3,7 @@
  * functions (tested in Node: tests/inventorySimple.test.mjs); the database still decides what's allowed.
  */
 import { lotProblem, firstExpiringFirst } from './core.js';
+import { stem, wordsOf } from '../../../shared/find-words.js';
 
 /** "Running low" also means it will run out within this many days at the rate it's being used. */
 export const SOON_DAYS = 21;
@@ -116,6 +117,27 @@ export function matchLine(line, items) {
   if (line.suggest?.length === 1) return line.suggest[0].item_id;
   const same = items.filter((i) => i.status !== 'archived' && plain(i.name) === plain(line.item_name) && plain(i.name));
   return same.length === 1 ? same[0].id : null;
+}
+
+/**
+ * The search box, for what isn't on a shelf yet: lines on order (inventory_order_lines) and what came but wasn't put away
+ * (arrivedNotStored). Every word has to fit, in any order and in any form ("spacers" finds "spacer"): in the line's name or part
+ * number, or, when no line of that order fits, together with the title of its request. Then `title` says so. What fits itself is first.
+ */
+export function orderedThatFit(q, { lines = [], loose = [] }, max = 5) {
+  const typed = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!typed.length) return [];
+  const fits = (...of) => {
+    const text = of.join(' ').toLowerCase(), stems = new Set(wordsOf(text).map(stem));
+    return typed.every((w) => text.includes(w) || (wordsOf(w).length > 0 && wordsOf(w).every((x) => stems.has(stem(x)))));
+  };
+  const came = loose.flatMap((r) => r.lines.map((name) => ({ name, title: r.title, number: r.request_number, vendor: r.vendor, here: true })));
+  const has = new Set(came.map((x) => `${x.number} ${x.name}`));
+  const all = [...came, ...lines.filter((l) => l.status === 'Ordered' && !has.has(`${l.request_number} ${l.item_name}`))
+    .map((l) => ({ name: l.item_name, part: l.part_number || '', title: l.title, number: l.request_number, vendor: l.vendor, here: !!l.arrived_on, on: l.ordered_on }))];
+  const own = all.filter((x) => fits(x.name, x.part || '')), found = new Set(own.map((x) => x.number));
+  const byTitle = all.filter((x) => !found.has(x.number) && fits(x.title || '', x.name, x.part || ''));
+  return [...own.map(({ title, part, ...x }) => x), ...byTitle.map(({ part, ...x }) => x)].slice(0, max);
 }
 
 /**

@@ -250,6 +250,14 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
   await expect(found.locator('.os-tile')).toHaveCount(1);
   await expect(found.getByRole('link')).toHaveAttribute('href', /orders\/#\/requests\/SG27-903$/);
   await expect(page.locator('.shelf .empty')).toHaveCount(0);
+  // the line has another name than its request: any form of the words finds it, the title only shows when nothing else fits
+  await request(page, me, ce, 907, 'Pack holders', 'Ordered', [['3D printed cell clip', 40, 0.6]]);
+  await page.reload();
+  await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+  await page.fill('[data-q]', 'clips cell');
+  await expect(found).toContainText(/3D printed cell clip\s*On order \(SG27-907, [^)]+\)\. Is it here\?/);
+  await page.fill('[data-q]', 'pack holder');
+  await expect(found).toContainText(/3D printed cell clip\s*On order \(SG27-907, [^)]+\), under “Pack holders”\. Is it here\?/);
   await page.fill('[data-q]', 'nothing like it');
   await expect(page.locator('.shelf .empty')).toHaveText('Nothing called "nothing like it".');
 

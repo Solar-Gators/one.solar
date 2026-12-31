@@ -11,7 +11,7 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { isLead, pageLayout } from '../../pageLayout.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
-import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
+import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf, orderedThatFit } from '../../inventory/simple.js';
 import { placesOf, drawingSvg } from '../../inventory/places.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks, attributionFields, bindAttribution, myStart } from './kit.js';
 import { matches } from './items.js';
@@ -134,17 +134,10 @@ export async function renderInvShelf(el, ctx) {
       .then(([l, a]) => { coming = { lines: l, loose: a }; if (el.isConnected) draw(); })
       .catch((err) => { console.error(err); coming = null; });   // the next letter asks again
   };
-  const onOrder = () => {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const fits = (...of) => words.every((w) => of.join(' ').toLowerCase().includes(w));
-    const came = (coming?.loose || []).flatMap((r) => r.lines.filter((name) => fits(name)).map((name) => ({ name, number: r.request_number, vendor: r.vendor, here: true })));
-    const has = new Set(came.map((x) => `${x.number} ${x.name}`));
-    const still = (coming?.lines || []).filter((l) => l.status === 'Ordered' && fits(l.item_name, l.part_number || '') && !has.has(`${l.request_number} ${l.item_name}`))
-      .map((l) => ({ name: l.item_name, number: l.request_number, vendor: l.vendor, here: !!l.arrived_on, on: l.ordered_on }));
-    return [...came, ...still].slice(0, 5);
-  };
+  const onOrder = () => orderedThatFit(q, coming || {});
+  const under = (x) => (x.title ? `, under “${esc(x.title)}”` : '');   // only when that is what fits
   const orderedRow = (x) => `<li class="shelf-ordered">${shopTile(x.vendor)}<div><strong>${esc(x.name)}</strong>
-      <div class="muted small">${x.here ? `Here, but not on a shelf in Inventory yet (${esc(x.number)})` : `On order (${esc(x.number)}${x.on ? `, ${listDate(x.on)}` : ''}). Is it here?`}</div></div>
+      <div class="muted small">${x.here ? `Here, but not on a shelf in Inventory yet (${esc(x.number)})${under(x)}` : `On order (${esc(x.number)}${x.on ? `, ${listDate(x.on)}` : ''})${under(x)}. Is it here?`}</div></div>
     <a class="btn btn-sm" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(x.number)}`))}" aria-label="${esc(`Open the order for ${x.name}`)}">Open the order</a></li>`;
 
   const shown = () => items.filter((i) => (q ? matches(i, q) : shownPlace ? shownPlace.items.has(i.id) : view === 'all' || (view === 'chem' ? chem.has(i.id) : isLow(i))));
