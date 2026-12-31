@@ -202,7 +202,7 @@ await test('who may see it: the cancel box tells the amounts only to people who 
   const o = await order([100, 50, 25]);
   await refund(o, 40);
   await db.query(`update request_items set arrived_on = os_today() where request_id = $1 and position < 2`, [o.id]);
-  assert.deepEqual(await by(tia, 'cancel_facts', o.id), { total: 175, refunded: 40, here: ['Part 1', 'Part 2'] });
+  assert.deepEqual(await by(tia, 'cancel_facts', o.id), { total: 175, refunded: 40, here: ['Part 1', 'Part 2'], too_late: null });
   assert.equal((await by(bea, 'cancel_facts', o.id)).refunded, null);
   await assert.rejects(by(mel, 'cancel_facts', o.id), /does not allow/);
   assert.deepEqual(await by(mel, 'finance_refunds'), []);
