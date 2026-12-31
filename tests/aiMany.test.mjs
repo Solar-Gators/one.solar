@@ -285,32 +285,85 @@ await test('dependencies, links, shifts, budget lines: each says what was there'
   assert.match((await list(mel, 'orders_budget_line', [{ order: orders[0], line: 'Cells' }])).error, /can't do that/);
 });
 
-await test('one line for a list stays: the next news about an item, an undo or a deleted item doesn\'t take the others along', async () => {
-  const mine = () => all('select kind, title, body, item_id from pm_notifications where user_id = $1 and read_at is null order by id', [mel]);
-  const four = [];
-  for (let n = 0; n < 4; n++) four.push((await make(`Kept ${n}`, { owner_id: mel })).key);
+/** The Inbox of one person: title, what is in the line, unread. */
+const inboxOf = async (uid) => { const v = await t.by(uid, 'my_updates'); assert.equal(v.unread, v.items.filter((x) => x.unread).length, 'the count is of what is shown'); return v.items; };
+
+await test('one line for a list: counted and named when it is shown; later news, an undo or a deleted item leaves the others', async () => {
+  const mk = async (name, n) => { const out = []; for (let k = 0; k < n; k++) out.push((await make(`${name} ${k}`, { owner_id: mel })).key); return out; };
+  const start = (l) => many(lea, 'workbench_change_item', l.map((id) => ({ id, changes: { state: 'start' } })));
+  const four = await mk('Kept', 4);
   await db.query('delete from pm_notifications');
-  await many(lea, 'workbench_change_item', four.map((id) => ({ id, changes: { state: 'start' } })));
-  let got = await mine();
-  assert.deepEqual([got.length, got[0].title], [1, '4 items were moved'], J(got));
-  assert.ok(four.every((k) => got[0].body.includes(k)), 'and it names each');
-  assert.equal((await t.by(mel, 'my_updates')).items[0].title, '4 items were moved', 'the Inbox shows it');
-  await t.does(lea, 'workbench_undo_move', { item: four[0] });
+  await start(four);
+  let got = await inboxOf(mel);
+  assert.deepEqual([got.length, got[0].title, got[0].list.length], [1, '4 items were moved', 4], J(got));
+  assert.ok(four.every((k, n) => got[0].list[n].title.startsWith(`${k} · `) && got[0].list[n].href.endsWith(k)), J(got));
+  // later news about one: a line of its own, and the four stay
   await t.does(lea, 'workbench_change_item', { id: four[1], changes: { state: 'In Review' } });
-  await many(lea, 'workbench_change_item', four.slice(2).map((id) => ({ id, changes: { state: 'In Review' } })));
+  got = await inboxOf(mel);
+  assert.deepEqual(got.map((x) => x.list?.length ?? 1).sort(), [1, 4], J(got));
+  // undone, deleted, and in the end one: then it is a line about that item
+  await t.does(lea, 'workbench_undo_move', { item: four[0] });
   await db.query('delete from pm_items where key = $1', [four[3]]);
-  assert.equal((await mine()).filter((x) => x.title === '4 items were moved' && x.body === got[0].body).length, 1, J(await mine()));
-  // the other two kinds: joined, then something new about the first item of each
+  got = await inboxOf(mel);
+  assert.ok(got.some((x) => x.title === '2 items were moved') && !J(got).includes(four[3]), J(got));
+  await db.query('delete from pm_items where key = $1', [four[1]]);
+  got = await inboxOf(mel);
+  assert.deepEqual([got.length, got[0].list, got[0].href], [1, null, `projects/#/projects/item/${four[2]}`], J(got));
+  // read as one
+  const three = await mk('Read', 3);
+  await db.query('delete from pm_notifications');
+  await start(three);
+  await t.by(mel, 'my_updates_read', [(await inboxOf(mel))[0].id]);
+  assert.equal((await t.by(mel, 'my_updates')).unread, 0);
+  // the other kinds
   await db.query('delete from pm_notifications');
   const [a, b] = [await row(items[20]), await row(items[21])];
-  for (const kind of ['dependency', 'automation']) {
+  for (const [kind, title] of [['dependency', 'News about 2 of your items'], ['automation', '2 messages from a Space\'s rules']]) {
     await db.exec(`do $t$ begin perform set_config('request.jwt.claims', '{"sub": "${lea}", "role": "authenticated", "client_id": "client-ai"}', true); perform set_config('request.jwt.claim.sub', '${lea}', true);
       perform pmx_notify(array['${mel}'::uuid], '${kind}', '${a.id}', 'First', ''); perform pmx_notify(array['${mel}'::uuid], '${kind}', '${b.id}', 'Second', ''); perform ai_many_tell(); end $t$`);
-    await db.exec(`select pmx_notify(array['${mel}'::uuid], '${kind}', '${a.id}', 'Later', ''), pmx_notify(array['${mel}'::uuid], '${kind}', '${b.id}', 'Later', '')`);
-    got = (await mine()).filter((x) => x.kind === kind);
-    assert.equal(got.length, 3, J(got));
-    assert.ok(got[0].body.includes(`${a.key} · First`) && got[0].body.includes(`${b.key} · Second`), J(got));
+    await db.exec(`do $t$ begin perform set_config('request.jwt.claims', '{"sub": "${lea}", "role": "authenticated"}', true); perform set_config('request.jwt.claim.sub', '${lea}', true); perform pmx_notify(array['${mel}'::uuid], '${kind}', '${a.id}', 'Later', ''); end $t$`);
+    got = (await inboxOf(mel)).filter((x) => x.kind === kind);
+    assert.deepEqual(got.map((x) => x.title).sort(), [title, 'Later'].sort(), J(got));
+    assert.deepEqual(got.find((x) => x.list).list.map((x) => x.title), [`${a.key} · First`, `${b.key} · Second`]);
   }
+});
+
+await test('the Inbox shows only items the person can open now, on the site and through their AI', async () => {
+  const keys = [];
+  for (let n = 0; n < 3; n++) { keys.push((await make(`Plan ${n}`)).key); await t.does(bea, 'record_watch', { kind: 'item', record: keys[n], on: true }); }
+  await db.query('delete from pm_notifications');
+  await many(lea, 'workbench_change_item', keys.map((id) => ({ id, changes: { state: 'start' } })));
+  await t.does(lea, 'workbench_change_item', { id: keys[0], changes: { state: 'In Review' } });
+  assert.equal((await inboxOf(bea)).length, 2);
+  const none = async (why) => { assert.deepEqual(await inboxOf(bea), [], why); const said = await t.good(bea, 'look_up', { name: 'inbox_updates' }); assert.ok(!/Plan|MP-/.test(J(said)) && !said.unread, J(said)); };
+  await db.query(`update pm_projects set visibility = 'private' where id = $1`, [pack.id]);
+  await db.query('delete from pm_people where user_id = $1', [bea]);
+  await none('the Space is private now');
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [pack.id]);
+  assert.equal((await inboxOf(bea)).length, 2, 'nothing was thrown away');
+  // one of the three went to a Space they can't see
+  await db.query('update pm_items set project_id = $1, type_id = $2 where key = $3', [hidden.id, await typeOf(hidden.id), keys[0]]).catch(async () => db.query('delete from pm_items where key = $1', [keys[0]]));
+  const left = await inboxOf(bea);
+  assert.deepEqual([left.length, left[0].title], [1, '2 items were moved'], J(left));
+  assert.ok(!J(left).includes(keys[0]));
+  await db.query('delete from pm_items where key = any($1)', [keys]);
+  await none('and none left is no line');
+  // a line without an item, from before, stays
+  await db.query(`insert into pm_notifications (user_id, project_id, kind, title) values ($1, $2, 'status', '4 items were moved')`, [bea, pack.id]);
+  assert.equal((await inboxOf(bea))[0].title, '4 items were moved');
+  await db.query('delete from pm_notifications');
+});
+
+await test('mentions in a list: one line in the Inbox and no email', async () => {
+  await db.query('delete from pm_notifications');
+  await db.query('delete from notification_outbox');
+  const keys = [];
+  for (let n = 0; n < 3; n++) keys.push((await make(`Asked ${n}`)).key);
+  const r = await many(lea, 'workbench_change_item', keys.map((id) => ({ id, changes: { done_means: '@Sam Second agrees' } })));
+  assert.ok(r.did.every((x) => /^Updated MP-\d+\.$/.test(x.done)), J(r));
+  const got = await inboxOf(sam);
+  assert.deepEqual([got.length, got[0].title, got[0].list.map((x) => x.title)], [1, 'Lea Leads mentioned you on 3 items', keys.map((k, n) => `${k} · Asked ${n}`)], J(got));
+  assert.equal((await all('select 1 from notification_outbox')).length, 0);
 });
 
 await test('a list of one is a change like any other: the answer, the email, an approval; a longer one says "in their Inbox"', async () => {

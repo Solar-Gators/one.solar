@@ -304,10 +304,13 @@ as $$
     when p_said = 'Please fix the following:' then p_said || ' ' || replace(coalesce(p_detail, ''), E'\n', ' ') else p_said end   -- 168: the order form's list
 $$;
 
+alter table public.pm_notifications add column if not exists batch bigint;
+comment on column public.pm_notifications.batch is 'News of one list (185): the lines with the same number are shown as one. Each keeps its own item, so what is shown is counted and named at that moment.';
+
 /**
- * Tells people once about a list. The Inbox makes one line of everything somebody was given or that was changed at the same moment (105); this does it for the
- * other kinds, one line for each Space, and puts messages about sponsors and shifts together. Only what this very call wrote.
- * The one line belongs to no single item: with an item on it, that item's next news would be written over it (pmx_notify), and undoing that one move would take it away.
+ * Tells people once about a list. The Inbox makes one line of everything somebody was given or that was changed at the same moment (105). The other kinds get
+ * a number in common here, and my_updates_116 shows them as one line for each Space (mentions: one for the person). Messages about sponsors and shifts are
+ * put together. Only what this very call wrote.
  */
 create or replace function public.ai_many_tell()
 returns void language plpgsql security definer set search_path = public, pg_temp
@@ -315,11 +318,10 @@ as $$
 declare g record;
 begin
   if ai_client() is null then return; end if;
-  for g in select user_id, kind, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(coalesce((select i.key || ' · ' from pm_items i where i.id = item_id), '') || title, '; ' order by id) as said from pm_notifications
-    where created_at = now() and read_at is null and item_id is not null and kind in ('status', 'dependency', 'automation') group by user_id, project_id, kind having count(*) > 1 loop
-    update pm_notifications set title = case g.kind when 'status' then g.n || ' items were moved' when 'dependency' then 'News about ' || g.n || ' of your items' else g.n || ' messages from this Space''s rules' end, body = left(g.said, 2000), item_id = null where id = g.id;
-    delete from pm_notifications where id = any(g.ids) and id <> g.id;
-  end loop;
+  update pm_notifications n set batch = x.batch from (
+    select id, min(id) over w as batch, count(*) over w as n from pm_notifications
+    where created_at = now() and read_at is null and kind in ('status', 'dependency', 'automation', 'mentioned')
+    window w as (partition by user_id, kind, case when kind <> 'mentioned' then project_id end)) x where x.id = n.id and x.n > 1;
   for g in select recipient_id, channel, event, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(distinct payload ->> 'sponsor', ', ') as names, string_agg(payload ->> 'details', ' ' order by id) as said from notification_outbox
     where created_at = now() and status = 'pending' and event in ('sponsor_update', 'event_schedule', 'project_update') group by recipient_id, channel, event having count(*) > 1 loop
     update notification_outbox set payload = case when g.event = 'sponsor_update' then (payload - array['stage', 'amount', 'kind']) || jsonb_build_object('sponsor', g.n || ' sponsors', 'what', left('changes on ' || g.names, 600), 'path', '/sponsors')
@@ -455,6 +457,18 @@ begin
     ('public.ai_catalog()', $x$waits until the person confirms it on the website.","props":{"name":{"type":"string","maxLength":80},"fields":{"type":"object","any":true}}$x$,
       $x$waits until the person confirms it on the website.","props":{"name":{"type":"string","maxLength":80},"fields":{"type":"object","any":true},"list":{"type":"array","maxItems":25,"items":{"any":true},"description":"Up to 25 times fields at once, where abilities says so"},"again":{"type":"boolean","quiet":true}}$x$),
     ('public.ai_catalog()', $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]}$x$, $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"again":{"type":"boolean","quiet":true}},"required":["title"]}$x$),
+    -- the Inbox: one line for what a list told somebody, and only about items this person can open now. One query, as before; the count of unread ones is of what it shows
+    ('public.my_updates_116()', $x$else n.id::text end as grp$x$, $x$when n.batch is not null then 'list|' || n.batch else n.id::text end as grp$x$),
+    ('public.my_updates_116()', $x$      left join pm_items i on i.id = n.item_id),$x$, $x$      left join pm_items i on i.id = n.item_id
+      where n.item_id is null or i.id is not null),$x$),
+    ('public.my_updates_116()', $x$jsonb_build_object('title', item_key || ' · ' || item_title,$x$, $x$jsonb_build_object('title', item_key || ' · ' || case when kind in ('status', 'dependency', 'automation') then title else item_title end,$x$),
+    ('public.my_updates_116()', $x$ || ' gave you ' || n || ' items'$x$, $x$ || ' gave you ' || n || ' items'
+                  when kind = 'mentioned' then coalesce(nullif(actor_name, ''), 'Someone') || ' mentioned you on ' || n || ' items' when kind = 'status' then n || ' items were moved'
+                  when kind = 'dependency' then 'News about ' || n || ' of your items' when kind = 'automation' then n || ' messages from a Space''s rules'$x$),
+    ('public.my_updates_read(text[])', $x$    or (n.kind in ('assigned', 'updated') and exists$x$, $x$    or (n.batch is not null and exists (select 1 from pm_notifications f where f.user_id = auth.uid() and 'n' || f.id = any(p_ids) and f.batch = n.batch))
+    or (n.kind in ('assigned', 'updated') and exists$x$),
+    -- later news about an item isn't written over its place in such a line
+    ('public.pmx_notify(uuid[], text, uuid, text, text)', $x$and read_at is null and created_at > now() - interval '10 minutes'$x$, $x$and read_at is null and batch is null and created_at > now() - interval '10 minutes'$x$),
     -- the runner: a list, and which record
     ('public.ai_run(text, jsonb)', $x$declare b jsonb := ai_begin(p_tool, p_args); a jsonb := coalesce(p_args, '{}');$x$, $x$declare a jsonb := ai_single(p_tool, coalesce(p_args, '{}')); b jsonb := ai_begin(p_tool, a);$x$),
     ('public.ai_work_told(uuid)', $x$|| ' was told.' end$x$, $x$|| case when current_setting('pm.quiet', true) = '1' then ' was told in their Inbox.' else ' was told.' end end$x$),
