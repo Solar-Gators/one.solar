@@ -33,4 +33,17 @@ test('a question that offers "Cancel…" has other words on the button that does
   assert.ok(found >= 5, `only ${found} found: do the questions look different now?`);
 });
 
+test('a box that must be filled in has the red star of Orders: Finances, and Share with alumni', () => {
+  let found = 0;
+  for (const f of files.filter((x) => /views\/finance\w*\.js$/.test(x))) {
+    for (const [, label, control] of readFileSync(ROOT + f, 'utf8').matchAll(/<label for="[\w-]+">((?:(?!<\/label>).)*)<\/label>(?:<div class="os-tile-in">.*?(?=<input))?(<(?:input|select|textarea)\b(?:\$\{(?:[^{}]|\{[^{}]*\})*\}|[^>$]|\$(?!\{))*>)/g)) {
+      const must = /\brequired\b/.test(control);
+      found += must;
+      assert.equal(label.includes('class="req"'), must, `${f}: ${label}`);
+    }
+  }
+  assert.ok(found >= 14, `only ${found} found: do the forms look different now?`);
+  assert.match(readFileSync(`${ROOT}sgaa/show.js`, 'utf8'), /const MUST = \['title', 'summary', 'missing'\]/);
+});
+
 console.log(`\n${passed} passed`);

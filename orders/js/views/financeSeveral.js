@@ -42,7 +42,7 @@ async function plan(what, list, s) {
   }
   if (what === 'category') {
     const to = await pickDialog({ title: `Category for ${plural(list.length, 'purchase')}`, ok: 'Save',
-      body: `<div class="field"><label for="sv-cat">Category</label><input id="sv-cat" name="category" maxlength="80" list="sv-cats" autocomplete="off" required><datalist id="sv-cats">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>`,
+      body: `<div class="field"><label for="sv-cat">Category <span class="req">*</span></label><input id="sv-cat" name="category" maxlength="80" list="sv-cats" autocomplete="off" required><datalist id="sv-cats">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>`,
       read: (f) => {
         const v = f.elements.category.value.trim();
         if (!v) throw new Error('Pick or type a category.');

@@ -54,9 +54,9 @@ export async function moveMoney({ table, reloadConfig, rerender }, from = '') {
   const budgeted = named.filter((r) => r.budget);
   const moved = await pickDialog({ title: 'Move money between categories', ok: 'Move it',
     body: `<div class="form-grid">
-        <div class="field span-2"><label for="mm-from">From</label><select id="mm-from" name="from" required>${budgeted.map((r) => `<option value="${esc(r.category)}" ${key(r.category) === key(from) ? 'selected' : ''}>${esc(`${'— '.repeat(r.depth)}${r.category}`)} (${esc(fmtMoney(r.budget))})</option>`).join('')}</select></div>
-        <div class="field span-2"><label for="mm-to">To</label><input id="mm-to" name="to" list="fin-move-to" required placeholder="A category, or a new one"><datalist id="fin-move-to">${named.map((r) => `<option value="${esc(r.category)}">`).join('')}</datalist></div>
-        <div class="field span-2"><label for="mm-amount">Amount ($)</label><input id="mm-amount" name="amount" inputmode="decimal" required placeholder="250"></div>
+        <div class="field span-2"><label for="mm-from">From <span class="req">*</span></label><select id="mm-from" name="from" required>${budgeted.map((r) => `<option value="${esc(r.category)}" ${key(r.category) === key(from) ? 'selected' : ''}>${esc(`${'— '.repeat(r.depth)}${r.category}`)} (${esc(fmtMoney(r.budget))})</option>`).join('')}</select></div>
+        <div class="field span-2"><label for="mm-to">To <span class="req">*</span></label><input id="mm-to" name="to" list="fin-move-to" required placeholder="A category, or a new one"><datalist id="fin-move-to">${named.map((r) => `<option value="${esc(r.category)}">`).join('')}</datalist></div>
+        <div class="field span-2"><label for="mm-amount">Amount ($) <span class="req">*</span></label><input id="mm-amount" name="amount" inputmode="decimal" required placeholder="250"></div>
         <div class="field span-2"><label for="mm-note">Why</label><input id="mm-note" name="note" maxlength="500" placeholder="e.g. BMS needed more cells"></div></div>
       <p class="hint">Both budgets change, and so do the ones above them, so the team's total stays the same. The move is kept under "Money moves" with who, when and why.</p>`,
     read: async (f) => {

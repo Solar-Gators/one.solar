@@ -177,12 +177,12 @@ export async function editTrip(t, s) {
   const kinds = t ? t.kinds : KINDS.map((name) => ({ name, line: lineFor(name, start) }));
   return pickDialog({ title: t ? `Change ${t.name}` : 'Open a competition', ok: t ? 'Save' : 'Open it',
     body: `<p class="muted small">${t ? 'What was bought already keeps the category it counts toward.' : 'Until you close it, everyone on the team can add what they buy themselves.'}</p>
-      <div class="form-grid"><div class="field span-2"><label for="ft-name">Name</label><input id="ft-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Competition 2027" value="${esc(t?.name || '')}"></div>
-      <div class="field"><label for="ft-from">First day</label><input id="ft-from" name="from" type="date" required value="${esc(t?.starts_on || '')}"></div>
-      <div class="field"><label for="ft-to">Last day</label><input id="ft-to" name="to" type="date" required value="${esc(t?.ends_on || '')}"></div>
-      <div class="field"><label for="ft-cat">Budget category</label><select id="ft-cat" name="category" required>${start ? '' : '<option value="" selected disabled>Pick a budget…</option>'}${
+      <div class="form-grid"><div class="field span-2"><label for="ft-name">Name <span class="req">*</span></label><input id="ft-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Competition 2027" value="${esc(t?.name || '')}"></div>
+      <div class="field"><label for="ft-from">First day <span class="req">*</span></label><input id="ft-from" name="from" type="date" required value="${esc(t?.starts_on || '')}"></div>
+      <div class="field"><label for="ft-to">Last day <span class="req">*</span></label><input id="ft-to" name="to" type="date" required value="${esc(t?.ends_on || '')}"></div>
+      <div class="field"><label for="ft-cat">Budget category <span class="req">*</span></label><select id="ft-cat" name="category" required>${start ? '' : '<option value="" selected disabled>Pick a budget…</option>'}${
         [...new Set([...budgets, start].filter(Boolean))].map((c) => `<option value="${esc(c)}"${c === start ? ' selected' : ''}>${esc(c)}${budgets.includes(c) ? '' : ' (no budget yet)'}</option>`).join('')}</select></div>
-      <div class="field"><label for="ft-free">No approval up to ($)</label><input id="ft-free" name="free" required inputmode="decimal" autocomplete="off" value="${t ? Number(t.free_limit) : ''}" aria-describedby="ft-free-hint"></div>
+      <div class="field"><label for="ft-free">No approval up to ($) <span class="req">*</span></label><input id="ft-free" name="free" required inputmode="decimal" autocomplete="off" value="${t ? Number(t.free_limit) : ''}" aria-describedby="ft-free-hint"></div>
       <p class="hint span-2" id="ft-free-hint">For the whole trip together. Once it's used up, new purchases wait for a Chief Engineer or the Treasurer. People aren't told the amount.</p></div>
       <fieldset class="field"><legend>Kinds people pick from</legend><ul class="ft-kinds-edit">${kinds.map((k) => kindRow(k, start)).join('')}</ul><button type="button" class="link-btn" data-more-kinds>+ Add a kind</button></fieldset>`,
     onOpen: (form) => {

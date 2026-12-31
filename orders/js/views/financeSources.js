@@ -50,7 +50,7 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
     const done = await pickDialog({ title: f ? `Edit ${f.name}` : 'Add a source', ok: f ? 'Save' : 'Add it',
       onOpen: (form) => suggestNames(form.elements.name, { kinds: ['fund'], label: 'Funding sources' }),
       body: `<div class="form-grid fin-add-form">
-        <div class="field span-2"><label for="fd-name">Where it comes from</label><div class="os-tile-in">${f?.name ? vendorTile(f.name, { size: 'sm', name: '' }) : ''}<input id="fd-name" name="name" required maxlength="120" value="${val(f?.name)}" placeholder="e.g. Student Government"></div></div>
+        <div class="field span-2"><label for="fd-name">Where it comes from <span class="req">*</span></label><div class="os-tile-in">${f?.name ? vendorTile(f.name, { size: 'sm', name: '' }) : ''}<input id="fd-name" name="name" required maxlength="120" value="${val(f?.name)}" placeholder="e.g. Student Government"></div></div>
         <div class="field"><label for="fd-kind">Type</label><input id="fd-kind" name="kind" maxlength="40" list="fd-kinds" value="${val(f?.kind)}" placeholder="e.g. Donations"><datalist id="fd-kinds">${[...FUND_KINDS, 'In-kind (parts or services)'].map((k) => `<option value="${esc(k)}">`).join('')}</datalist></div>
         <div class="field"><label for="fd-expected">How much we expect ($)</label><input id="fd-expected" name="expected" inputmode="decimal" value="${f?.expected === null || !f ? '' : val(Number(f.expected).toFixed(2))}"></div>
         <div class="field"><label for="fd-by">Expected by</label><input id="fd-by" name="by" type="date" value="${val(f?.expected_on)}"></div>
@@ -70,8 +70,8 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
   };
   const moneyIn = async (f) => {
     const done = await pickDialog({ title: `Money in from ${f.name}`, ok: 'Add it',
-      body: `<div class="form-grid fin-add-form"><div class="field"><label for="mi-amount">How much ($)</label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
-        <div class="field"><label for="mi-on">Came in on</label><input id="mi-on" name="on" type="date" required value="${today}"></div>
+      body: `<div class="form-grid fin-add-form"><div class="field"><label for="mi-amount">How much ($) <span class="req">*</span></label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
+        <div class="field"><label for="mi-on">Came in on <span class="req">*</span></label><input id="mi-on" name="on" type="date" required value="${today}"></div>
         <div class="field span-2"><label for="mi-note">Note</label><input id="mi-note" name="note" maxlength="300" placeholder="e.g. Second half of the allocation"></div></div>`,
       read: async (form) => {
         const amount = amountOf(form.elements.amount.value);

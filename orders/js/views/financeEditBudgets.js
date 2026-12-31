@@ -263,7 +263,7 @@ export function drawEditBudgets(box, s) {
     const done = await pickDialog({ title: 'Add several categories', ok: 'Add them',
       body: `<div class="field"><label for="several-under">Under</label><select id="several-under" name="under">
           <option value="">(nothing: top-level categories)</option>${named.map((r) => `<option value="${esc(r.category)}">${esc(`${'— '.repeat(r.depth)}${r.category}`)}</option>`).join('')}</select></div>
-        <div class="field"><label for="several-lines">One per line: name, budget</label><textarea id="several-lines" name="lines" rows="8" required placeholder="Cells, 1200&#10;Busbars, 250&#10;Fuses $40"></textarea>
+        <div class="field"><label for="several-lines">One per line: name, budget <span class="req">*</span></label><textarea id="several-lines" name="lines" rows="8" required placeholder="Cells, 1200&#10;Busbars, 250&#10;Fuses $40"></textarea>
           <p class="hint">Pasting from a spreadsheet works too (a name column and an amount column). Sub-categories can leave the budget out.</p></div>`,
       read: async (f) => {
         const under = f.elements.under.value;

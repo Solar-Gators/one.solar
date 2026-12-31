@@ -28,8 +28,8 @@ export function addPurchase({ season, categories, org, toAmount, category = '' }
   return pickDialog({ title: 'Add a purchase', ok: 'Add it',
     onOpen: (form) => org && suggestNames(form.elements.vendor, { kinds: ['vendor', 'bought'], label: 'Vendors' }),
     body: `<div class="form-grid fin-add-form">
-      <div class="field span-2"><label for="ap-what">What was bought</label><input id="ap-what" name="what" required maxlength="200" autocomplete="off"></div>
-      <div class="field"><label for="ap-cost">Cost ($)</label><input id="ap-cost" name="cost" inputmode="decimal" required autocomplete="off"></div>
+      <div class="field span-2"><label for="ap-what">What was bought <span class="req">*</span></label><input id="ap-what" name="what" required maxlength="200" autocomplete="off"></div>
+      <div class="field"><label for="ap-cost">Cost ($) <span class="req">*</span></label><input id="ap-cost" name="cost" inputmode="decimal" required autocomplete="off"></div>
       <div class="field"><label for="ap-date">Date</label><input id="ap-date" name="date" type="date" value="${todayISO()}"></div>
       <div class="field"><label for="ap-cat">Category ${maybe}</label><input id="ap-cat" name="category" maxlength="80" list="ap-cats" autocomplete="off" value="${esc(category)}"><datalist id="ap-cats">${opts(categories)}</datalist></div>
       ${org ? `<div class="field"><label for="ap-vendor">Vendor ${maybe}</label><input id="ap-vendor" name="vendor" maxlength="120" autocomplete="off"></div>
