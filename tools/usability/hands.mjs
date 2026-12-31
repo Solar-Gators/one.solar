@@ -89,6 +89,13 @@ export function dateKeys(type, text) {
   const at = time();
   return type === 'datetime-local' && at ? `${pad(m)}${pad(day)}${y}\t${at}` : null;
 }
+/** The same day or time as the page gets it when a phone's own calendar gives it back: 2026-11-14, 18:30, 2026-11-14T18:30. */
+export function dateValue(type, text) {
+  const keys = dateKeys(type, text), [day, time] = keys === null ? [] : type === 'time' ? ['', keys] : keys.split('\t');
+  if (keys === null) return null;
+  const [, h, min, half] = time?.match(/(\d\d)(\d\d)(AM|PM)/) || [], hour = h && String(Number(h) % 12 + (half === 'PM' ? 12 : 0)).padStart(2, '0');
+  return [day && `${day.slice(4)}-${day.slice(0, 2)}-${day.slice(2, 4)}`, h && `${hour}:${min}`].filter(Boolean).join('T');
+}
 
 // ---- the server ----------------------------------------------------------------------------------------------------------
 export async function startHands(run, { port = PORT, sitePort = port + 1, quietly = false, idle = 20 * 60_000 } = {}) {
@@ -249,6 +256,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       t.target = i;
       if (i.select) { const all = await openList(t.page, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
       await press(t, i.point, /^(twice|double|2)$/.test(twice || '') ? 2 : 1);
+      if (/box$/.test(i.kind || '') && i.kind !== 'tick box' && await typing(t)) t.notes.push(`The cursor is in box ${i.n} now.`);
     },
     type: async (t, ...words) => {
       const into = words.length > 1 ? words.shift() : null, text = words[0] ?? no('Type what?');
@@ -258,6 +266,11 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
         if (!i.spot && /^(date|time) box$/.test(i.kind)) {
           const type = await about(t, i.n, (e) => e.type), keys = dateKeys(type, text);
           if (!keys) no(`This box doesn't take "${text}". Write a date like 2026-11-14${type === 'date' ? '' : ' or a time like 18:30'}.`);
+          if (t.layout.touch) {   // a phone opens a wheel or a calendar of its own, which isn't in the browser here: the day is picked there
+            const value = dateValue(type, text);
+            await about(t, i.n, (e, v) => { e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); for (const x of ['input', 'change']) e.dispatchEvent(new Event(x, { bubbles: true })); }, value);
+            return;
+          }
           await press(t, i.point);
           for (let k = 0; k < 6; k++) await t.page.keyboard.press('ArrowLeft');
           for (const k of keys) await t.page.keyboard.press(k === '\t' ? 'ArrowRight' : k);
@@ -429,6 +442,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     if (t.dialog) await t.dialog.dismiss().catch(() => {});
     const whole = await t.context.request.post('/__fake/keep').catch(() => null);
     if (whole?.ok()) writeFileSync(join(t.folder, 'after.tar.gz'), await whole.body());
+    writeFileSync(join(t.folder, 'world.json'), JSON.stringify(info));
     writeFileSync(join(t.folder, 'end.json'), JSON.stringify({ how, said, last, steps: t.n, seconds: Math.round((Date.now() - t.began) / 1000), seen: t.seen, start: t.start, kept: !!whole?.ok() }, null, 1));
     testers.delete(t.id);
     await t.context.close().catch(() => {});

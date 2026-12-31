@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { faults, judge, loadGoals, parOf } from '../tools/usability/goals.mjs';
-import { dateKeys, understand } from '../tools/usability/hands.mjs';
+import { dateKeys, dateValue, understand } from '../tools/usability/hands.mjs';
 import { cheatsIn, compare, counts, faultsOf, measure, onlyHands, placeOf, reportHtml, signsOf, summary } from '../tools/usability/results.mjs';
 import { changes, find, linesOf, shorter } from '../tools/usability/screen.mjs';
 import { NOW, PEOPLE, TODAY, emailOf } from '../tools/usability/world.mjs';
@@ -69,6 +69,7 @@ await test('a tester\'s command is understood the way people write it', () => {
   assert.equal(dateKeys('time', '6 pm'), '0600PM');
   assert.equal(dateKeys('datetime-local', '11/9/2026 at 6:05 PM'), '11092026\t0605PM');
   assert.equal(dateKeys('date', 'soon'), null);
+  assert.deepEqual([dateValue('date', 'Nov 8, 2026'), dateValue('time', '12:15 am'), dateValue('datetime-local', '2026-11-08 18:30'), dateValue('date', 'soon')], ['2026-11-08', '00:15', '2026-11-08T18:30', null]);
 });
 
 const at = (x, y) => ({ box: [x, y, 80, 20], point: [x + 40, y + 10] });

@@ -86,3 +86,10 @@ test('a click on a drop-down in an open window tells what is in it, and leaves t
   expect(await openList(page, list.n)).toEqual(['Choose', 'Powertrain']);
   expect(await page.evaluate(() => [document.querySelector('dialog').open, window.esc])).toEqual([true, 0]);
 });
+
+test('a box that writes its own grey words shows them, and text that is only out of view isn\'t called empty', async ({ page }) => {
+  const { text } = await see(page, `<style>.a:empty::before{content:attr(data-say)}</style><div class="a" contenteditable data-say="Add a comment" style="height:30px"></div>
+    <div style="position:absolute;top:560px"><div class="b" contenteditable style="padding-top:60px">Long ago</div></div>`);
+  expect(text).toContain('(empty, in grey: Add a comment)');
+  expect(text).toContain('(what is in it is out of view, scroll to it)');
+});
