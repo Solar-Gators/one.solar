@@ -47,9 +47,11 @@ pages, so history, undo and permissions work the same ([`simple.js`](../orders/j
 
 - **Used 1** takes from the lot that expires soonest (never an expired or set-aside one). A started container goes first: 8.5 → 8 → 7.
   It's recorded as used for General shop, and the message says so: **Change** there counts it for a division or subsystem
-  instead (an undo and a new use in the history), or use an item's own page.
+  instead (an undo and a new use in the history), or use an item's own page. Closing that window without saving changes nothing:
+  the message comes back, goes on counting, and its **Undo** is for all of them.
 - **Find something** also finds what isn't on a shelf yet: "On order (SG-050). Is it here?", or that it came and wasn't put
-  away, with **Open the order**.
+  away, with **Open the order**. Any form of a word will do ("spacers" for "spacer"), in any order. The title of the request counts
+  too; when only that fits, it stands beside the number.
 - **Add 1** goes to the item's usual place. It asks for a place only if it has never had one, and for an expiry date only on
   items tracked by lot.
 - **Where does it go?** shows the places as buttons, plus a few ready-made ones (`READY_PLACES` in

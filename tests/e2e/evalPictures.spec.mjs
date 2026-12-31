@@ -232,10 +232,18 @@ test("your own shared eval as a picture; not a draft, not someone else's, not on
   await expect(here.locator('[data-mc]')).toBeFocused();   // right under the button, not two pages down
   expect((await here.boundingBox()).y - (await page.locator('.os-next').boundingBox()).y).toBeLessThan(260);
   await expect(here.locator('.mcwho')).toHaveText('Who can read this: Avery Abbott and people in the Chief Engineer role.');
+  const add = page.locator('.os-next');
+  await expect(add).toContainText("You haven't written any.");
   await page.keyboard.type('Thank you');
   await expect(page.locator('.sheets [data-mc]')).toHaveValue('Thank you');
   await expect(here.locator('[data-mcs]')).toHaveText('Saved');
   await expect.poll(async () => (await sql(page, 'select member_comments c from evals where id = $1', [id(2)]))[0].c).toBe('Thank you');
+  await expect(add).toContainText('Yours are saved.');
+  await expect(add).not.toContainText("You haven't written any.");
+  await here.locator('[data-mc]').fill('');   // taken back: there is none again
+  await expect(add).toContainText("You haven't written any.");
+  await here.locator('[data-mc]').fill('Thank you');
+  await expect(add).toContainText('Yours are saved.');
   await show(2);
   await expect(picture).toBeVisible();
   await expect(page.locator('.os-next')).toHaveCount(0);
