@@ -217,6 +217,30 @@ test('Restock and "Order again": another window makes another draft, and never c
   await expect(dialog).toHaveCount(0);
   expect(await drafts()).toEqual(['Restock: Bolts: Bolts', 'Restock: Nuts: Nuts']);
 
+  // Somebody who may not receive parts can't tie the draft to Inventory: that isn't tried, and they aren't warned about it
+  const tried = [];
+  page.on('request', (r) => r.url().endsWith('/__fake/sql') && /inventory_link_order_line/.test(r.postData()) && tried.push(r.postData()));
+  const said = async (sku, name) => {
+    const [item] = await sql(page, `insert into inventory_items (sku, name) values ($1, $2) returning id, sku, name, mpn, unit`, [sku, name]);
+    const html = page.evaluate(async (x) => (await import('/orders/js/views/inventory/restock.js')).confirmRestock([{ ...x, available: 0, reorder_point: 5, reorder_qty: 5 }]), item);
+    await make();
+    return html;
+  };
+  expect(await said('PIN-1', 'Pins')).not.toContain("couldn't be linked");
+  expect(tried.length).toBeGreaterThan(0);
+  await sql(page, `delete from profile_roles where role = 'admin'`);
+  await page.reload();
+  await open(page, '/inventory/', '#app');
+  tried.length = 0;
+  const html = await said('CLIP-1', 'Clips');
+  expect(html).toContain('Draft request made');
+  expect(html).not.toContain("couldn't be linked");
+  expect(tried).toEqual([]);
+  expect((await drafts()).at(-1)).toBe('Restock: Clips: Clips');
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'admin' from profiles where email = 'lena@ufl.edu'`);
+  await page.reload();
+  await open(page, '/inventory/', '#app');
+
   await sql(page, `delete from requests`);
   await typeOrder(page, 'Monthly');
   await send(page, 'submit');

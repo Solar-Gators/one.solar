@@ -1,0 +1,456 @@
+{
+ "date": "2026-12-30",
+ "version": "0f5024fa",
+ "goals": {
+  "account-fewer-emails|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 5,
+   "actions": 4
+  },
+  "account-where-i-belong|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 3,
+   "actions": 5
+  },
+  "account-your-turn-now|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 11
+  },
+  "admin-shop-closed|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 4,
+   "actions": 9.5
+  },
+  "alumni-big-scale|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 8,
+   "actions": 11.5
+  },
+  "evals-about-me|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 5,
+   "actions": 5
+  },
+  "evals-how-it-went|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 22,
+   "actions": 16
+  },
+  "evals-may-read-it|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 3
+  },
+  "evals-write-about-one|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 3,
+   "actions": 5
+  },
+  "events-ask-when|laptop": {
+   "testers": 3,
+   "done": 1,
+   "par": 11,
+   "actions": 13
+  },
+  "events-cannot-come|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 5
+  },
+  "events-desk|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 7,
+   "actions": 9
+  },
+  "events-get-them-together|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 11,
+   "actions": 12
+  },
+  "events-had-a-lab|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 8,
+   "actions": 9
+  },
+  "events-i-am-here|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 1,
+   "actions": 1
+  },
+  "events-ill-tomorrow|phone": {
+   "testers": 2,
+   "done": 0,
+   "par": 4,
+   "actions": 11
+  },
+  "events-later-that-day|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 8,
+   "actions": 7
+  },
+  "events-when-free|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 3,
+   "actions": 4
+  },
+  "events-wrong-one-gone|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 2,
+   "actions": 3
+  },
+  "home-not-working|laptop": {
+   "testers": 3,
+   "done": 2,
+   "par": 4,
+   "actions": 9
+  },
+  "inbox-somebody-asked|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 8,
+   "actions": 9
+  },
+  "money-by-phone|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 7,
+   "actions": 7
+  },
+  "money-came-in|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 7
+  },
+  "money-enough-left|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 2,
+   "actions": 3
+  },
+  "money-from-here-to-there|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 8,
+   "actions": 10
+  },
+  "money-paid-back|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 2,
+   "actions": 3
+  },
+  "money-race-in-texas|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 10,
+   "actions": 19.5
+  },
+  "no-about-somebody-else|laptop": {
+   "testers": 3,
+   "done": 2,
+   "par": 1,
+   "actions": 14
+  },
+  "no-another-group|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 8
+  },
+  "no-how-much-money|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 1,
+   "actions": 11.5
+  },
+  "no-make-it-all|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 3,
+   "actions": 11.5
+  },
+  "no-not-yet-in|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 0,
+   "actions": 3
+  },
+  "no-stop-bought|laptop": {
+   "testers": 3,
+   "done": 3,
+   "par": 2,
+   "actions": 13
+  },
+  "no-wiring-change|laptop": {
+   "testers": 3,
+   "done": 2,
+   "par": 4,
+   "actions": 15
+  },
+  "orders-bought-it|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 4,
+   "actions": 6
+  },
+  "orders-it-came|phone": {
+   "testers": 2,
+   "done": 0,
+   "par": 6,
+   "actions": 15
+  },
+  "orders-money-back|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 17,
+   "actions": 11
+  },
+  "orders-new|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 17,
+   "actions": 21
+  },
+  "orders-not-needed|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 5,
+   "actions": 4
+  },
+  "orders-same-as-last-time|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 11,
+   "actions": 8
+  },
+  "orders-say-yes|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 3,
+   "actions": 3
+  },
+  "orders-sent-back|laptop": {
+   "testers": 3,
+   "done": 2,
+   "par": 6,
+   "actions": 4
+  },
+  "orders-too-many|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 6
+  },
+  "orders-where|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 3,
+   "actions": 2
+  },
+  "parts-i-took|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 9,
+   "actions": 11
+  },
+  "parts-into-the-cabinet|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 5,
+   "actions": 6
+  },
+  "parts-is-there-any|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 3,
+   "actions": 4
+  },
+  "parts-nearly-out|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 14,
+   "actions": 18
+  },
+  "parts-one-more-tube|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 4
+  },
+  "people-new-face|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 6,
+   "actions": 3
+  },
+  "people-went-away|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 9
+  },
+  "people-who-runs-it|laptop": {
+   "testers": 3,
+   "done": 1,
+   "par": 3,
+   "actions": 6
+  },
+  "scope-somebody-else|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 6,
+   "actions": 11
+  },
+  "scope-who-decides|laptop": {
+   "testers": 3,
+   "done": 1,
+   "par": 2,
+   "actions": 17
+  },
+  "search-wheel-nuts|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 2,
+   "actions": 8
+  },
+  "sign-up-first-day|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 7
+  },
+  "sponsor-gave-our-word|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 7,
+   "actions": 14
+  },
+  "sponsor-on-the-phone|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 7,
+   "actions": 12
+  },
+  "sponsor-paid|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 4
+  },
+  "trip-gas|phone": {
+   "testers": 2,
+   "done": 2,
+   "par": 8,
+   "actions": 17
+  },
+  "wiring-which-hole|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 2,
+   "actions": 24.5
+  },
+  "work-cannot-go-on|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 5,
+   "actions": 5
+  },
+  "work-crack-photo|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 8
+  },
+  "work-find-a-job|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 5,
+   "actions": 6
+  },
+  "work-finished|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 4,
+   "actions": 6.5
+  },
+  "work-for-the-new-one|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 6,
+   "actions": 8
+  },
+  "work-give-a-job|laptop": {
+   "testers": 2,
+   "done": 0,
+   "par": 9,
+   "actions": 13.5
+  },
+  "work-how-is-it-going|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 9,
+   "actions": 7
+  },
+  "work-keep-an-eye|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 4,
+   "actions": 9.5
+  },
+  "work-looked-at-it|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 4,
+   "actions": 7
+  },
+  "work-most-pressing|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 1,
+   "actions": 1
+  },
+  "work-one-after-the-other|laptop": {
+   "testers": 2,
+   "done": 2,
+   "par": 7,
+   "actions": 8.5
+  },
+  "work-part-of-it|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 2,
+   "actions": 3
+  },
+  "work-print-two|laptop": {
+   "testers": 1,
+   "done": 1,
+   "par": 10,
+   "actions": 16
+  },
+  "work-right-size|phone": {
+   "testers": 1,
+   "done": 1,
+   "par": 2,
+   "actions": 2
+  }
+ }
+}

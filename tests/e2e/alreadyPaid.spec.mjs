@@ -7,6 +7,33 @@ import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
 
 const LEAD = { name: 'Pat Payer', email: 'pat-payer@ufl.edu', password: 'fake-only-paid-pass-1' };
 
+test('a click right after typing lands: on a row under "Same for every item", and on the receipt button', async ({ page }) => {
+  test.setTimeout(150000);
+  const problems = await watch(page);
+  await signUp(page, { ...LEAD, email: 'pat-clicks@ufl.edu' }, ['member']);
+  await open(page, '/orders/#/new', '#f-title');
+  const box = (key) => page.locator(`tr[data-index="0"] [data-ifield="${key}"]`);
+  // leaving a box says "change" between pressing the mouse and letting go: a row drawn again then takes the cursor with it
+  for (const [key, value] of [['quantity', '3'], ['unit_price', '4.5']]) {
+    await page.locator(`[data-share="${key}"]`).check();
+    await page.locator(`#s-${key}`).click();
+    await page.keyboard.type(value);
+    await box('item_name').click();
+    await expect(box('item_name')).toBeFocused();
+    await page.keyboard.type(`${key} `);
+  }
+  await expect(box('item_name')).toHaveValue('quantity unit_price ');
+  await expect(page.locator('tr[data-index="0"] [data-role="row-total"]')).toHaveText('$13.50');
+
+  await page.click('[data-paid="1"]');
+  await page.locator('#f-title').click();
+  await page.keyboard.type('Shop rags');
+  const [picker] = await Promise.all([page.waitForEvent('filechooser', { timeout: 5000 }), page.locator('[data-pick-file]').click()]);
+  await picker.setFiles({ name: 'slip.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 made up') });
+  await expect(page.locator('[data-wrap="paid_file"]')).toContainText('slip.pdf');
+  expect(problems).toEqual([]);
+});
+
 test('bought it myself: ask, approve, paid back, Undo, and never something to order', async ({ page }) => {
   test.setTimeout(150000);
   const problems = await watch(page);

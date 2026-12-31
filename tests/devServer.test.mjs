@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { siteFiles } from '../tools/build-site.mjs';
 import { supabaseUrl } from '../tools/csp.mjs';
+import { pack, unpack } from '../tools/fake-wire.js';
+import { freshDb } from './support/supabase-stub.mjs';
 
 const LIVE = new URL(supabaseUrl()).host;
 let passed = 0;
@@ -34,7 +36,7 @@ async function withServer(args, fn, start = 'dev-server') {
   const child = spawn(process.execPath, [fileURLToPath(new URL(`../tools/${start}.mjs`, import.meta.url)), `--port=${port}`, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
   try {
     await new Promise((ok, no) => { child.stdout.once('data', ok); child.once('exit', () => no(new Error('the dev server stopped'))); });
-    await fn((path) => fetch(`http://localhost:${port}/${path}`));
+    await fn((path, how) => fetch(`http://${start === 'clearer-practice' ? '127.0.0.1' : 'localhost'}:${port}/${path}`, how));
   } finally {
     child.kill();
   }
@@ -83,6 +85,41 @@ await withServer(['--fake'], async (get) => {
   });
 });
 rmSync(away, { recursive: true, force: true });
+
+// The team of "npm run clearer:practice" takes minutes to make: two people are enough to see that its pages reach its database.
+const team = await freshDb();
+const PEOPLE = { admin: '00000000-0000-4000-8000-000000000001', member: '00000000-0000-4000-8000-000000000002' };
+for (const [role, id] of Object.entries(PEOPLE)) {
+  await team.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `practice-${role}@ufl.edu`, { full_name: `Practice ${role}` }]);
+  await team.query('delete from profile_roles where user_id = $1', [id]);
+  await team.query('insert into profile_roles (user_id, role) values ($1, $2)', [id, role]);
+}
+const teamAt = mkdtempSync(join(tmpdir(), 'practice-team-')), teamFile = join(teamAt, 'team.tar.gz');
+writeFileSync(teamFile, Buffer.from(await (await team.dumpDataDir('gzip')).arrayBuffer()));
+await team.close();
+await withServer([`--team=${teamFile}`], async (get) => {
+  await test('clearer practice: the shared client is the pretend one, and asks the database beside this server', async () => {
+    const res = await get('orders/js/supabase.js');
+    assert.equal(res.status, 200);
+    const text = await res.text();
+    assert.match(text, /FAKE Supabase client/);
+    assert.match(text, /const AT_SERVER = true/);
+    assert.ok(!text.includes(LIVE));
+    assert.match(text, /signedUrl: location\.origin/);
+    assert.equal((await get('projects/')).status, 200);
+  });
+  await test('clearer practice: every question is asked as the person who asks it, also several at once', async () => {
+    const ask = async (question) => unpack(await (await get('__fake/sql', { method: 'POST', body: pack({ params: [], now: Date.now(), ...question }) })).text());
+    const me = { sql: 'select auth.uid()::text id, current_user::text who' };
+    const [a, wrong, m, nobody, owner] = await Promise.all([ask({ ...me, as: PEOPLE.admin, role: 'authenticated' }), ask({ as: PEOPLE.member, role: 'authenticated', sql: 'select nothing_like_this' }),
+      ask({ ...me, as: PEOPLE.member, role: 'authenticated' }), ask({ ...me, as: '', role: 'anon' }), ask({ ...me, as: '', role: '' })]);
+    assert.deepEqual([a.rows, m.rows], [[{ id: PEOPLE.admin, who: 'authenticated' }], [{ id: PEOPLE.member, who: 'authenticated' }]]);
+    assert.match(wrong.error.message, /nothing_like_this/);
+    assert.deepEqual([nobody.rows[0].who, nobody.rows[0].id], ['anon', null]);
+    assert.ok(!['anon', 'authenticated'].includes(owner.rows[0].who));
+  });
+}, 'clearer-practice');
+rmSync(teamAt, { recursive: true, force: true });
 
 await withServer([], async (get) => {
   await test('npm run dev: the files as they are, with the real address and no mark', async () => {

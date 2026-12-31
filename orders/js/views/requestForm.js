@@ -339,6 +339,16 @@ export async function renderRequestForm(el, ctx) {
       }
     });
   };
+  /**
+   * Draw a part again only when it says something else. Leaving a box reports its change in the middle of the next click: what is
+   * drawn anew then is gone from under the mouse, and the click (or the cursor) with it.
+   */
+  const drawn = new WeakMap();
+  const put = (box, html) => {
+    if (drawn.get(box) === html) return;
+    box.innerHTML = html;
+    drawn.set(box, html);
+  };
   // ---- 149: bought already, to be paid back ----
   const drawPaid = () => {
     if (!mayBePaid) return;
@@ -353,12 +363,12 @@ export async function renderRequestForm(el, ctx) {
     form.querySelector('[data-wrap="paid_file"]').hidden = !paid;
     const wrap = form.querySelector('[data-wrap="paid_file"]');
     const has = paidFile?.name || receiptOn;
-    wrap.innerHTML = `<label id="paid-file-label">Picture of the receipt${needsReceipt ? ' <span class="req">*</span>' : ''}</label>
+    put(wrap, `<label id="paid-file-label">Picture of the receipt${needsReceipt ? ' <span class="req">*</span>' : ''}</label>
       <div class="paid-file">${has ? `<span>📎 <strong>${esc(has)}</strong></span>` : ''}
         <button type="button" class="${has ? 'link-btn' : 'btn btn-sm'}" data-pick-file aria-describedby="paid-file-label">${has ? 'Change it' : '📎 Add the receipt'}</button>
         ${paidFile ? '<button type="button" class="link-btn" data-no-file>Take it off</button>' : ''}
-        ${has ? '' : '<span class="muted small">A photo, a screenshot or a PDF.</span>'}</div>`;
-    if (!existing) el.querySelector('.subtitle').innerHTML = subtitle();
+        ${has ? '' : '<span class="muted small">A photo, a screenshot or a PDF.</span>'}</div>`);
+    if (!existing) put(el.querySelector('.subtitle'), subtitle());
   };
   // 156: it can't be submitted without one, and a draft can
   const needsReceipt = Number(config.schemaVersion) >= 156;
@@ -762,9 +772,13 @@ export async function renderRequestForm(el, ctx) {
     renderRows();
     if (e.target.checked) sharedBox.querySelector(`#s-${CSS.escape(key)}`)?.focus();
   });
+  let last = '';   // what the rows have already: a typed box says it again ("change") when it's left, in the middle of a click on a row
   const onSharedInput = (e) => {
     const key = e.target.dataset.shared;
     if (!key) return;
+    const now = `${key}=${e.target.value}`;
+    if (e.type === 'change' && now === last) return;
+    last = now;
     fillAll(iFields.find((x) => x.key === key), e.target.value);
     if (['quantity', 'unit_price', 'shipping_cost'].includes(key)) renderRows(); // row totals (focus stays up here)
   };

@@ -495,6 +495,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-ramp i { border-radius: 0; background: color-mix(in srgb, var(--green) var(--heat), var(--surface)); }
 .ev-poll-mine-foot { margin-top: 8px; }
 .ev-poll-mine-foot input { width: 100%; }
+.ev-saved { display: inline-block; min-width: 4.5em; }   /* its place is kept, so "Saving…" never moves the grid under a finger */
 .ev-free { color: var(--green); font-weight: 600; }
 .ev-maybe { color: var(--amber); font-weight: 600; }
 .ev-best { margin: 0; padding-left: 20px; display: grid; gap: 8px; }

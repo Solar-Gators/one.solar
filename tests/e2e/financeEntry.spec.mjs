@@ -1,6 +1,6 @@
 /** Finances: typing straight on while the last change saves, adding a purchase (and to which season), and changing several at once. */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, undoStays } from './helpers.mjs';
+import { pause, watch, open, signUp, undoStays } from './helpers.mjs';
 
 const password = 'correct-horse-9';
 const q = (page, text) => page.evaluate(async (t) => {
@@ -36,7 +36,10 @@ test('A category typed right after a cost is saved whole, and the page still cat
   await expect(panel.locator('[data-f="category"]')).toHaveValue('Suspension and steering');
   // on to the date: the cost and category are saved, and typing a date isn't cut off either
   await panel.locator('[data-f="purchased_on"]').focus();
-  await page.keyboard.type('11052026', { delay: 90 });
+  await page.keyboard.type('1105202', { delay: 90 });
+  await pause(page, 1500);   // somebody who types slowly: the year isn't whole yet, so nothing is saved
+  expect((await q(page, `select count(*)::int n from finance_purchases where purchased_on < '2000-01-01'`))[0].n).toBe(0);
+  await page.keyboard.type('6');
   await expect(panel.locator('[data-f="purchased_on"]')).toHaveValue('2026-11-05');
   await panel.locator('[data-f="notes"]').focus();
   await expect.poll(() => q(page, `select description, amount::float a, category, purchased_on::text d from finance_purchases`))

@@ -7,6 +7,7 @@ import { esc, fmtDate } from '../../ui.js';
 import { PRIORITIES } from '../../projects/core.js';
 import { kindTile, statusPill, workKind } from '../../../../shared/look.js';
 import { todayISO } from '../../projects/schedule.js';
+import { bindDay } from '../../dayBox.js';
 
 let open = null;   // the picker that's showing (only one at a time)
 
@@ -18,7 +19,8 @@ export function closePicker() {
 /**
  * A list to pick one thing from. options: [{ value, label, html?, hint?, group? }]. Resolves with the picked
  * value, or undefined if closed without picking. `multi: [values]` ticks several and resolves with the ticked values on
- * Save ({ off: 'why' } on an option keeps it as it is). `extra(body, done)` can add something below the list (a date box).
+ * Save ({ off: 'why' } on an option keeps it as it is). `extra(body, done)` can add something below the list (a date box);
+ * what it returns is asked for an answer when somebody clicks elsewhere (a date typed but not entered yet).
  */
 export function openPicker(anchor, { label = 'Pick', options = [], value, search = options.length > 7, placeholder = 'Type to filter', extra = null, width = 260, multi = null } = {}) {
   closePicker();
@@ -37,6 +39,7 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
     const list = pop.querySelector('.pm-pick-list');
     const q = pop.querySelector('.pm-pick-q');
     let shown = options;
+    let left = null;   // what the extra part has to say when somebody clicks elsewhere
     let at = Math.max(0, options.findIndex((o) => o.value === value));
     const ticked = multi && new Set(multi);
     const draw = () => {
@@ -50,7 +53,11 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
         return `${head}<button type="button" role="option" class="pm-pick-opt${n === at ? ' is-at' : ''}${isOn(o) ? ' is-current' : ''}" data-n="${n}" aria-selected="${isOn(o)}"${o.off ? ` aria-disabled="true" title="${esc(o.off)}"` : ''}>
           ${ticked ? `<span class="pm-pick-box" aria-hidden="true">${isOn(o) ? '✓' : ''}</span>` : ''}${o.html || esc(o.label)}${o.hint ? `<span class="pm-pick-hint">${esc(o.hint)}</span>` : ''}${!ticked && isOn(o) ? '<span class="pm-pick-tick" aria-hidden="true">✓</span>' : ''}</button>`;
       }).join('') || '<div class="pm-pick-none">Nothing matches.</div>';
-      list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
+    };
+    /** Scroll the list (never the page, which would jump) to the line the keyboard is on. */
+    const seen = () => {
+      const [line, box] = [list.querySelector('.is-at')?.getBoundingClientRect(), list.getBoundingClientRect()];
+      if (line) list.scrollTop += Math.min(0, line.top - box.top) || Math.max(0, line.bottom - box.bottom);
     };
     const place = () => {
       const r = anchor.getBoundingClientRect();
@@ -73,7 +80,7 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
         resolve(v);
       },
     };
-    const outside = (e) => !pop.contains(e.target) && !anchor.contains(e.target) && state.close(undefined);
+    const outside = (e) => !pop.contains(e.target) && !anchor.contains(e.target) && state.close((typeof left === 'function' && left()) || undefined);
     open = state;
     anchor.setAttribute?.('aria-expanded', 'true');
     draw();
@@ -91,21 +98,24 @@ export function openPicker(anchor, { label = 'Pick', options = [], value, search
       foot.querySelector('[data-pick-cancel]').onclick = () => state.close(undefined);
       foot.querySelector('[data-pick-save]').onclick = () => state.close([...ticked]);
     }
-    extra?.(pop.querySelector('.pm-pick-extra'), (v) => state.close(v));
-    place();
+    left = extra?.(pop.querySelector('.pm-pick-extra'), (v) => state.close(v));
+    place();   // before anything is scrolled to or focused: until now it stood at the end of the page
+    seen();
     window.addEventListener('resize', place);
     setTimeout(() => document.addEventListener('pointerdown', outside, true));
-    q?.addEventListener('input', () => ((at = 0), draw()));
+    q?.addEventListener('input', () => ((at = 0), draw(), seen()));
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-n]');
       if (b) choose(shown[Number(b.dataset.n)]);
     });
     pop.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), state.close(undefined));
+      else if (e.target.matches('.pm-pick-extra input')) return;   // the arrows step its own day or number
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         at = (at + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % Math.max(shown.length, 1);
         draw();
+        seen();
         if (!q) list.querySelector('.is-at')?.focus();
       } else if (e.key === 'Enter' && e.target.matches('.pm-pick-q') && shown[at]) (e.preventDefault(), choose(shown[at]));
     });
@@ -161,9 +171,7 @@ export function pickDate(anchor, current, { label = 'Date', blank = 'No date' } 
     label, options, value: current || null, search: false, width: 240,
     extra: (box, done) => {
       box.innerHTML = `<label class="pm-pick-date">Pick a day <input type="date" value="${esc(current || '')}" aria-label="${esc(label)}"></label>`;
-      const input = box.querySelector('input');
-      input.addEventListener('change', () => input.value && done(input.value));
-      input.addEventListener('keydown', (e) => e.key === 'Enter' && input.value && (e.preventDefault(), done(input.value)));
+      return bindDay(box.querySelector('input'), done, { leaving: true }).typed;
     },
   });
 }

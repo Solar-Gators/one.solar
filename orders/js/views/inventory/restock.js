@@ -8,7 +8,7 @@ import { inv } from '../../inventory/api.js';
 import { suggestedOrder } from '../../inventory/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { esc } from '../../ui.js';
-import { formDialog } from './kit.js';
+import { formDialog, can } from './kit.js';
 
 /** items: overview rows. `ids`: this window's own drafts, supplier → the id sent with it (045). Returns [{ supplier, number, href, lines }]. */
 export async function startRestockRequests(items, ids = new Map()) {
@@ -44,13 +44,15 @@ export async function startRestockRequests(items, ids = new Map()) {
       })),
     });
     // Link the new lines to their items (a draft that's edited later may lose this; receiving then suggests the match by part number).
-    const req = await api.getRequest(number).catch(() => null);
+    // Only those who receive parts may; for everybody else the match is made when it arrives, so there is nothing to tell them.
+    const links = can.receive();
+    const req = links && await api.getRequest(number).catch(() => null);
     let linked = 0;
     for (const [i, line] of (req?.items || []).entries()) {
       const l = lines[i];
       if (l) await inv.linkOrderLine(line.id, l.item.id, l.pack).then(() => linked++, (err) => console.error(err));
     }
-    made.push({ supplier: supplier || 'No supplier yet', number, href: appUrl(`orders/#/requests/${encodeURIComponent(number)}/edit`), lines: lines.length, unlinked: lines.length - linked });
+    made.push({ supplier: supplier || 'No supplier yet', number, href: appUrl(`orders/#/requests/${encodeURIComponent(number)}/edit`), lines: lines.length, unlinked: links ? lines.length - linked : 0 });
   }
   return made;
 }

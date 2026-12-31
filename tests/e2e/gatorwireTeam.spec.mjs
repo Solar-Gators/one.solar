@@ -106,6 +106,7 @@ test('without access: everything can be looked at, nothing invites a change, and
   await expect(box(page)).toContainText(/Asked on \w+ \d+\./);
   await expect(box(page).getByRole('button', { name: 'Ask for access' })).toHaveCount(0);
   await box(page).getByRole('button', { name: 'Keep looking' }).click();
+  await expect(box(page)).toHaveCount(0);   // it was sent: nothing would be lost, so nothing is asked
   await expect(panel).toContainText(/You asked to change it on \w+ \d+\./);
   await page.reload();   // …and it still knows next time
   await shape(page, 'J-001').click();
@@ -463,7 +464,10 @@ test('bringing in a file says it matches; then a new car copies it, with the len
   await page.fill('#gwt-name', 'Demo Car 5');
   await box(page).getByRole('button', { name: 'Bring it in' }).click();
   await expect(box(page)).toContainText('It all matches the file.');
-  await box(page).getByRole('button', { name: 'Open it' }).click();
+  await page.keyboard.press('Escape');   // it's there now: closing asks nothing
+  await expect(page.locator('.gwt-window, .ask-dialog')).toHaveCount(0);
+  await page.locator('.gwt-car').click();
+  await page.locator('.pm-pick-opt', { hasText: 'Demo Car 5' }).click();
   await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
 
   await page.locator('.gwt-car').click();
