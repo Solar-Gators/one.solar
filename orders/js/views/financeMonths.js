@@ -9,7 +9,7 @@ import { SPENT } from '../ledger.js';
 import { moneyIn, moneyFlow, seasonMonths, monthIn, fundingSays, sourceKey } from '../financeMath.js';
 import { whole, plural, niceTop, shortMoney, monthName } from './financeParts.js';
 import { drawFlow, sourceLink, sourceHref } from './financeFlow.js';
-import { dateChip, companyName } from '../../../shared/look.js';
+import { dateChip, companyName, figures } from '../../../shared/look.js';
 import { picturesReady } from '../textPictures.js';
 
 let picked = '';   // a month; none: just the chart. Kept while you look at its purchases
@@ -32,27 +32,28 @@ export function drawMonths(box, s) {
   const tail = after.length || outAfter.length ? { in: sum(after) - sum(back), out: sum(outAfter.filter((l) => l.amount > 0)) } : null;
   if (!months.some((m) => m.key === picked)) picked = '';
 
+  /** What came in (green) and what didn't yet (striped; gray once the season is over). */
+  const inBar = (got, due, over = false) => `<span class="money-bar" role="img" aria-label="${esc(`${whole(got)} of ${whole(got + due)} is in`)}">${got > 0 ? `<i class="is-in" style="flex-grow:${got}"></i>` : ''}${due > 0 ? `<i class="${over ? '' : 'is-soon'}" style="flex-grow:${due}"></i>` : ''}</span>`;
   /** Nobody has to open the table to know what's missing: the late ones are named here. */
   const head = () => {
     const { toCome, expected, received, onHand, short, budget } = says;
-    const big = toCome > 0 ? `${whole(toCome)} ${s.over ? 'never came in' : 'still to come'}` : `${whole(received)} is in`;
-    const of = toCome > 0 ? `of ${whole(expected)}. ${whole(received)} is in.` : expected ? 'Nothing more is expected.' : 'No funding sources yet.';
-    const cash = !received && !s.table.total.spent ? '' : onHand < 0 ? `<strong class="is-bad">${whole(-onHand)} more went out than came in.</strong>` : `<strong>${whole(onHand)} is still on hand.</strong>`;
     // the same end as the picture's whole season: what's already over its budget counts too
-    const end = s.over ? null : moneyFlow({ funds: s.funds, table: s.table, board: s.sponsors, due: s.due, plan: true });
-    const cover = !budget || !expected ? ''
-      : s.over ? (short ? `It is ${whole(Math.abs(short))} ${short > 0 ? 'short of' : 'more than'} the budget.` : '')
-        : end.gap ? `${toCome > 0 ? 'Even if all of it comes in, it is' : 'It is'} ${whole(end.gap)} short of what's planned.`
-          : end.leftDue ? `With ${toCome > 0 ? 'all of it in and ' : ''}every budget spent, ${whole(end.leftDue)} is left over.` : '';
+    const end = s.over || !budget || !expected ? null : moneyFlow({ funds: s.funds, table: s.table, board: s.sponsors, due: s.due, plan: true });
+    const money = (n) => ({ value: whole(n), title: fmtMoney(n) });
+    const figs = figures([
+      { lead: true, ...(toCome > 0 ? { label: s.over ? 'Never came in' : 'Still to come', ...money(toCome), note: `${whole(received)} is in` }
+        : { label: 'In', ...money(received), note: s.over ? '' : expected ? 'Nothing more is expected' : 'No funding sources yet' }), barHtml: expected > 0 ? inBar(received, toCome, s.over) : '' },
+      (received || s.table.total.spent) && (onHand < 0 ? { label: s.over ? 'Short' : 'Short now', bad: true, ...money(-onHand), note: 'more went out than came in' } : { label: s.over ? 'Left on hand' : 'On hand now', ...money(onHand) }),
+      end?.gap ? { label: 'Short at the end', bad: true, ...money(end.gap) } : end?.leftDue ? { label: 'Left over at the end', ...money(end.leftDue) }
+        : s.over && budget && expected && short ? { label: short > 0 ? 'Expected less than the budget' : 'Expected more than the budget', ...money(Math.abs(short)) } : null,
+    ]);
     // each late one: what came in (green), what didn't (striped), and how late. A donated part is never in this list
     const late = says.late.map((x) => {
       const f = s.funds.find((y) => y.name === x.source);
-      const bar = `<span class="money-bar" role="img" aria-label="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}" title="${esc(`${whole(x.got)} of ${whole(x.got + x.amount)} is in`)}">${x.got ? `<i class="is-in" style="flex-grow:${x.got}"></i>` : ''}<i class="is-soon" style="flex-grow:${x.amount}"></i></span>`;
+      const bar = inBar(x.got, x.amount);
       return `<li>${sourceRow(f ? sourceKey(f, s.funds) : x.source, `<strong>${companyName(x.source)}</strong>${bar}<span class="fin-late-sum"><strong>${whole(x.amount)}</strong> to come</span>${dateChip(x.date, { what: 'Expected', today: s.today })}`)}</li>`;
     }).join('');
-    return `<div class="fin-row fin-top"><div><span class="fin-big" title="${esc(fmtMoney(toCome > 0 ? toCome : received))}">${big}</span> <span class="muted">${of}</span>
-        ${cash || cover ? `<p class="fin-say">${cash} <span class="muted">${cover}</span></p>` : ''}
-        ${late ? `<ul class="fin-late">${late}</ul>` : ''}${funding.inKind ? `<p class="muted small">Plus ${whole(funding.inKind)} in donated parts, which isn't money.</p>` : ''}</div>
+    return `<div class="fin-row fin-top"><div>${figs}${late ? `<ul class="fin-late">${late}</ul>` : ''}</div>
       <button type="button" class="btn" data-sources>${s.canEdit ? (s.funds.length ? 'Edit funding' : 'Add funding') : 'See sources'}</button></div>`;
   };
 
@@ -72,8 +73,6 @@ export function drawMonths(box, s) {
       <p class="fin-key muted small"><span class="is-money">In</span>${months.some((m) => m.inAhead) ? '<span class="is-next">Expected</span>' : ''}<span class="is-out">Out</span>${undated ? `<span>${undated} ${none.in && none.out ? 'have' : 'has'} no date, so not in a month</span>` : ''}${none.out ? '<button type="button" class="link-btn" data-when="none">See the purchases without a date</button>' : ''}${picked ? '' : '<span>Pick a month for its numbers</span>'}</p>`;
   };
 
-  const cell = (label, value, { bad = false, note = '', attrs = '' } = {}) => `<div data-stat="${esc(label)}"><span class="muted small">${label}</span>
-    <strong class="${bad ? 'is-bad' : ''}" title="${esc(fmtMoney(value))}">${attrs ? `<button type="button" class="fin-num" ${attrs}>${whole(value)}</button>` : whole(value)}</strong>${note ? `<span class="muted small">${note}</span>` : ''}</div>`;
   /** The picked month's own numbers, where its money came from (or is expected from), and its purchases one click away. */
   const strip = () => {
     const m = months.find((x) => x.key === picked);
@@ -82,12 +81,12 @@ export function drawMonths(box, s) {
     const bySource = [...new Set(from.map((x) => x.source + x.says))].map((k) => from.filter((x) => x.source + x.says === k)).map((list) => ({ ...list[0], amount: list.reduce((t, x) => t + x.amount, 0) }));
     const n = lines.filter((l) => SPENT.has(l.status) && monthIn(season, l.date) === m.key).length;
     return `<div class="fin-row fin-strip"><strong>${monthName(m.key)}</strong><button type="button" class="link-btn" data-month="">Close</button></div>
-      <div class="fin-three">${[
-    cell('In', m.in, { note: m.inAhead ? `${whole(m.inAhead)} more expected` : '' }),
-    cell('Out', m.out, { attrs: m.out ? `data-when="${m.key}"` : '' }),
-    cell('Difference', m.in - m.out),
-    ...(m.cash === null ? [] : [cell('Left at the end', m.cash, { bad: m.cash < 0 && !none.in, note: none.in ? `Without the ${whole(none.in)} that has no date` : 'Since August' })])].join('')}</div>
-      ${bySource.length ? `<p class="fin-from">From ${bySource.map((x) => `${toSource(x.source)} <strong>${whole(x.amount)}</strong>${x.says}`).join(', ')}</p>` : ''}
+      ${figures([
+    { label: 'In', value: whole(m.in), title: fmtMoney(m.in), note: m.inAhead ? `${whole(m.inAhead)} more expected` : '' },
+    { label: 'Out', value: whole(m.out), title: fmtMoney(m.out), press: m.out ? `data-when="${m.key}"` : '' },
+    { label: 'Difference', value: whole(m.in - m.out), title: fmtMoney(m.in - m.out) },
+    m.cash !== null && { label: 'Left at the end', value: whole(m.cash), title: fmtMoney(m.cash), bad: m.cash < 0 && !none.in, note: none.in ? `Without the ${whole(none.in)} that has no date` : 'Since August' }])}
+      ${bySource.length ? `<p class="fin-from"><span class="muted">From</span> ${bySource.map((x) => `<span>${toSource(x.source)}${bySource.length > 1 ? ` <strong>${whole(x.amount)}</strong>` : ''}${x.says}</span>`).join(' ')}</p>` : ''}
       ${n ? `<p class="fin-see"><button type="button" class="btn btn-sm" data-when="${m.key}">See ${monthName(m.key).split(' ')[0]}'s ${plural(n, 'purchase')} →</button></p>` : ''}`;
   };
 

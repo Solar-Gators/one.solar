@@ -164,9 +164,7 @@ export function drawEditBudgets(box, s) {
     side.classList.toggle('is-open', !!r && slide);
     const line = (label, value) => `<div><dt>${label}</dt><dd><strong>${value}</strong></dd></div>`;
     if (!r) {
-      const { budget, left } = table.total;
-      side.innerHTML = `${budget ? `<p class="budget-left ${left < 0 ? 'is-bad' : ''}"><strong>${whole(Math.abs(left))}</strong>${left < 0 ? 'over the budget' : 'left to spend'}<span class="muted small">of ${whole(budget)}</span></p>` : ''}
-        <p class="muted small">Click a category for last season's spending, its purchases and a note.</p>`;
+      side.innerHTML = `<p class="muted small">Click a category for last season's spending, its purchases and a note.</p>`;
       return;
     }
     const real = r.category !== NO_CATEGORY;

@@ -17,7 +17,8 @@ test('the pie and the months open what is behind them', async ({ page }) => {
     ($1, 'Vans', 40, 'Travel', 'received', null), ($1, 'Tubes', 30, 'Chassis', 'received', $2), ($1, 'Seat', 20, 'Cockpit', 'received', $2),
     ($1, 'Diodes', 15, 'Array', 'received', $2), ($1, 'Flyers', 10, 'Outreach', 'received', $2)`, [season, `${year}-09-10`, `${year}-10-10`]);
   await q(`insert into finance_funds (season, name, kind, expected, received, received_on) values ($1, 'University', 'University allocation', 5000, 2000, $2)`, [season, `${year}-09-01`]);
-  const sum = page.locator('[data-purchases-sum]');       // on a category's page
+  const sum = page.locator('.fin-cat [data-stat="Spent"] strong');   // on a category's page
+  const bought = page.locator('[data-purchases-n]');
   const count = page.locator('[data-list-count]');        // on Purchases
   const back = page.locator('[data-back]');
   const items = page.locator('.fin-budgets [data-item]');
@@ -25,14 +26,15 @@ test('the pie and the months open what is behind them', async ({ page }) => {
   await open(page, '/finances/', '[data-tab="budget"]');
   await page.locator('[data-tab="budget"]').click();
   await expect(page.locator('.fin-pie-mid')).toContainText('$6,900');   // Motor is inside Electrical, not added again
-  await expect(page.locator('.fin-big')).toHaveText('$5,725 left');
+  await expect(page.locator('[data-stat="Left to spend"] strong')).toHaveText('$5,725');
   await expect(page.locator('.fin-pie-ring path')).toHaveCount(7);
   await page.locator('[data-pie-by="spent"]').click();
   await items.filter({ hasText: 'Electrical' }).hover();
-  await expect(page.locator('.fin-pie-mid')).toContainText('$1,000');
+  await expect(page.locator('.fin-pie-mid')).toContainText(/Electrical\s*\d+%\s*of what's spent/);   // (its amount is in its row)
   // a category with sub-budgets counts theirs too: its page adds up to the slice
   await page.getByRole('link', { name: 'Electrical', exact: true }).click();
-  await expect(sum).toHaveText('2 · $1,000.00');
+  await expect(sum).toHaveText('$1,000');
+  await expect(bought).toHaveText('2');
   await expect(page).toHaveURL(/#\/finances\/budget\/Electrical$/);
   await expect(back).toHaveText('← Back to Budget');
   await back.click();
@@ -41,7 +43,7 @@ test('the pie and the months open what is behind them', async ({ page }) => {
   await items.hover();
   await expect(page.locator('.fin-pie-mid')).toContainText('1%');      // of the whole, not of what's left over
   await page.locator('[data-slice="Outreach"]').dispatchEvent('click');
-  await expect(sum).toHaveText('1 · $10.00');
+  await expect(sum).toHaveText('$10');
 
   // sub-categories: an outer ring and rows under their category
   await back.click();
@@ -49,7 +51,7 @@ test('the pie and the months open what is behind them', async ({ page }) => {
   await page.locator('[data-subs]').check();
   await expect(page.locator('.fin-budgets .is-sub')).toContainText(['Motor']);
   await page.locator('path.is-sub[data-slice="Motor"]').dispatchEvent('click');
-  await expect(sum).toHaveText('1 · $150.00');
+  await expect(sum).toHaveText('$150');
   await expect(page.locator('.fin-cat')).toContainText('part of Electrical');
   await page.goBack();
   await page.locator('[data-subs]').uncheck();

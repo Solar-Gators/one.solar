@@ -99,7 +99,7 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   await shot(page, 'opening-a-trip');
   await dialog.getByRole('button', { name: 'Open it' }).click();
   await expect(page.locator('.ft-title h2')).toContainText('Competition 2027');
-  await expect(page.locator('.ft-head')).toContainText('No approval needed for $500.00 more');
+  await expect(page.locator('.ft-head')).toContainText(/Still free without approval\s*\$500\.00/);
 
   // ---- a member, with a phone ----
   await as(page, mel);
@@ -230,7 +230,7 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   await as(page, { id: tia, email: TIA.email });
   await open(page, '/finances/#/finances/purchases', '.ft-line');
   await page.locator('.ft-line a').click();
-  await expect(page.locator('.ft-big')).toContainText('$381.30 spent of $2,400.00 set aside');
+  await expect(page.locator('[data-stat="Spent here"]')).toContainText(/\$381\.30.*of \$2,400\.00 set aside/s);
   await expect(page.locator('.ft-free')).toContainText('1 purchase ($412.80) is waiting');
   await expect(page.locator('main .btn-primary')).toHaveCount(0);   // the orange one is in the top bar
   await expect(page.locator('.os-create-btn')).toContainText('I bought something');

@@ -20,6 +20,7 @@ import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pag
 import { nextWaiting } from '../nextWaiting.js';
 import { team, steps, nextWords } from '../journey.js';
 import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js';
+import { budgetBar } from '../budgetBar.js';
 import { pressToChange } from '../logoPages.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
@@ -117,7 +118,7 @@ function itemsTable(r, config) {
       ${r.shipping ? `<tr class="subtotal"><td colspan="${cols.length + 2}" class="num">Items</td><td class="num">${fmtMoney(r.subtotal)}</td></tr>
       <tr class="subtotal"><td colspan="${cols.length + 2}" class="num">Shipping${shippingPerRequest(config) ? ' <span class="muted small">(whole order)</span>' : ''}</td>
         <td class="num"><span class="copy-wrap">${fmtMoney(r.shipping)}${showCopy() ? copyButton(r.shipping.toFixed(2), 'shipping') : ''}</span></td></tr>` : ''}
-      <tr><td colspan="${wide ? 2 : cols.length + 2}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1}"` : ''}><strong>${totalText(r)}</strong></td></tr>
+      ${r.items.length === 1 && !r.shipping && !wide ? '' : `<tr><td colspan="${wide ? 2 : cols.length + 2}" class="num"><strong>Request total</strong></td><td class="num"${wide ? ` colspan="${cols.length + 1}"` : ''}><strong>${totalText(r)}</strong></td></tr>`}
     </tfoot>
   </table></div>`;
 }
@@ -537,12 +538,7 @@ function budgetNote(r, config, budget) {
   if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
   const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
-  const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);
-  const near = !over && budget.amount > 0 && after >= budget.amount * NEAR;
-  return `<div class="budget-note ${over ? 'is-over' : near ? 'is-near' : ''}">
-    <strong>${esc(budget.value)} budget:</strong> ${fmtMoney(budget.used)} of ${fmtMoney(budget.amount)} used · ${budget.remaining >= 0 ? `${fmtMoney(budget.remaining)} left` : `already ${fmtMoney(-budget.remaining)} over`}
-    ${r.status === STATUS.SUBMITTED ? `<br>Approving this makes it ${fmtMoney(after)}${over ? ` — <strong>${fmtMoney(after - budget.amount)} over</strong>${blocks ? '. To approve it anyway, add a note below saying why.' : '.'}` : near ? `, <strong>${Math.round((after / budget.amount) * 100)}% of the budget</strong>.` : '.'}` : ''}
-  </div>`;
+  return budgetBar(budget, r.status === STATUS.SUBMITTED ? r.total : 0, { near: NEAR, moreHtml: blocks ? '<p>To approve it anyway, add a note below saying why.</p>' : '' });
 }
 
 /** Whoever asked for it can stop it themself (179), unless cancelFacts() says why it's too late. The Treasurer has the fuller box anyway. */

@@ -10,7 +10,7 @@ import { workflowSettings } from '../workflow.js';
 import { dayOf, orderIn } from '../ledger.js';
 import { countedCards, endedSeason, seasonNumbers, unfinished } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
-import { whole } from './financeParts.js';
+import { whole, useBar } from './financeParts.js';
 import { toAmount } from './financeState.js';
 
 const mayCards = () => auth.can('sponsors.view') || auth.can('sponsors.edit');
@@ -49,9 +49,10 @@ export async function leftOver(config, season) {
 /** The three lines of a season in the menu. */
 export function menuLines({ season, table, funding, ended = '' }, now, since = '') {
   const { budget, spent, left } = table.total;
-  const money = `<strong>${whole(spent)}</strong> spent${budget ? ` of ${whole(budget)}` : ''}`;
-  if (season === now) return [since ? `This season, since ${fmtDate(since)}` : 'This season', money, budget ? (left < 0 ? `${whole(-left)} over` : `${whole(left)} left to spend`) : ''];
-  return [ended ? `Ended ${fmtDate(ended)}` : 'Ended', money, funding.received ? (funding.onHand < 0 ? `${whole(-funding.onHand)} short` : `${whole(funding.onHand)} left over`) : ''];
+  const figure = (n, more, less) => `<strong${n < 0 ? ' class="is-bad"' : ''}>${whole(Math.abs(n))}</strong> ${n < 0 ? less : more}`;
+  const used = `<strong>${whole(spent)}</strong> spent`;
+  if (season === now) return [since ? `This season, since ${fmtDate(since)}` : 'This season', budget ? figure(left, 'left to spend', 'over') : used, useBar(table.total)];
+  return [ended ? `Ended ${fmtDate(ended)}` : 'Ended', funding.received ? figure(funding.onHand, 'left over', 'short') : used, useBar(table.total)];
 }
 
 const KIND = { in: 'came in from', refund: 'came back for', bill: 'was paid for' };

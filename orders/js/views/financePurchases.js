@@ -188,7 +188,9 @@ export function drawPurchases(box, s) {
   const allCols = [...(several ? ['pick'] : []), 'name', 'category', 'status', sort === 'next' ? 'since' : 'date', 'cost', ...(asks ? ['next'] : [])];
   let cols = allCols;
   const owedSum = (list) => `${list.length} · <span class="num">${fmtMoney(list.reduce((t, l) => t + l.owed, 0))}</span>`;
-  const sum = (list) => { const m = moneyOf(list); return `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
+  // the amount too, where the steps above don't have it: they count every purchase, not what a filter leaves
+  const inSteps = (key) => !filtered() && steps.some((x) => x.status === ({ way: 'ordered', done: '@done' }[key] || key));
+  const sum = (list, key) => { const m = moneyOf(list); return inSteps(key) ? m.count : `${m.count} · <span class="num">${fmtMoney(m.total)}</span>`; };
   // A tick box in a group's heading ticks the lines shown under it, and only those: `groups` has which ones, by its number.
   let groups = [];
   const heading = (inside, cls = '', list = [], name = '') => {
@@ -218,7 +220,7 @@ export function drawPurchases(box, s) {
     const folds = key === 'done' || key === 'cancelled';
     const folded = folds && view.folded[key] && !filtered();   // looking for something: nothing stays hidden
     const all = several && key === 'to_submit' && of.length > 1 ? stepForAll(of) : null;
-    return heading(`<span><strong>${label}</strong> ${key === 'cancelled' ? of.length : key === 'owed' ? owedSum(of) : sum(of)}</span>${all && !all.out.length ? `<button type="button" class="btn btn-sm" data-all-next>${esc(all.label.replace(/^Mark /, `Mark all ${of.length} `))}</button>` : ''}${
+    return heading(`<span><strong>${label}</strong> ${key === 'cancelled' ? of.length : key === 'owed' ? owedSum(of) : sum(of, key)}</span>${all && !all.out.length ? `<button type="button" class="btn btn-sm" data-all-next>${esc(all.label.replace(/^Mark /, `Mark all ${of.length} `))}</button>` : ''}${
       folds && !filtered() ? `<button type="button" class="link-btn" data-fold="${key}" aria-expanded="${!folded}">${folded ? `Show them${key === 'done' ? ', by month' : ''} ▸` : 'Hide them ▾'}</button>` : ''}`, '', folded ? [] : of, label)
       + (folded ? '' : key === 'done' ? months(of) : rows(of, !['owed', 'to_submit', 'way', 'cancelled'].includes(key)))
       + (key === 'owed' ? earlier() : '');

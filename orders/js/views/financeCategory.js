@@ -11,6 +11,7 @@ import { settled } from '../seasonMath.js';
 import { pickDialog } from '../pickDialog.js';
 import { at, toAmount } from './financeState.js';
 import { whole, useBar } from './financeParts.js';
+import { figures } from '../../../shared/look.js';
 import { leftPill } from './financeBudget.js';
 import { noteOf, saveNote, saveBudgets, withAmount, moveMoney } from './financeMoney.js';
 import { moveCategory } from './financeEditBudgets.js';
@@ -32,7 +33,6 @@ export function drawCategory(box, s) {
   const tree = s.schema >= 58;
 
   const link = (c) => `<a href="${at(`budget/${encodeURIComponent(c)}`)}" data-go-category="${esc(c)}">${esc(c)}</a>`;
-  const stat = (label, v, says = '') => `<div data-stat="${esc(label)}"><span class="muted small">${label}</span><strong title="${esc(fmtMoney(v))}">${whole(v)}</strong>${says ? `<span class="muted small">${says}</span>` : ''}</div>`;
   const num = (v, cls = '') => `<td class="num ${cls}" title="${esc(fmtMoney(v || 0))}">${v === null ? '' : whole(v)}</td>`;
   const part = (label, k, says = '') => `<tr data-part="${esc(k.category || '')}"><td class="fb-name">${label}${says ? `<span class="muted small">${says}</span>` : ''}</td><td class="fb-bar">${useBar(k, gone)}</td>${num(k.budget)}${num(k.spent, 'fb-spent')}${num(k.pipeline, 'muted fb-next')}<td class="num fb-left">${leftPill(k, s.over)}</td></tr>`;
   const acts = canBudget && real ? `<button type="button" class="btn btn-sm" data-edit-budget>${r.budget === null ? 'Set a budget' : 'Edit budget'}</button>
@@ -46,12 +46,13 @@ export function drawCategory(box, s) {
         <span class="muted">${r.budget === null ? 'No budget of its own' : `of ${whole(r.budget)}`}${r.parent ? `, part of ${link(r.parent)}` : ''}</span></div>
         ${acts ? `<div class="card-actions">${acts}</div>` : ''}</div>
       ${useBar(r, gone)}
-      <div class="fin-three">${stat('Spent', m.spent, m.onWay > 0 ? `${whole(m.onWay)} of it on the way` : '')}${stat('Approved, not ordered', m.pipeline)}${last === null ? '' : stat(s.over ? `Spent in all of ${s.lastSeason}` : 'Spent in all of last season', last)}</div>
+      ${figures([{ label: 'Spent', value: whole(m.spent), title: fmtMoney(m.spent), note: m.onWay > 0 ? `${whole(m.onWay)} of it on the way` : '' }, { label: 'Approved, not ordered', value: whole(m.pipeline), title: fmtMoney(m.pipeline) },
+    last !== null && { label: s.over ? `Spent in all of ${s.lastSeason}` : 'Spent in all of last season', value: whole(last), title: fmtMoney(last) }], { small: true })}
       ${note ? `<p class="fund-note">${esc(note)}</p>` : ''}
     </section>
     ${kids.length ? `<section class="card fin-parts"><table class="fin-budgets"><thead><tr><th>${r.budget === null ? 'What it is made of' : `Where the ${whole(r.budget)} is`}</th><th><span class="sr-only">Used</span></th><th class="num">Budget</th><th class="num">Spent</th><th class="num">Approved</th><th class="num">${s.over ? 'At the end' : 'Left'}</th></tr></thead>
       <tbody>${kids.map((k) => part(link(k.category), k)).join('')}${part('Not in a subcategory', rest, rest.unbudgeted ? `also pays for the ${whole(rest.unbudgeted)} in subcategories without a budget` : '')}</tbody></table></section>` : ''}
-    <section class="card fp-card"><div class="fp-head"><h2>Purchases</h2><span class="muted"><span data-purchases-sum>${m.count} · ${fmtMoney(m.total)}</span>${m.spent && m.pipeline ? ` <span class="small">= ${fmtMoney(m.spent)} spent + ${fmtMoney(m.pipeline)} approved</span>` : ''}</span></div>
+    <section class="card fp-card"><div class="fp-head"><h2>Purchases</h2><span class="muted" data-purchases-n>${m.count}</span></div>
       ${mine.length ? `<table class="fp-table is-buys is-plain">${purchaseHead(cols)}<tbody>${mine.map((l) => purchaseRow(l, s, { cols })).join('')}</tbody></table>` : `<p class="muted fin-none">Nothing is bought here ${s.over ? `in ${esc(s.season)}` : 'yet'}.</p>`}</section>`;
 
   const editBudget = async () => {

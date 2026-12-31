@@ -15,6 +15,7 @@ import { appTitle, icon } from '../../../shared/icons.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
 import { stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
+import { budgetLeft } from '../budgetBar.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
@@ -64,6 +65,8 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   // "3, $217.20 · 1 from earlier seasons"
   const tally = (rows) => (rows.length && view === 'list' ? `<span class="muted">${rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
 
+  const tight = budgets.filter((b) => b.over || b.near).sort((a, b) => !a.over - !b.over || a.remaining / a.amount - b.remaining / b.amount);
+
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header">
@@ -77,15 +80,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     ${load.note(noLedger ? 'Steps and notes are left out.' : '')}
     ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
-    ${budgets.some((b) => b.over)
-      ? `<div class="alert alert-warning small">Over budget: ${budgets
-          .filter((b) => b.over)
-          .map((b) => `<strong>${esc(b.value)}</strong> by ${fmtMoney(-b.remaining)}`)
-          .join(', ')}. <a href="#/finances/budget">See budgets in Finances</a></div>`
-      : ''}
-    ${budgets.some((b) => b.near)
-      ? `<p class="hint">Nearly used up: ${budgets.filter((b) => b.near).map((b) => `<strong>${esc(b.value)}</strong> ${Math.round((b.used / b.amount) * 100)}%, ${fmtMoney(b.remaining)} left`).join(' · ')}</p>`
-      : ''}
+    ${tight.length ? `<ul class="budget-chips" aria-label="Budgets that are over or nearly used up">${tight.map((b) => `<li><a href="#/finances/budget/${encodeURIComponent(b.value)}">${budgetLeft(b, 0)}</a></li>`).join('')}</ul>` : ''}
 
     <div class="oj-head"><h2>${icon('cart', 18)} To buy ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
       <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${all.length ? viewBar('treasurer', view) : ''}</div></div>

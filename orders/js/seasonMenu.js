@@ -2,7 +2,7 @@
  * The season button beside a page's title: which season is showing, and a menu to open another one. Every line is a link with the
  * season in its address, so Back, a reload and a link sent to someone stay in that season.
  *   h1.after(…seasonButton({ season, now }))
- *   bindSeasonMenu(el, { seasons, season, now, href: (season) => …, about: async (season) => [line under its name, money, line under that] })
+ *   bindSeasonMenu(el, { seasons, season, now, href: (season) => …, about: async (season) => [line under its name, its figure, a bar], the last two as HTML })
  */
 import { esc } from './ui.js';
 
@@ -22,7 +22,7 @@ export function bindSeasonMenu(el, { seasons, season, now, href, about }) {
   };
   const gone = () => close();
   const away = (e) => !pop?.contains(e.target) && !btn.contains(e.target) && close();
-  const line = (s, words = ['', '', '']) => `<span><strong>${esc(s)}</strong><span class="muted">${words[0]}</span></span><span><span>${words[1]}</span><span class="muted">${words[2]}</span></span><span aria-hidden="true">${s === season ? '✓' : ''}</span>`;
+  const line = (s, words = ['', '', '']) => `<span><strong>${esc(s)}</strong><span class="muted">${words[0]}</span></span><span><span>${words[1]}</span>${words[2]}</span><span aria-hidden="true">${s === season ? '✓' : ''}</span>`;
   btn.addEventListener('click', () => {
     if (pop) return close();
     pop = document.createElement('nav');

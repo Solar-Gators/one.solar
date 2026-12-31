@@ -4,13 +4,14 @@
  * the other season, #/finances/compare/2025-2026. The sums are compareSeasons() in js/seasonMath.js.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, fmtDate, errorBox } from '../ui.js';
+import { esc, fmtMoney, errorBox } from '../ui.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { moneyIn } from '../financeMath.js';
 import { compareSeasons, hasNumbers, sameDay } from '../seasonMath.js';
 import { at } from './financeState.js';
 import { whole, plural } from './financeParts.js';
 import { loadSeason } from './financeSeason.js';
+import { figures } from '../../../shared/look.js';
 
 const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
@@ -21,10 +22,10 @@ export async function drawCompare(box, s) {
   const other = s.view.with || others[0] || s.lastSeason;
   const picker = others.length > 1 ? `<label class="fc-with">Compare with <select data-with aria-label="Compare with">${others.map((x) => `<option${x === other ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>` : '';
   const acts = `<div class="card-actions">${picker}<a class="btn" href="${at('budget')}" data-tab="budget">← Pie and numbers</a></div>`;
-  const top = (big, says) => `<div class="fin-row fin-top"><div><span class="fin-big">${big}</span> <span class="muted">${says}</span></div>${acts}</div>`;
+  const top = (inside) => `<div class="fin-row fin-top"><div>${inside}</div>${acts}</div>`;
   const pickOther = (e) => e.target.matches('[data-with]') && s.go({ tab: 'budget', compare: true, with: e.target.value });
   box.addEventListener('change', pickOther);
-  box.innerHTML = `<section class="card fin-compare">${top(`${whole(s.table.total.spent)} spent`, '')}<p class="muted" role="status">Adding up ${esc(other)}…</p></section>`;
+  box.innerHTML = `<section class="card fin-compare">${top(figures([{ lead: true, label: 'Spent', value: whole(s.table.total.spent) }]))}<p class="muted" role="status">Adding up ${esc(other)}…</p></section>`;
   let then;
   let renames;
   let payments;
@@ -38,7 +39,7 @@ export async function drawCompare(box, s) {
   const card = box.querySelector('.fin-compare');
   const empty = !then || !hasNumbers(then);
   if (empty || !hasNumbers(s)) {
-    card.innerHTML = `${top('Nothing to compare yet', '')}<p class="fin-none" data-nothing>${empty
+    card.innerHTML = `${top('<strong class="fin-big">Nothing to compare yet</strong>')}<p class="fin-none" data-nothing>${empty
       ? `There are no purchases or budgets from ${esc(other || 'an earlier season')} here, so there's nothing to put next to ${esc(season)}. ${over ? '' : 'Once this season ends, its numbers are kept, and the next season can be compared with it.'}`
       : `${esc(season)} has no purchases or budgets yet. Once it does, they show here next to ${esc(other)}'s.`}</p>`;
     return;
@@ -60,13 +61,15 @@ export async function drawCompare(box, s) {
   const cash = (x, pays, upTo) => moneyIn({ funds: x.funds, payments: pays, board: x.sponsors.loose }).reduce((t, p) => t + (!upTo || (p.date && p.date <= upTo) ? p.amount : 0), 0);
   const cut = c.day ? sameDay(s.today, season, other) : '';
   const [inNow, inThen, inAll] = [cash(s, payments, ''), cut ? cash(then, payments, cut) : 0, cash(then, payments, '')];
-  card.innerHTML = `${top(`${whole(now.spent)} spent${by ? ` by ${by}` : ''}`, by ? `In ${esc(other)} it was ${whole(was.byDay)} by the same day, and ${whole(was.spent)} in all.` : `In ${esc(other)} it was ${whole(was.spent)}.`)}
+  // the two totals: this season beside the other one, by the same day and in all
+  const sumRow = (label, a, b, all) => `<tr data-sum="${label}"><th scope="row">${label}</th>${[a, ...(by ? [b] : []), all].map((v, i) => `<td class="num" title="${esc(fmtMoney(v))}">${i ? whole(v) : `<strong>${whole(v)}</strong>`}</td>`).join('')}</tr>`;
+  card.innerHTML = `${top(`<table class="fc-sums"><thead><tr><td></td><th scope="col">${esc(season)}${by ? ', so far' : ''}</th>${by ? `<th scope="col">${esc(other)}, by ${by}</th>` : ''}<th scope="col">${by ? `All of ${esc(other)}` : esc(other)}</th></tr></thead>
+      <tbody>${sumRow('Spent', now.spent, was.byDay, was.spent)}${inNow || inAll ? sumRow('Came in', inNow, inThen, inAll) : ''}</tbody></table>`)}
     <p class="fin-key muted small"><span class="is-out">${esc(season)}</span><span class="is-then">${esc(other)}</span></p>
     <table class="fc-table${c.day ? '' : ' is-whole'}"><thead>
       <tr><th rowspan="2">Category</th><th colspan="${c.day ? 3 : 2}" class="fc-over">${by ? `Spent by ${by}` : `Spent in ${esc(season)}`}</th><th class="num fc-over">${by ? `All of ${esc(other)}` : `Spent in ${esc(other)}`}</th><th colspan="2" class="fc-over">Budget</th></tr>
       <tr><th><span class="sr-only">Side by side</span></th><th class="num">${esc(season)}</th>${c.day ? `<th class="num">${esc(other)}</th>` : ''}<th class="num">Spent</th><th class="num">${esc(season)}</th><th class="num">${esc(other)}</th></tr></thead>
       <tbody>${c.rows.map((r) => `<tr data-item="${esc(r.category)}"><td class="fb-name">${link(r)}${said(r) ? ` <span class="muted small">${said(r)}</span>` : ''}</td><td class="fc-bars" aria-hidden="true">${bar(r.now?.spent || 0, 'is-now')}${bar((c.day ? r.then?.byDay : r.then?.spent) || 0, 'is-then')}</td>${cells(r.now, r.then, r)}</tr>`).join('')}
       <tr class="fc-total"><td><strong>Total</strong></td><td class="fc-bars"></td>${cells(now, was)}</tr></tbody></table>
-    ${inNow || inAll ? `<p class="fc-in"><strong>${whole(inNow)}</strong> came in${by ? ' so far' : ''}. <span class="muted">In ${esc(other)}: ${cut ? `${whole(inThen)} by ${esc(fmtDate(cut))}, and ` : ''}${whole(inAll)} in all.</span></p>` : ''}
     <p class="hint">${c.undated.count && c.day ? `${plural(c.undated.count, 'purchase')} from ${esc(other)} (${whole(c.undated.amount)}) ${c.undated.count === 1 ? 'has' : 'have'} no date, so ${c.undated.count === 1 ? 'it counts' : 'they count'} only in all of ${esc(other)}. ` : ''}Click a category for its purchases, or an amount under "${by ? `All of ${esc(other)}` : `Spent in ${esc(other)}`}" for the ones from then.</p>`;
 }

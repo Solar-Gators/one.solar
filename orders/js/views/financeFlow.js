@@ -7,16 +7,18 @@
  * The numbers are moneyFlow() in js/financeMath.js.
  */
 import { esc, fmtMoney, fmtDate } from '../ui.js';
-import { BOARD, moneyFlow } from '../financeMath.js';
+import { BOARD, moneyFlow, flowSays } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { at } from './financeState.js';
 import { whole, shortMoney, showSubs, subsSwitch } from './financeParts.js';
 import { kindTile, vendorTile } from '../../../shared/look.js';
+import { pointAt } from '../../../shared/point-card.js';
 
 const MID = 10;    // how wide the middle and the ends are
 const NODE = 7;
 const ROW = 38;    // a name and its amount
 const KID = 19;    // a subcategory: one line
+const END = ' data-point-anchor';   // the small card stands beside a band's end
 const TILE = 28;   // a source's logo, beside its name
 const TURN = 700;  // narrower than this, it's turned; with subcategories, which need a column more, sooner
 const TURN_SUBS = 900;
@@ -68,7 +70,7 @@ export function drawFlow(box, s) {
   let explained = false;
   let drawnAt = 0;
 
-  /** What a band says when it's pointed at, and to a screen reader. */
+  /** All of a band's numbers, to the cent, for a screen reader. Pointing at it opens a small card with what isn't beside it already. */
   const words = {
     in: (x) => (x.refund ? `${x.name}: ${fmtMoney(x.got)} more came back than was spent` : `${x.name}: ${[x.got || !x.due ? `${fmtMoney(x.got)} in` : '', x.due ? `${fmtMoney(x.due)} still to come${x.late ? `, late since ${fmtDate(x.date)}` : x.date ? `, expected by ${fmtDate(x.date)}` : ''}` : ''].filter(Boolean).join(', ')}`),
     out: (x) => (x.owed ? `${x.name}: ${fmtMoney(x.amount)} short, paid from this season` : `${x.name}: ${fmtMoney(x.amount)} spent${x.budget ? ` of ${fmtMoney(x.budget)}` : ''}${x.next ? `, ${fmtMoney(x.next)} ${x.budget ? 'still to spend' : 'approved'}` : ''}${x.past ? `, ${fmtMoney(x.past)} over its budget` : ''}${x.rest && showSubs() ? `, ${fmtMoney(x.rest)} of it not in a subcategory` : ''}`),
@@ -77,7 +79,7 @@ export function drawFlow(box, s) {
   const sums = (m) => ({
     in: (x) => (x.refund ? `${m(x.got)} came back` : x.due ? (x.got ? `${m(x.got)}, ${m(x.due)} ${x.late ? 'late' : 'to come'}` : `${m(x.due)} ${x.late ? 'late' : 'to come'}`) : m(x.got)),
     out: (x) => (x.owed ? `${m(x.amount)} short` : x.budget ? `${m(x.amount)} of ${m(x.budget)}` : x.next ? `${m(x.amount)}, ${m(x.next)} approved` : m(x.amount)),
-    left: () => (flow.planned !== undefined ? m(flow.leftDue) : flow.gap ? `${m(flow.leftDue)} once all is in` : flow.leftDue ? `${m(flow.left)}, later ${m(flow.left + flow.leftDue)}` : m(flow.left)),
+    left: () => '',   // the figures above the picture say it
   });
   const sub = Object.fromEntries(['in', 'out', 'left'].map((k) => [k, (x) => [whole, shortMoney].map((m) => sums(m)[k](x))]));
   // a link to its page, with everything of it inside: pointing anywhere on it lights it up
@@ -86,11 +88,13 @@ export function drawFlow(box, s) {
     const goes = kind === 'left' ? 'href="#" role="button" data-left aria-expanded="' + explained + '"'
       : (kind === 'in' && !x.refund) || x.owed ? `href="${esc(sourceHref(x.key))}" data-go-source="${esc(x.key)}"`
         : `href="${at(`budget/${encodeURIComponent(x.key)}`)}" data-go-category="${esc(x.key === NO_CATEGORY ? '' : x.key)}"`;
-    return `<a ${goes} aria-label="${esc(label)}" data-says="${esc(label)}">${inside}</a>`;
+    const card = kind === 'left' ? '' : pointAt(flowSays(kind, x, { table: s.table, lines: s.lines, over: s.over, all: flow.came + flow.coming, subs: showSubs(), day: fmtDate }),
+      { side: kind === 'in' ? 'right' : 'left', color: kind === 'in' && !x.refund ? 'var(--fin-money)' : '' });
+    return `<a ${goes} aria-label="${esc(label)}"${card}>${inside}</a>`;
   };
   const tone = (x) => (x.owed ? 'is-owed' : `pie-${x.tone}`);
   const n1 = (v) => v.toFixed(1);
-  const rect = (cls, x, y, w, h) => `<rect class="${cls}" x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(Math.max(1.5, h))}"/>`;
+  const rect = (cls, x, y, w, h, end = '') => `<rect class="${cls}"${end} x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(Math.max(1.5, h))}"/>`;
   /** A source's logo. Money that came back to a category isn't from a company, so it has none. */
   const logo = (x, left, mid) => (x.refund ? '' : `<foreignObject x="${n1(left)}" y="${n1(mid - TILE / 2)}" width="${TILE}" height="${TILE}" aria-hidden="true">${
     x.key === BOARD ? kindTile('sponsors', { name: '' }).replace('tone-gray', 'tone-blue') : vendorTile(x.name, { name: '' })}</foreignObject>`);
@@ -101,7 +105,7 @@ export function drawFlow(box, s) {
   const inAll = () => flow.came + (planned() ? flow.coming : 0);
   const leftName = () => (planned() ? 'Left over' : flow.left ? 'Left' : 'Left later');
   const kidSums = (c) => [whole, shortMoney].map((f) => (planned() && c.budget ? `${f(c.amount)} of ${f(c.budget)}` : c.next ? `${f(c.amount)}, ${f(c.next)} approved` : f(c.amount)));
-  const gapWords = () => (planned() ? [`${whole(flow.gap)} more planned`, 'than we expect'] : [`${whole(flow.gap)} more spent`, 'than came in']);
+  const gapWords = () => (planned() ? ['More planned', 'than we expect'] : ['More spent', 'than came in']);
   const inWords = () => (planned() && flow.coming ? `${whole(inAll())} expected${flow.ins.some((x) => x.refund) ? ', money back included' : ' in all'}` : flow.came ? `${whole(flow.came)} in` : planned() ? 'No money expected yet' : 'Nothing in yet');
 
   /** Side by side. */
@@ -146,7 +150,7 @@ export function drawFlow(box, s) {
     const left = ins.map(({ x, a, t, y, h }) => {
       const tg = x.got * k;
       const td = x.due * k;
-      const art = `${x.due ? band('is-next', xIn + NODE, a + tg, xMid, due, td) + rect('is-next', xIn, a + tg, NODE, td) : ''}${x.got ? band('is-money', xIn + NODE, a, xMid, got, tg) + rect('is-money', xIn, a, NODE, tg) : ''}`;
+      const art = `${x.due ? band('is-next', xIn + NODE, a + tg, xMid, due, td) + rect('is-next', xIn, a + tg, NODE, td, END) : ''}${x.got ? band('is-money', xIn + NODE, a, xMid, got, tg) + rect('is-money', xIn, a, NODE, tg, END) : ''}`;
       got += tg;
       due += td;
       const width = room - 4 - TILE - 8;
@@ -166,7 +170,7 @@ export function drawFlow(box, s) {
         return link(null, 'left', hit(xOut, y, W - xOut, h) + art + label(xOut + NODE + 10, mid, leftName(), sub.left(), W - xOut - NODE - 12));
       }
       const ts = x.amount * k;   // spent, then what's still to spend
-      const main = `${ts ? band(tone(x), xMid + MID, at, xOut, a, ts) + rect(tone(x), xOut, a, NODE, ts) : ''}${t > ts ? band(`${tone(x)} is-plan`, xMid + MID, at + ts, xOut, a + ts, t - ts) + rect(`${tone(x)} is-plan`, xOut, a + ts, NODE, t - ts) : ''}`;
+      const main = `${ts ? band(tone(x), xMid + MID, at, xOut, a, ts) + rect(tone(x), xOut, a, NODE, ts, END) : ''}${t > ts ? band(`${tone(x)} is-plan`, xMid + MID, at + ts, xOut, a + ts, t - ts) + rect(`${tone(x)} is-plan`, xOut, a + ts, NODE, t - ts, END) : ''}`;
       at += t;
       let from = a;
       const kids = kidsOf(x);
@@ -177,7 +181,7 @@ export function drawFlow(box, s) {
         const ch = kidRow(c, x);
         const ky = slot + (ch - tk) / 2;
         slot += ch;
-        const art = `${tks ? band(`${tone(c)} is-sub`, xOut + NODE, from, xKid, ky, tks) + rect(`${tone(c)} is-sub`, xKid, ky, NODE, tks) : ''}${tk > tks ? band(`${tone(c)} is-sub is-plan`, xOut + NODE, from + tks, xKid, ky + tks, tk - tks) + rect(`${tone(c)} is-sub is-plan`, xKid, ky + tks, NODE, tk - tks) : ''}`;
+        const art = `${tks ? band(`${tone(c)} is-sub`, xOut + NODE, from, xKid, ky, tks) + rect(`${tone(c)} is-sub`, xKid, ky, NODE, tks, END) : ''}${tk > tks ? band(`${tone(c)} is-sub is-plan`, xOut + NODE, from + tks, xKid, ky + tks, tk - tks) + rect(`${tone(c)} is-sub is-plan`, xKid, ky + tks, NODE, tk - tks, END) : ''}`;
         from += tk;
         const { name, sum } = oneLine(c.name, kidSums(c), W - xKid - NODE - 16, fonts.sum);
         return link(c, 'out', `${hit(xKid, ky + tk / 2 - KID / 2, W - xKid, KID)}${art}<text x="${n1(xKid + NODE + 10)}" y="${n1(ky + tk / 2 + 4.5)}"><tspan>${esc(name)}</tspan><tspan class="is-sum" dx="6">${sum}</tspan></text>`);
@@ -291,16 +295,13 @@ export function drawFlow(box, s) {
     const family = getComputedStyle(box).fontFamily;
     const fonts = { name: `600 14px ${family}`, sum: `13px ${family}` };
     const never = flow.never.length ? `<span>Never came in: ${flow.never.map((x) => `${sourceLink(x.key, x.name)} ${whole(x.due)}`).join(', ')}</span>` : '';
-    box.innerHTML = `<div class="fin-row flow-head"><h2>Where the money comes from and goes</h2>${both ? planSwitch() : ''}${flow.hasSubs ? subsSwitch() : ''}<p class="muted small flow-says"></p></div>
+    box.innerHTML = `<div class="fin-row flow-head"><h2>Where the money comes from and goes</h2>${both ? planSwitch() : ''}${flow.hasSubs ? subsSwitch() : ''}</div>
       ${!flow.total ? '<p class="muted fin-none">No money in or out yet.</p>' : turns(W) ? turned(W, fonts) : wide(W, fonts)}
-      <p class="fin-key muted small"${flow.total ? '' : ' hidden'}><span class="is-money">In, or left</span>${flow.coming ? `<span class="is-next">${planned() ? 'Expected in, or left over' : 'Expected, not in yet'}</span>` : ''}${flow.planned ? '<span class="is-plan">Budgeted, not spent yet</span>' : ''}${flow.gap ? `<span class="is-short">${planned() ? 'Planned, with no money expected for it' : 'Spent before it came in'}</span>` : ''}${flow.outs.length ? '<span>Categories have the colors they have on Budget</span>' : '<span>Nothing is spent yet</span>'}${never}</p>
+      <p class="fin-key muted small"${flow.total ? '' : ' hidden'}><span class="is-money">In, or left</span>${flow.coming ? `<span class="is-next">${planned() ? 'Expected in, or left over' : 'Expected, not in yet'}</span>` : ''}${flow.planned ? '<span class="is-plan">Budgeted, not spent yet</span>' : ''}${flow.gap ? `<span class="is-short">${planned() ? 'Planned, with no money expected for it' : 'Spent before it came in'}</span>` : ''}${flow.outs.length ? '<span>Categories have the colors they have on Budget</span>' : '<span>Nothing is spent yet</span>'}${s.funding.inKind ? `<span>Also ${whole(s.funding.inKind)} in donated parts, not counted as money</span>` : ''}${never}</p>
       ${explained ? explain() : ''}`;
-    says(null);
   };
-  const says = (a) => {
-    const at = box.querySelector('.flow-says');
-    if (!at) return;
-    at.textContent = a ? a.dataset.says : !flow.total ? '' : turns(drawnAt) ? 'Tap one to open it' : 'Point at one for its numbers, click it to open it';
+  /** The band that's pointed at stands out, with the rest of its path. */
+  const lightUp = (a) => {
     box.querySelector('.flow-art')?.classList.toggle('is-hover', !!a);
     box.querySelectorAll('.flow-art .is-on').forEach((x) => x.classList.remove('is-on'));
     if (!a) return;
@@ -323,11 +324,11 @@ export function drawFlow(box, s) {
     draw();
     box.querySelector(`[data-plan="${to.dataset.plan}"]`).focus();
   });
-  const about = (e) => says(e.target.closest?.('.flow-art a') || null);
+  const about = (e) => lightUp(e.target.closest?.('.flow-art a') || null);
   box.addEventListener('pointerover', (e) => e.pointerType !== 'touch' && about(e));
-  box.addEventListener('pointerleave', () => says(document.activeElement?.closest?.('.flow-art a') || null));
+  box.addEventListener('pointerleave', () => lightUp(document.activeElement?.closest?.('.flow-art a') || null));
   box.addEventListener('focusin', about);
-  box.addEventListener('focusout', () => says(null));
+  box.addEventListener('focusout', () => lightUp(null));
   box.addEventListener('change', (e) => {
     if (!e.target.matches('[data-subs]')) return;
     showSubs(e.target.checked);

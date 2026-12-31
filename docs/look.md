@@ -22,6 +22,9 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | The same as a thin line, in a row | `track(done, of, { back, name })` |
 | **Ring**, "2 of 4" | `ring(2, 4, { size, inside, what: 'steps' })` |
 | **Bar** of several parts | `bar([{ n: 5, name: 'going', look: 'main' / 'soft' / 'wait' / 'rest' }])` |
+| **Numbers with a label each**, instead of in a sentence | `figures([{ label, value, note, barHtml, lead: true }, …])`; `lead`: the one that matters most, the largest, first. `small: true` under a page's own large number |
+| **The small card where you point** | `pointAt(['40% spent', '$7,250 free'], { side, color })` gives the attributes for any element ([`shared/point-card.js`](../shared/point-card.js)): mouse, Tab, touch and Escape work by themselves. `bar(parts, { point: true })` has one with its parts. Only what isn't on the page already |
+| **What a request does to its budget** | `budgetBar(b, amount)`, and `budgetLeft(b, amount)` in a row, in `orders/js/budgetBar.js`. Only for people who may see Finances |
 | **How much is left** | `levelBar(have, keep, { unit })`. Says Low or Out, and nothing when there is enough; `state` and `word` where the page has its own rule |
 | **Face** | `face(name, { size: 'sm' / 'md' / 'lg' / 'xl', alone })`. `alone: false` where the name stands beside it |
 | Nobody has it | `noOwner({ may })`, inside the button that chooses someone |

@@ -251,7 +251,7 @@ test('A competition: its page, opening one, and the form of whoever bought somet
         'what', case when i % 2 = 0 then 'Ice' else 'Replacement tire and tube set for the front left wheel, bought on Sunday' end, 'kind', 'Accommodation and camping', 'shop', 'Topeka Bicycle and Hardware Company', 'team_card', i % 4 = 0)); end if;
     end loop; end $d$`);
   const found = {};
-  await open(page, `/finances/#/finances/trips/${trip}`, '.ft-big');
+  await open(page, `/finances/#/finances/trips/${trip}`, '.ft-head');
   Object.assign(found, await look(page, 'competition', pick([1920, 1600, 1440, 1280, 1024, 375], [1280, 1024, 375])));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.locator('.ft-title summary').first().click();

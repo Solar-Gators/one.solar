@@ -12,7 +12,8 @@ import { budgetFor, seesBudgets, waitingOnMe, workflowSettings } from '../workfl
 import { sponsorFollowUps } from './sponsors.js';
 import { canMark, receivedButton, bindReceive } from './receiveButtons.js';
 import { daysOnTheWay, team, whereNow, whatIs, waited } from '../journey.js';
-import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, whatFrom, yourTurn } from '../requestRows.js';
+import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, yourTurn } from '../requestRows.js';
+import { budgetLeft } from '../budgetBar.js';
 import { dateChip, emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
 import { appTitle } from '../../../shared/icons.js';
 
@@ -59,18 +60,18 @@ export async function renderHome(el, { config, rerender }) {
     if (!budgets) return '<span class="muted">Couldn\'t check the budget</span>';
     const b = budgetFor(config, r, budgets);
     if (!b) return '<span class="muted">No budget set</span>';
-    const left = b.amount - b.used - r.total;
-    return left < 0 ? `<span class="chip-tone tone-red">${fmtMoney(-left)} over</span> <span class="muted">in ${esc(b.value)}</span>` : `<span class="muted">${fmtMoney(left)} left in ${esc(b.value)} after it</span>`;
+    return budgetLeft(b, r.total);
   };
+  const withBudget = seesMoney && (!budgets || budgets.length > 0);
   const first = fixCard ? null : mostUrgent(listed);
   const approveCard = first ? requestCard(first, {
     why: 'Waiting on you', chip: neededChip(first), actions: openButton(first, 'Review', { primary: true }),
-    facts: [esc(whatIs(first)), `${person(first)} <span class="muted">${waited(first)}</span>`, after(first)],
+    facts: [esc(whatIs(first)), `${person(first)} <span class="muted">${waited(first)}</span>`, withBudget ? after(first) : ''],
   }) : '';
   const approvals = approve.length ? `<section class="home-block home-approve"><h2>Needs your approval <span class="muted">${approve.length}</span></h2>
     ${approveCard}${listed.length > (first ? 1 : 0) ? rows(listed.filter((r) => r !== first).map((r) => row(r, {
-      line: [whatFrom(r), after(r)].filter(Boolean).join(' · '), cells: [person(r), date(neededChip(r)), money(r), act(openButton(r, 'Review'))],
-    })), 'approve', 'Needs your approval') : ''}
+      cells: [person(r), date(neededChip(r)), ...(withBudget ? [`<span class="oj-budget">${after(r)}</span>`] : []), money(r), act(openButton(r, 'Review'))],
+    })), withBudget ? 'approve has-budget' : 'approve', 'Needs your approval') : ''}
     ${lead && approve.length > APPROVALS ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
 
   const queues = [
