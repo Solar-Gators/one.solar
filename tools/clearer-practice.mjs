@@ -11,7 +11,7 @@
  * Unlike `npm run dev:fake` the database is here, not in the browser, so pages open quickly and two windows see each other.
  */
 import { createServer } from 'node:http';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -20,6 +20,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { supabaseUrl } from './csp.mjs';
+import { pack, unpack } from './fake-wire.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.argv.find((a) => a.startsWith('--port='))?.slice(7)) || 5236;
@@ -31,7 +32,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const MIGRATIONS = join(ROOT, 'supabase', 'migrations');
 const mark = createHash('sha256');
 for (const f of [...readdirSync(MIGRATIONS).sort().map((n) => join(MIGRATIONS, n)), join(ROOT, 'tools', 'clearer-practice-team.mjs')]) mark.update(readFileSync(f));
-const TEAM = join(tmpdir(), `onesolar-practice-${mark.digest('hex').slice(0, 12)}.tar.gz`);
+const OTHER = process.argv.find((a) => a.startsWith('--team='))?.slice(7);   // a ready-made one (tests/devServer.test.mjs brings a small one)
+const TEAM = OTHER || join(tmpdir(), `onesolar-practice-${mark.digest('hex').slice(0, 12)}.tar.gz`);
 if (!existsSync(TEAM)) {
   console.log('Making the practice team. This happens once and takes a few minutes…');
   execFileSync(process.execPath, [join(ROOT, 'tools', 'clearer-practice-team.mjs'), TEAM], { stdio: 'inherit' });
@@ -70,35 +72,35 @@ pick.title = all[now]?.name || '';
 pick.addEventListener('change', () => { localStorage.setItem('${KEY}', all[pick.value].session); sessionStorage.clear(); location.reload(); });
 document.body.append(box);`;
 
-// One request at a time holds the database (it switches to that person's access). A browser that closes mid-way loses its turn.
-let holder = null; const waiting = [];
-async function release() { clearTimeout(holder?.timer); holder = null; try { await db.exec('rollback'); } catch {} await db.exec('reset role'); await db.query(`select set_config('request.jwt.claim.sub', '', false)`); next(); }
-function next() {
-  if (holder || !waiting.length) return;
-  const w = waiting.shift(); holder = { id: randomUUID() }; holder.timer = setTimeout(release, 8000);
-  (async () => {
-    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [w.uid || '']);
-    if (w.role) await db.exec(`set role ${w.role === 'authenticated' ? 'authenticated' : 'anon'}`);
-    w.ok(holder.id);
-  })();
-}
+// The pages ask it the way they ask the browser tests' databases (tools/fake-supabase.js, AT_SERVER), but here everybody shares one.
+// One question at a time: it switches to that person's access.
+let turn = Promise.resolve();
+const answer = ({ as, role, sql, params }) => (turn = turn.catch(() => {}).then(async () => {
+  try {
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [as]);
+    if (role) await db.exec(`set role ${role === 'authenticated' ? 'authenticated' : 'anon'}`);
+    return { rows: (await db.query(sql, params)).rows };
+  } catch (e) {
+    return { error: { message: e.message, detail: e.detail, hint: e.hint, code: e.code } };
+  } finally {
+    await db.exec('reset role');
+  }
+}));
 const files = new Map();
-const CLIENT = `
-const post = async (path, body) => { const r = await fetch('/__practice/' + path, { method: 'POST', body: JSON.stringify(body) }); const j = await r.json(); if (j.error) throw Object.assign(new Error(j.error.message), j.error); return j; };
-const held = async (role, uid, fn) => { const { id } = await post('lock', { role, uid }); try { return await fn({ query: (sql, params) => post('query', { id, sql, params }), exec: (sql) => post('query', { id, sql }) }); } finally { await post('unlock', { id }).catch(() => {}); } };
-`;
+/** What is changed in the pretend client: each line has to be there, or this file has to follow (tests/devServer.test.mjs asks for it). */
+const CLIENT = [
+  ['const AT_SERVER = false', 'const AT_SERVER = true'],
+  ['fakeFiles.set(path, URL.createObjectURL(file));', "await fetch('/__practice/file?p=' + encodeURIComponent(path), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file }); fakeFiles.set(path, 1);"],
+  ["publicUrl: fakeFiles.get(path) || ''", "publicUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path)"],
+  ["signedUrl: fakeFiles.get(path) || null, error: fakeFiles.has(path) ? null : 'Not found'", "signedUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path), error: null"],
+];
 async function patched(path, text) {
   if (path === '/tools/fake-supabase.js') {
-    const cut = (from, to, by) => { const a = text.indexOf(from), b = text.indexOf(to, a); if (a < 0 || b < 0) throw Error('fake-supabase.js changed: ' + from); text = text.slice(0, a) + by + text.slice(b); };
-    cut("import { PGlite }", 'export const isConfigured', CLIENT);
-    cut('async function openDb', '// ---- running queries as a user', '');
-    cut('function asCurrentUser(fn) {', 'const toError', `function asCurrentUser(fn) { const run = queue.then(() => held(session ? 'authenticated' : 'anon', session?.user?.id || '', fn)); queue = run.catch(() => {}); return run; }\n`);
-    cut('function superuser(sql, params) {', 'const authApi', `function superuser(sql, params) { const run = queue.then(() => held('', '', async (db) => (await db.query(sql, params)).rows)); queue = run.catch(() => {}); return run; }\n`);
-    text = text.replace('fakeFiles.set(path, URL.createObjectURL(file));', "await fetch('/__practice/file?p=' + encodeURIComponent(path), { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file }); fakeFiles.set(path, 1);")
-      .replace("publicUrl: fakeFiles.get(path) || ''", "publicUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path)")
-      .replace("signedUrl: fakeFiles.get(path) || null, error: fakeFiles.has(path) ? null : 'Not found (fake mode forgets files after a reload)'", "signedUrl: location.origin + '/__practice/file?p=' + encodeURIComponent(path), error: null");
+    for (const [from, to] of CLIENT) {
+      if (!text.includes(from)) throw new Error(`fake-supabase.js changed: ${from}`);
+      text = text.replace(from, to);
+    }
   }
-  if (path === '/hub/home.js') text = text.replace(/const sb = FAKE[\s\S]*?\n    \}\);/, "const sb = (await import('/tools/fake-supabase.js')).supabase;");
   if (path === '/evals/index.html') text = text.replace(/const FAKE = \[[^\n]*\n/, 'const FAKE = true;\n');
   if (path === '/sw.js') text = "self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.registration.unregister()));";
   text = text.replaceAll(LIVE_HOST, 'practice.invalid');
@@ -115,12 +117,7 @@ createServer(async (req, res) => {
   const json = (x) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(x));
   try {
     if (path === '/__practice/first.js' || path === '/__practice/who.js') return res.writeHead(200, { 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-store' }).end(path.includes('first') ? FIRST : SWITCH);
-    if (path === '/__practice/lock') { const b = JSON.parse(await body(req)); const id = await new Promise((ok) => { waiting.push({ ...b, ok }); next(); }); return json({ id }); }
-    if (path === '/__practice/unlock') { const b = JSON.parse(await body(req)); if (holder?.id === b.id) await release(); return json({}); }
-    if (path === '/__practice/query') {
-      const b = JSON.parse(await body(req)); if (holder?.id !== b.id) return json({ error: { message: 'Lost its turn' } });
-      try { const r = b.params === undefined ? (await db.exec(b.sql)).at(-1) : await db.query(b.sql, b.params); return json({ rows: r?.rows || [] }); } catch (e) { return json({ error: { message: e.message, detail: e.detail, code: e.code } }); }
-    }
+    if (path === '/__fake/sql' && req.method === 'POST') return res.writeHead(200, { 'Content-Type': TYPES['.json'] }).end(pack(await answer(unpack((await body(req)).toString('utf8')))));
     if (path === '/__practice/file') { const p = url.searchParams.get('p'); if (req.method === 'POST') { files.set(p, { type: req.headers['content-type'], body: await body(req) }); return json({}); } const f = files.get(p); return f ? res.writeHead(200, { 'Content-Type': f.type }).end(f.body) : res.writeHead(404).end(); }
     if (!path.endsWith('/') && !extname(path)) return res.writeHead(301, { Location: path + '/' + url.search }).end();
     if (path.endsWith('/')) path += 'index.html';
