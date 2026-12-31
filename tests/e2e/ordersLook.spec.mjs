@@ -157,7 +157,7 @@ test('day-02: a request shows its way, who did what and when, and what comes nex
   // paid by themself: the last step is Paid back
   await open(page, '/orders/#/requests/SG27-808', '[data-way]');
   await expect.poll(() => stepsOf(page)).toEqual(['Sent', 'Approved', 'Paid back']);
-  await expect(page.locator('[data-next-words]')).toContainText('the department pays you back');
+  await expect(page.locator('[data-next-words]')).toContainText('gets the department to pay you back. The department takes a while. You have nothing else to do.');
   await shot(page, 'day-02-paid', { dark: false });
   await sql(page, `update requests set paid_back_on = current_date where request_number = 'SG27-808'`);
   await page.reload();
@@ -507,7 +507,7 @@ test('day-10: a new request shows its total and who gets it while you type', asy
 
   // paid already: said there too
   await page.getByRole('button', { name: 'Ask to be paid back' }).click();
-  await expect(side).toContainText('The department pays you back');
+  await expect(side).toContainText('gets the department to pay you back');
   await expect(side).not.toContainText('buys it');
   await page.locator('[data-paid=""]').click();
 

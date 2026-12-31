@@ -199,6 +199,8 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   const values = placeholders(row.payload || {}, settings?.siteUrl || '');
   const request = REQUEST_EVENTS.includes(row.event);
   if (request) values.title ||= values.request_number;
+  // cancelled by whoever asked for it (179): then this goes to who approved it and the Treasurer
+  const toRequester = TO_REQUESTER.includes(row.event) && !(row.event === 'cancelled' && !!values.requester && values.requester === values.approver);
   const t: Template = { ...FALLBACK[row.event], ...(settings?.templates?.[row.event] || {}) };
   const sponsor = row.event.startsWith('sponsor_');
   const evals = row.event.startsWith('eval_');
@@ -229,12 +231,12 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     subject: fill(t.subject || '{request_number}', values).split('\n')[0] || 'one.solar',
     lines: fill(t.body || '', values).split('\n').filter(Boolean),
     link: values.link,
-    linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : request ? (TO_REQUESTER.includes(row.event) ? 'See your request' : 'See the request') : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
+    linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : request ? (toRequester ? 'See your request' : 'See the request') : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
     facts: row.event === 'test' ? [] : facts,
     logo: logoUrl(settings?.siteUrl || ''),
     ...(request ? { request: {
       title: values.title, amount: values.total,
-      about: [values.vendor, values.request_number, !TO_REQUESTER.includes(row.event) && values.requester ? `from ${values.requester}` : ''].filter(Boolean).join(' · '),
+      about: [values.vendor, values.request_number, !toRequester && values.requester ? `from ${values.requester}` : ''].filter(Boolean).join(' · '),
       steps: requestSteps(row.event, values.status, row.payload?.already_paid === true),
     } } : {}),
     ...(events && teamsLink(row.payload?.join_link) ? { join: teamsLink(row.payload.join_link) } : {}),

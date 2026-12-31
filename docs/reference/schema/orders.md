@@ -121,9 +121,10 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 Triggers: season_plan_money
 
-## Functions the website calls (55)
+## Functions the website calls (56)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
+- `answer_request(id uuid, answer text)` → text · 179:161
 - `answer_season(answer text, user uuid)` → void · 117:425 · needs `seasons.manage`
 - `approver_leaving_problems()` → jsonb · 117:129 · needs `users.manage`
 - `attachment_access(kind text, owner uuid, edit bool)` → bool · 164:130 · needs `sponsors.edit` / `sponsors.view` / `request.review` / `request.order` / `finances.edit` / `finances.view` / `inventory.manage` · 161's, with a picture that waits for its text
@@ -131,8 +132,8 @@ Triggers: season_plan_money
 - `attachment_kind(a attachments)` → text · 161:40 · signed-out too
 - `attachment_listed(path text)` → bool · 164:172
 - `attachment_owner(a attachments)` → uuid · 161:36 · signed-out too
-- `cancel_facts(id uuid)` → jsonb · 144:59 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
-- `cancel_request(id uuid, reason text)` → void · 149:452 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
+- `cancel_facts(id uuid)` → jsonb · 179:56 · needs `request.order` · What to say before cancelling: what was refunded already, and what is here already. refunded is null for who…
+- `cancel_request(id uuid, reason text)` → void · 179:23 · needs `request.order` · Cancelling: also once it's Ordered; putting it back returns it where it was
 - `decide_season_work(project uuid, choice text)` → void · 107:330 · needs `Space role: archive`
 - `delete_archive_import(id uuid)` → void · 008:387 · needs `seasons.manage`
 - `delete_attachment(id uuid)` → text · 172:1221
@@ -179,7 +180,7 @@ Triggers: season_plan_money
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `withdraw_request(id uuid)` → void · 172:1256 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (61)
+## Helpers, only used inside the database (63)
 
 - `approval_fallback()` → uuid[] · 117:27
 - `approval_standing(request uuid, plan jsonb)` → jsonb · 117:41
@@ -203,8 +204,10 @@ Triggers: season_plan_money
 - `os_request_text(r requests, leave_out jsonb)` → text · 164:50
 - `plan_approvers(plan jsonb)` → uuid[] · 172:73
 - `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
+- `request_cancel_told(id uuid)` → uuid[] · 179:12
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
 - `request_changes_since(id uuid, seen_at timestamptz)` → text[] · 143:38 · The total before a change is worked out the same way, or a change that never happened would show up.
+- `request_is_theirs(r requests)` → bool · 179:7
 - `request_link_key(link text)` → text · 112:46
 - `request_name_key(name text)` → text · 112:34
 - `request_owed(id uuid)` → numeric · 172:110
@@ -249,7 +252,7 @@ Triggers: season_plan_money
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
-- `os_notice_request` · 152:22
+- `os_notice_request` · 179:104
 - `os_request_saved` · 164:267
 - `request_item_link` · 142:663
 - `requests_fill_subsystem` · 146:459

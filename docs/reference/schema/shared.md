@@ -87,10 +87,11 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (62)
+## Functions the website calls (63)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
+- `my_form_subsystem()` → text · 179:242
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 172:387 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -115,7 +116,7 @@ Read: only through functions
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
-- `os_delete_comment(id uuid)` → void · 082:88
+- `os_delete_comment(id uuid)` → void · 179:197
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 068:122
 - `os_logo_all()` → jsonb · 170:184
@@ -204,7 +205,7 @@ Read: only through functions
 ## Trigger functions (8)
 
 - `notification_paid_already` · 167:224 · One that somebody paid for themself has other steps (sent, approved, paid back); the message has to know.
-- `notify_status_change` · 149:627 · Status messages: same as 025 / 016, but quiet during an undo.
+- `notify_status_change` · 179:70 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
 - `os_notice_eval` · 150:91 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.
 - `os_notice_event` · 105:54

@@ -76,7 +76,7 @@ export function myEvents(config) {
     orders({ key: 'approved', mine: 'Your request was approved' }),
     orders({ key: 'changes_requested', mine: 'Changes were requested on your request' }),
     orders({ key: 'rejected', mine: 'Your request was rejected' }),
-    orders({ key: 'cancelled', mine: 'Your approved request was cancelled before ordering' }),
+    orders({ key: 'cancelled', mine: approver || auth.can('request.order') ? 'Your request was cancelled, or somebody cancelled theirs after you approved it or before you ordered it' : 'Your request was cancelled' }),
     orders({ key: 'ordered', mine: 'Your request was ordered' }),
     orders({ key: 'received', mine: 'Your request arrived' }),
     (config.ledger?.showStepsInOrders === 'requester' || config.ledger?.showStepsInOrders === 'team') &&

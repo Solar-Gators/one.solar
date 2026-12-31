@@ -15,7 +15,7 @@ import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
-import { team, planFor, approver } from '../journey.js';
+import { team, planFor, approver, paidBackWords } from '../journey.js';
 import { dateChip, face, vendorTile } from '../../../shared/look.js';
 import { logosReady, shopOf } from '../../../shared/logos.js';
 import { suggestNames } from '../suggestNames.js';
@@ -184,7 +184,7 @@ export async function renderRequestForm(el, ctx) {
         <label for="f-vendor">${esc(vendorField.label)}${vendorField.required ? ' <span class="req">*</span>' : ''}</label>
         <div class="os-tile-in"><input id="f-vendor" type="text" value="${esc(existingVendors[0] || '')}" placeholder="e.g. McMaster-Carr" autocomplete="off"></div>
         <div class="hint" id="vendor-from-link" role="status"></div>
-        <div class="hint" id="vendor-hint" aria-live="polite" hidden></div>
+        <div class="hint vendor-time" id="vendor-hint" aria-live="polite"${paid ? ' hidden' : ''}></div>
         <div class="hint hint-warn" id="two-vendors" aria-live="polite" hidden>Every item in this request comes from one ${esc(vendorField.label.toLowerCase())}. Buying from another one too? Submit a separate request for it.</div>
         <button type="button" class="link-btn small" data-vendor-help aria-expanded="false" aria-controls="vendor-help">Not sure of the vendor or price?</button>
         <div class="hint" id="vendor-help" hidden>Open the part's product page: the vendor is whose site it is, and the price is there. If you can't find one, put your best guess and say so in Notes. Whoever orders it checks.</div>
@@ -193,9 +193,11 @@ export async function renderRequestForm(el, ctx) {
     : '';
 
   const latest = existing?.latest_approval;
+  const canAnswer = latest?.decision === 'request_changes' && existing.created_by === auth.user.id && Number(config.schemaVersion) >= 179;   // on its page
   const changesNote =
     existing?.status === 'Changes Requested' && latest
-      ? `<div class="alert alert-warning"><strong>Changes requested by ${esc(latest.approver)}:</strong> ${esc(latest.comment)}</div>`
+      ? `<div class="alert alert-warning"><strong>Changes requested by ${esc(latest.approver)}:</strong> ${esc(latest.comment)}${canAnswer
+        ? `<br>Nothing to change? <a href="#/requests/${esc(existing.request_number)}">Answer and send it again</a>` : ''}</div>`
       : '';
 
   const copiedOn = source && (source.order?.order_date ? `ordered ${fmtDate(source.order.order_date)}` : `requested ${fmtDate(source.created_at)}`);
@@ -207,7 +209,7 @@ export async function renderRequestForm(el, ctx) {
   const star = (f) => (mustHave(f) ? ' <span class="req">*</span>' : '');
   const span = (f) => (f.type === 'textarea' ? 'span-full' : f.key === 'title' ? 'span-2' : '');
 
-  const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back.'
+  const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back. The department takes a while.'
     : introText('new', ''));
   // It's rare, so it isn't a question at the top: one quiet line under the details turns the form into the paid-back one, and back.
   const paidNote = `<div class="alert alert-info paid-note" data-paid-note${paid ? '' : ' hidden'}><span id="paid-note">You’re asking to be paid back for something you already bought.</span>
@@ -490,7 +492,7 @@ export async function renderRequestForm(el, ctx) {
       <div class="rf-total"><span class="muted small">Total so far</span><strong class="mono" data-side-total>${fmtMoney(total)}</strong>${missing ? `<span class="muted small">${esc(missing)}</span>` : ''}</div>
       ${!paid && r.needed_by ? `<div class="rf-date">${dateChip(r.needed_by, { what: 'Needed by' })} <span class="muted small">needed</span></div>` : ''}
       <ul class="rf-who">${a ? line(a.name ? face(a.name, { alone: false }) : mark('shield'), `<strong>${esc(a.name || a.role)}</strong> approve${many ? '' : 's'} it`) : line(mark('check'), 'It’s approved by itself')}
-        ${paid ? line(mark('finances'), 'The department pays you back') : `${line(who?.buyer ? face(who.buyer, { alone: false }) : mark('cart'), `<strong>${esc(who?.buyer || 'The Treasurer')}</strong> buys it`)}${line(mark('orders'), 'You hear when it’s here')}`}</ul>`;
+        ${paid ? line(who?.buyer ? face(who.buyer, { alone: false }) : mark('finances'), `<strong>${esc(who?.buyer || 'The Treasurer')}</strong> gets the department to pay you back. That takes a while.`) : `${line(who?.buyer ? face(who.buyer, { alone: false }) : mark('cart'), `<strong>${esc(who?.buyer || 'The Treasurer')}</strong> buys it`)}${line(mark('orders'), 'You hear when it’s here')}`}</ul>`;
     if (sideBox.dataset.now !== html) sideBox.innerHTML = sideBox.dataset.now = html;
     form.classList.toggle('is-folded', items.length > COMPACT_AT);
   }
@@ -571,7 +573,7 @@ export async function renderRequestForm(el, ctx) {
     });
     if (!vendorTime) return;
     const said = !paid && usual && usual.vendor === vendorName() ? vendorHint(usual, neededBy?.value) : null;
-    vendorTime.hidden = !said;
+    vendorTime.hidden = paid;   // else its line stays, also while it's empty: nothing moves when the words come
     vendorTime.classList.toggle('hint-warn', !!said?.late);
     if (vendorTime.textContent !== (said?.text || '')) vendorTime.textContent = said?.text || '';
   };
@@ -989,7 +991,7 @@ export async function renderRequestForm(el, ctx) {
       // automatically"), and an earlier try whose answer was lost may have submitted it. Bought already: approved is Received (149).
       const status = (await api.getRequest(number).catch(() => null))?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
       setFlash((status === STATUS.DRAFT ? `${number} saved as a draft.` : status === STATUS.APPROVED ? `${number} was approved automatically and is ready to order.`
-        : paid && status === STATUS.RECEIVED ? `${number} was approved automatically. The Treasurer gets the department to pay you back.`
+        : paid && status === STATUS.RECEIVED ? `${number} was approved automatically. ${paidBackWords(who || undefined, { start: true, done: true })}`
         : action === 'submit' ? `${number} submitted for approval.` : `${number} was already submitted for approval on your first try.`) + attached);
       releaseGuard(); // saved: leaving is fine now
       if (fresh) (clearTimeout(keepTimer), dropKept());

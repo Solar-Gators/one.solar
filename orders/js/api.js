@@ -883,7 +883,15 @@ export const api = {
   async cancelFacts(id) {
     return unwrapOr(null, await supabase.rpc('cancel_facts', { p_id: id }));
   },
-  /** The Treasurer: an approved request isn't going to be ordered after all (migration 024). */
+  /**
+   * The person whose request was sent back answers the question and sends it again as it is (179): a comment that whoever asked
+   * hears about. All or nothing.
+   */
+  async answerRequest(id, answer) {
+    unwrap(await supabase.rpc('answer_request', { p_id: id, p_answer: answer }));
+    deliver();
+  },
+  /** An approved request isn't going to be ordered after all: the Treasurer (024), or whoever asked for it until it's ordered (179). */
   async cancelRequest(id, reason) {
     unwrap(await supabase.rpc('cancel_request', { p_id: id, p_reason: reason }));
     deliver();
