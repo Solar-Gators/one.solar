@@ -43,5 +43,25 @@ test('"Everything shown" is all on the screen; a finished item that was blocked 
   };
   await says('/board', '.kcard');
   await says('/list?show=changed', 'tr[data-item]');
+  // the filters above the chart change what it shows: the whole car's, and a Space's
+  await sql(page, `update pm_items set owner_id = (select id from profiles where email = 'tf-tia@ufl.edu'), priority = 'high' where title = 'Drill box'`);
+  for (const where of ['timeline', `p/${key}/timeline`]) {
+    await open(page, `/projects/#/projects/${where}`, '.pm-g-bar');
+    const row = (title) => page.locator('.pm-g-label', { hasText: title });
+    const only = async (f, value, shown, gone) => {
+      const box = page.locator(`.pm-g-filters [data-f="${f}"]`);
+      if (['category', 'type', 'priority'].includes(f) && !(await box.isVisible())) await page.locator('.pm-g-filters .pm-filter-pop > summary').click();
+      await (f === 'q' ? box.fill(value) : box.selectOption(value));
+      await expect(row(gone)).toHaveCount(0);
+      await expect(row(shown)).toBeVisible();
+      await page.locator('.pm-g-filters [data-clear-filters]').click();
+      await expect(row(gone)).toBeVisible();
+    };
+    await page.locator('[data-filters-open]').click();
+    await only('owner', 'me', 'Drill box', 'Paint box');
+    await only('priority', 'high', 'Drill box', 'Paint box');
+    await only('category', 'done', 'Weld cells', 'Paint box');
+    await only('q', 'Paint box', 'Paint box', 'Drill box');
+  }
   expect(problems).toEqual([]);
 });

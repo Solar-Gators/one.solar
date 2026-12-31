@@ -834,7 +834,7 @@ export async function renderTimeline(el, scope) {
       ${!project && nodes.length && !grouped ? `<div class="pm-seg" role="group" aria-label="Level">${LEVELS.map(([k, l]) => `<button type="button" data-level="${k}" class="${st.level === k ? 'is-on' : ''}" aria-pressed="${st.level === k}" title="Fold the rows down to ${l.toLowerCase()}">${l}</button>`).join('')}</div>` : ''}
       ${rowsMenu}
       ${showMenu}
-      <button type="button" class="btn btn-sm${st.filters || filterCount ? ' is-on' : ''}" data-filters aria-expanded="${st.filters}">Filter${filterCount ? ` · ${filterCount}` : ''}</button>
+      <button type="button" class="btn btn-sm${st.filters || filterCount ? ' is-on' : ''}" data-filters-open aria-expanded="${st.filters}">Filter${filterCount ? ` · ${filterCount}` : ''}</button>
       ${planMenu}
       <span class="pm-g-spacer"></span>
       ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
@@ -1243,7 +1243,7 @@ export async function renderTimeline(el, scope) {
       again();
     }
     else if (d.today !== undefined) scroller && (scroller.scrollLeft = Math.max(0, x(today) - 160));
-    else if (d.filters !== undefined) ((st.filters = !st.filters), again());
+    else if (d.filtersOpen !== undefined) ((st.filters = !st.filters), again());
     else if (d.showOutside !== undefined) ((st.hideOutside = false), again());
     else if (d.legend !== undefined) ((st.only = st.only === d.legend ? '' : d.legend), again());
     else if (d.collapseAll !== undefined) {

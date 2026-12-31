@@ -1031,7 +1031,7 @@ test.describe('projects', () => {
     await dialog(page).locator('#ga-due').fill('');
     await save(page, 'Add');
     await expect(page.locator('.pm-g-label', { hasText: 'Data review' })).toBeVisible();
-    await tap(page, '[data-filters]');
+    await tap(page, '[data-filters-open]');
     await page.locator('[data-opt="undated"]').check();
     const { id } = await one(page, `select id from pm_items where title = 'Data review'`);
     const row = page.locator(`.pm-g-row[data-draw="${id}"]`);
