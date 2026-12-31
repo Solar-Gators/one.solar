@@ -208,7 +208,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     );
   };
 
-  // The list toolbar (listBar.js): Car and Whose sit in the Filter menu; the season and the board's order stay in view.
+  // The list toolbar (listBar.js): Car and Whose sit under View; the season and the board's order stay in view.
   const filters = [
     ...(view.mode === 'list' ? [{ key: 'stage', label: 'Stage', all: 'Every stage', options: stages.map((s) => [s.key, s.label]) }] : []),
     ...(cars.length && !['again', 'promises'].includes(view.mode) ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),

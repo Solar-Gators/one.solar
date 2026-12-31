@@ -1,22 +1,24 @@
 /**
- * One toolbar for every list (Orders → Requests, Inventory → Items, …): search on the left, then one "Filter ▾" menu
- * with the list's filters, the filters in use as chips (× takes one off), and the count on the right.
+ * One toolbar for every list (Orders → Requests, Inventory → Items, …), in one row (viewBar.js): the views, search, one "View ▾"
+ * button with the list's filters and grouping, which names what is on, the filters in use as chips (× takes one off), and the count.
  *
  *   el.innerHTML = listBar({ id: 'requests', q, placeholder, filters, values, extra });
  *   bindListBar(el, { id: 'requests', filters, values, onChange });
  *
  * filters: [{ key, label, all: 'Any status', options: [[value, label], …] }]; values: { key: value } (changed in place).
  * The filters picked are remembered per list in this browser (localStorage "onesolar:list:<id>"), so a list opens the
- * way it was left (a filter's `was(value)` gives a renamed choice's new name). extra: more controls placed after the Filter menu (e.g. a season picker); end: a button after the
- * count (e.g. "+ Add").
+ * way it was left (a filter's `was(value)` gives a renamed choice's new name). extra: more controls placed after the View button; end: a button after the
+ * count (e.g. "+ Add"). season: { html, name }: a season picker for the panel, and the season to name on the button when it isn't this one.
  *
- * Views (Linear-style tabs above the bar): views: [{ key, label, values }] are ready-made sets of filter choices;
+ * Views (at the start of the row): views: [{ key, label, values }] are ready-made sets of filter choices;
  * count(values) gives each one's number. "+ Save view" keeps the filters in use as a named view of your own (this
- * browser, localStorage "onesolar:views:<id>"). A tab is marked when the filters in use are exactly its choices.
- * Display menu: group: { options: [[value, label], …], value } adds "Group by" (remembered per list; read it back with
- * rememberedGroup); bindListBar's onGroup(value) is called when it changes.
+ * browser, localStorage "onesolar:views:<id>"). A tab is marked when the filters in use are exactly its choices; the chips and
+ * the View button don't say it a second time.
+ * group: { options: [[value, label], …], value, usual } adds "Group by" (remembered per list; read it back with
+ * rememberedGroup); bindListBar's onGroup(value) is called when it changes. usual: the grouping the button doesn't name.
  */
 import { esc } from './ui.js';
+import { bindViewBar, filtersOn, sayView, viewBar, viewField } from './viewBar.js';
 
 const KEY = (id) => `onesolar:list:${id}`;
 const VIEWS = (id) => `onesolar:views:${id}`;
@@ -88,38 +90,47 @@ const chips = (filters, values) => filters.filter((f) => values[f.key]).map((f) 
   return `<span class="list-chip">${esc(f.label)}: <strong>${esc(label)}</strong><button type="button" data-unfilter="${esc(f.key)}" aria-label="Remove the ${esc(f.label)} filter">×</button></span>`;
 }).join('');
 
-export function listBar({ id = '', q = '', placeholder = 'Search…', filters = [], values = {}, extra = '', end = '', searchAttr = 'data-list-q', views = null, count = null, group = null }) {
-  const on = filters.filter((f) => values[f.key]).length;
-  const display = group ? `<details class="list-display"><summary class="btn btn-sm">Display <span aria-hidden="true">▾</span></summary>
-        <div class="list-filter-pop"><label><span>Group by</span><select data-list-group aria-label="Group by"><option value="">No grouping</option>${group.options.map(([v, l]) => `<option value="${esc(v)}" ${group.value === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div></details>` : '';
-  return `${views ? viewsHTML(id, views, count, values, filters) : ''}<div class="list-bar">
-      <input type="search" ${searchAttr} value="${esc(q)}" placeholder="${esc(placeholder)}" aria-label="Search" autocomplete="off">
-      ${filters.length ? `<details class="list-filter"><summary class="btn btn-sm${on ? ' is-on' : ''}">Filter${on ? ` · ${on}` : ''} <span aria-hidden="true">▾</span></summary>
-        <div class="list-filter-pop">${filters.map((f) => `<label><span>${esc(f.label)}</span><select data-filter="${esc(f.key)}" aria-label="${esc(f.label)}">
-          <option value="">${esc(f.all)}</option>${f.options.map(([v, l]) => `<option value="${esc(v)}" ${values[f.key] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`).join('')}
-          ${on ? '<button type="button" class="link-btn" data-unfilter="*">Clear all filters</button>' : ''}</div></details>` : ''}
-      ${extra}${display}
+/** Is one of the views (the list's or your own) exactly the filters in use? */
+const onView = (id, views, filters, values) => {
+  if (!views) return false;
+  const use = (v) => Object.fromEntries(filters.map((f) => [f.key, f.was?.(v[f.key]) ?? v[f.key]]));
+  return [...views, ...savedViews(id)].some((v) => same(use(v.values), use(values)));
+};
+const nOn = (filters, values) => filters.filter((f) => values[f.key]).length;
+/** What the View button names. `by`: the grouping, if there is one to pick. */
+const wordsOf = ({ id, views, filters, values, season, by, usual = '', groups = [] }) => [...(onView(id, views, filters, values) ? [] : filtersOn(nOn(filters, values))),
+  ...(season ? [season] : []), ...(by === undefined || by === usual ? [] : [by ? `by ${(groups.find(([v]) => v === by)?.[1] || by).toLowerCase()}` : 'no groups'])];
+const clearAll = '<button type="button" class="link-btn" data-unfilter="*">Clear all filters</button>';
+
+export function listBar({ id = '', q = '', placeholder = 'Search…', filters = [], values = {}, extra = '', end = '', searchAttr = 'data-list-q', views = null, count = null, group = null, season = null }) {
+  const show = filters.length || season ? `<div class="view-fields" data-filter-box>${filters.map((f) => viewField(f.label, `<select data-filter="${esc(f.key)}" aria-label="${esc(f.label)}">
+          <option value="">${esc(f.all)}</option>${f.options.map(([v, l]) => `<option value="${esc(v)}" ${values[f.key] === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)).join('')}${season?.html ? viewField('Season', season.html) : ''}
+          ${nOn(filters, values) ? clearAll : ''}</div>` : '';
+  const by = group ? `<div class="view-fields">${viewField('Group by', `<select data-list-group aria-label="Group by"><option value="">No grouping</option>${group.options.map(([v, l]) => `<option value="${esc(v)}" ${group.value === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>` : '';
+  return viewBar({ cls: `list-bar${onView(id, views, filters, values) ? ' is-on-view' : ''}`,
+    attrs: `${season?.name ? `data-season="${esc(season.name)}" ` : ''}data-usual="${esc(group?.usual || '')}"`,
+    quickHtml: views ? viewsHTML(id, views, count, values, filters) : '',
+    searchHtml: `<input type="search" ${searchAttr} value="${esc(q)}" placeholder="${esc(placeholder)}" aria-label="Search" autocomplete="off">`,
+    words: wordsOf({ id, views, filters, values, season: season?.name, by: group?.value, usual: group?.usual, groups: group?.options }),
+    parts: [['Show only', show], ['How it looks', by]],
+    afterHtml: `${extra}
       <span class="list-chips" data-list-chips>${chips(filters, values)}</span>
-      <span class="list-count muted" data-list-count></span>${end}
-    </div>`;
+      <span class="list-count muted" data-list-count></span>${end}` });
 }
 
 /** Wire the bar: a filter change (menu, chip ×, Clear all) updates `values`, is remembered, and calls onChange(). */
 export function bindListBar(el, { id, filters, values, onChange, views = null, count = null, onGroup = null }) {
   const bar = el.querySelector('.list-bar');
   if (!bar) return;
+  const pick = bar.querySelector('[data-list-group]');
   const redraw = () => {
-    const on = filters.filter((f) => values[f.key]).length;
     bar.querySelector('[data-list-chips]').innerHTML = chips(filters, values);
-    const sum = bar.querySelector('.list-filter > summary');
-    if (sum) {
-      sum.classList.toggle('is-on', !!on);
-      sum.innerHTML = `Filter${on ? ` · ${on}` : ''} <span aria-hidden="true">▾</span>`;
-    }
+    bar.classList.toggle('is-on-view', onView(id, views, filters, values));
+    sayView(bar, wordsOf({ id, views, filters, values, season: bar.dataset.season, by: pick?.value, usual: bar.dataset.usual, groups: [...(pick?.options || [])].map((o) => [o.value, o.textContent]) }));
     bar.querySelectorAll('[data-filter]').forEach((s) => { s.value = values[s.dataset.filter] || ''; });
-    const pop = bar.querySelector('.list-filter-pop');
-    pop?.querySelector('[data-unfilter="*"]')?.remove();
-    if (pop && on) pop.insertAdjacentHTML('beforeend', '<button type="button" class="link-btn" data-unfilter="*">Clear all filters</button>');
+    const box = bar.querySelector('[data-filter-box]');
+    box?.querySelector('[data-unfilter="*"]')?.remove();
+    if (box && nOn(filters, values)) box.insertAdjacentHTML('beforeend', clearAll);
     const tabs = views && el.querySelector('[data-list-views]');
     if (tabs) tabs.outerHTML = viewsHTML(id, views, count, values, filters);
   };
@@ -130,6 +141,7 @@ export function bindListBar(el, { id, filters, values, onChange, views = null, c
       rememberGroup(id, g.value);
       const menu = g.closest('details');
       menu.open = false;
+      redraw();
       onGroup?.(g.value);
       return;
     }
@@ -189,15 +201,8 @@ export function bindListBar(el, { id, filters, values, onChange, views = null, c
       }
     });
   }
-  // the menu closes on a click elsewhere or Esc (one listener for the whole page, however often lists redraw)
-  const menu = bar.querySelector('.list-filter');
-  menu?.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); menu.open = false; menu.querySelector('summary').focus(); } });
-  if (!outsideBound) {
-    outsideBound = true;
-    document.addEventListener('click', (e) => document.querySelectorAll('details.list-filter[open], details.list-display[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
-  }
+  bindViewBar(bar);
 }
-let outsideBound = false;
 
 /** "12 of 40" (or just "40") on the right of the bar. */
 export function setListCount(el, shown, total, noun = '') {

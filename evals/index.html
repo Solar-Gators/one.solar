@@ -898,6 +898,7 @@ import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
+import { askEarly } from "../shared/my-groups.js";
 import { showWayBack } from "../shared/way-back.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -1348,6 +1349,7 @@ async function boot(session){
       await loadMe(session);
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
+      askEarly(sb, me.id);   // your groups, for the side menu: not waited for
       await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");
@@ -1355,7 +1357,7 @@ async function boot(session){
       $("#tabSum").hidden = !can("evals.view");   // Summary: only people who can "See all evals"
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
-      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }) });
+      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }), mine: { db: sb, uid: me.id } });
       followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) {

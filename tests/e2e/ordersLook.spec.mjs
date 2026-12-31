@@ -442,13 +442,13 @@ test('day-08: the Requests list says what waits on you, from whom it is, and who
   await expect(page.locator('.subtitle')).toHaveCount(0);
   await shot(page, 'day-08');
   // not grouped by status: the status is in its column again
-  await page.locator('.list-display > summary').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-list-group]').first().selectOption('');
   await expect(wire.locator('[data-status="Approved"]')).toBeVisible();
   // two who could approve: the role
   await person(page, 'Kim Chief', 'ce');
   await page.reload();
-  await page.locator('.list-display > summary').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-list-group]').first().selectOption('status');
   await expect(group('Submitted')).toContainText('Chief Engineers approve these');
   expect(problems).toEqual([]);
