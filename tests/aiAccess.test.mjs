@@ -129,7 +129,10 @@ await test('133, 168: everyone on the team, at two levels while the team\'s limi
       await connect(uid, level);
       assert.equal((await good(uid, 'whoami')).name, `Role ${role}`);
       const names = await tools(uid);
-      assert.equal(names.filter((n) => n.startsWith('request_')).length, level === 'act' ? 3 : 0, `${role}: ${names}`);
+      const may = async (...p) => (await one('select count(*)::int c from role_permissions where role = $1 and permission = any($2)', [role, p])).c > 0;
+      const asks = level === 'read' ? [] : [...(await may('users.manage') ? ['request_role_change'] : []), ...(await may('settings.edit', 'workflow.edit', 'site.admin', 'finances.edit', 'site.customize') ? ['request_setting_change'] : []), 'request_order_decision'];
+      assert.deepEqual(names.filter((n) => n.startsWith('request_')), asks, `${role}: what always refuses isn't listed`);
+      assert.equal(names.includes('budget_summary'), await may('finances.view', 'finances.edit'), role);
       assert.equal(names.some((n) => n.startsWith('vault_')), (await one(`select count(*)::int c from role_permissions where role = $1 and permission = 'site.admin'`, [role])).c > 0, `${role}: the Vault's tools only for who it is open to`);
       if (level === 'read') await refused('level', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });
       else if (role !== 'admin') await refused('failed', null, uid, 'request_role_change', { person: 'me', roles: ['admin'] });   // the right decides, not the level
@@ -195,16 +198,16 @@ await test('a person connects their own AI, never above the ceiling; guests and 
   await refused('not_member', null, guest, 'whoami');
 });
 
-await test('level 1 reads only, level 2 may also prepare (173), the third has no more than that, and ai_tools lists exactly what works', async () => {
+await test('level 1 reads only, level 2 may also prepare (173), the third has no more than that, and ai_tools lists what works', async () => {
   await team();
   const read = await tools(mem);
-  assert.ok(read.includes('search') && read.length === 18 && !read.includes('vault_list'));
+  assert.ok(read.includes('search') && read.length === 17 && !read.includes('vault_list'));
   assert.ok(!read.some((t) => /^(comment|create|update|vault_add|request)/.test(t)));
   await refused('level', null, mem, 'create_item', { title: 'x', space: 'opn' });
   await refused('level', null, mem, 'request_role_change', { person: 'me', roles: ['admin'] });
   await by(mem, 'ai_set_level', CLAUDE, 'act');
   const act = await tools(mem);
-  assert.equal(act.length, 27);
+  assert.equal(act.length, 24);   // without the three that always refuse a member (aiFuller.test.mjs)
   await refused('failed', /does not allow/, mem, 'request_setting_change', { key: 'general.teamName', value: 'x' });
   await by(mem, 'ai_set_level', CLAUDE, 'admin');
   assert.deepEqual(await tools(mem), act);

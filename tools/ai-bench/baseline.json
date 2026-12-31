@@ -1,7 +1,7 @@
 {
  "tools": {
-  "member": 12592,
-  "admin": 13716,
+  "member": 11748,
+  "admin": 14043,
   "instructions": 698
  },
  "phrases": {
@@ -11,7 +11,7 @@
    "five": 23,
    "heldFive": 8,
    "none": 22,
-   "characters": 2070
+   "characters": 2071
   },
   "admin": {
    "of": 61,
@@ -41,11 +41,11 @@
   },
   "Where is the nickel strip order, and what is in it?": {
    "calls": 2,
-   "characters": 788
+   "characters": 954
   },
   "What holds up the second car's battery pack?": {
-   "calls": 4,
-   "characters": 4573
+   "calls": 3,
+   "characters": 2139
   },
   "Stop watching everything in the Frame Space": {
    "calls": 6,
