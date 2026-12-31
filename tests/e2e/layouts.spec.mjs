@@ -194,10 +194,10 @@ test('Workbench: lined-up lists, the short menu, a Space\'s tabs and breadcrumbs
 
   await open(page, '/projects/#/projects/p/BATT/list', '.pm-table tr[data-item]');
   await expect(page.locator('.os-crumbs')).toHaveText('/Battery');
-  await expect(page.locator('.pm-tabs-row a')).toHaveText(['Board', 'Timeline', 'Calendar', 'List', 'Files', 'Overview', '⚙']);
+  await expect(page.locator('.pm-tabs-row > a')).toHaveText(['Board', 'Timeline', 'Calendar', 'List', 'Files', 'Overview', '⚙']);
   await shot(page, 'm5-space');
   await page.locator('.pm-tabs-row a', { hasText: 'Calendar' }).click();
-  await expect(page.locator('.pm-tabs-row [aria-current="page"]')).toHaveText('Calendar');
+  await expect(page.locator('.pm-tabs-row > [aria-current="page"]')).toHaveText('Calendar');
   const key = (await sql(page, `select key from pm_items where title = 'Build module 2'`))[0].key;
   await open(page, `/projects/#/projects/item/${key}`, '.pm-title-edit');
   await expect(page.locator('.os-crumbs')).toHaveText(`/Battery/${key}`);

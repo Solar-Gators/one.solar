@@ -14,7 +14,8 @@ import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, isProcess, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, moreMenu, peopleField, spaceName } from './kit.js';
+import { workBar, bindFilterBar, filterOf, can, formDialog, toast, openAsk, runMove, itemHref, personName, mayEditItem, avatar, openMenu, attempt, loadParents, choiceChips, peopleField, spaceName } from './kit.js';
+import { viewField, viewLinks } from '../../viewBar.js';
 import { refDialog } from './item.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { updateAfterStandup } from './updates.js';
@@ -114,13 +115,15 @@ export async function renderBoard(el, scope) {
   };
   const counts = await counting;
   const stray = items.filter((i) => colOf(i) < 0);
+  const laneKinds = [...LANES.filter(([k]) => k !== 'project' || !project), ...(cfg?.fields || []).filter((f) => !f.archived_at && ['select', 'user', 'checkbox'].includes(f.type)).map((f) => [`cf.${f.key}`, f.name])];
 
-  el.innerHTML = `${quickBar(quick, counts)}<div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { noun: 'board', dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
-      <div class="card-actions"><label class="inline-field">Group by <select data-lane aria-label="Group by">${[...LANES.filter(([k]) => k !== 'project' || !project),
-        ...(cfg?.fields || []).filter((f) => !f.archived_at && ['select', 'user', 'checkbox'].includes(f.type)).map((f) => [`cf.${f.key}`, f.name])]
-        .map(([k, l]) => `<option value="${esc(k)}" ${lane === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-        <button type="button" class="btn btn-sm" data-standup aria-pressed="${!!su}">${su ? 'End stand-up' : 'Stand-up'}</button>
-        ${moreMenu([['data-board-settings', 'Columns &amp; cards…'], hiddenTop && ['data-show-top', `Show the ${hiddenTop} project${hiddenTop === 1 ? '' : 's'} as cards too`]])}</div></div>
+  el.innerHTML = `${workBar(b, st.f, { key: 'board', types: scope.types, quickHtml: quickBar(quick, counts),
+      saved: { name: 'Saved boards', html: viewPicker(b, views, current, { noun: 'board', dirty: st.dirty, inView: true }), current, dirty: st.dirty },
+      first: [su && 'Stand-up'], last: [lane && `by ${(laneKinds.find(([k]) => k === lane)?.[1] || lane).toLowerCase()}`],
+      look: `${viewField('Group by', `<select data-lane aria-label="Group by">${laneKinds.map(([k, l]) => `<option value="${esc(k)}" ${lane === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}
+        ${su ? '' : `<button type="button" class="btn btn-sm" data-standup aria-pressed="false">Stand-up</button>`}
+        ${viewLinks([['data-board-settings', 'Columns &amp; cards…'], hiddenTop && ['data-show-top', `Show the ${hiddenTop} project${hiddenTop === 1 ? '' : 's'} as cards too`]])}`,
+      afterHtml: su ? '<button type="button" class="btn btn-sm" data-standup aria-pressed="true">End stand-up</button>' : '' })}
     ${su ? `<div class="pm-standup" role="region" aria-label="Stand-up" aria-live="polite">
       <span class="pm-standup-who">${su.order.map((u, n) => `<span class="${n === su.n ? 'is-on' : ''}">${avatar(b, u || null)}</span>`).join('')}</span>
       <strong>${esc(suWho ? personName(b, suWho) : 'No owner')}</strong>

@@ -101,9 +101,10 @@ export async function renderRequestList(el, { config, rerender, params }) {
   ].filter(Boolean);
   const ctx = { userId: auth.user.id, watching };
   const count = (values) => all.filter((r) => filters.every((f) => !values[f.key] || f.match(r, values[f.key], ctx))).length;
-  // Display → Group by: status (default) or any of the list's filters.
+  // View → Group by: status (default) or any of the list's filters.
   const groupOptions = filters.filter((f) => f.value && f.key !== 'owner').map((f) => [f.key, f.label]);
-  state.group ??= rememberedGroup('requests', groupOptions, groupOptions.some(([k]) => k === 'status') ? 'status' : '');
+  const usualGroup = groupOptions.some(([k]) => k === 'status') ? 'status' : '';
+  state.group ??= rememberedGroup('requests', groupOptions, usualGroup);
   const groupFilter = () => filters.find((f) => f.key === state.group);
   /** Beside a status: whose turn it is. */
   const turn = (status, rows) => {
@@ -142,9 +143,10 @@ export async function renderRequestList(el, { config, rerender, params }) {
     ${yours.card}${yours.rest.length ? rowList(yours.rest, 'todo', 'Yours to finish') : ''}
     ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
     ${listBar({
-      id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group } : null,
+      id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group, usual: usualGroup } : null,
       q: state.q, placeholder: 'Search ID, title, person, vendor, item, part #, ticket #…', filters, values: state.values, searchAttr: 'id="q"',
-      extra: `${seasonList.length > 1 && !numbers ? `<select id="season" class="list-bar-select" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
+      season: seasonList.length > 1 && !numbers ? { name: isCurrent ? '' : season, html: `<select id="season" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` } : null,
+      extra: `<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
     })}
     <div id="results" class="two-line"></div>`;
 

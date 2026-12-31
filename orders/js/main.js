@@ -344,6 +344,7 @@ function frame() {
     member,
     inboxCount: async () => (await api.myInbox()).length,
     trips: () => api.openTrips(),
+    mine: { db: supabase, uid: auth.user?.id },
   });
 }
 

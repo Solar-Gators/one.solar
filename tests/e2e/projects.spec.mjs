@@ -75,7 +75,7 @@ const tap = async (page, sel) => {
   if (!(await el.isVisible()) && (await menu.count())) { await quiet(page); await menu.click(); }
   await el.click();
 };
-/** Opens the closed menu a control sits in (C1–C10: Filter ▾, ⋯), so it can be filled in or picked. */
+/** Opens the closed menu a control sits in (View ▾, ⋯), so it can be filled in or picked. */
 const reveal = async (page, sel) => {
   const el = page.locator(sel).first();
   await el.waitFor({ state: 'attached' });
@@ -271,7 +271,7 @@ test.describe('projects', () => {
     await expect(page.locator('.kanban-col h2')).toHaveText(['Draft', 'In Design', 'In Review', 'Approved', 'Released']);
     // whoever runs a Space can share a board
     await expect(page.locator('.pm-tabs .pm-tab-gear')).toBeVisible();
-    await tap(page, '[data-board-settings]');   // C3: under the toolbar's ⋯ menu
+    await tap(page, '[data-board-settings]');   // under View
     const cols = dialog(page).locator('.pm-col-edit');
     await cols.nth(2).locator('[data-remove]').click(); // In Review joins In Design
     await cols.nth(1).locator('[data-col-name]').fill('Working');
@@ -634,9 +634,9 @@ test.describe('projects', () => {
     await expect(page.locator('.kanban-col').nth(1).locator('.kcard')).toHaveCount(2);
     await shot(page, 'board');
     // Group by: rows of cards
-    await page.locator('[data-lane]').selectOption('owner');
+    await (await reveal(page, '[data-lane]')).selectOption('owner');
     await expect(page.locator('.pm-lane')).not.toHaveCount(0);
-    await page.locator('[data-lane]').selectOption('');
+    await (await reveal(page, '[data-lane]')).selectOption('');
     // W1: a card opens over the board (the address says which), and Esc goes back to the board
     await page.locator('.kcard', { hasText: 'Pack assembly' }).locator('.kcard-name').click();
     await expect(page.locator('.peek h1')).toContainText('Pack assembly');
@@ -861,7 +861,7 @@ test.describe('projects', () => {
 
   test('a personal view stays personal; the shared board is everyone\'s; lists page and filter', async () => {
     await signIn(page, MEMBER);
-    await open(page, '/projects/#/projects/p/BAT/list', '[data-view-pick]');
+    await open(page, '/projects/#/projects/p/BAT/list', '.view-menu');
     await (await reveal(page, '[data-f=priority]')).selectOption('medium');
     await page.locator('[data-f=q]').fill('design');
     await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
@@ -870,7 +870,7 @@ test.describe('projects', () => {
     await save(page, 'Apply');
     await expect(page.locator('.empty')).toContainText('No items match'); // "Module design" has no chemistry
     await tap(page, '[data-clear-filters]');
-    await page.locator('[data-f=owner]').selectOption('me');
+    await (await reveal(page, '[data-f=owner]')).selectOption('me');
     await tap(page, '[data-view-new]');
     await dialog(page).locator('#pm-view-name').fill('Mine in Battery');
     await expect(dialog(page).getByLabel('Everyone in this space')).toHaveCount(0); // a contributor can't share with the project
@@ -878,9 +878,9 @@ test.describe('projects', () => {
     await expect(page.locator('[data-view-pick]')).toContainText('Mine in Battery');
     expect((await one(page, `select sharing from pm_views where name = 'Mine in Battery'`)).sharing).toBe('private');
     await signIn(page, MANAGER);
-    await open(page, '/projects/#/projects/p/BAT/list', '[data-view-pick]');
+    await open(page, '/projects/#/projects/p/BAT/list', '.view-menu');
     await expect(page.locator('[data-view-pick]')).not.toContainText('Mine in Battery');
-    await open(page, '/projects/#/projects/p/BAT/board', '[data-view-pick]');
+    await open(page, '/projects/#/projects/p/BAT/board', '.view-menu');
     await expect(page.locator('[data-view-pick]')).toContainText('Design board');
     // My work, on a phone
     await page.setViewportSize({ width: 390, height: 800 });

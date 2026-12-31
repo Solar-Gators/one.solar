@@ -27,6 +27,19 @@ test('the name at the top left, the side menu, "‹ Workbench" in a narrow windo
     expect(hash()).toBe('#/projects');
   }
 
+  // my own subsystem: a row under My work from the next page on, lit in its Space; one row is lit at a time, also after a link
+  const lit = () => page.evaluate(() => [...document.querySelectorAll('.os-places [aria-current="page"]')].map((a) => a.title));
+  await expect(page.locator('.os-groups')).toHaveCount(0);
+  await sql(page, `insert into person_org (user_id, division_id, subsystem_id, main) select p.id, s.division_id, s.id, true from profiles p, org_subsystems s where p.email = 'wbk-bo@ufl.edu' and s.name = 'BK Pack'`);
+  await page.reload();
+  await page.locator('.os-groups a', { hasText: 'BK Pack' }).click();
+  await expect(page.locator('.kcard').first()).toBeVisible();
+  expect(hash()).toBe(`#/projects/p/${key}`);
+  expect(await lit()).toEqual(['BK Pack: its Space in Workbench']);
+  await page.locator('.os-places a', { hasText: 'My work' }).click();
+  await expect(page.getByRole('heading', { name: 'My work' })).toBeVisible();
+  expect(await lit()).toEqual(['My work']);
+
   // Back: where I was in the list
   await page.locator('.pm-lines a', { hasText: 'Job 29' }).first().scrollIntoViewIfNeeded();
   const [y] = await still(page, () => scrollY);

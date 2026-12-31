@@ -12,36 +12,36 @@ test('Requests: Filter menu, chips, remembered filters, and peek with ↓ / Esc'
   const problems = await watch(page);
   await signUp(page, LEAD, ['admin', 'treasurer']);
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
-  for (const [n, t, s] of [['SG27-901', 'Peek cells', 'Submitted'], ['SG27-902', 'Peek wire', 'Submitted'], ['SG27-903', 'Peek bolts', 'Ordered']]) {
+  for (const [n, t, s] of [['SG27-901', 'Peek cells', 'Changes Requested'], ['SG27-902', 'Peek wire', 'Changes Requested'], ['SG27-903', 'Peek bolts', 'Ordered']]) {
     await sql(page, `insert into requests (request_number, title, status, season, requester) values ($1, $2, $3, ${season}, 'Lee Lists')`, [n, t, s]);
   }
   await open(page, '/orders/#/requests', 'tr[data-href]');
   const bar = page.locator('.list-bar');
   await expect(bar.locator('[data-list-count]')).toContainText('3');
 
-  // Filter ▾ → Status: Submitted shows a chip and narrows the list
-  await bar.locator('.list-filter > summary').click();
-  await bar.locator('select[data-filter="status"]').selectOption('Submitted');
-  await expect(bar.locator('.list-chip')).toContainText('Submitted');
-  await expect(bar.locator('.list-filter > summary')).toContainText('Filter · 1');
+  // View → Status: Changes Requested shows a chip and narrows the list (a status one of the views stands for shows as that view: viewBar.spec.mjs)
+  await bar.locator('.view-menu > summary').click();
+  await bar.locator('select[data-filter="status"]').selectOption('Changes Requested');
+  await expect(bar.locator('.list-chip')).toContainText(/changes requested/i);
+  await expect(bar.locator('.view-menu > summary')).toContainText('View: 1 filter');
   await expect(page.locator('#results tr[data-href]')).toHaveCount(2);
   // picking a filter closes the menu; open again, a click elsewhere closes it
-  await expect(bar.locator('.list-filter')).not.toHaveAttribute('open', '');
-  await bar.locator('.list-filter > summary').click();
-  await expect(bar.locator('.list-filter')).toHaveAttribute('open', '');
+  await expect(bar.locator('.view-menu')).not.toHaveAttribute('open', '');
+  await bar.locator('.view-menu > summary').click();
+  await expect(bar.locator('.view-menu')).toHaveAttribute('open', '');
   await page.locator('h1, h2').first().click();
-  await expect(bar.locator('.list-filter')).not.toHaveAttribute('open', '');
+  await expect(bar.locator('.view-menu')).not.toHaveAttribute('open', '');
 
   // remembered after a reload
   await page.reload();
-  await expect(page.locator('.list-bar .list-chip')).toContainText('Submitted');
+  await expect(page.locator('.list-bar .list-chip')).toContainText(/changes requested/i);
   await expect(page.locator('#results tr[data-href]')).toHaveCount(2);
 
   // peek: a click on a row opens it beside the list, without leaving the list
   await page.locator('#results tr[data-href]').first().click();
   const peek = page.locator('aside.peek');
   await expect(peek).toBeVisible();
-  await expect(page).toHaveURL(/#\/requests\?status=Submitted$/);
+  await expect(page).toHaveURL(/#\/requests\?status=Changes(\+|%20)Requested$/);
   await expect(peek.locator('.peek-body')).toContainText(/Peek (cells|wire)/);
   const first = await peek.locator('.peek-body').innerText();
   await expect(page.locator('tr.is-peeked')).toHaveCount(1);
@@ -69,7 +69,7 @@ test('Inventory items: Filter menu keeps its filters in the address, and a row p
   await signUp(page, { ...LEAD, name: 'Ivy Lists', email: 'ivy-lists@ufl.edu' }, ['admin']);
   await sql(page, `insert into inventory_items (sku, name, hazardous) values ('PEEK-1', 'Peek resistor', false), ('PEEK-2', 'Peek solvent', true)`);
   await open(page, '/inventory/#/inventory/items', 'tr[data-href]');
-  await page.locator('.list-filter > summary').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('select[data-filter="show"]').selectOption('hazard');
   await expect(page).toHaveURL(/state=hazard/);
   await expect(page.locator('.list-chip')).toContainText('Hazardous');
@@ -97,7 +97,7 @@ test('The same list toolbar on Finances purchases, Sponsors and Events', async (
   // Sponsors: Whose sits in the Filter menu and shows as a chip
   await open(page, '/sponsors/', '.list-bar');
   const bar = page.locator('.list-bar');
-  await bar.locator('.list-filter > summary').click();
+  await bar.locator('.view-menu > summary').click();
   await bar.locator('select[data-filter="who"]').selectOption('mine');
   await expect(bar.locator('.list-chip')).toContainText("I'm leading");
   await bar.locator('.list-chip button').click();

@@ -11,7 +11,7 @@ import { pm } from '../../projects/api.js';
 import { occurrences, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { quickOf, quickFilter, quickCounts, quickBar, bindQuick, QUICKS } from './quickFilters.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, personName, projectHref, spaceField, spaceLink } from './kit.js';
+import { workBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, personName, projectHref, spaceField, spaceLink } from './kit.js';
 import { face, kindTile } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
 
@@ -156,15 +156,14 @@ export async function renderCalendar(el, scope) {
   const more = quick ? Math.max(0, (counts[quick] || 0) - here) : 0;
   const planIn = scope.projectIds.filter((id) => can(b, id, 'plan'));
 
-  el.innerHTML = `${load.note()}${quickBar(quick, counts)}
+  el.innerHTML = `${load.note()}${workBar(b, st.f, { key: 'calendar', types: scope.types, quickHtml: quickBar(quick, counts), last: [st.work && 'scheduled work'],
+      look: `<label class="pm-check" title="Also show when items start, and every day between their start and due date"><input type="checkbox" data-work ${st.work ? 'checked' : ''}> Show scheduled work</label>` })}
     ${more ? `<p class="muted small">${more} more ${esc(QUICKS.find(([k]) => k === quick)[4])} ${more === 1 ? 'isn\'t' : 'aren\'t'} on these days. <a href="${listHref}">See them all in the List</a></p>` : ''}<div class="pm-toolbar pm-cal-bar"><div class="card-actions">
         <button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>
         <strong class="pm-cal-title">${esc(title)}</strong></div>
       <div class="card-actions"><span role="tablist" class="pm-seg">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${st.mode === k}">${l}</button>`).join('')}</span>
+        ${side && undated.length ? `<button type="button" class="btn btn-sm" data-no-date aria-expanded="${!!st.sideOpen}" title="Open items without a due date">No date yet <span class="pm-cal-n">${undated.length >= 500 ? '500+' : undated.length}</span></button>` : ''}
         ${planIn.length ? '<button type="button" class="btn btn-sm" data-new-event>New event</button>' : ''}</div></div>
-    <div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: scope.types })}
-      <div class="card-actions">${side && undated.length ? `<button type="button" class="btn btn-sm" data-no-date aria-expanded="${!!st.sideOpen}" title="Open items without a due date">No date yet <span class="pm-cal-n">${undated.length >= 500 ? '500+' : undated.length}</span></button>` : ''}
-        <label class="pm-check" title="Also show when items start, and every day between their start and due date"><input type="checkbox" data-work ${st.work ? 'checked' : ''}> Show scheduled work</label></div></div>
     ${lateLine}
     ${body}
     <p class="hint">Drag an item to another day to change when it's due (or use Agenda, then "Change date").</p>`;

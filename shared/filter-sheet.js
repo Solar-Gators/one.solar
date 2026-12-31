@@ -5,13 +5,13 @@
  *   sheet?.set({ n, done });   // after a choice that doesn't redraw the page
  *
  * `bar` is the page's own toolbar, used as it is on a laptop. On a phone (760px or less) its search box moves above it,
- * next to a Filter button (n: how many choices are on), and the rest of the bar opens from the bottom of the screen when
+ * next to a Filter button (n: how many choices are on), its quick buttons above both, and the rest of the bar opens from the bottom of the screen when
  * that's tapped. Nothing is copied, so the page's listeners keep working; listen on the search box itself, since it leaves
  * the bar. A page that redraws after each choice calls this again with the same `key`, and the sheet stays open.
  * Looks: shared/onesolar.css, "Filter sheet".
  */
 const phone = matchMedia('(max-width: 760px)');
-const MENUS = '.pm-filter-pop, .list-filter, .list-display';   // menus shown opened out in the sheet
+const MENUS = '.view-menu, .pm-filter-pop, .list-filter, .list-display';   // menus shown opened out in the sheet
 let openKey = '';
 let last = '';   // the control used last, to put the cursor back on after a redraw
 let closeOpen = null;   // closes the sheet that's open
@@ -27,6 +27,7 @@ export function filterSheet(bar, { key, n = 0, done = 'Show the list', clear = n
   if (!bar) return null;
   const search = bar.querySelector('input[type="search"]');
   const home = document.createComment('search');
+  const quick = bar.querySelector(':scope > :is(.pm-quick, .list-views)');
   const row = document.createElement('div');
   row.className = 'fs-row';
   row.innerHTML = '<button type="button" class="btn fs-open" aria-haspopup="dialog"></button>';
@@ -40,6 +41,8 @@ export function filterSheet(bar, { key, n = 0, done = 'Show the list', clear = n
   const foot = document.createElement('button');
   foot.type = 'button';
   foot.className = 'btn btn-primary fs-done';
+  // (listBar.js draws its views again after a choice: the ones there now)
+  const quickNow = () => [bar.firstElementChild, row.previousElementSibling, ...bar.children].find((x) => x?.matches('.pm-quick, .list-views'));
   const texts = () => {
     button.textContent = n ? `Filter · ${n}` : 'Filter';
     button.classList.toggle('is-on', !!n);
@@ -62,6 +65,7 @@ export function filterSheet(bar, { key, n = 0, done = 'Show the list', clear = n
     if (row.parentNode) return;
     const had = document.activeElement === search;
     bar.before(row, back);
+    if (quick) row.before(quickNow() || quick);
     if (search) {
       search.before(home);
       row.prepend(search);
@@ -92,6 +96,7 @@ export function filterSheet(bar, { key, n = 0, done = 'Show the list', clear = n
     if (!row.parentNode) return;
     watch.disconnect();
     if (search) home.replaceWith(search);
+    if (quick) bar.prepend(quickNow() || quick);
     row.remove();
     back.remove();
     head.remove();

@@ -10,6 +10,7 @@
  */
 import { SUPABASE_URL } from './config.js';
 import { browserOf } from './forget.js';
+import { sawAnswer } from './groups-due.js';
 
 // Where the sign-in is kept: Supabase's own name for it, and the practice copy's (tools/fake-supabase.js).
 const KEYS = [`sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`, 'sg-orders-fake-session'];
@@ -67,7 +68,9 @@ export async function personFetch(input, init) {
   const headers = new Headers(init?.headers ?? (typeof input === 'object' ? input.headers : undefined));
   const theirs = personIn((headers.get('Authorization') || '').replace(/^Bearer /i, ''));
   if (theirs && !stillFor(theirs)) throw new Error('Someone else signed in on this browser, so this wasn\'t sent. Reload the page.');
-  return fetch(input, init);
+  const answer = await fetch(input, init);
+  if (answer.ok) sawAnswer(typeof input === 'object' ? input.url || String(input) : input);   // did it change your groups in the side menu?
+  return answer;
 }
 
 function lock() {
