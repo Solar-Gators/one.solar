@@ -199,8 +199,8 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   const values = placeholders(row.payload || {}, settings?.siteUrl || '');
   const request = REQUEST_EVENTS.includes(row.event);
   if (request) values.title ||= values.request_number;
-  // cancelled by whoever asked for it (179): then this goes to who approved it and the Treasurer
-  const toRequester = TO_REQUESTER.includes(row.event) && !(row.event === 'cancelled' && !!values.requester && values.requester === values.approver);
+  // cancelled by whoever asked for it (179): then this goes to who approved it and the Treasurer. The database says whose it is.
+  const toRequester = TO_REQUESTER.includes(row.event) && row.payload?.yours !== false;
   const t: Template = { ...FALLBACK[row.event], ...(settings?.templates?.[row.event] || {}) };
   const sponsor = row.event.startsWith('sponsor_');
   const evals = row.event.startsWith('eval_');

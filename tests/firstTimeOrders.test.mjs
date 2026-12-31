@@ -17,6 +17,9 @@ const tia = await t.person('Tia Treasurer', ['treasurer', 'member']);
 const J = JSON.stringify;
 const setting = (key, patch) => t.db.query(`insert into app_settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = app_settings.value || excluded.value`, [key, J(patch)]);
 await setting('workflow', { budgets: { field: 'budget_line', amounts: { Battery: '100' }, parents: {}, order: ['Battery'], rev: 0 } });
+// the budget line is a field that people fill in
+const form = (await t.one(`select value as v from app_settings where key = 'form'`)).v;
+await setting('form', { requestFields: form.requestFields.map((f) => (f.key === 'budget_line' ? { ...f, hidden: false } : f)) });
 await setting('notifications', { enabled: true, events: Object.fromEntries(['submitted', 'cancelled', 'ready_to_order', 'changes_requested'].map((k) => [k, { email: true }])) });
 
 const FORM = { requester: 'Mel Member', title: 'Copper bars', subsystem: 'Battery', priority: 'Normal', needed_by: '2027-02-01', justification: 'For the pack', data: { budget_line: 'Battery' } };
@@ -26,7 +29,9 @@ const order = async (who = mel, extra = {}) => {
 };
 const approved = async () => { const r = await order(); await t.by(cam, 'review_request', r.id, 'approve', ''); return r; };
 const status = async (r) => (await t.one('select status from requests where id = $1', [r.id])).status;
-const used = async () => Number((await t.by(tia, 'budget_use', null)).find?.((b) => b.name === 'Battery')?.used ?? (await t.one(`select coalesce(sum(request_total(id)), 0) as s from requests where status in ('Approved', 'Ordered', 'Received')`)).s);
+const used = async () => Number((await t.by(tia, 'budget_use', null)).find((b) => b.value === 'Battery').used);
+const asked = async (r) => (await t.one(`select id from approvals where request_id = $1 and decision = 'request_changes' order by created_at desc limit 1`, [r.id]))?.id || null;
+const answer = async (who, r, words, question) => t.by(who, 'answer_request', r.id, words, question || (await asked(r)));
 const mailed = async (r, event) => (await t.all('select p.full_name as who from notification_outbox o join profiles p on p.id = o.recipient_id where request_id = $1 and event = $2 order by 1', [r.id, event])).map((x) => x.who);
 const news = async (who, r) => (await t.by(who, 'my_updates')).items.filter((i) => (i.href || '').includes(r.n));
 
@@ -69,15 +74,69 @@ await test('not after it is ordered, not somebody else\'s, not before it is appr
   await assert.rejects(t.by(mel, 'cancel_request', p.id, 'x'), /does not allow/, 'nor what they paid for already');
 });
 
+await test('once the Treasurer sent it to the department, whoever asked for it can\'t cancel it: the page and the database say whom to ask', async () => {
+  const late = /^It's already with the department\. To stop it, ask Tia Treasurer, the Treasurer\.$/;
+  const to = (r, dept_status) => t.by(tia, 'save_purchase', null, J({ request_id: r.id, dept_status, notes: 'private' }));
+  const r = await approved();
+  assert.equal((await t.by(mel, 'cancel_facts', r.id)).too_late, null);
+  await to(r, 'to_submit');   // a line in Finances, still at the step where they all start, whatever it is called
+  await setting('ledger', { steps: [['quoted', 'Quote asked'], ['to_submit', 'On my desk'], ['sent', 'Request sent'], ['dept_approved', 'Dept approved'], ['ordered', 'Ordered'], ['received', 'Received'], ['paid', 'Paid'], ['cancelled', 'Cancelled']].map(([key, label]) => ({ key, label })) });
+  assert.equal((await t.by(mel, 'cancel_facts', r.id)).too_late, null);
+  for (const step of ['sent', 'dept_approved', 'quoted']) {
+    await to(r, step);
+    const facts = await t.by(mel, 'cancel_facts', r.id);
+    assert.match(facts.too_late, late);
+    assert.doesNotMatch(J(facts), /sent|approved|Quote|private/i, 'the step itself isn\'t said');
+    await assert.rejects(t.by(mel, 'cancel_request', r.id, 'x'), (err) => late.test(err.message) && err.code === 'OS409');
+    await t.refused(/already with the department/, mel, 'orders_cancel', { order: r.n, note: 'x' });
+  }
+  assert.equal((await t.by(tia, 'cancel_facts', r.id)).too_late, null, 'the Treasurer keeps what they had');
+  await to(r, 'to_submit');
+  await t.by(mel, 'cancel_request', r.id, 'x');
+  assert.equal(await status(r), 'Cancelled');
+  const r2 = await approved();
+  await to(r2, 'sent');
+  await t.by(tia, 'cancel_request', r2.id, 'x');
+  assert.equal(await status(r2), 'Cancelled');
+  await setting('ledger', { steps: [] });
+});
+
+await test('nor one of an earlier season, nor one with a refund recorded; the Treasurer can', async () => {
+  const old = await approved(), back = await approved();
+  await t.db.query(`update requests set season = '2020-2021' where id = $1`, [old.id]);
+  await t.by(tia, 'save_purchase', null, J({ description: `Refund: ${back.n} Copper bars`, amount: '-5', dept_status: 'received', refund_of: back.id }));
+  for (const [r, why] of [[old, /It's from 2020-2021\. To stop it, ask Tia/], [back, /can't be cancelled here any more\. To stop it, ask Tia/]]) {
+    const facts = await t.by(mel, 'cancel_facts', r.id);
+    assert.match(facts.too_late, why);
+    assert.equal(facts.refunded, null);
+    await assert.rejects(t.by(mel, 'cancel_request', r.id, 'x'), why);
+    await t.refused(/./, mel, 'orders_cancel', { order: r.n, note: 'x' });
+    await t.by(tia, 'cancel_request', r.id, 'x');
+    assert.equal(await status(r), 'Cancelled');
+  }
+});
+
+await test('the message about it says whose it is by the person, not by the name they typed', async () => {
+  const yours = async (r) => (await t.all(`select p.full_name as who, payload -> 'yours' as yours from notification_outbox o join profiles p on p.id = o.recipient_id where request_id = $1 and event = 'cancelled' order by 1`, [r.id])).map((x) => [x.who, x.yours]);
+  const r = await order(mel, { requester: 'The battery team' });
+  await t.by(cam, 'review_request', r.id, 'approve', '');
+  await t.by(mel, 'cancel_request', r.id, 'x');
+  assert.deepEqual(await yours(r), [['Cam Chief', false], ['Tia Treasurer', false]]);
+  const o = await order(mel, { requester: 'Tia Treasurer' });
+  await t.by(cam, 'review_request', o.id, 'approve', '');
+  await t.by(tia, 'cancel_request', o.id, 'x');
+  assert.deepEqual(await yours(o), [['Mel Member', true]]);
+});
+
 await test('an answer sends the request back as it was, and whoever asked finds it', async () => {
   const r = await order();
   const was = await t.one('select title, subsystem, priority, needed_by, justification, data from requests where id = $1', [r.id]);
   const items = () => t.all('select item_name, vendor, quantity, unit_price, shipping_cost, notes from request_items where request_id = $1 order by position', [r.id]);
   const lines = await items();
-  await assert.rejects(t.by(mel, 'answer_request', r.id, 'Hello'), /nobody waits for an answer/);
+  await assert.rejects(answer(mel, r, 'Hello'), /nobody waits for an answer/);
   await t.by(cora, 'review_request', r.id, 'request_changes', 'Why two?');
-  for (const [who, words, why] of [[oli, 'x', /./], [cora, 'x', /Only the person who made/], [mel, '  ', /Write your answer/]]) await assert.rejects(t.by(who, 'answer_request', r.id, words), why);
-  assert.equal(await t.by(mel, 'answer_request', r.id, 'One for each side.'), r.n);
+  for (const [who, words, why] of [[oli, 'x', /./], [cora, 'x', /Only the person who made/], [mel, '  ', /Write your answer/]]) await assert.rejects(answer(who, r, words), why);
+  assert.equal(await answer(mel, r, 'One for each side.'), r.n);
   assert.equal(await status(r), 'Submitted');
   assert.deepEqual(await t.one('select title, subsystem, priority, needed_by, justification, data from requests where id = $1', [r.id]), was);
   assert.deepEqual(await items(), lines);
@@ -90,11 +149,58 @@ await test('an answer sends the request back as it was, and whoever asked finds 
   assert.equal((await t.one(`select note from request_events where request_id = $1 and kind = 'resubmitted'`, [r.id])).note, '');
 });
 
+await test('answering keeps the lines, their links to Inventory, and answers to questions that the form no longer has', async () => {
+  const r = await order();
+  const [line] = await t.all('select id from request_items where request_id = $1', [r.id]);
+  const part = (await t.one(`insert into inventory_items (sku, name, unit) values ('P1', 'Copper bar', 'ea') returning id`)).id;
+  await t.db.query('insert into inventory_order_links (request_item_id, item_id, units_per) values ($1, $2, 4)', [line.id, part]);
+  await t.db.query(`update requests set data = data || '{"gone":"kept"}' where id = $1`, [r.id]);
+  await t.db.query(`update request_items set data = '{"gone_too":"kept"}' where request_id = $1`, [r.id]);
+  await t.by(cam, 'review_request', r.id, 'request_changes', 'Why two?');
+  const all = async () => [await t.one('select data, title, needed_by, former_numbers from requests where id = $1', [r.id]), await t.all('select * from request_items where request_id = $1', [r.id]),
+    await t.all('select * from inventory_order_links where request_item_id = $1', [line.id])];
+  const was = await all();
+  assert.equal(was[2].length, 1);
+  const messages = (await mailed(r, 'submitted')).length;
+  await answer(mel, r, 'One for each side.');
+  assert.deepEqual(await all(), was);
+  assert.equal(await status(r), 'Submitted');
+  assert.equal((await mailed(r, 'submitted')).length, messages * 2, 'told once, not twice');
+  const events = await t.all(`select changes from request_events where request_id = $1 and kind = 'resubmitted'`, [r.id]);
+  assert.deepEqual(events, [{ changes: [] }]);
+});
+
+await test('an answer to a question that isn\'t the newest one is refused, and nothing is written', async () => {
+  const r = await order();
+  await t.by(cam, 'review_request', r.id, 'request_changes', 'Why two?');
+  const first = await asked(r);
+  await answer(mel, r, 'One for each side.');   // in another tab
+  await t.by(cora, 'review_request', r.id, 'request_changes', 'Which alloy?');
+  await assert.rejects(answer(mel, r, 'One for each side.', first), (err) => err.message === "There's a new question. Read it first." && err.code === 'OS409');
+  await assert.rejects(t.by(mel, 'answer_request', r.id, 'x', null), /There's a new question/);
+  assert.equal(await status(r), 'Changes Requested');
+  assert.equal((await t.one('select count(*)::int c from os_comments where ref_id = $1', [r.id])).c, 1);
+  await answer(mel, r, '110');
+  assert.equal(await status(r), 'Submitted');
+});
+
+await test('one of an earlier season moves to this season with its answer, and the new number comes back', async () => {
+  const r = await order();
+  const season = (await t.one('select current_season() s')).s;
+  await t.by(cam, 'review_request', r.id, 'request_changes', 'Still needed?');
+  await t.db.query(`update requests set season = '2020-2021' where id = $1`, [r.id]);
+  const n = await answer(mel, r, 'Yes');
+  assert.notEqual(n, r.n);
+  assert.deepEqual(await t.one('select request_number as n, season, former_numbers as had, status from requests where id = $1', [r.id]), { n, season, had: [r.n], status: 'Submitted' });
+  assert.deepEqual((await t.one(`select changes from request_events where request_id = $1 and kind = 'resubmitted'`, [r.id])).changes, [`Was ${r.n} in 2020-2021`]);
+  assert.notEqual((await order()).n, n);
+});
+
 await test('when it can\'t be sent, the answer isn\'t left standing there alone', async () => {
   const r = await order();
   await t.by(cam, 'review_request', r.id, 'request_changes', 'Why?');
   await t.db.query(`update requests set justification = '' where id = $1`, [r.id]);
-  await assert.rejects(t.by(mel, 'answer_request', r.id, 'Because'), /Please fix the following/);
+  await assert.rejects(answer(mel, r, 'Because'), /Please fix the following/);
   assert.equal(await status(r), 'Changes Requested');
   assert.equal((await t.one('select count(*)::int c from os_comments where ref_id = $1', [r.id])).c, 0);
 });

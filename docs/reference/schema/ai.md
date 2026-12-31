@@ -649,7 +649,7 @@ Read: only through functions
 - `aix_inventory_remove_link_shows(a jsonb)` → jsonb · 176:3147
 - `aix_inventory_remove_supplier(a jsonb)` → jsonb · 176:3145
 - `aix_inventory_remove_supplier_shows(a jsonb)` → jsonb · 176:3134
-- `aix_inventory_restock(a jsonb)` → jsonb · 179:251 · needs `inventory.receive` / `inventory.manage`
+- `aix_inventory_restock(a jsonb)` → jsonb · 179:368 · needs `inventory.receive` / `inventory.manage`
 - `aix_inventory_save_category(a jsonb)` → jsonb · 176:2978
 - `aix_inventory_save_lot(a jsonb)` → jsonb · 176:2936
 - `aix_inventory_save_part(a jsonb)` → jsonb · 176:2889
@@ -683,7 +683,7 @@ Read: only through functions
 - `aix_on(app text)` → bool · 177:124
 - `aix_orders_add_link(a jsonb)` → jsonb · 176:622
 - `aix_orders_already_have(a jsonb)` → jsonb · 176:334
-- `aix_orders_answer(a jsonb)` → jsonb · 179:215
+- `aix_orders_answer(a jsonb)` → jsonb · 179:330
 - `aix_orders_approval(a jsonb)` → jsonb · 176:363
 - `aix_orders_archive(a jsonb)` → jsonb · 176:391
 - `aix_orders_arrived(a jsonb)` → jsonb · 176:520 · needs `inventory.receive` / `inventory.manage`
@@ -694,7 +694,7 @@ Read: only through functions
 - `aix_orders_bought_remove_shows(a jsonb)` → jsonb · 176:705
 - `aix_orders_budget_line(a jsonb)` → jsonb · 176:600
 - `aix_orders_cancel(a jsonb)` → jsonb · 176:825
-- `aix_orders_cancel_shows(a jsonb)` → jsonb · 179:229 · needs `request.order`
+- `aix_orders_cancel_shows(a jsonb)` → jsonb · 179:345 · needs `request.order`
 - `aix_orders_change_draft(a jsonb)` → jsonb · 176:465
 - `aix_orders_change_items(a jsonb)` → jsonb · 176:798
 - `aix_orders_change_items_shows(a jsonb)` → jsonb · 176:776

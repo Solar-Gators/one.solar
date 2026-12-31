@@ -545,7 +545,7 @@ function budgetNote(r, config, budget) {
   </div>`;
 }
 
-/** Whoever asked for it can still stop it themself until it's ordered (179). The Treasurer has the fuller box anyway. */
+/** Whoever asked for it can stop it themself (179), unless cancelFacts() says why it's too late. The Treasurer has the fuller box anyway. */
 const canCancelOwn = (r, config) => r.status === STATUS.APPROVED && r.created_by === auth.user.id && !r.already_paid && !r.trip_id
   && !auth.can('request.order') && Number(config.schemaVersion) >= 179;
 const isMyOrder = (r) => r.created_by === auth.user.id && !auth.can('request.order');
@@ -671,6 +671,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   }
 
   if (r.status === STATUS.APPROVED) {
+    if (canCancelOwn(r, config) && facts?.too_late) return waitingCard('Ready to order', esc(facts.too_late));
     if (!auth.can('request.order')) return waitingCard('Ready to order', isLead() ? 'View only — only the <strong>Treasurer</strong> can mark this as Ordered.' : 'The Treasurer will place this order.',
       canCancelOwn(r, config) ? `<div id="action-errors"></div>${cancelBox(r, config, facts)}` : '');
     return `<section class="card action-card">
@@ -942,6 +943,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         document.getElementById('changed-since')?.scrollIntoView({ block: 'center' });
         return;
       }
+      // a newer question, or it went to the department meanwhile: the page as it is now, with the words typed still in their box
+      if (err.conflict && ['answer-form', 'cancel-form'].includes(form.id)) {
+        setFlash(err.message, 'error');
+        await rerender();
+        return;
+      }
       said.innerHTML = errorBox(err);
       form.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
@@ -957,7 +964,9 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       box.focus();
       return;
     }
-    run(e.target, () => api.answerRequest(r.id, box.value.trim()), `${r.request_number} is sent again, with your answer.`);
+    let number = r.request_number;
+    run(e.target, async () => (number = await api.answerRequest(r.id, box.value.trim(), r.latest_approval.id)),
+      () => (number === r.request_number ? `${number} is sent again, with your answer.` : `${r.request_number} is sent again, with your answer. It's ${number} now.`));
   });
   el.querySelector('#withdraw-request')?.addEventListener('click', async (e) => {
     if (!(await ask({ title: `Withdraw ${r.request_number}?`, text: 'It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.', ok: 'Withdraw request' }))) return;

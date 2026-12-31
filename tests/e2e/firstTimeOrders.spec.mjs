@@ -75,6 +75,34 @@ test('my own request: answered and sent again, cancelled before it is ordered, a
   await expect(page.locator('#restore-request')).toHaveCount(0);
   expect((await sql(page, 'select status from requests where id = $1', [ok]))[0].status).toBe('Cancelled');
 
+  // it goes to the department while the box is open: no button any more, and whom to ask; the step isn't named
+  const late = await request(page, me, ce, 905, 'Fuse holders', 'Approved', [['Fuse holder', 4, 6]]);
+  await open(page, '/orders/#/requests/SG27-905', '.cancel-order');
+  await page.locator('.cancel-order summary').click();
+  await page.getByLabel('Why is it cancelled?').fill('We found some');
+  await sql(page, `insert into finance_purchases (request_id, season, dept_status) select id, season, 'sent' from requests where id = $1`, [late]);
+  await page.getByRole('button', { name: 'Cancel this request' }).click();
+  await page.locator('.ask-dialog [data-ask-ok]').click();
+  await expect(page.locator('.action-card')).toHaveText(/^\s*Ready to order\s*It's already with the department\. To stop it, ask Camila Castellano, the Treasurer\.\s*$/);
+  await expect(page.locator('#cancel-form')).toHaveCount(0);
+  expect((await sql(page, 'select status from requests where id = $1', [late]))[0].status).toBe('Approved');
+
+  // a newer question came while I was writing: it's shown first, and my words are still in the box. From an earlier season: its new number
+  const twice = await request(page, me, ce, 906, 'Ring lugs', 'Changes Requested', [['Ring lug', 20, 1]], { asked: 'Which size?' });
+  await sql(page, `update requests set season = '2020-2021' where id = $1`, [twice]);
+  await open(page, '/orders/#/requests/SG27-906', '#answer-form');
+  await page.getByLabel('Your answer').fill('M5, tinned.');
+  await sql(page, `insert into approvals (request_id, approver_id, approver, decision, comment) values ($1, $2, 'Blake Rowan', 'request_changes', 'And which color?')`, [twice, ce]);
+  await page.getByRole('button', { name: 'Answer and send again' }).click();
+  await expect(page.locator('.os-toast')).toContainText("There's a new question. Read it first.");
+  await expect(next).toContainText('And which color?');
+  await expect(page.getByLabel('Your answer')).toHaveValue('M5, tinned.');
+  await page.getByRole('button', { name: 'Answer and send again' }).click();
+  await expect(page.locator('#answer-form')).toHaveCount(0);
+  const [{ n: now }] = await sql(page, 'select request_number n from requests where id = $1', [twice]);
+  expect(now).not.toBe('SG27-906');
+  await expect(page.locator('.os-toast').last()).toContainText(`SG27-906 is sent again, with your answer. It's ${now} now.`);
+
   // ordered: too late, and no button
   await open(page, '/orders/#/requests/SG27-903', '#here-card');
   await expect(page.locator('.action-card')).toContainText("It's ordered, so it's too late to cancel it.");
@@ -101,10 +129,19 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
   const found = page.locator('.shelf-ordered');
   await expect(found).toHaveCount(1);
   await expect(found).toContainText(/Cell spacers\s*On order \(SG27-903, .+\)\. Is it here\?/);
+  await expect(found.locator('.os-tile')).toHaveCount(1);
   await expect(found.getByRole('link')).toHaveAttribute('href', /orders\/#\/requests\/SG27-903$/);
   await expect(page.locator('.shelf .empty')).toHaveCount(0);
   await page.fill('[data-q]', 'nothing like it');
   await expect(page.locator('.shelf .empty')).toHaveText('Nothing called "nothing like it".');
+
+  // the shop is for leads only: its logo isn't drawn either
+  await sql(page, `insert into app_settings (key, value) values ('layout', '{"leadOnly":["item:vendor"]}') on conflict (key) do update set value = app_settings.value || excluded.value`);
+  await page.reload();
+  await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+  await page.fill('[data-q]', 'cell spacers');
+  await expect(found).toHaveCount(1);
+  await expect(found.locator('.os-tile')).toHaveCount(0);
 
   // twice in a row is one notice, and both move to my subsystem
   await page.locator('[data-view="all"]').click();

@@ -8,6 +8,7 @@ import { toast } from '../../../../shared/toast.js';
 import { levelBar, vendorTile } from '../../../../shared/look.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 import { appUrl } from '../../../../shared/onesolar.js';
+import { isLead, pageLayout } from '../../pageLayout.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
@@ -56,7 +57,9 @@ export async function renderInvShelf(el, ctx) {
     orders.get(l.request_id).lines.push(l.item_name);
   }
 
-  const orderRow = (o) => `<li>${vendorTile(o.vendor)}<div><strong title="${esc(o.title || o.request_number)}">${esc(o.title || o.request_number)}</strong>
+  // the shop can be a field for leads only: then its logo says nothing either
+  const shopTile = isLead() || !pageLayout(ctx.config).leadOnly.has('item:vendor') ? vendorTile : () => '';
+  const orderRow = (o) => `<li>${shopTile(o.vendor)}<div><strong title="${esc(o.title || o.request_number)}">${esc(o.title || o.request_number)}</strong>
       <div class="muted small" title="${esc(o.lines.join(', '))}">${esc(o.request_number)}${o.ordered_on ? ` · ordered ${listDate(o.ordered_on)}` : ''} · ${esc(o.lines.slice(0, 3).join(', '))}${o.lines.length > 3 ? ` and ${o.lines.length - 3} more` : ''}</div></div>
     <button type="button" class="btn btn-sm shelf-arrived" data-arrived="${esc(o.request_id)}" aria-label="${o.here ? 'Add to inventory' : 'Mark as received'}: ${esc(o.title || o.request_number)}">${o.here ? 'Add to inventory' : 'Mark as received'}</button></li>`;
   const arrivedBox = () => {
@@ -115,7 +118,7 @@ export async function renderInvShelf(el, ctx) {
       .map((l) => ({ name: l.item_name, number: l.request_number, vendor: l.vendor, here: !!l.arrived_on, on: l.ordered_on }));
     return [...came, ...still].slice(0, 5);
   };
-  const orderedRow = (x) => `<li class="shelf-ordered">${vendorTile(x.vendor)}<div><strong>${esc(x.name)}</strong>
+  const orderedRow = (x) => `<li class="shelf-ordered">${shopTile(x.vendor)}<div><strong>${esc(x.name)}</strong>
       <div class="muted small">${x.here ? `Here, but not on a shelf in Inventory yet (${esc(x.number)})` : `On order (${esc(x.number)}${x.on ? `, ${listDate(x.on)}` : ''}). Is it here?`}</div></div>
     <a class="btn btn-sm" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(x.number)}`))}" aria-label="${esc(`Open the order for ${x.name}`)}">Open the order</a></li>`;
 
