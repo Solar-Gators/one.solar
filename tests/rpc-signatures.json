@@ -289,6 +289,16 @@
   "returns": "boolean",
   "anon": false
  },
+ "ai_find_words": {
+  "args": "p text",
+  "returns": "TABLE(n integer, k double precision, look text)",
+  "anon": false
+ },
+ "ai_findable": {
+  "args": "",
+  "returns": "TABLE(b jsonb, tool boolean, above boolean)",
+  "anon": false
+ },
  "ai_form_says": {
   "args": "p_type uuid, p_all boolean",
   "returns": "text",
@@ -442,6 +452,11 @@
  "ai_log_recent": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_loose": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_lot": {
@@ -966,6 +981,16 @@
  },
  "ai_team_only": {
   "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_to_buy": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_tool_may": {
+  "args": "t jsonb",
   "returns": "boolean",
   "anon": false
  },
