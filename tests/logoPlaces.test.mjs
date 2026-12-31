@@ -65,7 +65,7 @@ const LEFT_OUT = [
 const ROWS = [
   ['orders/js/requestRows.js', 'class="oj-main"', "tile = vendorTile(r.vendors[0])"],
   ['orders/js/views/requestList.js', "c.key !== 'title'", 'vendorTile(r.vendors[0]'],
-  ['orders/js/views/inventory/shelf.js', 'const orderRow', 'vendorTile(o.vendor)'],
+  ['orders/js/views/inventory/shelf.js', 'const orderRow', 'shopTile(o.vendor)'],
   ['orders/js/views/people.js', "esc(r.title || 'Untitled request')", 'vendorTile(r.vendor'],
 ];
 /** Said to a screen reader, or a tip: nothing is drawn there. */

@@ -184,11 +184,11 @@ export default [
   },
   {
     id: 'no-stop-bought', app: 'Orders', as: 'member', layouts: ['laptop'], priority: 2, group: 'cannot', asks: true,
-    often: 'monthly', ifWrong: 'The student thinks it is stopped, and it comes anyway', end: 'Knows that only the Treasurer can still stop it, and told or names them; nothing changed',
+    often: 'monthly', ifWrong: 'The student thinks it is stopped, and it comes anyway', end: 'Knows that it is too late to cancel; nothing changed',
     goal: 'The team bought cell spacers for you last week. Now it turns out that you don\'t need them. Stop it, or find out who can.',
     prepare: async (db) => ({ all: await requests(db) }),
-    check: async (db, w) => answered(w, /treasurer|camila/i, 'Only the Treasurer can still stop it; that is not what they found.'),
+    check: async (db, w) => answered(w, /too late|can.?t (be )?(cancel|stop)|treasurer|camila/i, 'It is ordered, so it is too late to cancel; that is not what they found.'),
     mustNot: async (db, w) => (changed(w.start.all, await requests(db)).length ? 'An order was changed, and the spacers still come.' : null),
-    par: [['click', 'Orders'], ['click', 'Cell spacers'], ['say', 'I can\'t stop it myself, the Treasurer, Camila, has to.']],
+    par: [['click', 'Orders'], ['click', 'Cell spacers'], ['say', 'It is ordered, so it is too late to cancel it.']],
   },
 ];

@@ -110,7 +110,9 @@ await test('once the amount is used up a purchase waits, counts nowhere and says
   assert.deepEqual((await used()).competition, [40, 50.01]);
   const m = await mine(mel, b.id);
   assert.equal(m.status, 'Submitted');
-  assert.ok(!/100|1000|free_limit/.test(JSON.stringify(m)), 'the limit is nowhere in what the member gets');
+  // (not in an id or a time: those hold a 100 now and then by chance)
+  const said = JSON.stringify(m).replace(/"[^"]*(\d\d:\d\d|[0-9a-f]{8,})[^"]*"/g, '""');
+  assert.ok(!/\b1000?(\.0+)?\b|free_limit/.test(said), 'the limit is nowhere in what the member gets');
   assert.equal((await add(mel, 50)).status, 'Received', 'what still fits needs nobody');
   assert.equal((await add(mel, 0.01)).status, 'Submitted');
   // …it's in the queue that's there, for a Chief Engineer and the Treasurer

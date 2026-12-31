@@ -5,6 +5,7 @@
  */
 import { supabase } from '../supabase.js';
 import { allPages } from '../api.js';
+import { auth } from '../auth.js';
 import { notStored } from './core.js';
 
 function toError(e) {
@@ -108,6 +109,14 @@ export const inv = {
   },
   async myPrefs() {
     return unwrap(await supabase.from('inventory_prefs').select('*').maybeSingle());
+  },
+  /** My main subsystem as the request form's list has it, or '' (179). */
+  async myFormSubsystem() {
+    return unwrap(await supabase.rpc('my_form_subsystem')) || '';
+  },
+  /** Where I am on the team (056): my main division and subsystem, or null. */
+  async myPlace() {
+    return unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', auth.user.id).order('main', { ascending: false }).limit(1))[0] || null;
   },
   async counts() {
     return unwrap(await supabase.from('inventory_counts').select('*').order('started_at', { ascending: false }).limit(100));

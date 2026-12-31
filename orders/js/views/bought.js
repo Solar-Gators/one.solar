@@ -18,6 +18,7 @@ import { readyFile } from '../attachments.js';
 import { smaller } from '../textPictures.js';
 import { suggestNames } from '../suggestNames.js';
 import { isNoAnswer } from '../messages.js';
+import { team, paidBackWords } from '../journey.js';
 import { stateOf, stateChips, mayChange, whenBought, tripDays, amountOf, sumOf, moneyWords, plural } from '../trips.js';
 import * as outbox from '../tripOutbox.js';
 
@@ -72,7 +73,7 @@ export async function renderBought(el, ctx) {
   const uid = auth.user?.id;
   const number = ctx.params?.id || ctx.params?.parts?.[0] || '';
   const load = softReads();
-  let [trips, mine] = await Promise.all([keepTrips(() => api.openTrips(), { fresh: true }), load(api.myTripPurchases(), null, 'what you bought so far')]);
+  let [trips, mine, who] = await Promise.all([keepTrips(() => api.openTrips(), { fresh: true }), load(api.myTripPurchases(), null, 'what you bought so far'), team()]);
   let waiting = await outbox.waiting(uid);
   const editing = number ? (mine || []).find((p) => p.number === number) : null;
   if (number && mine && !editing) {
@@ -305,8 +306,10 @@ export async function renderBought(el, ctx) {
     const owed = sumOf(list, (p) => p.owed);
     const back = sumOf(list, (p) => p.paid_back_amount);
     const missing = list.filter((p) => p.owed > 0 && !p.receipt).length;
+    const done = !waiting.length && !list.some((p) => stateOf(p)?.needs);
     if (!list.length && !waiting.length) return void (mineBox.innerHTML = '');
     mineBox.innerHTML = `<div class="tb-mine-head"><h2>What you bought</h2>${owed ? `<p><strong class="num">${fmtMoney(owed)}</strong> <span class="muted">owed to you</span></p>` : back ? `<p class="muted"><span class="num">${fmtMoney(back)}</span> paid back</p>` : ''}</div>
+      ${owed ? `<p class="muted small owed-words" data-owed-words>${esc(paidBackWords(who, { start: true, done }))}</p>` : ''}
       ${missing ? `<p class="muted small">${missing === 1 ? 'One has no receipt yet. Add it and you can be paid back for it too.' : `${missing} have no receipt yet. Add them and you can be paid back for those too.`}</p>` : ''}
       ${waiting.length ? `<ul class="tb-rows" data-waiting>${waiting.map(unsentHTML).join('')}</ul>
         <p class="muted small" role="status">${outbox.keeps ? 'These are kept on this device until the site has them. They go by themselves when this page is open and you\'re online.' : 'This browser keeps nothing: leave this page open until these are sent.'}</p>` : ''}

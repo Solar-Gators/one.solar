@@ -19,7 +19,7 @@ export const EVENTS = [
   { key: 'ready_to_order', label: 'Ready to order', who: 'Everyone with "Order & receive"' },
   { key: 'changes_requested', label: 'Changes requested', who: 'The requester' },
   { key: 'rejected', label: 'Rejected', who: 'The requester' },
-  { key: 'cancelled', label: 'Cancelled', who: 'The requester (says why)' },
+  { key: 'cancelled', label: 'Cancelled', who: 'The requester (says why). When the requester cancelled it: whoever approved it, and everyone with "Order & receive"' },
   { key: 'ordered', label: 'Ordered', who: 'The requester' },
   { key: 'received', label: 'Received', who: 'The requester' },
   { key: 'purchase_step', label: 'Purchasing step changed', who: 'The requester and watchers, when the Treasurer moves an approved request to another step (e.g. "Request sent"). Only if Finances → ⋯ → Edit purchase steps… shows steps to requesters' },

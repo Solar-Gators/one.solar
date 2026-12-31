@@ -4,6 +4,7 @@
  * its catalog item so receiving it later is one click. The requester checks the draft and submits it as usual.
  */
 import { api } from '../../api.js';
+import { auth } from '../../auth.js';
 import { inv } from '../../inventory/api.js';
 import { suggestedOrder } from '../../inventory/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -22,6 +23,7 @@ export async function startRestockRequests(items, ids = new Map()) {
     const pack = Number(sp?.pack_qty) || 1;
     groups.get(supplier).push({ item, sp, pack, packs: Math.max(1, Math.ceil(suggestedOrder(item) / pack)) });
   }
+  const subsystem = await inv.myFormSubsystem().catch((err) => (console.error(err), ''));   // as a new request starts with who's asking
   const made = [];
   for (const [supplier, lines] of groups) {
     const names = lines.map((l) => l.item.name);
@@ -30,6 +32,8 @@ export async function startRestockRequests(items, ids = new Map()) {
       action: 'draft',
       clientToken: ids.get(supplier),   // tried again in the same window after a lost connection it's the same draft
       request: {
+        requester: auth.user?.full_name || '',
+        subsystem,
         title: `Restock: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`.slice(0, 200),
         justification: `Low in Inventory: ${lines.map((l) => `${l.item.name} (${l.item.sku}) has ${l.item.available} ${l.item.unit} available${l.item.reorder_point === null ? '' : `, reorder point ${l.item.reorder_point}`}`).join('; ')}.`,
       },
@@ -72,6 +76,6 @@ export async function confirmRestock(picked) {
   const unlinked = made.reduce((n, m) => n + m.unlinked, 0);
   return `<div class="alert alert-success" role="status">Draft request${made.length === 1 ? '' : 's'} made:
     ${made.map((m) => `<a href="${esc(m.href)}">${esc(m.number)}</a> (${esc(m.supplier)}, ${m.lines} item${m.lines === 1 ? '' : 's'})`).join(', ')}.
-    Open ${made.length === 1 ? 'it' : 'each'} to check and submit it.
+    Open ${made.length === 1 ? 'it' : 'each'}, add the day you need it by, and submit it.
     ${unlinked ? `${unlinked} of the items couldn't be linked to Inventory: pick the match when the order arrives.` : ''}</div>`;
 }

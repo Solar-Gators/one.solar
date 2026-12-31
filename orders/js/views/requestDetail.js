@@ -1,9 +1,9 @@
 /**
  * Request detail page. Shows the full request, its items and history, plus
  * the one action panel that fits the request's status and the user's permissions:
- *   Draft / Changes Requested -> Edit (the person who created it)
+ *   Draft / Changes Requested -> Edit (the person who created it); sent back with a question: also "Your answer" under it (179)
  *   Submitted                 -> Approve / Request Changes / Reject (request.review)
- *   Approved                  -> Purchasing step, Mark as Ordered, or Cancel (request.order)
+ *   Approved                  -> Purchasing step, Mark as Ordered, or Cancel (request.order); Cancel (the person who created it, 179)
  *   Ordered                   -> "Is it here?" above the items (arriving.js; request.order or the requester), or Cancel
  *   Cancelled                 -> Put it back (request.order)
  * Plus, for the Treasurer: private notes (the ledger line's), and deleting a request entirely (025).
@@ -479,7 +479,7 @@ function historyEntries(r) {
  * The top of the page: the vendor, the amount and when it's needed, then the way it goes with who did what and when, and one
  * sentence that says what happens next (journey.js).
  */
-function journeyHead(r, who, owed) {
+function journeyHead(r, who, owed, config) {
   const over = [STATUS.RECEIVED, STATUS.REJECTED, STATUS.CANCELLED].includes(r.status);
   const unsent = [STATUS.DRAFT, STATUS.CHANGES_REQUESTED].includes(r.status);
   const chip = over || r.already_paid ? '' : dateChip(r.needed_by, { what: 'Needed by', done: unsent && daysTo(r.needed_by) < 0 });
@@ -491,13 +491,25 @@ function journeyHead(r, who, owed) {
       ${chip ? `<span class="oj-needed"><span class="muted small">Needed</span> ${chip}</span>` : ''}
     </div>
     <div class="oj-way${way.back ? ' is-back' : ''}" data-way style="--n:${way.steps.length}">${stepPath(way.steps, way.now, { label: 'Where it is' })}</div>
-    ${next ? `<div class="oj-next${next.tone ? ` is-${next.tone}` : ''}" data-next-words>${next.icon}<p>${next.html}</p></div>` : ''}`;
+    ${next ? `<div class="oj-next${next.tone ? ` is-${next.tone}` : ''}" data-next-words>${next.icon}<p>${next.html}</p></div>` : ''}
+    ${canAnswer(r, config) ? answerBox(r) : ''}`;
 }
+
+/** Sent back with a question, and it's mine: it can be answered and sent again without opening the form (179). */
+const canAnswer = (r, config) => r.status === STATUS.CHANGES_REQUESTED && r.created_by === auth.user.id && !r.trip_id
+  && r.latest_approval?.decision === 'request_changes' && Number(config.schemaVersion) >= 179;
+const answerBox = (r) => `<form id="answer-form" class="oj-answer" novalidate>
+      <label for="a-text">Your answer</label>
+      <textarea id="a-text" data-typing="request:${esc(r.id)}:answer" name="answer" rows="2" required maxlength="4000"></textarea>
+      <div data-errors></div>
+      <div class="oj-answer-do"><button type="submit" class="btn btn-primary">Answer and send again</button>
+        <span class="muted small">Something has to change? <a href="#/requests/${esc(r.request_number)}/edit">Edit the request</a> instead.</span></div>
+    </form>`;
 
 /** CE or Treasurer: sees every queue, so explain which role can act. */
 const isLead = () => auth.can('request.review') || auth.can('request.order');
 
-const waitingCard = (title, text) => `<section class="card action-card"><h2>${title}</h2><p class="muted">${text}</p></section>`;
+const waitingCard = (title, text, more = '') => `<section class="card action-card"><h2>${title}</h2><p class="muted">${text}</p>${more}</section>`;
 
 /** Who has to approve (from Admin → Workflow rules). */
 function approvalNote(r, names) {
@@ -533,10 +545,29 @@ function budgetNote(r, config, budget) {
   </div>`;
 }
 
-/** Cancel: Approved (024) or Ordered (025), for the Treasurer. */
+/** Whoever asked for it can stop it themself (179), unless cancelFacts() says why it's too late. The Treasurer has the fuller box anyway. */
+const canCancelOwn = (r, config) => r.status === STATUS.APPROVED && r.created_by === auth.user.id && !r.already_paid && !r.trip_id
+  && !auth.can('request.order') && Number(config.schemaVersion) >= 179;
+const isMyOrder = (r) => r.created_by === auth.user.id && !auth.can('request.order');
+
+/** Cancel: Approved (024) or Ordered (025), for the Treasurer; Approved, for the person who asked for it (179). */
 function cancelBox(r, config, facts) {
   const ordered = r.status === STATUS.ORDERED;
   const paid = r.already_paid;
+  if (canCancelOwn(r, config)) {
+    return `<details class="cancel-order">
+    <summary>Don't need it any more? Cancel it</summary>
+    <form id="cancel-form" novalidate>
+      ${cancelNotes(facts).map((x) => `<div class="alert alert-warning">${esc(x)}</div>`).join('')}
+      <div class="field">
+        <label for="c-reason">Why is it cancelled? <span class="req">*</span></label>
+        <textarea id="c-reason" data-typing="request:${esc(r.id)}:cancel" name="reason" rows="2" required placeholder="e.g. We got some for free"></textarea>
+        <p class="hint">Whoever approved it and the Treasurer are told why. It stops counting toward the budget. Only the Treasurer can put it back.</p>
+      </div>
+      <button type="submit" class="btn btn-danger btn-block">Cancel this request</button>
+    </form>
+  </details>`;
+  }
   if (!auth.can('request.order') || Number(config.schemaVersion) < (ordered ? 25 : 24)) return '';
   return `<details class="cancel-order">
     <summary>${paid ? 'Not paying it back after all? Cancel it' : ordered ? 'Order fell through? Cancel it' : 'Not ordering it after all?'}</summary>
@@ -586,8 +617,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     if (!isOwner) return `<section class="card action-card"><h2>${heading}</h2><p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
     return `<section class="card action-card">
       <h2>${heading}</h2>
-      <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : 'Update the request and resubmit it for approval.'}</p>
-      <a class="btn btn-primary" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
+      <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : canAnswer(r, config) ? 'Answer the question, or change the request and send it again.' : 'Update the request and resubmit it for approval.'}</p>
+      <a class="btn${canAnswer(r, config) ? '' : ' btn-primary'}" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
       <div id="action-errors"></div>
       <button type="button" class="btn btn-ghost btn-sm danger-link" id="delete-request">Delete this request</button>
     </section>`;
@@ -605,8 +636,8 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     // The requester can pull it back (no longer needed, or to change it before review).
     const withdraw = r.trip_id ? changeIt : isOwner
       ? `<div id="action-errors"></div>
-         <button type="button" class="btn btn-ghost btn-sm" id="withdraw-request">Withdraw request</button>
-         <p class="muted small">Moves it back to a draft you can edit or delete.</p>`
+         <p class="muted small withdraw-why">Don't need it any more, or want to change it? Take it back: it's a draft again that you can edit or delete.</p>
+         <button type="button" class="btn btn-sm" id="withdraw-request">Withdraw request</button>`
       : '';
     // "All of" rule: you already approved; it's waiting on the others.
     const waitingOthers = state.needAll && !state.finish && state.approvedBy.includes(auth.user.id)
@@ -640,7 +671,9 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   }
 
   if (r.status === STATUS.APPROVED) {
-    if (!auth.can('request.order')) return waitingCard('Ready to order', isLead() ? 'View only — only the <strong>Treasurer</strong> can mark this as Ordered.' : 'The Treasurer will place this order.');
+    if (canCancelOwn(r, config) && facts?.too_late) return waitingCard('Ready to order', esc(facts.too_late));
+    if (!auth.can('request.order')) return waitingCard('Ready to order', isLead() ? 'View only — only the <strong>Treasurer</strong> can mark this as Ordered.' : 'The Treasurer will place this order.',
+      canCancelOwn(r, config) ? `<div id="action-errors"></div>${cancelBox(r, config, facts)}` : '');
     return `<section class="card action-card">
       <h2>Place order</h2>
       ${stepPicker(purchase, config)}
@@ -685,7 +718,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
       ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">The department paid them on</label>
           <input id="pay-on" name="on" type="date" value="${todayISO()}" min="${esc(r.paid_on || '')}" max="${todayISO()}"></div>
         <div id="action-errors"></div><button type="submit" class="btn btn-primary btn-block">Mark paid back</button></form>`
-        : `<p class="muted small">It’s approved. The Treasurer marks it here when the department has paid ${mine ? 'you' : 'them'}.</p>${changeIt}<div id="action-errors"></div>`}
+        : `<p class="muted small">It’s approved. ${mine ? 'You see it here once the Treasurer marks it as paid.' : 'The Treasurer marks it here when the department has paid them.'}</p>${changeIt}<div id="action-errors"></div>`}
       ${cancelBox(r, config, facts)}</section>`;
   }
 
@@ -702,6 +735,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
 
   if (r.status === STATUS.ORDERED) {
     // Whoever can say it's here has the card above the items (arriving.js); the rest of the Treasurer's part is here.
+    if (isMyOrder(r)) return waitingCard('Ordered', 'It\'s ordered, so it\'s too late to cancel it.');
     if (hereCard(r, config)) return cancelBox(r, config, facts) && `<section class="card here-cancel"><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
     return waitingCard('Ordered', isLead() ? 'View only — only the <strong>Treasurer</strong> or the requester can mark this as Received.' : 'Waiting for delivery.');
   }
@@ -810,7 +844,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       ? api.budgetUse().catch((err) => (console.error(err), null))
       : [],
     ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? load(api.getRequestPurchase(r.id), null, 'its line in Finances') : null,
-    auth.can('request.order') && ([STATUS.APPROVED, STATUS.ORDERED].includes(r.status) || (isPaidAlready(r) && !r.paid_back_on)) && Number(config.schemaVersion) >= 144 ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
+    canCancelOwn(r, config) || (auth.can('request.order') && ([STATUS.APPROVED, STATUS.ORDERED].includes(r.status) || (isPaidAlready(r) && !r.paid_back_on)) && Number(config.schemaVersion) >= 144) ? api.cancelFacts(r.id).catch((err) => (console.error(err), null)) : null,
     isPaidAlready(r) && !r.paid_back_on ? load(api.owedBack(r.id), null, 'how much is owed') : null,
     r.trip_id ? load(api.tripOf(r), null, 'the competition it was bought at') : null,   // 172
   ]);
@@ -829,7 +863,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div class="os-record-meta"><span class="os-record-id muted small copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span>${
           r.already_paid || !showPriorityInLists(r.priority) ? '' : priorityTag(r.priority)}${selfApprovedTag(r)}${seasonTag(r)}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
-        ${journeyHead(r, who, owed)}
+        ${journeyHead(r, who, owed, config)}
       </header>
       <div class="os-record-main">
         ${layout.itemsFirst ? '' : detailsCard}
@@ -909,12 +943,31 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         document.getElementById('changed-since')?.scrollIntoView({ block: 'center' });
         return;
       }
+      // a newer question, or it went to the department meanwhile: the page as it is now, with the words typed still in their box
+      if (err.conflict && ['answer-form', 'cancel-form'].includes(form.id)) {
+        setFlash(err.message, 'error');
+        await rerender();
+        return;
+      }
       said.innerHTML = errorBox(err);
       form.querySelectorAll('button').forEach((b) => (b.disabled = false));
     }
   };
 
-  // ---- The requester: withdraw a submitted request, or delete a draft ----
+  // ---- The requester: answer the question, withdraw a submitted request, or delete a draft ----
+  el.querySelector('#answer-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const box = e.target.answer;
+    if (!box.value.trim()) {
+      e.target.querySelector('[data-errors]').innerHTML = errorBox(new Error('Write your answer first.'));
+      box.classList.add('is-invalid');
+      box.focus();
+      return;
+    }
+    let number = r.request_number;
+    run(e.target, async () => (number = await api.answerRequest(r.id, box.value.trim(), r.latest_approval.id)),
+      () => (number === r.request_number ? `${number} is sent again, with your answer.` : `${r.request_number} is sent again, with your answer. It's ${number} now.`));
+  });
   el.querySelector('#withdraw-request')?.addEventListener('click', async (e) => {
     if (!(await ask({ title: `Withdraw ${r.request_number}?`, text: 'It goes back to a draft. Only you can edit it, and besides you only the people who approve and place orders can see it.', ok: 'Withdraw request' }))) return;
     run(e.target.closest('section'), () => api.withdrawRequest(r.id), `${r.request_number} withdrawn. It's a draft again.`);
@@ -1008,15 +1061,16 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
 
   el.querySelector('#cancel-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const own = canCancelOwn(r, config);
     const reason = e.target.reason;
     if (!reason.value.trim()) {
-      errors.innerHTML = errorBox(new Error(`Say why it's cancelled, so ${r.requester || 'the requester'} knows.`));
+      errors.innerHTML = errorBox(new Error(`Say why it's cancelled, so ${own ? 'the Treasurer' : r.requester || 'the requester'} knows.`));
       reason.classList.add('is-invalid');
       reason.focus();
       return;
     }
-    if (!(await ask({ title: `Cancel ${r.request_number}?`, text: `It won't be ordered, and ${r.requester || 'the requester'} is told why.`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
-    run(e.target, () => api.cancelRequest(r.id, reason.value), `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'On the way' : 'To order'} list.`);
+    if (!(await ask({ title: `Cancel ${r.request_number}?`, text: `It won't be ordered, and ${own ? 'whoever approved it and the Treasurer are' : `${r.requester || 'the requester'} is`} told why.`, ok: 'Cancel request', cancel: 'Keep it', danger: true }))) return;
+    run(e.target, () => api.cancelRequest(r.id, reason.value), own ? `${r.request_number} cancelled. It won't be ordered.` : `${r.request_number} cancelled. It's off the ${r.status === STATUS.ORDERED ? 'On the way' : 'To order'} list.`);
   });
   el.querySelector('#restore-request')?.addEventListener('click', async (e) => {
     const where = r.order ? 'Ordered (On the way)' : 'Approved (To order)';
@@ -1072,7 +1126,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const done = await arriveDialog(r);
+      const done = await arriveDialog(r, { all: true });
       if (!done) return;
       setFlash(arrivedMessage(r.request_number, done));
       await rerender();

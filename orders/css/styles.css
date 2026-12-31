@@ -304,6 +304,11 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 
 .vendor-field { max-width: 460px; margin-bottom: 14px; }
 .vendor-field .alert { margin: 8px 0 0; }
+/* how long the vendor usually takes comes a moment after the name: its line is there from the start, so nothing below it moves */
+.vendor-time { min-height: 1.6em; line-height: 1.6; }
+@media (min-width: 1100px) { .vendor-time { width: max-content; max-width: 620px; } }
+.withdraw-why { margin: 10px 0 6px; }
+.owed-words { margin: 4px 0 8px; }
 .shared-fields { margin-bottom: 14px; display: grid; gap: 10px; }
 .shared-toggles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .shared-inputs { gap: 12px; }
@@ -2540,12 +2545,17 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .oj-way .os-avatar + .os-avatar { margin-left: -9px; box-shadow: 0 0 0 2px var(--surface); }
 .oj-way .os-path.is-under .os-step-sub { flex-wrap: wrap; }
 /* one orange button on the page: the one for this request's next step */
-.os-record:has(.action-card .btn-primary) #activity .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+.os-record:has(.action-card .btn-primary, .oj-answer) #activity .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
 .oj-next { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: var(--r-lg); background: var(--st-info-bg); font-size: 14px; }
 .oj-next .os-ico { flex: none; margin-top: 2px; }
 .oj-next p { margin: 0; overflow-wrap: anywhere; }
 .oj-next.is-back { background: var(--st-warning-bg); }
 .oj-next.is-stopped { background: var(--st-danger-bg); }
+/* "Your answer", under the question of a request that was sent back (179) */
+.oj-answer { display: grid; gap: 6px; margin-top: 10px; }
+.oj-answer > label { font-weight: 600; font-size: 14px; }
+.oj-answer textarea { width: 100%; resize: vertical; }
+.oj-answer-do { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 @media (max-width: 640px) {
   .oj-way { max-width: none; margin: 8px 0 2px; }
   .oj-way .os-avatar { display: none; }

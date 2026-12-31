@@ -39,6 +39,16 @@ export const NOBODY = { people: [], reviewers: [], names: {}, buyer: '' };
 
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 
+/**
+ * What somebody who paid themself reads until the money is back: who to ask, and that it takes a while. The same words everywhere.
+ * start: as a sentence of its own ("Camila Castellano, the Treasurer, gets…"), else to go on with. done: nothing is left for them to do.
+ */
+export function paidBackWords(who = NOBODY, { start = false, done = false } = {}) {
+  const name = firstName(who.buyer);
+  return `${who.buyer ? `${who.buyer}, the Treasurer,` : start ? 'The Treasurer' : 'the Treasurer'} gets the department to pay you back. The department takes a while.${
+    done ? ' You have nothing else to do.' : ''} Questions? Ask ${name || 'the Treasurer'}.`;
+}
+
 /** Who decides about it: { name } when that's one person, else { role }: "A Chief Engineer", "3 people". */
 export function approver(r, who = NOBODY) {
   const s = approvalState(r);
@@ -91,6 +101,11 @@ export const isSlow = (r) => r.status === STATUS.ORDERED && daysOnTheWay(r) > LA
 
 const lastEvent = (r, ...kinds) => [...(r.events || [])].reverse().find((e) => kinds.includes(e.kind));
 export const sentOn = (r) => lastEvent(r, 'submitted', 'resubmitted')?.created_at || r.approval_plan?.submitted_at || r.created_at;
+/** Sent again with an answer to what was asked (179): { asked, by, answer }, until somebody decides again. */
+const answered = (r) => {
+  const asked = r.latest_approval, back = lastEvent(r, 'resubmitted');
+  return asked?.decision === 'request_changes' && back?.note && back.created_at >= asked.created_at ? { asked, by: back.actor_name, answer: back.note } : null;
+};
 const arrivedItems = (r) => r.items.filter((i) => i.arrived_on).length;
 
 // ---- Who has it now ---------------------------------------------------------------------------------------------
@@ -204,18 +219,22 @@ export function nextWords(r, who = NOBODY, { owed = null } = {}) {
       return { tone: 'back', icon: icon('comment', 16), html: `${a?.decision === 'request_changes' ? `${quote(a.approver, a.comment)}<br>` : ''}<strong>Next:</strong> ${mine ? 'fix it and send it again.' : `${asker} fixes it and sends it again.`}` };
     }
     case STATUS.SUBMITTED: {
-      if (waitingOnMe(r)) return next('you approve it, or ask for a fix.', 'shield');
+      const reply = answered(r);   // sent back with a question, and answered (179): both above what's next
+      const before = reply ? `${quote(reply.asked.approver, reply.asked.comment)}<br>${quote(reply.by, reply.answer)}<br>` : '';
+      const then = (words) => { const n = next(words, reply ? 'comment' : 'shield'); return { ...n, html: before + n.html }; };
+      if (waitingOnMe(r)) return then('you approve it, or ask for a fix.');
       const a = approver(r, who);
       const s = approvalState(r);
       const people = a.name ? esc(firstName(a.name)) : a.role === 'A Chief Engineer' ? 'a Chief Engineer' : s.needAll ? `${s.waitingOn.length} people` : `one of ${s.waitingOn.length} people`;
       const many = s.needAll && s.waitingOn.length > 1;
-      return next(`${people} ${many ? 'have to approve it' : 'approves it'}${many || s.needAll ? '' : ', or asks for a fix'}. ${r.team_card ? '' : r.already_paid ? `Then ${pays} ${mine ? 'you' : asker} back.` : 'Then the Treasurer buys it.'}`, 'shield');
+      return then(`${people} ${many ? 'have to approve it' : 'approves it'}${many || s.needAll ? '' : ', or asks for a fix'}. ${r.team_card ? '' : r.already_paid ? `Then ${pays} ${mine ? 'you' : asker} back.` : 'Then the Treasurer buys it.'}`);
     }
     case STATUS.APPROVED: return next(`${who.buyer ? esc(firstName(who.buyer)) : 'the Treasurer'} buys it through the department.`, 'cart');
     case STATUS.ORDERED: return next(arrivedItems(r) ? 'the rest comes to the receiving room. Whoever picks it up marks it received.' : 'it comes to the receiving room. Whoever picks it up marks it received.', 'orders');
     case STATUS.RECEIVED:
       if (!r.already_paid || r.paid_back_on || r.team_card || owed === 0) return null;
-      return next(`${pays} ${mine ? 'you' : asker} back. The Treasurer marks it here.`, 'finances');
+      if (mine) return next(esc(r.trip?.receipt === false ? `add a photo of the receipt. Then ${paidBackWords(who)}` : paidBackWords(who, { done: true })), 'finances');
+      return next(`${pays} ${asker} back. The Treasurer marks it here.`, 'finances');
     case STATUS.REJECTED: {
       const a = r.latest_approval;
       return a?.comment ? { tone: 'stopped', icon: icon('comment', 16), html: quote(a.approver, a.comment) } : null;

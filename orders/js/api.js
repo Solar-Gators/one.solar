@@ -883,11 +883,22 @@ export const api = {
     return unwrap(await supabase.rpc('fix_request_wording', { p_id: id, p_request: request, p_items: items }));
   },
 
-  /** 144: what to say before cancelling: { total, refunded (null: not for them to see), here: [names of items that came] }. Null before 144. */
+  /** 144: what to say before cancelling: { total, refunded (null: not for them to see), here: [names of items that came], too_late: why whoever
+   * asked for it can't cancel it themself any more, or null (179) }. Null before 144. */
   async cancelFacts(id) {
     return unwrapOr(null, await supabase.rpc('cancel_facts', { p_id: id }));
   },
-  /** The Treasurer: an approved request isn't going to be ordered after all (migration 024). */
+  /**
+   * The person whose request was sent back answers the question and sends it again as it is (179): a comment that whoever asked
+   * hears about. All or nothing. question: the id of the approvals row that is answered (refused, OS409, when there's a newer one).
+   * Returns its number: a new one if it came from an earlier season.
+   */
+  async answerRequest(id, answer, question) {
+    const number = unwrap(await supabase.rpc('answer_request', { p_id: id, p_answer: answer, p_question: question }));
+    deliver();
+    return number;
+  },
+  /** An approved request isn't going to be ordered after all: the Treasurer (024), or whoever asked for it until it's with the department (179). */
   async cancelRequest(id, reason) {
     unwrap(await supabase.rpc('cancel_request', { p_id: id, p_reason: reason }));
     deliver();

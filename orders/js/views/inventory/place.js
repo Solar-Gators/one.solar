@@ -54,7 +54,7 @@ const optionsHTML = (b, selected) => `<option value="">Pick a place</option>${ch
 
 export function placeField(b, { selected = '', label = 'Where does it go?', id = 'place' } = {}) {
   const pick = [selected, last(), b.tree.length === 1 && !can.manage() ? b.tree[0].id : ''].find((x) => x && b.tree.some((l) => l.id === x)) || '';
-  return `<div class="field inv-place" data-place><label for="${id}" id="${id}-label">${esc(label)}</label>
+  return `<div class="field inv-place" data-place><label for="${id}" id="${id}-label">${esc(label)} <span class="req">*</span></label>
     <div class="place-picks" role="group" aria-labelledby="${id}-label" data-picks></div>
     <select id="${id}" name="place" hidden>${optionsHTML(b, pick)}</select>
     <input name="place_name" maxlength="60" placeholder="Type where, e.g. Flammables cabinet" aria-label="Name of the place" hidden>
