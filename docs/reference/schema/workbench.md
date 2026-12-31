@@ -302,13 +302,13 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
-## Helpers, only used inside the database (87)
+## Helpers, only used inside the database (90)
 
 - `pm_mark_read(ids bigint[])` → void · 051:3591
 - `pm_may_edit_kinds()` → bool · 063:153 · needs `projects.kinds` / `projects.manage`
 - `pmx_access_tell(user uuid, project uuid, title text, body text)` → void · 159:400
 - `pmx_all_caps()` → text[] · 098:18
-- `pmx_apply_config(project uuid, config jsonb, parts text[], dry bool, start date)` → jsonb · 159:121
+- `pmx_apply_config(project uuid, config jsonb, parts text[], dry bool, start date)` → jsonb · 178:62 · 159's; a file from before today may still say Epic
 - `pmx_apply_config_051(project uuid, config jsonb, parts text[], dry bool, start date)` → jsonb · 051:1133
 - `pmx_around(text text, q text)` → text · 161:163 · 139's: the words around a match, and looking in texts, without a picture's id
 - `pmx_ask_whom(project uuid, except uuid)` → uuid[] · 159:138
@@ -324,11 +324,11 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_checklist_now(item uuid)` → jsonb · 127:33
 - `pmx_clean_custom(project uuid, type uuid, new jsonb, old jsonb)` → jsonb · 148:275 · 051's, leaving file questions to the attachments
 - `pmx_custom_text(custom jsonb)` → text · 093:44
-- `pmx_default_config()` → jsonb · 051:1068
+- `pmx_default_config()` → jsonb · 178:51 · 051's; the top kind has the name the team uses
 - `pmx_delete_item_073(id uuid, dry_run bool)` → jsonb · 073:13 · needs `Space role: delete`
 - `pmx_easy_move(item pm_items, to text)` → pm_transitions · 159:354
 - `pmx_easy_needs(item pm_items, to text)` → jsonb · 151:49
-- `pmx_ensure_space(subsystem uuid)` → uuid · 072:41
+- `pmx_ensure_space(subsystem uuid)` → uuid · 178:74 · 072's; its description says projects
 - `pmx_export(project uuid, items bool)` → jsonb · 051:1078
 - `pmx_field_names(project uuid, keys text[])` → text · 051:2108
 - `pmx_fill(text text, item uuid)` → text · 051:3049
@@ -340,6 +340,8 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_keep_move(was pm_items, after bigint, by_itself bool)` → void · 151:81
 - `pmx_keep_pictures(new text, old text, item uuid, project uuid)` → void · 164:421 · 161's: a Workbench text can take a picture from another app's text too
 - `pmx_kind_into(project uuid, k pm_kinds)` → void · 148:514 · 063's; a making Space doesn't get the team's kinds of work
+- `pmx_kind_names(c jsonb, project uuid)` → jsonb · 178:39
+- `pmx_kind_words(j jsonb)` → jsonb · 178:26
 - `pmx_lead_caps()` → text[] · 098:24
 - `pmx_leads_space(project uuid, user uuid)` → bool · 115:75
 - `pmx_level(project uuid, key text)` → uuid · 159:56
@@ -382,6 +384,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_space_key(name text)` → text · 072:18
 - `pmx_space_uses_picture(project uuid, picture uuid)` → bool · 161:499
 - `pmx_texts(p jsonb)` → text[] · 051:702
+- `pmx_top_kind()` → text · 178:21
 - `pmx_type_workflow(config jsonb, type text, name text, statuses jsonb, gate text)` → jsonb · 070:87
 - `pmx_update(id uuid, version int, p jsonb, internal bool)` → jsonb · 152:154 · needs `Space role: view` / `Space role: edit` / `Space role: assign` / `Space role: plan` · saving an item writes its car too (and its history says when the car changed)
 - `pmx_uuid(p text)` → uuid · 051:683

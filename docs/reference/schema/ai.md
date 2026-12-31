@@ -236,7 +236,7 @@ Read: only through functions
 - `ai_work_cannot(ids uuid[], p jsonb)` → jsonb · 175:1596
 - `ai_work_car(name text)` → uuid · 175:2003
 - `ai_work_car_changes(a jsonb)` → jsonb · 175:2014
-- `ai_work_create_one(a jsonb)` → jsonb · 175:319 · 168's, for one item: priority, start, what done means, labels, helpers, parent and steps in the same call
+- `ai_work_create_one(a jsonb)` → jsonb · 178:134 · 168's, for one item: priority, start, what done means, labels, helpers, parent and steps in the same call
 - `ai_work_days(starts date, ends date, repeat text, until date, from date, to date)` → TABLE(day date, end_day date) · 175:122
 - `ai_work_deleted(id text)` → jsonb · 175:1515
 - `ai_work_diff(now jsonb, new jsonb)` → jsonb · 175:2062
@@ -270,7 +270,7 @@ Read: only through functions
 - `ai_work_steps(item uuid, said jsonb)` → uuid[] · 175:280
 - `ai_work_template(name text)` → uuid · 175:1903
 - `ai_work_told(user uuid)` → text · 175:28
-- `ai_work_type(project uuid, name text)` → uuid · 175:77
+- `ai_work_type(project uuid, name text)` → uuid · 178:123 · 175's two: an AI that was told "epic" (an old chat, somebody's old habit) finds Project
 - `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
 - `ai_work_waits(item uuid)` → jsonb · 175:307
 - `aix_account_messages(a jsonb)` → jsonb · 177:1958

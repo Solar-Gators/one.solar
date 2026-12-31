@@ -10,7 +10,7 @@ import { TONES } from '../../projects/core.js';
 import { needsDatabase, loadBase, invalidate, header, formDialog, canEditKinds, toast } from './kit.js';
 import { appTitle } from '../../../../shared/icons.js';
 
-const LEVELS = [[0, 'Top: big pieces of work (like an epic)'], [1, 'Ordinary work'], [2, 'Under ordinary work (a step)'], [3, 'Deeper'], [4, 'Deeper still']];
+const LEVELS = [[0, 'Top: big pieces of work'], [1, 'Ordinary work'], [2, 'Under ordinary work (a step)'], [3, 'Deeper'], [4, 'Deeper still']];
 const TONE_HEX = { gray: '#8b93a3', blue: '#3c6fe0', green: '#2f9e5b', teal: '#25a59a', amber: '#d9a21b', orange: '#f26b3a', red: '#d9372b', pink: '#d6468f', purple: '#7c5ce0', navy: '#2c4a7a' };
 const swatch = (c) => `<span class="pm-kind-dot" style="--c:${TONE_HEX[c] || TONE_HEX.blue}" aria-hidden="true"></span>`;
 

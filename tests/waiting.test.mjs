@@ -73,8 +73,8 @@ await test('who is held up: only other people\'s unfinished work counts; one, tw
   assert.equal(w.heldWords({ holding: ['Box'] }), "Box can't go on until it's done.");
 });
 
-await test('an epic or a milestone is never what to start on', async () => {
-  const base = db({ pm_items: [mine('1', 'A-1', { type_id: 'epic' }), mine('2', 'A-2', { type_id: 'mile' }), mine('3', 'A-3')], pm_types: [{ id: 'epic', name: 'Epic', level: 0 }, { id: 'mile', name: 'Milestone', level: 1, is_milestone: true }, { id: 'task', name: 'Task', level: 1 }] });
+await test('a project or a milestone is never what to start on', async () => {
+  const base = db({ pm_items: [mine('1', 'A-1', { type_id: 'proj' }), mine('2', 'A-2', { type_id: 'mile' }), mine('3', 'A-3')], pm_types: [{ id: 'proj', name: 'Project', level: 0 }, { id: 'mile', name: 'Milestone', level: 1, is_milestone: true }, { id: 'task', name: 'Task', level: 1 }] });
   const { rows } = await read(base, [item('A-1', 'Pack', -3), item('A-2', 'First drive', -2), item('A-3', 'Weld', 3)]);
   assert.equal(w.nextUp(rows).title, 'Weld');
   assert.deepEqual(rows.map((r) => r.tile), ['group', 'milestone', 'task']);

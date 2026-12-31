@@ -71,7 +71,7 @@ await test('a new subsystem gets its own Space, named after it, with a key from 
   assert.equal(s.division_id, elec);
   assert.equal(s.visibility, 'team');
   assert.equal((await space(pe)).key, 'PE');
-  assert.ok((await all(`select 1 from pm_types where project_id = $1`, [s.id])).length >= 4, 'it has the starting work types (epics, tasks…)');
+  assert.ok((await all(`select 1 from pm_types where project_id = $1`, [s.id])).length >= 4, 'it has the starting work types (projects, tasks…)');
   // a second subsystem with a similar name gets a key of its own
   const other = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Battery Box') returning id`, [elec])).id;
   assert.equal((await space(other)).key, 'BB');
@@ -124,7 +124,7 @@ console.log('Deleting (073)');
 await test('an item and everything under it can be deleted for good, by an Admin only; a dry run only counts', async () => {
   const s = await space(battery);
   const type = async (name) => (await one(`select id from pm_types where project_id = $1 and name = $2`, [s.id, name])).id;
-  const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack v2' });
+  const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Project'), title: 'Pack v2' });
   const task = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Task'), title: 'Cell tabs', parent_id: epic.id });
   // a Contributor has no "Delete"; an Admin has everything
   await rejects(by(batt, 'pm_delete_item', epic.id, false), /Only an Admin can/);
@@ -154,9 +154,9 @@ await test('a Space has no car; each item has one: given, else its parent\'s, el
   const s = await space(battery);
   assert.equal(s.program_id, null);
   const type = async (name) => (await one(`select id from pm_types where project_id = $1 and name = $2`, [s.id, name])).id;
-  const now = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack for Car 5' });
+  const now = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Project'), title: 'Pack for Car 5' });
   assert.equal(now.program_id, car5.id, 'the current car when none is given');
-  const next = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack for Car 6', program_id: car6.id });
+  const next = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Project'), title: 'Pack for Car 6', program_id: car6.id });
   assert.equal(next.program_id, car6.id);
   const child = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Task'), title: 'Cells for 6', parent_id: next.id });
   assert.equal(child.program_id, car6.id, 'under an item: its car');
@@ -215,7 +215,7 @@ console.log('Show archived items (092)');
 await test('the archived list has the item that was archived (not the ones under it), newest first, searchable, only in Spaces you can see', async () => {
   const s = await space(battery);
   const type = async (name) => (await one(`select id from pm_types where project_id = $1 and name = $2`, [s.id, name])).id;
-  const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Epic'), title: 'Pack v1 wiring' });
+  const epic = await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Project'), title: 'Pack v1 wiring' });
   await by(batt, 'pm_create_item', randomUUID(), { project_id: s.id, type_id: await type('Task'), title: 'Old harness', parent_id: epic.id });
   await by(admin, 'pm_archive_item', epic.id, true);
   const list = await by(batt, 'pm_archived', { project: s.id });

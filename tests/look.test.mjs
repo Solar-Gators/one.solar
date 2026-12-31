@@ -98,8 +98,8 @@ await test('what comes first: late and holding someone up, late, due soonest, no
 
 await test('kinds, vendors, faces: no tint that means something, no typed characters, and text is made safe', () => {
   assert.doesNotMatch(readFileSync(new URL('../shared/look.js', import.meta.url), 'utf8').match(/const KINDS = \{[^]*?\n\};/)[0], /'(green|amber|red|orange)'/);
-  assert.deepEqual([{ name: '3D print' }, { name: 'Water jet' }, { name: 'Milestone' }, { name: 'Epic', level: 0 }, { name: 'Task', level: 1 }, { name: 'Step', level: 2 }, null].map(look.workKind),
-    ['print', 'cut', 'milestone', 'group', 'task', 'task', 'task']);
+  assert.deepEqual([{ name: '3D print' }, { name: 'Water jet' }, { name: 'Milestone' }, { name: 'Epic', level: 0 }, { name: 'Project', level: 0 }, { name: 'Task', level: 1 }, { name: 'Step', level: 2 }, null].map(look.workKind),
+    ['print', 'cut', 'milestone', 'group', 'group', 'task', 'task', 'task']);
   assert.deepEqual(['Digi-Key', 'OnlineMetals', 'Mouser', 'Fibre Glast', 'x', ''].map(look.vendorLetters), ['DK', 'OM', 'Mo', 'FG', 'X', '?']);
   assert.match(look.face('Mel Member'), /role="img" aria-label="Mel Member" title="Mel Member">MM</);
   for (const html of [look.face('<b>'), look.vendorTile('"><b>'), look.statusPill({ name: '<b>', color: '"><b>' }), look.nextCard({ title: '<b>', why: '"<b>' }), look.emptyPage({ title: '<b>' }), look.divisionDot('"><b>')]) assert.doesNotMatch(html, /<b>/);

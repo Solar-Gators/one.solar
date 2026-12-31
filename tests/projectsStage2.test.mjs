@@ -339,7 +339,7 @@ await test('071: a project from Engineering design puts each engineering field o
   const rows = (await db.query(`select f.key, array(select t.name from pm_types t where t.id = any(f.type_ids) order by t.name) as types
     from pm_fields f where f.project_id = $1 order by f.key`, [p.id])).rows;
   const on = Object.fromEntries(rows.map((r) => [r.key, r.types.join(', ')]));
-  assert.deepEqual(on, { analysis_type: 'Analysis', measured_result: 'Test', outcome: 'Test', requirement: 'Design Task, Epic', review_date: 'Design Review', test_procedure: 'Test' });
+  assert.deepEqual(on, { analysis_type: 'Analysis', measured_result: 'Test', outcome: 'Test', requirement: 'Design Task, Project', review_date: 'Design Review', test_procedure: 'Test' });
 });
 
 console.log(`\n${passed} Projects Stage 2 tests passed`);

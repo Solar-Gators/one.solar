@@ -29,7 +29,7 @@ import { filterSheet } from '../../../../shared/filter-sheet.js';
 
 const states = new Map();
 const stateOf = (key) => states.get(key) || states.set(key, { f: { q: '', owner: '', category: '', priority: '', type: '', more: null }, view: undefined, config: {}, dirty: false, closed: new Set() }).get(key);
-const LANES = [['', 'Nothing'], ['owner', 'Owner'], ['subsystem', 'Subsystem'], ['priority', 'Priority'], ['parent', 'Parent (epic)'], ['type', 'Kind'], ['project', 'Space']];
+const LANES = [['', 'Nothing'], ['owner', 'Owner'], ['subsystem', 'Subsystem'], ['priority', 'Priority'], ['parent', 'Parent (project)'], ['type', 'Kind'], ['project', 'Space']];
 const CARD_EXTRAS = [['estimate_hours', 'Estimate'], ['labels', 'Labels'], ['subsystem', 'Subsystem'], ['progress', 'Progress']];
 const SU_SECONDS = 120;   // V9: the stand-up's optional timer
 let standupKeys = null;   // V9: Esc / arrows while a stand-up runs (one listener for the page)
@@ -117,7 +117,7 @@ export async function renderBoard(el, scope) {
         ...(cfg?.fields || []).filter((f) => !f.archived_at && ['select', 'user', 'checkbox'].includes(f.type)).map((f) => [`cf.${f.key}`, f.name])]
         .map(([k, l]) => `<option value="${esc(k)}" ${lane === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <button type="button" class="btn btn-sm" data-standup aria-pressed="${!!su}">${su ? 'End stand-up' : 'Stand-up'}</button>
-        ${moreMenu([['data-board-settings', 'Columns &amp; cards…'], hiddenTop && ['data-show-top', `Show the ${hiddenTop} epic${hiddenTop === 1 ? '' : 's'} as cards too`]])}</div></div>
+        ${moreMenu([['data-board-settings', 'Columns &amp; cards…'], hiddenTop && ['data-show-top', `Show the ${hiddenTop} project${hiddenTop === 1 ? '' : 's'} as cards too`]])}</div></div>
     ${su ? `<div class="pm-standup" role="region" aria-label="Stand-up" aria-live="polite">
       <span class="pm-standup-who">${su.order.map((u, n) => `<span class="${n === su.n ? 'is-on' : ''}">${avatar(b, u || null)}</span>`).join('')}</span>
       <strong>${esc(suWho ? personName(b, suWho) : 'No owner')}</strong>
@@ -339,7 +339,7 @@ function boardSettings(scope, columns, config) {
     title: 'Columns and cards', submit: 'Apply', wide: true,
     body: `<p class="muted">A column can hold several statuses. A limit warns when a column has too much in it at once. Apply, then "Save changes" or "Save as a new board…" to keep it.</p>
       <div data-cols></div><p class="hint" data-missing></p><p><button type="button" class="btn btn-sm" data-add-col>+ Column</button></p>
-      <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (epics) as cards of their own</label><label class="pm-check"><input type="checkbox" name="show_pictures" ${config.hide_pictures ? '' : 'checked'}> A picture from the item</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
+      <fieldset class="pm-section"><legend>Also show on each card</legend><div class="pm-checks"><label class="pm-check"><input type="checkbox" name="show_parent" ${config.hide_parent ? '' : 'checked'}> Parent</label><label class="pm-check"><input type="checkbox" name="show_top" ${config.show_top ? 'checked' : ''}> Top-level items (projects) as cards of their own</label><label class="pm-check"><input type="checkbox" name="show_pictures" ${config.hide_pictures ? '' : 'checked'}> A picture from the item</label>${extras.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="extra" value="${esc(k)}" ${(config.card_fields || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></fieldset>`,
     onOpen(form) {
       draw(form);
       form.addEventListener('input', (e) => {

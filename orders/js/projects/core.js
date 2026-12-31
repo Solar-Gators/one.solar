@@ -354,9 +354,18 @@ export function treeOrder(items, closed = new Set()) {
 /**
  * The database still says "project" (pm_projects); the website calls them Spaces (072). api.js rewords its
  * messages once, for every Workbench call. Names of roles and permissions get the words people read (shared/shown-words.js);
- * anything else quoted stays as it is.
+ * anything else quoted stays as it is. Project is also what a big piece of work is called (178): the messages that name a
+ * kind of work without quotes keep every word.
  */
+const NAMES_A_KIND = /^(A .+ can't go under a |New .+ items start in "|.+ items use another workflow\.)/;
 export function spaceWords(message) {
-  return shownMessage(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
+  return NAMES_A_KIND.test(message || '') ? shownMessage(message) : shownMessage(message || '').replace(/open Projects\b/g, 'open Workbench').split(/("[^"]*")/).map((part, n) => (n % 2 ? part
     : part.replace(/\bproject manager\b/g, 'Space lead').replace(/\b(Projects?|projects?)\b/g, (w) => ({ Project: 'Space', Projects: 'Spaces', project: 'Space', projects: 'Spaces' })[w]))).join('');
 }
+
+/** Lines the history wrote about a Space when it was still called a project. They stay as they are kept, and read "Space". */
+const SAID = {
+  'Created the project': 'Created the Space', "Changed the project's settings": "Changed the Space's settings",
+  'The item moved to another project.': 'The item moved to another Space.', 'From a template or another project': 'From a template or another Space',
+};
+export const saidOf = (summary) => SAID[summary] || summary;

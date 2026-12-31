@@ -359,7 +359,7 @@ await test('someone who only sends requests changes their own item and gives it 
 
 let epic;
 await test('hierarchy: parents have to be higher up, in the same project, and never a loop', async () => {
-  const epicType = await typeId(bat.id, 'Epic');
+  const epicType = await typeId(bat.id, 'Project');
   const sub = await typeId(bat.id, 'Subtask');
   epic = await create(member, bat.id, epicType, 'Battery enclosure');
   const child = await create(member, bat.id, review.id, 'Bracket review', { parent_id: epic.id });
@@ -367,7 +367,7 @@ await test('hierarchy: parents have to be higher up, in the same project, and ne
   await rejects(by(member, 'pm_update_item', epic.id, null, { parent_id: child.id }), /can't go under/);
   await rejects(by(member, 'pm_update_item', child.id, null, { parent_id: grand.id }), /can't go under/);
   await rejects(by(member, 'pm_update_item', child.id, null, { parent_id: child.id }), /underneath itself|can't go under|violates check/);
-  const foreign = await create(ce, private1.id, await typeId(private1.id, 'Epic'), 'Other project epic');
+  const foreign = await create(ce, private1.id, await typeId(private1.id, 'Project'), 'Other project top item');
   await rejects(by(admin, 'pm_update_item', child.id, null, { parent_id: foreign.id }), /same project/);
   // "only under these types"
   await by(admin, 'pm_save_type', bat.id, sub, { parent_type_ids: [designTask.id] });

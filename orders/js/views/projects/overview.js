@@ -4,6 +4,7 @@
  */
 import { esc, fmtDate, fmtDateTime, fmtMoney, askText, softReads } from '../../ui.js';
 import { todayISO } from '../../projects/schedule.js';
+import { saidOf } from '../../projects/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
 import { projectHref, itemHref, personName, can, rich, ie, dueChip, attempt, invalidate } from './kit.js';
@@ -30,7 +31,7 @@ export async function renderOverview(el, scope) {
     project.subsystem_id ? load(pm.subsystemSpend(project.id), null, "the subsystem's orders") : null,   // 097
   ]);
   const keyOf = new Map((await pm.itemsByIds([...new Set(events.map((e) => e.item_id).filter(Boolean))])).map((i) => [i.id, i.key]));
-  const latest = events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(e.summary)}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`);
+  const latest = events.map((e) => `<li><span class="muted small">${esc(fmtDateTime(e.created_at))}</span> <strong>${esc(e.actor_name || 'one.solar')}</strong> ${esc(saidOf(e.summary))}${keyOf.get(e.item_id) && !e.summary.includes(keyOf.get(e.item_id)) ? ` <a href="${itemHref(keyOf.get(e.item_id))}">${esc(keyOf.get(e.item_id))}</a>` : ''}</li>`);
 
   el.innerHTML = `${load.note()}<div class="pm-summary">
     ${howCard(b, project, updates, { done: all.filter((i) => i.category === 'done').length, total: all.length })}
