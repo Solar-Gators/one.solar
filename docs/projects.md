@@ -173,8 +173,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   own or help with. The rules are in `orders/js/projects/stopWatching.js`. For finished ones: List, all statuses, filter *I'm watching*.
 - **Finding another item** (**+ Dependency**, **Link a record**): a word also finds its other forms ("welding" finds *Weld modules 5 to 8*), under
   what has the word itself. **Enter** takes the first one.
-- **Ctrl+K** (⌘K on a Mac) jumps to any Space, item (by name or `BAT-12`) or page, or starts a new item. Items you
-  opened lately are listed first.
+- **Search** (**Ctrl+K**, ⌘K on a Mac) is the same everywhere. In Workbench its Spaces, items (by name or `BAT-12`), pages and
+  "New item" come first, then everything else in one.solar. Items you opened lately are listed before you type.
 - **Keyboard shortcuts** (press **?** for the list): **C** new item, **/** search, **J / K** next / previous row,
   **Enter** open; on the row under the mouse **S** status, **A** owner, **D** due date, **P** priority, **E**
   estimate; **G** then **M**y work, **P**rojects, **I**nbox, **B**oards, **T**imeline, **C**alendar, a**L**l work,
