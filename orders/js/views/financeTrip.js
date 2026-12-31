@@ -16,7 +16,7 @@ import { forgetTrips } from '../../../shared/trip-open.js';
 import { pickDialog } from '../pickDialog.js';
 import { touched } from '../../../shared/half-filled.js';
 import { at, track, toAmount } from './financeState.js';
-import { KINDS, purchaseOf, stateChips, owedTo, sumOf, tripBudget, tripDays, whenBought, moneyWords, plural } from '../trips.js';
+import { KINDS, purchaseOf, stateChips, owedTo, sumOf, tripBudget, budgetNames, startBudget, tripDays, whenBought, moneyWords, plural } from '../trips.js';
 
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 export const isOpen = (t) => !t.closed_at;
@@ -156,23 +156,33 @@ async function allReceipts(btn, trip, list, s) {
   }
 }
 
-/** Opening one, or changing it. The category starts as Competition, the kinds as the categories under it with the same names. */
-export function editTrip(t, s) {
+/**
+ * Opening one, or changing it. Only budgets that exist can be picked: the last trip's to begin with, or none. The kinds start as the
+ * categories under it with the same names.
+ */
+export async function editTrip(t, s) {
   const parents = s.budgets.parents || {};
-  const under = (cat) => s.categories.filter((c) => same(parents[c] ?? s.table.rows.find((r) => same(r.category, c))?.parent, cat));
-  const names = (cat) => [...new Set([cat, ...under(cat), ...s.categories].filter(Boolean))];
-  const start = t?.category || s.categories.find((c) => /^competitions?$/i.test(c)) || 'Competition';
+  const under = (cat) => (cat ? s.categories.filter((c) => same(parents[c] ?? s.table.rows.find((r) => same(r.category, c))?.parent, cat)) : []);
+  const budgets = budgetNames(s.table.rows);
+  if (!t && !budgets.length) {   // nothing to count it toward
+    const go = await ask({ title: 'Set a budget first', text: `A competition counts toward a budget, and ${s.season} has none yet.${s.canBudget ? '' : ' Whoever sets the budgets can add one.'}`, ok: s.canBudget ? 'Edit budgets' : 'OK', cancel: s.canBudget ? 'Cancel' : '' });
+    return void (go && s.canBudget && s.go({ tab: 'budget', edit: true }));
+  }
+  const names = (cat) => [...new Set([cat, ...under(cat), ...budgets].filter(Boolean))];
+  const last = t ? null : await api.lastTrip().catch((err) => (console.error(err), null));
+  const start = t?.category || startBudget(last, budgets, last ? s.nowCalled(last.season) : undefined);
   const lineFor = (kind, cat) => under(cat).find((c) => same(c, kind)) || cat;
   const kindRow = (k, cat) => `<li class="ft-kind"><input name="kind" value="${esc(k.name)}" maxlength="40" aria-label="Kind" autocomplete="off" placeholder="e.g. Tools"><span class="muted small">counts toward</span>
-    <select name="line" aria-label="Counts toward">${[...new Set([k.line, ...names(cat)].filter(Boolean))].map((c) => `<option${same(c, k.line) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><button type="button" class="icon-btn" data-less aria-label="Remove ${esc(k.name || 'this kind')}">&times;</button></li>`;
+    <select name="line" aria-label="Counts toward">${k.line ? '' : '<option value="" selected>The trip\'s budget</option>'}${[...new Set([k.line, ...names(cat)].filter(Boolean))].map((c) => `<option${same(c, k.line) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><button type="button" class="icon-btn" data-less aria-label="Remove ${esc(k.name || 'this kind')}">&times;</button></li>`;
   const kinds = t ? t.kinds : KINDS.map((name) => ({ name, line: lineFor(name, start) }));
   return pickDialog({ title: t ? `Change ${t.name}` : 'Open a competition', ok: t ? 'Save' : 'Open it',
     body: `<p class="muted small">${t ? 'What was bought already keeps the category it counts toward.' : 'Until you close it, everyone on the team can add what they buy themselves.'}</p>
-      <div class="form-grid"><div class="field span-2"><label for="ft-name">Name</label><input id="ft-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Competition 2027" value="${esc(t?.name || '')}"></div>
-      <div class="field"><label for="ft-from">First day</label><input id="ft-from" name="from" type="date" required value="${esc(t?.starts_on || '')}"></div>
-      <div class="field"><label for="ft-to">Last day</label><input id="ft-to" name="to" type="date" required value="${esc(t?.ends_on || '')}"></div>
-      <div class="field"><label for="ft-cat">Budget category</label><input id="ft-cat" name="category" required maxlength="80" list="ft-cats" autocomplete="off" value="${esc(start)}"><datalist id="ft-cats">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist></div>
-      <div class="field"><label for="ft-free">No approval up to ($)</label><input id="ft-free" name="free" required inputmode="decimal" autocomplete="off" value="${t ? Number(t.free_limit) : ''}" aria-describedby="ft-free-hint"></div>
+      <div class="form-grid"><div class="field span-2"><label for="ft-name">Name <span class="req">*</span></label><input id="ft-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Competition 2027" value="${esc(t?.name || '')}"></div>
+      <div class="field"><label for="ft-from">First day <span class="req">*</span></label><input id="ft-from" name="from" type="date" required value="${esc(t?.starts_on || '')}"></div>
+      <div class="field"><label for="ft-to">Last day <span class="req">*</span></label><input id="ft-to" name="to" type="date" required value="${esc(t?.ends_on || '')}"></div>
+      <div class="field"><label for="ft-cat">Budget category <span class="req">*</span></label><select id="ft-cat" name="category" required>${start ? '' : '<option value="" selected disabled>Pick a budget…</option>'}${
+        [...new Set([...budgets, start].filter(Boolean))].map((c) => `<option value="${esc(c)}"${c === start ? ' selected' : ''}>${esc(c)}${budgets.includes(c) ? '' : ' (no budget yet)'}</option>`).join('')}</select></div>
+      <div class="field"><label for="ft-free">No approval up to ($) <span class="req">*</span></label><input id="ft-free" name="free" required inputmode="decimal" autocomplete="off" value="${t ? Number(t.free_limit) : ''}" aria-describedby="ft-free-hint"></div>
       <p class="hint span-2" id="ft-free-hint">For the whole trip together. Once it's used up, new purchases wait for a Chief Engineer or the Treasurer. People aren't told the amount.</p></div>
       <fieldset class="field"><legend>Kinds people pick from</legend><ul class="ft-kinds-edit">${kinds.map((k) => kindRow(k, start)).join('')}</ul><button type="button" class="link-btn" data-more-kinds>+ Add a kind</button></fieldset>`,
     onOpen: (form) => {
@@ -182,14 +192,14 @@ export function editTrip(t, s) {
       form.addEventListener('click', (e) => {
         if (e.target.closest('[data-less]')) (e.target.closest('li').remove(), touched(dialog));
         if (e.target.closest('[data-more-kinds]')) {
-          ul.insertAdjacentHTML('beforeend', kindRow({ name: '', line: form.elements.category.value.trim() }, form.elements.category.value.trim()));
+          ul.insertAdjacentHTML('beforeend', kindRow({ name: '', line: form.elements.category.value }, form.elements.category.value));
           ul.lastElementChild.querySelector('input').focus();
         }
       });
       // another category: kinds that followed the old one follow the new one
       let was = start;
       form.elements.category.addEventListener('change', (e) => {
-        const cat = e.target.value.trim();
+        const cat = e.target.value;
         if (!cat) return;
         ul.innerHTML = [...ul.children].map((li) => {
           const name = li.querySelector('[name="kind"]').value, line = li.querySelector('[name="line"]').value;
@@ -202,7 +212,7 @@ export function editTrip(t, s) {
       const f = form.elements;
       const free = toAmount(f.free.value);
       if (free === null || free === '') throw new Error('Say up to what amount nobody has to approve. 0 means every purchase waits.');
-      const id = await track(api.saveTrip(t?.id || null, { name: f.name.value.trim(), starts_on: f.from.value, ends_on: f.to.value, category: f.category.value.trim(), free_limit: free, seen: t?.updated_at,
+      const id = await track(api.saveTrip(t?.id || null, { name: f.name.value.trim(), starts_on: f.from.value, ends_on: f.to.value, category: f.category.value, free_limit: free, seen: t?.updated_at,
         kinds: [...form.querySelectorAll('.ft-kind')].map((li) => ({ name: li.querySelector('[name="kind"]').value.trim(), line: li.querySelector('[name="line"]').value })).filter((k) => k.name) }));
       forgetTrips();
       (t ? s.rerender() : s.go({ tab: 'trips', trip: id })).then(() => toast(t ? 'Saved.' : `${f.name.value.trim()} is open.`));

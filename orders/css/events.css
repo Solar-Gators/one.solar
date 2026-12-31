@@ -560,6 +560,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-sheet-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; align-items: center; }
 .ev-sheet-role { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-soft); }
 .ev-sheet-mine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 6px; border-top: 1px solid var(--border-soft); }
+.ev-offered { flex-basis: 100%; margin: 0; font-size: 13px; }
 .ev-swaps { border-color: var(--purple); }
 
 @media (max-width: 720px) {

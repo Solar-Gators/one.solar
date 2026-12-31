@@ -115,7 +115,7 @@ async function refund(l, s) {
   const before = l.refunded > 0;   // some of it came back already
   const once = {};   // this window's own refund (api.addPurchaseOnce)
   const done = await pickDialog({ title: `Refund for ${l.number || `"${l.description}"`}`, ok: 'Record it',
-    body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($)</label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(left.toFixed(2))}"></div>
+    body: `<div class="form-grid"><div class="field"><label for="rf-amount">Money back ($) <span class="req">*</span></label><input id="rf-amount" name="amount" inputmode="decimal" required value="${esc(left.toFixed(2))}"></div>
         <div class="field"><label for="rf-date">Date</label><input id="rf-date" name="date" type="date" value="${todayISO()}"></div>
         <div class="field span-2"><label for="rf-note">Why</label><input id="rf-note" name="note" maxlength="300" placeholder="e.g. Two cells arrived damaged"></div></div>
       ${before ? `<p class="hint"><strong>${fmtMoney(l.refunded)} of its ${fmtMoney(l.amount)} was refunded already.</strong></p>` : ''}<p class="hint">Adds a line of its own with a minus amount${l.category ? `, so ${esc(l.category)} gets it back` : ''}. The original purchase stays as it was.</p>`,

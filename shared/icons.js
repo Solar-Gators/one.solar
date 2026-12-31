@@ -90,7 +90,7 @@ export const icon = (name, size = 16) =>
   `<svg class="os-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name] || ICONS.link}"></path></svg>`;
 
 const PEOPLE = '🧑‍🤝‍🧑';   // a place in the menu, not a card on the home screen
-/** What the home screen last showed (shared/app-switcher.js rememberApps): with the emoji an admin chose for an app. */
+/** What the home screen last showed (shared/remembered-apps.js): with the emoji an admin chose for an app. */
 const chosen = (id) => { try { return JSON.parse(localStorage.getItem('onesolar:apps'))?.apps?.find((a) => a.id === id)?.icon; } catch { return ''; } };
 /**
  * An app's emoji, the one on its home screen card: in the menu, beside page titles, in search, everywhere. app: its id, or its card

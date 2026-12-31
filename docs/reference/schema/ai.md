@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (922)
+## Functions the website calls (923)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -174,7 +174,7 @@ Read: only through functions
 - `ai_request_confirm(id uuid, seen text)` → jsonb · 173:494
 - `ai_request_decide(id uuid, yes bool)` → jsonb · 168:1355 · 130's, for a no
 - `ai_row(label text, old text, new text)` → jsonb · 176:1896
-- `ai_run(tool text, args jsonb)` → jsonb · 173:595 · 168's, with abilities, look_up and do
+- `ai_run(tool text, args jsonb)` → jsonb · 180:217 · 173's, and that line
 - `ai_same_vendor(p text, asked text)` → bool · 137:122
 - `ai_save_team(p jsonb)` → void · 173:644 · needs `site.admin` · 130's, with GatorWire and the Alumni hub among the apps that can be left out
 - `ai_scope_changes(before bigint, topic text)` → jsonb · 177:3541
@@ -182,6 +182,7 @@ Read: only through functions
 - `ai_scope_edits()` → bool · 177:3549
 - `ai_scope_map(q text)` → jsonb · 168:419
 - `ai_scope_records(kind text)` → TABLE(id text, name text, body jsonb, meets text[], places… · 177:3522
+- `ai_search_wiring(q text)` → jsonb · 180:204
 - `ai_season()` → text · 176:60
 - `ai_season_budgets(season text)` → jsonb · 176:947
 - `ai_season_of(said text)` → text · 176:34
@@ -613,7 +614,7 @@ Read: only through functions
 - `aix_held(user uuid)` → jsonb · 177:1602 · needs `users.manage`
 - `aix_held_app(p text)` → text · 177:1614
 - `aix_held_word(p text)` → text · 177:1617
-- `aix_home_apps()` → TABLE(n int, id text, name text, blurb text, icon text,… · 177:4408
+- `aix_home_apps()` → TABLE(n int, id text, name text, blurb text, icon text,… · 180:249 · 177's, with the name GatorWire has in the menu now (hub/apps.js)
 - `aix_home_card_say(id text, s jsonb)` → jsonb · 177:4436
 - `aix_home_cards(s jsonb)` → TABLE(n bigint, id text, name text, blurb text, icon text,… · 177:4428
 - `aix_home_link_say(l jsonb, s jsonb)` → jsonb · 177:4536

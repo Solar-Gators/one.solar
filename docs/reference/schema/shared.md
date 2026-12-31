@@ -118,7 +118,7 @@ Read: only through functions
 - `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 179:312
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
-- `os_link_search(kind text, q text)` → jsonb · 068:122
+- `os_link_search(kind text, q text)` → jsonb · 180:37 · 068's, and: under what has the typed words themselves, what has another form of them. Each app's own search s…
 - `os_logo_all()` → jsonb · 170:184
 - `os_logo_import(rows jsonb)` → int · 170:332
 - `os_logo_list()` → jsonb · 170:102 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
@@ -143,7 +143,7 @@ Read: only through functions
 - `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 174:274 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
-- `search_everything(q text, limit int)` → jsonb · 167:151 · Orders (the first block) are also found by a number they had.
+- `search_everything(q text, limit int)` → jsonb · 180:164 · 167's (which adds how each thing is doing), and the topics at the end. A page from before today leaves out th…
 - `search_everything_143(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -153,7 +153,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (46)
+## Helpers, only used inside the database (48)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 153:409 · 124's; new: event reminders that stopped being true aren't sent, and the Teams link is added for the sender.
@@ -188,6 +188,8 @@ Read: only through functions
 - `os_picture_in(kind text, ref text, picture uuid)` → bool · 164:61
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
+- `os_same_beginnings(text text, words text[])` → bool · 180:26
+- `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).

@@ -117,7 +117,10 @@ export async function renderOrgPage(el, ctx) {
 
   loadDivisionColors(supabase);
   const opened = new Set();   // whose archived subsystems are unfolded
-  el.innerHTML = `${takeFlash()}${adminHeader('org', 'The divisions of the team, the subsystems in each, and who leads them.')}<div data-org></div>`;
+  // The CE Scope Map is offered to the people who can change it (scopex_edits, 162). Everybody else has its link, on purpose.
+  const mapLine = auth.can('site.admin') || (ce && auth.hasRole(ce))
+    ? `<p class="small" data-scope-map>A topic on the car moves to another division, or who decides isn't clear? That's on the <a href="${esc(appUrl('scope-map/'))}">CE Scope Map</a>.</p>` : '';
+  el.innerHTML = `${takeFlash()}${adminHeader('org', 'The divisions of the team, the subsystems in each, and who leads them.')}${mapLine}<div data-org></div>`;
   const box = el.querySelector('[data-org]');
   const draw = (focus = '') => {
     const now = divs();

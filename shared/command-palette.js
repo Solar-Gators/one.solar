@@ -3,7 +3,7 @@
  *   - pages of the app you're in (its top bar links) and the other apps (the ⊞ switcher's list);
  *   - actions apps register ("New request", "Add a part"…) plus a few of its own (dark mode, home);
  *   - your own settings and the team settings you may change, in everyday words (settings-list.js);
- *   - requests, parts, sponsors, projects, work items and events, found by name or number in the database
+ *   - requests, parts, sponsors, projects, work items, events and the car's wiring, found by name or number in the database
  *     (search_everything, migration 066; row-level security decides what each person finds), grouped by kind, each with how it is
  *     doing (167): the status and owner of work, the steps of a request, how much is left of a part, the day of an event.
  * Before anything is typed it starts with what you opened last (recent.js).
@@ -16,11 +16,12 @@
  * doesn't load shared/onesolar.css); they use the shared colour tokens when present and follow data-theme.
  */
 import { appUrl, getTheme, setTheme } from './onesolar.js';
-import { typedCommands } from './commands-list.js';
+import { noPermission, notOpenTo, typedCommands } from './commands-list.js';
 import { rememberResults } from './way-back.js';
 import { ICONS, appIcon, icon } from './icons.js';
 import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track, vendorTile } from './look.js';
 import { requestWay } from './open-requests.js';
+import { notOpen } from './remembered-apps.js';
 import { recentVisits } from './recent.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -75,6 +76,7 @@ export function claimPaletteKey(when) {
 const claimed = () => (state.claims || []).some((f) => { try { return f(); } catch { return false; } });
 
 
+
 /** Where a search result goes. */
 const RECORD = {
   request: { tile: 'request', href: (id) => appUrl(`orders/#/requests/${encodeURIComponent(id)}`) },
@@ -86,12 +88,14 @@ const RECORD = {
   event: { tile: 'event', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
   schedule: { tile: 'event', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
   poll: { tile: 'poll', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
+  wiring: { tile: 'wiring', href: (id) => appUrl(`gatorwire/#show=${encodeURIComponent(id)}`) },
+  topic: { tile: 'topic', href: (id) => appUrl(`scope-map/#/scope/map?topic=${encodeURIComponent(id)}`) },
 };
-/** What people still call an app: typing it finds the app. */
-const OLD_NAMES = { projects: 'projects' };
+/** What people also call an app: typing it finds the app. */
+const OLD_NAMES = { projects: 'projects', gatorwire: 'wires wire plan plans cables plugs connectors pins harness diagram schematic' };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
 /** The groups of what was found, in order. */
-const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']]];
+const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Wiring', ['wiring']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']], ['CE Scope Map', ['topic']]];
 /** What you visited last → its tile. */
 const VISITED = { orders: 'request', inventory: 'part', projects: 'task', events: 'event', sponsors: 'sponsor' };
 
@@ -154,6 +158,7 @@ const CSS = `
 .os-pal-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .os-pal-u{display:block;color:var(--muted,#5d6d7e);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .os-pal-h{flex:none;color:var(--muted,#5d6d7e);font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.os-pal-no{margin:0;padding:10px;color:var(--muted,#5d6d7e);font-size:13px}
 .os-pal-none{padding:18px 12px;color:var(--muted,#5d6d7e);text-align:center}
 .os-pal-foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border,#dde3ea);color:var(--muted,#5d6d7e);font-size:12px;background:var(--surface-2,#f8fafc)}
 .os-pal-foot kbd,.os-pal-go kbd,.os-keys kbd{font:600 12px/1 system-ui,sans-serif;padding:2px 5px;border-radius:4px;border:1px solid var(--border,#dde3ea);background:var(--surface,#fff);color:var(--text,#1c2733)}
@@ -212,10 +217,12 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let sel = 0;
   let records = [];     // database matches for `recordsFor`
   let recordsFor = '';
+  let wiringFor = '';   // the wiring is asked for by itself: a big drawing takes longer than everything else
   let timer = 0;
   let lastFocus = null;
   let appList = [];
   let settings = null;
+  let menu = { apps: [], known: null };   // every app there is, for the ones this person can't open
 
   const builtIns = () => [
     { id: 'os-home', title: 'one.solar home', icon: 'today', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
@@ -264,14 +271,18 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
     sel = Math.min(sel, Math.max(rows.length - 1, 0));
     let i = -1;
-    listEl.innerHTML = rows.length
+    const looking = q.length >= 2 && state.supabase && (recordsFor !== q || wiringFor !== q);
+    // an app they can't open: said once, whatever else is found
+    const shut = q && state.access?.member ? notOpenTo(q, (p) => state.access.can(p), menu.apps, menu.known) : [];
+    const no = shut.length ? `<p class="os-pal-no" role="status">${esc(noPermission(shut.join(' or ')))}</p>` : '';
+    listEl.innerHTML = no + (rows.length
       ? groups.map(([g, list]) => `<div class="os-pal-group" role="presentation">${esc(g)}</div>${list.map((r) => {
           i++;
           const side = r.side || (r.hint ? esc(r.hint) : r.tile ? '<span class="os-pal-go" aria-hidden="true"><kbd>↵</kbd></span>' : '');
           return `<div class="os-pal-row${r.under ? ' is-two' : ''}" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
             <span class="os-pal-ic" aria-hidden="true">${r.tile || (r.app ? appIcon(r.app) : icon(r.icon, 18))}</span><span class="os-pal-t" title="${esc([r.title, r.under].filter(Boolean).join(' · '))}">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
         }).join('')}`).join('')
-      : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
+      : no && !looking ? '' : `<p class="os-pal-none">${looking ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a wire, a sponsor or a page name.'}</p>`);
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
   }
 
@@ -295,15 +306,20 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
 
   async function search(q) {
     if (!state.supabase || q.length < 2) return;
-    try {
-      const { data, error } = await state.supabase.rpc('search_everything', { p_q: q, p_limit: 5 });
-      if (box.value.trim().toLowerCase() !== q) return;   // they kept typing
-      records = !error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : [];
-    } catch {
-      records = [];
-    }
-    recordsFor = q;
+    const fetchRows = (fn) => state.supabase.rpc(fn, { p_q: q, p_limit: 5 }).then(({ data, error }) => (!error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : []), () => []);
+    const typing = () => box.value.trim().toLowerCase() !== q;   // they kept typing
+    const wiring = fetchRows('gw_search');
+    const rest = await fetchRows('search_everything');
+    if (typing()) return;
+    [records, recordsFor, wiringFor] = [rest, q, ''];
     build();
+    const wires = await wiring;
+    if (typing()) return;
+    [records, wiringFor] = [[...rest, ...wires], q];
+    const on = rows[sel];
+    build();
+    const now = on ? rows.findIndex((r) => r.title === on.title && r.href === on.href) : -1;   // Enter still opens the row it stood on
+    if (now >= 0 && now !== sel) move(now);
   }
 
   box.addEventListener('input', () => {
@@ -338,12 +354,13 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     box.value = text;
     sel = 0;
     records = [];
-    recordsFor = '';
+    recordsFor = wiringFor = '';
     build();
     box.focus();
     search(box.value.trim().toLowerCase());   // opened with words already in it: look for them now
     if (!settings || state.access) settings = await loadSettings().catch(() => null);
     try { appList = state.appsSource ? await state.appsSource() : []; } catch { appList = []; }
+    menu = { apps: (await import('../hub/apps.js').catch(() => ({ APPS: [] }))).APPS, known: notOpen() };
     if (!root.hidden) build();
   }
   function close() {

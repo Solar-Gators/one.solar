@@ -106,7 +106,7 @@ async function boot(mine) {
   return project;
 }
 async function opening(mine) {
-  const asked = location.hash;
+  const asked = location.hash, thing = asked.startsWith('#show=');   // from the site's search: something of the car everybody opens
   try {
     if (!signedIn()) return mine();
     S.home = await within(navigator.onLine === false ? 1 : 30_000, home());
@@ -123,7 +123,7 @@ async function opening(mine) {
   }
   pageFor(S.home.me.id);   // someone else signs in in another tab: this page locks, and saves nothing as them
   const open = remembered();
-  const car = S.home.cars.find((c) => c.id === open) ?? (open === 'own' && asked !== '#access' ? null : firstCar(S.home.cars));
+  const car = (thing ? null : S.home.cars.find((c) => c.id === open)) ?? (open === 'own' && asked !== '#access' && !thing ? null : firstCar(S.home.cars));
   if (!car) { sweep(S.home.me.id); return mine(); }
   try {
     const project = await openCar(car);
@@ -415,7 +415,16 @@ function engine(live, setState) {
   });
 }
 const openAccess = () => { history.replaceState(null, '', location.pathname); if (S.home?.give) void whoCanEdit(); };
-addEventListener('hashchange', () => { if (location.hash === '#access') openAccess(); });
+addEventListener('hashchange', async (e) => {
+  if (location.hash === '#access') return openAccess();
+  const car = firstCar(S.home?.cars ?? []);
+  if (!location.hash.startsWith('#show=') || !car || (S.mode === 'car' && S.car.id === car.id)) return;   // toolbar.js shows it
+  e.stopImmediatePropagation();   // it's in another car: toolbar.js would look here and tidy the address, and then this car opens again
+  document.activeElement?.blur?.();   // what is half typed counts too
+  await new Promise((ok) => { setTimeout(ok, 50); });
+  if (S.mode === 'car' && S.sync?.unsaved() && may()) await within(8000, S.sync.saveNow()).catch(() => {});   // what isn't saved yet stays in this browser
+  location.reload();
+});
 
 // ---- Opening a file, and what doesn't go with a car ---------------------------------------------------------------------------------------
 

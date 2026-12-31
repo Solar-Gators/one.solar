@@ -189,7 +189,7 @@ export async function renderInvCount(el, ctx) {
       });
       if (ok) reload(`Applied: ${ok.adjusted} correction${ok.adjusted === 1 ? '' : 's'}.`);
     } else if (t.closest('[data-cancel]')) {
-      const ok = await formDialog({ title: 'Cancel this count?', body: '<p>Nothing changes in stock. The count stays in the list as cancelled.</p>', submit: 'Cancel the count', danger: true, onSubmit: () => inv.cancelCount(id) });
+      const ok = await formDialog({ title: 'Cancel this count?', body: '<p>Nothing changes in stock. The count stays in the list as cancelled.</p>', submit: 'Cancel the count', cancel: 'Keep counting', danger: true, onSubmit: () => inv.cancelCount(id) });
       if (ok !== null) reload('Count cancelled.');   // (it answers nothing; null is "not after all")
     } else if (t.closest('[data-add]')) {
       const items = b.items.filter((i) => i.status !== 'archived');

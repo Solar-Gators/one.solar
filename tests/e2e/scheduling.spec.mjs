@@ -9,7 +9,7 @@
  * The accounts exist only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { quiet, watch, open, signUp, signOut, createFromMenu } from './helpers.mjs';
+import { quiet, watch, open, signUp, signOut, createFromMenu, sql } from './helpers.mjs';
 
 const TEST_PASS = ['sc', 'fake', 'mode', 'only', '3317'].join('-');
 const LEAD = { name: 'Sam Lead', email: 'sc-lead@ufl.edu', password: TEST_PASS };
@@ -46,9 +46,18 @@ test.describe('scheduling', () => {
   test.afterAll(async () => page?.close());
 
   test('a lead sends a "Find a time" poll from + New', async () => {
+    // Sam leads the brakes, with Ana in it: they are asked first, and the button says how many that is
+    await sql(page, `with d as (insert into org_divisions (name) values ('Test division') returning id), s as (insert into org_subsystems (division_id, name) select id, 'Test brakes' from d returning id, division_id)
+      insert into person_org (user_id, division_id, subsystem_id, main, leads) select p.id, s.division_id, s.id, true, p.email = $1 from s, profiles p where p.email in ($1, $2)`, [LEAD.email, ANA.email]);
+    await open(page, '/events/#/events/new', '.ev-form');
+    await expect(page.locator('[name=mode]:checked')).toHaveAccessibleName('Test brakes, 2 people');
+    await expect(page.locator('[data-submit]')).toHaveText('Create event for 2 people');
     await open(page, '/events/#/events', '.ev-head');
     await createFromMenu(page, '#/events/poll/new');
     await expect(page.locator('.ev-poll-form')).toBeVisible();
+    await expect(page.locator('[data-submit]')).toHaveText('Send poll to 2 people');
+    await page.getByRole('radio', { name: /^Everyone on the team/ }).check();
+    await expect(page.locator('[data-submit]')).toHaveText(/^Send poll to ([3-9]|\d\d+) people$/);
     await page.fill('#pl-title', 'Design review');
     await page.click('[data-days-mode="weekdays"]');
     await page.fill('[name=wd_from]', await isoIn(page, 7));
@@ -215,10 +224,15 @@ test.describe('scheduling', () => {
     await expect(page.getByText('already on this shift')).toHaveCount(0);
     await page.locator('.ev-sheet-card.is-mine [data-give]').click();
     await page.locator('dialog [data-submit]').click();
-    await expect(page.locator('.ev-sheet-card.is-mine')).toContainText('Offered to anyone');
+    // still theirs until somebody takes it, and the page says so (here, and on My schedule)
+    await expect(page.locator('.ev-sheet-card.is-mine')).toContainText('Offered to anyone. You\'re still on it until someone takes it.');
+    await page.locator('.ev-sheet-card.is-mine').getByRole('button', { name: 'Cancel my shift' }).click();
+    await expect(page.locator('dialog .form-actions button')).toHaveText(['Keep my shift', 'Cancel my shift']);
+    await page.getByRole('button', { name: 'Keep my shift' }).click();
     // It's on their schedule
     await open(page, '/events/#/events', '.ev-head');
     await expect(page.locator('.ev-row-shift')).toContainText('Shop nights');
+    await expect(page.locator('.ev-row-shift')).toContainText('Offered, still yours');
   });
 
   test('another member takes it from My schedule; the lead sees them on Coverage', async () => {

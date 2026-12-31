@@ -86,7 +86,10 @@ test('use a part from its work item, undo it, and use it for the item from Inven
   await dialog(page).locator('#a-from').selectOption({ label: 'CAB-B — 24 ea' });
   await dialog(page).locator('#a-work').fill('nothing like it');
   await expect(dialog(page).locator('[data-work-list]')).toContainText('No Workbench item matches');
-  await dialog(page).locator('#a-work').fill('');
+  await dialog(page).locator('#a-work').fill('welding');   // another form of the word, and Enter takes the first one, before the list is there
+  await dialog(page).locator('#a-work').press('Enter');
+  await expect(dialog(page).locator('[data-work-picked]')).toContainText(`${made.key} · Weld the strips`);
+  await dialog(page).locator('[data-work-clear]').click();
   await dialog(page).locator('[data-work-pick]').filter({ hasText: `${made.key} · Weld the strips (needs 10 ea)` }).click();
   await expect(dialog(page).locator('[data-for]')).toBeHidden();
   await expect(dialog(page).locator('#a-qty')).toHaveValue('10');
@@ -96,5 +99,18 @@ test('use a part from its work item, undo it, and use it for the item from Inven
   await open(page, `/projects/#/projects/item/${made.key}`, '.pm-links');
   await expect(line).toContainText('Used 10 of 10');
   await expect(line).not.toContainText('needs');
+
+  // "+ Link" on the part: the same search, and Enter links the first one
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const [{ project_id, type_id }] = await window.fakeSql('select project_id, type_id from pm_items limit 1');
+    await supabase.rpc('pm_create_item', { p_op: crypto.randomUUID(), p: { project_id, type_id, title: 'Order gas for the welder' } });
+  });
+  await open(page, `/inventory/#/inventory/items/${made.part}`, '[data-more] > summary');
+  await page.locator('[data-more] > summary').click();
+  await page.locator('[data-rel-add]').click();
+  await page.locator('[data-rel-find] input').fill('welding gases');
+  await page.locator('[data-rel-find] input').press('Enter');
+  await expect(page.locator('.os-rel-list')).toContainText('Order gas for the welder');
   expect(problems).toEqual([]);
 });

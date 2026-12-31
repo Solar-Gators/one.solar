@@ -3,22 +3,46 @@
  * everyone / divisions / subsystems / positions / people picker), and a shift's roles (name, how many, who may take it).
  */
 import { esc } from '../../ui.js';
+import { invitedPeople, ledSubsystems, peopleWords } from '../../events/core.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 
 const check = (name, v, label, on) => `<label class="pm-check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 
+/** Asked to begin with, on a new event or poll (a shift schedule starts with everyone: shop days need many hands): a lead's own subsystem; everybody else starts with the whole team. */
+export const startInvite = (b) => {
+  const [own] = ledSubsystems(b.me, b);
+  return own ? { subsystems: [own.id] } : { all: true };
+};
+/** The radio buttons: a lead's own subsystems first, with how many people that is. name: the radios' name. */
+export function inviteModes(b, inv, name, allLabel = 'Everyone on the team') {
+  const own = ledSubsystems(b.me, b);
+  const only = ['divisions', 'roles', 'people', 'joined'].every((k) => !inv?.[k]?.length) && inv?.subsystems?.length === 1 ? inv.subsystems[0] : null;
+  const mode = inviteMode(inv) === 'some' && own.some((s) => s.id === only) ? `own:${only}` : inviteMode(inv);
+  return { mode, html: `<div class="ev-invite-mode">${[
+    ...own.map((s) => [`own:${s.id}`, `${s.name}, ${peopleWords(s.n)}`]),
+    ['all', own.length ? `${allLabel}, ${peopleWords(b.people.length)}` : allLabel],
+    ['link', 'Anyone on the team with the link'], ['some', 'Choose divisions, subsystems, roles or people'],
+  ].map(([v, label]) => `
+      <label class="pm-check"><input type="radio" name="${name}" value="${esc(v)}" ${mode === v ? 'checked' : ''}> ${esc(label)}</label>`).join('')}
+    </div>` };
+}
+/** The invite of a picked radio button; null for "Choose…", whose ticks the form reads. */
+export const inviteOfMode = (mode = '') => (mode === 'all' ? { all: true } : mode === 'link' ? { link: true } : mode.startsWith('own:') ? { subsystems: [mode.slice(4)] } : null);
+/** " to 25 people" on the button that sends it; nothing for a link, or while nobody is picked. more: people asked besides. */
+export function reachText(b, invite, word, more = []) {
+  if (invite.link) return '';
+  const n = new Set([...invitedPeople(invite, b), ...more]).size;
+  return n ? ` ${word} ${peopleWords(n)}` : '';
+}
+
 /** The "who's asked" fieldset. prefix keeps two of them apart in one form. */
 export function inviteFields(b, invite = { all: true }, { prefix = 'inv', allLabel = 'Everyone on the team' } = {}) {
   const inv = invite || {};
-  const mode = inviteMode(inv);
+  const { mode, html } = inviteModes(b, inv, `${prefix}-mode`, allLabel);
   const divs = b.divisions.filter((d) => !d.archived_at);
   return `<div class="ev-invite" data-invite="${prefix}">
-    <div class="ev-invite-mode">
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="all" ${mode === 'all' ? 'checked' : ''}> ${esc(allLabel)}</label>
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
-      <label class="pm-check"><input type="radio" name="${prefix}-mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, roles or people</label>
-    </div>
+    ${html}
     ${linkHint(mode, inv)}
     <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
       ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
@@ -55,9 +79,7 @@ export const linkHint = (mode, inv = {}) => {
 const picked = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map((i) => i.value);
 export function readInvite(root, prefix = 'inv') {
   const mode = root.querySelector(`[name=${prefix}-mode]:checked`)?.value;
-  if (mode === 'all') return { all: true };
-  if (mode === 'link') return { link: true };
-  return { divisions: picked(root, `${prefix}-division`), subsystems: picked(root, `${prefix}-subsystem`), roles: picked(root, `${prefix}-role`), people: picked(root, `${prefix}-person`) };
+  return inviteOfMode(mode) || { divisions: picked(root, `${prefix}-division`), subsystems: picked(root, `${prefix}-subsystem`), roles: picked(root, `${prefix}-role`), people: picked(root, `${prefix}-person`) };
 }
 export const pickedPeople = picked;
 

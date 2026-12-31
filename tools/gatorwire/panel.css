@@ -63,6 +63,8 @@
 @media (pointer: coarse) { .diagram-hit { stroke-width: 26px !important; } }
 .diagram-scroll { touch-action: manipulation; }
 .gw-picked:not(.gw-line) > :not([data-cell-id]):first-child { filter: drop-shadow(0 0 2px #f26b1d) drop-shadow(0 0 5px #f26b1d); }
+/* A box that was opened from the site's search. */
+.gw-here > :not([data-cell-id]):first-child { filter: drop-shadow(0 0 2px #f26b1d) drop-shadow(0 0 6px #f26b1d); }
 /* A zone doesn't glow under the pointer while something in it is lit up. */
 .diagram-cell.gw-zone:hover { filter: none; }
 .gw-picked.gw-line .gw-band { stroke-opacity: .85; }

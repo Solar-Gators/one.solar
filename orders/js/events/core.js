@@ -32,6 +32,24 @@ export function stillExpected(invitees, rsvps, except) {
 /** "1 person", "3 people" */
 export const peopleWords = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
+/**
+ * Who an invite reaches right now, as ids: what ev_invite_people (076) works out when it's saved.
+ * team: { people: [{ id, roles }], org: person_org rows }. Not for a link: nobody is on it until they open it.
+ */
+export function invitedPeople(invite, { people, org }) {
+  if (!invite) return [];
+  if (invite.all) return people.map((p) => p.id);
+  const has = (k, v) => !!v && (invite[k] || []).includes(v);
+  const placed = new Set(org.filter((o) => has('divisions', o.division_id) || has('subsystems', o.subsystem_id)).map((o) => o.user_id));
+  return people.filter((p) => placed.has(p.id) || has('people', p.id) || has('joined', p.id) || (p.roles || []).some((r) => has('roles', r))).map((p) => p.id);
+}
+/** The subsystems someone leads, their main one first: [{ id, name, n: people in it }]. Not one where they are alone. */
+export function ledSubsystems(userId, { people, org, subsystems }) {
+  return org.filter((o) => o.leads && o.user_id === userId).sort((a, z) => (z.main ? 1 : 0) - (a.main ? 1 : 0))
+    .map((o) => subsystems.find((s) => s.id === o.subsystem_id && !s.archived_at)).filter(Boolean)
+    .map((s) => ({ id: s.id, name: s.name, n: invitedPeople({ subsystems: [s.id] }, { people, org }).length })).filter((s) => s.n > 1);
+}
+
 /** "Spring 2027", "Summer 2027", "Fall 2026" (January–April, May–July, August–December). */
 export function semesterOf(iso) {
   const d = new Date(iso);

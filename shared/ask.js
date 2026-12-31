@@ -101,12 +101,13 @@ export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, s
 
 /**
  * Ask for a line (or a few lines) of text. Resolves with the trimmed text, or null if cancelled.
+ * cancel: the button that does nothing. Give it words of its own when ok says "Cancel…" ("Keep it"): two Cancels side by side are a guess.
  * check(text): what's wrong with it, shown under the box ('' when it's fine). readonly: something to copy, already selected.
  */
-export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', multiline = false, required = true, value = '', danger = false, check = null, readonly = false, onOpen = null } = {}) {
+export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', cancel = 'Cancel', multiline = false, required = true, value = '', danger = false, check = null, readonly = false, onOpen = null } = {}) {
   const more = `id="ask-text" placeholder="${esc(placeholder)}"${hint ? ' aria-describedby="ask-hint"' : ''}${readonly ? ' readonly' : ''}`;
   const field = multiline ? `<textarea ${more} rows="3">${esc(value)}</textarea>` : `<input ${more} type="text" value="${esc(value)}" autocomplete="off">`;
-  return pose({ title, text, ok, cancel: readonly ? '' : 'Cancel', danger, none: null, enterWaits: danger && !required,
+  return pose({ title, text, ok, cancel: readonly ? '' : cancel, danger, none: null, enterWaits: danger && !required,
     body: `${warn ? `<div class="alert alert-warning" role="alert">${esc(warn)}</div>` : ''}
       <div class="field"><label for="ask-text">${esc(label)}</label>${field}<div class="ask-error" role="alert"></div>${hint ? `<div class="hint" id="ask-hint">${esc(hint)}</div>` : ''}</div>`,
     mayClickAway: (d) => d.querySelector('#ask-text').value === String(value ?? ''),

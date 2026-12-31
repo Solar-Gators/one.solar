@@ -20,9 +20,9 @@ import { appUrl, ROOT } from './onesolar.js';
 import { fitTopbarNav } from './nav-more.js';
 import { appIcon } from './icons.js';
 import { mountCommandPalette, openPalette, PALETTE_KEY } from './command-palette.js';
+import { KEY } from './remembered-apps.js';
 
 
-const KEY = 'onesolar:apps';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 /** Links admins add: a full https:// address, or a folder of this site (my-app/, orders/#/new). Anything else → null. */
@@ -31,16 +31,6 @@ export function safeHref(href) {
   if (/^https?:\/\/[^\s"'<>]+$/i.test(h)) return h;
   if (/^[a-z0-9][\w.~/-]*(#[\w.~/?=&%-]*)?$/i.test(h) && !h.includes('..')) return h;
   return null;
-}
-
-/** Called by the home screen with the cards it shows (and your favourites, which go first) ; for the sidebar, its headings
- * and the apps admins took off it. */
-export function rememberApps(cards, favs = [], groups = null, hidden = []) {
-  const list = cards
-    .filter((c) => c.href)
-    .map(({ id, name, icon, href, section }) => ({ id, name, icon, href, section }))
-    .sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || (favs.indexOf(a.id) - favs.indexOf(b.id)));
-  try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), apps: list, favs, groups, hidden })); } catch {}
 }
 
 /**

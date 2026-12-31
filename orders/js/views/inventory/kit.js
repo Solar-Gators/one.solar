@@ -168,7 +168,7 @@ export function bindAttribution(root, b, pick = {}, { prefix = 'att' } = {}) {
  * same operation id is used if they try again (so a lost reply can't make it happen twice). Resolves with what
  * onSubmit returned, or null if cancelled.
  */
-export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wide = false, danger = false }) {
+export function formDialog({ title, body, submit = 'Save', cancel = 'Cancel', onSubmit, onOpen, wide = false, danger = false }) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = `card sheet-dialog inv-dialog${wide ? ' inv-dialog-wide' : ''}`;
@@ -176,7 +176,7 @@ export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wid
       <h2>${title}</h2>
       <div class="inv-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel)}</button>
         <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button></div>
     </form>`;
     document.body.append(dialog);
@@ -285,10 +285,16 @@ function bindWorkField(form, item, onPick) {
     onPick(r);
   };
   q.addEventListener('input', () => (clearTimeout(timer), (timer = setTimeout(search, 200))));
-  q.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();   // Enter here picks an item; it doesn't take the stock out
-    if (shown.length === 1) pick(shown[0]);
+  q.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();   // Enter here picks an item, the first one; it doesn't take the stock out
+    const typed = q.value;
+    if (typed.trim()) {   // for what is typed now
+      clearTimeout(timer);
+      await search();
+      if (!q.isConnected || q.hidden || q.value !== typed) return;
+    }
+    if (shown.length && (typed.trim() || shown.length === 1)) pick(shown[0]);
   });
   list.addEventListener('click', (e) => {
     const t = e.target.closest('[data-work-pick]');

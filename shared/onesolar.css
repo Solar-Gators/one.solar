@@ -136,6 +136,11 @@ p { margin: 0 0 10px; }
 /* ---- Tables ------------------------------------------------------------- */
 
 .table-wrap { position: relative; overflow-x: auto;background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+/* A long list of tick boxes in columns: what each column is stays in sight under the top bar */
+@media (min-width: 761px) {
+  .table-wrap:has(> .events-table:not(.is-stacked)) { overflow: clip; }
+  .events-table:not(.is-stacked) > thead th { position: sticky; z-index: 5; top: 53px; background: var(--surface-2); box-shadow: 0 1px 0 var(--border); }
+}
 .table-wrap.flat { border-radius: var(--r-lg); }
 .table { width: 100%; border-collapse: collapse; }
 .table th {
@@ -1308,6 +1313,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .os-phead-text { display: grid; gap: 6px; flex: 1 1 280px; min-width: 0; }
 .os-phead h1 { margin: 0; font-size: 24px; }
+.os-phead-mail { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.os-phead-mail .copy-btn { opacity: 1; }
 .os-phead-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .os-phead-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .os-pstats { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--r-lg, 8px); background: var(--surface); }

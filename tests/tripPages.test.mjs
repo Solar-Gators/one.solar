@@ -5,7 +5,7 @@
  *   node tests/tripPages.test.mjs
  */
 import assert from 'node:assert/strict';
-import { stateOf, amountOf, owedTo, tripBudget, tripDays, whenBought } from '../orders/js/trips.js';
+import { stateOf, amountOf, owedTo, tripBudget, budgetNames, startBudget, tripDays, whenBought } from '../orders/js/trips.js';
 import { listPages, receiptPage, pdfBytes, plainLetters, fitted, widthOf } from '../orders/js/receiptsFile.js';
 import { onNow } from '../shared/trip-open.js';
 
@@ -26,6 +26,14 @@ test('what a purchase still needs', () => {
   const says = (more) => stateOf(p(more))?.text;
   assert.deepEqual([says({ status: 'Draft' }), says({ status: 'Submitted' }), says({ receipt: false }), says(), says({ team_card: true }), says({ paid_back_on: '2027-07-09' })],
     ['How much?', 'Waiting for approval', 'No receipt yet', undefined, 'Team card', 'Paid back Jul 9']);
+});
+test('a new trip starts with the last one\'s budget, and only a budget that exists', () => {
+  const names = budgetNames([{ category: 'Travel', budget: 2400 }, { category: 'Tools', budget: 0 }, { category: 'Competition', budget: null }, { category: 'No category' }]);
+  assert.deepEqual(names, ['Travel', 'Tools']);
+  assert.equal(startBudget({ category: 'travel ' }, names), 'Travel');
+  assert.equal(startBudget({ category: 'Competition' }, names), '', 'it has no budget: it must be picked');
+  assert.equal(startBudget({ category: 'Trips' }, names, (c) => (c === 'Trips' ? 'Travel' : c)), 'Travel', 'renamed since');
+  assert.equal(startBudget(null, names), '');
 });
 test('amounts as people type them', () => {
   assert.deepEqual(['', ' ', '12', '$1,250.5', '.5', '0', '-3', 'ten', '1.2.3'].map(amountOf), ['', '', '12.00', '1250.50', '0.50', null, null, null, null]);

@@ -5,8 +5,11 @@
  *
  *   const can = await tickable(db);                  // Map: id → true, 'unconfirmed' or 'removed'; null when it can't be told
  *   barHTML({ people, place, mayPlace })             // the line under the list: who is ticked, the subsystem, "Accept 4"
+ *   await askWhere(db, person, { options, pick, done, words })   // after one "Accept": "… is on the team. Which subsystem?"
  *   await acceptSeveral(db, people, place, onStep)   // { accepted, failed: [{ person, why }], unplaced: [{ person, why }] }
  */
+import { toast } from './toast.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const nameOf = (p) => p.full_name || p.email;
 const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] || '');
@@ -34,14 +37,50 @@ export const barHTML = ({ people, place, mayPlace }) => `<div class="accept-bar"
     ${mayPlace ? `<button type="button" class="btn btn-sm" data-accept-place aria-haspopup="dialog" aria-expanded="false">Put them in: ${esc(place?.label || 'No subsystem yet')} <span aria-hidden="true">▾</span></button>` : ''}
     <button type="button" class="btn btn-sm btn-primary" data-accept-all ${people.length ? '' : 'disabled'}>Accept${people.length ? ` ${people.length}` : ''}</button></div>`;
 
+const run = async (work) => {
+  const { data, error } = await work.then((r) => r, (e) => ({ error: e }));
+  if (error) throw error;
+  return data;
+};
+const placesOf = async (db, person) => (await run(db.from('person_org').select('division_id, subsystem_id, main').eq('user_id', person.id))) || [];
+
+/** Put somebody in a subsystem, next to where they are already: somebody else may have placed them, and that stays. */
+async function putIn(db, person, place) {
+  const has = await placesOf(db, person);
+  if (has.some((r) => r.subsystem_id === place.value)) return;
+  await run(db.rpc('set_person_org', { p_user: person.id, p_items: [
+    ...has.map((r) => ({ ...(r.subsystem_id ? { subsystem_id: r.subsystem_id } : { division_id: r.division_id }), main: !!r.main })),
+    { subsystem_id: place.value, main: !has.some((r) => r.main) }] }));
+}
+
+/**
+ * One person was accepted: the message asks once for their subsystem, with the list. False when there is nothing to ask:
+ * whoever accepted them may not place people (options), or somebody placed them already; the page says it its own way.
+ * pick: the site's searchable list (orders/js/views/projects/pick.js, openPicker). done(place): after it was saved.
+ */
+export async function askWhere(db, person, { options = [], pick, done = () => {}, words = (e) => e?.message || 'Something went wrong.' }) {
+  const places = options.filter((o) => o.value);
+  if (!places.length || (await placesOf(db, person).catch(() => [null])).length) return false;
+  toast(`${nameOf(person)} is on the team. Which subsystem?`, 'ok', { ask: { label: 'Pick a subsystem', run: async (button) => {
+    const v = await pick(button, { label: `Put ${nameOf(person)} in`, options: places, search: true, placeholder: 'Type a subsystem' });
+    const place = v && places.find((o) => o.value === v);
+    if (!place) return;
+    button.disabled = true;
+    try {
+      await putIn(db, person, place);
+    } catch (why) {
+      button.disabled = false;
+      return toast(`${nameOf(person)} is on the team, but not in ${place.label} yet: ${words(why)}`, 'bad');
+    }
+    toast(`${nameOf(person)} is in ${place.label} now.`);
+    await done(place);
+  } } });
+  return true;
+}
+
 /** place: { value, label } or null. onStep(n) is called before each person, for "Accepting 2 of 4…". */
 export async function acceptSeveral(db, people, place, onStep = () => {}) {
   const done = { accepted: [], failed: [], unplaced: [] };
-  const run = async (work) => {
-    const { data, error } = await work.then((r) => r, (e) => ({ error: e }));
-    if (error) throw error;
-    return data;
-  };
   for (const [i, person] of people.entries()) {
     onStep(i + 1);
     try {
@@ -53,12 +92,7 @@ export async function acceptSeveral(db, people, place, onStep = () => {}) {
     }
     if (!place?.value) continue;
     try {
-      // somebody may have placed them already: that stays
-      const has = await run(db.from('person_org').select('division_id, subsystem_id, main').eq('user_id', person.id)) || [];
-      if (has.some((r) => r.subsystem_id === place.value)) continue;
-      await run(db.rpc('set_person_org', { p_user: person.id, p_items: [
-        ...has.map((r) => ({ ...(r.subsystem_id ? { subsystem_id: r.subsystem_id } : { division_id: r.division_id }), main: !!r.main })),
-        { subsystem_id: place.value, main: !has.some((r) => r.main) }] }));
+      await putIn(db, person, place);
     } catch (why) {
       done.unplaced.push({ person, why });
     }

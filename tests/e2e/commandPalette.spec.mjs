@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
+import { demoProject } from '../support/gatorwire-demo.mjs';
 
 const LEAD = { name: 'Kai Palette', email: 'kai-palette@ufl.edu', password: 'fake-only-palette-pass-1' };
 const pal = (page) => page.locator('.os-pal');
@@ -56,10 +57,27 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await signUp(page, { name: 'Mo Member', email: 'mo-member@ufl.edu', password: 'fake-only-palette-pass-2' }, ['member']);
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
   await sql(page, `insert into sponsor_cards (name, stage, season) values ('Zephyr Sponsor Co', 'prospect', ${season})`);
+  await open(page, '/', '.os-side');   // the home screen knows what the Admins show
   await open(page, '/orders/', '.home-head');
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('zephyr');
   await expect(pal(page).locator('.os-pal-none')).toContainText('Nothing matches');
+  // an app of the menu that isn't open to them says so; the one that is on hold isn't named (every role: tests/searchFindsMore.test.mjs)
+  await pal(page).locator('input').fill('budget');
+  await expect(pal(page).locator('.os-pal-no')).toHaveText("You don't have permission to view Finances. If you think you should, ask an Admin.");
+  await expect(pal(page)).not.toContainText('Nothing matches');
+  await pal(page).locator('input').fill('vault');
+  await expect(pal(page)).toContainText('Nothing matches');
+  await expect(pal(page).locator('.os-pal-no')).toHaveCount(0);
+  // taken off the home screen by an Admin: then the search doesn't speak of it either
+  await sql(page, `insert into app_settings (key, value) values ('onesolar', '{"cards": {"finances": {"show": "hidden"}}}') on conflict (key) do update set value = excluded.value`);
+  await open(page, '/', '.os-side');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('onesolar:apps')).off)).toEqual(['finances']);
+  await open(page, '/orders/', '.home-head');
+  await page.keyboard.press('Control+k');
+  await pal(page).locator('input').fill('budget');
+  await expect(pal(page)).toContainText('Nothing matches');
+  await expect(pal(page).locator('.os-pal-no')).toHaveCount(0);
   for (const words of ['admin users', 'approval rules', 'stop emails']) {   // and no team settings, whatever they type
     await pal(page).locator('input').fill(words);
     await expect(pal(page).locator('.os-pal-group', { hasText: 'Settings you can change' })).toHaveCount(0);
@@ -88,5 +106,66 @@ test('the same keys in every app: J / K pick a row and Enter opens it, C starts 
   await open(page, '/sponsors/', '.os-create.is-split');
   await page.keyboard.press('c');
   await expect(page.locator('dialog[open]')).toContainText('New sponsor');
+  expect(problems).toEqual([]);
+});
+
+test('a wire, a plug and a box of the current car are found, and open in GatorWire', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Win Wire', email: 'win-wire@ufl.edu', password: 'fake-only-palette-pass-5' }, ['member', 'admin']);
+  await sql(page, `select gw_start('Demo Car 5', null, 'file', null, $1) from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = 'win-wire@ufl.edu'), false)) who`, [JSON.stringify(demoProject())]);
+  // the link on the Spaces of the two subsystems whose work it is, and on no other
+  await sql(page, `insert into org_divisions (id, name) values ('10000000-0000-0000-0000-000000000001', 'Electrical')`);
+  await sql(page, `insert into org_subsystems (division_id, name) values ('10000000-0000-0000-0000-000000000001', 'Low Voltage'), ('10000000-0000-0000-0000-000000000001', 'Telemetry')`);
+  const keys = Object.fromEntries((await sql(page, 'select name, key from pm_projects')).map((p) => [p.name, p.key]));
+  const link = page.locator('.pm-head').getByRole('link', { name: 'Wiring (GatorWire)' });
+  await open(page, `/projects/#/projects/p/${keys.Telemetry}`, '.pm-tabs');
+  await expect(link).toHaveCount(0);
+  await open(page, `/projects/#/projects/p/${keys['Low Voltage']}`, '.pm-tabs');
+  await expect(link).toHaveAttribute('href', /gatorwire\/$/);
+
+  const go = async (words, row) => {
+    await open(page, '/orders/', '.home-head');
+    await page.keyboard.press('Control+k');
+    await pal(page).locator('input').fill(words);
+    await pal(page).locator('.os-pal-row', { hasText: row }).first().click();
+    await expect(page).toHaveURL(/\/gatorwire\/$/);   // the address is tidied once it's shown
+    await expect(page.locator('.studio-shell')).toBeVisible();
+  };
+  await go('can h', 'Battery: CAN H → Battery plug: 3');
+  await expect(page.locator('.gw-side')).toContainText('Battery plug');
+  await expect(page.locator('.gw-side')).toContainText('CAN H');
+  // somebody who had their own copy open gets the team's car too
+  await page.evaluate(() => localStorage.setItem('gatorwire:open', 'own'));
+  await go('fan plug', 'Fan plug');
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  await expect(page.locator('.gw-side')).toContainText('Fan plug');
+  await go('rear box', 'Rear box');
+  await expect(page.locator('.gw-here')).toHaveAttribute('data-cell-id', 'cell-ZONE-001');
+
+  // a big drawing takes its time: the rest is there meanwhile, and the row Enter would open stays the same
+  const season = `(select value ->> 'season' from app_settings where key = 'general')`;
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-901', 'Battery screws', 'Submitted', ${season}, 'Win Wire')`);
+  await sql(page, `insert into ev_events (title, starts_at, ends_at) values ('Battery evening', now() + interval '2 days', now() + interval '2 days 1 hour')`);
+  await open(page, '/orders/', '.home-head');
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rpc = supabase.rpc.bind(supabase), wait = new Promise((ok) => { window.letGo = ok; });
+    supabase.rpc = (fn, ...a) => (fn === 'gw_search' ? wait.then(() => rpc(fn, ...a)) : rpc(fn, ...a));
+  });
+  await page.keyboard.press('Control+k');
+  await pal(page).locator('input').fill('battery');
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'Battery screws' })).toBeVisible();
+  await expect(pal(page).locator('.os-pal-group', { hasText: 'Wiring' })).toHaveCount(0);
+  await pal(page).locator('.os-pal-row', { hasText: 'Battery evening' }).hover();
+  const on = pal(page).locator('.os-pal-row[aria-selected="true"]');
+  await expect(on).toContainText('Battery evening');
+  await page.evaluate(() => window.letGo());
+  await expect(pal(page).locator('.os-pal-group', { hasText: 'Wiring' })).toBeVisible();
+  await expect(on).toContainText('Battery evening');
+  await page.keyboard.press('Escape');
+
+  // a link that isn't one doesn't break the page
+  await open(page, '/gatorwire/#show=%', '.studio-shell');
+  await expect(page.getByPlaceholder(/Find a part/)).toHaveValue('%');
   expect(problems).toEqual([]);
 });

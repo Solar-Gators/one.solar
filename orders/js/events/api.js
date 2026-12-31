@@ -47,7 +47,7 @@ export const ev = {
   log: (eventId) => rows(() => supabase.from('ev_log').select('*').eq('event_id', eventId).order('id', { ascending: false })),
   divisions: () => rows(() => supabase.from('org_divisions').select('*').order('sort').order('name').order('id')),
   subsystems: () => rows(() => supabase.from('org_subsystems').select('*').order('sort').order('name').order('id')),
-  personOrg: () => rows(() => supabase.from('person_org').select('user_id, division_id, subsystem_id, main').order('user_id').order('division_id')),
+  personOrg: () => rows(() => supabase.from('person_org').select('user_id, division_id, subsystem_id, main, leads').order('user_id').order('division_id')),
 
   // ---- polls and shift schedules (075) ----
   polls: () => rows(() => supabase.from('ev_polls').select('*').order('created_at', { ascending: false }).order('id')),

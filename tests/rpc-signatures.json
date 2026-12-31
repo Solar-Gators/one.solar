@@ -809,6 +809,11 @@
   "returns": "TABLE(id text, name text, body jsonb, meets text[], places jsonb)",
   "anon": false
  },
+ "ai_search_wiring": {
+  "args": "p_q text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_season": {
   "args": "",
   "returns": "text",
@@ -2031,6 +2036,11 @@
  },
  "gw_save": {
   "args": "p_car uuid, p_version integer, p_text text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "gw_search": {
+  "args": "p_q text, p_limit integer",
   "returns": "jsonb",
   "anon": false
  },
@@ -3336,6 +3346,11 @@
  },
  "scope_save": {
   "args": "p_kind text, p_id text, p_set jsonb, p_was jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "scope_search": {
+  "args": "p_q text, p_limit integer",
   "returns": "jsonb",
   "anon": false
  },

@@ -32,7 +32,8 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
 import { touched } from '../shared/half-filled.js';
-import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
+import { safeHref, mountPalette } from '../shared/app-switcher.js';
+import { notShown, rememberApps } from '../shared/remembered-apps.js';
 import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
@@ -50,7 +51,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
-import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
+import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
@@ -520,6 +521,8 @@ async function accept(btn) {
   drawWaiting();
   loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const note = $('#waiting-done');
+  note.hidden = true;
+  if (await askWhere(sb, w, { options: places_, pick: async (...a) => (await import('../orders/js/views/projects/pick.js')).openPicker(...a) })) return;
   note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in People if they need them.`;
   note.hidden = false;
 }
@@ -730,7 +733,7 @@ function draw() {
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
   if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs, sectionsOf(settings, cards),
-    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id)); // for the sidebar and the app switcher in every app's top bar
+    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id), notShown(cards, settings, sees)); // for the sidebar and the app switcher in every app's top bar
   if (onTeam()) return drawAppRow(cards, shown);
 
   const favCards = shown.filter((c) => favs.includes(c.id)).sort((a, b) => favs.indexOf(a.id) - favs.indexOf(b.id));

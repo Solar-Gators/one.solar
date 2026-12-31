@@ -201,7 +201,7 @@ export async function renderEventsHome(el, ctx) {
       ${asks.length > FIRST ? `<details class="ev-more-asks"><summary>Show ${asks.length - FIRST} more</summary><ul class="ev-rows">${asks.slice(FIRST).map((x) => x.html).join('')}</ul></details>` : ''}</section>` : ''}
     ${rest.length ? `<section class="card" data-coming><h2>${allAnswered ? 'Answered' : 'Coming up'}</h2>
       <ul class="ev-rows">${rest.map((m) => {
-        if (m.x) return shiftLine(b, m.x, schById.get(m.c.schedule_id), { more: clashNote(m.x.id), actions: m.x.cancelled_at ? '' : tone(m.c.status === 'confirmed' ? 'gray' : STATUS_TONES[m.c.status], STATUS_WORDS[m.c.status]) });
+        if (m.x) return shiftLine(b, m.x, schById.get(m.c.schedule_id), { more: clashNote(m.x.id), actions: m.x.cancelled_at ? '' : swaps.some((w) => w.commitment_id === m.c.id && w.status === 'offered') ? tone('amber', 'Offered, still yours') : tone(m.c.status === 'confirmed' ? 'gray' : STATUS_TONES[m.c.status], STATUS_WORDS[m.c.status]) });
         const { e } = m;
         return eventLine(b, e, { more: clashNote(e.id), actions: e.cancelled_at ? '' : attOf.has(e.id) || invited.get(e.id)?.excused ? standingChip(standing(e, recOf(e))) : e.ask_rsvp ? answeredHtml(e, rsvpOf.get(e.id)) : '' });
       }).join('')}</ul></section>`

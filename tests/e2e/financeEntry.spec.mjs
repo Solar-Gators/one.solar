@@ -134,6 +134,29 @@ test('"Add a purchase" pressed twice makes one, and nothing is saved until it is
   expect(problems).toEqual([]);
 });
 
+test('"Already paid" goes straight to Paid and counts as spent, never as something still to come', async ({ page }) => {
+  const problems = await watch(page);
+  await treasurer(page);
+  await q(page, `update app_settings set value = value || '{"budgets": {"field": "budget_line", "amounts": {"Travel": "1000"}, "parents": {}}}' where key = 'workflow'`);
+  await open(page, '/finances/#/finances/purchases', '.fin-tabs');
+  await add(page, 'Quote by phone', '40', { 'ap-cat': 'Travel' });
+  await expect(page.locator('#ledger-body tr[data-purchase]')).toHaveCount(1);
+  await page.click('.os-create-btn');
+  await page.fill('#ap-what', 'Trailer rental');
+  await page.fill('#ap-cost', '260');
+  await page.fill('#ap-cat', 'Travel');
+  await page.getByRole('checkbox', { name: 'Already paid' }).check();
+  await page.locator('dialog[open] [type="submit"]').click();
+  await expect(page.getByText('It\'s paid, so it\'s under Done.')).toBeVisible();
+  await expect.poll(() => q(page, 'select description d, dept_status s from finance_purchases order by amount')).toEqual([{ d: 'Quote by phone', s: 'to_submit' }, { d: 'Trailer rental', s: 'paid' }]);
+  await expect(page.locator('.fin-tabs [data-tab="purchases"] .fin-tab-n')).toHaveText(/^1 to submit$/);
+  await open(page, '/finances/#/finances/budget/Travel', '.fin-cat');
+  // of the $1,000: $260 is gone, $40 is still to come, $700 is left
+  const box = page.locator('#fin-tab');
+  for (const sum of ['$260', '$40', '$700']) await expect(box).toContainText(sum);
+  expect(problems).toEqual([]);
+});
+
 test('Looking at last season: it says so, nothing there is asked for, and nothing can be changed or added', async ({ page }) => {
   const problems = await watch(page);
   await treasurer(page);

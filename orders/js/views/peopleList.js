@@ -19,10 +19,11 @@ import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, ope
 import { rejoinedFlag } from '../access.js';
 import { face, kindTile, loadDivisionColors, subsystemIcon } from '../../../shared/look.js';
 import { appTitle, icon } from '../../../shared/icons.js';
+import { toast } from '../../../shared/toast.js';
 import { takeAhead } from '../ahead.js';
 import { friendlyMessage } from '../messages.js';
 import { openPicker } from './projects/pick.js';
-import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../../../shared/accept-several.js';
+import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../../../shared/accept-several.js';
 
 const PAGE = 50;           // A to Z shows this many at a time
 const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
@@ -320,6 +321,11 @@ export async function renderPeople(el, ctx) {
   });
   const fail = (err) => { $('[data-errors]').innerHTML = errorBox(err); $('[data-errors]').scrollIntoView({ block: 'nearest' }); };
   const acts = personActions({ people, failed: fail, done: async (message) => (setFlash(message), rerender()) });
+  // "Accept" on one person asks for their subsystem in the message, when there is one to ask for
+  const accept = (p, b) => personActions({ people, failed: fail, done: async (message) => {
+    await rerender();
+    if (!await askWhere(supabase, p, { options: places_, pick: openPicker, words: friendlyMessage, done: rerender })) toast(message);
+  } }).accept(p, b);
 
   $('#people-q').addEventListener('input', (e) => { query = e.target.value; S.letter = ''; shownMax = PAGE; draw(); });
   const drawBar = () => { const box = $('[data-accept-bar]'); if (box) box.innerHTML = acceptBar(); };
@@ -356,7 +362,7 @@ export async function renderPeople(el, ctx) {
       return rerender();
     }
     if ('edit' in d) return edit(p);
-    if (d.do) { $('[data-errors]').innerHTML = ''; return acts[d.do](p, b, config); }
+    if (d.do) { $('[data-errors]').innerHTML = ''; return (d.do === 'accept' ? accept : acts[d.do])(p, b, config); }
     if ('clear' in d) return clear(), $('#people-q').focus();
     if (d.view != null) { S.view = d.view; S.letter = ''; shownMax = PAGE; return draw(); }
     if (d.letter) { S.letter = S.letter === d.letter ? '' : d.letter; shownMax = PAGE; draw(); return $(`[data-letter="${CSS.escape(d.letter)}"]`)?.focus(); }

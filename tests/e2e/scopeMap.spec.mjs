@@ -36,6 +36,16 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await page.fill('#l-pass', MEM.password);
   await page.locator('#auth-form [type="submit"]').click();
   await expect(page.locator('#auth-form')).toHaveCount(0);
+  // it isn't offered to them anywhere new: not in the search, and not on Divisions & subsystems, for a role that opens that page
+  const pal = page.locator('.os-pal');
+  const look = async (words) => { await page.keyboard.press('Control+k'); await pal.locator('input').fill(words); await expect(pal).not.toContainText('Searching…'); };
+  await sql(page, "insert into role_permissions (role, permission) values ('member', 'settings.edit') on conflict do nothing");
+  await open(page, '/admin/#/admin/org', '.orgl-row');
+  await expect(page.locator('[data-scope-map]')).toHaveCount(0);
+  await look('steering');
+  await expect(pal).toContainText('Nothing matches');
+  await page.keyboard.press('Escape');
+  await sql(page, "delete from role_permissions where role = 'member' and permission = 'settings.edit'");
   await open(page, '/scope-map/', '.sm-chip');
   await expect(page.locator('.sm-chip')).toHaveCount(53);
   await expect(page.locator('.sm-prelim')).toContainText('Preliminary, not yet checked by the Chief Engineers. 0 of 53 topics checked.');
@@ -66,6 +76,13 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await page.fill('#l-pass', CE.password);
   await page.locator('#auth-form [type="submit"]').click();
   await expect(page.locator('#auth-form')).toHaveCount(0);
+  // two ways there that only Chief Engineers and Admins have: a line on Divisions & subsystems, and its topics in the search
+  await open(page, '/admin/#/admin/org', '.orgl-row');
+  await expect(page.locator('[data-scope-map] a')).toHaveAttribute('href', /scope-map\/$/);
+  await look('steering');
+  await pal.locator('.os-pal-row', { hasText: 'Vehicle Dynamics' }).first().click();
+  await expect(page).toHaveURL(/scope-map\/#\/scope\/map\?topic=steering$/);
+  await expect(panel(page)).toContainText('Steering');
   await open(page, '/scope-map/#/scope/map?topic=motor', '.sm-peek');   // a link straight to a topic
   const before = await topic(page, 'motor');
   await panel(page).getByRole('button', { name: 'Mark as checked' }).click();

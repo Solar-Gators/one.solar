@@ -883,6 +883,36 @@ function backTo(place) {
   (seen(place) || (/data-(move-to|step|make-move)=/.test(place) && (seen('.pm-top-do button, [data-request] .btn-primary') || seen('[data-request] [data-make-move]'))))?.focus?.({ preventScroll: true });   // moved: on to the next move
 }
 
+/**
+ * A box to type in, with what it finds in a list under it. The first one is picked, and Enter in the box takes it, as in the search on
+ * top; pressed before the answer is there, it waits for it. `search()` fills the list. Gives back a way to look again now.
+ */
+function findsInto(form, q, list, search) {
+  let timer = null, busy = null, seq = 0;
+  const run = () => {
+    clearTimeout(timer);
+    timer = null;
+    const mine = ++seq;
+    return (busy = search(() => mine === seq).then(() => { if (list.options.length && list.selectedIndex < 0) list.selectedIndex = 0; })
+      .catch((err) => toast(err.message, 'bad')).finally(() => { if (mine === seq) busy = null; }));
+  };
+  q.oninput = () => (clearTimeout(timer), (timer = setTimeout(run, 250)));
+  q.onkeydown = async (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    while (timer || busy) await (timer ? run() : busy);
+    if (q.isConnected) form.requestSubmit();
+  };
+  return run;
+}
+/** Items for what was typed: its title or number has it, then one that has another form of the words ("welding": "Weld the frame"), then what's written in it. */
+async function findItems(q) {
+  const [page, near] = await Promise.all([pm.search({ q, limit: 20, sort: 'updated', dir: 'desc' }), searchLinks('item', q).catch(() => [])]);
+  const keys = near.map((r) => r.code).filter((k) => !page.items.some((i) => i.key === k));
+  const more = keys.length ? (await pm.search({ filter: { f: 'key', op: 'in', v: keys }, limit: 20 })).items.sort((a, c) => keys.indexOf(a.key) - keys.indexOf(c.key)) : [];
+  return [...page.items.filter((i) => !i.found), ...more, ...page.items.filter((i) => i.found)];
+}
+
 /** Find another item (any project I can see) and say which way the dependency goes. */
 function depDialog(b, item) {
   let found = [];
@@ -898,13 +928,14 @@ function depDialog(b, item) {
           <option value="FF">Finishes after the first one finishes</option><option value="SF">Finishes after the first one starts</option></select></div>
         <div class="field span-2"><label for="dep-lag">Gap (working days)</label><input id="dep-lag" name="lag" type="number" value="0" min="-365" max="365"><div class="hint">Negative means they can overlap by that much.</div></div></div>`,
     onOpen(form) {
-      let timer;
-      const search = async () => {
-        const q = form.querySelector('#dep-q').value.trim();
-        found = q ? (await pm.search({ q, limit: 20, sort: 'updated', dir: 'desc' }).catch((err) => (toast(`The search didn't work: ${err.message}`, 'bad'), { items: [] }))).items.filter((i) => i.id !== item.id) : [];
+      const box = form.querySelector('#dep-q');
+      findsInto(form, box, form.elements.other, async (current) => {
+        const q = box.value.trim();
+        const rows = q ? (await findItems(q).catch((err) => (toast(`The search didn't work: ${err.message}`, 'bad'), []))).filter((i) => i.id !== item.id) : [];
+        if (!current()) return;   // they kept typing
+        found = rows;
         form.elements.other.innerHTML = found.map((i) => `<option value="${esc(i.id)}">${esc(i.key)} · ${esc(i.title)} (${esc(b.projectById.get(i.project_id)?.name || '')})</option>`).join('');
-      };
-      form.querySelector('#dep-q').oninput = () => (clearTimeout(timer), (timer = setTimeout(search, 250)));
+      });
     },
     onSubmit(form) {
       const other = form.elements.other.value;
@@ -934,7 +965,6 @@ export async function refDialog(item, first) {
         <select name="ref" size="6" required aria-label="Matches"></select></div>
       <div class="field"><label for="ref-note">Note (optional)</label><input id="ref-note" name="note" type="text" maxlength="300" placeholder="${esc(typeOf().note_hint)}"></div>`,
     onOpen(form) {
-      let timer;
       const q = form.querySelector('#ref-q');
       const hint = form.querySelector('[data-ref-hint]');
       const pick = (key) => {
@@ -943,7 +973,7 @@ export async function refDialog(item, first) {
         q.placeholder = typeOf().search_hint;
         form.querySelector('#ref-note').placeholder = typeOf().note_hint;
       };
-      const search = async () => {
+      const search = findsInto(form, q, form.elements.ref, async (current) => {
         const text = q.value.trim();
         let rows = [];
         let note = 'Type to search, type its number, or paste a one.solar link.';
@@ -966,12 +996,11 @@ export async function refDialog(item, first) {
             .sort((a, c) => keys.indexOf(a.key) - keys.indexOf(c.key)).map((i) => ({ id: i.id, code: i.key, title: i.title })) : [];
           if (rows.length) note = 'Recently viewed. Type to search for others.';
         }
+        if (!current()) return;
         rows = rows.filter((r) => !(kind === 'item' && r.id === item.id));
         hint.textContent = note;
         form.elements.ref.innerHTML = rows.map((r) => `<option value="${esc(r.id)}">${esc(linkOption(r))}</option>`).join('');
-        if (rows.length) form.elements.ref.selectedIndex = 0;   // Enter links the first (an exact number match comes first)
-      };
-      q.oninput = () => (clearTimeout(timer), (timer = setTimeout(search, 250)));
+      });   // (an exact number match comes first)
       form.querySelectorAll('[data-ref-kind]').forEach((btn) => (btn.onclick = () => {
         pick(btn.dataset.refKind);
         if (linkFromUrl(q.value)) q.value = '';

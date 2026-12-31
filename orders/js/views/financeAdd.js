@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { esc, fmtMoney, todayISO } from '../ui.js';
 import { pickDialog } from '../pickDialog.js';
 import { suggestNames } from '../suggestNames.js';
+import { stepOf } from '../ledger.js';
 
 const MAX_FILE = 10 * 1024 * 1024;
 /** The subsystems to pick from, by division ("All of …" is the whole division): values "d:<id>" and "s:<id>". */
@@ -27,12 +28,13 @@ export function addPurchase({ season, categories, org, toAmount, category = '' }
   return pickDialog({ title: 'Add a purchase', ok: 'Add it',
     onOpen: (form) => org && suggestNames(form.elements.vendor, { kinds: ['vendor', 'bought'], label: 'Vendors' }),
     body: `<div class="form-grid fin-add-form">
-      <div class="field span-2"><label for="ap-what">What was bought</label><input id="ap-what" name="what" required maxlength="200" autocomplete="off"></div>
-      <div class="field"><label for="ap-cost">Cost ($)</label><input id="ap-cost" name="cost" inputmode="decimal" required autocomplete="off"></div>
+      <div class="field span-2"><label for="ap-what">What was bought <span class="req">*</span></label><input id="ap-what" name="what" required maxlength="200" autocomplete="off"></div>
+      <div class="field"><label for="ap-cost">Cost ($) <span class="req">*</span></label><input id="ap-cost" name="cost" inputmode="decimal" required autocomplete="off"></div>
       <div class="field"><label for="ap-date">Date</label><input id="ap-date" name="date" type="date" value="${todayISO()}"></div>
       <div class="field"><label for="ap-cat">Category ${maybe}</label><input id="ap-cat" name="category" maxlength="80" list="ap-cats" autocomplete="off" value="${esc(category)}"><datalist id="ap-cats">${opts(categories)}</datalist></div>
       ${org ? `<div class="field"><label for="ap-vendor">Vendor ${maybe}</label><input id="ap-vendor" name="vendor" maxlength="120" autocomplete="off"></div>
       <div class="field span-2"><label for="ap-for">For ${maybe}</label><select id="ap-for" name="org"><option value="">Not said</option>${orgOptions(org)}</select></div>` : ''}
+      <label class="pm-check span-2"><input type="checkbox" name="paid" aria-describedby="ap-paid-hint"> <span><strong>Already paid</strong> <span class="muted small" id="ap-paid-hint">Goes straight to ${esc(stepOf('paid').label)}. Otherwise it still has to be sent to the department.</span></span></label>
       <div class="field span-2"><label for="ap-file">Receipt <span class="muted">(optional, PDF or photo)</span></label><input id="ap-file" name="receipt" type="file" accept=".pdf,image/*"></div></div>`,
     read: async (form) => {
       const f = form.elements;
@@ -42,10 +44,10 @@ export function addPurchase({ season, categories, org, toAmount, category = '' }
       if (!amount) throw new Error(`"${f.cost.value}" isn't an amount. Type it like 25 or 25.50.`);
       const file = f.receipt.files[0];
       if (tooBig(file)) throw new Error(tooBig(file));
-      const id = await api.addPurchaseOnce(once, { season, description: what, amount, category: f.category.value.trim(), purchased_on: f.date.value,
+      const id = await api.addPurchaseOnce(once, { season, description: what, amount, category: f.category.value.trim(), purchased_on: f.date.value, ...(f.paid.checked ? { dept_status: 'paid' } : {}),
         ...(org ? { vendor: f.vendor.value.trim(), ...orgFields(f.org.value) } : {}) });
       let lost = '';
       if (file) await api.uploadAttachment('purchase', id, file).catch((err) => { lost = err.message; });   // it's saved already: don't add it twice
-      return { id, says: lost ? `Added "${what}", but not its receipt: ${lost}` : `Added "${what}", ${fmtMoney(Number(amount))}.`, lost: !!lost };
+      return { id, says: lost ? `Added "${what}", but not its receipt: ${lost}` : `Added "${what}", ${fmtMoney(Number(amount))}.${f.paid.checked ? ` It's paid, so it's under Done.` : ''}`, lost: !!lost };
     } });
 }

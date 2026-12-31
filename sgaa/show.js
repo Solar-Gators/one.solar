@@ -12,6 +12,7 @@ import { ask } from '../shared/ask.js';
 
 const LABELS = { title: 'Name', summary: 'What\'s cool about it?', why: 'Why it matters', blocker: 'What\'s in the way', body: 'More about it', missing: 'What would help?', fallback: 'If nobody can help by then' };
 const TEXTS = Object.keys(LABELS);
+const MUST = ['title', 'summary', 'missing'];   // what the page can't do without (sgaa_save_ask, 163); a draft can wait with them
 const ASKS = { parts: 'A part or material', money: 'Money', expertise: 'Advice' };
 
 /** The names that are never on the page, said in one list so nobody has to wonder. */
@@ -37,7 +38,7 @@ export async function showPage(ctx, itemId) {
   const first = !have.need;
   const live = have.need?.status === 'open';
   const met = have.need?.status === 'met';
-  const box = (k, { rows: n = 0, max, hint = '', place = '' }) => `<div class="field"><label for="s-${k}">${LABELS[k]}</label>${n
+  const box = (k, { rows: n = 0, max, hint = '', place = '' }) => `<div class="field"><label for="s-${k}">${LABELS[k]}${MUST.includes(k) ? ' <span class="req">*</span>' : ''}</label>${n
     ? `<textarea id="s-${k}" name="${k}" rows="${n}" maxlength="${max}" placeholder="${esc(place)}">${esc(start[k] || '')}</textarea>`
     : `<input id="s-${k}" name="${k}" maxlength="${max}" value="${esc(start[k] || '')}" placeholder="${esc(place)}">`}${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
 
