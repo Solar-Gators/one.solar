@@ -131,7 +131,15 @@
 .pm-free li .btn { flex: none; }
 .pm-free-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border-soft); color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) { .pm-free li .btn { min-height: 40px; } }
-.pm-mine .pm-sel-cell { display: none; width: 36px; }
+.pm-mine .pm-mine-stop { width: 124px; padding-block: 0; text-align: right; white-space: nowrap; }
+.pm-mine-stop .btn { color: var(--muted); font-weight: 500; }
+.pm-mine-stop .btn:is(:hover, :focus-visible) { color: var(--text); }
+.pm-mine:has(.pm-mine-stop) th.pm-mine-space { width: 15%; }
+.pm-mine:has(.pm-mine-stop) th.pm-mine-wait { width: 12%; }
+.pm-mine:has(.pm-mine-stop) th.pm-mine-status { width: 132px; }
+@media (min-width: 641px) and (max-width: 1140px) { .pm-mine:has(.pm-mine-stop) th.pm-mine-space { width: 116px; } .pm-mine:has(.pm-mine-stop) th.pm-mine-wait { width: 76px; } }
+.pm-mine .pm-sel-cell { display: none; width: 40px; }
+.pm-mine .pm-pickbox { margin: 0; }
 .is-picking .pm-mine .pm-sel-cell, .pm-mine:has(.pm-pickbox:checked) .pm-sel-cell { display: table-cell; }
 @media (max-width: 640px) {
   .pm-mine thead { display: none; }

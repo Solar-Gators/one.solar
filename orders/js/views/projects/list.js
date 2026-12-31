@@ -155,11 +155,12 @@ export async function renderList(el, scope) {
   const treeOn = st.tree && st.sort === 'rank';
   const tree = treeOn ? treeOrder(page.items, readClosed()) : null;
   const shown = tree ? tree.items : page.items;
-  const [counts, under, finished] = await Promise.all([counting, linksUnder(shown), alsoDone]);
+  const canBulk = project ? can(b, project.id, 'edit') || can(b, project.id, 'create') : true;
+  const [counts, under, finished, mine] = await Promise.all([counting, linksUnder(shown), alsoDone, canBulk ? null : pm.myPart(b.me, shown.map((i) => i.id)).catch((err) => (console.error(err), null))]);
+  const canPick = canBulk || !!mine?.watch.size;   // somebody who may not change them can still stop watching several
   const doneToo = finished ? `<button type="button" class="link-btn" data-done-too>${finished} finished item${finished === 1 ? ' matches' : 's match'} too. Show ${finished === 1 ? 'it' : 'them'}</button>` : '';
   const words = want ? [...(st.asked === JSON.stringify(st.f) ? want.words : []), ...(want.car === 'all' ? ['Every car'] : want.car ? [b.programs.find((p) => p.id === want.car).name] : [])] : [];
   const linked = words.length ? `<p class="os-linked" data-linked>${words.map((w) => `<span class="chip">${esc(w)}</span>`).join('')} <a class="small" href="${scope.base}?show=open">Show all open items</a></p>` : '';
-  const canBulk = project ? can(b, project.id, 'edit') || can(b, project.id, 'create') : true;
 
   el.innerHTML = `<div class="pm-quick-row">${quickBar(quick, counts)}${scope.pair || ''}</div><div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
       <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
@@ -169,8 +170,8 @@ export async function renderList(el, scope) {
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
       ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}
       ${doneToo}
-      ${canBulk && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
-    ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canBulk, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
+      ${canPick && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
+    ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canPick, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
       empty: quick && !want ? quickEmpty(quick, !!st.f.q) : Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
         : project ? '<p><strong>No open items in this Space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
           : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a Space.</p>',
@@ -238,7 +239,7 @@ export async function renderList(el, scope) {
   // change in place, several at once, add with a title
   const byId = new Map(page.items.map((i) => [i.id, i]));
   bindInline(el, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: () => recount(el, scope) });
-  if (canBulk) bindSelection(el, { b, items: () => page.items, cfgOf: scope.cfgOf, done: () => scope.rerender(), sprints: cfg?.sprints || [] });
+  if (canPick) bindSelection(el, { b, change: canBulk, items: () => page.items, cfgOf: scope.cfgOf, done: () => scope.rerender(), sprints: cfg?.sprints || [] });
   bindAddUnder(el, { b, done: () => scope.rerender() });   // also the quick-add lines (V8a)
   el.querySelector('.empty [data-clear-filters]')?.addEventListener('click', () => {
     Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null });

@@ -4,12 +4,14 @@
  * appears at the bottom: status, owner, due date, priority, more, archive. Changes go through the same rules as
  * one at a time; anything that can't change is listed, not skipped silently. A change to 5 or more items shows
  * what will change first (each item, now and after), and only happens after "Change them". Undo on the notice puts back what each item had (status moves can't be undone together).
+ * "Stop watching" shows once something ticked is watched by the person themself: it's their own, so it needs no right to change the item.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
 import { planUndo, planUnarchive } from '../../projects/bulkUndo.js';
+import { stopWatching, watchAgain, saysStopped, saysAgain } from '../../projects/stopWatching.js';
 import { toast, friendly, refused, formDialog, personName } from './kit.js';
 
 const REVIEW_AT = 5;
@@ -36,13 +38,34 @@ export const pickBox = (i) => `<input type="checkbox" class="pm-pickbox" data-se
 
 /**
  * Make the tick boxes in `root` work and show the bar while anything is ticked. items(): the items on the page;
- * cfgOf(item): its project's configuration; done(): after a change (redraw).
+ * cfgOf(item): its project's configuration; done(): after a change (redraw). change: false when the person may not change these
+ * items: then the bar only offers what is their own (Stop watching).
  */
 // What's ticked on this page survives the page redrawing itself (after a save, an Undo, a refresh behind it).
 // One set per page, shared by every redraw of it; `kept.sync` redraws the live page's boxes and bar.
 let kept = { page: '', ids: new Set(), sync: null };
 
-export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
+/** Stop watching these items, for myself only, with one Undo; done() redraws the page they were on. */
+export async function stopWatchingThem(b, items, done) {
+  const here = location.hash;
+  const by = { me: b.me, part: (ids) => pm.myPart(b.me, ids), set: pm.watch, words: friendly };
+  const redraw = () => location.hash === here && done();
+  try {
+    const r = await stopWatching(items, by);
+    toast(saysStopped(r, items), r.failed.length ? 'bad' : 'ok', !r.stopped.length ? {} : { undo: async () => {
+      const back = await watchAgain(r.stopped, by);
+      toast(saysAgain(back, r.stopped), back.failed.length ? 'bad' : 'ok');
+      redraw();
+    } });
+    redraw();
+    return true;
+  } catch (err) {
+    toast(friendly(err), 'bad');   // nothing was asked to change yet
+    return false;
+  }
+}
+
+export function bindSelection(root, { b, items, cfgOf, done, sprints = [], change = true }) {
   const here = location.hash;
   const onPage = new Set(items().map((i) => i.id));
   if (kept.page !== here) kept = { page: here, ids: new Set(), sync: null };
@@ -55,12 +78,13 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
   bar.setAttribute('role', 'region');
   bar.setAttribute('aria-label', 'Change the selected items');
   bar.innerHTML = `<strong data-count></strong>
-    <button type="button" class="btn btn-sm" data-b="status">Status</button>
+    ${change ? `<button type="button" class="btn btn-sm" data-b="status">Status</button>
     <button type="button" class="btn btn-sm" data-b="owner">Owner</button>
     <button type="button" class="btn btn-sm" data-b="due">Due date</button>
     <button type="button" class="btn btn-sm" data-b="priority">Priority</button>
-    <button type="button" class="btn btn-sm" data-b="more">More…</button>
-    <button type="button" class="btn btn-sm btn-ghost" data-b="archive">Archive</button>
+    <button type="button" class="btn btn-sm" data-b="more">More…</button>` : ''}
+    <button type="button" class="btn btn-sm" data-b="unwatch" hidden>Stop watching</button>
+    ${change ? '<button type="button" class="btn btn-sm btn-ghost" data-b="archive">Archive</button>' : ''}
     <button type="button" class="pm-bulkbar-x" data-b="clear" aria-label="Clear the selection" title="Clear (Esc)">×</button>`;
   document.querySelector('.pm-bulkbar')?.remove();
   document.body.append(bar);
@@ -75,16 +99,34 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
   gone.observe(document.getElementById('app') || document.body, { childList: true });
 
   const boxes = () => [...root.querySelectorAll('[data-select]')];
+  // Rows folded away in a tree aren't shown: "Select all" leaves them out. A page with several tables has one "Select all" in each.
+  const allOf = (box) => [...(box.closest('table') || root).querySelectorAll('[data-select]')].filter((n) => !n.closest('tr[hidden]'));
+  const watched = new Map();   // the ticked ones: do I watch them? Asked when they're ticked
+  const showUnwatch = () => (bar.querySelector('[data-b=unwatch]').hidden = ![...picked].some((id) => watched.get(id)));
+  const askWatched = async () => {
+    const ids = [...picked].filter((id) => !watched.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => watched.set(id, false));
+    try {
+      const mine = await pm.myPart(b.me, ids);
+      ids.forEach((id) => watched.set(id, mine.watch.has(id)));
+    } catch (err) {
+      console.error(err);
+      ids.forEach((id) => watched.delete(id));   // asked again with the next tick
+    }
+    showUnwatch();
+  };
   const sync = () => {
     boxes().forEach((n) => {
       n.checked = picked.has(n.dataset.select);
       n.closest('[data-item], [data-card], .pm-g-label')?.classList.toggle('is-picked', n.checked);
     });
-    const all = root.querySelector('[data-select-all]');
-    if (all) all.checked = boxes().length > 0 && boxes().every((n) => n.checked);
+    root.querySelectorAll('[data-select-all]').forEach((all) => (all.checked = allOf(all).length > 0 && allOf(all).every((n) => n.checked)));
     root.classList.toggle('has-picked', picked.size > 0);
     bar.hidden = !picked.size;
     bar.querySelector('[data-count]').textContent = `${picked.size} selected`;
+    showUnwatch();
+    askWatched();
   };
   kept.sync = sync;
   const clear = () => (picked.clear(), sync(), kept.sync !== sync && kept.sync?.());   // a newer redraw of this page shows it too
@@ -101,7 +143,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
   });
   root.addEventListener('change', (e) => {
     if (!e.target.matches('[data-select-all]')) return;
-    boxes().forEach((n) => (e.target.checked ? picked.add(n.dataset.select) : picked.delete(n.dataset.select)));
+    (e.target.checked ? allOf(e.target) : [...(e.target.closest('table') || root).querySelectorAll('[data-select]')]).forEach((n) => (e.target.checked ? picked.add(n.dataset.select) : picked.delete(n.dataset.select)));
     sync();
   });
   const keys = (e) => {
@@ -177,6 +219,12 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [] }) {
     const list = chosen();
     const what = t.dataset.b;
     if (what === 'clear') return clear();
+    if (what === 'unwatch') {
+      t.disabled = true;
+      if (await stopWatchingThem(b, list, () => (clear(), done()))) clear();
+      t.disabled = false;
+      return;
+    }
     if (what === 'owner') {
       const v = await pickPerson(t, b, null, { blank: 'No owner' });
       if (v !== undefined) bulk({ owner_id: v || null });
