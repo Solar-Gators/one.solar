@@ -16,7 +16,8 @@ computer with made-up data; nothing touches the live site. A run is private (pic
 3. **Start the hands** in the background: `node tools/usability/run.mjs serve --run=<folder>`. Wait for "The hands are ready".
 4. **Start the testers**, at most 3 at a time: the `first-time-user` agent (or a general agent with the model `haiku`), with exactly this
    prompt: `Read <the prompt.md> and do what it says.` No hint, no word about the site, no goal in your own words. Don't help one that is
-   stuck. Wait for a tester to finish before you start the next.
+   stuck. Wait for a tester to finish before you start the next. One that ended without `done` or `give-up`: `node <the hands> t03 give-up 'stopped'`, or its
+   result isn't kept.
 5. **Check:** `node tools/usability/run.mjs check --run=<folder> --transcripts=<the session's subagents folder>`. The database says who
    got there. A tester who used anything but the hands is marked and doesn't count.
 6. **Measure:** `node tools/usability/run.mjs measure --run=<folder>` counts, and lists signs (clicks that did nothing, errors, things too small…).

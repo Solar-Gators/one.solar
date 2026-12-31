@@ -14,7 +14,7 @@
  * Runs are private (pictures of the whole site): they go in the computer's temporary folder, or where --run says. Never in the repository.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -85,6 +85,7 @@ async function par() {
     console.log(`${ok ? '✓' : '✗'} ${goal.id} (${layout}): ${after.result}${after.why ? `, ${after.why}` : ''}, ${parCount(goal, layout)} steps, ${Math.round((Date.now() - began) / 1000)} s${trouble ? `\n    ${trouble}` : ''}${before.result === 'done' ? '\n    The check says "done" although nobody did anything.' : before.result === 'broken' ? `\n    The check broke on the untouched copy: ${before.why}` : ''}${ok ? '' : `\n    Pictures: ${folder}`}`);
   }
   await hands.close();
+  if (!bad && !show) rmSync(run, { recursive: true, force: true });   // (18 MB for each goal)
   process.exit(bad ? 1 : 0);
 }
 
@@ -157,7 +158,7 @@ async function report() {
   const bad = findings.flatMap((f) => faultsOf(f, testers).map((x) => `${f.id || f.title || '?'}: ${x}`));
   if (bad.length) { console.error(`findings.json isn't right yet:\n  ${bad.join('\n  ')}`); process.exit(1); }
   const now = summary(testers), was = existsSync(BASELINE) ? json(BASELINE) : null, comparison = compare(now, was?.goals);
-  const data = { date: new Date().toISOString().slice(0, 10), version: versionNow(), testers, findings, signs, comparison };
+  const data = { date: new Date().toLocaleDateString('sv'), version: versionNow(), testers, findings, signs, comparison };
   const picture = (name) => { const file = join(run, 'testers', ...name.split('/')); return existsSync(file) ? `data:image/jpeg;base64,${readFileSync(file).toString('base64')}` : null; };
   writeFileSync(join(run, 'report.html'), reportHtml(data, picture));
   save(join(run, 'report.json'), data);
@@ -168,7 +169,7 @@ async function report() {
 /** From now on the next run is compared with this one. Only names of goals and numbers go into the repository. */
 async function baseline() {
   const { testers } = json(join(runDir(), 'measure.json')), was = existsSync(BASELINE) ? json(BASELINE) : { goals: {} };
-  save(fileURLToPath(BASELINE), { date: new Date().toISOString().slice(0, 10), version: versionNow(), goals: Object.fromEntries(Object.entries({ ...was.goals, ...summary(testers) }).sort(([a], [b]) => (a < b ? -1 : 1))) });
+  save(fileURLToPath(BASELINE), { date: new Date().toLocaleDateString('sv'), version: versionNow(), goals: Object.fromEntries(Object.entries({ ...was.goals, ...summary(testers) }).sort(([a], [b]) => (a < b ? -1 : 1))) });
   console.log('Saved in tools/usability/baseline.json. Commit it with the next change.');
 }
 
