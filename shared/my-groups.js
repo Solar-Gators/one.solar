@@ -4,6 +4,7 @@
  *
  *   groupsNow(uid)          what this browser remembers, to show at once (forget.js clears it at sign-out)
  *   askGroups(db, uid)      asks the database and remembers the answer
+ *   askEarly(db, uid)       a page that knows who you are long before its menu is there: asks beside its own questions, if it's time
  *   giveGroups(uid, { … })  a page that read all of it anyway (Workbench) hands it over: nothing is asked
  *   followGroups(…)         keeps the menu right: asks when groups-due.js says it's time, once the page is done
  *   groupsFrom({ … })       which groups get a row (tests/myGroups.test.mjs)
@@ -42,7 +43,12 @@ export function groupsNow(uid) {
 }
 /** Not when they signed out meanwhile. */
 const remember = (uid, list) => { if (isHere(uid)) keep({ who: uid, at: Date.now(), list }); };
-let follower = null;
+let follower = null, early = null;
+export function askEarly(db, uid) {
+  if (!isDue(uid)) return;
+  early = askGroups(db, uid);
+  early.catch(() => {}).finally(() => { early = null; });   // couldn't ask: the next page does
+}
 export function giveGroups(uid, all) {
   const list = groupsFrom(all);
   remember(uid, list);
@@ -54,8 +60,9 @@ export function followGroups({ db, uid, inWorkbench, set }) {
   const ask = () => isDue(uid) && askGroups(db, uid).then(set).catch(() => {});   // couldn't ask: as it was
   const later = (ms) => { clearTimeout(timer); timer = setTimeout(ask, ms); };
   set(groupsNow(uid));
+  if (early) early.then(set).catch(() => {});
   whenDue(() => later(inWorkbench ? GIVES : 800));   // (several changes in a row: once)
-  if (!isDue(uid)) return;
+  if (early || !isDue(uid)) return;
   if (inWorkbench) later(GIVES);
   else if (kept() && window.requestIdleCallback) window.requestIdleCallback(ask, { timeout: 5000 });
   else ask();
@@ -67,11 +74,11 @@ const rows = async (query) => {
   return data || [];
 };
 export async function askGroups(db, uid) {
-  const places = await rows(db.from('person_org').select('subsystem_id, main').eq('user_id', uid));
-  const ids = [...new Set(places.map((p) => p.subsystem_id).filter(Boolean))];
-  const [subsystems, spaces, colors] = !ids.length ? [] : await Promise.all([
-    rows(db.from('org_subsystems').select('id, name, division_id, sort, icon, archived_at').in('id', ids)),
-    rows(db.from('pm_projects').select('key, subsystem_id, archived_at, created_at').in('subsystem_id', ids)),
+  // All at once: the subsystems and Spaces are short lists, and one wait is better than two
+  const [places, subsystems, spaces, colors] = await Promise.all([
+    rows(db.from('person_org').select('subsystem_id, main').eq('user_id', uid)),
+    rows(db.from('org_subsystems').select('id, name, division_id, sort, icon, archived_at')),
+    rows(db.from('pm_projects').select('key, subsystem_id, archived_at, created_at')),
     loadDivisionColors(db),   // the page's own, if it has them; none: slate
   ]);
   const list = groupsFrom({ places, subsystems, spaces, colors });
