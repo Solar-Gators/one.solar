@@ -15,7 +15,8 @@ has marked every topic as checked.
 | Guests, alumni, signed-out visitors, a person's AI | Nothing |
 
 The database checks this, not only the page. It isn't secret, but it isn't meant to be found by everyone either: its card and
-menu entry show to whoever Admin → Home screen says, and it isn't in the search, the Inbox or the AI's answers for others.
+menu entry show to whoever Admin → Home screen says. The search (**Ctrl + K**) finds its topics, and **Admin → Divisions & subsystems**
+has a line that leads to it, only for the people who can change it: Chief Engineers and Admins.
 
 ## Using it
 
