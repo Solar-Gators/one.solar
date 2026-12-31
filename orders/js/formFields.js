@@ -9,7 +9,6 @@
  * validates the same rules (supabase/migrations/002_form_fields.sql).
  */
 import { esc, fmtMoney, fmtPrice, fmtDate, optionChip, priorityTag, plainText } from './ui.js';
-import { companyName } from '../../shared/look.js';
 
 export const FIELD_TYPES = [
   { key: 'text', label: 'Short text' },
@@ -168,7 +167,6 @@ export const budgetPath = (config, name) => budgetChoices(config).find((c) => c.
 export function fieldOptions(field, config) {
   if (field.builtin && LIST_FIELDS[field.key]) return config[LIST_FIELDS[field.key]] || [];
   if (field.type === 'yesno') return ['Yes', 'No'];
-  if (field.key === 'vendor') return companyName(value);
   if (field.type === 'budget') return budgetChoices(config).map((c) => c.value);
   return field.options || [];
 }

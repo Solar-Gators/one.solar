@@ -80,7 +80,7 @@ test('Queue: approving in the side panel updates the list and the counts behind 
   expect(problems).toEqual([]);
 });
 
-test('Searches: "Search all of one.solar" looks straight away; People finds a position and a subsystem together', async ({ page }) => {
+test('Searches: words already in the box are looked for straight away; People finds a position and a subsystem together', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Sam Chassis', email: 'sam-chassis@ufl.edu', password: PASS }, ['subsystem_lead', 'admin']);
   await sql(page, `with d as (insert into org_divisions (name) values ('Mechanical') returning id),

@@ -9,6 +9,32 @@ const waitsForDelivery = (r) => r.kind === 'queue' && r.href === 'orders/#/treas
 export const whereTo = (r) => (waitsForDelivery(r) ? `${r.href}?show=delivery` : r.href);
 /** Its title or note in the words of the pages: the database says "awaiting delivery", the list is called "On the way". */
 export const lineWords = (text) => String(text ?? '').replace(/^(\d+ orders?) awaiting delivery$/, '$1 on the way').replace(/Awaiting delivery$/, 'On the way');
+/**
+ * The Treasurer's count: approved requests, { buy: not bought yet, sent: with the department already }, from every season. Sent is what their
+ * line in Finances says: at "Request sent" or a step after it. Who may not see Finances gets all of them as to buy.
+ */
+export async function toBuy(db) {
+  const read = async (query) => { const { data, error } = await query; if (error) throw error; return data || []; };
+  const [approved, saved] = await Promise.all([read(db.from('requests').select('id').eq('status', 'Approved')), read(db.from('app_settings').select('value').eq('key', 'ledger'))]);
+  if (!approved.length) return { buy: 0, sent: 0 };
+  const lines = await read(db.from('finance_purchases').select('request_id, dept_status').in('dept_status', sentSteps(saved[0]?.value)));
+  const sent = new Set(lines.map((l) => l.request_id));
+  const n = approved.filter((r) => sent.has(r.id)).length;
+  return { buy: approved.length - n, sent: n };
+}
+/** The steps after "To submit" that aren't bought yet, with the Treasurer's own ones (settings "ledger": orders/js/ledger.js). */
+export function sentSteps(ledger) {
+  const steps = (Array.isArray(ledger?.steps) ? ledger.steps : []).filter((s) => ['sent', 'dept_approved'].includes(s.key) || (s.counts === 'pipeline' && s.key !== 'to_submit')).map((s) => s.key);
+  return [...new Set([...steps.slice(Math.max(steps.indexOf('sent'), 0)), 'sent', 'dept_approved'])];
+}
+/** "6 requests to buy, 1 already sent"; what is 0 is left out. */
+export const buyWords = ({ buy, sent }) => {
+  const of = (n) => `${n} request${n === 1 ? '' : 's'}`;
+  return [buy && `${of(buy)} to buy`, sent && `${buy ? sent : of(sent)} already sent`].filter(Boolean).join(', ');
+};
+/** The line of my_inbox() with that count. */
+export const isToBuy = (r) => r.kind === 'queue' && r.href === 'orders/#/treasurer' && !waitsForDelivery(r);
+
 const named = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 /**
  * How far an unfinished request is and who has it now: { done, of, back, text, and one of name, mine, vendor, icon }: done of `of` steps

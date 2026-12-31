@@ -56,9 +56,12 @@ export function shortcutsDialog() {
   dialog.showModal();
 }
 
+/** A plain key, not one for a box, a dialog or a menu that is open. */
+export const freeKey = (e) => !(e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || busy());
+
 export function installShortcuts({ skip = () => false } = {}) {
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || busy() || skip()) return;
+    if (!freeKey(e) || skip()) return;
     const k = e.key;
     if (k === '?') return void (e.preventDefault(), shortcutsDialog());
     if (k === '/') {
