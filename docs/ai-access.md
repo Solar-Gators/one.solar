@@ -61,6 +61,9 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 "If someone can do or see something themselves, their AI should too." There are far more things than tools fit in a list that every chat reads, so the rest is behind three tools:
 
 - **`abilities`** finds what there is, by words or by app, and says what each takes. It shows only what this person can use right now.
+  The two best come whole, eight more in a line each. It also names the everyday tools, but none that would refuse this person. It knows other forms of a word, and other words for a thing
+  (`ai_other_words`, and `ai_tool_words` for the everyday tools). Something isn't found by what people call it? Add the word to the ability's own `words` first, and a phrase to `tools/ai-bench/phrases.mjs`.
+- **`search`** and **`team_files_find`** look a second time when nothing has all the words as typed: with their beginnings, without words like "order" or "file", and a file also by its folder. `looked_for` says so.
 - **`look_up`** uses one that reads. **`do`** uses one that changes something, or that *prepares* it: then nothing happens until the person confirms on the website.
 - `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI → What it did** names the ability.
 - What can't be done is answered with what is possible instead: another ability, another level, or the page on the website.

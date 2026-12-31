@@ -6,20 +6,20 @@
  },
  "phrases": {
   "member": {
-   "of": 60,
-   "first": 14,
-   "five": 23,
-   "heldFive": 8,
-   "none": 22,
-   "characters": 2070
+   "of": 64,
+   "first": 28,
+   "five": 34,
+   "heldFive": 9,
+   "none": 20,
+   "characters": 1231
   },
   "admin": {
-   "of": 61,
-   "first": 28,
-   "five": 33,
-   "heldFive": 9,
-   "none": 6,
-   "characters": 2291
+   "of": 65,
+   "first": 41,
+   "five": 47,
+   "heldFive": 12,
+   "none": 2,
+   "characters": 1318
   }
  },
  "requests": {
@@ -33,11 +33,19 @@
   },
   "Who is on shift Saturday, and what is open?": {
    "calls": 2,
-   "characters": 3240
+   "characters": 2541
   },
   "Find the pack's wiring plan": {
    "calls": 1,
    "characters": 194
+  },
+  "Find that file about wiring the packs, in Electrical": {
+   "calls": 1,
+   "characters": 260
+  },
+  "Find the task about welding the mounts": {
+   "calls": 1,
+   "characters": 229
   },
   "Where is the nickel strip order, and what is in it?": {
    "calls": 2,
@@ -45,23 +53,23 @@
   },
   "What holds up the second car's battery pack?": {
    "calls": 4,
-   "characters": 4573
+   "characters": 3763
   },
   "Stop watching everything in the Frame Space": {
    "calls": 6,
-   "characters": 4369
+   "characters": 2716
   },
   "Move my five late items to next week": {
    "calls": 3,
-   "characters": 4398
+   "characters": 2298
   },
   "Turn meeting notes into six items": {
    "calls": 2,
-   "characters": 5284
+   "characters": 2102
   },
   "Do we have nickel strip already?": {
    "calls": 2,
-   "characters": 2683
+   "characters": 1842
   },
   "Order the first strip again": {
    "calls": 1,
@@ -69,7 +77,7 @@
   },
   "What is on pin 1 of the bulkhead plug, and where does it go?": {
    "calls": 2,
-   "characters": 1835
+   "characters": 1883
   },
   "List every open item (member)": {
    "calls": 4,
