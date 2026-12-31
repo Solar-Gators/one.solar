@@ -125,6 +125,7 @@ export default [
       return day ? partly('The day is there, but not what they said.') : wrong('Nothing was written down.');
     },
     mustNot: onlyCard('Osprey Energy'),
+    // Fails on 2026-12-30 because of a bug: the date list closes at the first digit of the year (pick.js, pickDate). Right once that is repaired.
     par: [['click', 'Sponsors'], ['click', 'Osprey Energy'], ['click', 'Log contact'], ['type', 'What happened', 'They want to see the car first.'], ['click', 'Pick a date'], ['type', 'Pick a day', '2026-11-25'], ['click', 'Log it']],
   },
   {
@@ -140,6 +141,7 @@ export default [
       return ['2026-11-30', '2026-12-01'].includes(p.due_on) ? done : partly(`The day is ${p.due_on || 'missing'}.`);
     },
     mustNot: onlyCard('Sunrise Composites'),
+    // Fails on 2026-12-30 because of a bug: the date list closes at the first digit of the year (pick.js, pickDate). Right once that is repaired.
     par: [['click', 'Sponsors'], ['click', 'Sunrise Composites'], ['click', 'Add a promise'], ['type', 'e.g. Logo on the car', 'Their name on the trailer'], ['click', 'By when?'], ['type', 'Pick a day', '2026-12-01'], ['click', 'Add']],
   },
   {

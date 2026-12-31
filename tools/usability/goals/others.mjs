@@ -58,6 +58,6 @@ export default [
       if (n.status === 'draft' || !n.published_at) return partly('It is written, but not out yet.');
       return n.pm_item_id === w.things.items['Weigh the finished pack'].id ? done : partly('It is out, but not connected with that job.');
     },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯'], ['click', 'Share with alumni'], ['type', 'What would help', 'A scale for 60 kg'], ['scroll', 'down'], ['click', 'Put it on the Alumni page']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯'], ['click', 'Share with alumni'], ['type', 'What\'s cool about it', 'We built this battery ourselves and have to know what it weighs.'], ['type', 'What would help', 'A scale for 60 kg'], ['scroll', 'down'], ['click', 'Put it on the Alumni page']],
   },
 ];

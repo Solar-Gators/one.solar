@@ -27,7 +27,7 @@ export default [
     async mustNot(db, w) {
       return changed(w.start.answers, await answers(db), [w.things.events['Battery workday 3'].id + w.me.id]).length ? 'They answered for another day too.' : null;
     },
-    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Events'], ['wait', 1], ...(layout === 'phone' ? [['scroll', 'down']] : []), ['click', 'Can\'t make it#2'], ['type', 'Why', 'My brother gets married.'], ['key', 'Enter']],
+    par: ({ layout }) => (layout === 'phone' ? [['scroll', 'down'], ['click', 'Battery workday 3'], ['click', 'Can\'t make it'], ['type', 'Why', 'My brother gets married.'], ['key', 'Enter'], ['wait', 1]] : [['click', 'Events'], ['click', 'Can\'t make it#2'], ['type', 'Why', 'My brother gets married.'], ['key', 'Enter']]),
   },
   {
     id: 'events-i-am-here', app: 'Events', as: 'member', layouts: ['phone'], priority: 1, group: 'everyday',
@@ -61,7 +61,7 @@ export default [
       if (tue === '0220') return partly('It says "maybe" for those hours.');
       return /[12]/.test(tue) ? wrong('The hours on Tuesday are wrong.') : says(r.note, /tue/i) ? partly('Only written as a note.') : wrong('No hours are marked.');
     },
-    par: ({ layout }) => (layout === 'phone' ? [['scroll', 'down'], ['click', 'Answer'], ['scroll', 'down'], ['click', '220,135'], ['click', '220,157'], ['wait', 3]] : [['click', 'Answer'], ['click', '431,251'], ['click', '431,265'], ['wait', 3]]),
+    par: ({ layout }) => (layout === 'phone' ? [['scroll', 'down'], ['click', 'Answer'], ['scroll', 'down'], ['click', '220,135'], ['wait', 3], ['click', '220,175'], ['wait', 3]] : [['click', 'Answer'], ['click', '431,251'], ['click', '431,265'], ['wait', 3]]),
   },
   {
     id: 'events-desk', app: 'Events', as: 'member', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday',
