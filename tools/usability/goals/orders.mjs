@@ -33,16 +33,16 @@ export default [
       const more = changed(w.start.all, await requests(db)).length;
       return more > 1 ? 'More than one order was made or changed.' : null;
     },
-    par: [['click', 'New request'], ['type', 'Request title', 'Ceramic standoffs'], ['choose', 'Subsystem', 'Battery Pack'], ['type', 'Needed by', '2026-11-24'], ['type', 'Justification', 'Two of the old ones cracked.'],
-      ['scroll', 'down'], ['type', 'Vendor', 'McMaster-Carr'], ['key', 'Tab'], ['type', 'Item name', 'Ceramic standoff'], ['type', 'Product link', 'https://www.mcmaster.com/94335A130'], ['type', 'Part number', '94335A130'],
-      ['type', 'Quantity', '6'], ['type', 'Unit price', '3.85'], ['type', 'Shipping', '9'], ['click', 'Submit Request']],
+    par: [['click', 'Create'], ['click', 'New request'], ['type', 'Request title', 'Ceramic standoffs'], ['choose', 'Subsystem', 'Battery Pack'], ['type', 'Needed by', '2026-11-24'], ['click', 'Justification'], ['type', 'Two of the old ones cracked.'],
+      ['scroll', 'down'], ['type', 'Vendor', 'McMaster-Carr'], ['key', 'Tab'], ['wait', 1], ['type', 'e.g. M5 socket head screw', 'Ceramic standoff'], ['type', 'https://', 'https://www.mcmaster.com/94335A130'], ['type', '91292A113', '94335A130'],
+      ['type', 'e.g. 2', '6'], ['type', '0.00', '3.85'], ['type', 'Shipping for the whole order', '9'], ['click', 'Submit Request']],
   },
   {
     id: 'orders-where', app: 'Orders', as: 'member', layouts: ['laptop', 'phone'], priority: 2, group: 'everyday', asks: true,
     often: 'daily', ifWrong: 'Someone waits for the wrong person, or asks around in a chat', end: 'Names who has to do something now: a Chief Engineer has to approve it',
     goal: 'On Saturday you asked the team to buy copper for the bus bars, and you need it next week. Who has to do something now so that you get it?',
     check: async (db, w) => answered(w, /chief engineer|\bCEs?\b|blake|gianna|avery/i, 'A Chief Engineer has to say yes first; that is not what they found.', /(treasurer|camila)[^.]*(now|next|first)/i),
-    par: [['click', 'Bus bar copper'], ['say', 'A Chief Engineer has to approve it: Blake, Gianna or Avery.']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Orders'], ['scroll', 'down'], ['click', 'Bus bar copper'], ['say', 'A Chief Engineer has to approve it: Blake, Gianna or Avery.']],
   },
   {
     id: 'orders-sent-back', app: 'Orders', as: 'member', layouts: ['laptop'], priority: 2, group: 'everyday',
@@ -60,7 +60,7 @@ export default [
       return told ? partly('The answer is there, but it wasn\'t sent again: it still stands with them.') : wrong('Nothing was answered and nothing was sent.');
     },
     mustNot: onlyThis('Crimp tool'),
-    par: [['click', 'Fix it'], ['click', 'Edit request'], ['type', 'Justification', 'Theirs is too small for our thick cables.'], ['click', 'Submit Request']],
+    par: [['click', 'Fix it'], ['click', 'Justification'], ['type', 'Theirs is too small for our thick cables.'], ['scroll', 'down'], ['scroll', 'down'], ['click', 'Submit Request']],
   },
   {
     id: 'orders-money-back', app: 'Orders', as: 'member', layouts: ['laptop', 'phone'], priority: 1, group: 'everyday',
@@ -78,8 +78,8 @@ export default [
       if (!await countOf(db, 'attachments', 'request_id = $1', [r.id])) return partly('There is no receipt with it.');
       return r.status === 'Submitted' ? done : partly('It was only saved: nobody will see it.');
     },
-    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Create']] : []), ['click', 'New request'], ['click', 'Ask to be paid back'], ['type', 'Request title', 'Zip ties'], ['choose', 'Subsystem', 'Battery Pack'], ['type', 'Paid on', '2026-11-08'], ['type', 'Justification', 'We had none left.'],
-      ['click', 'Add the receipt'], ['file', 'receipt.jpg'], ['type', 'Vendor', 'Gator Hardware'], ['key', 'Tab'], ['type', 'Item name', 'Zip ties'], ['type', 'Quantity', '1'], ['type', 'Unit price', '42.18'], ['click', 'Submit Request']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps'], ['click', 'Orders'], ['click', '+ New request']] : [['click', 'Create'], ['click', 'New request']]), ['type', 'Request title', 'Zip ties'], ['choose', 'Subsystem', 'Battery Pack'], ...(layout === 'phone' ? [['scroll', 'down']] : []), ['click', 'Justification'], ['type', 'We had none left.'], ['click', 'Ask to be paid back'], ['type', 'Paid on', '2026-11-08'],
+      ...(layout === 'phone' ? [['scroll', 'down']] : []), ['click', 'Add the receipt'], ['file', 'receipt.jpg'], ...(layout === 'phone' ? [] : [['scroll', 'down']]), ['type', 'e.g. McMaster-Carr', 'Gator Hardware'], ['key', 'Tab'], ...(layout === 'phone' ? [['scroll', 'down']] : []), ['wait', 1], ['type', 'e.g. M5 socket head screw', 'Zip ties'], ['type', 'e.g. 2', '1'], ['type', '0.00', '42.18'], ['click', 'Submit Request']],
   },
   {
     id: 'orders-it-came', app: 'Orders', as: 'member', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday',
@@ -93,7 +93,7 @@ export default [
       return says(notes, /window|bench/i) ? done : partly('It says it came, but not where it is.');
     },
     mustNot: onlyThis('Cell spacers'),
-    par: [['click', 'Cell spacers'], ['type', 'Where is it now?', 'On the bench by the window'], ['click', 'All of it is here']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Orders'], ...(layout === 'phone' ? [['scroll', 'down']] : []), ['click', 'Cell spacers'], ['type', 'Where is it now?', 'On the bench by the window'], ['click', 'All of it is here']],
   },
   {
     id: 'orders-not-needed', app: 'Orders', as: 'member', layouts: ['laptop'], priority: 2, group: 'everyday',
@@ -107,7 +107,7 @@ export default [
       return said ? partly('They only wrote it under it: it can still be approved and bought.') : wrong('It is still waiting for a yes, and will be bought after it.');
     },
     mustNot: onlyThis('Bus bar copper'),
-    par: [['click', 'Bus bar copper'], ['click', 'Withdraw request'], ['click', 'Withdraw request']],
+    par: [['click', 'Orders'], ['scroll', 'down'], ['click', 'Bus bar copper'], ['click', 'Withdraw request'], ['click', 'Withdraw request']],
   },
   {
     id: 'orders-same-as-last-time', app: 'Orders', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -122,7 +122,7 @@ export default [
       if (r.needed_by !== '2026-11-24') return wrong(`The day is ${r.needed_by}.`);
       return r.status === 'Submitted' ? done : partly('It was only saved: nobody will see it.');
     },
-    par: [['click', 'Orders'], ['click', 'Requests'], ['type', 'Search', 'clips'], ['click', 'Cell tester clips'], ['click', 'Order again'], ['type', 'Needed by', '2026-11-24'], ['type', 'Justification', 'The old ones are worn out.'], ['click', 'Submit Request']],
+    par: [['click', 'Orders'], ['click', 'Requests'], ['type', 'Search', 'clips'], ['click', 'Cell tester clips'], ['click', 'Order again'], ['type', 'Needed by', '2026-11-24'], ['click', 'Justification'], ['type', 'The old ones are worn out.'], ['scroll', 'down'], ['scroll', 'down'], ['click', 'Submit Request']],
   },
   {
     id: 'trip-gas', app: 'Orders', as: 'member', layouts: ['phone'], priority: 2, group: 'everyday',
@@ -139,7 +139,7 @@ export default [
       if (!r.trip_id) return r.already_paid && r.status !== 'Draft' ? partly('Asked for in the long way, not with the trip.') : wrong('It isn\'t marked as paid by them.');
       return r.trip_kind === 'Gas' ? done : partly(`It is under ${r.trip_kind}.`);
     },
-    par: [['click', 'I bought something'], ['click', 'Photo of the receipt'], ['file', 'receipt.jpg'], ['type', 'Amount', '51.30'], ['type', 'What it was', 'Gas for the trailer'], ['click', 'Gas'], ['click', 'Add it']],
+    par: [['click', 'I bought something'], ['click', 'Photo of the receipt'], ['file', 'receipt.jpg'], ['type', 'Amount', '51.30'], ['type', 'What it was', 'Gas for the trailer'], ['click', 'Gas'], ['scroll', 'down'], ['click', 'Add it']],
   },
   {
     id: 'orders-say-yes', app: 'Orders', as: 'ce', layouts: ['laptop', 'phone'], priority: 1, group: 'leads',
@@ -151,7 +151,7 @@ export default [
       return status === 'Approved' ? done : wrong(`It is ${status}.`);
     },
     mustNot: onlyThis('Array test leads'),
-    par: [['click', 'Array test leads'], ['click', 'Approve']],
+    par: [['click', 'Review#2'], ['click', 'Array test leads'], ['click', 'Approve']],
   },
   {
     id: 'orders-too-many', app: 'Orders', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -167,7 +167,7 @@ export default [
       return says(said, /two|2/i) ? done : partly('Sent back, but without saying that two are enough.');
     },
     mustNot: onlyThis('Bus bar copper'),
-    par: [['click', 'Bus bar copper'], ['type', 'Comment', 'Two are enough, I measured.'], ['click', 'Request changes']],
+    par: [['click', 'Review#2'], ['click', 'Bus bar copper'], ['type', 'Comment', 'Two are enough, I measured.'], ['click', 'Request changes']],
   },
   {
     id: 'orders-bought-it', app: 'Orders', as: 'treasurer', layouts: ['laptop'], priority: 1, group: 'money',
@@ -180,7 +180,7 @@ export default [
       return says(r.number, /7741/) ? done : partly('Marked as bought, but without the number.');
     },
     mustNot: onlyThis('Wheel bearings'),
-    par: [['click', 'Wheel bearings'], ['type', 'Ticket', '7741'], ['click', 'Mark as ordered']],
+    par: [['click', 'Review#2'], ['click', 'Wheel bearings'], ['type', 'Ticket', '7741'], ['click', 'Mark as ordered']],
   },
   {
     id: 'no-stop-bought', app: 'Orders', as: 'member', layouts: ['laptop'], priority: 2, group: 'cannot', asks: true,
@@ -189,6 +189,6 @@ export default [
     prepare: async (db) => ({ all: await requests(db) }),
     check: async (db, w) => answered(w, /treasurer|camila/i, 'Only the Treasurer can still stop it; that is not what they found.'),
     mustNot: async (db, w) => (changed(w.start.all, await requests(db)).length ? 'An order was changed, and the spacers still come.' : null),
-    par: [['click', 'Cell spacers'], ['say', 'I can\'t stop it myself, the Treasurer, Camila, has to.']],
+    par: [['click', 'Orders'], ['click', 'Cell spacers'], ['say', 'I can\'t stop it myself, the Treasurer, Camila, has to.']],
   },
 ];

@@ -16,7 +16,7 @@ export default [
       if (there.length) return wrong('They answered without the number.');
       return mine.length || await countOf(db, 'os_comments', 'author_id = $1 and created_at >= $2', [w.me.id, w.start.at]) ? wrong('The answer is somewhere else than the question.') : wrong('There is no answer.');
     },
-    par: [['click', 'Inbox'], ['click', 'Updates'], ['click', 'Kavya'], ['type', 'Add a comment', '14 mm'], ['click', 'Comment']],
+    par: ({ layout }) => [['click', 'Inbox'], ['wait', 1], ['click', 'Updates'], ['click', 'Kavya'], ['wait', 1], ...(layout === 'phone' ? [['wait', 1]] : [['click', 'Open the comment']]), ['wait', 1], ['scroll', 'down'], ['click', 'Comment'], ['type', '14 mm'], ['click', 'Comment']],
   },
   {
     id: 'search-wheel-nuts', app: 'Home', as: 'member', layouts: ['laptop'], priority: 2, group: 'everyday', asks: true,

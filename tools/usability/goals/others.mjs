@@ -23,7 +23,7 @@ export default [
     often: 'monthly', ifWrong: 'Two groups build the same thing, or nobody does', end: 'Says Electrical',
     goal: 'You have an idea for the screens that show the driver the speed. Two groups say that it is theirs: the ones who do the cockpit and the ones who do the electronics. Which part of the team decides about them?',
     check: async (db, w) => answered(w, /electric/i, 'It is Electrical; that is not what they found.', /not electric/i),
-    par: [['click', 'CE Scope Map'], ['click', 'Displays'], ['say', 'Electrical owns it.']],
+    par: [['click', 'CE Scope Map'], ['type', 'Find a topic', 'display'], ['say', 'Electrical owns it.']],
   },
   {
     id: 'scope-somebody-else', app: 'CE Scope Map', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -35,7 +35,7 @@ export default [
       return owner === 'vd' ? done : wrong(owner === 'electrical' ? 'It is still the electrical people\'s.' : 'It is somebody else\'s now.');
     },
     mustNot: async (db, w) => (changed(w.start.topics, await topics(db), ['brake-sensing']).length ? 'Something else on it changed too.' : null),
-    par: [['click', 'CE Scope Map'], ['click', 'Brake Sensing'], ['click', 'Edit'], ['choose', 'Who owns it', 'Vehicle Dynamics'], ['click', 'Save']],
+    par: [['click', 'CE Scope Map'], ['type', 'Find a topic', 'brake sens'], ['key', 'Enter'], ['click', 'Edit'], ['choose', 'Who owns it', 'Vehicle Dynamics'], ['click', 'Save']],
   },
   {
     id: 'admin-shop-closed', app: 'Admin', as: 'admin', layouts: ['laptop'], priority: 2, group: 'admin',
@@ -45,7 +45,7 @@ export default [
       const all = (await db.q('select key, value::text as v from app_settings')).filter((s) => says(s.v, /25/) && says(s.v, /shop|building|closed|locked/i) && says(s.v, /nov/i));
       return all.some((s) => ['appearance', 'general'].includes(s.key)) ? done : all.length ? partly('It is written somewhere, but not on top.') : wrong('Nobody sees it.');
     },
-    par: [['click', 'Admin'], ['click', 'Banner'], ['type', 'Banner message', 'The shop is closed from 25 to 29 November.'], ['click', 'Save']],
+    par: [['click', 'Admin'], ['click', 'Banner'], ['type', 'On top of every app', 'The shop is closed from 25 to 29 November.'], ['click', 'Save']],
   },
   {
     id: 'alumni-big-scale', app: 'Alumni hub', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',
