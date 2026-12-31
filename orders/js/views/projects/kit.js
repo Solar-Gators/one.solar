@@ -16,6 +16,7 @@ import { dateChip, face, initials, kindTile, loadDivisionColors, noOwner, rememb
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
 import { supabase } from '../../supabase.js';
+import { giveGroups } from '../../../../shared/my-groups.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
@@ -58,6 +59,8 @@ export async function loadBase({ fresh = false } = {}) {
     base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions(), pm.subsystems(), pm.myCaps(),
       pm.myOrg(auth.user?.id), pm.kinds()])
       .then(([projects, programs, profiles, divisions, subsystems, caps, myOrg, kinds]) => {
+        // The side menu's rows for your own groups come from the same reading: it asks nothing itself here
+        if (auth.user) loadDivisionColors(supabase).then((colors) => giveGroups(auth.user?.id, { places: myOrg, subsystems, spaces: projects, colors })).catch(() => {});
         const people = profiles.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
         return {
           projects, programs, people, divisions, subsystems, caps, me: auth.user?.id, kinds,

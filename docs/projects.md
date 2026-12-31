@@ -40,7 +40,7 @@ you were on the page (`orders/js/wayBack.js`).
 
 **Your own group.** Each subsystem you're in has a row under My work in the side menu, on every page: it opens that subsystem's Space. From
 four on there are two rows and "2 more"; the Space you're in always has a row. No row for a subsystem whose Space is archived or not
-yours to see. A change of subsystem shows on the next page (`shared/my-groups.js`).
+yours to see. What you change yourself shows at once; what somebody else changes, within half an hour (`shared/my-groups.js`).
 
 **Comments:** Enter posts, Shift+Enter starts a new line (`orders/js/enterPosts.js`, the same in every app's Activity). On a
 touch keyboard Enter is a new line and the button posts.

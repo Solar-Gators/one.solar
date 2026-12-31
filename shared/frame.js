@@ -26,7 +26,7 @@ import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
 import { keepTrips, tripsNow } from './trip-open.js';
-import { askGroups, groupsNow, placeGroups } from './my-groups.js';
+import { followGroups, placeGroups } from './my-groups.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -422,16 +422,10 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
   };
   addEventListener('hashchange', () => (setCreate(false), setDrawer(false), markCurrent()));
 
-  // ---- your own groups, under My work: what this browser remembers at once, and what's true now when the page is done ----
+  // ---- your own groups, under My work: what this browser remembers at once; asked again now and then ----
   const myWork = side.querySelector('.os-places > a[title="My work"]');
   const myGroups = mine?.uid && myWork ? placeGroups(side, { after: myWork, inWorkbench: app === 'projects', onGo: () => setDrawer(false) }) : null;
-  if (myGroups) {
-    const had = groupsNow(mine.uid);
-    myGroups.set(had);
-    const ask = () => askGroups(mine.db, mine.uid).then(myGroups.set).catch(() => {});   // couldn't ask: as it was
-    if (had.length && window.requestIdleCallback) window.requestIdleCallback(ask, { timeout: 5000 });
-    else ask();
-  }
+  if (myGroups) followGroups({ ...mine, inWorkbench: app === 'projects', set: myGroups.set });
 
   // ---- laptops: collapse the sidebar to a strip of icons (remembered on this device; "[" toggles it) ----
   const MINI = 'onesolar:side-mini';

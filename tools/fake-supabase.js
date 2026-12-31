@@ -16,6 +16,7 @@
  *   await fakeReset()   // wipe all local data
  */
 import { pack, unpack } from '/tools/fake-wire.js';
+import { sawAnswer } from '/shared/groups-due.js';
 
 /**
  * The browser tests: tools/dev-server.mjs answers with true here, and Postgres runs beside it (tools/fake-databases.mjs) instead of
@@ -355,6 +356,7 @@ const authApi = {
     if (user.banned) return { data: {}, error: { message: 'User is banned' } };
     if (!user.email_confirmed_at && fakeConfirm()) return { data: {}, error: { message: 'Email not confirmed' } };
     delete user.banned;
+    sawAnswer('/token?grant_type=password');
     setSession({ user }, 'SIGNED_IN');
     return { data: { session }, error: null };
   },
@@ -541,6 +543,7 @@ export const supabase = {
         const [set] = (await db.query(`select bool_or(proretset) as s from pg_proc where proname = $1 and pronamespace = 'public'::regnamespace`, [fn])).rows;
         if (set?.s) return { data: (await db.query(`select * from ${call}`, values)).rows, error: null };
         const { rows } = await db.query(`select ${call} as result`, values);
+        sawAnswer(`/rpc/${fn}`);   // as person-lock.js does for the real one
         return { data: rows[0]?.result ?? null, error: null };
       });
     } catch (e) {

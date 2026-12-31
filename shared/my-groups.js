@@ -4,19 +4,22 @@
  *
  *   groupsNow(uid)          what this browser remembers, to show at once (forget.js clears it at sign-out)
  *   askGroups(db, uid)      asks the database and remembers the answer
+ *   giveGroups(uid, { … })  a page that read all of it anyway (Workbench) hands it over: nothing is asked
+ *   followGroups(…)         keeps the menu right: asks when groups-due.js says it's time, once the page is done
  *   groupsFrom({ … })       which groups get a row (tests/myGroups.test.mjs)
  *   placeGroups(…)          puts the rows in the side menu: { set(groups), light() }
  *
- * A subsystem without a Space, or with one you can't open or that is archived, has no row. No page waits for this: it's asked
- * when the page is done, so a change shows on the next one at the latest.
+ * A subsystem without a Space, or with one you can't open or that is archived, has no row. No page waits for this. A change
+ * somebody else makes shows within half an hour, your own at once.
  */
 import { icon } from './icons.js';
 import { appUrl } from './onesolar.js';
-import { kindTile, subsystemIcon, toneOf } from './look.js';
+import { kindTile, loadDivisionColors, subsystemIcon, toneOf } from './look.js';
 import { isHere } from './forget.js';
+import { isDue, keep, kept, whenDue } from './groups-due.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const KEY = 'onesolar:groups';
+const GIVES = 10_000;   // in Workbench: how long its own reading may take before the menu asks for itself
 
 /**
  * places: my person_org rows · subsystems, spaces (pm_projects): the ones I may read · colors: division_colors()
@@ -34,10 +37,28 @@ export function groupsFrom({ places = [], subsystems = [], spaces = [], colors =
 }
 
 export function groupsNow(uid) {
-  try {
-    const had = JSON.parse(localStorage.getItem(KEY));
-    return had?.who === uid && Array.isArray(had.list) ? had.list : [];
-  } catch { return []; }
+  const had = kept();
+  return had?.who === uid && Array.isArray(had.list) ? had.list : [];
+}
+/** Not when they signed out meanwhile. */
+const remember = (uid, list) => { if (isHere(uid)) keep({ who: uid, at: Date.now(), list }); };
+let follower = null;
+export function giveGroups(uid, all) {
+  const list = groupsFrom(all);
+  remember(uid, list);
+  if (follower?.uid === uid) follower.set(list);
+}
+export function followGroups({ db, uid, inWorkbench, set }) {
+  follower = { uid, set };
+  let timer = 0;
+  const ask = () => isDue(uid) && askGroups(db, uid).then(set).catch(() => {});   // couldn't ask: as it was
+  const later = (ms) => { clearTimeout(timer); timer = setTimeout(ask, ms); };
+  set(groupsNow(uid));
+  whenDue(() => later(inWorkbench ? GIVES : 800));   // (several changes in a row: once)
+  if (!isDue(uid)) return;
+  if (inWorkbench) later(GIVES);
+  else if (kept() && window.requestIdleCallback) window.requestIdleCallback(ask, { timeout: 5000 });
+  else ask();
 }
 
 const rows = async (query) => {
@@ -51,10 +72,10 @@ export async function askGroups(db, uid) {
   const [subsystems, spaces, colors] = !ids.length ? [] : await Promise.all([
     rows(db.from('org_subsystems').select('id, name, division_id, sort, icon, archived_at').in('id', ids)),
     rows(db.from('pm_projects').select('key, subsystem_id, archived_at, created_at').in('subsystem_id', ids)),
-    rows(db.rpc('division_colors')).catch(() => []),   // without: slate
+    loadDivisionColors(db),   // the page's own, if it has them; none: slate
   ]);
   const list = groupsFrom({ places, subsystems, spaces, colors });
-  if (isHere(uid)) try { localStorage.setItem(KEY, JSON.stringify({ who: uid, list })); } catch { /* storage blocked: the next page asks */ }
+  remember(uid, list);
   return list;
 }
 

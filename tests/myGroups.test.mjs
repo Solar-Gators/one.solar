@@ -22,9 +22,11 @@ globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v)
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.addEventListener = () => {};
 globalThis.document = { documentElement: { setAttribute() {} } };
+globalThis.window = globalThis;
 globalThis.location = { href: 'http://localhost/', pathname: '/', hash: '' };
-const { askGroups, groupsFrom, groupsNow, rowsFor, spaceAt } = await import('../shared/my-groups.js');
-const { browserOf } = await import('../shared/forget.js');
+const { askGroups, followGroups, giveGroups, groupsFrom, groupsNow, rowsFor, spaceAt } = await import('../shared/my-groups.js');
+const { browserOf, forgetPerson } = await import('../shared/forget.js');
+const { isDue, sawAnswer } = await import('../shared/groups-due.js');
 
 const sub = (id, more) => ({ id, name: id, division_id: 'd1', sort: 0, archived_at: null, ...more });
 const space = (key, subsystem_id, more) => ({ key, subsystem_id, archived_at: null, created_at: '2026-09-01', ...more });
@@ -86,4 +88,44 @@ await test('somebody without a group costs one question', async () => {
   assert.deepEqual(await askGroups(none, 'u2'), []);
   assert.deepEqual(none.asked, ['person_org']);
 });
+await test('asked at most every 30 minutes; again after a sign-in, a change to groups, subsystems or a Space, and for somebody else', async () => {
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    browserOf('u3');
+    const tables = { person_org: [place('Battery', true)], org_subsystems: [sub('Battery')], pm_projects: [space('BAT', 'Battery')] };
+    const page = async () => { const d = db(tables), seen = []; followGroups({ db: d, uid: 'u3', inWorkbench: false, set: (l) => seen.push(l.length) }); await new Promise((ok) => setTimeout(ok, 5)); return [d.asked.length, seen.at(-1)]; };
+    assert.deepEqual(await page(), [3, 1]);
+    now += 29 * 60_000;
+    assert.deepEqual(await page(), [0, 1]);
+    now += 60_000;
+    assert.deepEqual(await page(), [3, 1]);
+    for (const fn of ['set_person_org', 'person_save', 'pm_save_project', 'org_archive_subsystem', 'org_subsystem_icon']) {
+      sawAnswer(`https://db.example/rest/v1/rpc/${fn}`);
+      assert.equal(isDue('u3'), true, fn);
+      assert.equal(groupsNow('u3').length, 1, 'still shown');
+      assert.equal((await page())[0], 3, fn);
+    }
+    for (const signIn of ['token?grant_type=password', 'verify']) {
+      sawAnswer(`https://db.example/auth/v1/${signIn}`);
+      assert.equal((await page())[0], 3, signIn);
+    }
+    for (const other of ['rest/v1/rpc/pm_save_view', 'rest/v1/rpc/org_choose_leads', 'rest/v1/person_org?select=*', 'auth/v1/token?grant_type=refresh_token']) sawAnswer(`https://db.example/${other}`);
+    assert.deepEqual(await page(), [0, 1]);
+    assert.equal(isDue('u4'), true);
+  } finally { Date.now = real; }
+});
+await test('Workbench hands over what it read: the menu asks nothing; nothing is kept after signing out', async () => {
+  browserOf('u5');
+  const d = db({}), seen = [];
+  followGroups({ db: d, uid: 'u5', inWorkbench: true, set: (l) => seen.push(l.length) });
+  giveGroups('u5', { places: [place('Battery')], subsystems: [sub('Battery')], spaces: [space('BAT', 'Battery')] });
+  assert.deepEqual([d.asked, seen, isDue('u5')], [[], [0, 1], false]);
+  await forgetPerson().catch(() => {});
+  assert.equal(kept.has('onesolar:groups'), false);
+  giveGroups('u5', { places: [] });
+  assert.equal(kept.has('onesolar:groups'), false);
+});
 console.log(`\n${passed} passed`);
+process.exit();   // (Workbench's 10 seconds are still counting)
