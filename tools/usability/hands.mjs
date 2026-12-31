@@ -237,7 +237,7 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     click: async (t, what, twice) => {
       const i = target(t, what ?? no('Click what? Give a number.'));
       t.target = i;
-      if (i.select) { await t.page.keyboard.press('Escape'); await about(t, i.n, (e) => e.focus()); const all = await optionsOf(t, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
+      if (i.select) { await about(t, i.n, (e) => e.focus()); const all = await optionsOf(t, i.n); t.notes.push(`The list opens: ${all.slice(0, 40).join(' | ')}${all.length > 40 ? ` … and ${all.length - 40} more` : ''}. Take one with: choose ${i.n} 'words'`); return; }
       await press(t, i.point, /^(twice|double|2)$/.test(twice || '') ? 2 : 1);
     },
     type: async (t, ...words) => {

@@ -14,7 +14,7 @@
  * Runs are private (pictures of the whole site): they go in the computer's temporary folder, or where --run says. Never in the repository.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -120,7 +120,8 @@ async function prepare() {
 
 async function check() {
   const run = runDir(), goals = await loadGoals(), from = flag('transcripts'), out = [];
-  const transcripts = from ? readdirSync(from).filter((f) => f.endsWith('.jsonl')).map((f) => readFileSync(join(from, f), 'utf8')) : [];
+  const began = Math.min(Infinity, ...idsIn(run).map((id) => join(run, 'testers', id, 'prompt.md')).filter((f) => existsSync(f)).map((f) => statSync(f).mtimeMs));
+  const transcripts = from ? readdirSync(from).filter((f) => f.endsWith('.jsonl') && statSync(join(from, f)).mtimeMs >= began).map((f) => readFileSync(join(from, f), 'utf8')).filter((x) => x.includes('hands.mjs')) : [];   // a long session's folder holds hundreds
   for (const id of idsIn(run)) {
     const folder = join(run, 'testers', id), plan = json(join(folder, 'tester.json')), goal = goals.find((g) => g.id === plan.goal);
     const t = { id, goal: plan.goal, app: goal?.app, as: goal?.as, layout: plan.layout, goalText: goal?.goal };
