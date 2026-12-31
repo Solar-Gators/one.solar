@@ -51,7 +51,7 @@ function whoHTML(e) {
 const SAID = { yes: "You're going", maybe: 'Maybe', no: "You can't make it" };
 const SHIFT = { yes: 'Your shift', pending: 'Your shift, not confirmed yet', requested: 'Waiting for approval', proposed: 'Offered to you' };
 function answerHTML(e) {
-  if (e.ask) return `<span class="week-do"><button type="button" class="btn btn-sm" data-coming="yes" aria-label="${esc(`I'm coming: ${e.title}`)}">I'm coming</button><button type="button" class="btn btn-sm" data-coming="no" aria-label="${esc(`Can't: ${e.title}`)}">Can't</button></span>`;
+  if (e.ask) return `<span class="week-do"><button type="button" class="btn btn-sm" data-coming="yes" aria-label="${esc(`Going: ${e.title}`)}">Going</button><button type="button" class="btn btn-sm" data-coming="no" aria-label="${esc(`Can't: ${e.title}`)}">Can't</button></span>`;
   const words = (e.kind === 'shift' ? SHIFT : SAID)[e.going];
   return words ? `<span class="week-said">${e.going === 'yes' ? icon('check', 15) : ''}${esc(words)}</span>` : '';
 }

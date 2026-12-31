@@ -150,7 +150,7 @@ export function mountAppSwitcher({ after = document.querySelector('.topbar .bran
     <div class="os-switch-pop" id="os-switch-pop" role="dialog" aria-label="Switch app" hidden>
       <input type="search" placeholder="Find an app…" aria-label="Find an app" autocomplete="off" spellcheck="false">
       <div class="os-switch-grid"></div>
-      <div class="os-switch-foot"><a href="${esc(appUrl(''))}">All apps · one.solar home</a><button type="button" class="os-switch-k" title="Search everything">Search · ${esc(PALETTE_KEY)}</button></div>
+      <div class="os-switch-foot"><a href="${esc(appUrl(''))}">All apps · Today</a><button type="button" class="os-switch-k" title="Search everything">Search · ${esc(PALETTE_KEY)}</button></div>
 
     </div>`;
   after.after(wrap);

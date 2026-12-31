@@ -1607,6 +1607,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .title-items { color: var(--muted); }
 .title-items { font-size: 13px; }
 .rcv-short { display: none; }
+.said-beside { display: none; }
 @media (min-width: 761px) {
   :is(.request-cards, .archive-table):not(.is-stacked) td.cell-primary:has(> .title-line) { max-width: 0; }
   :is(.request-cards, .archive-table) th:is([data-col="title"], .th-item) { width: 34%; min-width: 220px; }
@@ -1616,6 +1617,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .request-cards:not(.is-stacked) td .os-person { max-width: 100%; }
   .request-cards:not(.is-stacked) td .os-person > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .request-cards .said-status, .request-cards .said-above.is-bare { display: none; }
+  .said-beside { display: inline; }
   .rcv-long { display: none; }
   .rcv-short { display: inline; }
 }

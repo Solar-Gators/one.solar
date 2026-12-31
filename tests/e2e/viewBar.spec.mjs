@@ -37,6 +37,16 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
   await at('calendar');
   await reach([...QUICK, '[data-f=q]', '[data-mode=month]', '[data-new-event]'], [...FILTERS, '[data-work]']);
 
+  // "/" goes to the page's own search box; a page without one opens the site's search
+  await at('board');
+  await page.keyboard.press('/');
+  await expect(page.locator('.view-bar [data-f=q]')).toBeFocused();
+  await at('overview', '.pm-tabs');
+  await expect(page.locator('#app input[type="search"]')).toHaveCount(0);
+  await page.keyboard.press('/');
+  await expect(page.locator('.os-pal input')).toBeFocused();
+  await page.keyboard.press('Escape');
+
   // a choice draws the page again: the panel stays, the cursor too, and the button says it
   await at('board');
   await button.click();

@@ -15,6 +15,7 @@ import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
+import { againIn, loadError } from '../tryAgain.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -378,7 +379,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   }
 
   const logTable = () => {
-    if (logError) return errorBox(logError);
+    if (logError) return loadError(logError, 'the messages that were sent');
     if (!log.length) return '<p class="empty small">Nothing sent yet.</p>';
     return `<p class="muted small">A message that doesn't go out is tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then marked failed.
         "Handed to Teams" means Teams took it. one.solar can't see whether it arrived. After a year, a message's address and text are cleared.</p>
@@ -406,6 +407,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   };
   const drawLog = () => {
     el.querySelector('#log').innerHTML = logTable();
+    againIn(el.querySelector('#log'), reloadLog);
     el.querySelector('#retry-all').hidden = !log.some(needsRetry);
   };
 

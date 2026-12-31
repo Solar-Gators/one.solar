@@ -13,6 +13,7 @@ import { vendorTile } from '../../../shared/look.js';
 import { logoKey, refreshLogos } from '../../../shared/logos.js';
 import { logoPicture, planImport, readRows, PICTURE_TYPES } from '../../../shared/logo-files.js';
 import { toast } from '../../../shared/toast.js';
+import { loadError } from '../tryAgain.js';
 
 const SHOWN = { vendor: 'vendor', sponsor: 'sponsor', fund: 'funding' };
 const ORDER = ['vendor', 'sponsor', 'fund'];
@@ -36,7 +37,7 @@ export async function renderAdminLogos(el) {
   try {
     await load();
   } catch (err) {
-    el.innerHTML = `${head}${errorBox(err)}`;
+    el.innerHTML = `${head}${loadError(err, 'the logos')}`;
     return;
   }
 

@@ -19,6 +19,7 @@ import { appUrl } from '../../../shared/onesolar.js';
 import { describeLinks } from '../related.js';
 import { spaceNames } from '../spaceNames.js';
 import { toast } from '../../../shared/toast.js';
+import { TRY_AGAIN } from '../tryAgain.js';
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const ok = (res) => {
@@ -191,7 +192,7 @@ function tabBody(tab, p, only = '') {
 
 function tabRows(tab, p) {
   const none = (msg) => `<div class="empty">${esc(msg)}</div>`;
-  const cant = none("This couldn't be loaded. Reload the page to try again.");
+  const cant = `<div class="empty" role="alert">This couldn't be loaded. ${TRY_AGAIN}</div>`;
   if (tab === 'work') {
     if (!p.work) return cant;
     const handOff = p.mayHandOver ? `<p><button type="button" class="btn btn-sm" data-hand-over>${p.me ? 'Hand over what you hold…' : 'Hand over their work…'}</button></p>` : '';

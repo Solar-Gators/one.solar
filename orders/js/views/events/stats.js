@@ -90,7 +90,7 @@ function filterBar(b, f, events, tab) {
     <label>Role <select name="role">${opt('', 'All', !f.role)}${b.positions.map((r) => opt(r.key, r.label, r.key === f.role)).join('')}</select></label>` : ''}
     <div class="ev-cat-filter" role="group" aria-label="Categories"><span>Categories</span>${b.categories.filter((c) => !c.archived_at).map((c) =>
       `<label class="pm-check"><input type="checkbox" name="category" value="${esc(c.id)}" ${f.categories.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
-    <label class="pm-check"><input type="checkbox" name="noIsExcused" ${f.noIsExcused ? 'checked' : ''}> "Can't make it" counts as excused</label>
+    <label class="pm-check"><input type="checkbox" name="noIsExcused" ${f.noIsExcused ? 'checked' : ''}> "Can't" counts as excused</label>
     ${tab === 'groups' ? `<label>By <select name="groupBy">${opt('both', 'Division, then subsystem', f.groupBy === 'both')}${opt('division', 'Division', f.groupBy === 'division')}${opt('subsystem', 'Subsystem', f.groupBy === 'subsystem')}</select></label>
       <label>Threshold <input type="number" name="threshold" min="0" max="100" step="5" value="${esc(f.threshold)}"> %</label>` : ''}
     <button type="button" class="link-btn" data-reset>Reset all filters</button>

@@ -35,6 +35,7 @@ import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
 import { askHints, hintItem, hintLine } from '../requestHints.js';
+import { TRY_AGAIN } from '../tryAgain.js';
 import '../textPictures.js';   // pictures in its texts
 
 /** Copy buttons (for pasting into purchasing forms) go to whoever Admin → Request page says. */
@@ -534,7 +535,7 @@ const goesOver = (r, budget) => !!budget && budget.used + (r.status === STATUS.S
 /** Budget for this request's cost center / subsystem (only for people who see Finances, 125). */
 function budgetNote(r, config, budget) {
   if (!budget) return '';
-  if (budget.unknown) return '<div class="budget-note is-near" data-missed>Couldn\'t check the budget. Reload the page before you decide.</div>';
+  if (budget.unknown) return `<div class="budget-note is-near" role="alert" data-missed>Couldn't check the budget. Try again before you decide. ${TRY_AGAIN}</div>`;
   const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
   const after = budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0);

@@ -7,6 +7,7 @@
 import { supabase } from '../supabase.js';
 import { auth } from '../auth.js';
 import { esc, errorBox } from '../ui.js';
+import { againIn, loadError } from '../tryAgain.js';
 
 const ok = ({ data, error }) => {
   if (error) throw error;
@@ -143,6 +144,7 @@ export async function accountOrgSection(el, config) {
       ${orgEditorHTML(org, auth.user.id)}`;
     bindOrgEditors(box, org);
   } catch (e) {
-    box.innerHTML = `<h2>Division & subsystems</h2>${errorBox(e)}`;
+    box.innerHTML = `<h2>Division & subsystems</h2>${loadError(e, 'your division and subsystems')}`;
+    againIn(box, () => accountOrgSection(el, config));
   }
 }

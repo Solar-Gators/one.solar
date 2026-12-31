@@ -860,7 +860,7 @@ body:has(.pm-bulkbar:not([hidden])) .pm-toast { bottom: 84px; }
 .pm-g-panel-label { color: var(--muted); font-size: 13px; }
 .pm-g-panel .field { margin-top: 6px; }
 
-/* command bar */
+/* picking a Space first */
 .pm-cmd { width: min(620px, calc(100vw - 32px)); max-height: min(560px, 80vh); padding: 0; margin-top: 12vh; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text);
   box-shadow: 0 24px 60px rgba(0, 0, 0, .3); overflow: hidden; }
 .pm-cmd[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -876,7 +876,6 @@ body:has(.pm-bulkbar:not([hidden])) .pm-toast { bottom: 84px; }
 .pm-cmd-group { padding: 8px 12px 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .pm-cmd-none { padding: 14px; color: var(--muted); }
 .pm-cmd-foot { display: flex; justify-content: space-between; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--border-soft); font-size: 12.5px; color: var(--muted); }
-.pm-cmd-help { border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .pm-keys { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pm-keys td { padding: 5px 6px; border-bottom: 1px solid var(--border-soft); }
 .pm-keys td:first-child { white-space: nowrap; width: 1%; }
@@ -1180,6 +1179,12 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 }
 /* The columns: how far a card there is, and what's finished steps back */
 .pm-kanban .kanban-col h2 { display: flex; align-items: center; gap: 7px; }
+.pm-col-shape { display: contents; }   /* only the color of its tone, as the status has in a list */
+.pm-col-shape > span.os-shape { color: inherit; }
+.pm-col-shape.tone-red-strong > span.os-shape { color: #b42318; }
+.pm-col-shape.tone-orange-strong > span.os-shape { color: #d85a10; }
+.pm-col-shape.tone-green-strong > span.os-shape { color: #17803d; }
+.pm-col-shape.tone-navy-strong > span.os-shape { color: var(--navy); }
 .pm-kanban .kanban-col.kind-done { background: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
 .pm-kanban .kind-done .kcard:not(:hover, :focus-within) { opacity: .78; }
 
@@ -1480,7 +1485,6 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
 .pm-found { color: var(--muted); font-size: 12.5px; font-weight: 400; line-height: 1.4; margin-top: 3px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pm-found mark { background: #ffe08a; color: #1c2733; border-radius: 2px; padding: 0 1px; }
 .kcard .pm-found { margin: 0; }
-.pm-cmd-row .pm-found { display: block; white-space: nowrap; text-overflow: ellipsis; margin-top: 1px; }
 .pm-card-wait { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .pm-comment-form .form-actions { margin-top: 8px; }
 /* The card under an item's title (itemTop.js): where it stands and what to press. It is as wide as the page or the side panel */

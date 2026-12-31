@@ -70,6 +70,9 @@ export async function renderBoard(el, scope) {
     const kinds = c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.category);
     return { category: ['todo', 'done'].find((k) => kinds.length && kinds.every((x) => x === k)) || 'doing' };
   }));
+  // … in the color its status has in a list; several statuses of different colors keep the plain one
+  const colorOf = (c) => { const all = new Set(c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.color || 'gray')); return all.size === 1 ? [...all][0] : ''; };
+  const shapeOf = (c, ci) => { const tone = colorOf(c); return tone ? `<span class="pm-col-shape tone-${esc(tone)}">${statusShape(shapes[ci])}</span>` : statusShape(shapes[ci]); };
   const colOf = (i) => columns.findIndex((c) => c.status_ids.includes(i.status_id));
 
   const laneKey = (i) => (lane === 'owner' ? i.owner_id || '' : lane === 'subsystem' ? i.subsystem_id || i.division_id || '' : lane === 'priority' ? i.priority
@@ -104,7 +107,7 @@ export async function renderBoard(el, scope) {
     const kind = c.status_ids.map((id) => scope.statuses.find((s) => s.id === id)?.category).every((x) => x === 'done') ? 'done' : 'open';
     const addable = project && can(b, project.id, 'create') && !project.archived_at && kind !== 'done' && !making;
     return `<section class="kanban-col kind-${kind}${list.length ? '' : ' is-empty'}${over ? ' is-over-wip' : ''}" aria-label="${esc(c.name)}">
-      ${laneId === lanes[0] ? `<header><h2>${statusShape(shapes[ci])}${esc(c.name)}</h2><span class="muted small" title="${c.wip ? `Limit: ${c.wip} at a time` : 'Cards in this column'}">${all}${c.wip ? ` / ${c.wip}` : ''}</span></header>
+      ${laneId === lanes[0] ? `<header><h2>${shapeOf(c, ci)}${esc(c.name)}</h2><span class="muted small" title="${c.wip ? `Limit: ${c.wip} at a time` : 'Cards in this column'}">${all}${c.wip ? ` / ${c.wip}` : ''}</span></header>
         ${over ? `<p class="pm-wip-warn" role="status">Over the limit of ${c.wip}: finish something before starting more.</p>` : ''}` : ''}
       <div class="kanban-cards" data-drop="${ci}|${esc(laneId)}">${list.map(card).join('') || '<p class="kanban-empty muted small">Nothing here.</p>'}</div>
       ${addable ? quickAdd(b, { project_id: project.id, status_ids: c.status_ids, ...(lane === 'owner' && laneId ? { owner_id: laneId } : {}), ...(lane === 'priority' && laneId ? { priority: laneId } : {}), ...(lane === 'parent' && laneId ? { parent_id: laneId } : {}) },

@@ -75,7 +75,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
   for (const r of all) r._search = searchText(r);
 
   // the vendor's tile before the title
-  const columns = listColumns('requests', config).map((c) => (c.key === 'vendors' ? { ...c, cell: (r) => esc(r.vendors.join(', ') || '—') } : c.key !== 'title' ? c : { ...c, cell: (r) => c.cell(r).replace('<span class="title-line">', `$&${vendorTile(r.vendors[0], { size: 'sm' })}`) }));
+  const columns = listColumns('requests', config).map((c) => (c.key === 'vendors' ? { ...c, cell: (r) => esc(r.vendors.join(', ') || '—') } : c.key !== 'title' ? c : { ...c, cell: (r, after) => c.cell(r, after).replace('<span class="title-line">', `$&${vendorTile(r.vendors[0], { size: 'sm' })}`) }));
   const filters = linkFilters(query, listFilters(config), config, all);
   const asked = (f) => f.was?.(query.get(f.key)) ?? query.get(f.key);
   if (linked) state.values = Object.fromEntries(filters.filter((f) => f.options.some(([v]) => v === asked(f)) || (f.key === 'numbers' && numbers)).map((f) => [f.key, f.key === 'numbers' ? f.options[0][0] : asked(f)]));
