@@ -22,6 +22,9 @@ has a line that leads to it, only for the people who can change it: Chief Engine
 
 - **Map**, **List** (first on a phone), **Where two meet** (the rule for each place where circles overlap) and **Changes**.
 - Press a topic to open it beside the map: who owns it, who helps, who does what, and its subsystems with their Spaces.
+- **Who does what** names the owner and whoever is ticked under **Who helps** (all four for a topic they own together). Untick a division
+  and what was written for it is kept, but shown nowhere: not on the map, in the search, on paper or to anybody's AI. The form says so
+  and shows the kept text; tick the division again and it's back. An AI reads what is kept only for people who can change the map.
 - **/** goes to the search, **Esc** closes a topic. **⋯ → Print or save as PDF** has the map first, then every topic in words.
 - **⋯ → Move labels on the map**: drag a label, or use the arrow keys (with Shift: bigger steps). Dropped in other circles, the topic
   belongs to that place; its owner stays. **Tidy up all labels** puts them back in neat rows.
@@ -54,5 +57,5 @@ browser, a line at the top offers to compare that copy with the map, topic by to
 ## The code
 
 `orders/js/views/scope/` (`scopeMap.js` the page, `panel.js` the panel and its forms) · `orders/js/scope/` (`shape.js` the
-circles and where labels fit, `oldCopy.js`, `api.js`) · `orders/css/scope.css` · tables `scope_records` and `scope_history`. Tests:
+circles, whose jobs are shown (`doing`; in the database `aix_scope_doing`, 181) and where labels fit, `oldCopy.js`, `api.js`) · `orders/css/scope.css` · tables `scope_records` and `scope_history`. Tests:
 `tests/scopeMap.test.mjs`, `tests/e2e/scopeMap.spec.mjs`.

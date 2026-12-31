@@ -4,6 +4,10 @@
  * of them, "all" for the middle. Places are in the drawing's own numbers (VIEW), whatever size it's shown at.
  */
 export const CES = ['aero', 'vd', 'powertrain', 'electrical'];
+/** Whose jobs "Who does what" shows, the owner first: who owns it and who helps, all four when they own it together. The database's aix_scope_doing (181) says the same. */
+export const doing = (t) => [...new Set([t.owner, ...CES])].filter((c) => CES.includes(c) && (t.owner === 'shared' || c === t.owner || t.helps?.includes(c)) && t[`does.${c}`]?.length);
+/** What is written for a division that neither owns it nor helps: kept in the record, shown nowhere but in the form. */
+export const keptOf = (t) => CES.filter((c) => t[`does.${c}`]?.length && !doing(t).includes(c));
 export const VIEW = { x: 140, y: 87, w: 1120, h: 722 };
 export const CIRCLES = [
   { ce: 'vd', cx: 530, cy: 515, rx: 420, ry: 220, rotate: 34 },

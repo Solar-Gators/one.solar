@@ -35,4 +35,4 @@ assert.deepEqual(hereBecause(row('a', ['subsystem']), at('admin')), ['Admin', 'I
 
 assert.deepEqual(leadFirst([row('ada', ['subsystem']), row('bo', ['ce']), row('cy', ['added'], 'runs', 'm'), row('di', ['subsystem_lead']), row('ed', ['lead']), row('flo', ['subsystem'], 'works'), row('gus', ['subsystem_lead'])]).map((x) => x.id),
   ['di', 'gus', 'ed', 'bo', 'ada', 'cy', 'flo'], 'Subsystem Leads, the Space\'s lead, Chief Engineers, the rest by name; who works here after them');
-console.log('ok who runs a Space');
+console.log('15 checks passed');

@@ -39,6 +39,31 @@ await test('read, change with the version, undo', async () => {
   await t.refused(/took this back/, cee, 'scope_undo', { change: c.changes[0].change });
 });
 
+await test('who does what: only for who owns it or helps; what an unticked division had is kept, and only for who may change it', async () => {
+  const { id, body } = await one("select id, body from scope_records where kind = 'topic' and body ->> 'owner' <> 'shared' and jsonb_array_length(body -> 'helps') > 1 and body -> ('does.' || (body -> 'helps' ->> 0)) <> '[]' order by id limit 1");
+  const ce = body.helps[0], name = (await one('select aix_scope_ce_name($1) as x', [ce])).x, jobs = body[`does.${ce}`];
+  const of = (r) => r.who_does_what.map((x) => x.division);
+  const r = await t.look(cee, 'scope_open', { which: body.name });
+  assert.ok(of(r).includes(name));
+  assert.equal(r.kept_not_shown, undefined);
+  const w = await t.does(cee, 'scope_save', { which: body.name, version: r.version, helps: body.helps.slice(1) });
+  assert.match(w.say_this, new RegExp(`${name}.*isn't shown on the map.*The text is kept`));
+  assert.deepEqual((await one('select body from scope_records where id = $1', [id])).body[`does.${ce}`], jobs, 'the record still has it');
+  const now = await t.look(cee, 'scope_open', { which: body.name }), seen = await t.look(mel, 'scope_open', { which: body.name });
+  assert.ok(!of(now).includes(name) && !of(seen).includes(name));
+  assert.deepEqual(now.kept_not_shown, [{ division: name, jobs }]);
+  assert.equal(seen.kept_not_shown, undefined);
+  // the map, asked for it by name, and by a word that only the hidden job has
+  const map = async (q) => (await t.by(mel, 'ai_scope_map', q)).topics;
+  const topic1 = (await map(body.name)).find((x) => x.topic === body.name);
+  assert.ok(topic1.who_does_what && !JSON.stringify(topic1.who_does_what).includes(jobs[0]));
+  await db.query("update scope_records set body = body || jsonb_build_object('does.' || $2::text, '[\"Polish the zanzibar\"]'::jsonb) where id = $1", [id, ce]);
+  assert.deepEqual(await map('zanzibar'), []);
+  await db.query("update scope_records set body = body || jsonb_build_object('helps', $2::jsonb) where id = $1", [id, JSON.stringify(body.helps)]);
+  assert.deepEqual((await map('zanzibar')).map((x) => x.topic), [body.name], 'ticked again: back');
+  await db.query('update scope_records set body = $2::jsonb where id = $1', [id, JSON.stringify(body)]);
+});
+
 await test('a rule where two meet, and a division', async () => {
   const m0 = (await t.look(cee, 'scope_open')).meetings[0], m = await t.look(cee, 'scope_open', { which: m0, kind: 'meeting' });
   await t.does(cee, 'scope_save', { which: m0, kind: 'meeting', version: m.version, rule: 'They talk.' });
