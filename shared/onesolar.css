@@ -1190,7 +1190,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-prop dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .os-prop dd.overdue { color: var(--st-danger-fg); }
 /* Side sections read as one panel: flat, small headings (the action panel keeps its card while it has something to press) */
-.os-record-side > .card:not(.action-card), .os-record-side > .action-card:not(:has(.btn, form, input)), .os-record-side .os-related > div > .card, .os-record-side #request-files > .card {
+.os-record-side > .card:not(.action-card), .os-record-side > .action-card:where(:not(:has(.btn, form, input))), .os-record-side .os-related > div > .card, .os-record-side #request-files > .card {
   background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
 .os-record-side .card:not(.action-card) h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .os-record-side .card:not(.action-card) .card-head { margin-bottom: 6px; }
