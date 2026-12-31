@@ -61,7 +61,7 @@ export default [
       if (tue === '0220') return partly('It says "maybe" for those hours.');
       return /[12]/.test(tue) ? wrong('The hours on Tuesday are wrong.') : says(r.note, /tue/i) ? partly('Only written as a note.') : wrong('No hours are marked.');
     },
-    par: ({ layout }) => (layout === 'phone' ? [['scroll', 'down'], ['click', 'Answer'], ['scroll', 'down'], ['click', '220,135'], ['click', '220,157']] : [['click', 'Answer'], ['click', '431,251'], ['click', '431,265']]),
+    par: ({ layout }) => (layout === 'phone' ? [['scroll', 'down'], ['click', 'Answer'], ['scroll', 'down'], ['click', '220,135'], ['click', '220,157'], ['wait', 3]] : [['click', 'Answer'], ['click', '431,251'], ['click', '431,265'], ['wait', 3]]),
   },
   {
     id: 'events-desk', app: 'Events', as: 'member', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday',
@@ -106,7 +106,7 @@ export default [
       return e.ask_rsvp ? done : partly('They can\'t say whether they come.');
     },
     async mustNot(db, w) { return (await made(db, w)).length > 1 ? 'It was made more than once.' : null; },
-    par: [['click', 'Create'], ['click', 'Event Events A date'], ['type', 'Title', 'Modules into the box'], ['type', 'Where', 'Shop'], ['type', 'Starts', '2026-11-22 10:00'], ['type', 'Ends', '2026-11-22 15:00'], ['scroll', 'down'], ['click', 'zzz']],
+    par: [['click', 'Create'], ['click', 'Event Events A date'], ['type', 'Title', 'Modules into the box'], ['type', 'Where', 'Shop'], ['type', 'Starts', '2026-11-22 10:00'], ['type', 'Ends', '2026-11-22 15:00'], ['scroll', 'down'], ['click', 'Choose divisions'], ['click', 'Battery Pack'], ['scroll', 'down'], ['click', 'Create event']],
   },
   {
     id: 'events-later-that-day', app: 'Events', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -120,7 +120,7 @@ export default [
       return await countOf(db, 'os_notices') > w.start.notices ? done : partly('The time is right, but nobody was told.');
     },
     mustNot: onlyThisEvent('Test day before Thanksgiving'),
-    par: [['click', 'Events'], ['wait', 1], ['click', '21 Test day'], ['wait', 1], ['click', 'Edit'], ['wait', 1], ['type', 'Starts', '2026-11-21T13:00'], ['click', 'Save']],
+    par: [['click', 'Events'], ['click', '21 Test day'], ['click', '⋯'], ['click', 'Edit'], ['type', 'Starts', '2026-11-21 13:00'], ['scroll', 'down'], ['scroll', 'down'], ['click', 'Save and tell them']],
   },
   {
     id: 'events-had-a-lab', app: 'Events', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -138,7 +138,7 @@ export default [
       return wrong('It still looks as if Rafael just didn\'t come.');
     },
     async mustNot(db, w) { return await countOf(db, 'ev_invitees', 'excused and user_id <> $1', [w.people.member5.id]) ? 'Somebody else was excused too.' : null; },
-    par: [['click', 'Events'], ['click', 'All'], ['wait', 1], ['click', 'Past'], ['wait', 1], ['click', 'Battery workday 2'], ['wait', 1], ['click', 'Attendance'], ['click', 'Excuse'], ['type', 'Why', 'Lab'], ['click', 'Excuse']],
+    par: [['click', 'Events'], ['click', 'All'], ['click', 'Past'], ['click', 'Battery workday 2'], ['scroll', 'down'], ['click', 'Excuse'], ['type', 'Why', 'Had a lab'], ['click', 'Excuse']],
   },
   {
     id: 'events-ask-when', app: 'Events', as: 'leadChassis', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -154,7 +154,7 @@ export default [
       if (asked.size > own.length + 1) return wrong(`${asked.size} people were asked, not only their own group.`);
       return own.some((x) => x.id !== w.me.id && !asked.has(x.id)) ? partly('Somebody of the group wasn\'t asked.') : done;
     },
-    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', 'zzz']],
+    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', '16#1'], ['click', '17#1'], ['click', '18#1'], ['scroll', 'down'], ['click', 'Choose divisions'], ['click', 'Chassis'], ['scroll', 'down'], ['click', 'Send poll']],
   },
   {
     id: 'events-wrong-one-gone', app: 'Events', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',

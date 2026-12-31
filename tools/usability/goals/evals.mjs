@@ -25,7 +25,7 @@ export default [
       if (e.status === 'draft') return partly('It was only saved: Blake doesn\'t have it.');
       return said >= 4 ? done : partly(`Only ${said} questions have an answer.`);
     },
-    par: [['click', 'Solar Evals'], ['click', 'Fill out my self-eval'], ['choose', 'CE division', 'Powertrain'], ['choose', 'Subsystem', 'Battery Pack'], ['choose', 'Your CE', 'Blake Barros'], ['click', 'Start'], ['click', 'zzz']],
+    par: [['click', 'Solar Evals'], ['click', 'Fill out my self-eval'], ['choose', 'CE division', 'Powertrain'], ['choose', 'Subsystem', 'Battery Pack'], ['choose', 'Your CE', 'Blake Barros'], ['click', 'Start'], ['choose', 'Subsystem lead', 'Hassan Haddad'], ['click', '610,545'], ['type', 'The modules.'], ['key', 'Tab'], ['key', 'Tab'], ['type', 'Missing tools.'], ['key', 'Tab'], ['key', 'Tab'], ['type', 'Very well.'], ['key', 'Tab'], ['key', 'Tab'], ['type', 'Welding.'], ['scroll', 'up'], ['scroll', 'up'], ['click', 'Submit to Blake'], ['click', 'Submit self-eval']],
   },
   {
     id: 'evals-about-me', app: 'Solar Evals', as: 'member3', layouts: ['laptop'], priority: 2, group: 'everyday',
@@ -41,7 +41,7 @@ export default [
       const e = await db.one('select member_comments from evals where id = $1', [w.things.evals.member3.review]);
       return says(e.member_comments, /weld/i) ? done : wrong('Blake hears nothing of the welding.');
     },
-    par: [['click', 'Solar Evals'], ['wait', 1], ['click', 'Read it'], ['wait', 1], ['scroll', 'down'], ['type', 'comment', 'I want to learn welding next.'], ['click', 'Save']],
+    par: [['click', 'Solar Evals'], ['click', 'Read it'], ['key', 'End'], ['type', 'Your comments', 'I want to learn welding next.'], ['key', 'Tab'], ['wait', 3]],
   },
   {
     id: 'evals-write-about-one', app: 'Solar Evals', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -58,12 +58,12 @@ export default [
       const other = changed(w.start.evals, await evals(db)).filter((id) => w.start.evals[id]);
       return other.length ? 'What was written about somebody else changed.' : null;
     },
-    par: [['click', 'Solar Evals'], ['click', 'Start your eval'], ['click', 'zzz']],
+    par: [['click', 'Solar Evals'], ['click', 'Start your eval'], ['click', 'Anticipates information needs'], ['wait', 3]],
   },
   {
     id: 'evals-may-read-it', app: 'Solar Evals', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
     often: 'once a semester, for twenty people', ifWrong: 'The person waits for it for weeks', end: 'Paloma can read it',
-    goal: 'You sat down with Paloma yesterday and talked about what you wrote. You promised that Paloma can read it on the site from today on. Keep your word.',
+    goal: 'You sat down with Paloma yesterday and talked about what you wrote about how Paloma did this semester. You promised that Paloma can read it on the site from today on. Keep your word.',
     async prepare(db, w) {
       const id = await finish(db, w);
       await db.by('ce', 'eval_schedule_meeting', id, '2026-11-09T18:00:00Z', 'Shop office');

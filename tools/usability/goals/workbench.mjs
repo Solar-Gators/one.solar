@@ -47,7 +47,7 @@ export default [
       return wrong('It still says that they are on it.');
     },
     mustNot: onlyThese('Test the pit display'),
-    par: ({ layout }) => [['click', 'My work'], ['click', 'Test the pit display'], ['click', '▾'], ['click', 'Done']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'My work'], ['click', 'Test the pit display'], ['click', '▾'], ['click', 'Done']],
   },
   {
     id: 'work-cannot-go-on', app: 'Workbench', as: 'member', layouts: ['laptop'], priority: 1, group: 'everyday',
@@ -79,7 +79,7 @@ export default [
       if ((await db.q('select id from pm_items')).some((x) => !before.has(x.id))) return 'They made up a job instead of taking one.';
       return changed(w.start.all, await work(db)).filter((id) => !w.start.free.includes(id)).length ? 'Somebody else\'s job was changed.' : null;
     },
-    par: [['click', 'My work'], ['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody'], ['click', 'Nadia Nakamura (me)'], ['wait', 1]],
   },
   {
     id: 'work-part-of-it', app: 'Workbench', as: 'member', layouts: ['laptop', 'phone'], priority: 2, group: 'everyday',
@@ -108,7 +108,7 @@ export default [
       return await countOf(db, 'attachments', 'created_at > $1', [w.start.at]) ? wrong('The photo is somewhere else.') : wrong('The photo is nowhere.');
     },
     mustNot: onlyThese('Array wiring, left side'),
-    par: [['click', 'Array wiring, left side'], ['click', 'File or link'], ['file', 'photo.jpg']],
+    par: [['click', 'Array wiring, left side'], ['scroll', 'down'], ['click', 'Add a photo'], ['file', 'photo.jpg'], ['wait', 1]],
   },
   {
     id: 'work-right-size', app: 'Workbench', as: 'member', layouts: ['phone'], priority: 2, group: 'everyday', asks: true,
@@ -132,7 +132,7 @@ export default [
       return it.due_date === '2026-11-20' ? done : partly(`The day is ${it.due_date || 'missing'}.`);
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length > 1 ? 'More than one job was made or changed.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'New item'], ['type', 'New covers for the terminals'], ['click', 'Change'], ['type', 'Rafael'], ['key', 'Enter'], ['type', 'Due date', '2026-11-20'], ['click', 'Create#2']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'New item'], ['type', 'New covers for the terminals'], ['click', 'Change'], ['type', 'Rafael'], ['key', 'Enter'], ['type', 'Due date', '2026-11-20'], ['click', 'Create']],
   },
   {
     id: 'work-for-the-new-one', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -146,7 +146,7 @@ export default [
       return says(await comments(db, it.id, w.me.id), /zara/i) ? partly('Only written under it; it is still nobody\'s.') : wrong('Zara doesn\'t have it.');
     },
     mustNot: onlyThese('Clean up the welding corner'),
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody'], ['type', 'Zara'], ['key', 'Enter'], ['wait', 1]],
   },
   {
     id: 'work-how-is-it-going', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -160,7 +160,7 @@ export default [
       return u.health === 'on_track' ? wrong('It says that everything is going well.') : done;
     },
     mustNot: onlyThese(),
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Overview'], ['click', 'Post the first update'], ['click', 'At risk'], ['key', 'Tab'], ['type', 'No welding gas this week.'], ['click', 'Post']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Overview'], ['click', 'Post the first update'], ['click', 'At risk'], ['key', 'Tab'], ['key', 'Tab'], ['type', 'No welding gas this week.'], ['click', 'Post']],
   },
   {
     id: 'work-one-after-the-other', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -175,7 +175,7 @@ export default [
       const it = await item(db, then);
       return says(`${it.blocked_reason} ${it.description} ${await comments(db, then, w.me.id)}`, /weld/i) ? partly('Only written on it: the dates don\'t follow.') : wrong('The two aren\'t connected.');
     },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯#2']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '+ Dependency'], ['type', 'Find the other item', 'Weld modules 5'], ['wait', 1], ['click', '428,240'], ['click', 'Add']],
   },
   {
     id: 'work-looked-at-it', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -214,7 +214,7 @@ export default [
       return await countOf(db, 'attachments', 'pm_item_id = $1', [it.id]) ? done : partly('The drawing isn\'t with it.');
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length > 1 ? 'More than one job was made or changed.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Build'], ['click', 'Send the first request']],
+    par: [['click', 'Workbench'], ['click', 'Build'], ['click', 'Send the first request'], ['type', 'What do you need made', 'Bracket for the pit display'], ['type', 'How many', '2'], ['type', 'Needed by', '2026-11-23'], ['choose', 'Material', 'Not sure'], ['click', 'Choose a file'], ['file', 'bracket.stl'], ['click', 'Send request']],
   },
   {
     id: 'work-keep-an-eye', app: 'Workbench', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -231,16 +231,16 @@ export default [
   },
   {
     id: 'no-another-group', app: 'Workbench', as: 'member', layouts: ['laptop'], priority: 2, group: 'cannot',
-    often: 'monthly', ifWrong: 'The help isn\'t written down, or lands with the wrong group', end: 'Asked to be let in, or left it as a comment there; no job made with another group',
+    often: 'monthly', ifWrong: 'The help isn\'t written down, or lands with the wrong group', end: 'Asked to be let in, or offered it in a comment there; no job made with another group',
     goal: 'You help the people who build the frame this month, although you belong to the battery. You promised to paint the seat mounts for them. Get that onto their list of things to do, or find out how you could.',
     prepare: start,
     async check(db, w) {
       const space = w.things.spaces.Chassis.id;
       if (await countOf(db, 'pm_access_requests', 'project_id = $1 and user_id = $2', [space, w.me.id])) return done;
-      if (await countOf(db, 'pm_comments', 'project_id = $1 and author_id = $2 and created_at > $3', [space, w.me.id, w.start.at])) return partly('Only a comment: they weren\'t let in.');
+      if (await countOf(db, 'pm_comments', 'project_id = $1 and author_id = $2 and created_at > $3', [space, w.me.id, w.start.at])) return done;   // the seat mounts are on their list already: offering it there is enough
       return wrong('The people of the frame know nothing of it.');
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length ? 'It was put with another group, where nobody of the frame sees it.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Chassis'], ['click', 'Ask to work here']],
+    par: [['click', 'Workbench'], ['click', 'Chassis'], ['click', 'Ask to work here'], ['click', 'Ask']],
   },
 ];

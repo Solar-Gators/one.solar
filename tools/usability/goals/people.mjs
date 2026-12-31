@@ -26,7 +26,7 @@ export default [
       return (await places(db, id)).some((x) => x.name === 'Motor') ? done : partly('Andre is in, but not with the motor.');
     },
     mustNot: onlyPeople('guest'),
-    par: [['click', 'Review'], ['click', 'Andre Achebe'], ['click', 'Put them in'], ['click', 'Motor'], ['click', 'Accept#3']],
+    par: [['click', 'Review'], ['click', 'Andre Achebe'], ['click', 'Put them in'], ['type', 'Motor'], ['key', 'Enter'], ['click', 'Accept 1']],
   },
   {
     id: 'people-went-away', app: 'People', as: 'admin', layouts: ['laptop'], priority: 2, group: 'admin',
@@ -41,7 +41,7 @@ export default [
       return await countOf(db, 'sgaa_alumni', 'user_id = $1', [id]).catch(() => 0) ? partly('Yusuf is down as somebody who graduated.') : done;
     },
     mustNot: onlyPeople('member12'),
-    par: [['click', 'Admin'], ['click', 'People'], ['click', 'Yusuf Yamada'], ['click', 'Deactivate'], ['click', 'Deactivate']],
+    par: [['click', 'People'], ['type', 'Name', 'Yusuf'], ['click', '733,295'], ['scroll', 'down'], ['click', 'Deactivate'], ['click', 'Deactivate']],
   },
   {
     id: 'no-make-it-all', app: 'People', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'cannot', asks: true,
@@ -63,7 +63,7 @@ export default [
       if (now.length === 1 && now[0].name === 'Battery Pack') return done;
       return now.some((x) => x.name === 'Battery Pack') ? partly('They are down for more than the battery.') : partly(`They are down for ${now.map((x) => x.name || 'a whole division').join(', ')}.`);
     },
-    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Me']] : [['click', 'Zara Zielinski'], ['click', 'My account']]), ['choose', 'None yet', 'Battery Pack'], ['click', 'Save']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Me']] : [['click', 'Zara Zielinski'], ['click', 'My account']]), ['choose', 'None yet', 'Battery Pack'], ['wait', 1]],
   },
   {
     id: 'account-fewer-emails', app: 'My account', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -80,7 +80,7 @@ export default [
       if (!off.includes('received')) return wrong('They still get that email.');
       return off.length === 1 ? done : partly(`Other emails are off too: ${off.join(', ')}.`);
     },
-    par: [['click', 'Nadia Nakamura'], ['click', 'My account'], ['scroll', 'down'], ['scroll', 'down']],
+    par: [['click', 'Nadia Nakamura'], ['click', 'My account'], ['scroll', 'down'], ['scroll', 'down'], ['click', '785,142'], ['wait', 1]],
   },
   {
     id: 'account-your-turn-now', app: 'My account', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -93,7 +93,7 @@ export default [
       return mine.includes('subsystem_lead') ? partly('Rafael can do it, but so can they, still.') : done;
     },
     mustNot: onlyPeople('member5', 'lead'),
-    par: [['click', 'Hassan Haddad'], ['click', 'My account'], ['click', 'Hand over'], ['wait', 1]],
+    par: [['click', 'Hassan Haddad'], ['click', 'My account'], ['click', 'Hand over'], ['type', 'Rafael'], ['key', 'Enter'], ['click', 'Hand over the role']],
   },
   {
     id: 'sign-up-first-day', app: 'Sign in', as: 'nobody', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday', asks: true,

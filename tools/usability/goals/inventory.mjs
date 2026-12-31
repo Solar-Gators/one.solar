@@ -21,7 +21,7 @@ export default [
       return gone > 0 ? partly(`The site says ${gone} fewer, not 6.`) : wrong(gone < 0 ? 'The site says that there are more now.' : 'The site still shows the old number.');
     },
     mustNot: onlyPart('M6 nylock nut'),
-    par: [['click', 'Inventory'], ['type', 'Find something', 'M6 nylock'], ['click', 'M6 nylock nut'], ['click', 'Use some'], ['type', 'How many', '6'], ['click', 'Use']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Inventory'], ['type', 'Find something', 'M6 nylock'], ['click', 'M6 nylock nut'], ['click', 'Use some'], ['type', 'How many', '6'], ['choose', 'CE division', 'Powertrain'], ['choose', 'Subsystem', 'Battery Pack'], ['click', 'Take it out']],
   },
   {
     id: 'parts-is-there-any', app: 'Inventory', as: 'member', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday', asks: true,
@@ -47,7 +47,7 @@ export default [
       const [, latch] = await db.q('select id from request_items where request_id = $1 order by position', [w.things.orders['Battery box hinges and latches'].id]);
       return await countOf(db, 'inventory_receipts', 'request_item_id = $1 and reversed_at is null', [latch.id]) ? 'The site says that the latches are here too.' : null;
     },
-    par: [['click', 'Inventory'], ['click', 'Add to inventory'], ['click', 'Cabinet A: fasteners'], ['click', 'Add']],
+    par: [['click', 'Inventory'], ['click', 'Add to inventory'], ['click', 'Draw latch'], ['click', 'Cabinet A: fasteners'], ['click', 'Add to inventory']],
   },
   {
     id: 'parts-one-more-tube', app: 'Inventory', as: 'shopkeeper', layouts: ['laptop', 'phone'], priority: 2, group: 'leads',
@@ -75,6 +75,6 @@ export default [
       if (r.status !== 'Submitted') return partly('It was only saved: nobody will see it.');
       return r.needed_by === '2026-11-24' ? done : partly(`The day is ${r.needed_by}.`);
     },
-    par: [['click', 'Inventory'], ['click', 'Running low'], ['click', 'Order#2']],
+    par: [['click', 'Inventory'], ['type', 'Find something', 'epoxy'], ['click', 'Order'], ['click', 'Make the draft'], ['click', 'SG-063'], ['type', 'Requester name', 'Nadia Nakamura'], ['choose', 'Subsystem', 'Battery Pack'], ['type', 'Needed by', '2026-11-24'], ['scroll', 'down'], ['type', '0.00', '40'], ['click', '560,327'], ['key', 'Control+a'], ['type', '4'], ['click', 'Submit Request']],
   },
 ];
