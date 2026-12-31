@@ -457,11 +457,11 @@ test.describe('projects', () => {
     }
     // a loop is refused
     await tap(page, '[data-add-dep]');
-    await dialog(page).locator('#dep-q').fill('Cell selection');
-    await expect(dialog(page).locator('[name=other] option')).toHaveCount(1);
-    await dialog(page).locator('[name=other]').selectOption({ index: 0 });
     await dialog(page).getByLabel(/The other item waits on/).check(); // Cell selection ← Pack assembly would close the circle
-    await save(page, 'Add');
+    // another form of the words finds it too, and Enter takes the first one, also before the answer is there
+    await dialog(page).locator('#dep-q').fill('cells selected');
+    await dialog(page).locator('#dep-q').press('Enter');
+    await expect(dialog(page).locator('[name=other] option')).toHaveText([/Cell selection/]);
     await expect(dialog(page).locator('.alert-error')).toContainText('would make a loop');
     await dialog(page).locator('[data-cancel]').click();
     await answer(page);   // it's filled in: it asks first

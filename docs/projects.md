@@ -167,6 +167,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
   **Undo** on the notice gives each item back what it had, and leaves (and names) any that someone changed since; status changes
   can't be undone together. The rule is in `orders/js/projects/bulkUndo.js`.
+- **Finding another item** (**+ Dependency**, **Link a record**): a word also finds its other forms ("welding" finds *Weld modules 5 to 8*), under
+  what has the word itself. **Enter** takes the first one.
 - **Ctrl+K** (⌘K on a Mac) jumps to any Space, item (by name or `BAT-12`) or page, or starts a new item. Items you
   opened lately are listed first.
 - **Keyboard shortcuts** (press **?** for the list): **C** new item, **/** search, **J / K** next / previous row,

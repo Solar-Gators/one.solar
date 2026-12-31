@@ -127,7 +127,15 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
     clearTimeout(timer);
     timer = setTimeout(search, 200);
   });
-  q.addEventListener('keydown', (e) => {
+  q.addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter' && !e.isComposing && q.value.trim()) {   // links the first one, for what is typed now
+      e.preventDefault();
+      clearTimeout(timer);
+      const typed = q.value;
+      await search();
+      if (q.isConnected && q.value === typed) results.querySelector('[data-rel-pick]:not([disabled])')?.click();
+      return;
+    }
     if (e.key !== 'Escape') return;
     e.stopPropagation();
     find.hidden = true;

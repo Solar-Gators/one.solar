@@ -266,10 +266,16 @@ function bindWorkField(form, item, onPick) {
     onPick(r);
   };
   q.addEventListener('input', () => (clearTimeout(timer), (timer = setTimeout(search, 200))));
-  q.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();   // Enter here picks an item; it doesn't take the stock out
-    if (shown.length === 1) pick(shown[0]);
+  q.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();   // Enter here picks an item, the first one; it doesn't take the stock out
+    const typed = q.value;
+    if (typed.trim()) {   // for what is typed now
+      clearTimeout(timer);
+      await search();
+      if (!q.isConnected || q.hidden || q.value !== typed) return;
+    }
+    if (shown.length && (typed.trim() || shown.length === 1)) pick(shown[0]);
   });
   list.addEventListener('click', (e) => {
     const t = e.target.closest('[data-work-pick]');
