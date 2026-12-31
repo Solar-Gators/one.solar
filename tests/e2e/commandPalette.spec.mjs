@@ -61,6 +61,13 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('zephyr');
   await expect(pal(page).locator('.os-pal-none')).toContainText('Nothing matches');
+  // an app of the menu that isn't open to them says so; the one that is on hold isn't named (every role: tests/searchFindsMore.test.mjs)
+  await pal(page).locator('input').fill('budget');
+  await expect(pal(page).locator('.os-pal-no')).toHaveText("You don't have permission to view Finances. If you think you should, ask an Admin.");
+  await expect(pal(page)).not.toContainText('Nothing matches');
+  await pal(page).locator('input').fill('vault');
+  await expect(pal(page)).toContainText('Nothing matches');
+  await expect(pal(page).locator('.os-pal-no')).toHaveCount(0);
   for (const words of ['admin users', 'approval rules', 'stop emails']) {   // and no team settings, whatever they type
     await pal(page).locator('input').fill(words);
     await expect(pal(page).locator('.os-pal-group', { hasText: 'Settings you can change' })).toHaveCount(0);

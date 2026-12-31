@@ -3,6 +3,7 @@
  * Orders, Inventory, Workbench, Events, Sponsors, Finances and Admin put them in front of you (orders/js/commands.js). Everywhere
  * else, Today and Solar Evals included, they turn up once you type (command-palette.js). Settings aren't here: settings-list.js.
  */
+import { queryWords, wordsOf } from './find-words.js';
 import { tripsNow } from './trip-open.js';
 
 const INVENTORY = ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'];
@@ -44,3 +45,22 @@ const allowed = (list, can) => list.filter(([, , , , , need]) => !need || need.s
   .map(([id, title, href, keywords, icon]) => ({ id, title, href, keywords, icon }));
 export const appCommands = (can) => allowed([...LIST, ...now()], can);
 export const typedCommands = (can) => allowed([...LIST, ...now(), ...PLACES], can);
+
+/** What people type when they mean one of these apps, besides its name. */
+const ALSO = { finances: 'finance budget budgets money', sponsors: 'sponsor sponsorship sponsorships', inventory: 'stock' };
+/**
+ * The apps of the menu that the words name and this person can't open (["Finances"]), so the search can say so. It looks at the
+ * words and the person's permissions only, never at records, so it can't tell anybody that something exists. An app that is on
+ * hold ('nobody') isn't named, nor one that an Admin took off the menu (`hidden`). `apps`: APPS in hub/apps.js.
+ */
+export function notOpenTo(q, can, apps, hidden = []) {
+  const typed = queryWords(q);
+  if (!typed.length) return [];
+  return apps.filter((a) => {
+    if (!Array.isArray(a.access) || a.access.some((p) => can(p)) || hidden.includes(a.id)) return false;
+    const words = [...wordsOf(a.name), ...wordsOf(ALSO[a.id])];
+    return typed.every((w) => words.some((x) => x === w || (w.length >= 4 && x.startsWith(w))));
+  }).map((a) => a.name);
+}
+/** What it says about them. The same words wherever somebody meets the end of what they may see. */
+export const noPermission = (what) => `You don't have permission to view ${what}. If you think you should, ask an Admin.`;

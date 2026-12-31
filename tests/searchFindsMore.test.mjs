@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { aiTeam } from './support/ai-team.mjs';
 import { busyProject, demoProject } from './support/gatorwire-demo.mjs';
 import { stem } from '../shared/find-words.js';
+import { noPermission, notOpenTo } from '../shared/commands-list.js';
+import { APPS } from '../hub/apps.js';
 
 const t = await aiTeam();
 const { by, one, db } = t;
@@ -179,6 +181,24 @@ await test('an AI\'s search says in one line that wiring fits and where to ask; 
   await db.query(`update app_settings set value = $1 where key = 'ai'`, [was]);
   // topics: the ability "scope_map" is the place, for everybody's AI; the search doesn't offer the map to a member's
   assert.ok(!/scope|topic/i.test(JSON.stringify((await t.tool(member, 'search', { q: 'cockpit' })).data)));
+});
+
+// ---- "You don't have permission to view …" ----
+await test('the search says so for an app of the menu that this person can\'t open, by its name or an everyday word, and for nothing else', async () => {
+  const perms = async (role) => new Set((await db.query(`select permission from role_permissions where role = any($1)`, [['member', role]])).rows.map((r) => r.permission));
+  const may = {};
+  for (const role of ['member', 'treasurer', 'ce', 'admin']) { const set = await perms(role); may[role] = (p) => set.has(p); }
+  const no = (role, q, hidden) => notOpenTo(q, may[role], APPS, hidden);
+  for (const q of ['finances', 'Finance', 'budget', 'the budget', 'fina', 'money']) assert.deepEqual(no('member', q), ['Finances'], q);
+  assert.deepEqual(no('member', 'sponsors'), ['Sponsors']);
+  assert.deepEqual(no('member', 'admin'), ['Admin']);
+  for (const role of ['treasurer', 'ce', 'admin']) assert.deepEqual(no(role, 'budget'), [], role);
+  // what can be opened, what isn't an app, words about a record, and a few letters: nothing
+  for (const q of ['orders', 'workbench', 'inventory', 'gatorwire', 'events', 'evals', 'budget for the brakes', 'finances mo member', 'SG30-901', 'fin', 'bu', '', 'the']) assert.deepEqual(no('member', q), [], q);
+  // the Vault is on hold: never named, to anybody, not even with the words of its name
+  for (const role of Object.keys(may)) for (const q of ['vault', 'plm vault', 'plm', 'plm vault finances']) assert.ok(!no(role, q).some((x) => /vault/i.test(x)), `${role}: ${q}`);
+  assert.deepEqual(no('member', 'finances', ['finances']), []);   // an Admin took it off the menu
+  assert.equal(noPermission('Finances'), "You don't have permission to view Finances. If you think you should, ask an Admin.");
 });
 
 await test('a big car: still quick', async () => {

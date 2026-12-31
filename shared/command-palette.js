@@ -16,7 +16,7 @@
  * doesn't load shared/onesolar.css); they use the shared colour tokens when present and follow data-theme.
  */
 import { appUrl, getTheme, setTheme } from './onesolar.js';
-import { typedCommands } from './commands-list.js';
+import { noPermission, notOpenTo, typedCommands } from './commands-list.js';
 import { rememberResults } from './way-back.js';
 import { ICONS, appIcon, icon } from './icons.js';
 import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track, vendorTile } from './look.js';
@@ -74,6 +74,9 @@ export function claimPaletteKey(when) {
 }
 const claimed = () => (state.claims || []).some((f) => { try { return f(); } catch { return false; } });
 
+
+/** The apps an Admin took off the menu, as the home screen last saved them (app-switcher.js, rememberApps). */
+const takenOff = () => { try { return JSON.parse(localStorage.getItem('onesolar:apps')).hidden || []; } catch { return []; } };
 
 /** Where a search result goes. */
 const RECORD = {
@@ -156,6 +159,7 @@ const CSS = `
 .os-pal-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .os-pal-u{display:block;color:var(--muted,#5d6d7e);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .os-pal-h{flex:none;color:var(--muted,#5d6d7e);font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.os-pal-no{margin:0;padding:10px;color:var(--muted,#5d6d7e);font-size:13px}
 .os-pal-none{padding:18px 12px;color:var(--muted,#5d6d7e);text-align:center}
 .os-pal-foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--border,#dde3ea);color:var(--muted,#5d6d7e);font-size:12px;background:var(--surface-2,#f8fafc)}
 .os-pal-foot kbd,.os-pal-go kbd,.os-keys kbd{font:600 12px/1 system-ui,sans-serif;padding:2px 5px;border-radius:4px;border:1px solid var(--border,#dde3ea);background:var(--surface,#fff);color:var(--text,#1c2733)}
@@ -218,6 +222,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let lastFocus = null;
   let appList = [];
   let settings = null;
+  let menu = { apps: [], hidden: [] };   // every app there is, for the ones this person can't open
 
   const builtIns = () => [
     { id: 'os-home', title: 'one.solar home', icon: 'today', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
@@ -266,14 +271,17 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
     sel = Math.min(sel, Math.max(rows.length - 1, 0));
     let i = -1;
-    listEl.innerHTML = rows.length
+    // an app they can't open: said once, whatever else is found
+    const shut = q && state.access?.member ? notOpenTo(q, (p) => state.access.can(p), menu.apps, menu.hidden) : [];
+    const no = shut.length ? `<p class="os-pal-no" role="status">${esc(noPermission(shut.join(' or ')))}</p>` : '';
+    listEl.innerHTML = no + (rows.length
       ? groups.map(([g, list]) => `<div class="os-pal-group" role="presentation">${esc(g)}</div>${list.map((r) => {
           i++;
           const side = r.side || (r.hint ? esc(r.hint) : r.tile ? '<span class="os-pal-go" aria-hidden="true"><kbd>↵</kbd></span>' : '');
           return `<div class="os-pal-row${r.under ? ' is-two' : ''}" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
             <span class="os-pal-ic" aria-hidden="true">${r.tile || (r.app ? appIcon(r.app) : icon(r.icon, 18))}</span><span class="os-pal-t" title="${esc([r.title, r.under].filter(Boolean).join(' · '))}">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
         }).join('')}`).join('')
-      : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a sponsor or a page name.'}</p>`;
+      : no && recordsFor === q ? '' : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a wire, a sponsor or a page name.'}</p>`);
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
   }
 
@@ -346,6 +354,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     search(box.value.trim().toLowerCase());   // opened with words already in it: look for them now
     if (!settings || state.access) settings = await loadSettings().catch(() => null);
     try { appList = state.appsSource ? await state.appsSource() : []; } catch { appList = []; }
+    menu = { apps: (await import('../hub/apps.js').catch(() => ({ APPS: [] }))).APPS, hidden: takenOff() };
     if (!root.hidden) build();
   }
   function close() {

@@ -909,6 +909,7 @@ import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js"
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
 import { appTitle } from "../shared/icons.js";
+import { noPermission } from "../shared/commands-list.js";
 import { selfCard, queueOf, queueHTML, scoresHTML, letterTitle, letterFrom, letterHTML } from "./pictures.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
 
@@ -2786,7 +2787,9 @@ function renderList(){
     && (!q || [e.member_name, e.member_email, e.subsystem, e.division, personName(writerOf(e)), typeName(e), ...inputNames(e)].join(" ").toLowerCase().includes(q)))
     // A self-eval whose eval is in the list rides on that row (one row per person and semester).
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
-  const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see.";
+  // whoever sees all of them has nothing to ask for; the sentence is the same for everybody else, so it says nothing about any evaluation
+  const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see."
+    + (can("evals.view") || can("evals.all") ? "" : ` ${noPermission("other evaluations")}`);
   const queue = inboxHTML(), card = mySelfCard(!queue.includes("os-next"));
   // only their own evals: no search, no filters, and only the columns that say something
   const own = !writer && !inbox.length && !can("evals.assign") && evals.every(e => [e.subject_id, e.member_id, e.kind === "self" ? e.evaluator_id : null].includes(me.id));
