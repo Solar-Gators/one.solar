@@ -270,6 +270,13 @@ export const pm = {
   /** The checklist steps still to do of a few items, each item's in order: [{ item_id, text }]. */
   stepsLeft: async (ids) => (ids.length ? unwrap(await supabase.from('pm_checklist').select('item_id, text').in('item_id', ids).eq('done', false).order('sort').order('id')) : []),
   rpc: (fn, args) => call(fn, args),   // for easyMoves.js, which the home screen uses with its own connection
+  /** What I am on these items: { watch, help }, the ids of those I watch and those I help with (a collaborator). */
+  async myPart(me, ids) {
+    const found = (await Promise.all(Array.from({ length: Math.ceil(ids.length / 150) }, (_, n) => rows(() => supabase.from('pm_people').select('item_id, kind')
+      .eq('user_id', me).in('item_id', ids.slice(n * 150, (n + 1) * 150)).order('item_id').order('kind'))))).flat();
+    const of1 = (kind) => new Set(found.filter((r) => r.kind === kind).map((r) => r.item_id));
+    return { watch: of1('watch'), help: of1('collab') };
+  },
   watch: (itemId, on) => call('pm_watch', { p_item: itemId, p_on: on }),
   link: (p) => call('pm_link', { p }),
   unlink: (id) => call('pm_unlink', { p_id: id }),

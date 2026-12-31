@@ -167,6 +167,10 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
   more (start date, labels, sprint) or archives them. Anything that couldn't change is named, with why. Esc clears.
   **Undo** on the notice gives each item back what it had, and leaves (and names) any that someone changed since; status changes
   can't be undone together. The rule is in `orders/js/projects/bulkUndo.js`.
+- **Stop watching several items:** tick them (or "Select all" at the top of a table, which takes the rows that are shown) and press
+  *Stop watching*, with one Undo for all. It shows once a ticked item is one you watch, and only changes what you watch yourself, so
+  it also works on items you may not change. On My work → Watching each row has the button too. You still get messages about items you
+  own or help with. The rules are in `orders/js/projects/stopWatching.js`. For finished ones: List, all statuses, filter *I'm watching*.
 - **Finding another item** (**+ Dependency**, **Link a record**): a word also finds its other forms ("welding" finds *Weld modules 5 to 8*), under
   what has the word itself. **Enter** takes the first one.
 - **Ctrl+K** (⌘K on a Mac) jumps to any Space, item (by name or `BAT-12`) or page, or starts a new item. Items you
@@ -570,7 +574,7 @@ folders and links, never the files. With it:
   search, owner and a *Filter* menu (status, kind, priority, more conditions); the rarer actions sit under ⋯.
 - **Timeline:** one zoom menu, Today and Fit together, *Color by* inside Show, Present under ⋯. A wider work
   column, titles on two lines, and phase and cycle names that stay in view while you scroll.
-- **My work:** Watching, Worked on, Viewed and Finished share one card with tabs.
+- **My work:** Watching (open items that aren't yours; up to 500, latest first), Worked on, Viewed and Finished share one card with tabs.
 - **Menu:** Spaces, Boards, Timeline, Calendar, All work, Dashboards, and *More* (Kinds of work, Templates),
   so it fits on one line down to 1120px wide.
 - **Help text:** one short line on the page; the longer explanation opens from the ⓘ next to the heading.

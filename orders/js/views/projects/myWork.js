@@ -18,7 +18,7 @@ import { carsAt, carFilter } from './cycles.js';
 import { askText, moreMenu, softReads } from '../../ui.js';
 import { rememberedGroup, rememberGroup } from '../../listBar.js';
 import { bindInline } from './inline.js';
-import { bindSelection, pickBox } from './select.js';
+import { bindSelection, pickBox, stopWatchingThem } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { recentItems } from './command.js';
 import { carPart, bindCar, carAhead } from './car.js';
@@ -35,9 +35,9 @@ export async function renderMyWork(el, { config, rerender }) {
   carsAt(b, 'home');   // a Space opened from here starts on the current car
   const load = softReads();
   const viewedKeys = recentItems().map((r) => r.key);
-  const [{ items: mine }, { items: watching }, approvals, { items: workedOn }, { items: viewedRaw }, model] = await Promise.all([
+  const [{ items: mine }, { items: watching, total: watchingN }, approvals, { items: workedOn }, { items: viewedRaw }, model] = await Promise.all([
     pm.search({ filter: { f: 'mine' }, limit: 500, sort: 'due' }),
-    pm.search({ filter: { all: [{ f: 'watching' }, { not: { f: 'mine' } }, { f: 'category', op: 'ne', v: 'done' }] }, limit: 50, sort: 'updated', dir: 'desc' }),
+    pm.search({ filter: { all: [{ f: 'watching' }, { not: { f: 'mine' } }, { f: 'category', op: 'ne', v: 'done' }] }, limit: 500, sort: 'updated', dir: 'desc' }),
     pm.approvals(),
     load(pm.search({ filter: { f: 'worked_on' }, limit: 30, sort: 'updated', dir: 'desc' }), { items: [] }, 'what you worked on'),
     viewedKeys.length ? load(pm.search({ filter: { f: 'key', op: 'in', v: viewedKeys }, limit: 8 }), { items: [] }, 'what you viewed') : { items: [] },
@@ -107,16 +107,16 @@ export async function renderMyWork(el, { config, rerender }) {
   };
 
   // the other work, further down: a table, so titles, dates and statuses line up
-  const row = (i) => {
+  const row = (i, tab) => {
     const c = cfgOf(i);
     return `<tr data-item="${esc(i.id)}" tabindex="-1"><td class="pm-sel-cell">${pickBox(i)}</td>
       <td class="pm-mine-title">${typeBadge(c?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}" title="${esc(i.title)}">${esc(i.title)}</a> <a href="${itemHref(i.key)}" class="pm-keylink">${esc(i.key)}</a>${
         ['high', 'urgent'].includes(i.priority) ? ` ${ie(b, c, i, 'priority', 'quiet')}` : ''}${i.owner_id && i.owner_id !== b.me ? ` <span class="muted small">${esc(personName(b, i.owner_id))}</span>` : ''}</td>
       <td class="pm-mine-space">${spaceLink(b, b.projectById.get(i.project_id))}</td>
-      <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td></tr>`;
+      <td class="pm-mine-wait">${waitingOn(i)}</td><td class="pm-mine-due">${ie(b, c, i, 'due', 'days')}</td><td class="pm-mine-status">${ie(b, c, i, 'status')}</td>${tab === 'watching' ? `<td class="pm-mine-stop"><button type="button" class="btn btn-sm btn-ghost" data-unwatch="${esc(i.id)}" aria-label="Stop watching ${esc(i.title)}">Stop watching</button></td>` : ''}</tr>`;
   };
-  const HEAD = '<thead><tr><th class="pm-sel-cell"><span class="sr-only">Select</span></th><th>Title</th><th class="pm-mine-space">Space</th><th class="pm-mine-wait">Waiting on</th><th class="pm-mine-due">Due</th><th class="pm-mine-status">Status</th></tr></thead>';
-  const table = (body) => `<div class="table-wrap"><table class="table pm-table pm-mine">${HEAD}${body}</table></div>`;
+  const HEAD = '<thead><tr><th class="pm-sel-cell"><input type="checkbox" class="pm-pickbox" data-select-all aria-label="Select all of these"></th><th>Title</th><th class="pm-mine-space">Space</th><th class="pm-mine-wait">Waiting on</th><th class="pm-mine-due">Due</th><th class="pm-mine-status">Status</th>';
+  const table = (list, tab) => `<div class="table-wrap"><table class="table pm-table pm-mine">${HEAD}${tab === 'watching' ? '<th class="pm-mine-stop"><span class="sr-only">Stop watching</span></th>' : ''}</tr></thead><tbody>${list.map((i) => row(i, tab)).join('')}</tbody></table></div>`;
   const approvalRow = (a, mineToDecide) => {
     const it = itemById.get(a.item_id);
     if (!it) return '';
@@ -133,7 +133,7 @@ export async function renderMyWork(el, { config, rerender }) {
   // On a phone the list of Spaces is under the work. Under the 3D car is a strip of the page: the card sits in it.
   const below = !drawn && matchMedia('(max-width: 760px)').matches;
   el.innerHTML = `${below ? '' : spaces}${drawn ? nextUp() : ''}${header(appTitle('projects', 'My work'), open.length ? `${open.length} open${lateN ? `, ${lateN === open.length ? (lateN === 1 ? 'and it is' : 'all') : `${lateN} of them`} late` : ''}` : '',
-    `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
+    `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length || watching.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
      ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
@@ -141,8 +141,8 @@ export async function renderMyWork(el, { config, rerender }) {
     ${toApprove.length ? `<section class="card pm-work-group is-warn"><h2>Waiting for your approval <span class="muted">${toApprove.length}</span></h2><ul class="pm-work-list">${toApprove.map((a) => approvalRow(a, true)).join('')}</ul></section>` : ''}
     ${open.length ? `<div class="card pm-lines${next && open.length === 1 ? ' is-one' : ''}">${sections.map(lines).join('')}</div>` : jobs.length ? freeCard(jobs) : emptyState(b)}
     ${asked.length ? `<section class="card pm-work-group"><h2>You asked for approval <span class="muted">${asked.length}</span></h2><ul class="pm-work-list">${asked.map((a) => approvalRow(a, false)).join('')}</ul></section>` : ''}
-    ${otherWork([['watching', 'Watching', watching, ''], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
-      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], (list) => table(`<tbody>${list.map(row).join('')}</tbody>`))}${below ? spaces : ''}`;
+    ${otherWork([['watching', 'Watching', watching, watchingN > watching.length ? `The ${watching.length} that changed last, of ${watchingN}. The rest come as you stop watching these.` : '', watchingN], ['worked', 'Worked on', workedOn, 'Items you changed, moved or commented on in the last 30 days, latest first.'],
+      ['viewed', 'Viewed', viewed, 'Opened lately on this device.'], ['finished', 'Finished', done, 'Finished in the last two weeks.']], table)}${below ? spaces : ''}`;
   bindCar(el, b, model);
   el.classList.toggle('is-picking', view.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
@@ -168,13 +168,23 @@ export async function renderMyWork(el, { config, rerender }) {
     await navigator.clipboard.writeText(text).then(() => toast('Copied. Paste it wherever you describe your work.'), () => toast('Couldn\'t copy.', 'bad'));
   });
   // change in place; a finished item stays where it is until the page is opened again (so it doesn't jump away)
-  const all = [...mine, ...watching, ...workedOn, ...viewed];
+  const all = [...new Map([...viewed, ...workedOn, ...watching, ...mine].map((i) => [i.id, i])).values()];   // one can be in two lists
   bindInline(el, { b, itemOf: (id) => all.find((i) => i.id === id), cfgOf });
-  bindSelection(el, { b, items: () => all, cfgOf, done: rerender });
+  bindSelection(el, { b, items: () => all, cfgOf, done: rerender, change: open.length > 0 });
   bindQuickAdd(el, { b, done: rerender });
   el.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-next-do]');
     if (go) return void doNext(go, nextMove, rerender);
+    const stop = e.target.closest('[data-unwatch]');
+    if (stop) {
+      const next = (stop.closest('tr').nextElementSibling || stop.closest('tr').previousElementSibling)?.dataset.item;
+      stop.disabled = true;
+      await stopWatchingThem(b, [watching.find((i) => i.id === stop.dataset.unwatch)], async () => {
+        await rerender();
+        document.querySelector(`[data-unwatch="${next}"]`)?.focus({ preventScroll: true });
+      });
+      return void (stop.disabled = false);
+    }
     const take = e.target.closest('[data-take]');
     if (take) {
       const job = jobs.find((j) => j.item.id === take.dataset.take).item;
@@ -300,8 +310,8 @@ function otherWork(tabs, table) {
   const shown = tabs.filter(([, , list]) => list.length);
   if (!shown.length) return '';
   const on = shown.some(([k]) => k === view.other) ? view.other : shown[0][0];
-  return `<section class="pm-mine-more"><span role="tablist" class="pm-seg" aria-label="Other work">${shown.map(([k, l, list]) => `<button type="button" role="tab" data-mw-tab="${k}" aria-selected="${k === on}">${esc(l)} <span class="muted">${list.length}</span></button>`).join('')}</span>
+  return `<section class="pm-mine-more"><span role="tablist" class="pm-seg" aria-label="Other work">${shown.map(([k, l, list, , n = list.length]) => `<button type="button" role="tab" data-mw-tab="${k}" aria-selected="${k === on}">${esc(l)} <span class="muted">${n}</span></button>`).join('')}</span>
     ${shown.map(([k, , list, note]) => `<div data-mw-pane="${k}" ${k === on ? '' : 'hidden'}>${note ? `<p class="muted small">${esc(note)}</p>` : ''}
       ${k === 'finished' ? '<p><button type="button" class="btn btn-sm" id="mw-summary" title="A plain list of what you finished, to paste into a self-evaluation or a report">Copy what I finished</button></p>' : ''}
-      ${table(list)}</div>`).join('')}</section>`;
+      ${table(list, k)}</div>`).join('')}</section>`;
 }
