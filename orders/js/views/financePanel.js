@@ -12,6 +12,7 @@ import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeS
 import { whole, useBar, plural } from './financeParts.js';
 import { orgOptions, orgFields } from './financeAdd.js';
 import { suggestNames } from '../suggestNames.js';
+import { wholeDay } from '../dayBox.js';
 import { endedBand } from '../seasonMenu.js';
 import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack } from './financePurchases.js';
 import { companyName, vendorTile } from '../../../shared/look.js';
@@ -143,7 +144,7 @@ const settled = (box) => new Promise((done) => {
   };
   const last = () => end(true);
   const more = () => end(false);
-  const timer = setTimeout(last, 900);
+  const timer = setTimeout(() => (!box.value || wholeDay(box.value)) && last(), 900);   // a half-typed year waits for its other digits
   box.addEventListener('blur', last);
   box.addEventListener('typed-on', more);
 });
@@ -157,7 +158,10 @@ export function bindPanel(box, s, { lineOf, redraw, close }) {
     const { f } = t.dataset;
     const l = f && lineOf(t);
     if (!l) return;
-    if (t.type === 'date' && !(await settled(t))) return;
+    if (t.type === 'date') {
+      if (!(await settled(t))) return;
+      if (t.value && !wholeDay(t.value)) return showBoxError(new Error('Check the year of that date: it isn\'t saved.'));
+    }
     let value = t.value.trim();
     // 079: a request's category is its Budget line, on the request itself (kept in its History).
     if (f === 'category' && l.kind === 'request' && s.budgets.field === 'budget_line') {

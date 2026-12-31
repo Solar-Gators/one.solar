@@ -39,6 +39,7 @@ import { watchPanel } from '../../watch.js';
 import { lastAt } from '../../wayBack.js';
 import { typingOn, typed, saved, clearSent } from '../../keepTyping.js';
 import { onceOpen } from '../../once.js';
+import { bindDay } from '../../dayBox.js';
 
 const posting = new Set();   // items whose comment is being posted
 const opened = new Set();    // "<item id>:<card>": empty cards opened here, so they stay open while the page is drawn again
@@ -573,7 +574,7 @@ export async function renderItem(el, { config, params, rerender }) {
   const reopenComments = () => liveComments.filter((c) => c.author_id === b.me && typingOn(commentBox(c.id))).forEach(editComment);
   /**
    * Change one field right where it shows: the value turns into that field's input (the same one the "new item"
-   * form uses). A list, date or tick box saves as soon as it's changed; text saves with Enter (Ctrl+Enter in a
+   * form uses). A list, date or tick box saves as soon as it's changed (a typed date: once its year is whole); text saves with Enter (Ctrl+Enter in a
    * long box) or "Save". Esc puts it back. The save shows at once and the notice offers Undo.
    */
   const editInPlace = async (box) => {
@@ -621,10 +622,12 @@ export async function renderItem(el, { config, params, rerender }) {
     });
     // a pick saves at once; typing waits for Enter or Save
     holder.addEventListener('change', (e) => {
-      const one = (e.target.matches('select:not([multiple]), input[type=date], input[type=checkbox], .pm-people') && !e.target.closest('.pm-multi, .pm-checks') && key !== 'blocked')
+      const one = (e.target.matches('select:not([multiple]), input[type=checkbox], .pm-people') && !e.target.closest('.pm-multi, .pm-checks') && key !== 'blocked')
         && !(e.target.matches('.pm-people') && e.target.dataset.multi === '1');   // several people: add them all, then Save
       if (one) save();
     });
+    const day = holder.querySelector('input[type=date]');
+    if (day) bindDay(day, save);
   };
   el.addEventListener('click', (e) => {
     const box = e.target.closest('[data-edit-field]');
