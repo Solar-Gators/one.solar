@@ -124,7 +124,6 @@ function around(r, { me, buying, item, move, waits, type, request, steps }) {
   row.line = lineOf(row);
   if (buying) {
     row.title = buyWords(buying);
-    row.line = buying.buy + buying.sent === 1 ? 'Approved request' : 'Approved requests';
     if (!buying.buy) row.answer = row.holds = false;   // all of them are with the department
   }
   row.blocked = isStopped(row);

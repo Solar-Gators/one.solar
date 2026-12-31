@@ -76,7 +76,7 @@ export async function renderHome(el, { config, rerender }) {
 
   const queues = [
     ...(reviews && waiting ? [['#/approvals', 'hourglass', `${plural(waiting, 'request')} waiting for someone else's approval`]] : []),
-    ...(toOrder && buyWords(toOrder) ? [['#/treasurer', 'cart', buyWords(toOrder), toOrder.buy + toOrder.sent === 1 ? 'Approved request' : 'Approved requests']] : []),
+    ...(toOrder && buyWords(toOrder) ? [['#/treasurer', 'cart', buyWords(toOrder)]] : []),
     ...followUps.map((c) => [`#/sponsors/${c.id}`, 'sponsor', `Follow up with ${c.name}`, '', c.follow_up]),
   ];
   const also = todo.length || queues.length ? `<section class="home-block home-also"><h2>${fixCard || approve.length ? 'Also waiting' : 'Waiting on you'}</h2>

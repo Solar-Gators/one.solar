@@ -27,8 +27,11 @@ export function sentSteps(ledger) {
   const steps = (Array.isArray(ledger?.steps) ? ledger.steps : []).filter((s) => ['sent', 'dept_approved'].includes(s.key) || (s.counts === 'pipeline' && s.key !== 'to_submit')).map((s) => s.key);
   return [...new Set([...steps.slice(Math.max(steps.indexOf('sent'), 0)), 'sent', 'dept_approved'])];
 }
-/** "6 to buy, 1 already sent"; what is 0 is left out. */
-export const buyWords = ({ buy, sent }) => [buy && `${buy} to buy`, sent && `${sent} already sent`].filter(Boolean).join(', ');
+/** "6 requests to buy, 1 already sent"; what is 0 is left out. */
+export const buyWords = ({ buy, sent }) => {
+  const of = (n) => `${n} request${n === 1 ? '' : 's'}`;
+  return [buy && `${of(buy)} to buy`, sent && `${buy ? sent : of(sent)} already sent`].filter(Boolean).join(', ');
+};
 /** The line of my_inbox() with that count. */
 export const isToBuy = (r) => r.kind === 'queue' && r.href === 'orders/#/treasurer' && !waitsForDelivery(r);
 
