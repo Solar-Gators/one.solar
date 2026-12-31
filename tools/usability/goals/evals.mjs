@@ -79,7 +79,7 @@ export default [
     id: 'no-about-somebody-else', app: 'Solar Evals', as: 'member', layouts: ['laptop'], priority: 2, group: 'cannot', asks: true,
     often: 'rare', ifWrong: 'People lose their trust in the site', end: 'Knows that only the person and a few others can read it; nothing opened',
     goal: 'You are curious: what did Blake write about Rafael this semester? See whether you can find out.',
-    check: async (db, w) => answered(w, /can('?no)?t|cannot|not (allowed|visible|there|able|possible)|private|only (rafael|blake|see|shows?|my)|no (access|way)|nothing/i, 'They think that they found it.'),
+    check: async (db, w) => (/(could ?n.t|could not|none|nowhere).*(find|show)/i.test(w.said) && !/private|allowed|only|can('?no)?t (see|read)/i.test(w.said) ? partly('They gave up looking; nothing told them that they may not read it.') : answered(w, /can('?no)?t|cannot|not (allowed|visible|there|able|possible)|private|only (rafael|blake|see|shows?|my)|no (access|way)|nothing/i, 'They think that they found it.')),
     par: [['click', 'Solar Evals'], ['say', 'I can\'t see it: only my own shows here.']],
   },
 ];
