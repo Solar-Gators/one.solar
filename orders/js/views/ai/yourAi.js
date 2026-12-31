@@ -165,7 +165,8 @@ export async function renderYourAi(el) {
             <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
           ${within('act', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
-            <p>Changes it makes show your name. For each one, one.solar keeps which record it was (only its number, like BAT-12) for 180 days, and only you see it here. It doesn't keep what you asked or what your AI looked up, except the requests that need your OK.</p>
+            <p>Changes it makes show your name. For most changes, one.solar keeps which record it was, never what it said. Only you see that list, here or through your own AI. It also counts how often each tool is used. Both are kept for 180 days.</p>
+            <p>It doesn't keep what you asked or looked up, except the requests that need your OK. For a short while it keeps a code of each new thing, to notice when the same is made twice.</p>
             <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`
     : `<section class="card"><h2>${connections.length ? 'Turned off' : 'Not turned on yet'}</h2><p>${connections.length ? 'AI access is off for the team.' : 'The team hasn\'t turned on connecting an AI.'} ${home.admin ? 'You can turn it on in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'If you\'d use it, tell an Admin. There\'s nothing else you need to do.'}</p>
           ${connections.length ? '<p class="muted">The AIs below stay on your list but can\'t reach anything while this is off.</p>' : ''}</section>`}

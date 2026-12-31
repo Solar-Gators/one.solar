@@ -29,12 +29,12 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (949)
+## Functions the website calls (950)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
 - `ai_ability(tool text, name text)` → jsonb · 173:280
-- `ai_ability_many(a jsonb, batch bigint, list jsonb)` → jsonb · 185:318
+- `ai_ability_many(a jsonb, batch bigint, list jsonb)` → jsonb · 185:333
 - `ai_ability_run(tool text, a jsonb)` → jsonb · 173:306
 - `ai_about(about text, a jsonb, answer jsonb)` → text[] · 185:104
 - `ai_act(tool text, a jsonb)` → jsonb · 168:1007 · 130's, with the parts above
@@ -45,7 +45,7 @@ Read: only through functions
 - `ai_around(p text, words text[])` → text · 168:82
 - `ai_arrival(request uuid)` → TABLE(n int, line jsonb, part uuid, per numeric, place… · 176:2779
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
-- `ai_begin(tool text, args jsonb)` → jsonb · 185:200 · 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and en…
+- `ai_begin(tool text, args jsonb)` → jsonb · 185:217 · 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and en…
 - `ai_board_changed(a jsonb)` → jsonb · 176:2397
 - `ai_bought(p text)` → jsonb · 176:629
 - `ai_budget_amount(p text)` → numeric · 176:1665
@@ -77,7 +77,8 @@ Read: only through functions
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_draft_needs(request jsonb, items jsonb, paid bool)` → text[] · 168:897
 - `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 182:35 · 168's, with how to go on: also after a list was cut because it was too long to send
-- `ai_error_said(state text, said text, detail text)` → text · 185:281
+- `ai_entries(a jsonb)` → jsonb · 185:200
+- `ai_error_said(state text, said text, detail text)` → text · 185:300
 - `ai_eval_check_kind(p jsonb)` → void · 177:3078 · needs `evals.types`
 - `ai_eval_kinds()` → TABLE(id text, name text, settings jsonb, writes bool, s… · 177:2407
 - `ai_eval_ok(e evals)` → bool · 174:77
@@ -120,16 +121,15 @@ Read: only through functions
 - `ai_link_off_shows(kind text, a jsonb)` → jsonb · 176:919
 - `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 182:25
 - `ai_log_about(log bigint, about text[])` → void · 185:140
-- `ai_log_recent()` → jsonb · 185:393 · needs `site.admin` · 173's, and: what it changed, with the records, and apart from that what it only looked at or prepared
+- `ai_log_recent()` → jsonb · 185:408 · needs `site.admin` · 173's, and: what it changed, with the records, and apart from that what it only looked at or prepared
 - `ai_loose(p text)` → text · 184:235
 - `ai_lot(part uuid, p text)` → uuid · 176:2471
 - `ai_lot_fields(a jsonb)` → jsonb · 176:2933
 - `ai_lot_name(l inventory_lots)` → text · 176:2451
 - `ai_lot_problem(lot uuid)` → text · 176:2448
 - `ai_made_note(tool text, a jsonb, about text[])` → void · 185:174
-- `ai_mail_now()` → bigint · 185:313
-- `ai_many_begin(batch bigint, entry jsonb, again bool)` → jsonb · 185:255
-- `ai_many_tell(mail bigint)` → void · 185:292
+- `ai_many_begin(batch bigint, entry jsonb, again bool)` → jsonb · 185:274
+- `ai_many_tell()` → void · 185:312
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
 - `ai_moment(p text)` → timestamptz · 177:16
@@ -137,7 +137,7 @@ Read: only through functions
 - `ai_money_in(season text)` → jsonb · 176:1123
 - `ai_months(season text)` → TABLE(month text, came_in numeric, went_out numeric, expect… · 176:1148
 - `ai_moves(item uuid)` → jsonb · 168:103
-- `ai_my_changes(p jsonb)` → jsonb · 185:361
+- `ai_my_changes(p jsonb)` → jsonb · 185:376
 - `ai_my_hand_overs()` → jsonb · 177:1670
 - `ai_n(p numeric)` → text · 176:2480
 - `ai_need(tool text)` → jsonb · 130:246
@@ -210,6 +210,7 @@ Read: only through functions
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
 - `ai_shows_now(name text, fields jsonb)` → jsonb · 173:370
 - `ai_since(i pm_items, version int)` → text · 168:691
+- `ai_single(tool text, a jsonb)` → jsonb · 185:187
 - `ai_skip(a jsonb)` → int · 182:16
 - `ai_source(p text, season text)` → uuid · 176:1118
 - `ai_source_kinds()` → text[] · 176:1418
@@ -698,7 +699,7 @@ Read: only through functions
 - `aix_message_words()` → text[] · 177:4542
 - `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 177:1906 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
 - `aix_minutes(p text)` → int · 177:68
-- `aix_my_ai_changes(a jsonb)` → jsonb · 185:381
+- `aix_my_ai_changes(a jsonb)` → jsonb · 185:396
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
 - `aix_my_position(p text)` → jsonb · 177:1694
 - `aix_my_self(id text, draft bool)` → evals · 177:2463
@@ -984,16 +985,16 @@ Read: only through functions
 ## Helpers, only used inside the database (29)
 
 - `ai_abilities_add(p jsonb)` → void · 185:21 · 173's, with many, makes and about. Left out, they stay as they are.
-- `ai_about_shown(p text)` → jsonb · 185:418
+- `ai_about_shown(p text)` → jsonb · 185:433
 - `ai_args_problem(p jsonb, args jsonb)` → text · 173:75 · 168's, with "any", and numbers under zero where "min" allows them
 - `ai_catalog()` → jsonb · 173:130 · 168's, with abilities, look_up and do
 - `ai_do(action text, a jsonb, basis jsonb)` → void · 172:1350 · 130's, and: who prepared it is in the history of the order, the roles or the settings
-- `ai_entries(a jsonb)` → jsonb · 185:188
 - `ai_filler(p text)` → bool · 184:19
 - `ai_gate_ready()` → bool · 130:96
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
 - `ai_highest()` → text · 168:1115
 - `ai_level_for(kind text)` → text · 173:171
+- `ai_list_weight(list jsonb)` → int · 185:211
 - `ai_live(user uuid, client text)` → jsonb · 130:229
 - `ai_made_before(tool text, a jsonb)` → text · 185:165
 - `ai_makes(tool text, a jsonb)` → text · 185:160

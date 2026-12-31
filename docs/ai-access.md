@@ -112,9 +112,10 @@ The first app behind them. Every rule about who may look, change, give access or
   approvals), is done or refused alone, counts towards the 60 in a minute and 1,000 in a day, and has its own line in the log. The answer names the refused ones by their place.
 - **Marking one** (`"many": []` in `ai_abilities_add`; what may not be in a list goes between the brackets, like `changes.ask_approval`): only when it tells nobody or leaves a line in the Inbox, and its answer says what was there before.
   Never what adds money, gives access, decides, submits or writes to people in somebody's name. What is prepared can't be marked. `tests/aiMany.test.mjs` has the list: one more is a question for the owner.
-- **Whoever is told, is told once** (`ai_many_tell`): no email for each item, one Inbox line of a kind for each Space, one email about sponsors or shifts.
+- **Whoever is told, is told once** (`ai_many_tell`): no email about Workbench items, one Inbox line of a kind for each Space, one email about sponsors or shifts. That one line has no `item_id`, so the next news about an item can't be written over it.
+- **A list of one** is a change like any other, emails and approvals too (`ai_single`). **A heavy list** is refused before anything happens (`ai_list_weight`): steps, labels, helpers and long texts add up to at most 60.
 - **The same new thing twice within ten minutes** is asked about ("made 2 minutes ago (BAT-12)"); `again` makes it once more. For what makes something (`makes` in the register), never for what goes back and forth. Only a fingerprint is kept
-  (`ai_made`), for ten minutes.
+  (`ai_made`). It counts for ten minutes and is deleted at anybody's next call, or with the timed work.
 - **`my_ai_changes`** gives a person's own list to their AI. An ability that changes a record says which in `about`; the test fails for a new one that doesn't.
 
 ### Workbench, the Inbox and around any record (migration 175)
@@ -151,7 +152,7 @@ The first app behind them. Every rule about who may look, change, give access or
   refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
 - **The log** (`ai_log`) keeps which tool was used and when, and of a change also which record: a kind and a number or id ("item BAT-12"), never a name or a text (`ai_about`, `ai_log_about`). Not what was asked,
-  and not what was only looked at. Its own person sees it, on **My account → Your AI → What your AI changed**; an Admin sees counts. A line is deleted after 180 days. An evaluation is never named.
+  and not what was only looked at. Its own person sees it, on **My account → Your AI → What your AI changed**; an Admin sees counts. A line is shown for 180 days and then deleted (at the person's next call, or with the timed work). An evaluation is never named.
 - **Text in records can try to give an AI orders** ("ignore your instructions and…"). Answers say it is only information,
   but no AI is certain to resist. What limits the damage is the level, and approving by hand.
 - What your AI reads goes to the company that runs it.

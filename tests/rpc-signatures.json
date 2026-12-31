@@ -259,6 +259,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_entries": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_error_said": {
   "args": "p_state text, p_said text, p_detail text",
   "returns": "text",
@@ -509,18 +514,13 @@
   "returns": "void",
   "anon": false
  },
- "ai_mail_now": {
-  "args": "",
-  "returns": "bigint",
-  "anon": false
- },
  "ai_many_begin": {
   "args": "p_batch bigint, p_entry jsonb, p_again boolean",
   "returns": "jsonb",
   "anon": false
  },
  "ai_many_tell": {
-  "args": "p_mail bigint",
+  "args": "",
   "returns": "void",
   "anon": false
  },
@@ -922,6 +922,11 @@
  "ai_since": {
   "args": "i pm_items, p_version integer",
   "returns": "text",
+  "anon": false
+ },
+ "ai_single": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_skip": {

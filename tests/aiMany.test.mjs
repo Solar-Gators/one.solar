@@ -58,7 +58,7 @@ await test('each entry is checked at the door: fields, kinds, dates. The good on
   assert.match(r.refused[0].why, /"nonsense" isn't something this takes/);
   assert.ok(r.takes.id, 'and what it takes, once');
   assert.equal(Number((await row(items[0])).estimate_hours), 3);
-  assert.equal((await many(mel, 'record_watch', J([{ kind: 'item', record: items[0], on: true }]))).did.length, 1, 'a list sent as text works too');
+  assert.equal((await many(mel, 'record_watch', J([0, 1].map((n) => ({ kind: 'item', record: items[n], on: true }))))).did.length, 2, 'a list sent as text works too');
 });
 
 await test('refused as a whole: over 25, none, not marked, one that needs a yes, both ways at once, Read only, an app left out', async () => {
@@ -251,7 +251,7 @@ await test('not for what goes back and forth, or for taking one twice', async ()
   const k = await many(mel, 'inventory_take', [take, take, { part: 'M tape', quantity: 50, for_whom: 'M Pack' }]);
   assert.deepEqual([k.did.map((x) => [x.was, x.left]), k.refused.length], [[[10, 9], [9, 8]], 1], J(k));
   const b = await many(mel, 'inventory_put_back', [{ taken: k.did[0].undo, quantity: 1, place: 'M shelf' }]);
-  assert.deepEqual([b.did[0].was, b.did[0].left], [8, 9], J(b));
+  assert.deepEqual([b.was, b.left], [8, 9], J(b));
   const m = await many(admin, 'inventory_move', [{ part: 'M bolt', to: 'M box' }, { part: 'M tape', to: 'M box', quantity: 4 }]);
   assert.deepEqual(m.did.map((x) => x.was), ['M shelf', 'M shelf'], J(m));
   void [shelf, box];
@@ -274,7 +274,7 @@ await test('dependencies, links, shifts, budget lines: each says what was there'
   assert.equal((await one(`select count(*)::int c from ev_events where schedule_id = $1 and starts_at > '2030-05-20'`, [plan.id])).c, 1);
   await db.query(`delete from ev_events where schedule_id = $1 and starts_at > '2030-05-20'`, [plan.id]);
   const c = await many(lea, 'events_save_shift', [{ shift: s.did[0].id, place: 'Shop', roles: [{ role: 'Driver', at_least: 1 }] }]);
-  assert.equal(c.did[0]?.was.roles[0].role, 'Anyone', J(c));
+  assert.equal(c.was.roles[0].role, 'Anyone', J(c));
   assert.equal((await one(`select count(*)::int c from ev_events where schedule_id = $1`, [plan.id])).c, 2);
   await db.query(`insert into app_settings (key, value) values ('workflow', $1::jsonb) on conflict (key) do update set value = app_settings.value || excluded.value`, [J({ budgets: { field: 'budget_line', amounts: { Battery: '100', Cells: '40' }, order: ['Battery', 'Cells'], rev: 0 } })]);
   const form = { requester: 'Mel Member', subsystem: 'Battery', priority: 'Normal', needed_by: '2031-02-01', justification: 'For the pack' };
@@ -282,7 +282,78 @@ await test('dependencies, links, shifts, budget lines: each says what was there'
   for (const title of ['Bars', 'Tape']) orders.push(await by(mel, 'save_request', null, J({ ...form, title }), J([{ item_name: 'Bar', vendor: 'McMaster', quantity: '2', unit_price: '10' }]), 'submit'));
   const o = await many(tia, 'orders_budget_line', [{ order: orders[0], line: 'Cells' }, { order: orders[1], line: 'Nothing like it' }, { order: orders[0], line: 'Battery' }]);
   assert.deepEqual([o.did.map((x) => x.was), o.refused.length], [['no budget line', 'Cells'], 1], J(o));
-  assert.match((await list(mel, 'orders_budget_line', [{ order: orders[0], line: 'Cells' }])).data.refused[0].why, /can't do that/);
+  assert.match((await list(mel, 'orders_budget_line', [{ order: orders[0], line: 'Cells' }])).error, /can't do that/);
+});
+
+await test('one line for a list stays: the next news about an item, an undo or a deleted item doesn\'t take the others along', async () => {
+  const mine = () => all('select kind, title, body, item_id from pm_notifications where user_id = $1 and read_at is null order by id', [mel]);
+  const four = [];
+  for (let n = 0; n < 4; n++) four.push((await make(`Kept ${n}`, { owner_id: mel })).key);
+  await db.query('delete from pm_notifications');
+  await many(lea, 'workbench_change_item', four.map((id) => ({ id, changes: { state: 'start' } })));
+  let got = await mine();
+  assert.deepEqual([got.length, got[0].title], [1, '4 items were moved'], J(got));
+  assert.ok(four.every((k) => got[0].body.includes(k)), 'and it names each');
+  assert.equal((await t.by(mel, 'my_updates')).items[0].title, '4 items were moved', 'the Inbox shows it');
+  await t.does(lea, 'workbench_undo_move', { item: four[0] });
+  await t.does(lea, 'workbench_change_item', { id: four[1], changes: { state: 'In Review' } });
+  await many(lea, 'workbench_change_item', four.slice(2).map((id) => ({ id, changes: { state: 'In Review' } })));
+  await db.query('delete from pm_items where key = $1', [four[3]]);
+  assert.equal((await mine()).filter((x) => x.title === '4 items were moved' && x.body === got[0].body).length, 1, J(await mine()));
+  // the other two kinds: joined, then something new about the first item of each
+  await db.query('delete from pm_notifications');
+  const [a, b] = [await row(items[20]), await row(items[21])];
+  for (const kind of ['dependency', 'automation']) {
+    await db.exec(`do $t$ begin perform set_config('request.jwt.claims', '{"sub": "${lea}", "role": "authenticated", "client_id": "client-ai"}', true); perform set_config('request.jwt.claim.sub', '${lea}', true);
+      perform pmx_notify(array['${mel}'::uuid], '${kind}', '${a.id}', 'First', ''); perform pmx_notify(array['${mel}'::uuid], '${kind}', '${b.id}', 'Second', ''); perform ai_many_tell(); end $t$`);
+    await db.exec(`select pmx_notify(array['${mel}'::uuid], '${kind}', '${a.id}', 'Later', ''), pmx_notify(array['${mel}'::uuid], '${kind}', '${b.id}', 'Later', '')`);
+    got = (await mine()).filter((x) => x.kind === kind);
+    assert.equal(got.length, 3, J(got));
+    assert.ok(got[0].body.includes(`${a.key} · First`) && got[0].body.includes(`${b.key} · Second`), J(got));
+  }
+});
+
+await test('a list of one is a change like any other: the answer, the email, an approval; a longer one says "in their Inbox"', async () => {
+  await db.query(`update app_settings set value = value || jsonb_build_object('enabled', true, 'events', coalesce(value -> 'events', '{}') || '{"project_update": {"email": true}}') where key = 'notifications'`);
+  const keys = [];
+  for (let n = 0; n < 4; n++) keys.push((await make(`Alone ${n}`)).key);
+  await db.query('delete from notification_outbox');
+  const give = (id) => ({ id, changes: { assignee: 'Sam Second' } });
+  const mails = async () => (await one('select count(*)::int c from notification_outbox where recipient_id = $1', [sam])).c;
+  const single = await t.does(lea, 'workbench_change_item', give(keys[0]));
+  assert.equal(await mails(), 1);
+  const alone = (await list(lea, 'workbench_change_item', [give(keys[1])])).data;
+  assert.equal(await mails(), 2, 'the same email');
+  assert.deepEqual({ ...alone, key: '', done: alone.done.replace(keys[1], '') }, { ...single, key: '', done: single.done.replace(keys[0], '') });
+  assert.match(single.done, /Sam Second was told\.$/);
+  const two = await many(lea, 'workbench_change_item', [give(keys[2]), give(keys[3])]);
+  assert.ok(two.did.every((x) => /was told in their Inbox\.$/.test(x.done)), J(two));
+  assert.equal(await mails(), 2, 'no email for a list');
+});
+
+await test('a list that is too heavy is refused before anything happens', async () => {
+  const steps = (n) => Array.from({ length: n }, (_, i) => `step ${i}`);
+  const before = await one('select count(*)::int c from pm_checklist');
+  for (const l of [items.map((id) => ({ id, changes: { add_steps: steps(3) } })), items.slice(0, 2).map((id) => ({ id, changes: { add_steps: steps(31) } })), items.slice(0, 4).map((id) => ({ id, changes: { done_means: 'x'.repeat(16000) } }))]) {
+    const r = await list(mel, 'workbench_change_item', l);
+    assert.match(r.error ?? J(r), /too much for one list, so nothing was changed.*smaller parts/);
+  }
+  assert.deepEqual(await one('select count(*)::int c from pm_checklist'), before);
+  assert.equal((await many(mel, 'workbench_change_item', items.map((id) => ({ id, changes: { add_steps: steps(2) } })))).did.length, 25, 'fifty steps are fine');
+  assert.ok((await list(mel, 'workbench_change_item', [{ id: items[0], changes: { add_steps: steps(50) } }])).data, 'one item is as before');
+});
+
+await test('older than 180 days isn\'t shown, whether it was cleaned up or not', async () => {
+  await db.query('delete from ai_log');
+  await db.query(`insert into ai_log (user_id, client_id, tool, level, ok, about, at) select $1, 'client-ai', x.tool, x.level, true, x.about, now() - x.age::interval from (values
+    ('update_item', 'act', '{item MP-1}'::text[], '181 days'), ('update_item', 'act', '{item MP-2}', '179 days'), ('search', 'read', '{}', '181 days'), ('search', 'read', '{}', '179 days')) x(tool, level, about, age)`, [sam]);
+  const seen = await t.by(sam, 'ai_log_recent');
+  assert.deepEqual([seen.changes.length, seen.looked.length, seen.mine.length], [1, 1, 2], J(seen));
+  assert.equal(seen.changes[0].about[0].number, 'MP-2');
+  assert.equal((await t.by(sam, 'ai_my_changes', {})).length, 1);
+  await db.query('insert into ai_made (user_id, what, at) values ($1, \'old\', now() - interval \'11 minutes\')', [sam]);
+  await t.good(mel, 'whoami', {});
+  assert.equal((await one('select count(*)::int c from ai_made where what = \'old\'')).c, 0, 'the mark of a new thing goes at anybody\'s next call');
 });
 
 await test('"abilities" says which take a list', async () => {
@@ -295,6 +366,9 @@ await test('"abilities" says which take a list', async () => {
 await test('the website can\'t get in through these functions', async () => {
   await assert.rejects(t.by(mel, 'ai_many_begin', 1, '{}', false), /Only from a list/);
   assert.equal((await t.by(mel, 'ai_begin', 'do', J({ name: 'record_watch', list: [{}] }))).code, 'not_connected');
+  await db.query('delete from ai_log');
+  assert.match((await keeps(mel, 'do', { name: 'record_watch', list: 'null' })).error, /"list"/);
+  assert.deepEqual((await all('select code, ok from ai_log')), [{ code: 'bad_args', ok: false }], 'refused, written down and counted');
 });
 
 await db.close();

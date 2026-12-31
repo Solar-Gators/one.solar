@@ -146,7 +146,7 @@ $$;
 
 -- ---- The same new thing twice --------------------------------------------------------------------------------------
 
-/** What an AI made in the last ten minutes, as a fingerprint of what was asked. Older ones are deleted at the next change of anybody's. */
+/** What an AI made in the last ten minutes, as a fingerprint of what was asked. Older ones count for nothing, and are deleted at anybody's next call or with the timed work (every half hour). */
 create table if not exists public.ai_made (
   user_id uuid not null references public.profiles(id) on delete cascade,
   what    text not null,
@@ -177,23 +177,40 @@ as $$
 declare v text := ai_makes(p_tool, a);
 begin
   if v is null or ai_client() is null then return; end if;
-  delete from ai_made where at < now() - interval '10 minutes';
   insert into ai_made (user_id, what, about) values (auth.uid(), v, p_about) on conflict (user_id, what) do update set at = clock_timestamp(), about = excluded.about;
 end;
 $$;
 
 -- ---- The door ----------------------------------------------------------------------------------------------------
 
+/** A list with one entry is a change like any other, so it goes the way of one: emails, approvals and the answer too. */
+create or replace function public.ai_single(p_tool text, a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := case when p_tool = 'do' then ai_entries(a) end;
+begin
+  if jsonb_typeof(v) = 'array' and jsonb_typeof(v -> 0) = 'object' and jsonb_array_length(v) = 1 and ai_fields(a) = '{}' and exists (select 1 from ai_change_kind(lower(btrim(a ->> 'name'))) k where k.many is not null) then
+    return (a - 'list') || jsonb_build_object('fields', v -> 0);
+  end if;
+  return a;
+end;
+$$;
+
 /** The entries of "do": a list, also when an app sends it as text. */
 create or replace function public.ai_entries(a jsonb)
 returns jsonb language plpgsql immutable set search_path = public, pg_temp
 as $$
 begin
-  if jsonb_typeof(a -> 'list') = 'string' then return (a ->> 'list')::jsonb; end if;
+  if jsonb_typeof(a -> 'list') = 'string' then return coalesce(nullif((a ->> 'list')::jsonb, 'null'), a -> 'list'); end if;
   return nullif(a -> 'list', 'null');
 exception when others then return a -> 'list';
 end;
 $$;
+
+/** How much work a list is: everything in the lists inside its entries (steps, labels, helpers), and one for every 1,000 characters. At most 60, or it could take too long. */
+create or replace function public.ai_list_weight(p_list jsonb)
+returns int language sql immutable set search_path = public, pg_temp
+as $$ select coalesce(sum(jsonb_array_length(x)), 0)::int + length(p_list::text) / 1000 from jsonb_path_query(p_list, 'strict $[*].**') x where jsonb_typeof(x) = 'array' $$;
 
 -- 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and entry by entry in ai_many_begin;
 -- the same new thing twice within ten minutes is asked about
@@ -224,6 +241,7 @@ begin
         if v_do -> 'many' = 'null' then v_error := v_tool || ' does one at a time: send "fields", not "list".' || case when v_do ->> 'kind' = 'prepare' then ' Each needs its own yes from the person.' else '' end;
         elsif n = 0 then v_error := 'The list is empty.';
         elsif ai_fields(p_args) <> '{}' then v_error := 'Send "fields" for one, or "list" for several, not both.';
+        elsif n > 1 and ai_list_weight(v_list) > 60 then v_error := 'That is too much for one list, so nothing was changed: its steps, labels, helpers and long texts add up to ' || ai_list_weight(v_list) || ', and 60 is the most. Send it in smaller parts.';
         elsif v_min + n >= 60 or v_day + n >= 1000 then
           v_error := 'Each entry counts as a call: at most 60 in a minute and 1,000 in a day. There is room for ' || greatest(least(59 - v_min, 999 - v_day), 0) || ' now.' || case when v_day + n < 1000 then ' Wait a minute, or send fewer.' else '' end; v_code := 'limit'; n := 0;
         end if;
@@ -241,6 +259,7 @@ begin
     get stacked diagnostics v_error = message_text, v_code = pg_exception_detail;
   end;
   delete from ai_log where user_id = v_me and at < now() - interval '180 days';
+  delete from ai_made where at < now() - interval '10 minutes';
   insert into ai_log (user_id, client_id, tool, level, code) values (v_me, left(v_client, 200), v_tool, v_level, v_code) returning id into v_id;
   if v_error is not null then return jsonb_build_object('error', v_error, 'code', v_code); end if;
   if v_list is not null then
@@ -288,20 +307,21 @@ $$;
 /**
  * Tells people once about a list. The Inbox makes one line of everything somebody was given or that was changed at the same moment (105); this does it for the
  * other kinds, one line for each Space, and puts messages about sponsors and shifts together. Only what this very call wrote.
+ * The one line belongs to no single item: with an item on it, that item's next news would be written over it (pmx_notify), and undoing that one move would take it away.
  */
-create or replace function public.ai_many_tell(p_mail bigint)
+create or replace function public.ai_many_tell()
 returns void language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare g record;
 begin
   if ai_client() is null then return; end if;
-  for g in select user_id, kind, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(title, '; ' order by id) as said from pm_notifications
-    where created_at = now() and read_at is null and kind in ('status', 'dependency', 'automation') group by user_id, project_id, kind having count(*) > 1 loop
-    update pm_notifications set title = case g.kind when 'status' then g.n || ' items were moved' when 'dependency' then 'News about ' || g.n || ' of your items' else g.n || ' messages from this Space''s rules' end, body = left(g.said, 2000) where id = g.id;
+  for g in select user_id, kind, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(coalesce((select i.key || ' · ' from pm_items i where i.id = item_id), '') || title, '; ' order by id) as said from pm_notifications
+    where created_at = now() and read_at is null and item_id is not null and kind in ('status', 'dependency', 'automation') group by user_id, project_id, kind having count(*) > 1 loop
+    update pm_notifications set title = case g.kind when 'status' then g.n || ' items were moved' when 'dependency' then 'News about ' || g.n || ' of your items' else g.n || ' messages from this Space''s rules' end, body = left(g.said, 2000), item_id = null where id = g.id;
     delete from pm_notifications where id = any(g.ids) and id <> g.id;
   end loop;
   for g in select recipient_id, channel, event, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(distinct payload ->> 'sponsor', ', ') as names, string_agg(payload ->> 'details', ' ' order by id) as said from notification_outbox
-    where id > p_mail and created_at = now() and status = 'pending' and event in ('sponsor_update', 'event_schedule', 'project_update') group by recipient_id, channel, event having count(*) > 1 loop
+    where created_at = now() and status = 'pending' and event in ('sponsor_update', 'event_schedule', 'project_update') group by recipient_id, channel, event having count(*) > 1 loop
     update notification_outbox set payload = case when g.event = 'sponsor_update' then (payload - array['stage', 'amount', 'kind']) || jsonb_build_object('sponsor', g.n || ' sponsors', 'what', left('changes on ' || g.names, 600), 'path', '/sponsors')
       else payload || jsonb_build_object('what', g.n || case g.event when 'event_schedule' then ' changes to shifts' else ' changes in Workbench' end, 'details', left(g.said, 3000)) end where id = g.id;
     delete from notification_outbox where id = any(g.ids) and id <> g.id;
@@ -309,17 +329,12 @@ begin
 end;
 $$;
 
-/** Where the messages of this call start. */
-create or replace function public.ai_mail_now()
-returns bigint language sql stable security definer set search_path = public, pg_temp
-as $$ select coalesce(max(id), 0) from notification_outbox $$;
-
-/** "do" with a list. Runs as the person, each entry through ai_ability_run like a change of its own, and undone alone when it is refused. */
+/** "do" with a list of two or more (one is a single change, see ai_single). Runs as the person, each entry through ai_ability_run like a change of its own, and undone alone when it is refused. */
 create or replace function public.ai_ability_many(a jsonb, p_batch bigint, p_list jsonb)
 returns jsonb language plpgsql set search_path = public, pg_temp
 as $$
 declare
-  v_name text := lower(btrim(a ->> 'name')); v_again boolean := coalesce(a -> 'again' = 'true', false); v_kind text := (select k.about from ai_change_kind(v_name) k); v_mail bigint := ai_mail_now(); n int := jsonb_array_length(p_list);
+  v_name text := lower(btrim(a ->> 'name')); v_again boolean := coalesce(a -> 'again' = 'true', false); v_kind text := (select k.about from ai_change_kind(v_name) k); n int := jsonb_array_length(p_list);
   s jsonb; i int; b jsonb; v jsonb; v_about text[]; v_done jsonb := '[]'; v_no jsonb := '[]'; v_codes text[] := '{}'; v_error text; v_state text; v_more text; v_takes jsonb;
 begin
   for s, i in select * from jsonb_array_elements(p_list) with ordinality loop
@@ -344,7 +359,7 @@ begin
     end;
   end loop;
   perform set_config('pm.quiet', '', true);
-  perform ai_many_tell(v_mail);
+  perform ai_many_tell();
   if 'bad_args' = any(v_codes) then select ai_takes(ai_ability('do', v_name) -> 'takes') into v_takes; end if;
   return jsonb_strip_nulls(jsonb_build_object(
     'says', jsonb_array_length(v_done) || ' of ' || n || ' done.' || case when v_no = '[]' then '' else ' "refused" says which not, by their place in the list, and why. Nothing was changed for those.' || case when v_done <> '[]' then ' The rest stays done: send only the refused ones again.' else '' end end
@@ -369,7 +384,7 @@ begin
       (select coalesce(jsonb_agg(z.y order by z.o), '[]') from (select y, min(e.id) as o from ai_log e, unnest(e.about) y where e.user_id = auth.uid() and coalesce(e.batch, e.id) = g.one group by y) z) as about
     from (select coalesce(l.batch, l.id) as one, max(l.id) as id, max(l.at) as at, max(coalesce(c.name, '')) as ai, l.tool, max(coalesce(b.title, t.x ->> 'title')) as title, count(*) as n, count(*) filter (where not l.ok) as refused
       from ai_log l left join ai_connections c on c.user_id = l.user_id and c.client_id = l.client_id left join ai_abilities b on b.name = l.tool left join (select x from jsonb_array_elements(ai_catalog()) x) t on t.x ->> 'name' = l.tool
-      where l.user_id = auth.uid() and l.level <> 'read' and (b.kind = 'do' or (b.name is null and t.x is not null and l.tool not like 'request\_%' and l.tool <> 'do'))
+      where l.user_id = auth.uid() and l.at > now() - interval '180 days' and l.level <> 'read' and (b.kind = 'do' or (b.name is null and t.x is not null and l.tool not like 'request\_%' and l.tool <> 'do'))
         and (l.batch is distinct from l.id or not l.ok) and not v_off ? coalesce(b.app, t.x ->> 'app')
         and not exists (select 1 from unnest(l.about) y where v_off ? case split_part(y, ' ', 1) when 'item' then 'projects' when 'space' then 'projects' when 'order' then 'orders' when 'part' then 'inventory' when 'sponsor' then 'sponsors' when 'purchase' then 'finances' else 'events' end)
         and (coalesce(p ->> 'from', '') = '' or os_day(l.at) >= (p ->> 'from')::date) and (coalesce(p ->> 'to', '') = '' or os_day(l.at) <= (p ->> 'to')::date)
@@ -397,18 +412,18 @@ declare v_mine jsonb;
 begin
   perform ai_website_open();
   select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'ai', coalesce(c.name, ''), 'tool', l.tool, 'level', l.level, 'ok', l.ok, 'title', (select case b.kind when 'prepare' then 'Prepared: ' else '' end || b.title from ai_abilities b where b.name = l.tool)) order by l.id desc), '[]') into v_mine
-    from (select * from ai_log where user_id = auth.uid() and batch is distinct from id order by at desc limit 50) l left join ai_connections c on c.user_id = l.user_id and c.client_id = l.client_id;
+    from (select * from ai_log where user_id = auth.uid() and at > now() - interval '180 days' and batch is distinct from id order by at desc limit 50) l left join ai_connections c on c.user_id = l.user_id and c.client_id = l.client_id;
   return jsonb_build_object(
     'mine', v_mine,   -- the page as it was until now; one that is open can still ask for it
     'changes', (select coalesce(jsonb_agg((x - array['of', 'about']) || jsonb_build_object('about', (select coalesce(jsonb_agg(ai_about_shown(y) order by n), '[]') from jsonb_array_elements_text(x -> 'about') with ordinality z(y, n))) order by o), '[]')
       from jsonb_array_elements(ai_my_changes('{}')) with ordinality q(x, o) where o <= 50),
     'looked', (select coalesce(jsonb_agg(jsonb_build_object('at', l.at, 'ai', coalesce(c.name, ''), 'tool', l.tool, 'level', l.level, 'ok', l.ok, 'title', case b.kind when 'prepare' then 'Prepared: ' else '' end || b.title) order by l.id desc), '[]')
-      from (select e.* from ai_log e left join ai_abilities z on z.name = e.tool where e.user_id = auth.uid() and (e.level in ('read', '') or z.kind = 'prepare' or e.tool like 'request\_%' or e.tool in ('do', 'unknown')) order by e.id desc limit 50) l
+      from (select e.* from ai_log e left join ai_abilities z on z.name = e.tool where e.user_id = auth.uid() and e.at > now() - interval '180 days' and (e.level in ('read', '') or z.kind = 'prepare' or e.tool like 'request\_%' or e.tool in ('do', 'unknown')) order by e.id desc limit 50) l
       left join ai_connections c on c.user_id = l.user_id and c.client_id = l.client_id left join ai_abilities b on b.name = l.tool),
     'team', case when has_permission('site.admin') then (select coalesce(jsonb_agg(x order by x ->> 'name'), '[]') from (
       select jsonb_build_object('name', p.full_name, 'connections', (select count(*) from ai_connections c where c.user_id = p.id and c.revoked_at is null),
         'calls_today', count(l.id) filter (where os_day(l.at) = os_today()), 'calls_week', count(l.id), 'refused_week', count(l.id) filter (where not l.ok),
-        'last_used', (select max(at) from ai_log z where z.user_id = p.id)) as x
+        'last_used', (select max(at) from ai_log z where z.user_id = p.id and z.at > now() - interval '180 days')) as x
       from profiles p left join ai_log l on l.user_id = p.id and l.at > now() - interval '7 days'
       where exists (select 1 from ai_connections c where c.user_id = p.id) group by p.id, p.full_name) y) end);
 end;
@@ -441,9 +456,11 @@ begin
       $x$waits until the person confirms it on the website.","props":{"name":{"type":"string","maxLength":80},"fields":{"type":"object","any":true},"list":{"type":"array","maxItems":25,"items":{"any":true},"description":"Up to 25 times fields at once, where abilities says so"},"again":{"type":"boolean","quiet":true}}$x$),
     ('public.ai_catalog()', $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]}$x$, $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"again":{"type":"boolean","quiet":true}},"required":["title"]}$x$),
     -- the runner: a list, and which record
+    ('public.ai_run(text, jsonb)', $x$declare b jsonb := ai_begin(p_tool, p_args); a jsonb := coalesce(p_args, '{}');$x$, $x$declare a jsonb := ai_single(p_tool, coalesce(p_args, '{}')); b jsonb := ai_begin(p_tool, a);$x$),
+    ('public.ai_work_told(uuid)', $x$|| ' was told.' end$x$, $x$|| case when current_setting('pm.quiet', true) = '1' then ' was told in their Inbox.' else ' was told.' end end$x$),
     ('public.ai_run(text, jsonb)', $x$when p_tool in ('look_up', 'do') then ai_ability_run(p_tool, a)$x$, $x$when b ? 'list' then ai_ability_many(a, (b ->> 'log')::bigint, b -> 'list')
               when p_tool in ('look_up', 'do') then ai_ability_run(p_tool, a)$x$),
-    ('public.ai_run(text, jsonb)', $x$v_list text;$x$, $x$v_list text; v_tool text := case when p_tool = 'do' then lower(btrim(p_args ->> 'name')) else p_tool end; f jsonb := case when p_tool = 'do' then ai_fields(p_args) else coalesce(p_args, '{}') end; v_kind text; v_about text[];$x$),
+    ('public.ai_run(text, jsonb)', $x$v_list text;$x$, $x$v_list text; v_tool text := case when p_tool = 'do' then lower(btrim(a ->> 'name')) else p_tool end; f jsonb := case when p_tool = 'do' then ai_fields(a) else a end; v_kind text; v_about text[];$x$),
     ('public.ai_run(text, jsonb)', $x$    v := case when p_tool = 'abilities'$x$, $x$    if p_tool !~ '^(look_up|request_)' and not b ? 'list' then select k.about into v_kind from ai_change_kind(v_tool) k; end if;
     if v_kind is not null then v_about := ai_about(v_kind, f, null); end if;
     v := case when p_tool = 'abilities'$x$),
@@ -502,10 +519,10 @@ begin
   end loop;
 end $patch$;
 
-revoke execute on function public.ai_abilities_add(jsonb), public.ai_entries(jsonb), public.ai_makes(text, jsonb), public.ai_made_before(text, jsonb), public.ai_about_shown(text) from public, anon, authenticated;
-revoke execute on function public.ai_change_kind(text), public.ai_about(text, jsonb, jsonb), public.ai_log_about(bigint, text[]), public.ai_made_note(text, jsonb, text[]), public.ai_begin(text, jsonb), public.ai_many_begin(bigint, jsonb, boolean),
-  public.ai_error_said(text, text, text), public.ai_many_tell(bigint), public.ai_mail_now(), public.ai_ability_many(jsonb, bigint, jsonb), public.ai_my_changes(jsonb), public.ai_log_recent() from public, anon;
-grant execute on function public.ai_change_kind(text), public.ai_about(text, jsonb, jsonb), public.ai_log_about(bigint, text[]), public.ai_made_note(text, jsonb, text[]), public.ai_begin(text, jsonb), public.ai_many_begin(bigint, jsonb, boolean),
-  public.ai_error_said(text, text, text), public.ai_many_tell(bigint), public.ai_mail_now(), public.ai_ability_many(jsonb, bigint, jsonb), public.ai_my_changes(jsonb), public.ai_log_recent() to authenticated;
+revoke execute on function public.ai_abilities_add(jsonb), public.ai_list_weight(jsonb), public.ai_makes(text, jsonb), public.ai_made_before(text, jsonb), public.ai_about_shown(text) from public, anon, authenticated;
+revoke execute on function public.ai_change_kind(text), public.ai_entries(jsonb), public.ai_single(text, jsonb), public.ai_about(text, jsonb, jsonb), public.ai_log_about(bigint, text[]), public.ai_made_note(text, jsonb, text[]), public.ai_begin(text, jsonb), public.ai_many_begin(bigint, jsonb, boolean),
+  public.ai_error_said(text, text, text), public.ai_many_tell(), public.ai_ability_many(jsonb, bigint, jsonb), public.ai_my_changes(jsonb), public.ai_log_recent() from public, anon;
+grant execute on function public.ai_change_kind(text), public.ai_entries(jsonb), public.ai_single(text, jsonb), public.ai_about(text, jsonb, jsonb), public.ai_log_about(bigint, text[]), public.ai_made_note(text, jsonb, text[]), public.ai_begin(text, jsonb), public.ai_many_begin(bigint, jsonb, boolean),
+  public.ai_error_said(text, text, text), public.ai_many_tell(), public.ai_ability_many(jsonb, bigint, jsonb), public.ai_my_changes(jsonb), public.ai_log_recent() to authenticated;
 
 select public.migration_done(185, '185_ai_many.sql');
