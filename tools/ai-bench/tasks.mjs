@@ -26,11 +26,10 @@ export const TASKS = [
     const [o] = rows((await one('search', { q: 'nickel strip modules', app: 'orders' })).results).filter((x) => x.id === w.strip);
     return !!o && (await one('get_order', { id: o.id })).status === 'Ordered';
   }],
-  ['What holds up the second car\'s battery pack?', 'lead', async ({ one, look, w }) => {
+  ['What holds up the second car\'s battery pack?', 'lead', async ({ one, w }) => {
     const [p] = rows((await one('search', { q: 'second car battery pack' })).results).filter((x) => x.id === w.pack);
-    await one('abilities', { q: 'what an item waits on, linked orders and parts' });
-    const subs = rows((await look('workbench_item', { id: p.id })).sub_items).map((x) => x.key);
-    const d = J(await look('workbench_item', { ids: subs }));
+    const subs = rows((await one('get_item', { id: p.id })).sub_items).map((x) => x.key);
+    const d = J(await one('get_item', { ids: subs }));
     return d.includes(w.mounts) && d.includes(w.strip) && d.includes('Waiting for the nickel strip');
   }],
   ['Stop watching everything in the Frame Space', 'member', async ({ one, look, does, w }) => {

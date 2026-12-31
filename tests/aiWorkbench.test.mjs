@@ -80,7 +80,7 @@ await test('update_item takes priority, stuck, steps and labels; get_item says w
   await by(admin, 'pm_link', { from: secret.id, to: i.id });
   const g = await t.good(mel, 'get_item', { id: i.key });
   assert.deepEqual([g.waits_on.map((x) => x.key), g.waits_on_hidden, JSON.stringify(g).includes('Secret plan')], [[weld.key], 1, false]);
-  assert.equal((await t.good(mel, 'get_item', { ids: [i.key, weld.key] })).items[0].waits_on[0].key, weld.key);
+  assert.equal((await t.good(mel, 'get_item', { ids: [i.key, weld.key] })).items[0].waits_on[0].startsWith(weld.key), true);
   assert.match((await t.tool(mel, 'list_items', { state: 'waiting' })).error, /no state "waiting"\. There are: todo, doing, done, /);
   assert.ok((await t.good(mel, 'list_items', { state: 'open', assignee: 'me' })).items.length);
   assert.deepEqual((await t.good(mel, 'list_items', { state: 'done', assignee: 'me' })).items, []);

@@ -36,8 +36,13 @@ An AI reads every earlier answer again with each new question, so many small loo
   `ai-mcp.js` says which tools change something; a new one that does belongs there.
 - **"Do we have it already?"** (`orders_already_have`) also looks for the words of a name, on the shelf and in open orders, and says which it found and which not. The hints on the
   request page still want the same name, number or link.
+- **What hangs together comes along:** `get_item` gives an item's sub-items, what it waits on and holds up, and its links both ways (several items at once: one line for each). `get_order`, `inventory_find` and
+  `inventory_part` name the Workbench work linked to them as `work`, open work first (up to 50; a line each and up to 10 when several are opened, with how many more). Work in a Space the person can't open isn't named or counted there.
+- **More filters:** `list_items` by car, label and the days it was finished; `list_events` by words and between two days, past ones too.
+- **Tools that would always refuse a person aren't in their list** (`budget_summary`, `request_role_change`, `request_setting_change` for most members). In `ai_catalog()` such a tool names the rights as
+  `permissions` or a check as `may`, like an ability. That only shortens the list: an AI app with an older copy can still call it, and the refusal is where it was.
 
-When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat.
+When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat. A member's list stays under 3,150 tokens (`tests/aiFuller.test.mjs`).
 
 ### The same as you, and never more (migration 168)
 
