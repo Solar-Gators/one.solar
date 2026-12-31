@@ -180,4 +180,5 @@ export const MIGRATIONS = [
   '178_kind_project.sql',
   '179_first_time_orders.sql',
   '180_search_finds_more.sql',
+  '181_scope_who_does_what.sql',
 ];

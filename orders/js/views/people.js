@@ -9,6 +9,7 @@
  * because anyone else would only count the events they host.
  */
 import { handOver, mayHandOver } from './handOver.js';
+import { formerWord } from './peopleOrg.js';
 import { supabase } from '../supabase.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
@@ -28,6 +29,8 @@ const ok = (res) => {
 const tryRead = (p) => Promise.resolve(p).then(ok).catch(() => null);
 
 const memberRoles = (roles) => roles.filter((r) => r !== 'guest' && r !== 'alumni');
+/** Who left the team (044), in the same words as the list of people. Somebody who was never accepted isn't one. */
+const leftWord = (roles, alum) => (roles.includes('alumni') ? formerWord(alum) : '');
 const roleLabels = (keys) => {
   const shown = keys.length > 1 ? keys.filter((k) => k !== 'member') : keys;
   return shown.map((k) => auth.roles.find((r) => r.key === k)?.label || k);
@@ -77,6 +80,9 @@ async function loadPerson(id, config) {
   ]);
   if (!profile) return null;
 
+  const keys = (roles || []).map((r) => r.role);
+  const left = leftWord(keys, keys.includes('alumni') && await api.isAlum(id));
+
   const [work, requests, attended, invited, shifts, used] = await Promise.all([
     tryRead(supabase.from('pm_items').select('id, key, title, category, due_date, status_id, project_id').eq('owner_id', id).is('archived_at', null)
       .neq('category', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(60)),
@@ -121,8 +127,9 @@ async function loadPerson(id, config) {
     me,
     spaceHtml,
     profile,
-    roles: memberRoles((roles || []).map((r) => r.role)),
-    onTeam: (roles || []).some((r) => r.role === 'member') && !(roles || []).some((r) => r.role === 'alumni'),
+    roles: memberRoles(keys),
+    left,
+    onTeam: keys.includes('member') && !left,
     org: org.byPerson.get(id) || [],
     work: work && work.map((w) => ({ ...w, project: proj.get(w.project_id), status: stat.get(w.status_id) || '' })),
     requests: requests && reqs,
@@ -283,9 +290,10 @@ export async function renderPerson(el, { params, config, rerender }) {
           <h1>${esc(name)}</h1>
           ${writable ? `<p class="os-phead-mail">${esc(p.profile.email)} ${copyButton(p.profile.email, 'email address', { keep: true })}</p>` : ''}
           <div class="os-phead-meta">
+            ${p.left ? `<span class="os-tag">${esc(p.left)}</span>` : ''}
             ${roleLabels(p.roles).map((r) => `<span class="os-tag os-tag-blue">${esc(r)}</span>`).join('')}
             ${p.org.map((o) => `<span class="os-tag">${esc(o.name)}</span>`).join('')}
-            ${since ? `<span class="muted small">On the team since ${esc(monthYear(since))}</span>` : ''}
+            ${since ? `<span class="muted small">${p.left ? 'Joined' : 'On the team since'} ${esc(monthYear(since))}</span>` : ''}
           </div>
         </div>
         <div class="os-phead-actions">

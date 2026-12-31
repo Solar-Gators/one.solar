@@ -7,7 +7,8 @@ import { todayISO } from '../../projects/schedule.js';
 import { saidOf } from '../../projects/core.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
-import { projectHref, itemHref, personName, can, rich, ie, dueChip, attempt, invalidate } from './kit.js';
+import { runsBecause, leadFirst } from '../../projects/whoRuns.js';
+import { projectHref, itemHref, personName, whoAt, can, rich, ie, dueChip, attempt, invalidate } from './kit.js';
 import { bindInline } from './inline.js';
 import { howCard, bindUpdateCard } from './updates.js';
 import { quickCounts } from './quickFilters.js';
@@ -37,7 +38,7 @@ export async function renderOverview(el, scope) {
     ${howCard(b, project, updates, { done: all.filter((i) => i.category === 'done').length, total: all.length })}
     ${toActOn(b, project, all, counts)}
     ${comingUp(b, project, cfg, all)}
-    ${whoIsHere(b, project, people.people)}
+    ${whoIsHere(b, project, cfg, people.people)}
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
     ${project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
@@ -79,14 +80,14 @@ function comingUp(b, project, cfg, all) {
     ${next.length > COMING ? `<p class="small"><a href="${projectHref(project.key, 'calendar')}">${next.length - COMING} more in the Calendar</a></p>` : ''}</section>`;
 }
 
-/** Who runs it, by name, and who works here, as faces. */
-function whoIsHere(b, project, people) {
-  const names = (level) => people.filter((x) => x.level === level).map((x) => personName(b, x.id));
-  const [run, work] = [names('runs'), names('works')];
+/** Who runs it, by name and with what makes them run it, the lead first, and who works here, as faces. */
+function whoIsHere(b, project, cfg, people) {
+  const run = leadFirst(people.filter((x) => x.level === 'runs')).map((x) => ({ id: x.id, name: personName(b, x.id), why: runsBecause(x, whoAt(b, cfg, x.id)).join(', ') }));
+  const work = people.filter((x) => x.level === 'works').map((x) => personName(b, x.id));
   const more = [project.visibility === 'team' ? '' : '<span class="muted">Only the people here can see this Space.</span>',
     can(b, project.id, 'members') ? `<a href="${projectHref(project.key, 'settings/people')}">Add people</a>` : ''].filter(Boolean);
   return `<section class="card pm-here"><h2>People</h2>
-    ${run.length ? `<h3>Run it</h3><ul>${run.map((n) => `<li>${face(n, { alone: false })} <strong>${esc(n)}</strong></li>`).join('')}</ul>` : ''}
+    ${run.length ? `<h3>Run it</h3><ul>${run.map((x) => `<li>${face(x.name, { alone: false })} <span><a href="${esc(appUrl(`people/#/people/${x.id}`))}"><strong>${esc(x.name)}</strong></a>${x.why ? ` <small>${esc(x.why)}</small>` : ''}</span></li>`).join('')}</ul>` : ''}
     ${work.length ? `<h3>Work here</h3><ul class="is-faces">${work.map((n) => `<li>${face(n, { size: 'lg' })}</li>`).join('')}</ul>` : ''}
     ${run.length || work.length ? '' : '<p class="muted">Nobody yet.</p>'}
     ${more.length ? `<p class="small">${more.join(' ')}</p>` : ''}</section>`;

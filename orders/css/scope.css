@@ -104,6 +104,8 @@ a.sm-link:hover { border-color: var(--control-border, var(--muted)); background:
 .sm-form legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
 .sm-form .hint { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
 .sm-tone { width: 18px; height: 18px; border-radius: 5px; background: var(--swatch); }
+.sm-kept { margin: 0 0 14px; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted); font-size: 13.5px; }
+.sm-kept ul { margin: 6px 0 0; padding-left: 18px; }
 .sm-under-legend { margin: 8px 0 4px; color: var(--muted); font-size: 12.5px; }
 .sm-checks { display: flex; flex-wrap: wrap; gap: 6px; }
 .sm-checks label { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 11px; border: 1px solid var(--border); border-radius: 999px; font-weight: 500; cursor: pointer; }

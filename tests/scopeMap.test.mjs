@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
-import { CES, regionAt, regions, tidy, nearest, widthOf } from '../orders/js/scope/shape.js';
+import { doing, keptOf, CES, regionAt, regions, tidy, nearest, widthOf } from '../orders/js/scope/shape.js';
 import { readOld, differs } from '../orders/js/scope/oldCopy.js';
 
 const old = JSON.parse(readFileSync(new URL('support/scope-map-old.json', import.meta.url), 'utf8'));
@@ -296,6 +296,16 @@ await test('what can\'t be right is refused: other links, colors, places, owners
   const c = await save(admin, 'motor', { notes: words, subs: [SUB.motor, uuid(9, 9), 'nonsense'] }, { notes: was, subs: [SUB.motor] });
   assert.deepEqual([(await get('motor')).body.notes, (await get('motor')).body.subs], [words, [SUB.motor]]);
   await by(admin, 'scope_undo', c.change, false);
+});
+
+await test('whose jobs are shown: who owns it and who helps, the same on the page and in the database', async () => {
+  const jobs = { 'does.aero': ['a'], 'does.vd': ['b'], 'does.electrical': ['c'], 'does.powertrain': [] };
+  const cases = [{ owner: 'vd', helps: [], ...jobs }, { owner: 'vd', helps: ['electrical', 'powertrain'], ...jobs }, { owner: 'shared', helps: [], ...jobs }, { owner: 'powertrain', helps: ['aero'], ...jobs }, { owner: 'aero', helps: [] },
+    ...(await rows("select body from scope_records where kind = 'topic'")).map((r) => r.body)];
+  for (const b of cases) assert.deepEqual([...doing(b)].sort(), [...(await one('select aix_scope_doing($1::jsonb) as x', [JSON.stringify(b)])).x].sort());
+  assert.deepEqual(cases.slice(0, 5).map(doing), [['vd'], ['vd', 'electrical'], ['aero', 'vd', 'electrical'], ['aero'], []]);
+  assert.deepEqual(cases.slice(0, 5).map(keptOf), [['aero', 'electrical'], ['aero'], [], ['vd', 'electrical'], []]);
+  assert.ok(cases.slice(5).every((b) => !keptOf(b).length), 'none of the old page\'s words go');
 });
 
 await test('the drawing: every label is in its own circles, none on top of another, and there is room for new ones', async () => {

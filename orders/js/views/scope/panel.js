@@ -6,7 +6,7 @@ import { esc, fmtDate } from '../../ui.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { ICONS } from '../../../../shared/frame.js';
 import { TONES, toneOf } from '../../../../shared/look.js';
-import { CES } from '../../scope/shape.js';
+import { CES, doing, keptOf } from '../../scope/shape.js';
 import { M } from './scopeMap.js';
 
 const icon = (n) => `<svg class="os-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n] || ICONS.link}"></path></svg>`;
@@ -54,7 +54,7 @@ const chiefs = (d) => d.chiefs.map((p) => `<a href="${esc(appUrl(`people/#/peopl
 
 function topic(t, view) {
   const r = M.rule(t.region), edit = M.data.edit, subs = t.subs.map((s) => M.data.subs.get(s)).filter(Boolean);
-  const jobs = [...new Set([...(t.owner === 'shared' ? [] : [t.owner]), ...CES])].filter((c) => t[`does.${c}`]?.length);
+  const jobs = doing(t);
   return [`<h2 class="sm-title">${esc(t.name)}</h2><div class="sm-own" data-ce="${esc(t.owner)}"><span class="k">Owner</span><span class="v sm-who">${M.dot(t.owner)}${esc(M.owner(t.owner))}</span>${M.ce(t.owner) ? `<span class="small">${chiefs(M.ce(t.owner))}</span>` : ''}${t.helps.length ? `<span class="small"><span class="muted">Helps:</span> ${esc(t.helps.map((c) => M.ce(c)?.name).join(', '))}</span>` : ''}</div>
     <p class="sm-checked${t.checked ? ' is-yes' : ''}">${t.checked ? `✓ Checked by ${esc(t.checked.by || 'a Chief Engineer')}, ${esc(fmtDate(t.checked.at))}` : 'Preliminary: no Chief Engineer has checked this yet.'}${edit ? `<button type="button" class="btn btn-sm" data-do="check">${t.checked ? 'Take the mark off' : 'Mark as checked'}</button>` : ''}</p>
     ${t.confirm ? `<div class="sm-warn"><b>Still to confirm.</b> <span class="sm-text">${esc(t.confirm)}</span></div>` : ''}
@@ -95,10 +95,13 @@ function fields(kind, t, base) {
   if (kind === 'rule') return line('name', 80, '', ' required') + area('about') + area('rule', '', 5) + area('notes');
   if (kind === 'division') return pick('division', [['', 'Not linked yet'], ...M.data.site.map((d) => [d.id, d.name])], 'Its name, its people and its subsystems come from there.') + line('tagline', 200) + area('mission', '', 7)
     + colors(t);
-  const all = [t.owner, ...(t.helps || [])], jobs = CES.filter((c) => t.owner === 'shared' || all.includes(c) || t[`does.${c}`]?.length || base[`does.${c}`]?.length);
+  const all = [t.owner, ...(t.helps || [])], jobs = CES.filter((c) => t.owner === 'shared' || all.includes(c)), kept = keptOf(t);
+  // somebody unticked: what is written for them stays in the form as it is, so it is saved as it is and there again with the tick
+  const stays = CES.filter((c) => !jobs.includes(c) && (kept.includes(c) || base[`does.${c}`]?.length)).map((c) => `<textarea name="does.${c}" hidden>${esc((t[`does.${c}`] || []).join('\n'))}</textarea>${kept.includes(c) ? `<div class="sm-kept"><b>${esc(wordOf(`does.${c}`))}</b><p class="hint">Kept, but not shown on the map: ${esc(M.ce(c)?.name)} doesn't own this and isn't ticked under “Who helps”. Tick it and the text is back.</p><ul>${t[`does.${c}`].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}`).join('');
   return line('name', 80, '', ' required') + line('short', 30, 'For the map, only if the name is too long.')
     + pick('owner', [...M.data.divisions.map((d) => [d.id, `Chief Engineer, ${d.name}`]), ['shared', 'All four together']], 'One Chief Engineer answers for it.')
     + (t.owner === 'shared' ? '' : `<fieldset class="field"><legend>Who helps</legend><div class="sm-checks">${M.data.divisions.filter((d) => d.id !== t.owner).map((d) => `<label><input type="checkbox" name="helps" value="${d.id}"${t.helps?.includes(d.id) ? ' checked' : ''}>${M.dot(d.id)}${esc(d.name)}</label>`).join('')}</div></fieldset>`)
+    + stays
     + pick('region', M.regions().map((r) => [r, M.region(r)]), 'You can also move its label on the map itself.') + area('about')
     + jobs.map((c) => area(`does.${c}`, 'One job on each line.')).join('')
     + (M.data.subs.size ? `<fieldset class="field"><legend>Subsystems</legend>${M.data.site.filter((d) => d.subs.length).map((d) => `<p class="sm-under-legend">${esc(d.name)}</p><div class="sm-checks">${d.subs.map((s) => `<label><input type="checkbox" name="subs" value="${s.id}"${t.subs?.includes(s.id) ? ' checked' : ''}>${esc(s.name)}</label>`).join('')}</div>`).join('')}</fieldset>` : '')

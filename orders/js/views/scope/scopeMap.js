@@ -13,7 +13,7 @@ import { guardLeaving, askLeave, releaseGuard } from '../../leaveGuard.js';
 import { scopeApi } from '../../scope/api.js';
 import { colorRule, toneOf } from '../../../../shared/look.js';
 import { OLD_KEY, readOld, differs } from '../../scope/oldCopy.js';
-import { CES, VIEW, CIRCLES, PLATES, cesOf, labelOf, widthOf, regionAt, tidy, nearest, middle } from '../../scope/shape.js';
+import { CES, doing, VIEW, CIRCLES, PLATES, cesOf, labelOf, widthOf, regionAt, tidy, nearest, middle } from '../../scope/shape.js';
 import { panelHtml, readForm, wordOf, valueWords } from './panel.js';
 import { appTitle } from '../../../../shared/icons.js';
 
@@ -52,7 +52,7 @@ export const M = {
   tag: (t) => `<button type="button" class="sm-tag" data-ce="${esc(t.owner)}" data-topic="${esc(t.id)}">${M.dot(t.owner)}${esc(labelOf(t))}</button>`,
 };
 
-const words = (t) => [t.short, t.notes, ...CES.flatMap((c) => t[`does.${c}`] || []), ...t.subs.map((s) => data.subs.get(s)?.name), ...M.everyone(t).map((c) => M.ce(c)?.name)].filter(Boolean);
+const words = (t) => [t.short, t.notes, ...doing(t).flatMap((c) => t[`does.${c}`]), ...t.subs.map((s) => data.subs.get(s)?.name), ...M.everyone(t).map((c) => M.ce(c)?.name)].filter(Boolean);
 /** The topics a search finds, best first. */
 const find = (q) => findIn(data.topics, q, (t) => ({ name: t.name, words: words(t), line: t.about }), { every: true }).map((x) => x.item);
 const QUICK = {
@@ -168,7 +168,7 @@ export async function renderScope(el, ctx) {
   const mark = (text, q) => { const i = text.toLowerCase().indexOf(q.trim().toLowerCase().split(/\s+/)[0]); return i < 0 ? null : [text, i]; };
   function why(t) {   // the line it was found in, when it isn't the name
     const w = S.q.trim().split(/\s+/)[0] || '';
-    const line = mark(t.name, w) ? null : [t.about, ...CES.flatMap((c) => t[`does.${c}`] || []), t.notes].map((x) => mark(x, w)).find(Boolean);
+    const line = mark(t.name, w) ? null : [t.about, ...doing(t).flatMap((c) => t[`does.${c}`]), t.notes].map((x) => mark(x, w)).find(Boolean);
     if (!line) return esc(M.owner(t.owner));
     const [text, i] = line, a = Math.max(0, i - 26);
     return `${esc(M.owner(t.owner))} · ${a ? '…' : ''}${esc(text.slice(a, i))}<mark>${esc(text.slice(i, i + w.length))}</mark>${esc(text.slice(i + w.length, i + w.length + 40))}`;
@@ -361,7 +361,7 @@ export async function renderScope(el, ctx) {
       const box = document.createElement('div');
       box.className = 'sm-print';
       box.innerHTML = `<h1>CE Scope Map</h1><p>${data.topics.some((t) => !t.checked) ? 'Preliminary, not yet checked by the Chief Engineers. ' : ''}Printed ${esc(fmtDate(new Date().toISOString()))}.</p><div class="sm-stage">${stage(chips().replaceAll(' is-dim', ''))}</div>
-        ${[...CES, 'shared'].map((c) => { const l = data.topics.filter((t) => t.owner === c); return l.length ? `<h2>${M.dot(c)}${esc(M.owner(c))}</h2>${M.ce(c) ? `<p>${esc(M.ce(c).mission || '')}</p>` : ''}${l.map((t) => `<section><h3>${esc(t.name)}</h3><p>${esc(t.about)}${t.helps.length ? ` <i>Helps: ${esc(t.helps.map((x) => M.ce(x)?.name).join(', '))}.</i>` : ''}</p>${CES.filter((x) => t[`does.${x}`]?.length).map((x) => `<p><b>${esc(M.ce(x)?.name)}:</b> ${esc(t[`does.${x}`].join('; '))}</p>`).join('')}${t.notes ? `<p>${esc(t.notes)}</p>` : ''}${t.confirm ? `<p><b>Still to confirm:</b> ${esc(t.confirm)}</p>` : ''}</section>`).join('')}` : ''; }).join('')}
+        ${[...CES, 'shared'].map((c) => { const l = data.topics.filter((t) => t.owner === c); return l.length ? `<h2>${M.dot(c)}${esc(M.owner(c))}</h2>${M.ce(c) ? `<p>${esc(M.ce(c).mission || '')}</p>` : ''}${l.map((t) => `<section><h3>${esc(t.name)}</h3><p>${esc(t.about)}${t.helps.length ? ` <i>Helps: ${esc(t.helps.map((x) => M.ce(x)?.name).join(', '))}.</i>` : ''}</p>${doing(t).map((x) => `<p><b>${esc(M.ce(x)?.name)}:</b> ${esc(t[`does.${x}`].join('; '))}</p>`).join('')}${t.notes ? `<p>${esc(t.notes)}</p>` : ''}${t.confirm ? `<p><b>Still to confirm:</b> ${esc(t.confirm)}</p>` : ''}</section>`).join('')}` : ''; }).join('')}
         <h2>Where they meet</h2>${data.rules.map((r) => `<section><h3>${esc(r.name)}</h3><p>${esc(r.about)}</p><p><b>The rule:</b> ${esc(r.rule)}</p>${r.notes ? `<p>${esc(r.notes)}</p>` : ''}</section>`).join('')}`;
       el.append(box);
       el.classList.add('is-printing');
@@ -417,6 +417,7 @@ export async function renderScope(el, ctx) {
       const { name, value } = e.target;
       S.form.set = formNow();
       drawPanel();
+      if (name === 'helps' && !e.target.checked && $(`textarea[name="does.${value}"]`)?.value) say(`${wordOf(`does.${value}`)}: kept, but not shown on the map until ${M.ce(value)?.name} is ticked again.`);
       $(`[data-form] [name="${name}"]${name === 'helps' ? `[value="${value}"]` : ''}`)?.focus({ preventScroll: true });
     }
   });

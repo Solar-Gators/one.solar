@@ -100,6 +100,45 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await page.locator('.os-toast').getByRole('button', { name: 'Undo' }).first().click();
   await expect.poll(async () => (await topic(page, 'motor')).notes ?? null).toBe(before.notes ?? null);
 
+  // a division unticked under "Who helps": its jobs are gone from "Who does what", kept in the record, and back with the tick
+  const had = await topic(page, 'motor'), helper = had.helps.find((c) => had[`does.${c}`]?.length), job = had[`does.${helper}`][0];
+  const tick = panel(page).locator(`[name="helps"][value="${helper}"]`), typed = panel(page).locator(`textarea[name="does.${helper}"]`);
+  await expect(panel(page).locator(`.sm-does[data-ce="${helper}"]`)).toContainText(job);
+  await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(panel(page).locator('.sm-kept')).toHaveCount(0);
+  await typed.fill(`${job}\nTyped just now`);
+  await tick.uncheck();
+  await expect(tick).toBeFocused();
+  await expect(panel(page).locator('.sm-kept')).toContainText('Kept, but not shown on the map');
+  await expect(panel(page).locator('.sm-kept')).toContainText('Typed just now');   // and what was typed a moment ago
+  await expect(typed).toBeHidden();
+  await tick.check();
+  await expect(typed).toHaveValue(`${job}\nTyped just now`);
+  await tick.uncheck();
+  await panel(page).getByRole('button', { name: 'Save' }).click();
+  await expect(panel(page).locator('form')).toHaveCount(0);
+  await expect(panel(page).locator(`.sm-does[data-ce="${helper}"]`)).toHaveCount(0);
+  await expect(panel(page).locator('.sm-does').first()).toBeVisible();   // the owner's are
+  expect((await topic(page, 'motor'))[`does.${helper}`]).toEqual([job, 'Typed just now']);
+  await page.locator('[data-q]').fill('Typed just now');   // nor does the search show it
+  await expect(page.locator('#sm-hits')).not.toContainText('Typed just now');
+  await page.locator('[data-q]').fill('');
+  await page.keyboard.press('Escape');   // out of the search, and the panel closed: it stands over the menu
+  if (await panel(page).count()) await panel(page).locator('[data-do="close"]').click();
+  await page.evaluate(() => { window.print = () => {}; });
+  await menu(page, 'print');
+  const onPaper = page.locator('.sm-print section', { has: page.locator('h3', { hasText: had.name }) }).first();
+  await expect(onPaper).not.toContainText('Typed just now');
+  await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+  await chip(page, 'motor').click();
+  await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(panel(page).locator('.sm-kept')).toContainText(job);
+  await tick.check();
+  await typed.fill(job);
+  await panel(page).getByRole('button', { name: 'Save' }).click();
+  await expect(panel(page).locator(`.sm-does[data-ce="${helper}"]`)).toContainText(job);
+  expect((await topic(page, 'motor'))[`does.${helper}`]).toEqual(had[`does.${helper}`]);
+
   // somebody else saves the same part while it is typed here
   await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();
   await panel(page).locator('[name="about"]').fill('Mine');

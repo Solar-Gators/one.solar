@@ -608,6 +608,7 @@ svg.trend .grid{stroke:var(--line);stroke-width:1}
 .ev-way{padding:14px 20px;border-top:1px solid var(--border-soft);background:var(--panel-2)}
 .ev-way .os-path.is-under .os-shape{background:var(--panel-2);box-shadow:0 0 0 5px var(--panel-2)}
 .ev-h{margin:0 0 8px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.ev-rest{margin:14px 0 0;color:var(--muted);font-size:13.5px}
 .ev-none{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);color:var(--muted);font-size:14px}
 
 .ev-queue ul,.ev-scores ul{list-style:none;margin:0;padding:0}
@@ -2803,9 +2804,9 @@ function renderList(){
     && (!q || [e.member_name, e.member_email, e.subsystem, e.division, personName(writerOf(e)), typeName(e), ...inputNames(e)].join(" ").toLowerCase().includes(q)))
     // A self-eval whose eval is in the list rides on that row (one row per person and semester).
     .filter(e => !(e.kind === "self" && evals.some(x => x.kind !== "self" && x.self_eval_id === e.id)));
-  // whoever sees all of them has nothing to ask for; the sentence is the same for everybody else, so it says nothing about any evaluation
-  const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see."
-    + (can("evals.view") || can("evals.all") ? "" : ` ${noPermission("other evaluations")}`);
+  const who = "Evals you write, your own, ones you're asked to give input on, and the others your role lets you see.";
+  // under the list. Whoever sees all of them has nothing to ask for; the sentence is the same for everybody else, so it says nothing about any evaluation
+  const rest = can("evals.view") || can("evals.all") ? "" : `<p class="ev-rest">${noPermission("other evaluations")}</p>`;
   const queue = inboxHTML(), card = mySelfCard(!queue.includes("os-next"));
   // only their own evals: no search, no filters, and only the columns that say something
   const own = !writer && !inbox.length && !can("evals.assign") && evals.every(e => [e.subject_id, e.member_id, e.kind === "self" ? e.evaluator_id : null].includes(me.id));
@@ -2822,13 +2823,13 @@ function renderList(){
       : subject ? `<div class="empty"><h3>Start with your self-evaluation</h3><p>Answer a few questions about your semester and submit them. Your evaluator writes their eval of you next, and you'll be told when it's ready.</p>
         <div class="row"><button class="btn" data-act="newSelf">Fill out my self-eval</button></div></div>`
       : `<div class="empty"><h3>Nothing here yet</h3><p>Evals you're allowed to see, or asked to give input on, will show up here.</p></div>`;
-    m.innerHTML = h + deletedHTML(); bindDeleted(); return;
+    m.innerHTML = h + rest + deletedHTML(); bindDeleted(); return;
   }
   if (own) {
     const list = shown.filter(e => e.id !== card.id), from = card.id ? personName(evals.find(e => e.id === card.id)?.ce_id).split(" ")[0] : "";
     h += `<h3 class="ev-h">${card.id ? "Earlier evals" : "Your evals"}</h3>` + (list.length ? listHTML(list, several, true)
       : `<div class="ev-none">${kindTile("comment", {name:""})}<span>None yet. Once ${esc(from || "someone")} shares one with you, it stays here every semester.</span></div>`);
-    m.innerHTML = h; return;
+    m.innerHTML = h + rest; return;
   }
   h += `<div class="filters">
       <input class="fi" type="search" id="fQ" placeholder="Search name, subsystem, evaluator…" value="${esc(filt.q)}" aria-label="Search">
@@ -2838,7 +2839,7 @@ function renderList(){
       ${writer ? `<label class="chk2"><input type="checkbox" id="fMine"${filt.mine ? " checked" : ""}> Only ones I wrote</label>` : ""}
     </div>
     ` + listHTML(shown, several, false);
-  m.innerHTML = h + deletedHTML();
+  m.innerHTML = h + rest + deletedHTML();
   // phones: the filters open from one button
   filterSheet(m.querySelector(".filters"), {key:"evals", n:[filt.semester, filt.status, filt.type, filt.mine].filter(Boolean).length, done:`Show ${shown.length} evaluation${shown.length === 1 ? "" : "s"}`,
     clear:() => { Object.assign(filt, {semester:"", status:"", type:"", mine:false}); renderList(); }});

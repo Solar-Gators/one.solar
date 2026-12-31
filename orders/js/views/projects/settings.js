@@ -9,10 +9,11 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, builderRole, isProcess, LEVELS, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
-import { can, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, typeSwatch, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
+import { can, whoAt, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, typeSwatch, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
 import { pickPerson } from './pick.js';
 import { waitingRows } from './access.js';
+import { hereBecause, leadFirst } from '../../projects/whoRuns.js';
 import { FILE_KINDS } from '../../answers.js';
 import { applyConfigDialog, download } from './templates.js';
 
@@ -335,10 +336,10 @@ function questions(el, { b, cfg, base, reload }, type) {
 }
 
 // ---- People: who can see it, who works here, who runs it, and why (159) ------------------------------------
-const WHY = { lead: 'Space lead', subsystem_lead: 'Leads the subsystem', ce: 'Chief Engineer of the division', subsystem: 'In the subsystem', added: 'Added here' };
 async function people(el, scope) {
   const { b, project, cfg, reload } = scope;
-  const { people: list, waiting } = await pm.spacePeople(project.id);
+  const { people: found, waiting } = await pm.spacePeople(project.id);
+  const list = leadFirst(found), why = (p) => hereBecause(p, whoAt(b, cfg, p.id));   // the same words and order as the Overview's "Run it"
   const level = (key) => cfg.roles.find((r) => r.key === key);
   const give = ['viewer', 'requester', 'contributor', 'manager'].map(level).filter((r) => r && (r.key !== 'viewer' || project.visibility === 'private'));
   const names = { viewer: LEVELS.sees, requester: 'Can send requests', contributor: LEVELS.works, manager: LEVELS.runs };
@@ -351,7 +352,7 @@ async function people(el, scope) {
       <p class="muted">Being in the subsystem is enough to work here. Add anyone else by name. Who is in the subsystem is set on <a href="../people/#/people">People</a>.</p>
       <div class="table-wrap"><table class="table pm-table stack-mobile" data-fit><thead><tr><th>Person</th><th>What they can do</th><th>Why</th><th></th></tr></thead><tbody>${list.map((p) => `<tr data-user="${esc(p.id)}">
         <td class="cell-primary">${avatar(b, p.id)} ${esc(personName(b, p.id))}</td><td data-label="What they can do">${p.role_id && p.why.length === 1 ? `<select data-role aria-label="What ${esc(personName(b, p.id))} can do">${opts(p.role_id)}</select>` : esc(LEVELS[p.level])}</td>
-        <td data-label="Why">${esc(p.why.map((w) => WHY[w]).join(', '))}</td><td>${p.why.includes('added') ? '<button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>
+        <td data-label="Why">${esc(why(p).join(', '))}</td><td>${p.why.includes('added') ? '<button type="button" class="btn btn-sm btn-ghost" data-remove>Remove</button>' : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>
       <form data-add class="pm-filters" style="margin-top:10px">${peopleField('user', 'pm-add-member', b, null, { blank: 'Add someone…', required: true, among: b.people.filter((p) => !added.has(p.id)).map((p) => p.id) })}
         <select name="role" aria-label="What they can do">${opts(more?.id)}</select><button type="submit" class="btn">Add</button></form>
       <dl class="pm-levels">${project.visibility === 'private' ? '<dt>Can see it</dt><dd>looks at everything here and comments.</dd>' : ''}${level('requester') ? '<dt>Can send requests</dt><dd>sends requests and changes their own.</dd>' : ''}
@@ -374,8 +375,8 @@ async function people(el, scope) {
       await attempt(() => pm.answerAccess(request, yes), yes ? `${who} can do that now, and will see it in their Inbox.` : `${who} will see it in their Inbox.`);
       redo();
     } else if (t?.dataset.remove !== undefined) {
-      const rest = list.find((p) => p.id === user).why.filter((w) => w !== 'added');
-      if (await ask({ title: `Remove ${personName(b, user)} from this Space?`, text: rest.length ? `They still have access: ${rest.map((w) => WHY[w].toLowerCase()).join(', ')}.` : 'Their items and history stay.', ok: 'Remove from Space', danger: true })) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && redo();
+      const rest = why(list.find((p) => p.id === user)).filter((w) => w !== 'Added here');
+      if (await ask({ title: `Remove ${personName(b, user)} from this Space?`, text: rest.length ? `They still have access: ${rest.join(', ')}.` : 'Their items and history stay.', ok: 'Remove from Space', danger: true })) (await attempt(() => pm.setMember(project.id, user, null), 'Removed.')) && redo();
     }
   });
   el.querySelector('[data-add]').onsubmit = async (e) => {

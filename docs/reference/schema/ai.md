@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (923)
+## Functions the website calls (925)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -180,7 +180,7 @@ Read: only through functions
 - `ai_scope_changes(before bigint, topic text)` → jsonb · 177:3541
 - `ai_scope_do(what text, p jsonb)` → jsonb · 177:3531
 - `ai_scope_edits()` → bool · 177:3549
-- `ai_scope_map(q text)` → jsonb · 168:419
+- `ai_scope_map(q text)` → jsonb · 181:28 · 168's, without the jobs that aren't shown: in the answer, and in what a search looks through
 - `ai_scope_records(kind text)` → TABLE(id text, name text, body jsonb, meets text[], places… · 177:3522
 - `ai_search_wiring(q text)` → jsonb · 180:204
 - `ai_season()` → text · 176:60
@@ -790,12 +790,14 @@ Read: only through functions
 - `aix_scope_changes(a jsonb)` → jsonb · 177:3662
 - `aix_scope_check(a jsonb)` → jsonb · 177:3690
 - `aix_scope_check_shows(a jsonb)` → jsonb · 177:3700
+- `aix_scope_doing(b jsonb)` → text[] · 181:12
+- `aix_scope_kept(b jsonb)` → jsonb · 181:20
 - `aix_scope_may()` → void · 177:3555
 - `aix_scope_one(a jsonb, OUT kind text, OUT id text, OUT name text, OUT body jsonb)` → record · 177:3570
-- `aix_scope_open(a jsonb)` → jsonb · 177:3593
+- `aix_scope_open(a jsonb)` → jsonb · 181:64
 - `aix_scope_part(p jsonb)` → jsonb · 177:3657
-- `aix_scope_save(a jsonb)` → jsonb · 177:3624
-- `aix_scope_say(kind text, b jsonb)` → jsonb · 177:3583
+- `aix_scope_save(a jsonb)` → jsonb · 181:77 · 177's; it also says when something written isn't shown
+- `aix_scope_say(kind text, b jsonb)` → jsonb · 181:53 · 177's, the same
 - `aix_scope_set(kind text, a jsonb)` → jsonb · 177:3604
 - `aix_scope_undo(a jsonb)` → jsonb · 177:3674
 - `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 177:2266
