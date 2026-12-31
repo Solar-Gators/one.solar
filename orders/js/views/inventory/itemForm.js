@@ -7,7 +7,7 @@ import { esc, setFlash } from '../../ui.js';
 import { guardLeaving, changedSince, releaseGuard } from '../../leaveGuard.js';
 import { inv } from '../../inventory/api.js';
 import { HAZARDS } from '../../inventory/core.js';
-import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions, starRequired } from './kit.js';
 import { suggestNames } from '../../suggestNames.js';
 
 const field = (id, label, input, hint = '', span = 'span-2') =>
@@ -83,6 +83,7 @@ export async function renderInvItemForm(el, ctx) {
     </form>`;
 
   const form = el.querySelector('[data-form]');
+  starRequired(form);
   el.querySelector('[data-add-spec]').addEventListener('click', () => el.querySelector('[data-specs]').insertAdjacentHTML('beforeend', specRow('', '')));
   el.querySelector('[data-specs]').addEventListener('click', (e) => e.target.closest('[data-del-spec]')?.closest('.inv-spec').remove());
   form.querySelectorAll('[name="hz"]').forEach((c) => c.addEventListener('change', () => {

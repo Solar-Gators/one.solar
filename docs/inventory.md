@@ -23,7 +23,8 @@ What the shop has, where it is, who used it and for what. Address: **`/inventory
 | **Scan** | Scan a QR label with the camera (browsers with the built-in barcode reader, e.g. Chrome on Android) or type an item code or location code. Any phone camera app also opens a label directly. |
 
 **What it's for.** Every use, put-back and direct-to-subsystem receipt says which **CE division** (and, if it's for
-one, which **subsystem**) it was for, or **General shop**. People's last choice is remembered. Each use counts once
+one, which **subsystem**) it was for, or **General shop**. It starts with the division or subsystem
+somebody picked last, else with their own on the team. Boxes that must be filled in have a star. Each use counts once
 in the reports: in its subsystem, as "whole division", or as General shop. Renaming a division or subsystem keeps
 history right (each entry keeps the name it had); moving a subsystem to another division keeps earlier use with
 the division it was recorded under. The list is edited in **Admin → Divisions & subsystems**
@@ -45,7 +46,10 @@ The first page is for someone in the shop with a phone and no time. It uses the 
 pages, so history, undo and permissions work the same ([`simple.js`](../orders/js/inventory/simple.js) has the rules):
 
 - **Used 1** takes from the lot that expires soonest (never an expired or set-aside one). A started container goes first: 8.5 → 8 → 7.
-  It's recorded as used for General shop; use an item's own page to say which division or subsystem it was for.
+  It's recorded as used for General shop, and the message says so: **Change** there counts it for a division or subsystem
+  instead (an undo and a new use in the history), or use an item's own page.
+- **Find something** also finds what isn't on a shelf yet: "On order (SG-050). Is it here?", or that it came and wasn't put
+  away, with **Open the order**.
 - **Add 1** goes to the item's usual place. It asks for a place only if it has never had one, and for an expiry date only on
   items tracked by lot.
 - **Where does it go?** shows the places as buttons, plus a few ready-made ones (`READY_PLACES` in
@@ -55,6 +59,7 @@ pages, so history, undo and permissions work the same ([`simple.js`](../orders/j
 - **Low** means at the item's "reorder at" level (the mark on its bar; tap the bar, or **Set a low level**, to change it, with "Manage inventory"), or running
   out within 21 days at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
 - **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received. Something sold in packs is counted by the pack size saved with its supplier part number (2 packs of 100 add 200), and the window says so.
+  When only some lines were marked as here in Orders, only those are ticked (**All of it is here** ticks all).
   A line matches an item by its link, the same part number, or exactly the same name; anything else becomes a new item, or
   "Don't keep track of this". If someone without "Receive & move stock" marks an order arrived in Orders, it shows here for
   two weeks as "Arrived, but not in inventory yet".

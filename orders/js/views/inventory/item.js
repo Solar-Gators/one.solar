@@ -17,7 +17,7 @@ import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
 import { dateChip, divisionDot, loadDivisionColors, teamToday, companyName } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
-  formDialog, lotLabel, lotProblem, firstExpiringFirst } from './kit.js';
+  formDialog, lotLabel, lotProblem, firstExpiringFirst, myStart } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
 import { suggestNames } from '../../suggestNames.js';
@@ -55,7 +55,7 @@ export async function renderInvItem(el, ctx) {
   const id = ctx.params.id;
   const load = softReads();
   const [b, item, stock, lots, parts, prefs, history, audit, reserved, moves] = await Promise.all([
-    loadBase(), inv.item(id), inv.stock({ itemId: id }), inv.lots(id), inv.supplierParts(id), inv.myPrefs().catch(() => null),
+    loadBase(), inv.item(id), inv.stock({ itemId: id }), inv.lots(id), inv.supplierParts(id), myStart(),
     loadHistory({ itemId: id }, 60), load(inv.audit(id), [], 'the changes made to it'),
     load(inv.reserved([id]).then((r) => r[id] || null), null, 'what\'s reserved, so more may look available than is'),   // 061
     load(inv.movements({ itemId: id, from: dayBefore(teamToday()) }, 1000), [], 'how it was used lately'),

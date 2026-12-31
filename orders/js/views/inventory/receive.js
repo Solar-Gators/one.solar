@@ -13,7 +13,7 @@ import { esc, fmtDate, fmtMoney, takeFlash, setFlash } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
-  firstExpiringFirst, lotLabel } from './kit.js';
+  firstExpiringFirst, lotLabel, myStart } from './kit.js';
 import { matches } from './items.js';
 import { companyName } from '../../../../shared/look.js';
 
@@ -37,7 +37,7 @@ export async function renderInvReceive(el, ctx) {
       return;
     }
   }
-  const [lines, prefs] = await Promise.all([inv.orderLines(request?.id || null, false), inv.myPrefs().catch(() => null)]);
+  const [lines, prefs] = await Promise.all([inv.orderLines(request?.id || null, false), myStart()]);
   const open = request ? lines : lines.filter((l) => Number(l.outstanding) > 0);
   const groups = new Map();
   for (const l of open) {
@@ -173,7 +173,7 @@ async function receiveLineDialog(b, line, prefs) {
         <label class="inline-check"><input type="radio" name="dest" value="non_inventory"> Not an inventory item (a service, a one-off)</label>
       </fieldset>
       <fieldset class="inv-plain" data-stock>
-        <div class="field"><label for="r-loc">Location</label><select id="r-loc" name="location_id">${locationOptions(b, item?.default_location_id || '')}</select></div>
+        <div class="field"><label for="r-loc">Location <span class="req">*</span></label><select id="r-loc" name="location_id">${locationOptions(b, item?.default_location_id || '')}</select></div>
         ${item?.track_lots ? `<fieldset class="inv-lot-fields"><legend>Lot</legend>
           <div class="field"><label for="r-lot">Lot</label><select id="r-lot" name="lot_id"><option value="">A new lot…</option>${firstExpiringFirst(lots).map((l) => `<option value="${esc(l.id)}">${esc(lotLabel(l))}</option>`).join('')}</select></div>
           <div class="form-grid" data-newlot>
@@ -234,7 +234,7 @@ async function manualReceive(b, prefs, locationId) {
   const picked = await formDialog({
     title: 'Receive something else',
     body: `<p class="muted small">For stock that didn't come through Orders: a donation, a sample, stock found on a shelf. Orders deliveries are received from their line above, so the request stays up to date.</p>
-      <div class="field"><label for="m-q">Find the item</label><input id="m-q" type="search" data-q autocomplete="off" placeholder="Name, code, part number"></div>
+      <div class="field"><label for="m-q">Find the item <span class="req">*</span></label><input id="m-q" type="search" data-q autocomplete="off" placeholder="Name, code, part number"></div>
       <div class="field"><select name="item" size="8" aria-label="Item" data-items required></select>
         <div class="hint">Not in the catalog? <a href="#/inventory/items/new">Add it first</a>.</div></div>`,
     submit: 'Next',

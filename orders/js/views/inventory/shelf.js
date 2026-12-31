@@ -7,11 +7,12 @@ import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui
 import { toast } from '../../../../shared/toast.js';
 import { levelBar, vendorTile } from '../../../../shared/look.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
 import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf } from '../../inventory/simple.js';
 import { placesOf, drawingSvg } from '../../inventory/places.js';
-import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks, attributionFields, bindAttribution, myStart } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
 import { addItemDialog, editItemDialog } from './itemDialog.js';
@@ -95,6 +96,29 @@ export async function renderInvShelf(el, ctx) {
     <ul class="shelf" data-shelf></ul>`;
   const list = el.querySelector('[data-shelf]');
 
+  // Looking for something that isn't on a shelf yet: what's on order, or came and wasn't put away, answers too. People who receive
+  // have both lists already; for everybody else they're read at the first search.
+  let coming = can.receive() ? { lines, loose } : null;
+  const askComing = () => {
+    if (coming || !q) return;
+    coming = { lines: [], loose: [] };
+    Promise.all([inv.orderLines(null, true), inv.arrivedNotStored(lately)])
+      .then(([l, a]) => { coming = { lines: l, loose: a }; if (el.isConnected) draw(); })
+      .catch((err) => { console.error(err); coming = null; });   // the next letter asks again
+  };
+  const onOrder = () => {
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const fits = (...of) => words.every((w) => of.join(' ').toLowerCase().includes(w));
+    const came = (coming?.loose || []).flatMap((r) => r.lines.filter((name) => fits(name)).map((name) => ({ name, number: r.request_number, vendor: r.vendor, here: true })));
+    const has = new Set(came.map((x) => `${x.number} ${x.name}`));
+    const still = (coming?.lines || []).filter((l) => l.status === 'Ordered' && fits(l.item_name, l.part_number || '') && !has.has(`${l.request_number} ${l.item_name}`))
+      .map((l) => ({ name: l.item_name, number: l.request_number, vendor: l.vendor, here: !!l.arrived_on, on: l.ordered_on }));
+    return [...came, ...still].slice(0, 5);
+  };
+  const orderedRow = (x) => `<li class="shelf-ordered">${vendorTile(x.vendor)}<div><strong>${esc(x.name)}</strong>
+      <div class="muted small">${x.here ? `Here, but not on a shelf in Inventory yet (${esc(x.number)})` : `On order (${esc(x.number)}${x.on ? `, ${listDate(x.on)}` : ''}). Is it here?`}</div></div>
+    <a class="btn btn-sm" href="${esc(appUrl(`orders/#/requests/${encodeURIComponent(x.number)}`))}" aria-label="${esc(`Open the order for ${x.name}`)}">Open the order</a></li>`;
+
   const shown = () => items.filter((i) => (q ? matches(i, q) : shownPlace ? shownPlace.items.has(i.id) : view === 'all' || (view === 'chem' ? chem.has(i.id) : isLow(i))));
   const whereOf = (i) => {
     const ids = [...new Set(stock.filter((s) => s.item_id === i.id && Number(s.qty) > 0).map((s) => s.location_id))];
@@ -165,15 +189,17 @@ export async function renderInvShelf(el, ctx) {
   const toOrder = () => shown().filter((i) => isLow(i) && !levelOf(i).coming);
   const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}${g === LOW ? ' <span data-low-n></span>' : ''}</h2>${g === LOW ? '<button type="button" class="btn btn-primary" data-order-all></button>' : ''}</li>`;
   const draw = () => {
+    askComing();
     const rows = shown();
+    const ordered = q ? onOrder() : [];
     const names = new Set(rows.map((i) => group.get(i.id)));
     const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW));
     const heads = [LOW, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, 'Everything else'].includes(g)).sort(), 'Everything else'];
     list.innerHTML = rows.length ? (plainList ? rows.map(row).join('') : view === 'low' ? headHtml(LOW) + rows.map(row).join('') : heads.map((g) => {
       const mine = rows.filter((i) => group.get(i.id) === g);
       return mine.length ? headHtml(g) + mine.map(row).join('') : '';
-    }).join(''))
-      : `<li class="empty">${q ? `Nothing called "${esc(q)}".` : view === 'low' ? 'Nothing is running low.' : `Nothing here yet.${can.receive() ? ' <a href="#/inventory/first-count">Count a shelf</a> or use + Add item.' : ''}`}</li>`;
+    }).join('')) : ordered.length ? '' : `<li class="empty">${q ? `Nothing called "${esc(q)}".` : view === 'low' ? 'Nothing is running low.' : `Nothing here yet.${can.receive() ? ' <a href="#/inventory/first-count">Count a shelf</a> or use + Add item.' : ''}`}</li>`;
+    list.insertAdjacentHTML('beforeend', ordered.map(orderedRow).join(''));
     counts();
   };
   /** Redraw one row in place (the button they're tapping keeps the focus). */
@@ -201,15 +227,52 @@ export async function renderInvShelf(el, ctx) {
     queue.set(i.id, p);
     return p;
   };
-  const notice = (i, dir, n, op) => {
-    if (run?.id !== i.id || run.dir !== dir || Date.now() - run.at > 9000) run = { id: i.id, dir, n: 0, ops: [] };
+  const notice = (i, dir, n, op, from = null) => {
+    if (run?.id !== i.id || run.dir !== dir || Date.now() - run.at > 9000) run = { id: i.id, dir, n: 0, ops: [], from: [] };
     run.n += n;
     run.at = Date.now();
     run.ops.push(op);
+    if (from) run.from.push(from);
     const mine = run;
     const l = levelOf(i);
-    toast(`${dir < 0 ? 'Used' : 'Added'} ${plainQty(run.n, i.unit)} × ${i.name}. ${dir < 0 && l.key !== 'ok' ? (l.key === 'out' ? 'That was the last one!' : `Only ${plainQty(i.available, i.unit)} left.`) : `${plainQty(i.available, i.unit)} now.`}`,
-      'ok', { undo: () => undo(i, mine) });
+    toast(`${dir < 0 ? 'Used' : 'Added'} ${plainQty(run.n, i.unit)} × ${i.name}${dir < 0 ? ', for General shop' : ''}. ${dir < 0 && l.key !== 'ok' ? (l.key === 'out' ? 'That was the last one!' : `Only ${plainQty(i.available, i.unit)} left.`) : `${plainQty(i.available, i.unit)} now.`}`,
+      'ok', { undo: () => undo(i, mine), ...(dir < 0 ? { also: { label: 'Change', title: 'Change what it was for', run: () => countFor(i, mine) } } : {}) });
+  };
+  /** "Change" beside "for General shop": the same parts, counted for a division or subsystem instead (taken back, then taken out for it). */
+  const countFor = async (i, r) => {
+    run = null;
+    const start = await myStart();
+    const back = r.ops.map((op) => ({ op, by: newOpId(), done: false }));
+    const again = [];   // one use for each place it came from
+    for (const f of r.from) {
+      const same = again.find((x) => x.location_id === f.location_id && x.lot_id === f.lot_id);
+      if (same) same.qty += f.qty;
+      else again.push({ ...f, op: newOpId(), done: false });
+    }
+    const res = await formDialog({
+      title: `What was ${esc(i.name)} for?`, submit: 'Save',
+      body: `<p class="hint">${esc(plainQty(r.n, i.unit))} used. This only changes what ${r.n === 1 ? 'it counts' : 'they count'} for.</p>${attributionFields(b, start)}`,
+      onOpen: (f) => { f.readAttr = bindAttribution(f, b, start); },
+      onSubmit: async (f) => {
+        await queue.get(i.id);
+        const what = f.readAttr();
+        if (what.use_for === 'general') return { same: true };
+        for (const x of [...back].reverse()) if (!x.done) (await inv.reverse(x.by, x.op, 'Counted for something else'), (x.done = true));
+        for (const { op, done, ...x } of again) {
+          if (done) continue;
+          await inv.consume(op, { item_id: i.id, ...x, ...what });
+          again.find((a) => a.op === op).done = true;
+        }
+        const sub = b.subsystems.find((s) => s.id === what.subsystem_id), div = b.divisions.find((d) => d.id === what.division_id);
+        return { name: (sub || div)?.name || '' };
+      },
+    });
+    if (res?.same) return;
+    if (!res && !back.some((x) => x.done)) return;
+    invalidate();
+    await ctx.rerender();
+    if (res) toast(`${plainQty(r.n, i.unit)} × ${i.name} used, for ${res.name}.`);
+    else toast(`${i.name} is back in stock: it wasn't counted for anything.`, 'bad');
   };
   const undo = (i, r) => {
     run = null;
@@ -232,7 +295,7 @@ export async function renderInvShelf(el, ctx) {
       change(i, -amount);
       left -= amount;
       send(i, () => inv.consume(op, { item_id: i.id, location_id: s.location_id, lot_id: s.lot_id, qty: amount, ...GENERAL }));
-      notice(i, -1, amount, op);
+      notice(i, -1, amount, op, { location_id: s.location_id, lot_id: s.lot_id, qty: amount });
     }
     invalidate();
     redraw(i);
