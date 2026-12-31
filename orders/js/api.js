@@ -1167,6 +1167,15 @@ export const api = {
     const { data, error } = await supabase.from('sgaa_alumni').select('status').eq('user_id', userId).maybeSingle();
     return error ? null : data?.status || null;
   },
+  /**
+   * Did this former member graduate? People who manage people read it from the alumni list; everyone else on the team from the alumni
+   * directory, so only of alums who are listed there. False when it can't be told.
+   */
+  async isAlum(userId) {
+    if (await this.myAlumStatus(userId) === 'alum') return true;
+    const { data, error } = await supabase.rpc('sgaa_directory');
+    return !error && (data || []).some((a) => a.user_id === userId);
+  },
   /** Everyone's alumni status, for People ({ userId: status }; empty before 052). */
   async listAlumStatuses() {
     const data = unwrapOr([], await supabase.from('sgaa_alumni').select('user_id, status').in('status', ['alum', 'pending', 'declined']));

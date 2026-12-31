@@ -14,7 +14,7 @@ import { supabase } from '../supabase.js';
 import { about, esc, errorBox, fmtDate, initials, isDeleted, moreMenu, setFlash, softReads, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
-import { ceRole, editableFor, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
+import { ceRole, editableFor, formerWord, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
 import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
 import { face, kindTile, loadDivisionColors, subsystemIcon } from '../../../shared/look.js';
@@ -138,7 +138,7 @@ export async function renderPeople(el, ctx) {
   const tag = (label, blue = false) => `<span class="os-tag${blue ? ' os-tag-blue' : ''}">${esc(label)}</span>`;
   /** Only roles that say something: no "Member"; "Lead" stands for Subsystem Lead where they lead. */
   const tags = (p) => {
-    if (isFormer(p)) return tag(alums[p.id] === 'alum' ? 'Alum' : 'Former member');
+    if (isFormer(p)) return tag(formerWord(alums[p.id] === 'alum'));
     if (asked(p)) return `${tag('Asked to join as an alum')} <a class="ppl-above" href="${esc(appUrl('sgaa/#/manage/alumni'))}">Review</a>`;
     const mine = roles.filter((r) => p.roles.includes(r.key) && !(r.key === lead && led(p).length));
     return `${mine.sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => tag(r.label, r.key === ce)).join('')}`;

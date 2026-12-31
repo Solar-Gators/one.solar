@@ -14,7 +14,7 @@ import { esc, errorBox, fmtDate, initials, setFlash, askText } from '../ui.js';
 import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
-import { editableFor, leadRole, placeLabel } from './peopleOrg.js';
+import { editableFor, formerWord, leadRole, placeLabel } from './peopleOrg.js';
 
 export const nameOf = (p) => p.full_name || p.email;
 export const isFormer = (p) => p.roles.includes('alumni');
@@ -209,7 +209,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     if (!manage || self || (locked && !former)) return '';
     if (former) {
       const alum = alums[p.id] === 'alum';
-      return `<h3>${alum ? 'Alum' : 'Former member'}</h3>
+      return `<h3>${formerWord(alum)}</h3>
         <p class="muted small">${alum ? 'Graduated: can sign in to the Alumni page only. Their history is kept.' : 'Deactivated: no access. Their history is kept.'}</p>
         <div class="ppl-acts"><button type="button" class="btn" data-do="reactivate" data-reactivate="${esc(p.id)}">Reactivate</button>
           ${alum ? '<button type="button" class="btn" data-do="alum-off">Not an alum</button>' : '<button type="button" class="btn" data-do="alum-on" title="They graduated: they can sign in to the Alumni page">Mark as alum</button>'}

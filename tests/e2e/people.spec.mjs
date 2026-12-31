@@ -154,5 +154,26 @@ test('A person\'s page: the address with a copy button; Admins can deactivate th
   await expect(page.locator('.os-toast')).toContainText('Bo Battery is now a former member.');
   await expect(more).toHaveCount(0);
   expect((await sql(page, `select string_agg(role, ',') r from profile_roles where user_id = '${bo}'`))[0].r).toBe('alumni');
+
+  // where the role was: that they left; an alum is an alum, for who manages people and for a Member who finds them in the alumni directory
+  const tags = page.locator('.os-phead .os-tag');
+  await expect(tags).toHaveText(['Former member']);
+  await expect(page.locator('.os-phead')).not.toContainText('On the team since');
+  const again = async () => { await page.goto('about:blank'); await open(page, `/people/#/people/${bo}`, '.os-phead h1'); };
+  await sql(page, `insert into sgaa_alumni (user_id, status, listed) values ('${bo}', 'alum', false) on conflict (user_id) do update set status = 'alum', listed = false`);
+  await again();
+  await expect(tags).toHaveText(['Alum']);
+  await sql(page, `delete from profile_roles where user_id = '${me}' and role = 'admin'`);
+  await again();
+  await expect(tags).toHaveText(['Former member']);   // not listed: a Member isn't told that they graduated
+  await sql(page, `update sgaa_alumni set listed = true where user_id = '${bo}'`);
+  await again();
+  await expect(tags).toHaveText(['Alum']);
+  // never accepted: nothing of the kind
+  await sql(page, `delete from sgaa_alumni where user_id = '${bo}'`);
+  await sql(page, `delete from profile_roles where user_id = '${bo}'`);
+  await sql(page, `insert into profile_roles (user_id, role) values ('${bo}', 'guest') on conflict do nothing`);
+  await again();
+  await expect(tags).toHaveCount(0);
   expect(problems).toEqual([]);
 });

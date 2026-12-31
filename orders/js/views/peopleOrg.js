@@ -45,6 +45,9 @@ export function placeLabel(org, r) {
 /** The key of the Subsystem Lead role (eval_seed_key in the database). */
 export const leadRole = () => (auth.roles.find((r) => r.key === 'subsystem_lead') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'subsystem lead'))?.key;
 
+/** What somebody who left is called, wherever a role would stand: the list, their Edit panel and their page. */
+export const formerWord = (alum) => (alum ? 'Alum' : 'Former member');
+
 /** The key of the Chief Engineer role, found the same way. */
 export const ceRole = () => (auth.roles.find((r) => r.key === 'ce') || auth.roles.find((r) => (r.label || '').trim().toLowerCase() === 'chief engineer'))?.key;
 
