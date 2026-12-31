@@ -256,7 +256,7 @@ test('day-09: the first visit says what the page is for, and is gone after the f
   await signUp(page, MEL, ['member']);
   await open(page, '/orders/#/home', '.os-empty');
   await expect(page.locator('.os-empty')).toContainText('Need a part?');
-  await expect(page.locator('.os-empty .os-step-name')).toHaveText(['You ask', 'A lead approves', 'The Treasurer buys', 'It arrives']);
+  await expect(page.locator('.os-empty .os-step-name')).toHaveText(['You ask', 'A Chief Engineer approves', 'The Treasurer buys', 'It arrives']);
   await expect(page.locator('main')).not.toContainText('caught up');
   await expect(page.locator('main .btn')).toHaveCount(1);
   await shot(page, 'day-09');

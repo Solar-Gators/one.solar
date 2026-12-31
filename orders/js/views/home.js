@@ -23,7 +23,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The steps every request takes: on the first visit, and under "How ordering works". */
 const howItGoes = () => `<div class="oj-how">${stepPath([
   { id: 'ask', name: 'You ask', subHtml: 'what, why, by when' },
-  { id: 'approve', name: 'A lead approves', subHtml: 'or asks for a fix' },
+  { id: 'approve', name: 'A Chief Engineer approves', subHtml: 'or asks for a fix' },
   { id: 'buy', name: 'The Treasurer buys', subHtml: 'through the department' },
   { id: 'here', name: 'It arrives', subHtml: 'you get a message' },
 ], '', { label: 'How ordering works' })}</div>`;
