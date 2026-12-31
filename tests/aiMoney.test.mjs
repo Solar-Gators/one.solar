@@ -5,6 +5,7 @@ import { ledgerLines, countsIn, fundAmounts, setLedgerSettings } from '../orders
 import { seasonNumbers } from '../orders/js/seasonMath.js';
 import { moneyIn, seasonMonths } from '../orders/js/financeMath.js';
 
+process.env.TZ = 'America/New_York';   // the page's days are Gainesville's, also on a machine set to UTC
 const t = await aiTeam();
 const { test, done } = tests('Finances and Sponsors, through an AI');
 const mel = await t.person('Mel Member', ['member']);
