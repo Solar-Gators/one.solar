@@ -120,6 +120,24 @@ export function attributionFields(b, pick = {}, { prefix = 'att' } = {}) {
   </div>`;
 }
 
+/**
+ * What "What's it for?" starts with: the division or subsystem they picked last, else their own on the team. "General shop" isn't
+ * remembered as a choice, because every "Used 1" on the first page counts for it.
+ */
+export async function myStart() {
+  const [last, mine] = await Promise.all([inv.myPrefs().catch(() => null), inv.myPlace().catch(() => null)]);
+  if (last?.division_id || !mine) return last || {};
+  return { ...last, use_for: mine.subsystem_id ? 'subsystem' : 'division', division_id: mine.division_id, subsystem_id: mine.subsystem_id };
+}
+
+/** Boxes that must be filled in say so with a star, as in Orders. */
+export function starRequired(root) {
+  for (const box of root.querySelectorAll('[required][id]')) {
+    const label = root.querySelector(`label[for="${CSS.escape(box.id)}"]`);
+    if (label && !label.querySelector('.req')) label.insertAdjacentHTML('beforeend', '&nbsp;<span class="req">*</span>');
+  }
+}
+
 /** Fill the subsystem list for the chosen division; returns a reader for the choice. */
 export function bindAttribution(root, b, pick = {}, { prefix = 'att' } = {}) {
   const box = root.querySelector(`[data-attr="${prefix}"]`);
@@ -150,7 +168,7 @@ export function bindAttribution(root, b, pick = {}, { prefix = 'att' } = {}) {
  * same operation id is used if they try again (so a lost reply can't make it happen twice). Resolves with what
  * onSubmit returned, or null if cancelled.
  */
-export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wide = false, danger = false }) {
+export function formDialog({ title, body, submit = 'Save', cancel = 'Cancel', onSubmit, onOpen, wide = false, danger = false }) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = `card sheet-dialog inv-dialog${wide ? ' inv-dialog-wide' : ''}`;
@@ -158,11 +176,12 @@ export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wid
       <h2>${title}</h2>
       <div class="inv-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel)}</button>
         <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button></div>
     </form>`;
     document.body.append(dialog);
     const form = dialog.querySelector('form');
+    starRequired(form);
     const opId = newOpId();
     let result = null;
     dialog.addEventListener('close', () => (dialog.remove(), resolve(result)));

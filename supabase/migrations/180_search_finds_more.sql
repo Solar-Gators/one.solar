@@ -1,7 +1,7 @@
-select public.migration_begin(179);
+select public.migration_begin(180);
 
 -- =============================================================================
--- draft_search_finds_more: what first-time users looked for and didn't find
+-- 180: what first-time users looked for and didn't find
 -- =============================================================================
 --   * The search on top (search_everything) finds the wires, connectors, splices, items and boxes of the current car by name,
 --     for everyone who may look at GatorWire: people on the team (134). Guests, former members and signed-out visitors get none.
@@ -267,4 +267,4 @@ revoke execute on function public.os_stem(text), public.os_same_beginnings(text,
 revoke execute on function public.os_link_search(text, text), public.gw_search(text, int), public.scope_search(text, int), public.search_everything(text, integer), public.ai_search_wiring(text), public.ai_run(text, jsonb) from public, anon;
 grant execute on function public.os_link_search(text, text), public.gw_search(text, int), public.scope_search(text, int), public.search_everything(text, integer), public.ai_search_wiring(text), public.ai_run(text, jsonb) to authenticated;
 
-select public.migration_done(179, '179_search_finds_more.sql');
+select public.migration_done(180, '180_search_finds_more.sql');

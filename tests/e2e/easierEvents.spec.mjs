@@ -178,12 +178,12 @@ test.describe('easier events', () => {
     await page.fill('#ev-until', days[3]);
     await expect(page.locator('[data-day]')).toHaveCount(4);
     await page.locator('[data-day]').nth(2).uncheck();
-    await expect(page.locator('[data-submit]')).toHaveText('Create 3 events');
+    await expect(page.locator('[data-submit]')).toHaveText(/^Create 3 events for \d+ (person|people)$/);
     await shots(page, '5-every-week', '#ev-repeat');
     // reloaded by accident: it's all still there
     page.once('dialog', (d) => d.accept());
     await page.reload();
-    await expect(page.locator('[data-submit]')).toHaveText('Create 3 events');
+    await expect(page.locator('[data-submit]')).toHaveText(/^Create 3 events for \d+ (person|people)$/);
     await expect(page.locator('[data-day]').nth(2)).not.toBeChecked();
     await page.click('[data-submit]');
     await expect(page.locator('.os-toast')).toContainText('Created 3 events called "Workday"');

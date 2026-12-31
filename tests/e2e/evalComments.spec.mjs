@@ -116,7 +116,7 @@ test.describe('evaluations: typing is saved where it was typed', () => {
     await slow(page, 'eval_member_comment', [2500, 0]);
     await sends(page, 'eval_member_comment', () => box(page).fill('First'));
     await box(page).fill('First, then more');
-    await expect(page.locator('#mcState').first()).toHaveText('Saved');
+    await expect(page.locator('[data-mcs]').first()).toHaveText('Saved');
     await expect.poll(async () => (await comments(page))[C1]).toBe('First, then more');
     await page.waitForTimeout(800);   // …and nothing lands later
     expect((await comments(page))[C1]).toBe('First, then more');
@@ -138,7 +138,7 @@ test.describe('evaluations: typing is saved where it was typed', () => {
     await expect(toast(page)).toContainText("What you typed isn't saved: No connection.");
     await expect(page).toHaveURL(new RegExp(`${C1}$`));
     await expect(box(page)).toHaveValue('Do not lose this');
-    await expect(page.locator('#mcState').first()).toContainText('Not saved: No connection.');
+    await expect(page.locator('[data-mcs]').first()).toContainText('Not saved: No connection.');
     await fail(page, 'eval_member_comment', false);
     await goTo(page, '#/evals');
     await expect(page.locator('[data-mc]')).toHaveCount(0);

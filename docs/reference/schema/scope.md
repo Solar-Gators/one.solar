@@ -25,7 +25,7 @@ Triggers: scopex_tone
 - `scope_places(places jsonb)` → jsonb · 162:327
 - `scope_remove(id text)` → jsonb · 177:3440
 - `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 177:3411
-- `scope_search(q text, limit int)` → jsonb · 179:138
+- `scope_search(q text, limit int)` → jsonb · 180:138
 - `scope_undo(change bigint, later bool)` → jsonb · 177:3504
 
 ## Helpers, only used inside the database (20)

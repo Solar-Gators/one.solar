@@ -261,7 +261,7 @@ function bindHostActions(el, e, ctx) {
       if (await attempt(() => save({ cancelled: false }), 'It\'s back on')) ctx.rerender();
       return;
     }
-    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event', danger: true });
+    const note = await askText({ title: 'Cancel this event?', label: 'Why (shown to everyone invited; optional)', required: false, ok: 'Cancel the event', cancel: 'Keep it', danger: true });
     if (note === null) return;
     if (await attempt(() => save({ cancelled: true, cancel_note: note }), 'Cancelled')) ctx.rerender();
   });

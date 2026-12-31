@@ -153,3 +153,26 @@ for (const [where, path, item] of [['Today', '/', '#waiting li'], ['People', '/p
     expect(problems.filter((p) => !/400|haven't confirmed/.test(p))).toEqual([]);
   });
 }
+
+test('One "Accept" asks once for the subsystem in the message; closed without an answer, they are on the team without one', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ada Admin', email: 'ada-one@ufl.edu', password: PASS }, ['admin']);
+  await newPeople(page);
+  const asks = page.locator('.os-toast');
+  for (const [name, path, item, press] of [['New Ann', '/', '#waiting li', 'Accept as Member'], ['New Bob', '/people/#/people?show=waiting', '[data-user]', 'Accept']]) {
+    await open(page, path, '[data-tick-person]');
+    await page.locator(item, { hasText: name }).getByRole('button', { name: press, exact: true }).click();
+    await expect(asks).toContainText(`${name} is on the team. Which subsystem?`);
+    await asks.getByRole('button', { name: 'Pick a subsystem' }).click();
+    await page.locator('.pm-pick-q').fill('zeta pack');
+    await page.locator('.pm-pick-opt', { hasText: 'Zeta Pack' }).click();
+    await expect(asks).toContainText(`${name} is in Zeta Pack now.`);
+    await expect(page.locator(item, { hasText: name })).toHaveCount(0);
+  }
+  await page.locator('[data-user]', { hasText: 'New Col' }).getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(asks).toContainText('New Col is on the team. Which subsystem?');
+  await asks.getByRole('button', { name: 'Close' }).click();
+  expect(await inPack(page)).toEqual(['New Ann', 'New Bob']);
+  expect((await sql(page, `select count(*)::int n from person_org o join profiles p on p.id = o.user_id where p.full_name = 'New Col'`))[0].n).toBe(0);
+  expect(problems).toEqual([]);
+});

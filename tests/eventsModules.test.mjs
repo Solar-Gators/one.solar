@@ -4,7 +4,7 @@
  *   node tests/eventsModules.test.mjs
  */
 import assert from 'node:assert/strict';
-import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink } from '../orders/js/events/core.js';
+import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
 import { threeWeeks } from '../orders/js/events/weeks.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
@@ -49,6 +49,18 @@ test('threeWeeks: this week from its Monday; empty is no calendar; long ones on 
   assert.equal(threeWeeks([it('x', at(2027, 1, 20), null)], new Date(2027, 0, 20, 9))[2].label, 'Feb 1 to 7');
   assert.equal(threeWeeks([it('x', at(2027, 1, 12), null)], new Date(2027, 0, 12, 9))[2].label, 'Jan 25 to 31');
   assert.equal(new Set(threeWeeks([it('x', at(2027, 3, 10), null)], new Date(2027, 2, 9, 9)).flatMap((w) => w.days.map((d) => d.key))).size, 21);
+});
+
+test('invitedPeople counts each person once, and ledSubsystems offers what somebody leads', () => {
+  const people = [['a', 'subsystem_lead'], ['b', 'member'], ['c', 'ce'], ['d', 'member']].map(([id, r]) => ({ id, roles: [r] }));
+  const org = [{ user_id: 'a', division_id: 'V', subsystem_id: 'chassis', leads: true }, { user_id: 'a', division_id: 'V', subsystem_id: 'brakes', main: true, leads: true }, { user_id: 'a', division_id: 'E', subsystem_id: 'motor', leads: true },
+    { user_id: 'b', division_id: 'V', subsystem_id: 'chassis' }, { user_id: 'b', division_id: 'V', subsystem_id: 'brakes' }, { user_id: 'c', division_id: 'V', subsystem_id: null }, { user_id: 'gone', division_id: 'V', subsystem_id: 'chassis' }];
+  const team = { people, org, subsystems: [['chassis', 'Chassis'], ['brakes', 'Brakes'], ['motor', 'Motor']].map(([id, name]) => ({ id, name })) };
+  const reach = (invite) => invitedPeople(invite, team).join('');
+  assert.deepEqual([reach({ all: true }), reach({ divisions: ['V'] }), reach({ subsystems: ['chassis', 'brakes'] }), reach({ subsystems: ['chassis'], roles: ['ce'], people: ['b', 'd', 'gone'] }), reach({ link: true, joined: ['d'] }), reach({}), reach(null)], ['abcd', 'abc', 'ab', 'abcd', 'd', '', '']);
+  assert.deepEqual(ledSubsystems('a', team), [{ id: 'brakes', name: 'Brakes', n: 2 }, { id: 'chassis', name: 'Chassis', n: 2 }], 'the main one first; not one where they are alone');
+  assert.deepEqual(ledSubsystems('b', team), []);
+  assert.deepEqual(ledSubsystems('a', { ...team, subsystems: [{ id: 'chassis', name: 'Chassis', archived_at: 'x' }] }), []);
 });
 
 test('endAfter: the end moves with the start; an hour later on a new event; left alone when there is none', () => {

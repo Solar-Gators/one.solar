@@ -111,3 +111,48 @@ test('People: one list, what each kind of person can do on it, and Edit saves ev
   await expect(page.locator('#role-changes')).toContainText('Added Subsystem Lead');
   expect(problems).toEqual([]);
 });
+
+test('A person\'s page: the address with a copy button; Admins can deactivate them there, with the same question as in Edit', async ({ page, context }) => {
+  const problems = await watch(page);
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signUp(page, { name: 'Vera Viewer', email: 'vera-page@ufl.edu', password: PASS }, ['member', 'admin']);
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values (gen_random_uuid(), 'bo-page@ufl.edu', 'x', '{"full_name": "Bo Battery"}')`);
+  await sql(page, `delete from profile_roles where user_id = (select id from profiles where email = 'bo-page@ufl.edu')`);
+  await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = 'bo-page@ufl.edu'`);
+  const idOf = async (email) => (await sql(page, `select id from profiles where email = '${email}'`))[0].id;
+  const bo = await idOf('bo-page@ufl.edu'), me = await idOf('vera-page@ufl.edu');
+  const more = page.locator('.os-phead .head-more');
+
+  // your own page: neither
+  await open(page, `/people/#/people/${me}`, '.os-phead h1');
+  await expect(page.locator('.os-phead-mail')).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+
+  // a Member reads the address of whoever they can already write to, and gets no menu
+  await sql(page, `delete from profile_roles where role = 'admin'`);
+  await page.goto('about:blank');
+  await open(page, `/people/#/people/${bo}`, '.os-phead h1');
+  await expect(page.locator('.os-phead-mail')).toHaveText('bo-page@ufl.edu');
+  await expect(page.getByRole('link', { name: 'Email', exact: true })).toHaveAttribute('href', 'mailto:bo-page@ufl.edu');
+  await page.getByRole('button', { name: 'Copy email address' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('bo-page@ufl.edu');
+  await expect(more).toHaveCount(0);
+
+  await sql(page, `insert into profile_roles (user_id, role) values ('${me}', 'admin')`);
+  await page.goto('about:blank');
+  await open(page, `/people/#/people/${bo}`, '.os-phead h1');
+  await more.locator('summary').click();
+  await more.getByRole('button', { name: 'Deactivate…' }).click();
+  const question = page.locator('dialog[open]');
+  await expect(question).toContainText('Deactivate Bo Battery?');
+  await expect(question).toContainText('lose access to every one.solar app');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  expect((await sql(page, `select string_agg(role, ',') r from profile_roles where user_id = '${bo}'`))[0].r).toBe('member');
+  await more.locator('summary').click();
+  await more.getByRole('button', { name: 'Deactivate…' }).click();
+  await question.getByRole('button', { name: 'Deactivate', exact: true }).click();
+  await expect(page.locator('.os-toast')).toContainText('Bo Battery is now a former member.');
+  await expect(more).toHaveCount(0);
+  expect((await sql(page, `select string_agg(role, ',') r from profile_roles where user_id = '${bo}'`))[0].r).toBe('alumni');
+  expect(problems).toEqual([]);
+});

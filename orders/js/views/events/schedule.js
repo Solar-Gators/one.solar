@@ -617,7 +617,7 @@ function coverageTab(box, data, ctx) {
     if (e.target.closest('[data-edit-roles]') && (await rolesDialog(b, data.lists, x, roles.filter((r) => r.event_id === x.id)))) return reload();
     if (e.target.closest('[data-cancel-shift]')) {
       if (x.cancelled_at) return (await attempt(() => ev.saveShift(x.id, { cancelled: false }), 'It\'s back on')) && reload();
-      const why = await askText({ title: 'Cancel this shift?', label: 'Why (the people on it are told; optional)', required: false, ok: 'Cancel the shift', danger: true });
+      const why = await askText({ title: 'Cancel this shift?', label: 'Why (the people on it are told; optional)', required: false, ok: 'Cancel the shift', cancel: 'Keep it', danger: true });
       if (why !== null && (await attempt(() => ev.saveShift(x.id, { cancelled: true, cancel_note: why }), 'Cancelled'))) reload();
     }
     if (e.target.closest('[data-delete-shift]')) {
@@ -712,8 +712,10 @@ function sheetTab(box, data, ctx) {
           }).join('')}
           ${mineHere ? `<div class="ev-sheet-mine">${tone(STATUS_TONES[mineHere.status], `You: ${STATUS_WORDS[mineHere.status]}${mineHere.status === 'waitlisted' ? ` #${mineHere.waitlist_pos}` : ''}`)} ${myRole ? `<span class="muted small">${esc(myRole.name)}</span>` : ''}
             ${mineHere.status === 'pending' ? `<button type="button" class="btn btn-sm" data-confirm="${esc(mineHere.id)}">Confirm</button><button type="button" class="btn btn-sm" data-cant="${esc(mineHere.id)}">Can't</button>` : ''}
-            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) ? `<button type="button" class="btn btn-sm" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
-            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<span class="muted small">Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}</span> <button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>`
+            ${['confirmed', 'requested', 'waitlisted'].includes(mineHere.status) && !myOffer ? `<button type="button" class="btn btn-sm" data-cancel-mine="${esc(mineHere.id)}">${mineHere.status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel'}</button>` : ''}
+            ${s.allow_swaps && ['confirmed', 'pending'].includes(mineHere.status) ? (myOffer ? `<button type="button" class="btn btn-sm" data-withdraw="${esc(myOffer.id)}">Take back the offer</button>
+                <p class="ev-offered"><strong>Offered${myOffer.to_user ? ` to ${esc(personName(b, myOffer.to_user))}` : ' to anyone'}.</strong> You're still on it until ${myOffer.to_user ? 'they take' : 'someone takes'} it.${
+                  mineHere.status === 'confirmed' ? ` Can't come at all? <button type="button" class="link-btn" data-cancel-mine="${esc(mineHere.id)}">Cancel my shift</button>` : ''}</p>`
               : `<button type="button" class="btn btn-sm" data-give="${esc(mineHere.id)}">Give it to someone</button>`) : ''}</div>` : ''}
         </article>`;
       }).join('')}</div></div>`).join('')}</div>` : '<p class="empty">No shifts here.</p>'}
@@ -743,7 +745,9 @@ function sheetTab(box, data, ctx) {
       return;
     }
     if (id('cancel-mine')) {
-      const ok = await formDialog({ title: 'Cancel your shift?', submit: 'Cancel it', danger: true, body: '<p>Your place goes to the next person on the waitlist, if there is one.</p>',
+      const waits = commitments.find((c) => c.id === id('cancel-mine'))?.status === 'waitlisted';
+      const ok = await formDialog({ ...(waits ? { title: 'Leave the waitlist?', cancel: 'Stay on it', submit: 'Leave the waitlist', body: '<p>Somebody behind you moves up.</p>' }
+        : { title: 'Cancel your shift?', cancel: 'Keep my shift', submit: 'Cancel my shift', body: '<p>Your place goes to the next person on the waitlist, if there is one.</p>' }), danger: true,
         onSubmit: () => ev.cancelCommitment(id('cancel-mine'), '') });
       if (ok) reload();
       return;
@@ -755,7 +759,7 @@ function sheetTab(box, data, ctx) {
           <input type="text" name="note" maxlength="300" placeholder="A note (optional)" aria-label="Note">
           <p class="hint">You stay on it until someone takes it.</p>`,
         onSubmit: (f) => ev.offerSwap(id('give'), f.querySelector('[name=to]:checked').value === 'pick' ? f.elements.who.value : null, f.elements.note.value.trim()) });
-      if (ok) toast('Offered'), reload();
+      if (ok) toast('Offered. You\'re still on it until someone takes it.'), reload();
       return;
     }
     if (id('withdraw') && (await attempt(() => ev.withdrawSwap(id('withdraw')), 'Offer taken back'))) return reload();

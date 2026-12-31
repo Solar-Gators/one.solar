@@ -10,7 +10,7 @@ import { keptForm } from './kept.js';
 import { daysLater, teamDay, weeklyTimes, REPEAT_MAX } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { loadBase, needsDatabase, header, mayCreate, runs, eventHref, dayText, invalidate, toast, attempt } from './kit.js';
-import { inviteMode, linkHint, bindInviteMode } from './pickers.js';
+import { inviteModes, inviteOfMode, startInvite, reachText, linkHint, bindInviteMode } from './pickers.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { teamsField, bindTeamsField } from './join.js';
 import { TEAMS_SINCE } from '../../events/teams.js';
@@ -77,7 +77,7 @@ export async function renderEventForm(el, ctx) {
   // Duplicate: the same event a week later.
   const week = (iso) => (iso ? daysLater(iso, 7) : '');
   const e = source ? { ...source, ...(copyOf ? { title: source.title, starts_at: week(source.starts_at), ends_at: week(source.ends_at), host_id: auth.user?.id, cohosts: source.cohosts } : {}) }
-    : { title: '', invite: { all: true }, ask_rsvp: true, allow_walkins: true, questions: [], host_id: auth.user?.id, cohosts: [] };
+    : { title: '', invite: startInvite(b), ask_rsvp: true, allow_walkins: true, questions: [], host_id: auth.user?.id, cohosts: [] };
   // People who joined the poll by its link come along to the event (as named people).
   const carried = poll?.invite?.joined || [];
   if (poll) Object.assign(e, { title: poll.title, notes: poll.notes || '',
@@ -88,7 +88,7 @@ export async function renderEventForm(el, ctx) {
   const { draft } = kept;
   if (draft) Object.assign(e, draft.value);
   const inv = e.invite || {};
-  const mode = inviteMode(inv);
+  const { mode, html: modes } = inviteModes(b, inv, 'mode');
   const cats = b.categories.filter((c) => !c.archived_at || c.id === e.category_id);
   const divs = b.divisions.filter((d) => !d.archived_at);
   const teams = Number(ctx.config.schemaVersion) >= TEAMS_SINCE;
@@ -127,11 +127,7 @@ export async function renderEventForm(el, ctx) {
       </div></fieldset>
 
       <fieldset><legend>Who's invited</legend>
-        <div class="ev-invite-mode">
-          <label class="pm-check"><input type="radio" name="mode" value="all" ${mode === 'all' ? 'checked' : ''}> Everyone on the team</label>
-          <label class="pm-check"><input type="radio" name="mode" value="link" ${mode === 'link' ? 'checked' : ''}> Anyone on the team with the link</label>
-          <label class="pm-check"><input type="radio" name="mode" value="some" ${mode === 'some' ? 'checked' : ''}> Choose divisions, subsystems, roles or people</label>
-        </div>
+        ${modes}
         ${linkHint(mode, inv)}
         <div class="ev-invite-some" ${mode === 'some' ? '' : 'hidden'}>
           ${divs.length ? `<div class="field"><span class="label">Divisions and subsystems <span class="muted">(everyone in them)</span></span>
@@ -196,7 +192,8 @@ export async function renderEventForm(el, ctx) {
       tell.hidden = !now.starts_at || !hasMoved(source, now) || isOver(now);
       go.textContent = !tell.hidden && f.tell_moved.checked ? 'Save and tell them' : 'Save changes';
     }
-    if (!repeats) return;
+    const reach = editing ? '' : reachText(b, now.invite, 'for');   // so that the whole team isn't asked by mistake
+    if (!repeats) return void (editing || (go.textContent = `Create event${reach}`));
     const weekly = !!f.repeat.value;
     form.querySelectorAll('[data-repeat]').forEach((x) => (x.hidden = !weekly));
     if (weekly && !f.until.value && now.starts_at) f.until.value = teamDay(daysLater(now.starts_at, 49));
@@ -207,7 +204,7 @@ export async function renderEventForm(el, ctx) {
     const shown = `${!!now.starts_at} ${dates.map((d) => d.day)}`;   // the same days: left alone, so the tick keeps the keyboard's place
     if (box.dataset.shown !== shown) ((box.innerHTML = html), (box.dataset.shown = shown));
     dates = dates.filter((d) => !skipped.has(d.day));
-    go.textContent = !weekly || dates.length === 1 ? 'Create event' : `Create ${dates.length} events`;
+    go.textContent = (!weekly || dates.length === 1 ? 'Create event' : `Create ${dates.length} events`) + reach;
     go.disabled = saving || (weekly && !dates.length);
   }
   form.querySelector('[data-dates]')?.addEventListener('change', (x) => skipped[x.target.checked ? 'delete' : 'add'](x.target.dataset.day));
@@ -257,7 +254,7 @@ export async function renderEventForm(el, ctx) {
     return {
       title: f.title.value.trim(), category_id: f.category.value, location: f.location.value.trim(), notes: f.notes.value,
       starts_at: time(f.starts.value, e.starts_at), ends_at: time(f.ends.value, e.ends_at),
-      invite: f.mode.value === 'all' ? { all: true } : f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') },
+      invite: f.mode.value === 'link' ? { link: true, ...(carried.length ? { people: carried } : {}) } : inviteOfMode(f.mode.value) || { divisions: picked('division'), subsystems: picked('subsystem'), roles: picked('role'), people: picked('person') },
       host_id: f.host.value, cohosts: picked('cohost'),
       ask_rsvp: f.ask_rsvp.checked, allow_walkins: f.walkins.checked, late_after_min: f.late.value === '' ? '' : String(Math.round(Number(f.late.value))),
       questions: readQuestions(form), notify: f.notify.checked,

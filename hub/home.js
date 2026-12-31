@@ -51,7 +51,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
-import { tickable, tickHTML, placeOptions, barHTML, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
+import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
@@ -521,6 +521,8 @@ async function accept(btn) {
   drawWaiting();
   loadInbox().then(draw);   // its line in "Waiting on you" (102)
   const note = $('#waiting-done');
+  note.hidden = true;
+  if (await askWhere(sb, w, { options: places_, pick: async (...a) => (await import('../orders/js/views/projects/pick.js')).openPicker(...a) })) return;
   note.textContent = `${w.full_name || w.email} is on the team now, as a Member. Give them other roles in People if they need them.`;
   note.hidden = false;
 }
@@ -899,7 +901,8 @@ function drawEditing() {
   $('#apps').innerHTML = `<div class="edit-bar card" role="region" aria-label="Editing the home screen">
       <div class="edit-intro"><strong>Editing the home screen</strong>
         <div class="muted small">Drag cards to move them, within or between sections (or use ↑ ↓). ✎ Edit a card to rename it,
-        change its icon or choose who sees it. Everyone sees your changes once you save.</div></div>
+        change its icon or choose who sees it. Everyone sees your changes once you save.</div>
+        <div class="small edit-banner">A message for everyone? <a href="${esc(appUrl('admin/#/admin/text'))}">Banner &amp; messages</a></div></div>
       <div class="edit-actions">
         <button type="button" class="btn btn-sm" id="add-link">+ Add a link</button>
         <button type="button" class="btn btn-sm" id="add-section">+ Add a section</button>

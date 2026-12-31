@@ -57,6 +57,7 @@ await test('every "do" on something that counts already leaves the totals alone,
   const tries = {
     orders_change_draft: async () => [{ order: bars, version: (await ver(bars)).version, items: [{ line: 1, unit_price: 99 }] }, { order: waits, version: (await ver(waits)).version, items: [{ line: 1, unit_price: 99 }] }],
     orders_submit: async () => [{ order: bars, version: (await ver(bars)).version }, { order: waits, version: (await ver(waits)).version }], orders_withdraw: async () => [{ order: bars }, { order: waits }],
+    orders_answer: async () => [{ order: bars, version: (await ver(bars)).version, answer: 'Two do it' }, { order: waits, version: (await ver(waits)).version, answer: 'Two do it' }],
     orders_arrived: async () => [{ order: bars, note: 'Shelf 1' }, { order: bars, undo: true }],
     orders_fix_wording: async () => [{ order: bars, version: (await ver(bars)).version, title: 'Copper bars' }, { order: bars, version: (await ver(bars)).version, items: [{ line: 1, unit_price: 1 }] }],
     orders_step: async () => [{ order: bars, version: (await ver(bars)).treasurer.version, step: 'To submit' }, { order: waits, version: (await ver(waits)).treasurer.version, step: 'Paid' }, { order: waits, version: (await ver(waits)).treasurer.version, step: 'Ordered' }, { order: bars, version: (await ver(bars)).treasurer.version, note: 'x' }],
@@ -71,7 +72,7 @@ await test('every "do" on something that counts already leaves the totals alone,
     sponsors_save: async () => [await s(ford, { amount: 50000 }), await s(ford, { stage: 'Prospect' }), await s(ford, { season: next }), await s(ford, { season: `${y - 1}-${y}` }), await s(ford, { kind: 'In-kind (parts or services)' }), await s(ford, { stage: 'Thanked' }), await s(ford, { priority: 1, category: 'Cars', contact_name: 'Hank' }), { name: 'New Co', amount: 5 }],
     sponsors_promise: async () => [{ sponsor: ford, what: 'Logo' }], sponsors_add_link: async () => [{ sponsor: ford, link: 'https://example.org/a' }], sponsors_watcher: async () => [{ sponsor: ford, person: 'Cam Chief', on: true }],
   };
-  const MAKER = ['orders_change_draft', 'orders_submit', 'orders_withdraw', 'orders_fix_wording'];
+  const MAKER = ['orders_change_draft', 'orders_submit', 'orders_withdraw', 'orders_fix_wording', 'orders_answer'];
   const adds = ['finances_add_purchase', 'orders_bought_add'];   // something new that the person says they bought: it can be taken off again
   const all = (await t.all(`select name from ai_abilities where kind = 'do' and app in ('orders', 'finances', 'sponsors') and name ~ '^(orders|finances|sponsors)_' order by name`)).map((x) => x.name);
   assert.deepEqual(all.filter((n) => !tries[n] && !adds.includes(n)), [], 'a new "do" needs a try here');

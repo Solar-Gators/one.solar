@@ -74,6 +74,11 @@ export function owedTo(purchases) {
 const cents = (n) => Math.round(n * 100) / 100;
 export const sumOf = (list, of = (p) => p.amount) => cents(list.reduce((t, p) => t + (Number(of(p)) || 0), 0));
 
+/** The budgets a trip can count toward: categories with an amount set. rows: the budget table's. */
+export const budgetNames = (rows) => rows.filter((r) => r.budget !== null && r.budget !== undefined).map((r) => r.category);
+/** Chosen to begin with on a new trip: the last one's budget, if it is still there. '' when it has to be picked. nowCalled: its name today. */
+export const startBudget = (last, names, nowCalled = (c) => c) => (last?.category && names.find((c) => c.trim().toLowerCase() === nowCalled(last.category).trim().toLowerCase())) || '';
+
 /**
  * The bar on a trip's page: what the trip took of the budget of its category, beside what else counts there.
  * rows: the budget table's; parents: { subcategory: its category }. inside: this trip's part that counts in the category (a kind can count elsewhere).

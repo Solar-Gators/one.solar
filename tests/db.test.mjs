@@ -1775,7 +1775,7 @@ await test('Cancelled: the Treasurer can cancel an approved request (with a reas
   await as(treasurer, () => rejects(rpc('cancel_request', [id, 'Not needed']), /not Approved/)); // still Submitted
   await review(ce, number, 'approve');
   await db.exec(`delete from notification_outbox`);
-  await as(member, () => rejects(rpc('cancel_request', [id, 'Changed my mind']), /does not allow/));
+  await as(ce, () => rejects(rpc('cancel_request', [id, 'Changed my mind']), /does not allow/)); // not theirs (whoever asked for it may, 179: firstTimeOrders.test.mjs)
   await as(treasurer, () => rejects(rpc('cancel_request', [id, '  ']), /Say why/));
   await as(treasurer, () => rpc('cancel_request', [id, 'Found spares in the shop']));
   assert.equal(await statusOf(number), 'Cancelled');

@@ -55,6 +55,14 @@ test('render uses the saved template, falling back to the built-in one', () => {
   assert.equal(render({ event: 'test', payload: { recipient_name: 'Ada Admin' } }, {}).facts.length, 0);
 });
 
+test('179: cancelled by whoever asked for it: the button goes by the person who gets it, not by the names typed', () => {
+  const m = (more) => render({ event: 'cancelled', payload: { ...payload, status: 'Cancelled', ...more } }, settings);
+  assert.equal(m({ yours: false }).linkLabel, 'See the request');
+  assert.match(m({ yours: false }).request.about, /from Austin Stang$/);
+  assert.equal(m({ yours: true, approver: payload.requester }).linkLabel, 'See your request');
+  assert.equal(m({}).linkLabel, 'See your request');   // queued before 179
+});
+
 test('email HTML escapes what people typed', () => {
   const m = render({ event: 'approved', payload: { ...payload, title: '<script>x</script> & bolts' } }, settings);
   const html = emailHtml(m);

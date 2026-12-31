@@ -87,10 +87,11 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (62)
+## Functions the website calls (63)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
+- `my_form_subsystem()` → text · 179:359
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 172:387 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -115,9 +116,9 @@ Read: only through functions
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
-- `os_delete_comment(id uuid)` → void · 082:88
+- `os_delete_comment(id uuid)` → void · 179:312
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
-- `os_link_search(kind text, q text)` → jsonb · 179:37 · 068's, and: under what has the typed words themselves, what has another form of them. Each app's own search s…
+- `os_link_search(kind text, q text)` → jsonb · 180:37 · 068's, and: under what has the typed words themselves, what has another form of them. Each app's own search s…
 - `os_logo_all()` → jsonb · 170:184
 - `os_logo_import(rows jsonb)` → int · 170:332
 - `os_logo_list()` → jsonb · 170:102 · needs `sponsors.view` / `sponsors.edit` / `finances.view` / `finances.edit`
@@ -142,7 +143,7 @@ Read: only through functions
 - `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 174:274 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
-- `search_everything(q text, limit int)` → jsonb · 179:164 · 167's (which adds how each thing is doing), and the topics at the end. A page from before today leaves out th…
+- `search_everything(q text, limit int)` → jsonb · 180:164 · 167's (which adds how each thing is doing), and the topics at the end. A page from before today leaves out th…
 - `search_everything_143(q text, limit int)` → jsonb · 143:372 · Orders (the first block) are also found by a number they had.
 - `set_client_error_status(id bigint, status text)` → void · 077:68 · needs `site.admin`
 - `sharepoint_channel_set(library text, folder text, division uuid, subsystem uuid, hidden bool)` → void · 089:237 · needs `site.admin` · A site.admin maps a channel to a division and/or subsystem (the subsystem's division wins), or hides it.
@@ -156,7 +157,7 @@ Read: only through functions
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 153:409 · 124's; new: event reminders that stopped being true aren't sent, and the Teams link is added for the sender.
-- `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 149:702 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
+- `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 179:99 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
 - `fmt_money(p numeric)` → text · 034:28
@@ -187,8 +188,8 @@ Read: only through functions
 - `os_picture_in(kind text, ref text, picture uuid)` → bool · 164:61
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
-- `os_same_beginnings(text text, words text[])` → bool · 179:26
-- `os_stem(p text)` → text · 179:18
+- `os_same_beginnings(text text, words text[])` → bool · 180:26
+- `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
@@ -206,7 +207,7 @@ Read: only through functions
 ## Trigger functions (8)
 
 - `notification_paid_already` · 167:224 · One that somebody paid for themself has other steps (sent, approved, paid back); the message has to know.
-- `notify_status_change` · 149:627 · Status messages: same as 025 / 016, but quiet during an undo.
+- `notify_status_change` · 179:160 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
 - `os_notice_eval` · 150:91 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.
 - `os_notice_event` · 105:54

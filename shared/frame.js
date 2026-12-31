@@ -44,6 +44,7 @@ export const CREATE = [
   { app: 'inventory', label: 'Inventory part', what: 'Something new to keep in the shop', short: 'part', ico: 'inventory', where: 'Inventory', href: 'inventory/#/inventory/items/new', perm: ['inventory.manage'] },
   { app: 'inventory', label: 'Scan a label', what: 'Point the camera at a part or a shelf', ico: 'camera', where: 'Inventory', href: 'inventory/#/inventory/scan', perm: ['inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage'] },
   { app: 'inventory', label: 'Receive a delivery', what: 'Say what arrived and where it goes', short: 'delivery', ico: 'truck', where: 'Inventory', href: 'inventory/#/inventory/receive', perm: ['inventory.receive', 'inventory.manage'] },
+  { app: 'finances', label: 'Open a competition', what: 'So people can add what they pay for on the trip', short: 'competition', ico: 'cart', where: 'Finances', href: 'finances/#/finances/trips?new=1', perm: ['finances.edit'] },
 ];
 
 /** Names and addresses of the apps built from the shared code, for when the list above doesn't have them. */

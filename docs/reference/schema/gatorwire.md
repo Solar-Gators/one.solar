@@ -40,7 +40,7 @@ Read: only through functions
 - `gw_rename(car uuid, name text, program uuid)` → void · 134:373
 - `gw_restore(car uuid, id bigint, version int)` → jsonb · 134:407
 - `gw_save(car uuid, version int, text text)` → jsonb · 134:320
-- `gw_search(q text, limit int)` → jsonb · 179:79
+- `gw_search(q text, limit int)` → jsonb · 180:79
 - `gw_set_divisions(ids uuid[])` → void · 134:531 · needs `site.admin`
 - `gw_start(name text, program uuid, how text, from uuid, text text)` → jsonb · 134:354
 - `gw_take(user uuid)` → void · 134:484
@@ -56,7 +56,7 @@ Read: only through functions
 - `gwx_check(text text)` → jsonb · 134:148
 - `gwx_counts(p jsonb)` → jsonb · 134:173
 - `gwx_divisions()` → text[] · 134:79
-- `gwx_holds(text text, word text)` → bool · 179:67
+- `gwx_holds(text text, word text)` → bool · 180:67
 - `gwx_leads(user uuid)` → bool · 134:88
 - `gwx_my_request()` → jsonb · 134:266
 - `gwx_name(user uuid)` → text · 134:127

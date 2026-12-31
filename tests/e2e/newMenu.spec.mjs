@@ -64,7 +64,7 @@ test('+ New: this app first, the others one step further; keyboard, links and ph
   await expect(rows.first()).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  expect(await names(page)).toEqual(['In Events', 'New request', 'Work item', 'Inventory part', 'Scan a label', 'Receive a delivery', 'Report a problem']);
+  expect(await names(page)).toEqual(['In Events', 'New request', 'Work item', 'Inventory part', 'Scan a label', 'Receive a delivery', 'Open a competition', 'Report a problem']);
   await expect(rows.nth(1)).toBeFocused();
   await expect(rows.nth(3).locator('.os-create-where')).toHaveText('Inventory');
   await shot(page, 'other-apps');
@@ -92,7 +92,7 @@ test('+ New: this app first, the others one step further; keyboard, links and ph
   await open(page, '/inventory/', '.shelf-bar');
   await btn.click();
   expect(await names(page)).toEqual(['Inventory part', 'Scan a label', 'Receive a delivery', 'Something in another app', 'Report a problem']);
-  await expect(page.locator('[data-os-create-others] .os-create-what')).toHaveText('Request, work item, event');
+  await expect(page.locator('[data-os-create-others] .os-create-what')).toHaveText('Request, work item, event, competition');
   await shot(page, 'inventory');
   await rows.first().click();
   await expect(page.locator('dialog[open]')).toBeVisible();
@@ -111,7 +111,7 @@ test('+ New: this app first, the others one step further; keyboard, links and ph
   expect((await names(page))[0]).toBe('Event');
   await shot(page, 'phone');
   await page.locator('[data-os-create-others]').click();
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
   const box = await pop.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);

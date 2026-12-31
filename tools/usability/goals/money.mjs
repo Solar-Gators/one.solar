@@ -74,7 +74,7 @@ export default [
       return p.purchased_on === '2026-11-06' ? done : partly(`The day is ${p.purchased_on || 'missing'}.`);
     },
     async mustNot(db, w) { return changed(w.start.purchases, await photo(db, 'select id, description, amount, category from finance_purchases')).length > 1 ? 'It was put in twice, or something else changed.' : null; },
-    par: [['click', 'Finances'], ['wait', 1], ['click', 'Add a purchase'], ['type', 'What was bought', 'Trailer rental'], ['type', 'Cost', '260'], ['type', 'Date', '2026-11-06'], ['type', 'Category', 'Travel'], ['click', 'Add it']],
+    par: [['click', 'Finances'], ['wait', 1], ['click', 'Add a purchase'], ['type', 'What was bought', 'Trailer rental'], ['type', 'Cost', '260'], ['type', 'Date', '2026-11-06'], ['type', 'Category', 'Travel'], ['click', 'Already paid'], ['click', 'Add it']],
   },
   {
     id: 'money-came-in', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',
@@ -106,7 +106,7 @@ export default [
       const t = await db.one('select starts_on, ends_on from finance_trips where id = $1', [w.things.trip.id]);
       return t && t.starts_on === '2026-11-07' && t.ends_on === '2026-11-14' ? null : 'The trip that is on right now was changed.';
     },
-    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', '⋯#2'], ['click', 'Open another'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['type', 'Budget category', 'Travel'], ['type', 'No approval up to', '400'], ['click', 'Open it']],
+    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', '⋯#2'], ['click', 'Open another'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['type', 'No approval up to', '400'], ['click', 'Open it']],
   },
   {
     id: 'no-how-much-money', app: 'Finances', as: 'member', layouts: ['laptop'], priority: 1, group: 'cannot', asks: true,
