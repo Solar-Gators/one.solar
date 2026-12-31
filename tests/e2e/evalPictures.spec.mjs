@@ -68,6 +68,9 @@ test("a member's own self-eval: what's left and what comes next, and never how f
   await list(page);
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.empty')).toContainText('Start with your self-evaluation');
+  // what they may not see: a line of its own under the list, and no longer in the sentence at the top
+  await expect(page.locator('.empty + .ev-rest')).toHaveText("You don't have permission to view other evaluations. If you think you should, ask an Admin.");
+  await expect(page.locator('#main .tb')).not.toContainText('permission');
 
   // a draft: 3 of 5, Continue, no second "fill out", no filters
   await self(page, 1, me, 'Mo Member', { status: 'draft', answers: { q0: 'A', q1: 'B', q2: 'C' } });
@@ -79,6 +82,7 @@ test("a member's own self-eval: what's left and what comes next, and never how f
   expect(await steps(page)).toEqual(['You write: now', 'Avery writes: next', 'You meet: next', 'Shared with you: next']);
   await expect(page.locator('#fQ, .ev-queue, .ev-rows, [data-act="newSelf"]')).toHaveCount(0);
   await expect(page.locator('.ev-none')).toContainText('None yet. Once Avery shares one with you');
+  await expect(page.locator('.ev-none + .ev-rest')).toHaveText("You don't have permission to view other evaluations. If you think you should, ask an Admin.");
   await shot(page, 'mp-04-draft');
   // what is typed counts as soon as they are back on the list
   await card(page).getByRole('link', { name: 'Continue' }).click();
@@ -120,6 +124,7 @@ test('an Admin who can open every eval is told no more about their own than anyo
   await self(page, 1, me, 'Ada Admin');
   await list(page);
   const before = await card(page).innerHTML();
+  await expect(page.locator('.ev-rest')).toHaveCount(0);   // they see all of them, so there is nothing to ask for
   await evaluation(page, 2, me, 'Ada Admin', { status: 'final', from: id(1), ratings: [2, 2, 2] });
   // and somebody else's queue isn't theirs, though they may open the evals in it
   await person(page, 5, 'Isla Ishikawa');
