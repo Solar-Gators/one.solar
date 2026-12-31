@@ -490,6 +490,9 @@ table.list.asg-t{min-width:0}
 .notesbox .nb{font-size:14px;color:var(--ink-2);margin:2px 0 10px}
 .notesbox .nw{font-size:12.5px;font-weight:700;color:var(--ink)}
 .notesbox textarea{min-height:90px;resize:vertical}
+.mcwho{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.page .mcwho{font-size:calc(9*var(--u));color:var(--pmut)}
+@media print{.mcwho,#mcHere{display:none!important}}
 .edbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:12px;font-size:13.5px;max-width:1056px}
 .edbar .btn{padding:4px 10px;font-size:12.5px}
 .edbar b{color:var(--navy)}
@@ -1266,6 +1269,18 @@ function readers(e, stage){
   if (stageOk(stage, v.extra)) out.push(ruleText(s.visibility.extraWho));
   return out;
 }
+/** Who can read what the person evaluated comments, by the read rules of the table evals: its writer while they are on the team (or the
+    Admin who took it over), and everybody who can read the shared evaluation. Few people who read by their role are named. */
+function commentReaders(e){
+  const others = people.filter(p => p.id !== me.id), may = k => others.filter(p => userPerms(p.id).has(k));
+  const byRole = k => { const l = may(k); return l.length > 3 ? [`people whose role can “${permLabel(k)}”`] : l.map(p => personName(p.id)); };
+  const v = S(e).visibility.eval, onTeam = id => roleRows.some(r => r.user_id === id && r.role !== "guest" && r.role !== "alumni");
+  return [...new Set([onTeam(e.evaluator_id) && personName(e.evaluator_id), e.keeper_id && onTeam(e.keeper_id) && personName(e.keeper_id),
+    ...readers({...e, subject_id:null, member_email:"", self_eval_id:null, type_settings:{...S(e), visibility:{...S(e).visibility, eval:{...v, viewers:"never"}}}}, "shared"),
+    ...(stageOk("shared", v.viewers) ? byRole("evals.view") : []), ...byRole("evals.all")])].filter(x => x && x !== "nobody else");
+}
+const commentWhoHTML = e => `<span class="mcwho">Who can read this: ${esc(listText(commentReaders(e)) || "nobody else yet")}.</span>`;
+const commentBoxHTML = (e, id = "") => `<div class="notesbox"${id ? ` id="${id}"` : ""}><h4>Your comments</h4><span class="savest" data-mcs></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea>${commentWhoHTML(e)}</div>`;
 const iCanComment = e => S(e).comments !== false && ((e.status === "shared" && e.member_id === me.id) || (e.subject_id === me.id && stageOk(e.status, S(e).visibility.eval.subject)));
 /** Email / Teams messages the database queued (031): send them now. Failures are retried by the next run. */
 function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}}).catch(() => {}); } catch {} }
@@ -2223,8 +2238,8 @@ function pagesHTML(r, opts){
         : `<div class="bta" style="--lines:${lines}">${esc(txt)}</div>`;
       if (isMemberBox(b) && ev.kind !== "self" && s.comments !== false && s.visibility.eval.subject !== "never") {
         const subj = esc(ev.member_name || lc(L(s, "subject")));
-        if (iCanComment(ev)) h += `<div class="mc"><b>Your comments</b> <span class="mcs" id="mcState"></span>
-            <textarea class="bta" data-mc rows="3" style="--lines:3" maxlength="4000" aria-label="Your comments">${esc(ev.member_comments || "")}</textarea></div>`;
+        if (iCanComment(ev)) h += `<div class="mc"><b>Your comments</b> <span class="mcs" data-mcs></span>
+            <textarea class="bta" data-mc rows="3" style="--lines:3" maxlength="4000" aria-label="Your comments">${esc(ev.member_comments || "")}</textarea>${commentWhoHTML(ev)}</div>`;
         else if (ev.member_comments) h += `<div class="mc"><b>${subj} wrote${ev.member_commented_at ? ` (${fmtDate(ev.member_commented_at)})` : ""}:</b>
             <div class="bta" style="--lines:1">${esc(ev.member_comments)}</div></div>`;
         else if (live) h += `<div class="mc hint">Once ${subj} can read this eval, they can add their own comments here.</div>`;
@@ -3223,14 +3238,15 @@ function drawEval(){
   if (reads) {
     if (iCanComment(e) && !(e.member_comments || "").trim()) h += nextCard({title:"Add your side", tileHtml:kindTile("comment", {name:""}), level:3,
       factsHtml:`<span>Your comments go on the eval next to ${esc(personName(e.evaluator_id).split(" ")[0] || "the evaluator")}'s. You haven't written any.</span>`,
-      actionsHtml:`<button type="button" class="btn btn-primary" data-act="goComment">Write a comment</button>`});
+      actionsHtml:`<button type="button" class="btn btn-primary" data-act="goComment"${evalState.commentHere ? " hidden" : ""}>Write a comment</button>`});
+    if (iCanComment(e) && evalState.commentHere) h += commentBoxHTML(e, "mcHere");
   }
   h += inputBarHTML(e, "evaluator") + notesHTML(e);
   h += reviewHTML(e, self);
   h += `<div class="sheets"><div class="sheetwrap">${pagesHTML(e.rubric, {mode:"fill", ev:e, live, who:e.template_label.split(" · ")[0] || "Solar Evals", label:e.semester || ""})}</div></div>`;
   // A form without a comments box still lets the person comment, if the type allows it.
   if (!rubricHasComments(e) && s.comments && v.subject !== "never") {
-    if (iCanComment(e)) h += `<div class="notesbox"><h4>Your comments</h4><span class="savest" id="mcState"></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea></div>`;
+    if (iCanComment(e)) h += commentBoxHTML(e);
     else if (e.member_comments) h += `<div class="notesbox"><h4>${who}'s comments${e.member_commented_at ? ` · ${fmtDate(e.member_commented_at)}` : ""}</h4><div class="nb"><span style="white-space:pre-wrap">${esc(e.member_comments)}</span></div></div>`;
   }
   m.innerHTML = `<div class="ev-open${reads ? "" : " is-wide"}">${h}</div>`; afterPages(); showSaveState(); showAsides();
@@ -3861,7 +3877,7 @@ $("#dMeet").addEventListener("close", async () => {
 function onEvalInput(ev){
   const st = evalState, t = ev.target; if (!st) return;
   if (t.matches("textarea.bta")) grow(t);
-  if (t.matches("[data-mc]")) { if (ev.type === "input") asideTyped("comment", t.value); return; }
+  if (t.matches("[data-mc]")) { if (ev.type === "input") { document.querySelectorAll("[data-mc]").forEach(x => { if (x !== t) x.value = t.value; }); asideTyped("comment", t.value); } return; }
   if (t.id === "inNote") { if (ev.type === "input") asideTyped("note", t.value); return; }
   if (!evalLive()) return;
   const r = st.row;
@@ -3943,7 +3959,7 @@ window.addEventListener("beforeunload", e => {
 /* "Your comments" (the person evaluated) and "Your notes" (people giving input). They belong to the eval they were typed on
    (st), whatever is open by the time they're saved: st.asides = {comment, note}, each {text, dirty, saving, err, timer}. */
 const ASIDES = {
-  comment:{el:"#mcState", save:(id, text) => call("eval_member_comment", {p_id:id, p_text:text})},
+  comment:{el:"[data-mcs]", save:(id, text) => call("eval_member_comment", {p_id:id, p_text:text})},
   note:{el:"#inNoteState", save:(id, text) => call("eval_input_note_save", {p_eval:id, p_body:text})}
 };
 function asideTyped(kind, text){
@@ -3975,8 +3991,7 @@ async function flushAside(st, kind){
 }
 function showAsides(){
   for (const [kind, a] of Object.entries(evalState?.asides || {})) {
-    const el = $(ASIDES[kind].el); if (!el) continue;
-    el.textContent = a.err ? errText(a.err) : a.dirty || a.saving ? "Saving…" : "Saved";
+    for (const el of document.querySelectorAll(ASIDES[kind].el)) el.textContent = a.err ? errText(a.err) : a.dirty || a.saving ? "Saving…" : "Saved";
   }
 }
 
@@ -4237,7 +4252,12 @@ document.addEventListener("click", async e => {
     case "evStart": startReview(d.id); break;
     case "evNext": nextStep = {id:d.id, go:d.do}; location.hash = "#/evals/" + d.id; break;
     case "evOld": oldOpen = !oldOpen; renderList(); $("[data-act='evOld']")?.focus(); break;
-    case "goComment": { const c = $("[data-mc]"); if (c) { c.scrollIntoView({block:"center", behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"}); c.focus({preventScroll:true}); } break; }
+    case "goComment": {   // the box opens right here; the one in the form says the same
+      evalState.commentHere = true;
+      b.closest(".os-next").insertAdjacentHTML("afterend", commentBoxHTML(evalState.row, "mcHere"));
+      b.hidden = true; $("#mcHere textarea").focus();
+      break;
+    }
     case "selfSubmit": submitSelf(true); break;
     case "selfBack": if (await ask({title:"Take your self-eval back?", text:"It becomes a draft only you can see, until you submit it again.", ok:"Take it back"})) submitSelf(false); break;
     case "evMeet": openMeeting(); break;

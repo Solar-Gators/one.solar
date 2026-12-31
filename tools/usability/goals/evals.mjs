@@ -41,7 +41,7 @@ export default [
       const e = await db.one('select member_comments from evals where id = $1', [w.things.evals.member3.review]);
       return says(e.member_comments, /weld/i) ? done : wrong('Blake hears nothing of the welding.');
     },
-    par: [['click', 'Solar Evals'], ['click', 'Read it'], ['key', 'End'], ['type', 'Your comments', 'I want to learn welding next.'], ['key', 'Tab'], ['wait', 3]],
+    par: [['click', 'Solar Evals'], ['click', 'Read it'], ['click', 'Write a comment'], ['type', 'Your comments', 'I want to learn welding next.'], ['key', 'Tab'], ['wait', 3]],
   },
   {
     id: 'evals-write-about-one', app: 'Solar Evals', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
