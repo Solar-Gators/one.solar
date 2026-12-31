@@ -324,8 +324,8 @@ export const COLUMNS = {
     label: 'Title',
     primary: true,
     // One line: a long name is cut with "…"; how big the order is sits beside it (approvers notice a 30-item order).
-    cell: (r) =>
-      `<span class="title-line"><a class="cell-title title-link" href="#/requests/${esc(r.request_number)}" title="${esc(r.title || 'Untitled request')}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}${r.items?.length > 1 ? `<span class="title-items">${r.items.length} items</span>` : ''}</span>`,
+    cell: (r, after = '') =>
+      `<span class="title-line"><a class="cell-title title-link" href="#/requests/${esc(r.request_number)}" title="${esc(r.title || 'Untitled request')}">${esc(r.title || 'Untitled request')}</a> ${showPriorityInLists(r.priority) ? priorityTag(r.priority) : ''}${seasonTag(r)}${r.items?.length > 1 ? `<span class="title-items">${r.items.length} items</span>` : ''}${after}</span>`,
     sort: (r) => r.title,
   },
   requester: { label: 'Requester', cell: (r) => (r.requester ? personChip(r.requester) : '—'), sort: (r) => r.requester },
