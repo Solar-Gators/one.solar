@@ -24,9 +24,9 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (933)
+## Functions the website calls (938)
 
-- `ai_abilities_find(a jsonb)` → jsonb · 173:237
+- `ai_abilities_find(a jsonb)` → jsonb · 184:167
 - `ai_abilities_open()` → jsonb · 173:206
 - `ai_ability(tool text, name text)` → jsonb · 173:280
 - `ai_ability_run(tool text, a jsonb)` → jsonb · 173:306
@@ -78,6 +78,8 @@ Read: only through functions
 - `ai_fields(a jsonb)` → jsonb · 173:181
 - `ai_files(kind text, id uuid)` → jsonb · 176:97
 - `ai_fin()` → bool · 176:14
+- `ai_find_words(p text)` → TABLE(n int, k float8, look text) · 184:119
+- `ai_findable()` → TABLE(b jsonb, tool bool, above bool) · 184:149
 - `ai_form_says(type uuid, all bool)` → text · 168:132
 - `ai_from_where(part uuid, a jsonb, qty numeric, status text)` → jsonb · 176:2638
 - `ai_full(p text)` → text · 173:360
@@ -109,6 +111,7 @@ Read: only through functions
 - `ai_link_off_shows(kind text, a jsonb)` → jsonb · 176:919
 - `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 182:25
 - `ai_log_recent()` → jsonb · 173:626 · needs `site.admin` · 130's, and: an ability by its title
+- `ai_loose(p text)` → text · 184:235
 - `ai_lot(part uuid, p text)` → uuid · 176:2471
 - `ai_lot_fields(a jsonb)` → jsonb · 176:2933
 - `ai_lot_name(l inventory_lots)` → text · 176:2451
@@ -214,6 +217,8 @@ Read: only through functions
 - `ai_take_from(part uuid)` → TABLE(location_id uuid, lot_id uuid, qty numeric, place tex… · 176:2629
 - `ai_takes(p jsonb)` → jsonb · 173:192
 - `ai_team_only()` → bool · 177:7
+- `ai_to_buy()` → jsonb · 184:251
+- `ai_tool_may(t jsonb)` → bool · 184:138 · needs `request.order` / `request.review`
 - `ai_tools()` → jsonb · 183:86 · 133's, without the tools that would refuse this person whatever they ask ("permissions" and "may" in ai_catal…
 - `ai_treasurer_line(request uuid)` → jsonb · 176:563 · needs `request.order`
 - `ai_trip(p text)` → uuid · 176:1209
@@ -960,18 +965,20 @@ Read: only through functions
 - `aix_workbench_workload(a jsonb)` → jsonb · 175:688
 - `aix_yes(p bool)` → text · 177:101
 
-## Helpers, only used inside the database (21)
+## Helpers, only used inside the database (25)
 
 - `ai_abilities_add(p jsonb)` → void · 173:27
 - `ai_args_problem(p jsonb, args jsonb)` → text · 173:75 · 168's, with "any", and numbers under zero where "min" allows them
 - `ai_catalog()` → jsonb · 173:130 · 168's, with abilities, look_up and do
 - `ai_do(action text, a jsonb, basis jsonb)` → void · 172:1350 · 130's, and: who prepared it is in the history of the order, the roles or the settings
+- `ai_filler(p text)` → bool · 184:19
 - `ai_gate_ready()` → bool · 130:96
 - `ai_gated_move(item uuid, from uuid, to uuid)` → bool · 130:517
 - `ai_highest()` → text · 168:1115
 - `ai_level_for(kind text)` → text · 173:171
 - `ai_live(user uuid, client text)` → jsonb · 130:229
 - `ai_order_print(id uuid)` → text · 168:1120
+- `ai_other_words()` → TABLE(said text, here text) · 184:35
 - `ai_prepare_level()` → text · 173:168
 - `ai_rank(level text)` → int · 130:125
 - `ai_request_facts(r ai_requests)` → jsonb · 168:1136
@@ -980,9 +987,11 @@ Read: only through functions
 - `ai_schema(p jsonb)` → jsonb · 173:61 · 168's, and: "any" is an object this list doesn't describe (it is checked against the ability's own fields)
 - `ai_shown(p jsonb)` → text · 130:635
 - `ai_team()` → jsonb · 133:17 · 130, with the ceiling never over ai_highest, and that level for the pages
+- `ai_tool_words()` → TABLE(tool text, words text) · 184:87
 - `ai_website()` → void · 130:790
 - `ai_website_open()` → void · 130:801
 - `ai_who_may(user uuid)` → bool · 133:6 · 130 said Admins. Guests and former members still can't: is_member is false for them.
+- `ai_word_like(p text)` → text · 184:26
 
 ## Trigger functions (1)
 
