@@ -15,10 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 export const PORT = Number(process.env.HANDS_PORT) || 5260;
-export const FILES = { 'receipt.jpg': 'a photo of a receipt', 'photo.jpg': 'a photo from the shop', 'drawing.pdf': 'a drawing', 'parts.csv': 'a list of parts' };
+export const FILES = { 'receipt.jpg': 'a photo of a receipt', 'photo.jpg': 'a photo from the shop', 'drawing.pdf': 'a drawing', 'parts.csv': 'a list of parts', 'bracket.stl': 'a 3D drawing of a bracket' };
 const HELP = `look                          what is on the screen
 click 12                      click what has number 12 (or: click 'the words on it', or: click 300,200 = a spot on the picture)
-type 5 'the words'            click into box 5, empty it, and type (dates like 2026-11-14, times like 18:30)
+type 5 'the words'            click into box 5, empty it, and type (all of the text at once; dates like 2026-11-14, times like 18:30)
 type 'the words'              type where the cursor is
 choose 7 'one of the list'    pick from drop-down 7
 key Enter                     press a key: Enter, Escape, Tab, ArrowDown, Backspace …
@@ -35,6 +35,12 @@ give-up 'why'                 you can't, stop
 Add to every step:  --expect 'what you think will happen'  --last yes (or no, partly: did the step before do what you expected?)`;
 
 const optionsIn = (e) => [...e.options].filter((o) => !o.hidden).map((o) => o.text.trim());
+/** In the page: the suggestions of the box with the cursor in it (a datalist), as the browser would show them. */
+export function suggestions() {
+  const e = document.activeElement, typed = (e?.value || '').trim().toLowerCase();
+  if (!e?.list || e.readOnly) return [];
+  return [...e.list.options].map((o) => o.value || o.text).filter((x) => x && x.toLowerCase() !== typed && x.toLowerCase().includes(typed));
+}
 /** A click on a drop-down: its list isn't part of the page and can't be photographed, so what it holds is told. Nothing else on the page notices. */
 export async function openList(page, n) {
   const list = await page.evaluateHandle((num) => window[Symbol.for('hands')].els.get(num), n);
@@ -386,12 +392,16 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
     if (t.fresh && /^(https?|chrome-error):/.test(t.page.url()) && !t.page.url().startsWith(origin)) t.outside = t.page.url();
     if (t.outside) {
       const p = t.page, blank = t.fresh;
-      t.notes.push('That goes to another website, outside one.solar. It is not available here.');
+      const mail = /^mailto:([^?]*)/i.exec(t.outside);
+      t.notes.push(mail ? `Your mail program would open now, with a new mail to ${decodeURIComponent(mail[1]) || 'nobody yet'}. There is none here.` : 'That goes to another website, outside one.solar. It is not available here.');
       if (blank && t.context.pages().length > 1) await p.close();
       else if (!p.url().startsWith(origin)) await p.goBack({ timeout: 5000 }).catch(() => {});
       await settle(t);
       t.fresh = false;
     }
+    // what the browser suggests under a box is drawn outside the page, so no picture has it
+    const ideas = t.dialog || !/^(click|type|key)$/.test(action) ? null : await t.page.evaluate(suggestions).catch(() => null);
+    if (ideas?.length) t.notes.push(`Under the box the browser suggests: ${ideas.slice(0, 12).join(' | ')}${ideas.length > 12 ? ` … and ${ideas.length - 12} more` : ''}`);
     const bubble = t.dialog ? null : await t.page.evaluate(() => {
       const k = Symbol.for('hands bubble'), e = window[k]?.[0];
       window[k] = undefined;
@@ -522,6 +532,9 @@ THANK YOU</pre></body>`);
   await page.setContent('<h1>Bus bar, revision A</h1><p>Copper, 3 mm x 20 mm, 142 mm long. Made up.</p>');
   await page.pdf({ path: at['drawing.pdf'] });
   await page.close();
+  // a block of 40 x 20 x 5 mm: two triangles for each side
+  const [x, y, z] = [40, 20, 5], c = (i) => [i & 1 ? x : 0, i & 2 ? y : 0, i & 4 ? z : 0].join(' ');
+  writeFileSync(at['bracket.stl'], `solid bracket\n${[[0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]].map((t) => `facet normal 0 0 0\nouter loop\n${t.map((i) => `vertex ${c(i)}`).join('\n')}\nendloop\nendfacet`).join('\n')}\nendsolid bracket\n`);
   writeFileSync(at['parts.csv'], 'Item,Vendor,Quantity,Price\nHex bolt M6 x 20,McMaster-Carr,50,0.18\nLock nut M6,McMaster-Carr,50,0.09\nWasher M6,McMaster-Carr,100,0.03\n');
   return at;
 }

@@ -105,14 +105,15 @@ async function prepare() {
   mkdirSync(join(tmpdir(), 'ut'), { recursive: true });
   writeFileSync(short, `const { send } = await import('${new URL('./hands.mjs', import.meta.url).href}');\nawait send(process.argv.slice(2));\n`);
   mkdirSync(join(run, 'testers'), { recursive: true });
-  let n = idsIn(run).length;
+  let n = Math.max(0, ...idsIn(run).map((id) => Number(id.replace(/\D/g, ''))));
   const made = [], met = {};   // who had this goal already: the next one is another kind of person
   for (const id of idsIn(run)) { const { goal } = json(join(run, 'testers', id, 'tester.json')); met[goal] = (met[goal] || 0) + 1; }
   for (let k = 0; k < each; k++) for (const g of goals) for (const layout of g.layouts.filter((l, i) => (layouts ? layouts.includes(l) : !flag('main') || i === 0))) {
     const id = `t${String(++n).padStart(2, '0')}`, folder = join(run, 'testers', id), persona = [personaFor(g.as, goals.indexOf(g) + (met[g.id] = (met[g.id] || 0) + 1)), g.persona].filter(Boolean).join(' ');
     mkdirSync(folder, { recursive: true });
     save(join(folder, 'tester.json'), { id, goal: g.id, layout, persona });
-    const fill = { name: info.people[g.as]?.name || 'a visitor', persona, goal: g.goal, hands, id, asks: g.asks ? 'This is something you want to **know**. When you stop with `done`, put the answer in one sentence between the quotes.\n\n' : '' };
+    const fill = { name: info.people[g.as]?.name || 'a visitor', persona, goal: g.goal, hands, id, asks: g.asks ? 'This is something you want to **know**. When you stop with `done`, write the answer itself between the quotes, not what you did.\n\n' : '', end: g.asks ? 'the answer, in one sentence' : 'what you did',
+      today: new Date(`${info.today}T12:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) };
     writeFileSync(join(folder, 'prompt.md'), template.replace(/\{\{(\w+)\}\}/g, (_, key) => fill[key]));
     made.push(`${id}  ${g.id} (${g.as}, ${layout})\n     ${join(folder, 'prompt.md').replaceAll('\\', '/')}`);
   }

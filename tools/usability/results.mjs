@@ -121,15 +121,16 @@ export function cheatsIn(transcript, id, folder) {
 }
 /**
  * Is this command nothing but the hands (of this tester)? What stands between quotes is only words. Several steps in one line are fine,
- * and so is going to the hands' own folder (…/ut) first.
+ * and so is going to a folder first, or reading only the end of what the hands say.
  */
 export function onlyHands(command, id = '[\\w-]+') {
   const words = [];
   const bare = String(command || '').trim().replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (m) => { if (m[0] === '"' && /\$\(|`/.test(m)) return m; words.push(m); return `\u0001${words.length - 1}\u0001`; });
-  const parts = bare.split(/\s*(?:&&|;|\n)\s*/).filter(Boolean).map((p) => p.replace(/\u0001(\d+)\u0001/g, (_, k) => words[k]));
-  if (!parts.length || /[|<>`]|\$\(|&(?!&)/.test(bare.replace(/&&/g, ''))) return false;
+  const calm = bare.replace(/\s+2>\s*(?:&1|\/dev\/null)/g, '').replace(/\s*\|\s*(?:(?:head|tail)(?:\s+-(?:n\s*|c\s*)?\d+)?|sed\s+-n\s+\u0001(\d+)\u0001)(?=\s*(?:&&|;|\n|$))/g, (all, k) => (k === undefined || /^['"][\d,$]+p['"]$/.test(words[k]) ? '' : all));
+  const parts = calm.split(/\s*(?:&&|;|\n)\s*/).filter(Boolean).map((p) => p.replace(/\u0001(\d+)\u0001/g, (_, k) => words[k]));
+  if (!parts.length || /[|<>`]|\$\(|&(?!&)/.test(calm.replace(/&&/g, ''))) return false;
   const home = /^cd\s+(["']?)[^"'$`]*[\\/]ut[\\/]?\1$/.test(parts[0]);
-  if (home) parts.shift();
+  if (home || /^cd\s+(?:"[^"$`]+"|'[^']+'|[^\s"'$`]+)$/.test(parts[0])) parts.shift();
   const hands = home ? '(?:"[^"$`]*[\\\\/])?hands\\.mjs"?|(?:[^\\s"\']*[\\\\/])?hands\\.mjs' : '"[^"$`]*[\\\\/]hands\\.mjs"|\'[^\']*[\\\\/]hands\\.mjs\'|[^\\s"\']*[\\\\/]hands\\.mjs';
   return parts.length > 0 && parts.every((p) => new RegExp(`^node\\s+(?:${hands})\\s+["']?(?!serve\\b)${id}["']?(?:\\s|$)`).test(p));
 }

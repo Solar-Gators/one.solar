@@ -4,7 +4,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { readFaults, readLayers, realCuts } from '../../tools/usability/faults.mjs';
-import { openList } from '../../tools/usability/hands.mjs';
+import { openList, suggestions } from '../../tools/usability/hands.mjs';
 import { clipCheck } from './fits.mjs';
 import { find, linesOf, readScreen } from '../../tools/usability/screen.mjs';
 
@@ -92,4 +92,26 @@ test('a box that writes its own grey words shows them, and text that is only out
     <div style="position:absolute;top:560px"><div class="b" contenteditable style="padding-top:60px">Long ago</div></div>`);
   expect(text).toContain('(empty, in grey: Add a comment)');
   expect(text).toContain('(what is in it is out of view, scroll to it)');
+});
+
+test('chips say which one is chosen, and the suggestions of a box are told', async ({ page }) => {
+  const { text } = await see(page, `<style>input[type=radio]{position:absolute;opacity:0}label{cursor:pointer}</style><label><input type="radio" name="a" checked>Own money</label> <label><input type="radio" name="a">Team card</label>
+    <input id="to" list="all"><datalist id="all"><option value="Travel"><option value="Battery Pack"></datalist>`);
+  expect(text).toMatch(/round button "Own money" \(ticked\).*round button "Team card" \(not ticked\)/s);
+  await page.fill('#to', 'batt');
+  expect(await page.evaluate(suggestions)).toEqual(['Battery Pack']);
+});
+
+test('a link inside a sentence is one of its words', async ({ page }) => {
+  const { text } = await see(page, '<p>Its work is in the <a href="#x">Battery Space</a>: 3 items.</p><nav><a href="#y">Home</a> <a href="#z">Help</a></nav>');
+  expect(text).toContain('Its work is in the Battery Space: 3 items.');
+  expect(text).toMatch(/link "Battery Space"/);
+  expect(text).not.toMatch(/Home Help/);
+});
+
+test('a list that is always open shows its lines, and a tick box in a table says its column and row', async ({ page }) => {
+  const { text } = await see(page, `<select size="4" aria-label="x"><option>BP-10 Weld<option>BP-11 Seal</select>
+    <table><thead><tr><th></th><th>Inbox</th><th>Email</th></tr></thead><tbody><tr><td>Your request arrived</td><td>—</td><td><input type="checkbox" checked></td></tr></tbody></table>`);
+  expect(text).toMatch(/list to choose from with "BP-10 Weld" \| "BP-11 Seal"/);
+  expect(text).toContain('tick box "Email, Your request arrived" (ticked)');
 });
