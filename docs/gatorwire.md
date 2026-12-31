@@ -10,7 +10,7 @@ Sign in to one.solar and open GatorWire: the current car is there. No token, no 
 - **Everyone on the team can look** at every car, click around and export. Guests, former members and people who are signed out can't see the team's wiring.
 - **Changing it needs access.** The Chief Engineers and leads of the Electrical and Powertrain divisions have it for as long as they hold that role, and so do Admins. They can give it to anyone on the team, and take it away: click the button at the top right (**Saved**), then **Who can edit**. Access covers every car, and ends when someone leaves the team.
 - **Without access** the page is for looking: details are plain text and the controls for changing things aren't there. **Asking:** click anything on the drawing, then **Ask for access** under its details; the Chief Engineers and leads get it in their Inbox, with **Allow** and **Not now**, and the answer comes to yours. After a "not now" you can ask again three days later.
-- **It saves by itself** a few seconds after a change. The button says who saved last. What a teammate saves shows on your screen within about half a minute. If you both changed the same thing, GatorWire asks which to keep.
+- **It saves by itself** a few seconds after a change. The button says who saved last. What a teammate saves shows on your screen within about half a minute. If you both changed the same thing, GatorWire asks which to keep. While you're typing in a box, it waits with a teammate's changes until you leave the box.
 - **Not saved?** The button says so, your changes stay in this browser, and it keeps trying, also the next time you open the page.
 
 **The name at the top left** switches between cars, and **On my own**. Chief Engineers, leads and Admins also find there:

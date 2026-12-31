@@ -133,6 +133,8 @@ export function missingOf(list, record, parts) {
 // ---- Two people changing the same thing ------------------------------------------------------------
 
 const FACT_KEYS = new Set(['length_mm', 'notes', 'link', 'part_name', 'wire_label', 'harness_id']);
+/** What else belongs to one thing by itself: a new name, or other pins, has nothing to do with somebody's note on it. */
+const APART = new Set(['name', 'cavities', 'ports', 'pins']);
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
 
@@ -140,9 +142,9 @@ const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.
  * You set a wire's gauge while a teammate set its length: both are kept, with nothing to ask. Returns the combined
  * record, or null when the same fact was changed both ways, or either of you changed more than facts (then GatorWire asks).
  */
-export function combineFacts(base, mine, theirs) {
+export function combineFacts(base, mine, theirs, choice) {
   if (![base, mine, theirs].every((r) => r && typeof r === 'object' && !Array.isArray(r) && r.id !== undefined)) return null;
-  if (base.schema_version !== undefined) return combineProject(base, mine, theirs);
+  if (base.schema_version !== undefined) return combineProject(base, mine, theirs, choice);
   const changed = (r) => {
     const keys = new Set([...Object.keys(base), ...Object.keys(r)]);
     keys.delete('overrides');
@@ -153,9 +155,11 @@ export function combineFacts(base, mine, theirs) {
   const [m, t] = [changed(mine), changed(theirs)];
   // Setting a wire's facts also clears its "not chosen yet" remark, so both sides may have done that.
   const remark = new Set(['resolution', 'resolution_note']);
-  if ([...m.top, ...t.top].some((k) => !FACT_KEYS.has(k) && !remark.has(k))) return null;
-  if (m.top.some((k) => t.top.includes(k) && !same(mine[k], theirs[k]))) return null;
-  if (m.over.some((k) => t.over.includes(k) && !same(mine.overrides?.[k], theirs.overrides?.[k]))) return null;
+  if ([...m.top, ...t.top].some((k) => !FACT_KEYS.has(k) && !APART.has(k) && !remark.has(k))) return null;
+  const top = m.top.filter((k) => t.top.includes(k) && !same(mine[k], theirs[k]));
+  const over = m.over.filter((k) => t.over.includes(k) && !same(mine.overrides?.[k], theirs.overrides?.[k]));
+  if (!choice && (top.length || over.length)) return null;
+  if (choice === 'theirs') { m.top = m.top.filter((k) => !top.includes(k)); m.over = m.over.filter((k) => !over.includes(k)); }
   const out = structuredClone(theirs);
   for (const k of m.top) if (mine[k] === undefined) delete out[k]; else out[k] = structuredClone(mine[k]);
   for (const k of m.over) out.overrides = { ...out.overrides, [k]: structuredClone(mine.overrides?.[k]) ?? { state: 'UNSET' } };
@@ -163,19 +167,38 @@ export function combineFacts(base, mine, theirs) {
 }
 
 /** The project's own record: its name, colors, legend… Each is kept on its own, and the legend row by row. */
-function combineProject(base, mine, theirs) {
+function combineProject(base, mine, theirs, choice) {
   const out = structuredClone(theirs);
   for (const key of new Set([...Object.keys(base), ...Object.keys(mine), ...Object.keys(theirs)])) {
     if (same(mine[key], base[key]) || same(mine[key], theirs[key])) continue;
     let value = mine[key];
     if (!same(theirs[key], base[key])) {
       if (key !== 'legend') return null;
-      value = combineLegends(base.legend, mine.legend, theirs.legend);
+      value = combineLegends(base.legend, mine.legend, theirs.legend, choice);
       if (value === false) return null;
     }
     if (value === undefined || value === null) delete out[key]; else out[key] = structuredClone(value);
   }
   return out;
+}
+
+const find = (ds, key) => { const [list, id] = key.split(/\/(.*)/s); return id === undefined ? ds[key] : ds[list]?.find((r) => r.id === id); };
+/** The clashes for the window that asks, with only what was really changed two ways: somebody's other changes to the same thing aren't part of the question. */
+export const onlyClashes = (conflicts, base, mine, theirs) => conflicts.map((c) => {
+  const [m, t] = ['mine', 'theirs'].map((choice) => combineFacts(find(base, c.key), find(mine, c.key), find(theirs, c.key), choice));
+  return m && t ? { ...c, mine: m, theirs: t } : c;
+});
+/** The answers from that window, put into `mine`: each counts for what clashed, and the rest of both is kept. */
+export function answered(base, mine, theirs, choices) {
+  const out = structuredClone(mine), left = { ...choices };
+  for (const [key, choice] of Object.entries(choices)) {
+    const both = choice && combineFacts(find(base, key), find(mine, key), find(theirs, key), choice);
+    if (!both) continue;
+    const [list, id] = key.split(/\/(.*)/s);
+    if (id === undefined) out[key] = both; else out[list] = out[list].map((r) => (r.id === id ? both : r));
+    left[key] = 'mine';
+  }
+  return { mine: out, choices: left };
 }
 
 /** "Re-identify shapes" makes a new record when a shape turns out to be another kind; this carries its facts over. */

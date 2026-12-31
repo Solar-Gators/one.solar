@@ -223,6 +223,7 @@ function Length({ label, value, hint, put, say, onEnter }) {
   const [unit, setUnit] = React.useState(unitNow);
   const [bad, setBad] = React.useState(false);
   const text = value.state === 'VALUE' ? fromMm(value.value, unit) : '';
+  React.useEffect(() => setBad(false), [text]);   // it shows what's saved again
   return h(React.Fragment, null, h('div', { className: 'gw-with' },
     h(Text, { key: unit, label, text, onEnter, hint: hint || `e.g. 350, or 35 cm`, save: (t) => {
       if (!t) { setBad(false); return say('UNSET'); }
@@ -243,7 +244,7 @@ function Harness({ store, label, text, mixed, put, say }) {
     store.create('harnesses', { id, name, status: 'Draft' });
     put(id);
   };
-  if (adding) return h(Text, { label: 'New harness name', text: '', autoFocus: true, hint: 'Harness name, e.g. Rear to driver', save: (t) => { setAdding(false); if (t) make(t); } });
+  if (adding) return h(Text, { label: 'New harness name', text: '', fresh: true, autoFocus: true, hint: 'Harness name, e.g. Rear to driver', save: (t) => { setAdding(false); if (t) make(t); } });
   return h('select', { 'aria-label': label, value: mixed ? 'mixed' : text, onChange: (e) => (e.target.value === '+' ? setAdding(true) : e.target.value ? put(e.target.value) : say('UNSET')) },
     mixed ? h('option', { value: 'mixed', disabled: true }, 'Different on each') : null,
     h('option', { value: '' }, 'None (inside a box)'), store.ds.harnesses.map((x) => h('option', { key: x.id, value: x.id }, x.name)), h('option', { value: '+' }, '+ New harness…'));
