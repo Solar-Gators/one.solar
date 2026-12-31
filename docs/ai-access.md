@@ -29,6 +29,14 @@ An AI reads every earlier answer again with each new question, so many small loo
 - **Since 168:** lists give 15 rows and the total (`limit` up to 50), what is the same in every row is said once (`same`), and empty things are left out.
   An app may keep the tool list for five minutes; a tool that was turned off since is still refused.
 
+- **Since 182 every list goes on.** With more than fits, the answer says "Go on with skip 15"; the last page says nothing of the kind. A new list takes `skip` beside `limit`,
+  hands `ai_list` its rows with `limit 50 + ai_skip(a)` in an order without ties (an id at the end), and the count of all as `of`. `tests/aiLists.test.mjs` finds one that forgot.
+  `skip` only moves on inside what the person may see. `search` finds at most 20 of each kind, and says so.
+- **A change that got no answer** (the line broke, or it took longer than 20 seconds) may have been saved. The AI is told to look first, not to try again. `CHANGES` in
+  `ai-mcp.js` says which tools change something; a new one that does belongs there.
+- **"Do we have it already?"** (`orders_already_have`) also looks for the words of a name, on the shelf and in open orders, and says which it found and which not. The hints on the
+  request page still want the same name, number or link.
+
 When adding a tool, ask first whether a filter on one that's there would do: every tool's description is read in every chat.
 
 ### The same as you, and never more (migration 168)
@@ -137,6 +145,10 @@ The first app behind them. Every rule about who may look, change, give access or
 ## Trying it on this computer
 `node tools/ai-practice.mjs` starts a made-up team at `http://127.0.0.1:5230` (there the team's limit is the highest). Open that address for the practice sign-ins and the
 command that connects an AI. It stops with Ctrl+C and forgets everything.
+**Does an AI find it, and in how many calls?** `node tools/ai-bench/run.mjs` (half a minute, free, no AI is asked) searches with the 121 phrases of `phrases.mjs` and walks 20 real
+requests of `tasks.mjs` on a made-up team. It fails when an answer is wrong, takes a call more, or got longer. `tests/aiBench.test.mjs` runs it when the AI part changed. After a change for the
+better: `--update`, and say in the pull request what changed. A quarter of the phrases is held back: they are counted, never named, so the search isn't tuned to them.
+
 Tests: `node tests/run-all.mjs aiAccess aiServer` and `npx playwright test tests/e2e/ai.spec.mjs`.
 
 ## Turning it on
