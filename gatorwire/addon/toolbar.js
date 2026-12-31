@@ -2,7 +2,7 @@
 import { React, h, live, useAway } from './ui.js';
 import { contactOf, nodeOf, readDrawing } from './runs.js';
 import { shortFacts } from './facts.js';
-import { clickShape, placeOfWire, shapeOf } from './drawing.js';
+import { clickShape, follow, placeOfWire, shapeOf } from './drawing.js';
 
 /**
  * GatorWire's own buttons, regrouped. They're picked out by their words, so if a new build names one differently the
@@ -116,6 +116,31 @@ function Find({ store, loaded }) {
     clickShape(shape);
     setTimeout(() => live.take?.(), 30);   // it may be open already, and then nothing opens anew
   };
+  // #show=W-012: one wire, plug or box, from the site's own search (Ctrl/⌘ + K). Once the drawing is there, as if it were found here.
+  const latest = React.useRef(null);
+  latest.current = (wanted) => {
+    const f = findable(store.ds, store.model.partById).find((x) => x.key === wanted);
+    if (f) return go(f);
+    const box = store.ds.enclosures.some((z) => z.id === wanted) && shapeOf(loaded, wanted);
+    if (!box) { setTyped(wanted); return setOpen(true); }   // it's gone since: the box says so
+    follow(box);
+    box.classList.add('gw-here');
+    return setTimeout(() => box.classList.remove('gw-here'), 4000);
+  };
+  React.useEffect(() => {
+    let timer;
+    const look = (tries = 0) => {
+      const wanted = location.hash.startsWith('#show=') && decodeURIComponent(location.hash.slice(6));
+      if (!wanted) return;
+      if (!document.querySelector('.diagram-paper svg g[data-cell-id]') && tries < 40) { timer = setTimeout(look, 100, tries + 1); return; }
+      history.replaceState(null, '', location.pathname);
+      latest.current(wanted);
+    };
+    const again = () => look();
+    look();
+    addEventListener('hashchange', again);
+    return () => { clearTimeout(timer); removeEventListener('hashchange', again); };
+  }, []);
   const key = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((n) => (found.length ? (n + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length : 0)); }
     if (e.key === 'Enter' && found[at]) { e.preventDefault(); go(found[at]); }   // the panel it opens doesn't get this Enter too

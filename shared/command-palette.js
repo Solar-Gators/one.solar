@@ -3,7 +3,7 @@
  *   - pages of the app you're in (its top bar links) and the other apps (the ⊞ switcher's list);
  *   - actions apps register ("New request", "Add a part"…) plus a few of its own (dark mode, home);
  *   - your own settings and the team settings you may change, in everyday words (settings-list.js);
- *   - requests, parts, sponsors, projects, work items and events, found by name or number in the database
+ *   - requests, parts, sponsors, projects, work items, events and the car's wiring, found by name or number in the database
  *     (search_everything, migration 066; row-level security decides what each person finds), grouped by kind, each with how it is
  *     doing (167): the status and owner of work, the steps of a request, how much is left of a part, the day of an event.
  * Before anything is typed it starts with what you opened last (recent.js).
@@ -86,12 +86,14 @@ const RECORD = {
   event: { tile: 'event', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
   schedule: { tile: 'event', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
   poll: { tile: 'poll', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
+  wiring: { tile: 'wiring', href: (id) => appUrl(`gatorwire/#show=${encodeURIComponent(id)}`) },
+  topic: { tile: 'topic', href: (id) => appUrl(`scope-map/#/scope/map?topic=${encodeURIComponent(id)}`) },
 };
-/** What people still call an app: typing it finds the app. */
-const OLD_NAMES = { projects: 'projects' };
+/** What people also call an app: typing it finds the app. */
+const OLD_NAMES = { projects: 'projects', gatorwire: 'wires wire plan plans cables plugs connectors pins harness diagram schematic' };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
 /** The groups of what was found, in order. */
-const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']]];
+const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Wiring', ['wiring']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']], ['CE Scope Map', ['topic']]];
 /** What you visited last → its tile. */
 const VISITED = { orders: 'request', inventory: 'part', projects: 'task', events: 'event', sponsors: 'sponsor' };
 

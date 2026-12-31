@@ -82,7 +82,7 @@ const KINDS = {
   sponsor: ['sponsors', 'navy', 'Sponsor'], part: ['inventory', 'teal', 'Part'], person: ['me', 'navy', 'Person'], eval: ['evals', 'purple', 'Evaluation'],
   file: ['file', 'gray', 'File'], space: ['projects', 'navy', 'Space'], alumni: ['sgaa', 'navy', 'Alumni'], update: ['bell', 'gray', 'Update'],
   task: ['task', 'blue', 'Task'], group: ['projects', 'purple', 'Group'], milestone: ['flag', 'navy', 'Milestone'], test: ['flask', 'teal', 'Test'], design: ['pencil', 'purple', 'Design'],
-  problem: ['stop', 'pink', 'Problem'], print: ['printer', 'blue', '3D print'], cut: ['sliders', 'teal', 'Cutting'], machine: ['wrench', 'teal', 'Machining'], order: ['cart', 'navy', 'Buying'],
+  wiring: ['gatorwire', 'navy', 'Wiring'], topic: ['scope', 'navy', 'Topic'], problem: ['stop', 'pink', 'Problem'], print: ['printer', 'blue', '3D print'], cut: ['sliders', 'teal', 'Cutting'], machine: ['wrench', 'teal', 'Machining'], order: ['cart', 'navy', 'Buying'],
 };
 /** One of the team's own kinds of work ({ name, level }) → one of the kinds above, by its name. */
 const WORK = [[/print/i, 'print'], [/jet|laser|\bcut/i, 'cut'], [/\bcnc\b|machin|mill|lathe|weld/i, 'machine'], [/milestone/i, 'milestone'], [/test|verif|valid/i, 'test'],

@@ -23,7 +23,7 @@ An AI reads every earlier answer again with each new question, so many small loo
 - **`spending`** adds the money up in the database: by category, subsystem, vendor, month, person or order. Purchases added in Finances count only for people who see Finances.
 - **`subsystem_overview`** gives a subsystem or division in one answer, from the same lookup as the PLM Vault (`subsystem_around`, 131). Apps left out for AIs are left out of it.
 - **Filters and totals** on `list_items`, `list_orders` and `people_find`; `ids` opens up to ten items or orders at once.
-- **Search by separate words**, also in what an order contains: "M5 bolts" finds "Bolt, M5x20".
+- **Search by separate words**, also in what an order contains: "M5 bolts" finds "Bolt, M5x20". When wiring of the current car fits too, one line says so and names `gatorwire_find`.
 - **Tables:** lists of three or more go out as `columns` and `rows` (`compact` in `ai-mcp.js`), and Amazon links without their tracking.
 
 - **Since 168:** lists give 15 rows and the total (`limit` up to 50), what is the same in every row is said once (`same`), and empty things are left out.

@@ -138,7 +138,7 @@ await test('the team looks, only Chief Engineers and Admins change it, and nobod
   await by(admin, 'scope_remove', x.id);
 });
 
-await test('it isn\'t in the search, and an AI reaches it only through its own doors, which check the person', async () => {
+await test('the search has it only for who can change it, and an AI reaches it only through its own doors, which check the person', async () => {
   const doors = ['ai_scope_changes', 'ai_scope_do', 'ai_scope_edits', 'ai_scope_map', 'ai_scope_records'];
   // what reads its tables or the closed functions: the doors, and nothing else outside the page's own functions
   const src = (await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname !~ '^scopex?_' and prosrc ~ '\\m(scope_(records|history|home|changes)|scopex_[a-z_]+)\\M'`)).map((r) => r.proname);
@@ -149,9 +149,15 @@ await test('it isn\'t in the search, and an AI reaches it only through its own d
     if (r.proname === 'ai_scope_do') assert.match(r.prosrc, /if not scopex_edits\(auth\.uid\(\)\) then raise/, 'changes are for Chief Engineers and Admins');
     else assert.equal(r.v, 's', `${r.proname} is stable: the database lets it change nothing`);
   }
+  // the search asks one function, which answers only Chief Engineers and Admins, and never an AI (who finds what: searchFindsMore.test.mjs)
+  const [{ prosrc: found }] = await rows(`select prosrc from pg_proc where oid = 'scope_search(text,int)'::regprocedure`);
+  assert.match(found, /ai_client\(\) is not null/);
+  assert.match(found, /not scopex_edits\(auth\.uid\(\)\)/);
+  assert.deepEqual(await by(member, 'scope_search', 'steering', 5), []);
+  assert.equal((await by(ptCe, 'scope_search', 'steering', 5))[0].id, 'steering');
   // the abilities have no rights of their own, and nothing else for AIs or the search knows it
   assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^aix_' and prosecdef`), []);
-  assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(ai|search)_' and proname !~ '^ai_scope_' and replace(replace(prosrc, 'ai_scope_map', ''), '"scope_map"', '') ~ 'scope(x_|_[a-ln-z])'`), []);
+  assert.deepEqual(await rows(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname ~ '^(ai|search)_' and proname !~ '^ai_scope_' and replace(replace(replace(prosrc, 'ai_scope_map', ''), '"scope_map"', ''), case when proname = 'search_everything' then 'scope_search(' else '-' end, '') ~ 'scope(x_|_[a-ln-z])'`), []);
 });
 
 await test('every change is in the history with who, when, before and after, and can be taken back', async () => {

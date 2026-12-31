@@ -178,4 +178,5 @@ export const MIGRATIONS = [
   '176_ai_money_and_parts.sql',
   '177_ai_people_and_events.sql',
   '178_kind_project.sql',
+  '179_search_finds_more.sql',
 ];

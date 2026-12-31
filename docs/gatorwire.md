@@ -37,6 +37,8 @@ An Admin chooses which divisions look after the wiring: **Who can edit** → **C
 3. **Add connectors and splices** anywhere along a run, then place them on the drawing when prompted. **Edit drawing** opens Draw.io in the page whenever the diagram itself needs changing.
 4. **Export finalised:** one read-only `.html` of the finished diagram. It opens in any browser, still shows what every wire joins, and can't be edited.
 
+**From anywhere in one.solar:** the search (**Ctrl + K**) finds a wire, connector, splice, item or box of the current car by name ("CAN H", "battery cable") and opens GatorWire at it, for everyone on the team. In the menu it's **Wiring (GatorWire)**, and the Spaces of the subsystems called Low Voltage and Battery Pack have a link to it.
+
 **Find a part, pin or wire** (in the toolbar) goes straight to it on the drawing. Everything about files, exports and **Clear all** is under **File**; on a phone, that and **Edit drawing** are under **•••**.
 
 **How this works**, beside the zoom buttons, is the legend: the kinds of boxes and the line colors that are on the open drawing, as they look there. The words for a color come from the legend drawn on the drawing (a text box with a colored bar and words on each line), or else from the project's color rules. The read-only page has it too.

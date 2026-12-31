@@ -120,7 +120,7 @@ export const APPS = [
   {
     id: 'gatorwire',
     section: 'tools',
-    name: 'GatorWire',
+    name: 'Wiring (GatorWire)',   // its own page is called GatorWire
     blurb: 'The wiring of the car: every wire, connector and splice, on the drawing. The team works on it together.',
     href: 'gatorwire/',
     icon: '🔌',

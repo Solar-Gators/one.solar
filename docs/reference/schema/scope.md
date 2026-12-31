@@ -15,7 +15,7 @@ kind text pk, id text pk, notice_id uuid!, body jsonb!, version int!, created_at
 Read: only through functions
 Triggers: scopex_tone
 
-## Functions the website calls (9)
+## Functions the website calls (10)
 
 - `division_colors()` → jsonb · 165:35
 - `scope_add(body jsonb)` → jsonb · 177:3428
@@ -25,6 +25,7 @@ Triggers: scopex_tone
 - `scope_places(places jsonb)` → jsonb · 162:327
 - `scope_remove(id text)` → jsonb · 177:3440
 - `scope_save(kind text, id text, set jsonb, was jsonb)` → jsonb · 177:3411
+- `scope_search(q text, limit int)` → jsonb · 179:137
 - `scope_undo(change bigint, later bool)` → jsonb · 177:3504
 
 ## Helpers, only used inside the database (20)

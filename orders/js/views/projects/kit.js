@@ -10,8 +10,9 @@ import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
 import { esc, errorBox, fmtDate, renderRichText, plainText } from '../../ui.js';
-import { icon } from '../../../../shared/icons.js';
+import { appIcon, icon } from '../../../../shared/icons.js';
 import { dateChip, face, initials, kindTile, loadDivisionColors, noOwner, rememberSteps, statusMark, statusPill, subsystemTile, workKind } from '../../../../shared/look.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
 import { supabase } from '../../supabase.js';
 import { cycleForNew } from './cycles.js';
@@ -159,6 +160,8 @@ const PAIRS = { list: [['list', 'Table'], ['backlog', 'Backlog']], files: [['fil
  */
 /** Only looking at a Space (not even sending requests to it): asking to work there is one click away. */
 export const mayAsk = (b, project) => !project.archived_at && !can(b, project.id, 'create');
+/** The subsystems whose work is wiring, by their name: their Space has a link to it. */
+const WIRED = /^(low voltage|battery pack)\b/i;
 export function projectTop(b, project, page, actions = '', cfg = null) {
   const sprints = sprintsOn(project, cfg);
   const active = page === 'docs' ? 'files' : page === 'backlog' && !sprints ? 'list' : page;
@@ -173,7 +176,7 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${actions}`, { name: project.name })}
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${WIRED.test(b.subsystemById.get(project.subsystem_id)?.name || '') ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
 }
 /** Under the tabs on List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). */

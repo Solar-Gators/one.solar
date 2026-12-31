@@ -16,7 +16,7 @@ export const FIRST_WEEK = {
     'Ask for parts with a <a href="{orders/#/new}">New request</a>: one vendor per request, a link and price for every item.',
     'Keep an eye on <a href="{orders/#/requests}">Requests</a>: you get a message when yours is approved, ordered or sent back.',
     'See what is assigned to you in <a href="{projects/}">Workbench → My work</a>, and keep the status of your items up to date.',
-    'Look up a wire, connector or pin in <a href="{gatorwire/}">GatorWire</a>. Everyone can look; to change the wiring, ask for access there.',
+    'Look up a wire, connector or pin in <a href="{gatorwire/}">GatorWire</a>, or by name in the search (Ctrl+K). Everyone can look; to change the wiring, ask for access there.',
     'Answer invitations and check in at meetings in <a href="{events/}">Events</a>.',
     'Fill out your self-eval in <a href="{evals/}">Solar Evals</a> when your Chief Engineer asks for it.',
     'Pick which emails and Teams messages you get on <a href="{account/}">My account</a>.',
@@ -120,7 +120,7 @@ export async function renderHelp(el, { config }) {
     </section>`}
     <section class="card help-page" id="help-apps">
       <h2>The apps</h2>
-      <p class="muted small">Every app uses the same one.solar account. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>) anywhere to find a request, part, person or page.</p>
+      <p class="muted small">Every app uses the same one.solar account. Press <kbd>Ctrl</kbd> + <kbd>K</kbd> (Mac: <kbd>⌘</kbd> + <kbd>K</kbd>) anywhere to find a request, part, person, wire or page.</p>
       ${appsHTML()}
     </section>`}
     ${

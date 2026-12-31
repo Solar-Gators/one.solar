@@ -1,0 +1,202 @@
+/**
+ * What the search finds since first-time users looked for it in vain, and who finds it (search_finds_more): the wiring of the current
+ * car, for the people on the team; the topics of the CE Scope Map, for Chief Engineers and Admins only; and words that share
+ * a beginning, wherever a record is linked. And what an AI hears about it.
+ *
+ *   node tests/searchFindsMore.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { aiTeam } from './support/ai-team.mjs';
+import { busyProject, demoProject } from './support/gatorwire-demo.mjs';
+import { stem } from '../shared/find-words.js';
+
+const t = await aiTeam();
+const { by, one, db } = t;
+let passed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}\n    ${String(err.stack || err.message).split('\n').slice(0, 12).join('\n    ')}`);
+    process.exitCode = 1;
+  }
+}
+
+const admin = await t.person('Ada Admin', ['member', 'admin']);
+const chief = await t.person('Cy Chief', ['member', 'ce']);
+const lead = await t.person('Lee Lead', ['member', 'treasurer']);
+const member = await t.person('Mo Member', ['member']);
+const guest = await t.person('Gus Guest', ['guest'], { level: null });
+const alum = await t.person('Al Alumni', ['alumni'], { level: null });
+const gone = await t.person('Gia Gone', [], { level: null });
+const found = (uid, q, kind, n = 5) => by(uid, 'search_everything', q, n).then((r) => r.filter((x) => x.kind === kind));
+const titles = (rows) => rows.map((r) => r.title);
+
+const cars = {};
+const start = async (name, project) => (cars[name] = (await by(admin, 'gw_start', name, null, 'file', null, JSON.stringify(project))).id);
+await start('Demo Car 5', demoProject((ds) => { ds.segments[4].wire_label = 'BUS-A'; ds.connectors[2].name = 'Fan_plug'; }));
+
+await test('wires, connectors, splices, items and boxes are found by name, with both ends of a wire', async () => {
+  assert.deepEqual((await found(member, 'battery plug', 'wiring'))[0], { kind: 'wiring', id: 'J-001', title: 'Battery plug', sub: 'Connector · J-001' });
+  // "CAN H" isn't CAN L, and the hole of the wire is in the line itself
+  const can = await found(member, 'can h', 'wiring');
+  assert.deepEqual(titles(can), ['Battery: CAN H → Battery plug: 3', 'Bulkhead plug: 1 → Dash: CAN H']);
+  assert.deepEqual(titles(await found(member, 'CAN_H', 'wiring')), titles(can));
+  assert.deepEqual(titles(await found(member, 'canh', 'wiring')), titles(can));
+  assert.deepEqual(titles(await found(member, 'can high', 'wiring')), titles(can));
+  // the words for what it is don't have to be in the name
+  const cable = await found(member, 'battery cable', 'wiring');
+  assert.ok(cable.length > 1 && cable.every((r) => r.sub.startsWith('Wire') && r.title.includes('Battery')), JSON.stringify(cable));
+  assert.deepEqual((await found(member, 'fan connector', 'wiring')).map((r) => r.id), ['J-003']);
+  assert.deepEqual((await found(member, 'fan plug', 'wiring')).map((r) => r.id)[0], 'J-003');
+  assert.deepEqual((await found(member, 'lights', 'wiring')).map((r) => r.id)[0], 'JX-001');
+  assert.deepEqual((await found(member, 'rear box', 'wiring')).map((r) => [r.id, r.sub]), [['ZONE-001', 'Box · ZONE-001']]);
+  assert.deepEqual((await found(member, 'bus-a', 'wiring')).map((r) => r.sub), ['Wire · W-005 · BUS-A']);
+  assert.deepEqual((await found(member, 'W-012', 'wiring')).map((r) => r.title), ['Lights splice: left → Left light: +']);
+  assert.deepEqual(await found(member, 'handbrake', 'wiring'), []);
+  // a common word: some of each, never more than asked for
+  const battery = await found(member, 'battery', 'wiring');
+  assert.equal(battery.length, 5);
+  assert.deepEqual(titles(battery).slice(0, 2), ['Battery', 'Battery plug']);
+  assert.ok(battery.some((r) => r.sub.startsWith('Wire')));
+  assert.equal((await by(member, 'gw_search', 'battery', 1)).length, 1);
+});
+
+await test('everyone on the team finds the wiring; guests, alumni, former members and signed-out visitors find nothing', async () => {
+  for (const uid of [admin, chief, lead, member]) assert.equal((await found(uid, 'bulkhead', 'wiring')).length, 5);
+  for (const uid of [guest, alum, gone]) {
+    for (const q of ['bulkhead', 'can h', 'battery']) assert.deepEqual(await found(uid, q, 'wiring'), []);
+    assert.deepEqual(await by(uid, 'gw_search', 'bulkhead', 20), []);
+  }
+  await assert.rejects(by(null, 'search_everything', 'bulkhead', 5), /permission denied/);
+  await assert.rejects(by(null, 'gw_search', 'bulkhead', 5), /permission denied/);
+});
+
+await test('it is the car everybody opens: this season\'s, else the newest with something in it; and only its newest version', async () => {
+  await by(admin, 'gw_start', 'Just started', null, 'blank', null, null).catch(() => by(admin, 'gw_start', 'Just started', null, 'blank', null, JSON.stringify(demoProject((ds) => { for (const k of ['components', 'connectors', 'junctions', 'segments', 'links', 'enclosures']) ds[k] = []; }))));
+  assert.equal((await found(member, 'battery plug', 'wiring'))[0]?.id, 'J-001');   // the empty one is newer
+  const other = JSON.stringify(demoProject((ds) => { ds.connectors[0].name = 'Handover plug'; }));
+  await by(admin, 'gw_save', cars['Demo Car 5'], (await one('select version from gw_cars where id = $1', [cars['Demo Car 5']])).version, other);
+  assert.equal((await found(member, 'handover', 'wiring'))[0]?.title, 'Handover plug');
+  assert.deepEqual((await found(member, 'battery plug', 'wiring')).filter((r) => r.title === 'Battery plug'), []);
+  await start('Demo Car 6', demoProject((ds) => { ds.connectors[0].name = 'Newest plug'; }));
+  assert.equal((await found(member, 'newest', 'wiring'))[0]?.title, 'Newest plug');
+  const program = (await one(`insert into pm_programs (name, is_current) values ('Test cycle', true) returning id`)).id;
+  await db.query('update gw_cars set program_id = $1 where id = $2', [program, cars['Demo Car 5']]);
+  assert.deepEqual(titles(await found(member, 'newest', 'wiring')), []);
+  assert.equal((await found(member, 'handover', 'wiring'))[0]?.title, 'Handover plug');
+});
+
+await test('topics of the CE Scope Map: only for Chief Engineers and Admins, by their name and the words in them', async () => {
+  for (const uid of [chief, admin]) {
+    const [x] = await found(uid, 'cockpit', 'topic');
+    assert.ok(x && /cockpit/i.test(x.title), JSON.stringify(x));
+    assert.ok(x.sub);
+  }
+  const topic = await one(`select id, body from scope_records where kind = 'topic' and body ->> 'owner' <> 'shared' order by id limit 1`);
+  const owner = await one(`select coalesce(d.name, r.body ->> 'name') as name from scope_records r left join org_divisions d on d.id::text = r.body ->> 'division' where r.kind = 'division' and r.id = $1`, [topic.body.owner]);
+  assert.deepEqual((await found(chief, topic.body.name, 'topic', 20)).find((x) => x.id === topic.id), { kind: 'topic', id: topic.id, title: topic.body.name, sub: owner.name });
+  for (const uid of [lead, member, guest, alum, gone]) {
+    for (const q of ['cockpit', 'driver', topic.body.name]) assert.deepEqual(await found(uid, q, 'topic', 20), [], q);
+    assert.deepEqual(await by(uid, 'scope_search', 'cockpit', 20), []);
+  }
+  // for as long as they hold the role, and never a topic that was taken off
+  await db.query(`update scope_records set body = body || '{"removed": true}' where id = $1 and kind = 'topic'`, [topic.id]);
+  assert.ok(!(await found(chief, topic.body.name, 'topic', 20)).some((x) => x.id === topic.id));
+  await db.query(`update scope_records set body = body - 'removed' where id = $1 and kind = 'topic'`, [topic.id]);
+  await db.query(`delete from profile_roles where user_id = $1 and role = 'ce'`, [chief]);
+  assert.deepEqual(await found(chief, 'cockpit', 'topic'), []);
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'ce')`, [chief]);
+});
+
+await test('what the search found before is still there, first, with how it is doing', async () => {
+  await db.query(`insert into requests (request_number, title, status, season, requester) values ('SG30-901', 'Battery box screws', 'Submitted', '2030', 'Mo Member')`);
+  const r = await by(member, 'search_everything', 'battery', 5);
+  assert.equal(r[0].kind, 'request');
+  assert.equal(r[0].now.status, 'Submitted');
+  assert.equal(r.at(-1).kind, 'wiring');
+  assert.deepEqual(await by(member, 'search_everything', 'x', 5), []);
+});
+
+await test('a drawing it can\'t read doesn\'t stop the rest of the search', async () => {
+  const at = await one(`select v.id, v.body from gw_versions v join gw_cars c on c.id = v.car_id and c.version = v.version where c.id = $1`, [cars['Demo Car 5']]);
+  await db.query(`update gw_versions set body = 'not json' where id = $1`, [at.id]);
+  assert.deepEqual((await by(member, 'search_everything', 'battery box', 5)).map((x) => x.kind), ['request']);
+  await db.query(`update gw_versions set body = $2 where id = $1`, [at.id, at.body]);
+});
+
+// ---- words that share a beginning ----
+const WORDS = 'weld welding welded welds welder modules module batteries battery cable cables testing tests test motor motors motion wiring wires wire brakes braking brake mounted mounting mount arrival approvals approving orders ordered ordering stopped stopping planning planner a an can fuse fuses used uses assembly assemblies installations installation final'.split(' ');
+await test('the database cuts words the same way as the page (os_stem, find-words.js)', async () => {
+  for (const w of WORDS) assert.equal((await one('select os_stem($1) as s', [w])).s, stem(w), w);
+});
+
+const div = (await one(`insert into org_divisions (name) values ('Shop') returning id`)).id;
+const sub = (await one(`insert into org_subsystems (division_id, name) values ($1, 'Low Voltage') returning id`, [div])).id;
+const space = await one('select id, key from pm_projects where subsystem_id = $1', [sub]);
+const type = (await one(`select id from pm_types where project_id = $1 and archived_at is null and name = 'Task'`, [space.id])).id;
+const item = async (title) => by(admin, 'pm_create_item', crypto.randomUUID(), JSON.stringify({ project_id: space.id, type_id: type, title }));
+for (const title of ['Clean up the welding corner', 'Weld modules 5 to 8', 'Weld the brackets', 'Charge the batteries', 'Order motion sensors', 'Unwelded frame', 'Mount the motor']) await item(title);
+const linked = (uid, q, kind = 'item') => by(uid, 'os_link_search', kind, q).then(titles);
+
+await test('"welding" finds "Weld modules 5 to 8", under what has the word itself', async () => {
+  const r = await linked(member, 'welding');
+  assert.equal(r[0], 'Clean up the welding corner');
+  assert.deepEqual(r.slice(1).sort(), ['Weld modules 5 to 8', 'Weld the brackets']);
+  assert.deepEqual(await linked(member, 'welded module'), ['Weld modules 5 to 8']);        // every word has to fit
+  assert.deepEqual(await linked(member, 'battery'), ['Charge the batteries']);
+  assert.deepEqual(await linked(member, 'motors'), ['Mount the motor']);                 // "mot" alone is too little: no "motion"
+  assert.deepEqual(await linked(member, `${space.key}-2`), ['Weld modules 5 to 8']);
+  assert.deepEqual(await linked(member, ''), []);
+  assert.deepEqual(await linked(member, '%'), []);
+  // the other kinds of record go the same way
+  assert.deepEqual(await linked(member, 'battery screwing', 'order'), ['Battery box screws']);
+});
+
+await test('and nobody finds an item by it that they couldn\'t find before', async () => {
+  await db.query(`update pm_projects set visibility = 'private' where id = $1`, [space.id]);
+  assert.deepEqual(await linked(member, 'welding'), []);
+  assert.ok((await linked(admin, 'welding')).length > 1);
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space.id]);
+  for (const uid of [guest, alum, gone]) await assert.rejects(by(uid, 'os_link_search', 'item', 'welding'), /accepted team members/);
+});
+
+// ---- an AI ----
+await test('an AI\'s search says in one line that wiring fits and where to ask; the rest of the answer is as it was', async () => {
+  const r = (await t.tool(member, 'search', { q: 'can h' })).data;
+  assert.match(r.wiring, /^GatorWire has "Battery: CAN H → Handover plug: 3" \(Wire · W-005\)\. More: look_up gatorwire_find\.$/);
+  assert.ok(!JSON.stringify(r).includes('"kind":"wiring"'));
+  assert.ok(r.wiring.length < 200);
+  assert.equal((await t.tool(member, 'search', { q: 'welding' })).data.wiring, undefined);
+  assert.equal((await t.tool(member, 'search', { q: 'battery', app: 'orders' })).data.wiring, undefined);
+  // left out for AIs by the team: not a word about it
+  const was = (await one(`select value from app_settings where key = 'ai'`)).value;
+  await db.query(`update app_settings set value = value || '{"apps_off": ["gatorwire"]}' where key = 'ai'`);
+  assert.equal((await t.tool(member, 'search', { q: 'can h' })).data.wiring, undefined);
+  assert.ok((await found(member, 'can h', 'wiring')).length);   // the person themself still finds it
+  await db.query(`update app_settings set value = $1 where key = 'ai'`, [was]);
+  // topics: the ability "scope_map" is the place, for everybody's AI; the search doesn't offer the map to a member's
+  assert.ok(!/scope|topic/i.test(JSON.stringify((await t.tool(member, 'search', { q: 'cockpit' })).data)));
+});
+
+await test('a big car: still quick', async () => {
+  await by(admin, 'gw_save', cars['Demo Car 5'], (await one('select version from gw_cars where id = $1', [cars['Demo Car 5']])).version, JSON.stringify(busyProject(9, 7)));
+  const big = JSON.parse((await one(`select v.body from gw_versions v join gw_cars c on c.id = v.car_id and c.version = v.version where c.id = $1`, [cars['Demo Car 5']])).body);
+  const ds = big.dataset, times = 10;
+  for (const list of ['components', 'connectors', 'junctions', 'segments']) ds[list] = Array.from({ length: times }, (_, i) => ds[list].map((r) => JSON.parse(JSON.stringify(r).replace(/"((?:C|J|W|JX)-\w+)"/g, `"$1x${i}"`)))).flat();
+  big.diagram.svg += ' '.repeat(10) + 'x'.repeat(800_000);
+  await db.query(`update gw_versions set body = $2 where car_id = $1 and version = (select version from gw_cars where id = $1)`, [cars['Demo Car 5'], JSON.stringify(big)]);
+  for (const [who, uid] of [['member', member], ['Chief Engineer', chief]]) for (const q of ['plug', 'can h', 'big plug', 'cockpit']) {
+    const a = performance.now();
+    await by(uid, 'search_everything_143', q, 5);
+    const b = performance.now();
+    await by(uid, 'search_everything', q, 5);
+    const c = performance.now();
+    console.log(`    ${who}, ${q}: ${Math.round(b - a)} ms before, ${Math.round(c - b)} ms now (${ds.segments.length} wires, ${ds.connectors.length} connectors)`);
+    assert.ok(c - b < 3000);
+  }
+});
+
+console.log(`${passed} passed`);
