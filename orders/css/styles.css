@@ -1613,6 +1613,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .sp-head #log-contact { flex: 1; }
   .sp-page { gap: 0; }
   .sp-main { display: contents; }
+  :is(.sp-main, .sp-next) > .card { padding-inline: 6px; }
   .sp-main > .sp-next { order: -2; }
   .sp-main > #sp-promised { order: -1; }
   .detail-side > .sp-details.sp-details { order: -1; }

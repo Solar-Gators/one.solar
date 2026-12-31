@@ -473,10 +473,10 @@ export async function renderTimeline(el, scope) {
     : Math.max(160, Math.min(520, Number(st.labelW) || 340));   // C5: wider to start with (still draggable)
   // The chart's width. This draws before it's on the page, so it's worked out from the page (and checked once it's there).
   // (the timeline gets the window's whole width: see .container:has(.pm-gantt-wrap) in projects.css)
-  const room = st.room || Math.max(320, (document.documentElement.clientWidth || 1200) - (window.innerWidth < 700 ? 24 : 48) - labelW - 2);
+  const room = st.room || Math.max(320, (document.documentElement.clientWidth || 1200) - (window.innerWidth < 700 ? 24 : 40) - labelW - 2);
   if (fitSpan) fitSpan[0] = fitSpan[0] < first ? first : fitSpan[0] - ((fitSpan[0] - weekday0) % 7 + 7) % 7;   // from a week boundary
   const px = fitSpan ? clampPx(room / (fitSpan[1] - fitSpan[0] + 1)) : clampPx(st.px);
-  if ((last - first + 1) * px < room) last = first + Math.ceil(room / px) - 1;   // fill the width
+  if ((last - first + 1) * px < room) last = first + Math.ceil(room / px - 1e-6) - 1;   // fill the width (not a day more when it already fits)
   const x = (iso) => (toDay(iso) - first) * px;
   const width = Math.round((last - first + 1) * px);
   const { row: ROW, bar: BAR } = DENSITY[st.density] || DENSITY.comfortable;
