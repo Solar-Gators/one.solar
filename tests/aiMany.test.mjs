@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
+import { updateRows } from '../orders/js/updateRows.js';
 
 const t = await aiTeam();
 const { db, one, all, by, admin } = t;
@@ -315,6 +316,26 @@ await test('one line for a list: counted and named when it is shown; later news,
   await start(three);
   await t.by(mel, 'my_updates_read', [(await inboxOf(mel))[0].id]);
   assert.equal((await t.by(mel, 'my_updates')).unread, 0);
+  // marked read after its first item went while the page was open: the page sends every row it shows, an AI the line's id
+  for (const [n, gone] of [[0, 'deleted'], [1, 'undone']]) for (const how of ['page', 'ai']) {
+    const some = await mk(`Open ${n}${how}`, 3);
+    await db.query('delete from pm_notifications');
+    await start(some);
+    const line = (await inboxOf(mel))[0];
+    assert.equal(line.ids.length, 3);
+    if (gone === 'deleted') await db.query('delete from pm_items where key = $1', [some[0]]); else await t.does(lea, 'workbench_undo_move', { item: some[0] });
+    if (how === 'page') await t.by(mel, 'my_updates_read', updateRows([line])[0].ids); else await t.does(mel, 'inbox_mark_read', { ids: [line.id] });
+    assert.equal((await t.by(mel, 'my_updates')).unread, 0, `${gone}, ${how}`);
+  }
+  // what a page sends for things given to somebody (one line since 105) works the same
+  await db.query('delete from pm_notifications');
+  const given = await mk('Given', 3);
+  await db.query('update pm_notifications set created_at = (select max(created_at) from pm_notifications)');
+  const line = (await inboxOf(mel))[0];
+  assert.equal(line.ids?.length, 3, J(line));
+  await db.query('delete from pm_items where key = $1', [given[0]]);
+  await t.by(mel, 'my_updates_read', updateRows([line])[0].ids);
+  assert.equal((await t.by(mel, 'my_updates')).unread, 0);
   // the other kinds
   await db.query('delete from pm_notifications');
   const [a, b] = [await row(items[20]), await row(items[21])];
@@ -341,6 +362,10 @@ await test('the Inbox shows only items the person can open now, on the site and 
   await none('the Space is private now');
   await db.query(`update pm_projects set visibility = 'team' where id = $1`, [pack.id]);
   assert.equal((await inboxOf(bea)).length, 2, 'nothing was thrown away');
+  // newer ones they can't open don't push the others out
+  await db.query(`insert into pm_notifications (user_id, item_id, kind, title) select $1, $2, 'comment', 'Hidden' from generate_series(1, 1100)`, [bea, secret.id]);
+  assert.equal((await inboxOf(bea)).length, 2);
+  await db.query(`delete from pm_notifications where title = 'Hidden'`);
   // one of the three went to a Space they can't see
   await db.query('update pm_items set project_id = $1, type_id = $2 where key = $3', [hidden.id, await typeOf(hidden.id), keys[0]]).catch(async () => db.query('delete from pm_items where key = $1', [keys[0]]));
   const left = await inboxOf(bea);

@@ -459,13 +459,18 @@ begin
     ('public.ai_catalog()', $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"}},"required":["title"]}$x$, $x$"assignee":{"type":"string","maxLength":200,"description":"Full name, email or me"},"again":{"type":"boolean","quiet":true}},"required":["title"]}$x$),
     -- the Inbox: one line for what a list told somebody, and only about items this person can open now. One query, as before; the count of unread ones is of what it shows
     ('public.my_updates_116()', $x$else n.id::text end as grp$x$, $x$when n.batch is not null then 'list|' || n.batch else n.id::text end as grp$x$),
-    ('public.my_updates_116()', $x$      left join pm_items i on i.id = n.item_id),$x$, $x$      left join pm_items i on i.id = n.item_id
-      where n.item_id is null or i.id is not null),$x$),
+    ('public.my_updates_116()', $x$select n.*, i.key as item_key, i.title as item_title,$x$, $x$select n.*,$x$),
+    ('public.my_updates_116()', $x$ and i.id is not null then n.kind$x$, $x$ and n.item_id is not null then n.kind$x$),
+    ('public.my_updates_116()', $x$from (select * from pm_notifications where user_id = me order by read_at is null desc, id desc limit 1000) n
+      left join pm_items i on i.id = n.item_id),$x$, $x$from (select p.*, i.key as item_key, i.title as item_title from pm_notifications p left join pm_items i on i.id = p.item_id
+        where p.user_id = me and (p.item_id is null or i.id is not null) order by p.read_at is null desc, p.id desc limit 1000) n),$x$),
+    ('public.my_updates_116()', $x$at, unread, case when n > 1 then list end as list$x$, $x$at, unread, case when n > 1 then list end as list, case when n > 1 then ids end as ids$x$),
+    ('public.my_updates_116()', $x$jsonb_agg(jsonb_build_object('title', item_key$x$, $x$jsonb_agg('n' || id order by id) as ids, jsonb_agg(jsonb_build_object('title', item_key$x$),
     ('public.my_updates_116()', $x$jsonb_build_object('title', item_key || ' · ' || item_title,$x$, $x$jsonb_build_object('title', item_key || ' · ' || case when kind in ('status', 'dependency', 'automation') then title else item_title end,$x$),
     ('public.my_updates_116()', $x$ || ' gave you ' || n || ' items'$x$, $x$ || ' gave you ' || n || ' items'
                   when kind = 'mentioned' then coalesce(nullif(actor_name, ''), 'Someone') || ' mentioned you on ' || n || ' items' when kind = 'status' then n || ' items were moved'
                   when kind = 'dependency' then 'News about ' || n || ' of your items' when kind = 'automation' then n || ' messages from a Space''s rules'$x$),
-    ('public.my_updates_read(text[])', $x$    or (n.kind in ('assigned', 'updated') and exists$x$, $x$    or (n.batch is not null and exists (select 1 from pm_notifications f where f.user_id = auth.uid() and 'n' || f.id = any(p_ids) and f.batch = n.batch))
+    ('public.my_updates_read(text[])', $x$    or (n.kind in ('assigned', 'updated') and exists$x$, $x$    or 'n' || n.batch = any(p_ids) or (n.batch is not null and exists (select 1 from pm_notifications f where f.user_id = auth.uid() and 'n' || f.id = any(p_ids) and f.batch = n.batch))
     or (n.kind in ('assigned', 'updated') and exists$x$),
     -- later news about an item isn't written over its place in such a line
     ('public.pmx_notify(uuid[], text, uuid, text, text)', $x$and read_at is null and created_at > now() - interval '10 minutes'$x$, $x$and read_at is null and batch is null and created_at > now() - interval '10 minutes'$x$),
