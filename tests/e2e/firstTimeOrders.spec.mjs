@@ -339,15 +339,13 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
 test('a new request starts with my subsystem when I have exactly one; never over a draft, a copy, or my own choice', async ({ page }) => {
   const problems = await watch(page);
   const { me, ce } = await team(page, 'mel-sub@ufl.edu');
-  const list = page.locator('#f-subsystem'), says = page.locator('[data-your-subsystem]');
+  const list = page.locator('#f-subsystem');
   const other = await page.evaluate(async () => (await (await import('/orders/js/supabase.js')).supabase.from('app_settings').select('value').eq('key', 'form').single()).data.value.subsystems.find((s) => s !== 'Battery'));
   await open(page, '/orders/#/new', '#f-title');
   await expect(list).toHaveValue('Battery');
-  await expect(says).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:unfinished-request')))).toEqual([]);   // nothing was started yet
   // my own choice stays, also when I come back to what I started
   await list.selectOption(other);
-  await expect(says).toBeHidden();
   await page.fill('#f-title', 'Half filled');
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('onesolar:unfinished-request')).length)).toBe(1);
   await page.reload();
@@ -369,6 +367,5 @@ test('a new request starts with my subsystem when I have exactly one; never over
   await page.goto('about:blank');
   await open(page, '/orders/#/new', '#f-title');
   await expect(list).toHaveValue('');
-  await expect(says).toHaveCount(0);
   expect(problems).toEqual([]);
 });

@@ -134,11 +134,10 @@ export async function renderRequestForm(el, ctx) {
   }
   // A new one starts with your subsystem, when you are in exactly one and the list has it
   const subsystemField = rFields.find((f) => f.key === 'subsystem');
-  let yourSubsystem = '';
   if (!existing && !source && !kept && subsystemField && !getValue(req, subsystemField)) {
     const mine = (await api.myOnlySubsystem(auth.user.id).catch((err) => (console.error(err), ''))).trim().toLowerCase();
-    yourSubsystem = mine && fieldOptions(subsystemField, config).find((o) => String(o).trim().toLowerCase() === mine) || '';
-    if (yourSubsystem) setValue(req, subsystemField, yourSubsystem);
+    const yours = mine && fieldOptions(subsystemField, config).find((o) => String(o).trim().toLowerCase() === mine) || '';
+    if (yours) setValue(req, subsystemField, yours);
   }
   if (kept) Object.assign(req, kept.request, { data: { ...req.data, ...kept.request.data } });
   /** A copied item: its answers only (not its id or which request it belonged to). */
@@ -256,7 +255,6 @@ export async function renderRequestForm(el, ctx) {
                     <label for="f-${esc(f.key)}">${esc(f.label)}${star(f)}</label>
                     ${renderInput({ ...f, placeholder: f.type === 'textarea' ? f.help : '' }, getValue(req, f), config, `id="f-${esc(f.key)}" data-rfield="${esc(f.key)}"${f.type === 'textarea' ? ' data-pictures="text"' : ''}`)}
                     ${f.help && f.type !== 'textarea' ? `<div class="hint">${esc(f.help)}</div>` : ''}
-                    ${yourSubsystem && f === subsystemField ? '<div class="hint" data-your-subsystem>Your subsystem. Change it if this is for another one.</div>' : ''}
                   </div>${mayBePaid && f === dayField ? paidOn : ''}`
             )
             .join('')}
@@ -420,7 +418,6 @@ export async function renderRequestForm(el, ctx) {
     drawPaid();
   });
   form.addEventListener('input', applyConditions);
-  if (yourSubsystem) form.querySelector('[data-rfield="subsystem"]').addEventListener('change', (e) => (form.querySelector('[data-your-subsystem]').hidden = e.target.value !== yourSubsystem));
   form.addEventListener('change', applyConditions);
 
   // ---- 079: Budget line — picked from the budget's categories; it follows Subsystem until you pick one ----
