@@ -43,6 +43,22 @@ test('A read that fails is never shown as "nothing here"', async ({ page }) => {
   await fail('my_inbox');
   await visit('/inbox/', '.alert-error');
   await expect(page.getByText("You're all caught up")).toHaveCount(0);
+  await expect(page.locator('.alert-error')).not.toContainText('sav');   // nobody was saving anything
+  // Try again reads it again: still failing says so again, and then the list is there
+  await page.locator('[data-try-again]').click();
+  await expect(page.locator('[data-try-again]')).toBeEnabled();
+  await fail('');
+  await page.locator('[data-try-again]').click();
+  await expect(page.locator('.os-inbox-row, .os-inbox-clear').first()).toBeVisible();
+  await expect(page.locator('.alert-error')).toHaveCount(0);
+
+  // A part of a page: only that part.
+  await fail('list_attachments, attachments');
+  const [{ no }] = await q(`insert into requests (request_number, title, status, season, requester) values ('SG27-601', 'Fuse box', 'Submitted', $1, 'Lena Lead') returning request_number as no`, [season]);
+  await visit(`/orders/#/requests/${no}`, '#request-files [data-try-again]');
+  await fail('');
+  await page.locator('#request-files [data-try-again]').click();
+  await expect(page.locator('#request-files')).not.toContainText("couldn't be loaded");
 
   // Events: opens, and says what's missing.
   await fail('ev_polls');

@@ -3381,7 +3381,7 @@ async function qSelect(k){
 }
 function renderQuestions(){
   const m = $("#main"), picks = qPicks();
-  if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Reload the page to try again. Nothing was changed.</p></div>`; return; }
+  if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Nothing was changed. Check your connection.</p><div class="row"><button class="btn btn-primary" data-act="qRetry">Try again</button></div></div>`; return; }
   if (!picks.some(p => p.k === qSel)) { qSel = picks[0]?.k || null; qDraft = null; }
   if (!qSel) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty"><h3>Nothing to edit</h3></div>`; return; }
   const mineTab = qSel === "mine", isNew = qSel === "new", shared = !mineTab && !isNew ? qnaire(qSel) : null, mine = myQs();
@@ -4282,6 +4282,7 @@ document.addEventListener("click", async e => {
     case "sCheck": runRuleCheck(); break;
     case "sLoad": { const x = window._thist?.[+d.i]; if (x) { $("#dTHist").close(); setupView.draft = {name:x.name, description:x.description, active:x.active, settings:fillSettings(clone(x.settings))}; setupView.dirty = true; renderSetup(); toast("Loaded. Save to make it current again."); } break; }
     case "sApply": applyType(); break;
+    case "qRetry": loadQuestions().then(renderQuestions); break;
     case "sRetry": loadSetup().then(() => { setupView = {id:null, draft:null, dirty:false}; route(); }); break;
     case "sDelete": deleteType(); break;
     case "gNew": case "gCancel": case "gDel": case "gSave": case "gRemove": groupAct(act, d); break;

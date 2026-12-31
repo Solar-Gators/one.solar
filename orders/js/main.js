@@ -30,7 +30,8 @@ import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { maySignOut } from '../../shared/forget.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
-import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
+import { STATUS, STATUSES, EDITABLE_STATUSES, esc, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
+import { loadError } from './tryAgain.js';
 
 
 const app = document.getElementById('app');
@@ -428,7 +429,7 @@ async function main() {
     lastUser = auth.user?.id || null;
     useSettings(settings);
   } catch (err) {
-    app.innerHTML = errorBox(new Error(`Could not connect to the database: ${err.message}`));
+    app.innerHTML = loadError(err, 'one.solar');
     return;
   }
   if (auth.signedIn && !auth.recovering && goNext()) return; // already signed in (a reset link sets the password here first)

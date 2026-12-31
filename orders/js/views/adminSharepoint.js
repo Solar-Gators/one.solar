@@ -5,10 +5,11 @@
  * Needs site.admin.
  */
 import { supabase } from '../supabase.js';
-import { esc, errorBox, about } from '../ui.js';
+import { esc, about } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
 import { adminHeader } from './admin.js';
 import { sp } from '../sharepoint.js';
+import { loadError } from '../tryAgain.js';
 
 export async function renderAdminSharepoint(el) {
   el.innerHTML = `${adminHeader('sharepoint', 'Which subsystem each SharePoint channel folder belongs to. A Space shows its subsystem\'s files under Files.')}<p class="muted">Loading…</p>`;
@@ -26,7 +27,7 @@ export async function renderAdminSharepoint(el) {
       supabase.from('org_subsystems').select('id, division_id, name, sort').is('archived_at', null).order('sort').order('name').then(one),
     ]);
   } catch (err) {
-    el.innerHTML = `${adminHeader('sharepoint')}${errorBox(err)}`;
+    el.innerHTML = `${adminHeader('sharepoint')}${loadError(err, 'the channels')}`;
     return;
   }
   const counts = await Promise.all(channels.map((c) => sp.count(c.folder).catch(() => null)));

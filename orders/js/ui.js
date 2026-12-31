@@ -1,5 +1,6 @@
 /** Shared formatting and small UI helpers used by every view. */
 import { STEPS, COMMITTED, stepOf, stepChoices } from './ledger.js';
+import { TRY_AGAIN } from './tryAgain.js';
 import { toast } from '../../shared/toast.js';
 import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
@@ -487,11 +488,12 @@ export function softReads() {
   load.note = (then = '') => {
     if (!missed.length) return '';
     const list = missed.length === 1 ? missed[0] : `${missed.slice(0, -1).join(', ')} and ${missed.at(-1)}`;
-    return `<div class="alert alert-warning small" role="alert" data-missed>Couldn't load ${esc(list)}. ${then ? `${esc(then)} ` : ''}Reload the page to try again.</div>`;
+    return `<div class="alert alert-warning small" role="alert" data-missed>Couldn't load ${esc(list)}. ${then ? `${esc(then)} ` : ''}${TRY_AGAIN}</div>`;
   };
   return load;
 }
 
+/** Something couldn't be saved or done. What couldn't be read is loadError() in tryAgain.js. */
 export function errorBox(err) {
   err = err instanceof Error || err?.message ? err : new Error(String(err));
   const details = err.details?.length ? `<ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '';
