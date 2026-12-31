@@ -1199,6 +1199,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_work_quoted": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
  "ai_work_record": {
   "args": "p_kind text, p_said text",
   "returns": "jsonb",

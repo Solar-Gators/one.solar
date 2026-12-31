@@ -15,12 +15,20 @@ select public.migration_begin(182);
 
 -- ---- 1. What hangs together ---------------------------------------------------------------------------------------------
 
--- Work as one line: "BAT-12 · Weld the tabs · Doing · due 2027-01-10 · Mel Member". For answers with several records in them.
+-- Words somebody typed, for a line made of several: on one line, and in quotes nothing in them can close, so a title can't pass for the rest of the line.
+create or replace function public.ai_work_quoted(p text)
+returns text language sql immutable set search_path = public, pg_temp
+as $$ select '"' || replace(btrim(regexp_replace(p, '[\s\u0001-\u001f\u0085\u2028\u2029]+', ' ', 'g')), '"', '''') || '"' $$;
+
+-- Work as one line: BAT-12 · "Weld the tabs" · Doing · due 2027-01-10 · Mel Member. For answers with several records in them.
+-- A status or a person's name with a "·" or a line break in it is quoted too.
 create or replace function public.ai_work_text(x jsonb)
 returns text language sql immutable set search_path = public, pg_temp
 as $$
-  select concat_ws(' · ', case when x ? 'what' then x ->> 'kind' end, coalesce(x ->> 'key', x ->> 'what'), x ->> 'title', x ->> 'state', 'due ' || (x ->> 'due'), x ->> 'assignee',
-    case when x -> 'blocked' = 'true' then 'blocked' || coalesce(': ' || ai_cut(x ->> 'why', 100), '') end, 'needs ' || (x ->> 'needs'), case when x -> 'finished' = 'true' then 'finished' end);
+  select concat_ws(' · ', case when x ? 'what' then x ->> 'kind' end, coalesce(x ->> 'key', ai_work_quoted(x ->> 'what')), ai_work_quoted(x ->> 'title'),
+    case when x ->> 'state' ~ '[·"\n\r\t\u2028\u2029]' then ai_work_quoted(x ->> 'state') else x ->> 'state' end, 'due ' || (x ->> 'due'),
+    case when x ->> 'assignee' ~ '[·"\n\r\t\u2028\u2029]' then ai_work_quoted(x ->> 'assignee') else x ->> 'assignee' end,
+    case when x -> 'blocked' = 'true' then 'blocked' || coalesce(': ' || ai_work_quoted(ai_cut(x ->> 'why', 100)), '') end, 'needs ' || (x ->> 'needs'), case when x -> 'finished' = 'true' then 'finished' end);
 $$;
 
 -- The first 10 of a list, a line each, and how many more there are.
@@ -33,7 +41,7 @@ as $$
 $$;
 
 -- The Workbench work linked to a record, as its page shows it (linkedProjectItems in orders/js/related.js): open work first, at most 10,
--- and how many there are if that isn't all. Read as the person, so work in a Space they can't open isn't there and isn't counted.
+-- and how many there are if that isn't all (as lines: "and 4 more" at the end). Read as the person, so work in a Space they can't open isn't there and isn't counted.
 -- Archived work is left out, and all of it when the team left Workbench out for AIs.
 create or replace function public.ai_work_linked(p_kind text, p_ref uuid, p_short boolean)
 returns jsonb language sql stable set search_path = public, pg_temp
@@ -43,18 +51,21 @@ as $$
     from pm_refs f join pm_items i on i.id = f.item_id join pm_projects p on p.id = i.project_id
     where f.kind = p_kind and f.ref_id = p_ref and i.archived_at is null and p.archived_at is null and not (select ai_work_off() ? 'projects')),
   l as (select n, "of", ai_work_line(item) || ai_lean(jsonb_build_object('needs', qty)) as x from w where n <= 10)
-  select ai_lean(jsonb_build_object('work', jsonb_agg(case when p_short then to_jsonb(ai_work_text(x)) else x end order by n), 'work_in_all', case when max("of") > 10 then max("of") end)) from l;
+  select ai_lean(jsonb_build_object('work', jsonb_agg(case when p_short then to_jsonb(ai_work_text(x)) else x end order by n)
+      || case when p_short and max("of") > 10 then jsonb_build_array('and ' || (max("of") - 10) || ' more') else '[]' end,
+    'work_in_all', case when not p_short and max("of") > 10 then max("of") end)) from l;
 $$;
 
 -- What an item hangs together with, for get_item: in full for one, a line each when several are opened at once.
 create or replace function public.ai_work_ties(it public.pm_items, p_many boolean)
 returns jsonb language sql stable set search_path = public, pg_temp
 as $$
-  with a as (select ai_lean(ai_work_around(it, p_many) || ai_work_waits(it.id) || jsonb_build_object('linked_from', ai_work_linked('item', it.id, false) -> 'work')) as a)
-  select ai_lean((select jsonb_object_agg(k, case when p_many then ai_work_texts(a -> k) else a -> k end) from unnest(array['sub_items', 'waits_on', 'holds_up', 'linked', 'linked_from']) k)
-    || jsonb_build_object('under', a -> 'under', 'car', a -> 'car', 'waits_on_hidden', a -> 'waits_on_hidden',
+  with l as (select ai_work_linked('item', it.id, p_many) as l),
+  a as (select ai_lean(ai_work_around(it, p_many) || ai_work_waits(it.id)) as a)
+  select ai_lean((select jsonb_object_agg(k, case when p_many then ai_work_texts(a -> k) else a -> k end) from unnest(array['sub_items', 'waits_on', 'holds_up', 'linked']) k)
+    || jsonb_build_object('linked_from', l -> 'work', 'linked_from_in_all', l -> 'work_in_all', 'under', (select u.key || ' · ' || ai_work_quoted(u.title) from pm_items u where u.id = it.parent_id), 'car', a -> 'car', 'waits_on_hidden', a -> 'waits_on_hidden',
       'sub_items_in_all', (select count(*) from pm_items c where c.parent_id = it.id and c.archived_at is null having count(*) > case when p_many then 10 else 40 end)))
-  from a;
+  from a, l;
 $$;
 
 -- The car somebody means, by its name or a part of it.
@@ -149,7 +160,7 @@ update public.ai_abilities set takes = jsonb_set(takes, '{props,car}', '{"type":
 do $$
 declare f regprocedure;
 begin
-  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname = any(array['ai_work_text', 'ai_work_texts', 'ai_work_linked', 'ai_work_ties', 'ai_work_car_said']) loop
+  for f in select oid::regprocedure from pg_proc where pronamespace = 'public'::regnamespace and proname = any(array['ai_work_quoted', 'ai_work_text', 'ai_work_texts', 'ai_work_linked', 'ai_work_ties', 'ai_work_car_said']) loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
