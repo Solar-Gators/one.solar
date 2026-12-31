@@ -20,7 +20,7 @@ import { dateChip, face, vendorTile } from '../../../shared/look.js';
 import { logosReady, shopOf } from '../../../shared/logos.js';
 import { suggestNames } from '../suggestNames.js';
 import { icon } from '../../../shared/icons.js';
-import { workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
+import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
 import { budgetBar } from '../budgetBar.js';
 import '../textPictures.js';   // pictures in its texts
 
@@ -501,7 +501,7 @@ export async function renderRequestForm(el, ctx) {
   form.addEventListener('input', drawTwoVendors);
   form.addEventListener('change', drawSide);
 
-  // ---- What this request leaves in its budget (Finances → Budget), for people who may see Finances ----
+  // ---- When this request goes over its budget (Finances → Budget), for people who may see Finances ----
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
   const loadBudgets = () =>
@@ -520,10 +520,10 @@ export async function renderRequestForm(el, ctx) {
       const b = budgetFor(config, currentRequest(), summary);
       const total = requestTotal();
       const after = b ? b.used + b.pending + total : 0;
-      budgetBox.hidden = !b || !(total > 0);
+      budgetBox.hidden = !b || !(total > 0) || after <= b.amount;
       if (budgetBox.hidden) return;
       budgetBox.className = 'budget-box';
-      budgetBox.innerHTML = budgetBar(b, total, { waiting: b.pending, near: NEAR, moreHtml: after > b.amount ? `<p>${andNow}</p>` : '' });
+      budgetBox.innerHTML = budgetBar(b, total, { waiting: b.pending, moreHtml: `<p>${andNow}</p>` });
     });
   }
   form.addEventListener('change', (e) => e.target.matches?.('[data-rfield]') && updateBudget());
