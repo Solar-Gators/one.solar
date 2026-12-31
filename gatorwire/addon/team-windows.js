@@ -4,6 +4,7 @@
  * one.solar's look (team.css), with one.solar's own questions (shared/ask.js) and picker (projects/pick.js).
  */
 import { ask, askText } from '../../shared/ask.js';
+import { kept } from '../../shared/half-filled.js';
 import { S, call, changed, emptyProject, firstCar, isSame, lastSaved, may, own, parse, readyNow, statusWords, switchTo, textOf } from './team.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -49,6 +50,7 @@ function windowFor(name, title, draw, wide = false) {
     el.showModal();
     const body = el.querySelector('.gwt-body');
     const again = async () => {
+      kept(el);   // drawn anew: what was filled in has been sent, so closing has nothing to ask
       try { await draw(body, again, () => el.close()); } catch (e) {
         body.innerHTML = `<p class="gwt-bad" role="alert">${esc(e.message)}</p><div class="form-actions"><button type="button" class="btn" data-again>Try again</button></div>`;
         body.querySelector('[data-again]').onclick = again;
@@ -363,6 +365,7 @@ export function bringIn() {
         const [a, b] = [countsOf(project), countsOf(back)];
         const all = isSame(project, back);
         await refresh().catch(() => {});
+        kept(body.closest('dialog'));   // the car is there now
         body.innerHTML = `<table class="gwt-counts"><tr><th></th><th>In the file</th><th>On one.solar</th><th></th></tr>${ROWS.map(([k, label]) => `<tr><td>${label}</td><td>${a[k]}</td><td>${b[k]}</td><td>${a[k] === b[k] ? '✓' : '✗'}</td></tr>`).join('')}
           <tr><td>Everything else, and the drawing</td><td colspan="2">compared</td><td>${all ? '✓' : '✗'}</td></tr></table>
           ${all ? '<p class="gwt-good"><b>It all matches the file.</b> The team can see it now.</p>' : '<p class="gwt-bad" role="alert"><b>It doesn\'t match the file.</b> Keep the file, and don\'t use this car until someone has looked at it.</p>'}
