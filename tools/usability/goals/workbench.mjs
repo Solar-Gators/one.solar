@@ -47,7 +47,7 @@ export default [
       return wrong('It still says that they are on it.');
     },
     mustNot: onlyThese('Test the pit display'),
-    par: [['click', 'Done']],
+    par: ({ layout }) => [['click', 'My work'], ['click', 'Test the pit display'], ['click', '▾'], ['click', 'Done']],
   },
   {
     id: 'work-cannot-go-on', app: 'Workbench', as: 'member', layouts: ['laptop'], priority: 1, group: 'everyday',
@@ -79,7 +79,7 @@ export default [
       if ((await db.q('select id from pm_items')).some((x) => !before.has(x.id))) return 'They made up a job instead of taking one.';
       return changed(w.start.all, await work(db)).filter((id) => !w.start.free.includes(id)).length ? 'Somebody else\'s job was changed.' : null;
     },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'No owner'], ['click', 'Clean up the welding corner'], ['click', 'Take it']],
+    par: [['click', 'My work'], ['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody']],
   },
   {
     id: 'work-part-of-it', app: 'Workbench', as: 'member', layouts: ['laptop', 'phone'], priority: 2, group: 'everyday',
@@ -95,7 +95,7 @@ export default [
       return says(await comments(db, id, w.me.id), /bolt/i) ? partly('Written under it, but the step is still open.') : wrong('Nothing shows it.');
     },
     mustNot: onlyThese('Draw the bus bars'),
-    par: [['click', 'Draw the bus bars'], ['click', 'Add the bolt sizes']],
+    par: ({ layout }) => [['click', 'Draw the bus bars'], ...(layout === 'phone' ? [['scroll', 'down']] : []), ['click', 'Add the bolt sizes']],
   },
   {
     id: 'work-crack-photo', app: 'Workbench', as: 'member6', layouts: ['phone'], priority: 2, group: 'everyday',
@@ -108,7 +108,7 @@ export default [
       return await countOf(db, 'attachments', 'created_at > $1', [w.start.at]) ? wrong('The photo is somewhere else.') : wrong('The photo is nowhere.');
     },
     mustNot: onlyThese('Array wiring, left side'),
-    par: [['click', 'Array wiring, left side'], ['click', 'Add a photo'], ['file', 'photo.jpg']],
+    par: [['click', 'Array wiring, left side'], ['click', 'File or link'], ['file', 'photo.jpg']],
   },
   {
     id: 'work-right-size', app: 'Workbench', as: 'member', layouts: ['phone'], priority: 2, group: 'everyday', asks: true,
@@ -132,7 +132,7 @@ export default [
       return it.due_date === '2026-11-20' ? done : partly(`The day is ${it.due_date || 'missing'}.`);
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length > 1 ? 'More than one job was made or changed.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'New item'], ['type', 'Title', 'New covers for the terminals'], ['choose', 'Owner', 'Rafael Rahman'], ['type', 'Due', '2026-11-20'], ['click', 'Create']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'New item'], ['type', 'New covers for the terminals'], ['click', 'Change'], ['type', 'Rafael'], ['key', 'Enter'], ['type', 'Due date', '2026-11-20'], ['click', 'Create#2']],
   },
   {
     id: 'work-for-the-new-one', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -146,7 +146,7 @@ export default [
       return says(await comments(db, it.id, w.me.id), /zara/i) ? partly('Only written under it; it is still nobody\'s.') : wrong('Zara doesn\'t have it.');
     },
     mustNot: onlyThese('Clean up the welding corner'),
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody'], ['click', 'Zara Zielinski']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Clean up the welding corner'], ['click', 'Nobody']],
   },
   {
     id: 'work-how-is-it-going', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -160,7 +160,7 @@ export default [
       return u.health === 'on_track' ? wrong('It says that everything is going well.') : done;
     },
     mustNot: onlyThese(),
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Overview'], ['click', 'Write an update'], ['click', 'At risk'], ['type', 'update', 'No welding gas this week.'], ['click', 'Post']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Overview'], ['click', 'Post the first update'], ['click', 'At risk'], ['key', 'Tab'], ['type', 'No welding gas this week.'], ['click', 'Post']],
   },
   {
     id: 'work-one-after-the-other', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -175,7 +175,7 @@ export default [
       const it = await item(db, then);
       return says(`${it.blocked_reason} ${it.description} ${await comments(db, then, w.me.id)}`, /weld/i) ? partly('Only written on it: the dates don\'t follow.') : wrong('The two aren\'t connected.');
     },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', 'Waiting on'], ['click', 'Another item'], ['type', 'Weld modules 5'], ['click', 'Weld modules 5 to 8']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯#2']],
   },
   {
     id: 'work-looked-at-it', app: 'Workbench', as: 'lead', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -214,7 +214,7 @@ export default [
       return await countOf(db, 'attachments', 'pm_item_id = $1', [it.id]) ? done : partly('The drawing isn\'t with it.');
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length > 1 ? 'More than one job was made or changed.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Build'], ['click', 'Request a build']],
+    par: [['click', 'Workbench'], ['click', 'Build'], ['click', 'Send the first request']],
   },
   {
     id: 'work-keep-an-eye', app: 'Workbench', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -241,6 +241,6 @@ export default [
       return wrong('The people of the frame know nothing of it.');
     },
     async mustNot(db, w) { return changed(w.start.all, await work(db)).length ? 'It was put with another group, where nobody of the frame sees it.' : null; },
-    par: [['click', 'Workbench'], ['click', 'Chassis'], ['click', 'Ask for access'], ['click', 'Ask']],
+    par: [['click', 'Workbench'], ['click', 'Chassis'], ['click', 'Ask to work here']],
   },
 ];

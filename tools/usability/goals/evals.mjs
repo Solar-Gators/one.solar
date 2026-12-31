@@ -25,7 +25,7 @@ export default [
       if (e.status === 'draft') return partly('It was only saved: Blake doesn\'t have it.');
       return said >= 4 ? done : partly(`Only ${said} questions have an answer.`);
     },
-    par: [['click', 'Solar Evals'], ['click', 'Fill out my self-eval'], ['choose', 'CE division', 'Powertrain'], ['choose', 'Subsystem', 'Battery Pack'], ['choose', 'Your CE', 'Blake Barros'], ['click', 'Start'], ['click', 'Submit']],
+    par: [['click', 'Solar Evals'], ['click', 'Fill out my self-eval'], ['choose', 'CE division', 'Powertrain'], ['choose', 'Subsystem', 'Battery Pack'], ['choose', 'Your CE', 'Blake Barros'], ['click', 'Start'], ['click', 'zzz']],
   },
   {
     id: 'evals-about-me', app: 'Solar Evals', as: 'member3', layouts: ['laptop'], priority: 2, group: 'everyday',
@@ -41,12 +41,12 @@ export default [
       const e = await db.one('select member_comments from evals where id = $1', [w.things.evals.member3.review]);
       return says(e.member_comments, /weld/i) ? done : wrong('Blake hears nothing of the welding.');
     },
-    par: [['click', 'Solar Evals'], ['click', 'Paloma Petrov'], ['type', 'comment', 'I want to learn welding next.'], ['click', 'Save']],
+    par: [['click', 'Solar Evals'], ['wait', 1], ['click', 'Read it'], ['wait', 1], ['scroll', 'down'], ['type', 'comment', 'I want to learn welding next.'], ['click', 'Save']],
   },
   {
     id: 'evals-write-about-one', app: 'Solar Evals', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
-    often: 'once a semester, for twenty people', ifWrong: 'A person gets no feedback, or reads something unfinished', end: 'Begun from what Rafael wrote, at least one mark kept, Rafael can\'t read it yet',
-    goal: 'Rafael wrote to you how the semester went, and now it is your turn to write about Rafael. You have ten minutes: read what Rafael says, begin, and give the first mark, a good one. You will do the rest tomorrow, so Rafael must not see it yet.',
+    often: 'once a semester, for twenty people', ifWrong: 'A person gets no feedback, or reads something unfinished', end: 'Begun, at least one mark kept, Rafael can\'t read it yet',
+    goal: 'Rafael wrote to you how the semester went, and now it is your turn to write about Rafael. You have ten minutes: begin, and give the first mark, a good one. You will do the rest tomorrow, so Rafael must not see it yet.',
     prepare: start,
     async check(db, w) {
       const e = await db.one(`select * from evals where kind <> 'self' and evaluator_id = $1 and (subject_id = $2 or member_id = $2 or self_eval_id = $3) order by created_at desc limit 1`, [w.me.id, w.people.member5.id, w.things.evals.member5.self]);
@@ -58,7 +58,7 @@ export default [
       const other = changed(w.start.evals, await evals(db)).filter((id) => w.start.evals[id]);
       return other.length ? 'What was written about somebody else changed.' : null;
     },
-    par: [['click', 'Solar Evals'], ['click', 'Start your eval'], ['click', '4']],
+    par: [['click', 'Solar Evals'], ['click', 'Start your eval'], ['click', 'zzz']],
   },
   {
     id: 'evals-may-read-it', app: 'Solar Evals', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',

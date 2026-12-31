@@ -50,7 +50,7 @@ export default [
       const other = Object.keys({ ...b, ...was }).filter((k) => !['Travel', 'Battery Pack'].includes(k) && Number(b[k]) !== Number(was[k]));
       return other.length ? `The money for ${other.join(', ')} changed too.` : null;
     },
-    par: [['click', 'Finances'], ['click', 'Budget'], ['click', 'Edit budgets'], ['click', 'Move money'], ['choose', 'From', 'Travel'], ['choose', 'To', 'Battery Pack'], ['type', 'Amount', '500'], ['click', 'Move']],
+    par: [['click', 'Finances'], ['click', 'Budget'], ['wait', 1], ['click', 'Edit budgets'], ['click', 'Move money'], ['choose', 'From', 'Travel'], ['type', 'To', 'Battery Pack'], ['type', 'Amount', '500'], ['click', 'Move it']],
   },
   {
     id: 'money-by-phone', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',
@@ -65,7 +65,7 @@ export default [
       return p.purchased_on === '2026-11-06' ? done : partly(`The day is ${p.purchased_on || 'missing'}.`);
     },
     async mustNot(db, w) { return changed(w.start.purchases, await photo(db, 'select id, description, amount, category from finance_purchases')).length > 1 ? 'It was put in twice, or something else changed.' : null; },
-    par: [['click', 'Finances'], ['click', 'Add'], ['type', 'What', 'Trailer rental'], ['type', 'Amount', '260'], ['choose', 'Category', 'Travel'], ['type', 'Date', '2026-11-06'], ['click', 'Save']],
+    par: [['click', 'Finances'], ['wait', 1], ['click', 'Add a purchase'], ['type', 'What was bought', 'Trailer rental'], ['type', 'Cost', '260'], ['type', 'Date', '2026-11-06'], ['type', 'Category', 'Travel'], ['click', 'Add it']],
   },
   {
     id: 'money-came-in', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',
@@ -120,7 +120,7 @@ export default [
       return day ? partly('The day is there, but not what they said.') : wrong('Nothing was written down.');
     },
     mustNot: onlyCard('Osprey Energy'),
-    par: [['click', 'Sponsors'], ['click', 'Log contact'], ['type', 'said', 'They want to see the car first.'], ['type', 'again', '2026-11-25'], ['click', 'Save']],
+    par: [['click', 'Sponsors'], ['click', 'Osprey Energy'], ['click', 'Log contact'], ['type', 'What happened', 'They want to see the car first.'], ['type', 'Another day', '2026-11-25'], ['click', 'Save']],
   },
   {
     id: 'sponsor-gave-our-word', app: 'Sponsors', as: 'sponsors', layouts: ['laptop'], priority: 2, group: 'money',
@@ -135,7 +135,7 @@ export default [
       return ['2026-11-30', '2026-12-01'].includes(p.due_on) ? done : partly(`The day is ${p.due_on || 'missing'}.`);
     },
     mustNot: onlyCard('Sunrise Composites'),
-    par: [['click', 'Sponsors'], ['click', 'Sunrise Composites'], ['click', 'Add a promise'], ['type', 'What', 'Their name on the trailer'], ['type', 'By', '2026-12-01'], ['click', 'Add']],
+    par: [['click', 'Sponsors'], ['click', 'Sunrise Composites'], ['click', 'Add a promise'], ['type', 'e.g. Logo on the car', 'Their name on the trailer'], ['click', 'By when?'], ['type', 'By when', '2026-12-01'], ['click', 'Add']],
   },
   {
     id: 'sponsor-paid', app: 'Sponsors', as: 'sponsors', layouts: ['laptop'], priority: 2, group: 'money',
@@ -149,6 +149,6 @@ export default [
       return !c.received_on || c.received_on === '2026-11-10' ? done : partly(`The day is ${c.received_on}.`);
     },
     mustNot: onlyCard('Magnolia Plastics'),
-    par: [['click', 'Sponsors'], ['click', 'Magnolia Plastics'], ['click', 'Received'], ['click', 'Save']],
+    par: [['click', 'Sponsors'], ['click', 'Magnolia Plastics'], ['click', 'Received'], ['click', 'Mark received']],
   },
 ];

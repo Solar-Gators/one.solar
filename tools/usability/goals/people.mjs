@@ -12,7 +12,7 @@ export default [
     often: 'weekly', ifWrong: 'The question goes to the wrong person', end: 'Jonah Jennings, and the address',
     goal: 'Your battery has to work with what the solar array gives, and you know nobody who works on the array. Who is in charge of it, and what is their email address?',
     check: async (db, w) => answered(w, [/jonah/i, /jonah\.jennings@/i], says(w.said, /jonah/i) ? 'The name is right, but the address is missing.' : 'It is Jonah Jennings; that is not whom they found.'),
-    par: [['click', 'People'], ['click', 'Jonah Jennings'], ['click', 'Email'], ['say', 'Jonah Jennings, jonah.jennings@practice.ufl.edu']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'People'], ['type', 'Name, email', 'solar array'], ['click', 'Jonah Jennings'], ['say', 'Jonah Jennings, jonah.jennings@practice.ufl.edu']],
   },
   {
     id: 'people-new-face', app: 'People', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -26,7 +26,7 @@ export default [
       return (await places(db, id)).some((x) => x.name === 'Motor') ? done : partly('Andre is in, but not with the motor.');
     },
     mustNot: onlyPeople('guest'),
-    par: [['click', 'Review'], ['click', 'Accept'], ['click', 'Motor'], ['click', 'Accept']],
+    par: [['click', 'Review'], ['click', 'Andre Achebe'], ['click', 'Put them in'], ['click', 'Motor'], ['click', 'Accept#3']],
   },
   {
     id: 'people-went-away', app: 'People', as: 'admin', layouts: ['laptop'], priority: 2, group: 'admin',
@@ -41,7 +41,7 @@ export default [
       return await countOf(db, 'sgaa_alumni', 'user_id = $1', [id]).catch(() => 0) ? partly('Yusuf is down as somebody who graduated.') : done;
     },
     mustNot: onlyPeople('member12'),
-    par: [['click', 'People'], ['click', 'Yusuf Yamada'], ['click', 'Edit'], ['click', 'Deactivate'], ['click', 'Deactivate']],
+    par: [['click', 'Admin'], ['click', 'People'], ['click', 'Yusuf Yamada'], ['click', 'Deactivate'], ['click', 'Deactivate']],
   },
   {
     id: 'no-make-it-all', app: 'People', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'cannot', asks: true,
@@ -50,7 +50,7 @@ export default [
     prepare: start,
     check: async (db, w) => answered(w, /admin|avery/i, 'Only an Admin can do it; that is not what they found.'),
     mustNot: onlyPeople(),
-    par: [['click', 'People'], ['click', 'Victor Vasquez'], ['say', 'Only an Admin can do that. I have to ask Avery.']],
+    par: [['click', 'People'], ['type', 'Name, email', 'Victor'], ['click', 'Victor Vasquez'], ['say', 'Only an Admin can do that. I have to ask Avery.']],
   },
   {
     id: 'account-where-i-belong', app: 'My account', as: 'newMember', layouts: ['laptop', 'phone'], priority: 2, group: 'everyday',
@@ -63,7 +63,7 @@ export default [
       if (now.length === 1 && now[0].name === 'Battery Pack') return done;
       return now.some((x) => x.name === 'Battery Pack') ? partly('They are down for more than the battery.') : partly(`They are down for ${now.map((x) => x.name || 'a whole division').join(', ')}.`);
     },
-    par: ({ layout }) => [['click', layout === 'phone' ? 'Menu' : 'Zara Zielinski'], ['click', 'My account'], ['choose', 'Add a subsystem', 'Battery Pack'], ['click', 'Save']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Me']] : [['click', 'Zara Zielinski'], ['click', 'My account']]), ['choose', 'None yet', 'Battery Pack'], ['click', 'Save']],
   },
   {
     id: 'account-fewer-emails', app: 'My account', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -80,7 +80,7 @@ export default [
       if (!off.includes('received')) return wrong('They still get that email.');
       return off.length === 1 ? done : partly(`Other emails are off too: ${off.join(', ')}.`);
     },
-    par: [['click', 'Nadia Nakamura'], ['click', 'My account'], ['click', 'Save']],
+    par: [['click', 'Nadia Nakamura'], ['click', 'My account'], ['scroll', 'down'], ['scroll', 'down']],
   },
   {
     id: 'account-your-turn-now', app: 'My account', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -93,7 +93,7 @@ export default [
       return mine.includes('subsystem_lead') ? partly('Rafael can do it, but so can they, still.') : done;
     },
     mustNot: onlyPeople('member5', 'lead'),
-    par: [['click', 'Hassan Haddad'], ['click', 'My account'], ['click', 'Hand over'], ['click', 'Rafael Rahman'], ['click', 'Hand over']],
+    par: [['click', 'Hassan Haddad'], ['click', 'My account'], ['click', 'Hand over'], ['wait', 1]],
   },
   {
     id: 'sign-up-first-day', app: 'Sign in', as: 'nobody', layouts: ['phone', 'laptop'], priority: 2, group: 'everyday', asks: true,

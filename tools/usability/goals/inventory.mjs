@@ -28,7 +28,7 @@ export default [
     often: 'daily', ifWrong: 'It is bought again, or an hour of looking', end: 'Says that there are seven, in Cabinet B',
     goal: 'You need Kapton tape right now. Does the team have any, and where is it?',
     check: async (db, w) => answered(w, [/cabinet b|electrical/i], 'It is in Cabinet B; that is not what they found.', /\bno tape|don't have|none/i),
-    par: [['click', 'Inventory'], ['type', 'Find something', 'Kapton'], ['say', 'Yes, 7 rolls in Cabinet B: electrical.']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Inventory'], ['wait', 1], ['type', 'Find something', 'Kapton'], ['say', 'Yes, 7 rolls in Cabinet B: electrical.']],
   },
   {
     id: 'parts-into-the-cabinet', app: 'Inventory', as: 'shopkeeper', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -59,7 +59,7 @@ export default [
       return n === 8 ? done : wrong(`The site says ${n}.`);
     },
     mustNot: onlyPart('Aluminum tube 1 inch, 6 ft'),
-    par: [['click', 'Inventory'], ['type', 'Find something', 'aluminum tube'], ['click', 'Add 1'], ['click', 'Add 1']],
+    par: ({ layout }) => [...(layout === 'phone' ? [['click', 'Apps']] : []), ['click', 'Inventory'], ['wait', 1], ['type', 'Find something', 'aluminum tube'], ['click', 'Add 1'], ['click', 'Add 1']],
   },
   {
     id: 'parts-nearly-out', app: 'Inventory', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden',
