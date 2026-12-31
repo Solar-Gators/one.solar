@@ -126,7 +126,7 @@ export function cheatsIn(transcript, id, folder) {
 export function onlyHands(command, id = '[\\w-]+') {
   const words = [];
   const bare = String(command || '').trim().replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (m) => { if (m[0] === '"' && /\$\(|`/.test(m)) return m; words.push(m); return `\u0001${words.length - 1}\u0001`; });
-  const calm = bare.replace(/\s+2>\s*(?:&1|\/dev\/null)/g, '').replace(/\s*\|\s*(?:head|tail)(?:\s+-(?:n\s*|c\s*)?\d+)?(?=\s*(?:&&|;|\n|$))/g, '');
+  const calm = bare.replace(/\s+2>\s*(?:&1|\/dev\/null)/g, '').replace(/\s*\|\s*(?:(?:head|tail)(?:\s+-(?:n\s*|c\s*)?\d+)?|sed\s+-n\s+\u0001(\d+)\u0001)(?=\s*(?:&&|;|\n|$))/g, (all, k) => (k === undefined || /^['"][\d,$]+p['"]$/.test(words[k]) ? '' : all));
   const parts = calm.split(/\s*(?:&&|;|\n)\s*/).filter(Boolean).map((p) => p.replace(/\u0001(\d+)\u0001/g, (_, k) => words[k]));
   if (!parts.length || /[|<>`]|\$\(|&(?!&)/.test(calm.replace(/&&/g, ''))) return false;
   const home = /^cd\s+(["']?)[^"'$`]*[\\/]ut[\\/]?\1$/.test(parts[0]);
