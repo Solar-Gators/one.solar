@@ -8,7 +8,7 @@ import { inv } from '../../inventory/api.js';
 import { soundsLikeChemical, guessUnit, plainQty, datedLot, isChemical } from '../../inventory/simple.js';
 import { countLists, stepped, COUNTED_DAYS } from '../../inventory/shelfCount.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
-import { loadBase, invalidate, header, needsDatabase, can, itemHref, newOpId } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, can, itemHref, newOpId, starRequired } from './kit.js';
 import { placeField, bindPlace, placeNamed } from './place.js';
 import { unitOptions } from './arrive.js';
 import { addPreset, categoryNamed } from './presetList.js';
@@ -69,6 +69,7 @@ export async function renderInvFirstCount(el, ctx) {
     </form></section>
     <section class="card first-count" data-new hidden><div class="card-head"><h2>Added just now</h2><span class="muted small" data-total></span></div><ul class="plain-list first-list" data-added></ul></section>`;
   const f = el.querySelector('form');
+  starRequired(f);
   const readPlace = bindPlace(f, b);
   let touched = {};
   let op = newOpId();

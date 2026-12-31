@@ -86,7 +86,7 @@ If the Chief Engineer requests changes, the request appears at the top of **Requ
 **Bought something at a competition? (172)** While the Treasurer has a competition open, **+ Create → I bought something** is there for everyone on the team, and during the trip there is a line for it on Home. The rest of the year neither shows. It's made for a phone at the track:
 - Take a photo of the receipt, type the amount and what it was, pick a kind, say whether you paid or the **team card** did, and press **Add it**. The shop and another day are optional. In a hurry? A photo alone is enough: it says **How much?** until you add the amount, and isn't counted before.
 - **No signal?** It's kept on your phone, with its photo, and says **Not sent yet**. It goes by itself when the page is open and there is a connection again; Home reminds you. If it's something other than the connection, it says what, and the next try waits longer each time (30 seconds up to 5 minutes). **Try again** sends it at once. Sent twice, it's still one purchase. What you typed and didn't add yet is kept as well. Signing out asks first while something isn't sent: after that nothing of it is left on the device.
-- Under the form is what you bought, what you are owed and what's missing. Press one to change it, add a receipt or delete it (with Undo), until you are paid back. Every change is in its History.
+- Under the form is what you bought, what you are owed and what's missing. It says who to ask: the Treasurer, who gets the department to pay you back, which takes a while. Press one to change it, add a receipt or delete it (with Undo), until you are paid back. Every change is in its History.
 - Nobody has to approve it, until the amount the Treasurer set for the trip is used up. Then it says **Waiting for approval**, and Chief Engineers and the Treasurer find it with the other requests. You are paid back once its receipt is there.
 - **Changing it after somebody approved it:** the shop, the day, a receipt or a smaller amount is fine. Anything else (what it was, the kind, a higher amount) is approved again. From the team card to your own money always asks, and one that was sent back always goes back to them.
 - Once you're paid back it stays as it is, its receipt too. It always stays with whoever bought it, also when they hand over their role, and it's deleted only here, not with **Withdraw**.
@@ -112,7 +112,9 @@ On a wide screen the card beside the form keeps the total in view, with who appr
 
 Left before saving? A new request you didn't save or submit is kept on that device for 30 days: open **New request** again to carry on, or **Start over**.
 
-Changed your mind? Open a submitted request and click **Withdraw request** to turn it back into a draft. Drafts and requests sent back for changes can be deleted. A draft is seen only by its requester and by the people who approve or place orders.
+Changed your mind? Open a submitted request and click **Withdraw request** to turn it back into a draft. Drafts and requests sent back for changes can be deleted. Approved already? Open **Don't need it any more? Cancel it** on your request and say why (179). Whoever approved it and the Treasurer are told, and it stops counting toward the budget; only the Treasurer can put it back. This works for requests of this season until the Treasurer sends them to the department. After that the page says whom to ask instead, and once it's ordered it's too late.
+
+**Sent back with a question?** On the request, write under **Your answer** and press **Answer and send again** (179). Nothing else on the request changes. If whoever approves asked something new in the meantime, the page shows that first and keeps what you typed. Your answer is a comment that whoever asked hears about, and it stands under the question at the top until somebody decides. If something has to change, use **Edit request** as before. A draft is seen only by its requester and by the people who approve or place orders.
 
 **Watchers:** anyone can click **Watch** on a request to get an email / Teams message whenever its status changes (submitted, approved, sent back, rejected, ordered, received). The requester and leads can also add other people, e.g. a subsystem lead or a teammate waiting on the part. On **Requests**, the "Requests I watch" filter lists them.
 
@@ -343,6 +345,7 @@ Once your leads turn them on (**Admin → one.solar → Notifications**), the si
 | Approved | The requester, and the Treasurer ("ready to order") |
 | Changes requested / Rejected | The requester, with the comment |
 | Ordered / Received | The requester |
+| Cancelled by the person who asked for it (179) | Whoever approved it, and the Treasurer |
 | Any status change | Everyone watching the request |
 
 **In the Inbox (113, 152):** approved and ordered are also in **Inbox → Updates**, for the requester. So are rejected, cancelled and arrived, with who, why or where it is, for the requester and everyone watching. If the order is put back, the line goes away, or says so if you had read it. Several orders changed in one go are one line. Whoever owns unfinished Workbench items waiting on a rejected or cancelled order (the Space's lead when nobody owns them) reads "This part isn't coming", and so does the item's page. Each kind has a tick box under **Inbox** on My account; turning email off doesn't turn it off there.

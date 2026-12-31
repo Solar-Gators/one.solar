@@ -5,7 +5,7 @@
 import { esc, takeFlash, setFlash, moreMenu } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { locationAndChildren } from '../../inventory/core.js';
-import { loadBase, invalidate, header, needsDatabase, qty, itemHref, locHref, locLabel, can, stockDialog, lotLabel, lotProblem } from './kit.js';
+import { loadBase, invalidate, header, needsDatabase, qty, itemHref, locHref, locLabel, can, stockDialog, lotLabel, lotProblem, myStart } from './kit.js';
 import { loadHistory, historyList, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
 
@@ -21,7 +21,7 @@ export async function renderInvLocation(el, ctx) {
     return;
   }
   const ids = locationAndChildren(id, b.locations);
-  const [stock, history, prefs] = await Promise.all([inv.stock({ locationIds: ids }), loadHistory({ locationId: id }, 40), inv.myPrefs().catch(() => null)]);
+  const [stock, history, prefs] = await Promise.all([inv.stock({ locationIds: ids }), loadHistory({ locationId: id }, 40), myStart()]);
   const lotIds = [...new Set(stock.map((s) => s.lot_id).filter(Boolean))];
   const lots = lotIds.length ? (await inv.allLots()).filter((l) => lotIds.includes(l.id)) : [];
   const lotById = new Map(lots.map((l) => [l.id, l]));

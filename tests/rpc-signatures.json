@@ -1264,6 +1264,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "answer_request": {
+  "args": "p_id uuid, p_answer text, p_question uuid",
+  "returns": "text",
+  "anon": false
+ },
  "answer_season": {
   "args": "p_answer text, p_user uuid",
   "returns": "void",
@@ -2322,6 +2327,11 @@
  "my_first_week": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "my_form_subsystem": {
+  "args": "",
+  "returns": "text",
   "anon": false
  },
  "my_inbox": {

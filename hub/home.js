@@ -898,7 +898,8 @@ function drawEditing() {
   $('#apps').innerHTML = `<div class="edit-bar card" role="region" aria-label="Editing the home screen">
       <div class="edit-intro"><strong>Editing the home screen</strong>
         <div class="muted small">Drag cards to move them, within or between sections (or use ↑ ↓). ✎ Edit a card to rename it,
-        change its icon or choose who sees it. Everyone sees your changes once you save.</div></div>
+        change its icon or choose who sees it. Everyone sees your changes once you save.</div>
+        <div class="small edit-banner">A message for everyone? <a href="${esc(appUrl('admin/#/admin/text'))}">Banner &amp; messages</a></div></div>
       <div class="edit-actions">
         <button type="button" class="btn btn-sm" id="add-link">+ Add a link</button>
         <button type="button" class="btn btn-sm" id="add-section">+ Add a section</button>

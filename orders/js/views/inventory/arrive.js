@@ -18,12 +18,12 @@ const UNITS = [['ea', 'pieces'], ['bottle', 'bottles'], ['can', 'cans'], ['tube'
 export const unitOptions = (selected) => UNITS.map(([v, l]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${l}</option>`).join('');
 const today = () => new Date().toLocaleDateString('en-CA');
 
-function lineRow(l, b, items) {
+function lineRow(l, b, items, here) {
   const match = matchLine(l, items);
   const chem = soundsLikeChemical(l.item_name);
   const id = esc(l.line_id);
   return `<li class="arrive-line" data-line="${id}">
-    <label class="arrive-pick"><input type="checkbox" data-here checked> <strong>${esc(l.item_name || 'Item')}</strong></label>
+    <label class="arrive-pick"><input type="checkbox" data-here ${here ? 'checked' : ''}> <strong>${esc(l.item_name || 'Item')}</strong></label>
     <label class="arrive-qty"><input type="number" data-qty inputmode="decimal" min="0" step="any" value="${esc(fmtNum(l.outstanding).replace(/,/g, ''))}" aria-label="How many ${esc(l.item_name)} came"> of ${esc(fmtNum(l.outstanding))}</label>
     <div class="arrive-as"><select data-as aria-label="Add ${esc(l.item_name)} to">
         <option value="new" ${match ? '' : 'selected'}>New item in inventory</option>
@@ -38,13 +38,14 @@ function lineRow(l, b, items) {
 
 /**
  * Open the window for one request ({ id, request_number }). Resolves with { added, skipped, left, status } or null if
- * cancelled.
+ * cancelled. When some of the order was marked as here, only that is ticked; all: "All of it is here" was pressed, so everything is.
  */
-export async function arriveDialog(request) {
+export async function arriveDialog(request, { all = false } = {}) {
   const [b, lines, stock] = await Promise.all([loadBase({ fresh: true }), inv.orderLines(request.id, true), inv.stock()]);
   const items = b.items.filter((i) => i.status !== 'archived').sort((x, y) => x.name.localeCompare(y.name));
   // Everything is in Inventory already (e.g. after "Undo received"): only the order is left to mark (096)
   if (!lines.length) return { added: 0, skipped: 0, left: 0, already: true, status: await inv.finishOrder(request.id) };
+  const marked = !all && lines.some((l) => l.arrived_on) && !lines.every((l) => l.arrived_on);
   const homeOf = (as) => (b.itemById.has(as) ? putInto(b.itemById.get(as), stock) : null);   // a known item's usual place
   const done = new Map(); // line id → what happened (kept if a later line fails and they try again)
   const ops = new Map(lines.map((l) => [l.line_id, newOpId()]));
@@ -77,8 +78,8 @@ export async function arriveDialog(request) {
     title: `${esc(request.request_number)} arrived`,
     wide: true,
     submit: 'Add to inventory',
-    body: `<p class="hint">Untick anything that hasn't come yet.</p>
-      <ul class="arrive-lines">${lines.map((l) => lineRow(l, b, items)).join('')}</ul>
+    body: `<p class="hint">${marked ? 'Ticked is what was marked as here. Tick the rest once it comes.' : 'Untick anything that hasn\'t come yet.'}</p>
+      <ul class="arrive-lines">${lines.map((l) => lineRow(l, b, items, !marked || !!l.arrived_on)).join('')}</ul>
       ${placeField(b, { label: 'Where do the new things go?' })}`,
     onOpen: (f) => {
       f.closest('dialog').classList.add('arrive-dialog');

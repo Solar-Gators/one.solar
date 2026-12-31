@@ -243,9 +243,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
   width: max-content; max-width: min(640px, calc(100vw - 24px)); padding: 9px 10px 9px 16px; border-radius: var(--r-lg); background: #0b2545; color: #fff;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .25); font-size: var(--fs-base); animation: os-toast-in .18s ease-out; }
 .os-toast.is-bad { background: #b42318; }
-.os-toast-undo { white-space: nowrap; border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: #fff; border-radius: var(--r); padding: 4px 12px; min-height: 0;
+.os-toast :is(.os-toast-undo, .os-toast-also) { white-space: nowrap; border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: #fff; border-radius: var(--r); padding: 4px 12px; min-height: 0;
   font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
-.os-toast-undo:hover { background: rgba(255, 255, 255, .12); }
+.os-toast :is(.os-toast-undo, .os-toast-also):hover { background: rgba(255, 255, 255, .12); }
 .os-toast.has-go { flex-wrap: wrap; gap: 6px 12px; }
 .os-toast-next { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .os-toast-go { min-width: 0; max-width: 320px; padding: 4px 12px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .45); border-radius: var(--r); color: #fff; font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
