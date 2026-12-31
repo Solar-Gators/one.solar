@@ -59,6 +59,8 @@ alter table public.ai_abilities add constraint ai_abilities_many_do check (many 
 update public.ai_abilities set many = '{}' where name in ('record_watch', 'workbench_change_item', 'workbench_link_items', 'workbench_link_record', 'inventory_take', 'inventory_put_back', 'inventory_move',
   'inventory_save_part', 'inventory_save_lot', 'orders_budget_line', 'events_save_shift', 'sponsors_contact');
 update public.ai_abilities set many = '{changes.ask_approval}' where name = 'workbench_change_item';
+-- one entry is one shift: a repeat would make a whole series of each
+update public.ai_abilities set many = '{repeat}' where name = 'events_save_shift';
 
 -- What makes something new. Not what goes back and forth, and not "take one": said twice, that can be meant twice.
 update public.ai_abilities a set makes = x.makes from (values ('workbench_create_items', ''), ('workbench_copy_item', ''), ('workbench_date', 'id'), ('workbench_team_date', 'id'), ('events_save', 'event'), ('events_save_shift', 'shift'),

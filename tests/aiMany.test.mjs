@@ -268,6 +268,11 @@ await test('dependencies, links, shifts, budget lines: each says what was there'
   const plan = await t.does(lea, 'events_save_schedule', { title: 'M plan', how: 'give_out', ask: { everyone: true } });
   const s = await many(lea, 'events_save_shift', [9, 13].map((h) => ({ schedule: plan.id, label: `At ${h}`, start: `2030-05-04 ${String(h).padStart(2, '0')}:00`, end: `2030-05-04 ${h + 3}:00` })));
   assert.equal(s.did.length, 2, J(s));
+  const row = { schedule: plan.id, start: '2030-06-01 09:00', end: '2030-06-01 12:00' };
+  const series = (await list(lea, 'events_save_shift', [{ ...row, repeat: { every: 'daily', until: '2030-06-20' } }, { ...row, label: 'One' }])).data;
+  assert.deepEqual([series.did.length, series.refused[0].n], [1, '1'], 'one entry is one shift, never a series');
+  assert.equal((await one(`select count(*)::int c from ev_events where schedule_id = $1 and starts_at > '2030-05-20'`, [plan.id])).c, 1);
+  await db.query(`delete from ev_events where schedule_id = $1 and starts_at > '2030-05-20'`, [plan.id]);
   const c = await many(lea, 'events_save_shift', [{ shift: s.did[0].id, place: 'Shop', roles: [{ role: 'Driver', at_least: 1 }] }]);
   assert.equal(c.did[0]?.was.roles[0].role, 'Anyone', J(c));
   assert.equal((await one(`select count(*)::int c from ev_events where schedule_id = $1`, [plan.id])).c, 2);
