@@ -201,7 +201,7 @@ export function say(i) {
   if (!i.n) return cut(i.words, 220);
   const name = i.words || i.label;
   const out = [`[${i.n}] ${i.kind}`];
-  if (name) out.push(`"${cut(name, 90)}"`);
+  if (name) out.push(`"${cut(name, i.kind === 'area' ? 45 : 90)}"`);   // (what an area holds is listed below it)
   if (i.select) out.push(`shows "${cut(i.value, 50)}"`);
   else if (i.value) out.push(`contains "${cut(i.value, 80)}"`);
   else if (i.value === '') out.push(i.hint ? `(empty, in grey: ${cut(i.hint, 60)})` : '(empty)');

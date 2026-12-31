@@ -96,7 +96,7 @@ async function fakeSnapshot() {
 }
 
 // The browser tests: each browser's database is here instead of in its pages (tools/fake-databases.mjs says why).
-const here = FAKE && process.env.PRACTICE_DB === 'server' ? databases(fakeSnapshot) : null;
+const here = FAKE && process.env.PRACTICE_DB === 'server' ? databases(fakeSnapshot, TEAM ? { ahead: false, forgetAfter: 3_600_000 } : {}) : null;
 const bodyOf = async (req) => { const parts = []; for await (const p of req) parts.push(p); return Buffer.concat(parts).toString('utf8'); };
 
 createServer(async (req, res) => {
