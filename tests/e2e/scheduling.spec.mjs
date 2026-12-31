@@ -77,6 +77,20 @@ test.describe('scheduling', () => {
     await page.mouse.up();
     await expect(page.locator('#ev-mine .ev-slot.is-free')).toHaveCount(4);
     await expect(page.locator('[data-saved]')).toHaveText('Saved');
+    // On a phone "Saving…" gets a line of its own: the grid must not move under the finger (a second tap then cleared the first)
+    const size = page.viewportSize();
+    for (const width of [390, 375, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      const tops = await page.evaluate(() => {
+        const [say, grid] = [document.querySelector('[data-saved]'), document.querySelector('#ev-mine')];
+        const was = say.textContent;
+        const all = ['', 'Saving…', 'Saved'].map((words) => ((say.textContent = words), grid.getBoundingClientRect().top));
+        say.textContent = was;
+        return all;
+      });
+      expect(new Set(tops).size, `${width} wide: ${tops}`).toBe(1);
+    }
+    await page.setViewportSize(size);
     // It's no longer waiting on them
     await open(page, '/events/#/events', '.ev-head');
     await expect(page.locator('.ev-needs')).toHaveCount(0);

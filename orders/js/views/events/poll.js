@@ -312,7 +312,7 @@ export async function renderPoll(el, ctx) {
           ${asked && open && p.allow_maybe ? `<div class="pm-seg" role="group" aria-label="Brush"><button type="button" class="is-on" data-brush="${FREE}" aria-pressed="true">Free</button><button type="button" data-brush="${MAYBE}" aria-pressed="false">Maybe</button></div>` : ''}</div>
         ${!asked ? '<p class="muted">You aren\'t asked in this poll.</p>'
           : !open ? `<p class="muted">${p.event_id ? 'It\'s decided.' : 'This poll is closed.'} Your answers are shown below.</p>${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : '', '', ''], { label: 'Your times' })}`
-          : `<p class="hint">Drag to paint the times you're free${p.allow_maybe ? ' (Maybe: if it has to be)' : ''}. Start on a painted slot to clear. Saved as you go. <span data-saved aria-live="polite"></span></p>
+          : `<p class="hint">Drag to paint the times you're free${p.allow_maybe ? ' (Maybe: if it has to be)' : ''}. Start on a painted slot to clear. Saved as you go. <span class="ev-saved" data-saved aria-live="polite"></span></p>
             ${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : '', '', ''], { label: 'Your times' })}
             <div class="ev-poll-mine-foot"><input type="text" name="note" maxlength="300" value="${esc(note)}" placeholder="A note for the organizer (optional)" aria-label="Note"></div>`}
         <div class="ev-legend"><span><i class="is-free"></i> Free</span>${p.allow_maybe ? '<span><i class="is-maybe"></i> Maybe</span>' : ''}</div>
