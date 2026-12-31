@@ -57,6 +57,7 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await signUp(page, { name: 'Mo Member', email: 'mo-member@ufl.edu', password: 'fake-only-palette-pass-2' }, ['member']);
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
   await sql(page, `insert into sponsor_cards (name, stage, season) values ('Zephyr Sponsor Co', 'prospect', ${season})`);
+  await open(page, '/', '.os-side');   // the home screen knows what the Admins show
   await open(page, '/orders/', '.home-head');
   await page.keyboard.press('Control+k');
   await pal(page).locator('input').fill('zephyr');
@@ -66,6 +67,15 @@ test('someone without Sponsors access finds requests but not sponsors', async ({
   await expect(pal(page).locator('.os-pal-no')).toHaveText("You don't have permission to view Finances. If you think you should, ask an Admin.");
   await expect(pal(page)).not.toContainText('Nothing matches');
   await pal(page).locator('input').fill('vault');
+  await expect(pal(page)).toContainText('Nothing matches');
+  await expect(pal(page).locator('.os-pal-no')).toHaveCount(0);
+  // taken off the home screen by an Admin: then the search doesn't speak of it either
+  await sql(page, `insert into app_settings (key, value) values ('onesolar', '{"cards": {"finances": {"show": "hidden"}}}') on conflict (key) do update set value = excluded.value`);
+  await open(page, '/', '.os-side');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('onesolar:apps')).off)).toEqual(['finances']);
+  await open(page, '/orders/', '.home-head');
+  await page.keyboard.press('Control+k');
+  await pal(page).locator('input').fill('budget');
   await expect(pal(page)).toContainText('Nothing matches');
   await expect(pal(page).locator('.os-pal-no')).toHaveCount(0);
   for (const words of ['admin users', 'approval rules', 'stop emails']) {   // and no team settings, whatever they type
@@ -131,5 +141,31 @@ test('a wire, a plug and a box of the current car are found, and open in GatorWi
   await expect(page.locator('.gw-side')).toContainText('Fan plug');
   await go('rear box', 'Rear box');
   await expect(page.locator('.gw-here')).toHaveAttribute('data-cell-id', 'cell-ZONE-001');
+
+  // a big drawing takes its time: the rest is there meanwhile, and the row Enter would open stays the same
+  const season = `(select value ->> 'season' from app_settings where key = 'general')`;
+  await sql(page, `insert into requests (request_number, title, status, season, requester) values ('SG27-901', 'Battery screws', 'Submitted', ${season}, 'Win Wire')`);
+  await sql(page, `insert into ev_events (title, starts_at, ends_at) values ('Battery evening', now() + interval '2 days', now() + interval '2 days 1 hour')`);
+  await open(page, '/orders/', '.home-head');
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rpc = supabase.rpc.bind(supabase), wait = new Promise((ok) => { window.letGo = ok; });
+    supabase.rpc = (fn, ...a) => (fn === 'gw_search' ? wait.then(() => rpc(fn, ...a)) : rpc(fn, ...a));
+  });
+  await page.keyboard.press('Control+k');
+  await pal(page).locator('input').fill('battery');
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'Battery screws' })).toBeVisible();
+  await expect(pal(page).locator('.os-pal-group', { hasText: 'Wiring' })).toHaveCount(0);
+  await pal(page).locator('.os-pal-row', { hasText: 'Battery evening' }).hover();
+  const on = pal(page).locator('.os-pal-row[aria-selected="true"]');
+  await expect(on).toContainText('Battery evening');
+  await page.evaluate(() => window.letGo());
+  await expect(pal(page).locator('.os-pal-group', { hasText: 'Wiring' })).toBeVisible();
+  await expect(on).toContainText('Battery evening');
+  await page.keyboard.press('Escape');
+
+  // a link that isn't one doesn't break the page
+  await open(page, '/gatorwire/#show=%', '.studio-shell');
+  await expect(page.getByPlaceholder(/Find a part/)).toHaveValue('%');
   expect(problems).toEqual([]);
 });

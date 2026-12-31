@@ -401,6 +401,47 @@ test('a save that fails is said, kept in this browser, and sent later, even afte
   await expect.poll(async () => (await stored(page)).connectors.find((c) => c.id === 'J-001').overrides?.manufacturer?.value, { timeout: 60_000 }).toBe('Deutsch');
 });
 
+test('a link from the search to something of another car, or this one: what isn\'t saved yet, or half typed, isn\'t lost', async ({ page }) => {
+  const problems = await team(page);
+  await by(page, LEAD.email, 'gw_start', ['Demo Car 6', null, 'file', null, text()]);   // the newest: the one the search looks at
+  const [{ id }] = await sql(page, `select id from gw_cars where name = 'Demo Car 5'`);
+  const car5 = async () => { await page.evaluate((x) => localStorage.setItem('gatorwire:open', x), id); await become(page, LEAD.email); await expect(page.locator('.gwt-car')).toContainText('Demo Car 5'); await expect(state(page)).toHaveText('Saved'); };
+  const jump = (to) => page.evaluate((x) => { location.hash = `#show=${x}`; }, to);
+  const maker = async (what) => (await stored(page)).connectors.find((c) => c.id === what).overrides?.manufacturer?.value;
+
+  // half typed in car 5, then the link: car 6 opens, and car 5 has the word
+  await car5();
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Deutsch');
+  await jump('J-003');
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 6');
+  await expect(page.locator('.gw-side')).toContainText('Fan plug');
+  expect(await maker('J-001')).toBe('Deutsch');
+
+  // it can't be saved now: it stays in this browser, and is there when car 5 is opened again
+  await car5();
+  await shape(page, 'J-001').click();
+  await page.evaluate(() => localStorage.setItem('sg-fake-fail', 'gw_save'));
+  await side(page, 'Maker').fill('Molex');
+  await jump('J-003');
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 6');
+  await expect(page.locator('.gw-side')).toContainText('Fan plug');
+  await page.evaluate((x) => { localStorage.removeItem('sg-fake-fail'); localStorage.setItem('gatorwire:open', x); }, id);
+  await open(page, '/gatorwire/', '.studio-shell');
+  await expect(page.locator('.gwt-car')).toContainText('Demo Car 5');
+  await expect.poll(() => maker('J-001'), { timeout: 60_000 }).toBe('Molex');
+
+  // and within the same car the page only moves on
+  await sql(page, `delete from gw_cars where name = 'Demo Car 6'`);
+  await car5();
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('Amphenol');
+  await jump('J-003');
+  await expect(page.locator('.gw-side')).toContainText('Fan plug');
+  await expect.poll(() => maker('J-001'), { timeout: 30_000 }).toBe('Amphenol');
+  expect(problems.filter((p) => !/gw_save|sg-fake-fail|500|400/.test(p))).toEqual([]);
+});
+
 test('access that ends, or a car that gets locked, while someone is editing: their work isn\'t lost', async ({ page }) => {
   await team(page);
   await sql(page, `insert into gw_editors (user_id) select id from profiles where email = 'vic@ufl.edu'`);

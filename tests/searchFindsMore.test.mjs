@@ -10,6 +10,7 @@ import { aiTeam } from './support/ai-team.mjs';
 import { busyProject, demoProject } from './support/gatorwire-demo.mjs';
 import { stem } from '../shared/find-words.js';
 import { noPermission, notOpenTo } from '../shared/commands-list.js';
+import { notOpen, notShown, rememberApps } from '../shared/remembered-apps.js';
 import { APPS } from '../hub/apps.js';
 
 const t = await aiTeam();
@@ -33,7 +34,8 @@ const member = await t.person('Mo Member', ['member']);
 const guest = await t.person('Gus Guest', ['guest'], { level: null });
 const alum = await t.person('Al Alumni', ['alumni'], { level: null });
 const gone = await t.person('Gia Gone', [], { level: null });
-const found = (uid, q, kind, n = 5) => by(uid, 'search_everything', q, n).then((r) => r.filter((x) => x.kind === kind));
+// the page asks for the wiring by itself (command-palette.js)
+const found = (uid, q, kind, n = 5) => by(uid, kind === 'wiring' ? 'gw_search' : 'search_everything', q, n).then((r) => r.filter((x) => x.kind === kind));
 const titles = (rows) => rows.map((r) => r.title);
 
 const cars = {};
@@ -118,14 +120,19 @@ await test('what the search found before is still there, first, with how it is d
   const r = await by(member, 'search_everything', 'battery', 5);
   assert.equal(r[0].kind, 'request');
   assert.equal(r[0].now.status, 'Submitted');
-  assert.equal(r.at(-1).kind, 'wiring');
+  assert.ok(!r.some((x) => x.kind === 'wiring'), 'a big drawing would keep all of it waiting');
   assert.deepEqual(await by(member, 'search_everything', 'x', 5), []);
 });
 
-await test('a drawing it can\'t read doesn\'t stop the rest of the search', async () => {
+await test('a drawing it can\'t read doesn\'t stop the rest of the search, nor of an AI\'s', async () => {
   const at = await one(`select v.id, v.body from gw_versions v join gw_cars c on c.id = v.car_id and c.version = v.version where c.id = $1`, [cars['Demo Car 5']]);
   await db.query(`update gw_versions set body = 'not json' where id = $1`, [at.id]);
   assert.deepEqual((await by(member, 'search_everything', 'battery box', 5)).map((x) => x.kind), ['request']);
+  for (const body of ['not json', '{"dataset": {"components": [1, "x", null], "segments": [{"end_a": 5}]}}', '{"dataset": 7}']) {
+    await db.query(`update gw_versions set body = $2 where id = $1`, [at.id, body]);
+    const r = await t.tool(member, 'search', { q: 'battery box' });
+    assert.deepEqual([r.error, r.data?.results?.length, r.data?.wiring], [undefined, 1, undefined], body);
+  }
   await db.query(`update gw_versions set body = $2 where id = $1`, [at.id, at.body]);
 });
 
@@ -166,11 +173,11 @@ await test('and nobody finds an item by it that they couldn\'t find before', asy
 });
 
 // ---- an AI ----
-await test('an AI\'s search says in one line that wiring fits and where to ask; the rest of the answer is as it was', async () => {
+await test('an AI\'s search says that wiring fits and where to ask, its name as a field of its own; the rest of the answer is as it was', async () => {
   const r = (await t.tool(member, 'search', { q: 'can h' })).data;
-  assert.match(r.wiring, /^GatorWire has "Battery: CAN H → Handover plug: 3" \(Wire · W-005\)\. More: look_up gatorwire_find\.$/);
+  assert.deepEqual(r.wiring, { name: 'Battery: CAN H → Handover plug: 3', what: 'Wire · W-005', more: 'look_up gatorwire_find' });
   assert.ok(!JSON.stringify(r).includes('"kind":"wiring"'));
-  assert.ok(r.wiring.length < 200);
+  assert.ok(JSON.stringify(r.wiring).length < 240);
   assert.equal((await t.tool(member, 'search', { q: 'welding' })).data.wiring, undefined);
   assert.equal((await t.tool(member, 'search', { q: 'battery', app: 'orders' })).data.wiring, undefined);
   // left out for AIs by the team: not a word about it
@@ -188,7 +195,19 @@ await test('the search says so for an app of the menu that this person can\'t op
   const perms = async (role) => new Set((await db.query(`select permission from role_permissions where role = any($1)`, [['member', role]])).rows.map((r) => r.permission));
   const may = {};
   for (const role of ['member', 'treasurer', 'ce', 'admin']) { const set = await perms(role); may[role] = (p) => set.has(p); }
-  const no = (role, q, hidden) => notOpenTo(q, may[role], APPS, hidden);
+  // as the home screen does it: the admins' settings, what this person sees by them, and what is remembered of that
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
+  const home = (role, cards = {}) => {
+    const all = APPS.map((a) => ({ ...a, name: cards[a.id]?.name || a.name }));
+    const allowed = (c) => !Array.isArray(c.access) ? c.access !== 'nobody' : c.access.some((p) => may[role](p));
+    const sees = (c) => ({ hidden: false, everyone: true, signedIn: true, roles: (cards[c.id]?.roles || []).includes(role) })[cards[c.id]?.show] ?? allowed(c);
+    rememberApps(all.filter(sees), [], null, all.filter((c) => !sees(c) && allowed(c)).map((c) => c.id), notShown(all, { cards }, sees));
+  };
+  assert.deepEqual(notOpenTo('finances', may.member, APPS, notOpen()), [], 'the home screen was never opened here');
+  kept['onesolar:apps'] = '{"apps":[],"hidden":[]}';   // remembered before this update
+  assert.deepEqual(notOpenTo('finances', may.member, APPS, notOpen()), []);
+  const no = (role, q, cards) => { home(role, cards); return notOpenTo(q, may[role], APPS, notOpen()); };
   for (const q of ['finances', 'Finance', 'budget', 'the budget', 'fina', 'money']) assert.deepEqual(no('member', q), ['Finances'], q);
   assert.deepEqual(no('member', 'sponsors'), ['Sponsors']);
   assert.deepEqual(no('member', 'admin'), ['Admin']);
@@ -197,7 +216,15 @@ await test('the search says so for an app of the menu that this person can\'t op
   for (const q of ['orders', 'workbench', 'inventory', 'gatorwire', 'events', 'evals', 'budget for the brakes', 'finances mo member', 'SG30-901', 'fin', 'bu', '', 'the']) assert.deepEqual(no('member', q), [], q);
   // the Vault is on hold: never named, to anybody, not even with the words of its name
   for (const role of Object.keys(may)) for (const q of ['vault', 'plm vault', 'plm', 'plm vault finances']) assert.ok(!no(role, q).some((x) => /vault/i.test(x)), `${role}: ${q}`);
-  assert.deepEqual(no('member', 'finances', ['finances']), []);   // an Admin took it off the menu
+  // an Admin took it off this person's home screen: not a word, also to somebody who couldn't open it anyway
+  for (const show of [{ show: 'hidden' }, { show: 'roles', roles: ['treasurer'] }, { show: 'nobody' }]) {
+    assert.deepEqual(no('member', 'finances', { finances: show }), [], show.show);
+    assert.deepEqual(no('member', 'budget', { finances: { ...show, name: 'Money box' } }), []);
+  }
+  assert.ok(!kept['onesolar:apps'].includes('Money box'), 'and its name isn\'t kept in the browser');
+  assert.deepEqual(no('member', 'sponsors', { finances: { show: 'hidden' } }), ['Sponsors']);
+  // called something else by an Admin: that name, found by both
+  for (const q of ['treasury', 'finances']) assert.deepEqual(no('member', q, { finances: { name: 'Treasury' } }), ['Treasury'], q);
   assert.equal(noPermission('Finances'), "You don't have permission to view Finances. If you think you should, ask an Admin.");
 });
 
@@ -214,8 +241,10 @@ await test('a big car: still quick', async () => {
     const b = performance.now();
     await by(uid, 'search_everything', q, 5);
     const c = performance.now();
-    console.log(`    ${who}, ${q}: ${Math.round(b - a)} ms before, ${Math.round(c - b)} ms now (${ds.segments.length} wires, ${ds.connectors.length} connectors)`);
-    assert.ok(c - b < 3000);
+    await by(uid, 'gw_search', q, 5);
+    const d = performance.now();
+    console.log(`    ${who}, ${q}: ${Math.round(b - a)} ms before, ${Math.round(c - b)} ms now, the wiring ${Math.round(d - c)} ms by itself (${ds.segments.length} wires, ${ds.connectors.length} connectors)`);
+    assert.ok(d - c < 3000);
   }
 });
 

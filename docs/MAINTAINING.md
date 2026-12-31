@@ -101,7 +101,8 @@ shared/                  What every app shares:
   main-action.js         one orange button: a page's main button (data-main) goes in the top bar
   more-menu.js           the "⋯" menu in page headers and at the end of rows
   app-switcher.js        ⊞ next to the logo: every app; mounts the command palette
-  command-palette.js     Ctrl/⌘ + K: what you visited last, pages, apps, actions, search_everything (066) results by kind, and a line when the words name an app this person can't open
+  remembered-apps.js     what the home screen last showed, for the other apps
+  command-palette.js     Ctrl/⌘ + K: what you visited last, pages, apps, actions, search_everything (066) and gw_search results by kind, and a line when the words name an app this person can't open
   theme.js               light / dark before the page draws
   onesolar.js            site root + links between apps, sign-in link, Light / Dark setting
   account-menu.js        the account menu at the top right, and the app's name at the top left (a link to its first page)

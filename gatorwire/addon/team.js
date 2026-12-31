@@ -415,9 +415,13 @@ function engine(live, setState) {
   });
 }
 const openAccess = () => { history.replaceState(null, '', location.pathname); if (S.home?.give) void whoCanEdit(); };
-addEventListener('hashchange', async () => {
+addEventListener('hashchange', async (e) => {
   if (location.hash === '#access') return openAccess();
-  if (!location.hash.startsWith('#show=') || (S.mode === 'car' && S.car.id === firstCar(S.home.cars)?.id)) return;   // toolbar.js shows it
+  const car = firstCar(S.home?.cars ?? []);
+  if (!location.hash.startsWith('#show=') || !car || (S.mode === 'car' && S.car.id === car.id)) return;   // toolbar.js shows it
+  e.stopImmediatePropagation();   // it's in another car: toolbar.js would look here and tidy the address, and then this car opens again
+  document.activeElement?.blur?.();   // what is half typed counts too
+  await new Promise((ok) => { setTimeout(ok, 50); });
   if (S.mode === 'car' && S.sync?.unsaved() && may()) await within(8000, S.sync.saveNow()).catch(() => {});   // what isn't saved yet stays in this browser
   location.reload();
 });

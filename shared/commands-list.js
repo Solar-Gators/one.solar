@@ -51,16 +51,18 @@ const ALSO = { finances: 'finance budget budgets money', sponsors: 'sponsor spon
 /**
  * The apps of the menu that the words name and this person can't open (["Finances"]), so the search can say so. It looks at the
  * words and the person's permissions only, never at records, so it can't tell anybody that something exists. An app that is on
- * hold ('nobody') isn't named, nor one that an Admin took off the menu (`hidden`). `apps`: APPS in hub/apps.js.
+ * hold ('nobody') isn't named, nor one that the home screen's settings don't show them. `apps`: APPS in hub/apps.js; `known`:
+ * notOpen() in remembered-apps.js. While those settings aren't known (null) it says nothing.
  */
-export function notOpenTo(q, can, apps, hidden = []) {
+export function notOpenTo(q, can, apps, known) {
   const typed = queryWords(q);
-  if (!typed.length) return [];
+  if (!typed.length || !known) return [];
+  const nameOf = (a) => known.names[a.id] || a.name;   // as an Admin calls it
   return apps.filter((a) => {
-    if (!Array.isArray(a.access) || a.access.some((p) => can(p)) || hidden.includes(a.id)) return false;
-    const words = [...wordsOf(a.name), ...wordsOf(ALSO[a.id])];
+    if (!Array.isArray(a.access) || a.access.some((p) => can(p)) || known.off.includes(a.id)) return false;
+    const words = [...wordsOf(nameOf(a)), ...wordsOf(a.name), ...wordsOf(ALSO[a.id])];
     return typed.every((w) => words.some((x) => x === w || (w.length >= 4 && x.startsWith(w))));
-  }).map((a) => a.name);
+  }).map(nameOf);
 }
 /** What it says about them. The same words wherever somebody meets the end of what they may see. */
 export const noPermission = (what) => `You don't have permission to view ${what}. If you think you should, ask an Admin.`;

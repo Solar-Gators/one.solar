@@ -130,7 +130,8 @@ function Find({ store, loaded }) {
   React.useEffect(() => {
     let timer;
     const look = (tries = 0) => {
-      const wanted = location.hash.startsWith('#show=') && decodeURIComponent(location.hash.slice(6));
+      let wanted = location.hash.startsWith('#show=') && location.hash.slice(6);
+      try { wanted = wanted && decodeURIComponent(wanted); } catch { /* a broken link: what it says goes in the box as it is */ }
       if (!wanted) return;
       if (!document.querySelector('.diagram-paper svg g[data-cell-id]') && tries < 40) { timer = setTimeout(look, 100, tries + 1); return; }
       history.replaceState(null, '', location.pathname);

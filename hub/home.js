@@ -32,7 +32,8 @@ registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) op
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
 import { ask, askText } from '../shared/ask.js';
 import { touched } from '../shared/half-filled.js';
-import { rememberApps, safeHref, mountPalette } from '../shared/app-switcher.js';
+import { safeHref, mountPalette } from '../shared/app-switcher.js';
+import { notShown, rememberApps } from '../shared/remembered-apps.js';
 import { setAccess } from '../shared/command-palette.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
@@ -730,7 +731,7 @@ function draw() {
   const cards = cardsOf(settings);
   const shown = cards.filter((c) => sees(c));
   if (!me.failed && !settingsFailed) rememberApps(shown.map((c) => ({ ...c, href: safeHref(c.href) })), favs, sectionsOf(settings, cards),
-    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id)); // for the sidebar and the app switcher in every app's top bar
+    cards.filter((c) => !sees(c) && allowed(c.access)).map((c) => c.id), notShown(cards, settings, sees)); // for the sidebar and the app switcher in every app's top bar
   if (onTeam()) return drawAppRow(cards, shown);
 
   const favCards = shown.filter((c) => favs.includes(c.id)).sort((a, b) => favs.indexOf(a.id) - favs.indexOf(b.id));

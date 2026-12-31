@@ -21,6 +21,7 @@ import { rememberResults } from './way-back.js';
 import { ICONS, appIcon, icon } from './icons.js';
 import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track, vendorTile } from './look.js';
 import { requestWay } from './open-requests.js';
+import { notOpen } from './remembered-apps.js';
 import { recentVisits } from './recent.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -75,8 +76,6 @@ export function claimPaletteKey(when) {
 const claimed = () => (state.claims || []).some((f) => { try { return f(); } catch { return false; } });
 
 
-/** The apps an Admin took off the menu, as the home screen last saved them (app-switcher.js, rememberApps). */
-const takenOff = () => { try { return JSON.parse(localStorage.getItem('onesolar:apps')).hidden || []; } catch { return []; } };
 
 /** Where a search result goes. */
 const RECORD = {
@@ -218,11 +217,12 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
   let sel = 0;
   let records = [];     // database matches for `recordsFor`
   let recordsFor = '';
+  let wiringFor = '';   // the wiring is asked for by itself: a big drawing takes longer than everything else
   let timer = 0;
   let lastFocus = null;
   let appList = [];
   let settings = null;
-  let menu = { apps: [], hidden: [] };   // every app there is, for the ones this person can't open
+  let menu = { apps: [], known: null };   // every app there is, for the ones this person can't open
 
   const builtIns = () => [
     { id: 'os-home', title: 'one.solar home', icon: 'today', href: appUrl(''), keywords: 'apps start', group: 'Actions' },
@@ -271,8 +271,9 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
     sel = Math.min(sel, Math.max(rows.length - 1, 0));
     let i = -1;
+    const looking = q.length >= 2 && state.supabase && (recordsFor !== q || wiringFor !== q);
     // an app they can't open: said once, whatever else is found
-    const shut = q && state.access?.member ? notOpenTo(q, (p) => state.access.can(p), menu.apps, menu.hidden) : [];
+    const shut = q && state.access?.member ? notOpenTo(q, (p) => state.access.can(p), menu.apps, menu.known) : [];
     const no = shut.length ? `<p class="os-pal-no" role="status">${esc(noPermission(shut.join(' or ')))}</p>` : '';
     listEl.innerHTML = no + (rows.length
       ? groups.map(([g, list]) => `<div class="os-pal-group" role="presentation">${esc(g)}</div>${list.map((r) => {
@@ -281,7 +282,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
           return `<div class="os-pal-row${r.under ? ' is-two' : ''}" role="option" id="os-pal-${i}" data-i="${i}" aria-selected="${i === sel}">
             <span class="os-pal-ic" aria-hidden="true">${r.tile || (r.app ? appIcon(r.app) : icon(r.icon, 18))}</span><span class="os-pal-t" title="${esc([r.title, r.under].filter(Boolean).join(' · '))}">${marked(r.title, q)}${r.external ? ' ↗' : ''}${r.under ? `<small class="os-pal-u">${marked(r.under, q)}</small>` : ''}</span>${side ? `<span class="${r.side || !r.hint ? 'os-pal-side' : 'os-pal-h'}">${side}</span>` : ''}</div>`;
         }).join('')}`).join('')
-      : no && recordsFor === q ? '' : `<p class="os-pal-none">${q.length >= 2 && state.supabase && recordsFor !== q ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a wire, a sponsor or a page name.'}</p>`);
+      : no && !looking ? '' : `<p class="os-pal-none">${looking ? 'Searching…' : 'Nothing matches. Try a person, a request number, a part, a wire, a sponsor or a page name.'}</p>`);
     box.setAttribute('aria-activedescendant', rows.length ? `os-pal-${sel}` : '');
   }
 
@@ -305,15 +306,20 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
 
   async function search(q) {
     if (!state.supabase || q.length < 2) return;
-    try {
-      const { data, error } = await state.supabase.rpc('search_everything', { p_q: q, p_limit: 5 });
-      if (box.value.trim().toLowerCase() !== q) return;   // they kept typing
-      records = !error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : [];
-    } catch {
-      records = [];
-    }
-    recordsFor = q;
+    const ask = (fn) => state.supabase.rpc(fn, { p_q: q, p_limit: 5 }).then(({ data, error }) => (!error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : []), () => []);
+    const typing = () => box.value.trim().toLowerCase() !== q;   // they kept typing
+    const wiring = ask('gw_search');
+    const rest = await ask('search_everything');
+    if (typing()) return;
+    [records, recordsFor, wiringFor] = [rest, q, ''];
     build();
+    const wires = await wiring;
+    if (typing()) return;
+    [records, wiringFor] = [[...rest, ...wires], q];
+    const on = rows[sel];
+    build();
+    const now = on ? rows.findIndex((r) => r.title === on.title && r.href === on.href) : -1;   // Enter still opens the row it stood on
+    if (now >= 0 && now !== sel) move(now);
   }
 
   box.addEventListener('input', () => {
@@ -348,13 +354,13 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
     box.value = text;
     sel = 0;
     records = [];
-    recordsFor = '';
+    recordsFor = wiringFor = '';
     build();
     box.focus();
     search(box.value.trim().toLowerCase());   // opened with words already in it: look for them now
     if (!settings || state.access) settings = await loadSettings().catch(() => null);
     try { appList = state.appsSource ? await state.appsSource() : []; } catch { appList = []; }
-    menu = { apps: (await import('../hub/apps.js').catch(() => ({ APPS: [] }))).APPS, hidden: takenOff() };
+    menu = { apps: (await import('../hub/apps.js').catch(() => ({ APPS: [] }))).APPS, known: notOpen() };
     if (!root.hidden) build();
   }
   function close() {

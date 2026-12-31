@@ -104,7 +104,7 @@ begin
     with things as materialized (
       select e ->> 'id' as id, coalesce(nullif(e ->> 'name', ''), e ->> 'id') as name, k.kind, k.says
       from (values ('components', 'Item', '{}'::text[]), ('connectors', 'Connector', '{connector,plug}'), ('junctions', 'Splice', '{splice}'), ('enclosures', 'Box', '{box}')) k(list, kind, says),
-        jsonb_array_elements(case when jsonb_typeof(ds -> k.list) = 'array' then ds -> k.list else '[]' end) e
+        jsonb_array_elements(case when jsonb_typeof(ds -> k.list) = 'array' then ds -> k.list else '[]' end) e where e ->> 'id' <> ''
     ), wires as (
       select e ->> 'id' as id, nullif(e ->> 'wire_label', '') as label,
         case when aix_gw_node(e -> 'end_a') is null then 'not connected' else coalesce(a.name, aix_gw_node(e -> 'end_a')) || ': ' || coalesce(aix_gw_pin(e -> 'end_a'), '?') end as a,
@@ -113,6 +113,7 @@ begin
       from jsonb_array_elements(case when jsonb_typeof(ds -> 'segments') = 'array' then ds -> 'segments' else '[]' end) e
       left join things a on a.id = aix_gw_node(e -> 'end_a') and a.kind <> 'Box'
       left join things b on b.id = aix_gw_node(e -> 'end_b') and b.kind <> 'Box'
+      where e ->> 'id' <> ''
     ), all_of_it as (
       select id, name as title, kind || case when name <> id then ' · ' || id else '' end as sub, false as wire, says, lower(name) as named, id || ' ' || name as words, false as pin from things
       union all
@@ -157,8 +158,9 @@ $$;
 
 -- ---- 4. The search on top ------------------------------------------------------------------------------------------------------
 
--- 167's (which adds how each thing is doing), and the two above at the end. A page from before today leaves out the kinds it
--- doesn't know. An AI gets what it always got.
+-- 167's (which adds how each thing is doing), and the topics at the end. A page from before today leaves out the kinds it
+-- doesn't know. An AI gets what it always got. The wiring isn't in it: reading a big drawing takes longer than all the rest, so
+-- the page asks gw_search by itself and shows the rest meanwhile.
 create or replace function public.search_everything(p_q text, p_limit integer default 5)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -168,11 +170,7 @@ declare
   v_more  jsonb := '[]';
 begin
   if ai_client() is not null then return v_found; end if;
-  begin
-    v_more := gw_search(p_q, p_limit);
-  exception when insufficient_privilege or undefined_table or undefined_column or data_exception then null;   -- a drawing it can't read doesn't stop the rest
-  end;
-  v_more := v_more || scope_search(p_q, p_limit);
+  v_more := scope_search(p_q, p_limit);
   if v_found = '[]' then return v_more; end if;
   begin
     select jsonb_agg(l.x || case when m.now is null then '{}' else jsonb_build_object('now', jsonb_strip_nulls(m.now)) end order by l.o) into v_out
@@ -199,12 +197,20 @@ $$;
 
 -- ---- 5. An AI's search ---------------------------------------------------------------------------------------------------------
 
-/** One line in the answer of an AI's "search" when wiring fits: the best one, and the ability that has the rest. {} when none does. */
+/**
+ * What an AI's "search" adds when wiring fits: the best one, and the ability that has the rest. {} when none does. Its name was
+ * typed by somebody, so it is a field of its own and never part of a sentence of ours.
+ */
 create or replace function public.ai_search_wiring(p_q text)
-returns jsonb language sql stable set search_path = public, pg_temp
+returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-  select case when x is null then '{}'::jsonb else jsonb_build_object('wiring', format('GatorWire has "%s" (%s). More: look_up gatorwire_find.', left(x ->> 'title', 100), left(x ->> 'sub', 60))) end
-  from (select gw_search(p_q, 1) -> 0 as x) y
+declare x jsonb;
+begin
+  x := gw_search(p_q, 1) -> 0;
+  if x is null then return '{}'; end if;
+  return jsonb_build_object('wiring', jsonb_build_object('name', left(x ->> 'title', 100), 'what', left(x ->> 'sub', 60), 'more', 'look_up gatorwire_find'));
+exception when insufficient_privilege or undefined_table or undefined_column or data_exception then return '{}';   -- a drawing it can't read doesn't stop the rest
+end;
 $$;
 
 -- 173's, and that line
