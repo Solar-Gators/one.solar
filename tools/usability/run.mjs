@@ -152,6 +152,12 @@ async function measureAll() {
 }
 
 const versionNow = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: fileURLToPath(new URL('.', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+/** A picture inside the page, and how big it is (JPEG: the frame header says). */
+function jpeg(bytes) {
+  let i = 2;
+  while (i < bytes.length && !(bytes[i + 1] >= 0xc0 && bytes[i + 1] <= 0xc2)) i += 2 + bytes.readUInt16BE(i + 2);
+  return { src: `data:image/jpeg;base64,${bytes.toString('base64')}`, height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+}
 async function report() {
   const run = runDir();
   if (!existsSync(join(run, 'measure.json'))) await measureAll();
@@ -159,8 +165,8 @@ async function report() {
   const bad = findings.flatMap((f) => faultsOf(f, testers).map((x) => `${f.id || f.title || '?'}: ${x}`));
   if (bad.length) { console.error(`findings.json isn't right yet:\n  ${bad.join('\n  ')}`); process.exit(1); }
   const now = summary(testers), was = existsSync(BASELINE) ? json(BASELINE) : null, comparison = compare(now, was?.goals);
-  const data = { date: new Date().toLocaleDateString('sv'), version: versionNow(), testers, findings, signs, comparison };
-  const picture = (name) => { const file = join(run, 'testers', ...name.split('/')); return existsSync(file) ? `data:image/jpeg;base64,${readFileSync(file).toString('base64')}` : null; };
+  const data = { date: new Date().toLocaleDateString('sv'), version: versionNow(), testers, findings, signs, comparison, notes: existsSync(join(run, 'notes.json')) ? json(join(run, 'notes.json')) : {} };
+  const picture = (name) => { const file = join(run, 'testers', ...name.split('/')); return existsSync(file) ? jpeg(readFileSync(file)) : null; };
   writeFileSync(join(run, 'report.html'), reportHtml(data, picture));
   save(join(run, 'report.json'), data);
   for (const c of comparison) console.log(`${c.change.padEnd(8)}${c.goal} (${c.layout}): ${c.words}`);

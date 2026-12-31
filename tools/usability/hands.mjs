@@ -135,6 +135,8 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       Real.prototype.constructor = Day;
       window.Date = Day;
       window.print = () => console.info('hands: print');
+      // the browser's own bubble at a box that isn't right: a person sees it, a picture of the page doesn't have it
+      addEventListener('invalid', (e) => setTimeout(() => { if (!e.defaultPrevented) (window[Symbol.for('hands bubble')] ||= []).push(e.target); }), true);
       // a new tab takes a moment to appear: the hands wait for one that was asked for
       const opened = () => { window[Symbol.for('hands opened')] = true; };
       addEventListener('click', (e) => { const a = e.target.closest?.('a[target]'); if (a && a.href && !/^_(self|top|parent)$/.test(a.target)) setTimeout(() => { if (!e.defaultPrevented) opened(); }); }, true);
@@ -377,6 +379,12 @@ export async function startHands(run, { port = PORT, sitePort = port + 1, quietl
       await settle(t);
       t.fresh = false;
     }
+    const bubble = t.dialog ? null : await t.page.evaluate(() => {
+      const k = Symbol.for('hands bubble'), e = window[k]?.[0];
+      window[k] = undefined;
+      return e?.isConnected ? `At ${e.labels?.[0]?.innerText ? `"${e.labels[0].innerText.trim().split('\n')[0]}"` : 'a box'} the browser says: "${e.validationMessage}"` : null;
+    }).catch(() => null);
+    if (bubble) t.notes.push(bubble);
     await look(t);
     const pic = await shoot(t), d = eyes.changes(before.lines, t.lines);
     t.n += 1;

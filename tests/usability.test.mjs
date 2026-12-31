@@ -118,9 +118,11 @@ await test('one clumsy tester is not a finding; two are, or one that was played 
 });
 await test('the report: what people typed can\'t become part of the page, and who thought it worked is said', () => {
   const testers = [tester('t01', 'wrong', 9, { how: 'done', why: 'Still a draft.' })];
-  const f = { id: 'a', title: 'A <b>draft</b> looks sent', severity: 'wrong', app: 'Orders', where: 'the page', testers: ['t01'], steps: ['Open it'], suggestion: 'Say so', replayed: true, pictures: ['t01/001.jpg'] };
+  const f = { id: 'a', title: 'A <b>draft</b> looks sent', severity: 'wrong', kind: 'look', app: 'Orders', where: 'the page', testers: ['t01'], steps: ['Open it'], suggestion: 'Say so', replayed: true, pictures: ['t01/001.jpg#100,60,50,20'] };
   assert.deepEqual(faultsOf(f, testers), []);
-  const html = reportHtml({ date: 'today', testers, findings: [f], signs: [], comparison: [] }, () => 'data:image/jpeg;base64,xx');
+  const html = reportHtml({ date: 'today', testers, findings: [f], signs: [], comparison: [], notes: { well: ['It went'] } }, () => ({ src: 'data:image/jpeg;base64,xx', width: 1000, height: 600 }));
+  assert.match(html, /left:10\.00%;top:10\.00%;width:5\.00%/);
+  assert.match(html, /needs a yes first/);
   assert.match(html, /A &lt;b&gt;draft/);
   assert.match(html, /They thought it worked/);
   assert.match(html, /Get &lt;money&gt; back/);

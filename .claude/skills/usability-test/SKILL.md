@@ -24,13 +24,15 @@ computer with made-up data; nothing touches the live site. A run is private (pic
 7. **Write the findings** to `<folder>/findings.json`, from the steps (`testers/t03/steps.jsonl`), the pictures and the testers' last words:
 
    ```json
-   [{ "id": "draft-looks-sent", "title": "A draft looks as if it had been sent", "severity": "wrong", "app": "Orders", "where": "the order's page",
-      "testers": ["t03", "t07"], "steps": ["Open the draft Spare fuses", "Change the amount and go back"], "pictures": ["t03/007.jpg"],
+   [{ "id": "draft-looks-sent", "title": "A draft looks as if it had been sent", "severity": "wrong", "kind": "look", "app": "Orders", "where": "the order's page",
+      "testers": ["t03", "t07"], "steps": ["Open the draft Spare fuses", "Change the amount and go back"], "pictures": ["t03/007.jpg#120,40,90,30"],
       "why": "Nothing says that it still waits for you.", "suggestion": "Say \"Not sent yet\" beside the title.", "replayed": true }]
    ```
 
    - One cause is one finding, however many met it. `severity`: `blocks` (can't reach the goal), `wrong` (a wrong result without noticing),
-     `detour` (much longer than needed), `small`.
+     `detour` (much longer than needed), `small`. `kind`: `bug` (can be fixed as it is) or `look` (changes how a page looks or reads: needs a yes).
+   - A picture's `#left,top,width,height` marks the spot. `notes.json` (`{ "well": ["…"], "cannot": ["…"] }`): what went well, what this run can't tell.
+   - Something one person could see that they may not doesn't belong in the report: tell the owner alone.
    - **Play it back** before you believe it: `node tools/usability/run.mjs replay t03 --run=<folder> --stop=7`, and look at the pictures. `replayed: true`
      when the fault is there again, `false` when it isn't. A tester's clumsiness is not a finding: it counts when two or more trip in the
      same place, or when the replay shows a real fault. On phones only what can't be done counts, not what is cramped.
