@@ -1179,6 +1179,12 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 }
 /* The columns: how far a card there is, and what's finished steps back */
 .pm-kanban .kanban-col h2 { display: flex; align-items: center; gap: 7px; }
+.pm-col-shape { display: contents; }   /* only the color of its tone, as the status has in a list */
+.pm-col-shape > span.os-shape { color: inherit; }
+.pm-col-shape.tone-red-strong > span.os-shape { color: #b42318; }
+.pm-col-shape.tone-orange-strong > span.os-shape { color: #d85a10; }
+.pm-col-shape.tone-green-strong > span.os-shape { color: #17803d; }
+.pm-col-shape.tone-navy-strong > span.os-shape { color: var(--navy); }
 .pm-kanban .kanban-col.kind-done { background: color-mix(in srgb, var(--surface-2) 60%, var(--bg)); }
 .pm-kanban .kind-done .kcard:not(:hover, :focus-within) { opacity: .78; }
 
