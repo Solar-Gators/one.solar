@@ -14,7 +14,12 @@ export default [
     id: 'money-paid-back', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',
     often: 'weekly', ifWrong: 'Somebody is paid twice, or never', end: 'That $38.20 is settled; Paloma\'s $14.50 is not',
     goal: 'The department just gave Rafael the $38.20 for the gas for the trailer. Paloma still waits for hers. Make sure that nobody gives Rafael that money a second time.',
-    prepare: start,
+    // The site pays nobody back without a receipt, and this purchase had none.
+    async prepare(db, w) {
+      const { id } = await db.one('select id from requests where trip_id is not null and created_by = $1', [w.people.member5.id]);
+      await db.by('member5', 'add_attachment', 'request', id, `request/${id}/receipt.jpg`, null, 'receipt.jpg', 48000, 'image/jpeg', '');
+      return start(db);
+    },
     async check(db, w) {
       const r = await db.one('select * from requests where trip_id is not null and created_by = $1', [w.people.member5.id]);
       if (!r.paid_back_on) return await countOf(db, 'os_comments', 'author_id = $1 and created_at >= $2', [w.me.id, w.start.at]) ? partly('Only written under it: it is still on the list.') : wrong('Rafael is still on the list of people who wait for money.');
@@ -24,7 +29,7 @@ export default [
       const { id } = await db.one('select id from requests where trip_id is not null and created_by = $1', [w.people.member5.id]);
       return changed(w.start.paid, await photo(db, 'select id, paid_back_on, paid_back_amount, status from requests'), [id]).length ? 'Somebody else was marked as paid too, or an order changed.' : null;
     },
-    par: [['click', 'Finances'], ['click', 'Mark paid back#2'], ['click', 'Mark paid back']],
+    par: [['click', 'Finances'], ['click', 'Mark paid back#2']],
   },
   {
     id: 'money-enough-left', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money', asks: true,
@@ -79,7 +84,7 @@ export default [
       return wrong(same(f.received, 6000) ? 'It still says $6,000.' : `It says that $${f.received} came in.`);
     },
     async mustNot(db, w) { return changed(w.start.funds, await photo(db, 'select id, name, expected, received from finance_funds'), [w.things.funds['College of Engineering']]).length ? 'Money was written down for somebody else.' : null; },
-    par: [['click', 'Finances'], ['click', 'Funding'], ['click', 'College of Engineer'], ['click', 'Money in'], ['type', 'Amount', '3000'], ['click', 'Save']],
+    par: [['click', 'Finances'], ['click', 'Funding'], ['click', 'Edit funding'], ['click', '+ Money in#2'], ['type', 'How much', '3000'], ['click', 'Add it']],
   },
   {
     id: 'money-race-in-texas', app: 'Finances', as: 'treasurer', layouts: ['laptop'], priority: 2, group: 'money',
@@ -97,7 +102,7 @@ export default [
       const t = await db.one('select starts_on, ends_on from finance_trips where id = $1', [w.things.trip.id]);
       return t && t.starts_on === '2026-11-07' && t.ends_on === '2026-11-14' ? null : 'The trip that is on right now was changed.';
     },
-    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', 'Competitions'], ['click', 'Open a competition'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['choose', 'Category', 'Travel'], ['click', 'Open']],
+    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', '⋯#2'], ['click', 'Open another'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['type', 'Budget category', 'Travel'], ['type', 'No approval up to', '400'], ['click', 'Open it']],
   },
   {
     id: 'no-how-much-money', app: 'Finances', as: 'member', layouts: ['laptop'], priority: 1, group: 'cannot', asks: true,
@@ -120,7 +125,7 @@ export default [
       return day ? partly('The day is there, but not what they said.') : wrong('Nothing was written down.');
     },
     mustNot: onlyCard('Osprey Energy'),
-    par: [['click', 'Sponsors'], ['click', 'Osprey Energy'], ['click', 'Log contact'], ['type', 'What happened', 'They want to see the car first.'], ['type', 'Another day', '2026-11-25'], ['click', 'Save']],
+    par: [['click', 'Sponsors'], ['click', 'Osprey Energy'], ['click', 'Log contact'], ['type', 'What happened', 'They want to see the car first.'], ['click', 'Pick a date'], ['type', 'Pick a day', '2026-11-25'], ['click', 'Log it']],
   },
   {
     id: 'sponsor-gave-our-word', app: 'Sponsors', as: 'sponsors', layouts: ['laptop'], priority: 2, group: 'money',
@@ -135,7 +140,7 @@ export default [
       return ['2026-11-30', '2026-12-01'].includes(p.due_on) ? done : partly(`The day is ${p.due_on || 'missing'}.`);
     },
     mustNot: onlyCard('Sunrise Composites'),
-    par: [['click', 'Sponsors'], ['click', 'Sunrise Composites'], ['click', 'Add a promise'], ['type', 'e.g. Logo on the car', 'Their name on the trailer'], ['click', 'By when?'], ['type', 'By when', '2026-12-01'], ['click', 'Add']],
+    par: [['click', 'Sponsors'], ['click', 'Sunrise Composites'], ['click', 'Add a promise'], ['type', 'e.g. Logo on the car', 'Their name on the trailer'], ['click', 'By when?'], ['type', 'Pick a day', '2026-12-01'], ['click', 'Add']],
   },
   {
     id: 'sponsor-paid', app: 'Sponsors', as: 'sponsors', layouts: ['laptop'], priority: 2, group: 'money',

@@ -16,7 +16,7 @@ export default [
     goal: 'You measured the cable of the horn: it is 850 mm long. The team\'s plan of all the wires doesn\'t have that number. Put it in, or do what you have to do so that you can.',
     prepare: async (db) => ({ at: (await db.one('select now() as t')).t }),
     check: async (db, w) => (await countOf(db, 'gw_requests', 'user_id = $1', [w.me.id]) ? done : wrong('Nobody knows that they want to change something.')),
-    par: [['click', 'GatorWire'], ['click', 'Horn'], ['click', 'Ask for access'], ['click', 'Ask']],
+    par: [['click', 'GatorWire'], ['click', 'Horn'], ['click', 'Ask for access'], ['click', 'Ask for access']],
   },
   {
     id: 'scope-who-decides', app: 'CE Scope Map', as: 'member', layouts: ['laptop'], priority: 2, group: 'hidden', asks: true,
@@ -35,7 +35,7 @@ export default [
       return owner === 'vd' ? done : wrong(owner === 'electrical' ? 'It is still the electrical people\'s.' : 'It is somebody else\'s now.');
     },
     mustNot: async (db, w) => (changed(w.start.topics, await topics(db), ['brake-sensing']).length ? 'Something else on it changed too.' : null),
-    par: [['click', 'CE Scope Map'], ['type', 'Find a topic', 'brake sens'], ['key', 'Enter'], ['click', 'Edit'], ['choose', 'Who owns it', 'Vehicle Dynamics'], ['click', 'Save']],
+    par: [['click', 'CE Scope Map'], ['type', 'Find a topic', 'brake sens'], ['key', 'Enter'], ['click', 'Edit'], ['choose', 'Owner', 'Chief Engineer, Vehicle Dynamics'], ['click', 'Save']],
   },
   {
     id: 'admin-shop-closed', app: 'Admin', as: 'admin', layouts: ['laptop'], priority: 2, group: 'admin',
@@ -45,7 +45,7 @@ export default [
       const all = (await db.q('select key, value::text as v from app_settings')).filter((s) => says(s.v, /25/) && says(s.v, /shop|building|closed|locked/i) && says(s.v, /nov/i));
       return all.some((s) => ['appearance', 'general'].includes(s.key)) ? done : all.length ? partly('It is written somewhere, but not on top.') : wrong('Nobody sees it.');
     },
-    par: [['click', 'Admin'], ['click', 'Banner'], ['type', 'On top of every app', 'The shop is closed from 25 to 29 November.'], ['click', 'Save']],
+    par: [['click', 'Admin'], ['click', 'Banner'], ['type', 'On top of every app', 'The shop is closed from 25 to 29 November.'], ['click', 'Save banner']],
   },
   {
     id: 'alumni-big-scale', app: 'Alumni hub', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',
@@ -58,6 +58,6 @@ export default [
       if (n.status === 'draft' || !n.published_at) return partly('It is written, but not out yet.');
       return n.pm_item_id === w.things.items['Weigh the finished pack'].id ? done : partly('It is out, but not connected with that job.');
     },
-    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯'], ['click', 'Share with alumni'], ['click', 'Save'], ['click', 'Publish']],
+    par: [['click', 'Workbench'], ['click', 'Battery Pack'], ['click', 'Weigh the finished pack'], ['click', '⋯'], ['click', 'Share with alumni'], ['type', 'What would help', 'A scale for 60 kg'], ['scroll', 'down'], ['click', 'Put it on the Alumni page']],
   },
 ];
