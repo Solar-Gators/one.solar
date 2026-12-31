@@ -527,9 +527,9 @@ table.list.asg-t{min-width:0}
 /* ---- Summary (#/summary): scores and team makeup ---- */
 .sum{max-width:1120px}
 .sum-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 16px}
-.sum-tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.sum-tabs button{border:0;background:var(--panel);padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
-.sum-tabs button.on{background:var(--navy);color:#fff}
+.sum-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-lg);background:var(--nav-active)}
+.sum-tabs button{border:0;border-radius:var(--r);background:none;color:var(--muted);padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
+.sum-tabs button.on{background:var(--raised);color:var(--navy);box-shadow:0 1px 2px #0000001f}
 .sum-ctl{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
 .kpis{display:flex;flex-wrap:wrap;gap:0;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
 .kpi{flex:1 1 140px;min-width:0;border-right:1px solid var(--border-soft);padding:10px 14px}

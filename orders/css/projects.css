@@ -354,13 +354,6 @@ a.pm-project:hover { border-color: var(--orange); }
 
 /* An item */
 .pm-item { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
-/* What belongs together shares one box, with a line between the parts; the details at the right have no box */
-.pm-item-main { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
-:is(.pm-item-main, .pm-item-side) > .card { margin: 0; border: 0; border-radius: 0; background: none; }
-.pm-item-main > .card { padding: 16px 18px; }
-.pm-item-main > .card:not([hidden]) ~ .card { border-top: 1px solid var(--border-soft); }
-.pm-item-side > .card { padding: 4px 4px 14px; }
-.pm-item-side > .card ~ .card { padding-top: 14px; border-top: 1px solid var(--border); }
 .pm-item .card h2 { font-size: 16px; }
 .pm-item .card h3 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
 .pm-item-side .card h3:first-child { margin-top: 0; }
@@ -1270,7 +1263,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .sp-files, .sp-files-tab { container-type: inline-size; }
 .sp-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
 @container (min-width: 640px) { .sp-split:not(.is-phone) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
-.sp-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.sp-list { list-style: none; margin: 0; padding: 0; border: solid var(--border); border-width: 1px 0; overflow: hidden; }
 .sp-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border-soft); padding-right: 8px; }
 .sp-row:first-child { border-top: 0; }
 .sp-row.is-on { background: var(--surface-2); }

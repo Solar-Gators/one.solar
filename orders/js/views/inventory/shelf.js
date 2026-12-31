@@ -116,7 +116,7 @@ export async function renderInvShelf(el, ctx) {
       <a class="btn btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
     <div class="shelf-bar">
       <input type="search" data-q placeholder="Find something…" aria-label="Find something in inventory" value="${esc(q)}" autocomplete="off">
-      <div class="shelf-tabs" role="group" aria-label="Show">
+      <div class="segmented shelf-tabs" role="group" aria-label="Show">
         ${[['chem', 'Chemicals'], ['low', 'Running low'], ['all', 'Everything']].map(([k, l]) => `<button type="button" data-view="${k}">${l} <span data-n="${k}"></span></button>`).join('')}
       </div>
     </div>

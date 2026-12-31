@@ -10,10 +10,8 @@
 .vault-path [aria-current] { font-weight: var(--fw-semibold); }
 .vault-path select { border: 0; background-color: transparent; width: auto; font-weight: var(--fw-semibold); }
 .vault-bar input[type="search"] { width: 220px; flex: none; }
-.vault-modes { display: inline-flex; flex: none; }
-.vault-modes .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
-.vault-modes .btn:last-child { border-radius: 0 var(--r) var(--r) 0; margin-left: -1px; }
-.vault-modes .is-on { background: var(--st-info-bg); color: var(--st-info-fg); }
+.vault-modes { flex: none; margin: 0; }
+.vault-modes button { padding: 5px 12px; font-size: var(--fs-base); }
 
 .vault-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .vault-side { width: var(--side); flex: none; overflow: auto; padding: 6px 0 20px; background: var(--surface-2); }

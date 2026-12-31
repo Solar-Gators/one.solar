@@ -10,8 +10,12 @@ approve the others.
 
 ## Colours, sizes, dark mode
 [`shared/onesolar.css`](../../shared/onesolar.css) starts with every variable. Never write a hex colour in a page or an
-app's stylesheet: dark mode only follows the variables.
+app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` counts them, and fails when there are more.
 - **Surfaces and text:** `--bg`, `--surface`, `--surface-2`, `--border`, `--border-soft`, `--text`, `--muted`.
+  `--well` is a board's column, `--raised` the chosen side of a switch. The greys have no blue in them, in light and in dark.
+- **Boxes:** what belongs together shares one box, with a line between the parts (`.pm-item-main`, `.sp-main`, `.os-record`).
+  No box in a box: a table or list inside a card gets a line above and below. A single sentence has no box.
+- **A switch** (two or more ways to look at the same thing): `.segmented`, in every app.
 - **Meaning:** `--st-info-…`, `--st-success-…`, `--st-warning-…`, `--st-danger-…` (`-bg`, `-fg`, `-bd`). Orange is the
   brand: the main button and the active tab, not a warning.
 - **A colour people pick** (statuses, kinds of work) is one of the named tones, `tone-blue` and so on (`COLOR_TONES` in
