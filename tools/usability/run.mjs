@@ -38,7 +38,10 @@ export async function judgeFolder(goal, folder) {
   const end = json(join(folder, 'end.json'));
   const world = await openWorld(join(folder, 'after.tar.gz'), existsSync(join(folder, 'world.json')) ? join(folder, 'world.json') : undefined);
   try {
-    return { ...(await judge(goal, world.db, worldOf(goal, world.info, end))), how: end.how, said: end.said };
+    const found = await judge(goal, world.db, worldOf(goal, world.info, end));
+    // words that happen to be right in "I couldn't find it" are no answer (for something they may not know, giving up can be right)
+    if (goal.asks && goal.group !== 'cannot' && end.how === 'give-up' && found.result === 'done') Object.assign(found, { result: 'wrong', why: 'They gave up without an answer.' });
+    return { ...found, how: end.how, said: end.said };
   } finally {
     await world.close();
   }

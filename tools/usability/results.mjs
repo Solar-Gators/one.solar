@@ -40,7 +40,7 @@ export function signsOf(testers) {
     if (!s.testers.includes(tester)) s.testers.push(tester);
     if (s.at.length < 12 && !s.at.some((a) => a.tester === tester && a.step === step)) s.at.push({ tester, step });
   };
-  for (const { id, steps } of testers) for (const s of steps) {
+  for (const { id, layout, steps } of testers) for (const s of steps) {
     const place = placeOf(s.from), here = placeOf(s.to), on = s.target ? `${s.target.kind || 'words'} "${s.target.words || '(only a picture)'}"` : '';
     if (s.dead === 'yes') add('a click that did nothing', on, place, id, s.n);
     if (s.target?.under) add('something see-through lies over it', on, place, id, s.n);
@@ -48,7 +48,8 @@ export function signsOf(testers) {
     for (const e of s.errors) add('an error in the page', placeOf(e).slice(0, 160), here, id, s.n);
     for (const e of s.failed) add('something did not load', placeOf(e).slice(0, 160), here, id, s.n);
     for (const e of s.refused) add('the database said no', placeOf(e).slice(0, 160), here, id, s.n);
-    for (const x of s.faults?.small || []) add('small and close to another', `${x.words || x.what} (${x.size})`, here, id, s.n);
+    for (const x of (layout !== 'laptop' && s.faults?.small) || [])   // (a mouse hits small things well enough)
+      add('small and close to another', `${x.words || x.what} (${x.size})`, here, id, s.n);
     for (const x of s.faults?.unnamed || []) add('a control nothing names', x.what, here, id, s.n);
     for (const x of s.faults?.faint || []) add('hard to read', `${x.words} (contrast ${x.ratio}, ${x.what})`, here, id, s.n);
     for (const x of s.faults?.cut || []) add(x.kind, `${x.text || x.what}`, here, id, s.n);
@@ -110,7 +111,7 @@ export function cheatsIn(transcript, id, folder) {
     try { entry = JSON.parse(line); } catch { continue; }
     if (entry.type !== 'assistant') continue;
     for (const c of [].concat(entry.message?.content || [])) {
-      if (c.type !== 'tool_use' || c.name === 'SubagentHandback') continue;
+      if (c.type !== 'tool_use' || ['SubagentHandback', 'ToolSearch'].includes(c.name)) continue;
       if (c.name === 'Read') {
         const file = String(c.input?.file_path || '').replaceAll('\\', '/').toLowerCase();
         if (!file.startsWith(`${mine}/`) || !/\/(\d{3}\.jpg|prompt\.md)$/.test(file) || file.includes('..')) out.push(`Read ${c.input?.file_path}`);
