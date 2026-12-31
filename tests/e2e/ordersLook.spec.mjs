@@ -242,7 +242,7 @@ test('day-03: who approves and buys sees that first, with what it leaves in the 
   await expect(card(page)).toContainText('waiting 5 days');
   await expect(card(page)).toContainText('$1,863.00 left in Electronics after it');
   await expect(line(page, 'Isolation tester leads')).toContainText(/over in Battery/);
-  await expect(page.locator('.home-also')).toContainText('2 approved requests to order');
+  await expect(page.locator('.home-also')).toContainText('2 to buy');
   await expect(line(page, 'Aluminum tube')).toContainText('Sam Beam');   // the Treasurer receives everybody's
   await shot(page, 'day-03-lead');
   await line(page, 'Brake pads').getByRole('link', { name: 'Review SG27-812' }).click();

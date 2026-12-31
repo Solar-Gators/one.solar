@@ -9,6 +9,7 @@ import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
 import { shownPermission } from '../../shared/shown-words.js';
+import { toBuy } from '../../shared/open-requests.js';
 import { saveOnce, postOnce } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
@@ -344,6 +345,9 @@ export const api = {
     if (error) throw toError(error);
     return count || 0;
   },
+
+  /** The Treasurer's count: { buy, sent } (shared/open-requests.js). */
+  toBuy: () => toBuy(supabase),
 
   /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
   async countToApprove() {
