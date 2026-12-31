@@ -34,10 +34,10 @@ export const TASKS = [
     const d = J(await one('get_item', { ids: subs }));
     return d.includes(w.mounts) && d.includes(w.strip) && d.includes('Waiting for the nickel strip');
   }],
-  ['Stop watching everything in the Frame Space', 'member', async ({ one, look, does, w }) => {
+  ['Stop watching everything in the Frame Space', 'member', async ({ one, look, w }) => {
     await one('abilities', { q: 'stop watching items' });
     const mine = rows((await look('watching', { limit: 50 })).watching).map((x) => x.what.split(' · ')[0]);
-    for (const k of mine.filter((x) => x.startsWith(`${w.fra.key}-`))) await does('record_watch', { kind: 'item', record: k, on: false });
+    await one('do', { name: 'record_watch', list: mine.filter((x) => x.startsWith(`${w.fra.key}-`)).map((record) => ({ kind: 'item', record, on: false })) });
     const left = (await w.q(`select i.key from pm_people p join pm_items i on i.id = p.item_id where p.user_id = $1 and p.kind = 'watch'`, [w.who.member.id])).map((x) => x.key);
     return left.length === 4 && left.every((k) => k.startsWith(`${w.batt.key}-`));
   }],

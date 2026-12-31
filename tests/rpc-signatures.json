@@ -44,9 +44,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_ability_many": {
+  "args": "a jsonb, p_batch bigint, p_list jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_ability_run": {
   "args": "p_tool text, a jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_about": {
+  "args": "p_about text, a jsonb, p_answer jsonb",
+  "returns": "text[]",
   "anon": false
  },
  "ai_act": {
@@ -159,6 +169,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_change_kind": {
+  "args": "p_tool text",
+  "returns": "TABLE(many text[], makes text, about text)",
+  "anon": false
+ },
  "ai_change_purchases": {
   "args": "a jsonb, p_sure boolean",
   "returns": "jsonb",
@@ -242,6 +257,11 @@
  "ai_end": {
   "args": "p_log bigint, p_ok boolean, p_data jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_error_said": {
+  "args": "p_state text, p_said text, p_detail text",
+  "returns": "text",
   "anon": false
  },
  "ai_eval_check_kind": {
@@ -449,6 +469,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_log_about": {
+  "args": "p_log bigint, p_about text[]",
+  "returns": "void",
+  "anon": false
+ },
  "ai_log_recent": {
   "args": "",
   "returns": "jsonb",
@@ -477,6 +502,26 @@
  "ai_lot_problem": {
   "args": "p_lot uuid",
   "returns": "text",
+  "anon": false
+ },
+ "ai_made_note": {
+  "args": "p_tool text, a jsonb, p_about text[]",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_mail_now": {
+  "args": "",
+  "returns": "bigint",
+  "anon": false
+ },
+ "ai_many_begin": {
+  "args": "p_batch bigint, p_entry jsonb, p_again boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_many_tell": {
+  "args": "p_mail bigint",
+  "returns": "void",
   "anon": false
  },
  "ai_may": {
@@ -511,6 +556,11 @@
  },
  "ai_moves": {
   "args": "p_item uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_my_changes": {
+  "args": "p jsonb",
   "returns": "jsonb",
   "anon": false
  },
