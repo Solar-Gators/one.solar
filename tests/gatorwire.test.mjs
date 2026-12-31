@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { onDrawing, openView } from '../tools/gatorwire/runs.js';
 import { arrangeLanes, crossingPath, labelSpots, placeLanes } from '../tools/gatorwire/lanes.js';
 import { findable, search } from '../tools/gatorwire/toolbar.js';
-import { FACTS, combineFacts, exportWith, keepFacts, linkWires, missingOf, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
+import { FACTS, answered, combineFacts, exportWith, keepFacts, linkWires, missingOf, onlyClashes, partsCsv, pinoutsCsv, read, safeLink, sentences, shortFacts, strokeOf, toMm, wireListCsv, write } from '../tools/gatorwire/facts.js';
+import { halfTyped } from '../tools/gatorwire/ui.js';
 import { ADDON_FILES, addHooks } from '../tools/gatorwire/hooks.mjs';
 import { TEAM_FILES } from '../tools/gatorwire/team-hooks.mjs';
 import { autoLegend, changeRow, cleanLegend, combineLegends, drawnLegend, hexOf, legendHtml, legendRows, lookWords, moveRow, removeRow, shownRows } from '../tools/gatorwire/legend.js';
@@ -171,6 +172,39 @@ test('the same fact changed two ways, a moved end or a deleted wire is still ask
   assert.equal(combineFacts(base, with_({ gauge: v('22') }), { ...base, end_a: { kind: 'open' } }), null);
   assert.equal(combineFacts(base, with_({ gauge: v('22') }), undefined), null);
   assert.equal(combineFacts(undefined, with_({}), with_({ gauge: v('1') })), null);
+});
+
+test('a note, and a new name or new pins from a teammate meanwhile: both are kept; two names are asked about', () => {
+  const plug = { id: 'J-1', name: 'Fan', cavities: [{ cavity: '1' }] };
+  const theirs = { ...plug, name: 'Fan plug', cavities: [{ cavity: '1' }, { cavity: '2' }] };
+  assert.deepEqual(combineFacts(plug, { ...plug, notes: 'Spare' }, theirs), { ...theirs, notes: 'Spare' });
+  assert.equal(combineFacts(plug, { ...plug, name: 'Blower' }, theirs), null);
+  assert.equal(combineFacts(plug, { ...plug, cavities: [] }, theirs), null);
+});
+
+test('the window asks only about what clashed, and the answer counts only for that: other changes to the same thing are kept', () => {
+  const ds = (more, words) => ({ project: { id: 'p', schema_version: '1', legend: { rows: [{ id: 'part', words }, ...(more.row ? [{ id: more.row, words: 'New' }] : [])] } }, connectors: [{ id: 'J-1', name: 'Fan', overrides: {}, ...more.plug }], segments: [{ id: 'W-1', ...more.wire }] });
+  const [was, mine, theirs] = [ds({}, 'A part'), ds({ row: 'splice', plug: { notes: 'Mine', overrides: { mpn: v('7') } } }, 'My part'), ds({ row: 'connector', plug: { notes: 'Theirs', name: 'Fan plug' } }, 'Their part')];
+  const [asked] = onlyClashes([{ key: 'connectors/J-1', label: 'x' }], was, mine, theirs);
+  assert.deepEqual([{ ...asked.mine, notes: '' }, asked.mine.notes, asked.theirs.notes], [{ ...asked.theirs, notes: '' }, 'Mine', 'Theirs']);
+  for (const [choice, notes, part] of [['mine', 'Mine', 'My part'], ['theirs', 'Theirs', 'Their part']]) {
+    const said = answered(was, mine, theirs, { 'connectors/J-1': choice, project: choice });
+    assert.deepEqual(said.mine.connectors, [{ id: 'J-1', name: 'Fan plug', overrides: { mpn: v('7') }, notes }]);
+    assert.deepEqual(said.mine.project.legend.rows.map((r) => [r.id, r.words]).sort(), [['connector', 'New'], ['part', part], ['splice', 'New']]);
+    assert.deepEqual(said.choices, { 'connectors/J-1': 'mine', project: 'mine' });
+  }
+  // What can't be taken apart is chosen whole, as before: another end, or something deleted.
+  const gone = { ...theirs, connectors: [], segments: [{ id: 'W-1', end_a: { kind: 'open' } }] };
+  const moved = ds({ wire: { end_a: { kind: 'x' } } }, 'A part');
+  assert.deepEqual(answered(was, moved, gone, { 'connectors/J-1': 'theirs', 'segments/W-1': 'theirs' }).choices, { 'connectors/J-1': 'theirs', 'segments/W-1': 'theirs' });
+  assert.deepEqual(onlyClashes([{ key: 'connectors/J-1', mine: 1 }], was, moved, gone), [{ key: 'connectors/J-1', mine: 1 }]);
+});
+
+test('what is half typed: not saved, and different; a pin\'s or connector\'s name too, but no other box and no button', () => {
+  const box = (value, saved) => ({ value, dataset: saved === undefined ? {} : { saved }, matches: () => false });
+  const name = (value) => ({ value, dataset: {}, matches: () => true, getAttribute: () => 'Rename CAN H' });
+  assert.deepEqual([box('new', 'old'), box('', 'old'), box('new', ''), name('CAN Hi')].map(halfTyped), [true, true, true, true]);
+  assert.deepEqual([box('old', 'old'), box(' old ', 'old'), box('', ''), box('anything'), name('CAN H'), { dataset: {} }, null].map(halfTyped), [false, false, false, false, false, false, false]);
 });
 
 console.log('Exports');

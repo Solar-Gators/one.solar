@@ -64,16 +64,34 @@ export function useAway(open, ref, close) {
   }, [open]);
 }
 
-/** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. */
-export function Text({ label, text, hint, save, suggest, long, onEnter, autoFocus, max }) {
+/**
+ * Is something half typed in this box: not saved yet, and different from what the project says? team.js then waits with bringing in
+ * what a teammate saved, so the box can't be over a newer text without knowing it. Once saved, it's an ordinary clash, and is asked.
+ * The boxes for the names of pins, connectors and splices are the build's own; what the name was stands in their label.
+ */
+export function halfTyped(el) {
+  const was = el?.dataset?.saved ?? (el?.matches?.('.ce-node-rename, .ce-contact-edit input') ? el.getAttribute('aria-label').replace(/^Rename /, '') : undefined);
+  return was !== undefined && el.value.trim() !== was.trim();
+}
+
+/** Text that is saved when you leave it, press Enter, or close the window while still typing. Escape puts it back. `fresh`: a new name, not a change to one. */
+export function Text({ label, text, hint, save, suggest, long, onEnter, autoFocus, max, fresh }) {
   const [draft, setDraft] = React.useState(text);
-  // It changed (saved, undone, a teammate): show that, unless something else is being typed here.
+  // It changed (saved, undone, a teammate): show that, unless something else is being typed here. The cursor stays where it is.
   const shown = React.useRef(text);
+  const box = React.useRef(null);
+  const at = React.useRef(null);
   React.useEffect(() => {
     if (shown.current === text) return;
-    if (draft === shown.current || done.current) { setDraft(text); done.current = false; }
+    const here = document.activeElement === box.current;
+    if (draft === shown.current || done.current || !here) {
+      if (here) at.current = [box.current.selectionStart, box.current.selectionEnd];
+      setDraft(text);
+      done.current = false;
+    }
     shown.current = text;
   }, [text]);
+  React.useLayoutEffect(() => { if (at.current) box.current.setSelectionRange(...at.current); at.current = null; }, [draft]);
   const now = React.useRef();
   now.current = { draft, text, save };
   const done = React.useRef(false);
@@ -87,7 +105,7 @@ export function Text({ label, text, hint, save, suggest, long, onEnter, autoFocu
   React.useEffect(() => { done.current = false; return () => { commit(); }; }, []);
   const id = React.useId();
   return h(React.Fragment, null,
-    h(long ? 'textarea' : 'input', { 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, maxLength: max, 'data-saved': text, list: suggest?.length ? id : undefined, spellCheck: !!long, autoFocus, onFocus: autoFocus ? (e) => e.target.select() : undefined,
+    h(long ? 'textarea' : 'input', { ref: box, 'aria-label': label, value: draft, placeholder: hint, rows: long ? 3 : undefined, maxLength: max, 'data-saved': fresh ? undefined : text, list: suggest?.length ? id : undefined, spellCheck: !!long, autoFocus, onFocus: autoFocus ? (e) => e.target.select() : undefined,
       onChange: (e) => { done.current = false; setDraft(e.target.value); }, onBlur: () => { commit(); },
       onKeyDown: (e) => {
         if (e.key === 'Enter' && !long && commit()) onEnter?.();
