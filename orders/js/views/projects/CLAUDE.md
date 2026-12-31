@@ -39,7 +39,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
-`schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several). `api.js` there holds every read and database call (`pm.…`).
+`schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several), `stopWatching.js` (stop watching one or several, and Undo). `api.js` there holds every read and database call (`pm.…`).
 
 ## Traps
 - **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.
