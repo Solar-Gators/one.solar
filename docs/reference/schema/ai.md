@@ -24,7 +24,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (925)
+## Functions the website calls (927)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -68,7 +68,7 @@ Read: only through functions
 - `ai_days_ok(a jsonb, keys text[])` → void · 176:49
 - `ai_disconnect(client text)` → void · 130:855
 - `ai_draft_needs(request jsonb, items jsonb, paid bool)` → text[] · 168:897
-- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 168:1075 · 132's, saying how to get the rest
+- `ai_end(log bigint, ok bool, data jsonb)` → jsonb · 182:34 · 168's, with how to go on: also after a list was cut because it was too long to send
 - `ai_eval_check_kind(p jsonb)` → void · 177:3078 · needs `evals.types`
 - `ai_eval_kinds()` → TABLE(id text, name text, settings jsonb, writes bool, s… · 177:2407
 - `ai_eval_ok(e evals)` → bool · 174:77
@@ -107,7 +107,7 @@ Read: only through functions
 - `ai_link(p text)` → text · 132:59
 - `ai_link_off(a jsonb, page text)` → jsonb · 176:923
 - `ai_link_off_shows(kind text, a jsonb)` → jsonb · 176:919
-- `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 168:23
+- `ai_list(key text, rows jsonb, a jsonb)` → jsonb · 182:24
 - `ai_log_recent()` → jsonb · 173:626 · needs `site.admin` · 130's, and: an ability by its title
 - `ai_lot(part uuid, p text)` → uuid · 176:2471
 - `ai_lot_fields(a jsonb)` → jsonb · 176:2933
@@ -155,6 +155,7 @@ Read: only through functions
 - `ai_part_level(have numeric, point numeric, days int)` → text · 176:2492
 - `ai_part_runs()` → TABLE(item_id uuid, days int) · 176:2484
 - `ai_part_usable(id uuid)` → numeric · 176:234
+- `ai_part_words(p text)` → TABLE(says text, k text, letters bool, strong bool) · 182:175
 - `ai_parts()` → TABLE(id uuid, sku text, name text, unit text, status text,… · 176:2495
 - `ai_person(who text)` → uuid · 130:317
 - `ai_place(p text)` → uuid · 176:2468
@@ -191,6 +192,7 @@ Read: only through functions
 - `ai_shows(not jsonb, by uuid, field text)` → bool · 168:45
 - `ai_shows_now(name text, fields jsonb)` → jsonb · 173:370
 - `ai_since(i pm_items, version int)` → text · 168:691
+- `ai_skip(a jsonb)` → int · 182:15
 - `ai_source(p text, season text)` → uuid · 176:1118
 - `ai_source_kinds()` → text[] · 176:1418
 - `ai_sources(season text)` → TABLE(id uuid, name text, kind text, expected numeric, rece… · 176:1108
@@ -595,7 +597,7 @@ Read: only through functions
 - `aix_gw_next(list jsonb, prefix text)` → text · 173:1267
 - `aix_gw_node(end jsonb)` → text · 173:804
 - `aix_gw_open(car text)` → jsonb · 173:772
-- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 173:954
+- `aix_gw_page(key text, rows jsonb, a jsonb, most int)` → jsonb · 182:63 · 173's: the wiring's own pages say it the same way, also after a cut
 - `aix_gw_part(ds jsonb, ids text[], wires bool)` → jsonb · 173:1245
 - `aix_gw_pin(end jsonb)` → text · 173:805
 - `aix_gw_pin_renamed(ds jsonb, kind text, id text, pins jsonb, old text, new text)` → jsonb · 173:1426
@@ -683,7 +685,7 @@ Read: only through functions
 - `aix_offer_say(o jsonb)` → jsonb · 177:3907
 - `aix_on(app text)` → bool · 177:124
 - `aix_orders_add_link(a jsonb)` → jsonb · 176:622
-- `aix_orders_already_have(a jsonb)` → jsonb · 176:334
+- `aix_orders_already_have(a jsonb)` → jsonb · 182:186 · 176's, which only found the same name, number or link. Those come first; then what has the same words, on the…
 - `aix_orders_answer(a jsonb)` → jsonb · 179:330
 - `aix_orders_approval(a jsonb)` → jsonb · 176:363
 - `aix_orders_archive(a jsonb)` → jsonb · 176:391
