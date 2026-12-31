@@ -354,6 +354,13 @@ a.pm-project:hover { border-color: var(--orange); }
 
 /* An item */
 .pm-item { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
+/* What belongs together shares one box, with a line between the parts; the details at the right have no box */
+.pm-item-main { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+:is(.pm-item-main, .pm-item-side) > .card { margin: 0; border: 0; border-radius: 0; background: none; }
+.pm-item-main > .card { padding: 16px 18px; }
+.pm-item-main > .card:not([hidden]) ~ .card { border-top: 1px solid var(--border-soft); }
+.pm-item-side > .card { padding: 4px 4px 14px; }
+.pm-item-side > .card ~ .card { padding-top: 14px; border-top: 1px solid var(--border); }
 .pm-item .card h2 { font-size: 16px; }
 .pm-item .card h3 { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
 .pm-item-side .card h3:first-child { margin-top: 0; }
@@ -407,11 +414,6 @@ a.pm-project:hover { border-color: var(--orange); }
 }
 
 /* Settings */
-/* Same segmented control as the other apps' view switches */
-.pm-subtabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface-2); }
-.pm-subtabs a { padding: 4px 10px; border: 0; border-radius: var(--r-sm); text-decoration: none; color: var(--muted); font-weight: 600; font-size: 13px; }
-.pm-subtabs a:hover { color: var(--navy); background: var(--surface); }
-.pm-subtabs a[aria-current="page"] { background: var(--surface); color: var(--navy); box-shadow: 0 1px 2px #0b254522, 0 0 0 1px var(--border); }
 .pm-settings { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; }
 .pm-settings .card h2 { font-size: 17px; }
 .pm-set-part { min-width: 0; }
@@ -521,7 +523,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-g-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .pm-g-toolbar .btn.is-on { border-color: var(--navy); color: var(--navy); }
 .pm-g-spacer { flex: 1; }
-.pm-seg button.is-on { background: var(--navy); color: var(--surface); }
 .pm-pop { position: relative; }
 .pm-pop > summary { list-style: none; cursor: pointer; }
 .pm-pop > summary::-webkit-details-marker { display: none; }
@@ -535,7 +536,7 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-g-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
 .pm-g-filters .pm-filters { margin: 0; }
 
-.pm-gantt-wrap { --g-bg: var(--surface); --g-head: var(--surface-2); --g-text: var(--text, #1f2430); --g-muted: var(--muted); --g-line: color-mix(in srgb, var(--border) 55%, transparent);
+.pm-gantt-wrap { --g-bg: var(--surface); --g-head: var(--surface-2); --g-text: var(--text); --g-muted: var(--muted); --g-line: color-mix(in srgb, var(--border) 55%, transparent);
   --g-month: var(--border); --g-group: color-mix(in srgb, var(--surface-2) 70%, var(--surface)); --g-hover: color-mix(in srgb, var(--navy) 5%, transparent);
   position: relative; margin-bottom: 8px; color: var(--g-text); }
 .pm-gantt { position: relative; display: grid; grid-template-columns: var(--label-w, 280px) minmax(0, 1fr); border: 1px solid var(--g-month); border-radius: 12px; background: var(--g-bg); overflow: hidden; }
@@ -664,19 +665,19 @@ a.pm-project:hover { border-color: var(--orange); }
   font-weight: 700; color: var(--muted); }
 .pm-g-leg .pm-g-dot { width: 18px; height: 11px; }
 .pm-g-leg:hover { background: var(--surface-2); }
-.pm-g-leg.is-on { color: var(--text, #1f2430); background: var(--surface-2); }
+.pm-g-leg.is-on { color: var(--text); background: var(--surface-2); }
 .pm-g-leg.is-off { opacity: .45; }
-.pm-g-menu { position: absolute; z-index: 40; min-width: 190px; display: grid; padding: 6px; background: var(--surface); color: var(--text, #1f2430); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
+.pm-g-menu { position: absolute; z-index: 40; min-width: 190px; display: grid; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16); }
 .pm-g-menu > * { text-align: left; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: inherit; text-decoration: none; }
 .pm-g-menu > *:hover, .pm-g-menu > *:focus-visible { background: var(--surface-2); }
 .pm-g-menu > *:disabled { opacity: .45; cursor: default; background: none; }
-.pm-g-panel { position: absolute; z-index: 20; top: 0; right: 0; width: min(340px, 100%); max-height: 100%; overflow: auto; padding: 14px 16px; background: var(--surface); color: var(--text, #1f2430);
+.pm-g-panel { position: absolute; z-index: 20; top: 0; right: 0; width: min(340px, 100%); max-height: 100%; overflow: auto; padding: 14px 16px; background: var(--surface); color: var(--text);
   border: 1px solid var(--border); border-radius: 12px; box-shadow: -8px 0 28px rgba(0, 0, 0, .12); }
 .pm-g-panel form { display: grid; gap: 10px; }
 .pm-g-panel .field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 0; }
-.pm-g-panel .field input, .pm-g-panel .field select, .pm-g-panel .field textarea { color: var(--text, #1f2430); }
+.pm-g-panel .field input, .pm-g-panel .field select, .pm-g-panel .field textarea { color: var(--text); }
 .pm-g-panel input[type="range"] { padding: 0; }
-.pm-g-panel output { float: right; font-weight: 600; color: var(--text, #1f2430); }
+.pm-g-panel output { float: right; font-weight: 600; color: var(--text); }
 .pm-g-panel-head { display: flex; gap: 8px; align-items: center; font-weight: 700; }
 .pm-g-panel-head .pm-g-more { margin-left: auto; font-size: 20px; }
 .pm-whatif .card-actions { margin-top: 8px; }
@@ -736,9 +737,7 @@ a.pm-project:hover { border-color: var(--orange); }
   .pm-cal-late > span { flex: 1 0 100%; order: 1; }
 }
 .pm-cal-title { margin-left: 8px; }
-.pm-seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.pm-seg button { background: var(--surface); border: 0; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13.5px; color: var(--muted); }
-.pm-seg button[aria-selected="true"] { background: var(--navy); color: var(--surface); }
+.pm-seg button { padding: 6px 12px; font-size: 13.5px; font-weight: 400; }
 .pm-agenda h3 { font-size: 14px; margin: 16px 0 4px; }
 .pm-mini li > .os-tile + a:not(.pm-list-space) { max-width: calc(100% - 34px); }   /* beside its icon, not under it */
 .pm-agenda h3.is-today { color: var(--orange); }
@@ -897,7 +896,6 @@ body.is-loading::after { content: ""; position: fixed; z-index: 2000; top: 0; le
 .pm-cycles-label { color: var(--muted); font-size: 14px; font-weight: 600; }
 .pm-cycles .pm-seg button { min-height: 38px; padding: 0 16px; font-size: 16px; font-weight: 700; }
 .pm-other-car { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; padding: 9px 14px; border: 1px solid var(--orange); border-left-width: 5px; border-radius: 10px; background: var(--surface); }
-.pm-cycles .pm-seg button.is-on { background: var(--navy); color: var(--surface); }
 .pm-cycle-now { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--orange); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle; }
 .pm-g-crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; font-size: 14px; }
 .pm-g-crumbs button { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--link, var(--orange)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -1168,7 +1166,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-card-menu { padding: 0 6px; line-height: 1.4; }
 /* With a mouse its buttons come up over its top edge, so nothing moves */
 @media (hover: hover) {
-  .pm-card-tools { position: absolute; z-index: 2; top: -17px; right: 6px; display: flex; align-items: center; gap: 4px; height: 30px; box-sizing: border-box; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .1s; }   /* over the gap and the padding, so a title can still be pressed */
+  .pm-card-tools { position: absolute; z-index: 2; top: -17px; right: 6px; display: flex; align-items: center; gap: 4px; height: 30px; box-sizing: border-box; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .1s; }   /* over the gap and the padding, so a title can still be pressed */
   .pm-card:hover .pm-card-tools, .pm-card:focus-within .pm-card-tools, .has-picked .pm-card-tools { opacity: 1; pointer-events: auto; }
   .pm-kanban .kanban-cards { margin-top: -14px; padding-top: 18px; }
 }
@@ -1299,7 +1297,6 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .sp-pick .sp-row-main { cursor: default; }
 .sp-pick .sp-none { padding: 12px; }
 .sp-scope { margin-top: 4px; }
-.sp-scope button[aria-selected=true] { background: var(--navy); color: var(--surface); }
 .sp-paste { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .sp-when { flex: none; white-space: nowrap; }
 /* the file-naming tip: one line until the item has a file, and in the picker */
@@ -1588,7 +1585,7 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
 .pm-file-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .pm-file-pick:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
 .pm-item.is-dropping { outline: 2px dashed var(--orange); outline-offset: 6px; border-radius: var(--radius); }
-.pm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 2px 14px; }
+.pm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 18px 14px; }
 button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
 button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 /* The 3D car on the first page, what lies over it, and the Spaces under it (views/projects/car.js). The picture fills the window from

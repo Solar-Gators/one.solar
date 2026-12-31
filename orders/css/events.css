@@ -371,7 +371,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-work-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ev-work-text b { display: block; font-weight: 600; }
 .ev-work-text small { display: block; color: var(--muted); font-size: 13px; }
-.ev-work-tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--border-strong, #98a2b3); border-radius: 50%; color: #fff; font-size: 13px; }
+.ev-work-tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--shape-off); border-radius: 50%; color: var(--surface); font-size: 13px; }
 .is-on .ev-work-tick { background: var(--navy); border-color: var(--navy); }
 .ev-work-undo { flex: none; min-height: 44px; padding: 0 14px; }
 .ev-work-more { margin-top: 14px; }
@@ -412,14 +412,11 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
   .ev-screen-body { grid-template-columns: 1fr; }
 }
 
-/* Dark mode: the pop-ups' shadows, and the navy numbers read light. */
-html[data-theme="dark"] .ev-tile strong { color: #9fc0ff; }
+/* Dark mode: the pop-ups' shadows, and the numbers read light. */
 html[data-theme="dark"] .ev-tile.is-good strong { color: #7ee2a0; }
 html[data-theme="dark"] .ev-tile.is-bad strong { color: #ff9d9d; }
-html[data-theme="dark"] .ev-form legend { color: #c9d6ea; }
-html[data-theme="dark"] .ev-rsvp .btn.is-on { background: #9fc0ff; border-color: #9fc0ff; color: #0b1a30; }
 html[data-theme="dark"] .ev-more-pop, html[data-theme="dark"] .ev-cols-pop { box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
-html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba(255, 255, 255, .12); }
+html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px solid var(--border); }
 
 /* Tables: names and status chips on one line; the toolbar's menus as wide as they need. */
 .ev-table td:first-child, .ev-table .chip-tone, .ev-standing { white-space: nowrap; }

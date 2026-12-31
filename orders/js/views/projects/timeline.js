@@ -1606,10 +1606,8 @@ export async function renderTimeline(el, scope) {
   function exportSvg() {
     // the site's own colors (light or dark, whichever the account menu is on), so the slide matches the app
     const css = getComputedStyle(document.documentElement);
-    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    const dark = siteDark();
-    const C = { bg: v('--surface', dark ? '#081f3d' : '#ffffff'), panel: v('--surface-2', dark ? '#0d2b50' : '#f8fafc'), text: v('--text', dark ? '#f7f9ff' : '#1c2733'),
-      muted: v('--muted', dark ? '#a8b8ce' : '#5d6d7e'), line: v('--border-soft', dark ? '#17375c' : '#edf1f5'), month: v('--border', dark ? '#23486f' : '#dde3ea') };
+    const v = (name) => css.getPropertyValue(name).trim();
+    const C = { bg: v('--surface'), panel: v('--surface-2'), text: v('--text'), muted: v('--muted'), line: v('--border-soft'), month: v('--border') };
     const list = rows;
     const W = 1600;
     const pad = 48;

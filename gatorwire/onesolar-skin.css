@@ -1,6 +1,6 @@
 /*
  * GatorWire in the one.solar look (hooked into the build by tools/gatorwire-onesolar.mjs).
- * GatorWire's dark colours are already one.solar's dark ones; this adds the light ones (the
+ * That tool turns the build's navy into one.solar's dark greys; this adds the light ones (the
  * shared Light / Dark setting), the one.solar top bar above GatorWire's toolbar, and a toolbar
  * that sits under it like the other apps' page headers. Values match ../shared/onesolar.css
  * (not loaded here: GatorWire has its own .topbar, --bg, --blue… that it would clash with).
@@ -10,13 +10,13 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --uf-orange: #f26b1d;
-  --bg: #f4f6f9;
+  --bg: #f5f5f6;
   --panel: #ffffff;
-  --panel-2: #f8fafc;
-  --line: #dde3ea;
-  --line-strong: #c8d1dc;
-  --ink: #1c2733;
-  --muted: #5d6d7e;
+  --panel-2: #f9f9fa;
+  --line: #e0e2e5;
+  --line-strong: #c4c8ce;
+  --ink: #1f242b;
+  --muted: #59616b;
   --cyan: #1d4ed8;
   --amber: #a15c07;
   --red: #b42318;
@@ -38,30 +38,30 @@ body { display: flex; flex-direction: column; }
 
 .os-bar {
   flex: none; display: flex; align-items: center; gap: 12px 24px; min-height: 56px; padding: 6px 20px;
-  background: #fff; color: #1c2733; border-bottom: 3px solid var(--uf-orange, #f26b1d); box-shadow: 0 1px 3px rgba(11, 37, 69, .06);
+  background: #fff; color: #1f242b; border-bottom: 3px solid var(--uf-orange, #f26b1d); box-shadow: 0 1px 3px rgba(11, 37, 69, .06);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 .os-brand { display: flex; align-items: center; gap: 10px; color: #0b2545; text-decoration: none; font-weight: 700; font-size: 16px; white-space: nowrap; }
 .os-logo { height: 32px; width: auto; display: block; }
-.os-divider { width: 1px; height: 24px; background: #dde3ea; }
+.os-divider { width: 1px; height: 24px; background: #e0e2e5; }
 .os-accent { color: var(--uf-orange, #f26b1d); }
-.os-app { display: inline-flex; align-items: center; gap: 8px; color: #5d6d7e; font-weight: 600; padding-left: 10px; border-left: 1px solid #dde3ea; }
+.os-app { display: inline-flex; align-items: center; gap: 8px; color: #59616b; font-weight: 600; padding-left: 10px; border-left: 1px solid #e0e2e5; }
 a.os-app { margin-left: -14px; font-size: 16px; text-decoration: none; white-space: nowrap; }   /* beside the logo's link, as if still in it */
 a.os-app:hover { text-decoration: underline; }
 .os-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .os-theme {
   display: inline-flex; align-items: center; justify-content: center; padding: 5px 12px; border-radius: 6px;
-  border: 1px solid transparent; background: transparent; color: #5d6d7e; font: inherit; font-size: 13px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: #59616b; font: inherit; font-size: 13px; cursor: pointer;
 }
-.os-theme:hover { background: #f8fafc; }
+.os-theme:hover { background: #f9f9fa; }
 .os-bar :focus-visible { outline: 3px solid #f26b1d55; outline-offset: 2px; }
-[data-theme="dark"] .os-bar { background: #06182f; color: #f7f9ff; border-bottom-color: var(--uf-orange, #fa4616); box-shadow: 0 1px 0 #00000055; }
-[data-theme="dark"] .os-brand { color: #e3ebff; }
-[data-theme="dark"] .os-divider, [data-theme="dark"] .os-app { border-color: #23486f; }
-[data-theme="dark"] .os-divider { background: #23486f; }
+[data-theme="dark"] .os-bar { background: #14171b; color: #e6e8eb; border-bottom-color: var(--uf-orange, #fa4616); box-shadow: 0 1px 0 #00000055; }
+[data-theme="dark"] .os-brand { color: #e6e8eb; }
+[data-theme="dark"] .os-divider, [data-theme="dark"] .os-app { border-color: #363c46; }
+[data-theme="dark"] .os-divider { background: #363c46; }
 [data-theme="dark"] .os-accent { color: var(--uf-orange, #fa4616); }
-[data-theme="dark"] .os-app, [data-theme="dark"] .os-theme { color: #a8b8ce; }
-[data-theme="dark"] .os-theme:hover { background: #0f325c; }
+[data-theme="dark"] .os-app, [data-theme="dark"] .os-theme { color: #a5adb8; }
+[data-theme="dark"] .os-theme:hover { background: #2f353f; }
 /* Phones: like the other apps' top bar, the app name goes first, then "one.solar", so the bar never overflows. */
 @media (max-width: 640px) {
   .os-bar { padding: 8px 16px; gap: 8px 12px; }

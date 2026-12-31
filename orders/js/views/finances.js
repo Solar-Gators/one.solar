@@ -260,7 +260,7 @@ export async function renderFinances(el, ctx) {
     ${over ? endedBand({ season, now: config.season, href: `#/finances/${view.tab}` }) : ''}
     ${over && !view.page && !view.source && !view.edit && !view.compare ? '<div id="fin-ended"></div>' : ''}
     ${view.tab === 'trips' ? '' : openTripLine(trips)}
-    <nav class="segmented fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
+    <nav class="fin-tabs" aria-label="Finances">${TABS.map(tabLink).join('')}</nav>
     <div id="fin-errors">${boxError}</div>
     ${unknown ? `<div class="alert alert-info" role="status">${view.tab === 'trips' ? 'That competition isn\'t here. It may have been deleted.' : `There's no ${view.tab === 'funding' ? 'funding source' : 'budget category'} called "${esc(unknown)}" in ${esc(season)}. It may have been renamed. Here is ${view.tab === 'funding' ? 'all of Funding' : 'the whole budget'}.`}</div>` : ''}
     ${back ? `<p class="fin-back"><a href="${esc(back.hash)}" data-back>← Back to ${esc(back.name)}</a></p>` : ''}

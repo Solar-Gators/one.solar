@@ -4,13 +4,13 @@
  * here, only inside them, with the same values.
  */
 .gwt, .ask-dialog, .pm-pick, .os-lock {
-  --navy: #0b2545; --orange: #f26b1d; --orange-strong: #c94f0c; --orange-strong-hover: #a8420a; --surface: #fff; --surface-2: #f8fafc; --border: #dde3ea; --border-soft: #edf1f5; --text: #1c2733; --muted: #5d6d7e;
-  --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c8d1dc; --good-bg: #e6f6ec; --good-fg: #145c2e; --info-bg: #eef4ff; --info-fg: #1e3a78; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
+  --navy: #0b2545; --orange: #f26b1d; --orange-strong: #c94f0c; --orange-strong-hover: #a8420a; --surface: #fff; --surface-2: #f9f9fa; --border: #e0e2e5; --border-soft: #ecedef; --text: #1f242b; --muted: #59616b;
+  --focus: #f26b1d55; --focus-ring: #c94f0c; --control-bg: #fff; --control-border: #c4c8ce; --good-bg: #e6f6ec; --good-fg: #145c2e; --info-bg: #eef4ff; --info-fg: #1e3a78; --warn-bg: #fff7e0; --warn-fg: #6b4304; --bad-bg: #fdecea; --bad-fg: #7a1a12; --st-danger-fg: #7a1a12;
   font: 400 14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); letter-spacing: normal; text-align: left;
 }
 :root[data-theme="dark"] :is(.gwt, .ask-dialog, .pm-pick, .os-lock) {
-  --navy: #e3ebff; --orange: #fa4616; --surface: #0a2444; --surface-2: #0f325c; --border: #23486f; --border-soft: #1a3a5e; --text: #f7f9ff; --muted: #a8b8ce;
-  --focus-ring: #ff8a5c; --control-bg: #061a35; --control-border: #31577f; --good-bg: #123124; --good-fg: #a6e3bd; --info-bg: #0c2547; --info-fg: #b9d2ff; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
+  --navy: #e6e8eb; --orange: #fa4616; --surface: #1c2025; --surface-2: #232830; --border: #363c46; --border-soft: #2a2f37; --text: #e6e8eb; --muted: #a5adb8;
+  --focus-ring: #ff8a5c; --control-bg: #171a1f; --control-border: #59626f; --good-bg: #123124; --good-fg: #a6e3bd; --info-bg: #1d2a3f; --info-fg: #b9d2ff; --warn-bg: #342718; --warn-fg: #ffd79a; --bad-bg: #351d22; --bad-fg: #ffb7b7; --st-danger-fg: #ffb7b7;
 }
 :is(.gwt, .ask-dialog, .pm-pick) *, .gwt-car { box-sizing: border-box; }
 

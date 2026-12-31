@@ -10,7 +10,7 @@
  *   2. The page loads ../shared/theme.js (the shared Light / Dark setting) and gatorwire/onesolar-skin.css + .js:
  *      the one.solar top bar above GatorWire's toolbar, and the one.solar light colours.
  *   3. It writes gatorwire/onesolar-light.css: a light version of every colour the build wrote straight into its
- *      styles (GatorWire's dark colours are already one.solar's dark ones).
+ *      styles (and first turns the build's own navy into one.solar's dark greys).
  *   4. Drawings are cleaned before they're shown, printed or exported (tools/gatorwire/clean-drawing.js and
  *      gatorwire/purify.min.js, a copy of the dompurify package), and the page gets a Content-Security-Policy
  *      (tools/csp.mjs) that runs only GatorWire's own script.
@@ -82,6 +82,25 @@ const team = addTeam(page, fail);
 page = team.page;
 console.log(team.added ? `The team's wiring: ${team.added} changes made.` : 'The team\'s wiring: already there.');
 
+// ---- 3a. Dark: the build's navy becomes one.solar's dark greys, in GatorWire's own styles (the last <style>) -----
+const GREYS = {
+  '#14171b': ['041327', '05172e', '04101a', '04111a', '07131c', '08131c', '0a1720', '0d1c26'],   // page backgrounds
+  '#171a1f': ['061a35', '071d39'],   // boxes to type in, menus
+  '#1c2025': ['0a2444', '081f3d', '002657', '0a1b34'],   // panels
+  '#262b33': ['132633'],
+  '#232830': ['0d2b50', '0a2830'],
+  '#59626f': ['31577f', '2c4f7c', '416b97'],   // lines
+  '#363c46': ['23486f'],
+  '#1d2a3f': ['0b2b5a'], '#35507a': ['2f5fa4'], '#b9d2ff': ['dbe8ff'],   // a notice stays blue
+  '#e6e8eb': ['f7f9ff'],   // words
+  '#a5adb8': ['b8c9df', 'c7b8bd', 'becbd3', 'a8b8ce'],
+  '#8f97a3': ['8da0ac', '7d8f9c', '5d7180', '4a6a90', '6d84a0'],
+  '#59616b': ['60717b'],   // on the white drawing
+};
+const GREY_OF = Object.fromEntries(Object.entries(GREYS).flatMap(([grey, from]) => from.map((h) => [h, grey])));
+const styleAt = page.lastIndexOf('<style>');
+page = page.slice(0, styleAt) + page.slice(styleAt).replace(/^[\s\S]*?<\/style>/, (own) => own.replace(/#([0-9a-fA-F]{6})\b/g, (m, h) => GREY_OF[h.toLowerCase()] ?? m));
+
 page = withGatorwireCsp(page); // last: it holds a fingerprint of the page's script
 writeFileSync(FILE, page);
 
@@ -90,14 +109,14 @@ writeFileSync(FILE, page);
 const css = page.slice(page.lastIndexOf('<style>') + 7, page.lastIndexOf('</style>'));
 const LIGHT = {
   // page backgrounds
-  '041327': '#f4f6f9', '05172e': '#f4f6f9', '04101a': '#f4f6f9', '04111a': '#f4f6f9', '07131c': '#f4f6f9', '08131c': '#f4f6f9', '0a1720': '#f4f6f9', '0d1c26': '#f4f6f9',
+  '14171b': '#f5f5f6',
   // panels, inputs, menus
-  '061a35': '#ffffff', '071d39': '#ffffff', '0a2444': '#ffffff', '081f3d': '#ffffff', '002657': '#ffffff', '0a1b34': '#ffffff', '1b1418': '#ffffff', '132633': '#ffffff', '17242d': '#ffffff', '1a303d': '#ffffff',
-  '0d2b50': '#f8fafc', '0a2830': '#f8fafc', '0b2b5a': '#eef4ff',
+  '171a1f': '#ffffff', '1c2025': '#ffffff', '262b33': '#ffffff', '1b1418': '#ffffff',
+  '232830': '#f9f9fa', '1d2a3f': '#eef4ff',
   // lines
-  '31577f': '#c8d1dc', '4a6a90': '#c8d1dc', '2c4f7c': '#c8d1dc', '416b97': '#c8d1dc', '23486f': '#dde3ea', '2f5fa4': '#cbdcfb',
+  '59626f': '#c4c8ce', '363c46': '#e0e2e5', '35507a': '#cbdcfb',
   // light text on dark → dark text on light
-  'f7f9ff': '#1c2733', 'dbe8ff': '#1e3a78', 'b8c9df': '#5d6d7e', 'c7b8bd': '#5d6d7e', 'becbd3': '#5d6d7e', '8da0ac': '#5d6d7e', '7d8f9c': '#5d6d7e', '5d7180': '#5d6d7e', '60717b': '#5d6d7e', '6d84a0': '#5d6d7e', 'a8b8ce': '#5d6d7e',
+  'e6e8eb': '#1f242b', 'b9d2ff': '#1e3a78', 'a5adb8': '#59616b', '8f97a3': '#59616b',
   // red, amber, green: washes and words
   'ff9d9d': '#b42318', 'ffb7b7': '#7a1a12', 'ffe9e9': '#7a1a12', 'ff7373': '#b42318',
   '351d22': '#fdecea', '2a1619': '#fdecea', '241619': '#fdecea', '321a1d': '#fdecea', '351c20': '#fdecea', '331b1f': '#fdecea', '4a221f': '#fbd9d4', '35202a': '#fdecea',
