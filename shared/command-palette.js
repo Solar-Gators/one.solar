@@ -306,10 +306,10 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
 
   async function search(q) {
     if (!state.supabase || q.length < 2) return;
-    const ask = (fn) => state.supabase.rpc(fn, { p_q: q, p_limit: 5 }).then(({ data, error }) => (!error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : []), () => []);
+    const fetchRows = (fn) => state.supabase.rpc(fn, { p_q: q, p_limit: 5 }).then(({ data, error }) => (!error && Array.isArray(data) ? data.filter((r) => RECORD[r.kind]) : []), () => []);
     const typing = () => box.value.trim().toLowerCase() !== q;   // they kept typing
-    const wiring = ask('gw_search');
-    const rest = await ask('search_everything');
+    const wiring = fetchRows('gw_search');
+    const rest = await fetchRows('search_everything');
     if (typing()) return;
     [records, recordsFor, wiringFor] = [rest, q, ''];
     build();
