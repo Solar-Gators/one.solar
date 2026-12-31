@@ -18,6 +18,7 @@ import { GROUPS, heldWords, isStopped, lineOf, readNear, sentBack, tileKind, til
 import { dateChip, daysTo, face, kindTile, ring, vendorTile } from '../../../shared/look.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
+import { freeKey } from '../shortcuts.js';
 import { loadError } from '../tryAgain.js';
 
 const APP_NAMES = { sgaa: 'Alumni', orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
@@ -313,8 +314,17 @@ export async function renderOsInbox(el, { params }) {
       else el.querySelector('[data-i][tabindex="0"]')?.focus();
     }
   });
-  el.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea, select') || (e.key === 'Enter' && e.target.closest('[data-rsvp]'))) return;
+  // J and K also when nothing in the list has the focus: on arrival, and after an answer took its line away
+  let here = false;
+  const anywhere = (e) => {
+    if (el.isConnected) here = true;
+    else if (here) document.removeEventListener('keydown', anywhere);
+    if (el.isConnected && ['j', 'k'].includes(e.key) && !el.contains(e.target) && freeKey(e)) step(e);
+  };
+  document.addEventListener('keydown', anywhere);
+  el.addEventListener('keydown', step);
+  function step(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select') || (e.key === 'Enter' && e.target.closest('[data-rsvp]'))) return;
     const n = el.querySelectorAll('[data-i]').length;
     if (!n) return;
     if (['j', 'ArrowDown'].includes(e.key)) picked = Math.min(picked + 1, n - 1);
@@ -324,5 +334,5 @@ export async function renderOsInbox(el, { params }) {
     e.preventDefault();
     draw();
     el.querySelector('[data-i][tabindex="0"]')?.focus();
-  });
+  }
 }
