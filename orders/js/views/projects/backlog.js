@@ -8,7 +8,8 @@ import { pm } from '../../projects/api.js';
 import { rankBetween } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { bindKanbanDnd } from '../../kanbanDnd.js';
-import { filterBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, ie, loadConfig, invalidate, sprintsOn as hasSprints } from './kit.js';
+import { workBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, ie, loadConfig, invalidate, sprintsOn as hasSprints } from './kit.js';
+import { viewField } from '../../viewBar.js';
 import { icon } from '../../../../shared/icons.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
@@ -60,9 +61,9 @@ export async function renderBacklog(el, scope) {
   };
   const backlog = inList('');
 
-  el.innerHTML = `${scope.pair ? `<div class="pm-quick-row"><p class="muted small">What to do first is at the top. Drag a row, or use its arrows, to change the order.</p>${scope.pair}</div>` : ''}<div class="pm-toolbar pm-tbar">${filterBar(b, st.f, { types: cfg.types })}
-      <div class="card-actions"><label class="inline-field">Group <select data-group><option value="">None</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>By parent (project)</option></select></label>
-        ${plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : ''}</div></div>
+  el.innerHTML = `${sprintsOn ? '' : '<p class="muted small pm-bl-hint">What to do first is at the top. Drag a row, or use its arrows, to change the order.</p>'}${workBar(b, st.f, { key: 'backlog', types: cfg.types, last: [st.group && 'by parent'],
+      look: viewField('Group by', `<select data-group aria-label="Group by"><option value="">Nothing</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>Parent (project)</option></select>`),
+      afterHtml: plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : '' })}
     ${total > items.length ? `<p class="alert alert-info">Showing the first ${items.length} of ${total} open items. Narrow the filter to see the rest.</p>` : ''}
     ${sprintsOn ? open.map(sprintBox).join('') : ''}
     <section class="card"><div class="pm-sprint-head"><h2>${sprintsOn ? 'Backlog' : 'What to do next'}</h2><span class="muted small">${backlog.length} item${backlog.length === 1 ? '' : 's'} · ${hours(backlog)} h estimated${backlog.some((i) => i.estimate_hours === null) ? ` · ${backlog.filter((i) => i.estimate_hours === null).length} without an estimate` : ''}</span></div>

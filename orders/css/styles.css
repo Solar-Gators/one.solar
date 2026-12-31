@@ -1256,8 +1256,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .steps-table td { vertical-align: top; padding: 6px; }
 .steps-table input[data-label] { min-width: 150px; }
 .steps-table .step-select { max-width: 130px; }
-/* Filter sits far right over the purchases there: opened to the right it left the page. */
-@media (min-width: 761px) and (max-width: 1100px) { .fin-tools .list-filter > .list-filter-pop { left: auto; right: 0; } }
 #step-add { margin: 8px 0; }
 .steps-dialog .form-actions { position: sticky; bottom: -20px; margin: 10px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--border-soft); background: inherit; }
 .steps-dialog form { background: inherit; }
@@ -1435,6 +1433,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .title-items { color: var(--muted); }
 .title-items { font-size: 13px; }
 .rcv-short { display: none; }
+.said-beside { display: none; }
 @media (min-width: 761px) {
   :is(.request-cards, .archive-table):not(.is-stacked) td.cell-primary:has(> .title-line) { max-width: 0; }
   :is(.request-cards, .archive-table) th:is([data-col="title"], .th-item) { width: 34%; min-width: 220px; }
@@ -1444,6 +1443,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .request-cards:not(.is-stacked) td .os-person { max-width: 100%; }
   .request-cards:not(.is-stacked) td .os-person > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .request-cards .said-status, .request-cards .said-above.is-bare { display: none; }
+  .said-beside { display: inline; }
   .rcv-long { display: none; }
   .rcv-short { display: inline; }
 }

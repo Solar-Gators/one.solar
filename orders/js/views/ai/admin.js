@@ -8,6 +8,7 @@ import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { adminHeader } from '../admin.js';
 import { ai, level, levelChoices, levelShown } from './core.js';
+import { againIn, loadError } from '../../tryAgain.js';
 
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
 export const AI_APPS = [['projects', 'Workbench'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
@@ -21,8 +22,8 @@ export async function renderAdminAi(el) {
   try {
     [home, log] = await Promise.all([ai.home(), ai.log()]);
   } catch (err) {
-    el.innerHTML = `${head}${errorBox(err)}<button type="button" class="btn" id="ai-again">Try again</button>`;
-    el.querySelector('#ai-again').onclick = () => renderAdminAi(el);
+    el.innerHTML = `${head}${loadError(err)}`;
+    againIn(el, () => renderAdminAi(el));
     return;
   }
   const team = { on: !!home.on, ceiling: home.ceiling, apps_off: home.apps_off || [] };

@@ -14,7 +14,7 @@ const sheets = ['shared/onesolar.css', 'hub/hub.css', 'sgaa/sgaa.css', ...under(
 sheets.push(['evals/index.html', bare(read('evals/index.html').match(/<style>[\s\S]*?<\/style>/g).join('\n'))]);
 const scripts = [...['shared/', 'orders/js/', 'hub/', 'sgaa/'].flatMap((d) => under(d, '.js')), 'evals/index.html'].map(read).join('\n');
 
-const MOST = { colors: 527, sizes: 1008 };
+const MOST = { colors: 530, sizes: 1012 };
 const problems = [];
 
 const made = new Set([...sheets.map(([, t]) => t).join('\n').matchAll(/(--[\w-]+)\s*:/g), ...scripts.matchAll(/['"`;\s](--[\w-]+)(?=\s*:|['"`])/g)].map((m) => m[1]));

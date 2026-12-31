@@ -1,6 +1,5 @@
 /**
- * Projects: the command bar (Ctrl+K, or ⌘K on a Mac) and keyboard shortcuts. Type to jump to any project or item
- * or page, or to start something ("new item"). Shortcuts work on the row or card under the mouse (or with the
+ * Workbench: what the site's search (Ctrl+K, shared/command-palette.js) lists first here, and the keyboard shortcuts. Shortcuts work on the row or card under the mouse (or with the
  * keyboard focus): S status, A owner, D due date, P priority, E estimate, X select, Enter open; J / K move between
  * rows; C new item; G then a letter goes somewhere; / searches; ? lists them all. Nothing here saves anything by
  * itself: it opens the same pickers and forms as clicking would.
@@ -10,9 +9,10 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, foundLine, personName, spaceTile } from './kit.js';
+import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
 import { setMainAction } from '../../../../shared/frame.js';
-import { claimPaletteKey, openPalette } from '../../../../shared/command-palette.js';
+import { appUrl } from '../../../../shared/onesolar.js';
+import { openPalette, putFirst } from '../../../../shared/command-palette.js';
 
 
 const PAGES = [
@@ -22,7 +22,7 @@ const PAGES = [
 const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links (documents)', 'docs'], ['Overview (summary)', 'overview']];
 const RECENT = 'pm.recentItems';
 
-/** Remember an item I opened (for the command bar's "Recent"). */
+/** Remember an item I opened (the search lists them first in Workbench). */
 export function noteRecentItem(item) {
   if (isLocked()) return;   // somebody else signed in meanwhile
   noteVisit({ id: item.key, title: item.title, href: `projects/#/projects/item/${item.key}`, app: 'projects' });
@@ -44,22 +44,17 @@ const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable=
 
 let installed = false;
 let hovered = null;
-/** Turn on the command bar and the shortcuts (once; they only act on Projects pages). */
+/** Turn on the shortcuts, and Workbench's own things first in the search (once; only on Workbench pages). */
 export function installCommands() {
   if (installed) return;
   installed = true;
-  claimPaletteKey(inProjects);   // Ctrl+K here is this command bar; it offers the one.solar-wide search too
+  putFirst(workbenchFirst());
   document.addEventListener('mouseover',
  (e) => (hovered = e.target.closest?.('[data-item], [data-card], .pm-g-label[data-row]') || hovered));
   let g = 0;
   document.addEventListener('keydown', (e) => {
     if (!inProjects()) return;
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'k') {
-      e.preventDefault();
-      return void openCommandBar();
-    }
-    if (mod || e.altKey || typing(e.target) || document.querySelector('dialog[open], .pm-pick, .pm-cmd')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('dialog[open], .pm-pick, .pm-cmd, .os-pal:not([hidden])')) return;
     const k = e.key;
     if (Date.now() - g < 1200) {
       g = 0;
@@ -72,7 +67,7 @@ export function installCommands() {
     if (k === '/') {
       e.preventDefault();
       const search = document.querySelector('#app [data-f="q"], #app #proj-q, #app input[type="search"]');
-      return void (search ? search.focus() : openCommandBar());
+      return void (search ? search.focus() : openPalette());
     }
     if (k === 'c') return void (e.preventDefault(), newItem());
     const rows = [...document.querySelectorAll('#app [data-item], #app [data-card]')].filter((n) => n.offsetParent);
@@ -149,7 +144,7 @@ export async function newItem() {
     if (!mine.length) return void toast('You can\'t add items to any Space yet. Open one and use "Ask to work here".', 'bad');
     if (mine.length === 1) project = mine[0];
     else {
-      const id = await openCommandBar({ mode: 'project', title: 'New item in which Space?' });
+      const id = await pickSpace('New item in which Space?');
       project = id && b.projectById.get(id);
     }
   }
@@ -160,94 +155,83 @@ export async function newItem() {
   location.hash = itemHref(made.key);
 }
 
-/** The command bar. mode 'project' only lists projects and resolves with the one picked. */
-export async function openCommandBar({ mode = 'all', title = 'Go to or do anything' } = {}) {
+/** Every word typed is in it. */
+const has = (text, typed) => typed.trim().toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w));
+/** Pick the Space first: resolves with its id, or null. */
+async function pickSpace(title) {
   if (document.querySelector('.pm-cmd')) return null;
   const b = await loadBase();
-  const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
+  const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'pm-cmd';
     dialog.setAttribute('aria-label', title);
-    dialog.innerHTML = `<input type="search" class="pm-cmd-q" placeholder="${esc(mode === 'project' ? 'Find a Space' : 'Type a Space, an item (BAT-12 or words), or a page…')}" aria-label="${esc(title)}" autocomplete="off">
+    dialog.innerHTML = `<input type="search" class="pm-cmd-q" placeholder="Find a Space" aria-label="${esc(title)}" autocomplete="off">
       <div class="pm-cmd-list" role="listbox"></div>
-      <div class="pm-cmd-foot"><span>↑↓ to choose · Enter to open · Esc to close</span>${mode === 'all' ? '<button type="button" class="pm-cmd-help" data-help>Shortcuts (?)</button>' : ''}</div>`;
+      <div class="pm-cmd-foot"><span>↑↓ to choose · Enter to open · Esc to close</span></div>`;
     document.body.append(dialog);
     const q = dialog.querySelector('.pm-cmd-q');
     const list = dialog.querySelector('.pm-cmd-list');
     let rows = [];
     let at = 0;
-    let found = [];
-    let searchFailed = false;
-    let seq = 0;
     let result = null;
-    const run = (r) => {
-      if (!r) return;
-      if (mode === 'project') result = r.value;
+    const pick = (p) => {
+      if (!p) return;
+      result = p.id;
       dialog.close();
-      if (r.href) location.hash = r.href;
-      else r.act?.();
     };
     const draw = () => {
-      const needle = q.value.trim().toLowerCase();
-      const has = (s) => !needle || s.toLowerCase().includes(needle);
-      const projects = b.projects.filter((p) => !p.archived_at && has(`${p.name} ${p.key}`));
-      if (mode === 'project') rows = projects.filter((p) => can(b, p.id, 'create')).map((p) => ({ group: 'Spaces', label: p.name, tile: spaceTile(b, p), hint: p.key, value: p.id }));
-      else {
-        rows = [
-          ...(needle ? [] : recentItems().map((r) => ({ group: 'Recent', label: r.title, hint: r.key, href: itemHref(r.key) }))),
-          ...found.map((i) => ({ group: 'Items', label: i.title, found: foundLine(i), hint: `${i.key} · ${b.projectById.get(i.project_id)?.name || ''}`, href: itemHref(i.key) })),
-          ...(here && can(b, here.id, 'create') && has(`new item add create ${here.name}`) ? [{ group: 'Do', label: `New item in ${here.name}`, hint: 'C', act: () => newItem() }] : []),
-          ...(has('new item add create') && !here ? [{ group: 'Do', label: 'New item…', hint: 'C', act: () => newItem() }] : []),
-          ...(here ? TABS.filter(([l]) => has(`${here.name} ${here.key} ${l}`)).map(([l, tab]) => ({ group: here.name, label: l, hint: here.key, href: projectHref(here.key, tab) })) : []),
-          ...PAGES.filter(([l]) => has(l)).map(([l, href, k]) => ({ group: 'Go to', label: l, hint: `G ${k.toUpperCase()}`, href })),
-          ...projects.slice(0, needle ? 8 : 6).map((p) => ({ group: 'Spaces', label: p.name, tile: spaceTile(b, p), hint: p.key, href: projectHref(p.key) })),
-          ...(needle ? [{ group: 'Everywhere', label: 'Search all of one.solar', hint: 'Requests, parts, sponsors, events…', act: () => openPalette(q.value.trim()) }] : []),
-        ];
-      }
+      rows = mine.filter((p) => has(`${p.name} ${p.key}`, q.value));
       at = Math.min(at, Math.max(rows.length - 1, 0));
-      let group = null;
-      list.innerHTML = (searchFailed && needle ? '<div class="pm-cmd-none" role="alert">Items couldn\'t be searched. Type again to retry.</div>' : '') + rows.map((r, n) => `${r.group !== group ? `<div class="pm-cmd-group">${esc((group = r.group))}</div>` : ''}<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
-        <span>${r.tile || ''}${esc(r.label)}${r.found || ''}</span>${r.hint ? `<span class="pm-cmd-hint">${esc(r.hint)}</span>` : ''}</button>`).join('') || `<div class="pm-cmd-none">${found.length || !needle ? 'Nothing here.' : 'Nothing matches yet…'}</div>`;
+      list.innerHTML = rows.length ? `<div class="pm-cmd-group">Spaces</div>${rows.map((p, n) => `<button type="button" role="option" class="pm-cmd-row${n === at ? ' is-at' : ''}" data-n="${n}">
+        <span>${spaceTile(b, p)}${esc(p.name)}</span><span class="pm-cmd-hint">${esc(p.key)}</span></button>`).join('')}` : '<div class="pm-cmd-none">Nothing matches.</div>';
       list.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' });
     };
-    const search = async () => {
-      const text = q.value.trim();
-      const mine = ++seq;
-      if (mode !== 'all' || text.length < 2) return ((found = []), draw());
-      const res = await pm.search({ q: text, limit: 8, sort: 'updated', dir: 'desc' }).catch((err) => (console.error(err), null));
-      if (mine !== seq) return;
-      searchFailed = !res;
-      if (!res) return ((found = []), draw());
-      // an exact key first (BAT-12)
-      found = res.items.sort((x, y) => (y.key.toLowerCase() === text.toLowerCase()) - (x.key.toLowerCase() === text.toLowerCase()));
-      draw();
-    };
-    let timer;
-    q.addEventListener('input', () => {
-      at = 0;
-      draw();
-      clearTimeout(timer);
-      timer = setTimeout(search, 180);
-    });
+    q.addEventListener('input', () => ((at = 0), draw()));
     dialog.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         at = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % Math.max(rows.length, 1);
         draw();
-      } else if (e.key === 'Enter') (e.preventDefault(), run(rows[at]));
+      } else if (e.key === 'Enter') (e.preventDefault(), pick(rows[at]));
     });
-    list.addEventListener('click', (e) => {
-      const r = e.target.closest('[data-n]');
-      if (r) run(rows[Number(r.dataset.n)]);
-    });
-    dialog.querySelector('[data-help]')?.addEventListener('click', () => (dialog.close(), helpDialog()));
+    list.addEventListener('click', (e) => pick(rows[Number(e.target.closest('[data-n]')?.dataset.n)]));
     dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
     dialog.addEventListener('close', () => (dialog.remove(), resolve(result)));
     draw();
     dialog.showModal();
     q.focus();
   });
+}
+
+/** What the site's search (shared/command-palette.js) lists first while you're in Workbench. */
+function workbenchFirst() {
+  let b = null;   // the Spaces, once they are here
+  const space = (p) => ({ title: p.name, keywords: p.key, tile: spaceTile(b, p, 'md'), hint: p.key, href: projectHref(p.key) });
+  return {
+    when: inProjects, app: 'projects', failed: "Items couldn't be searched. Type again to retry.",
+    ready: async () => (b = await loadBase()),
+    groups(typed) {
+      const here = currentProjectKey() ? b?.projectByKey.get(currentProjectKey().toUpperCase()) : null;
+      const add = !here ? 'New item…' : can(b, here.id, 'create') ? `New item in ${here.name}` : '';
+      return [
+        ...(typed ? [] : [['Visited last', recentItems().map((r) => ({ title: r.title, under: r.key, icon: 'task', href: itemHref(r.key) })), 8]]),
+        ['Do', [...(add ? [{ title: add, keywords: 'add create', icon: 'plus', hint: 'C', run: newItem, covers: appUrl(WORK_ITEM) }] : []),
+          { title: 'Keyboard shortcuts', keywords: 'keys help', icon: 'help', hint: '?', run: helpDialog }], 2],
+        ...(here ? [[here.name, TABS.map(([l, tab]) => ({ title: l, keywords: `${here.name} ${here.key}`, icon: 'arrow', hint: here.key, href: projectHref(here.key, tab) })), TABS.length]] : []),
+        ['Go to', PAGES.map(([title, href, k]) => ({ title, icon: 'arrow', hint: `G ${k.toUpperCase()}`, href })), PAGES.length],
+        ['Spaces', (b?.projects || []).filter((p) => !p.archived_at).map(space), typed ? 8 : 6],
+      ];
+    },
+    async find(q) {
+      const [res, base] = await Promise.all([pm.search({ q, limit: 8, sort: 'updated', dir: 'desc' }), loadBase()]);
+      const exact = (i) => i.key.toLowerCase() === q;   // BAT-12
+      return res.items.sort((x, y) => exact(y) - exact(x)).map((i) => ({
+        kind: 'item', id: i.key, title: i.title, sub: i.category, now: { category: i.category, owner: i.owner_id ? personName(base, i.owner_id) : '' },
+        under: [i.key, base.projectById.get(i.project_id)?.name, i.found && `In ${i.found.in}: ${i.found.text}`].filter(Boolean).join(' · '),
+      }));
+    },
+  };
 }
 
 /** "?": every shortcut on one page. */
@@ -261,7 +245,7 @@ export function helpDialog() {
       ${row(['S'], 'Change status of the row under the mouse')}${row(['A'], 'Change owner')}${row(['D'], 'Change due date')}${row(['P'], 'Change priority')}${row(['E'], 'Change estimate')}
       ${row(['X'], 'Select the row (Shift-click a box to select a range)')}${row(['Esc'], 'Close, or clear the selection')}
       ${PAGES.map(([l, , k]) => row(['G', k.toUpperCase()], l)).join('')}
-      <tr><th colspan="2">On an item's page</th></tr>${row(['A'], 'Assign it to me')}${row(['M'], 'Write a comment')}${row(['S'], 'Change its status')}${row(['E'], 'Rename it')}${row(['.'], 'The command bar')}
+      <tr><th colspan="2">On an item's page</th></tr>${row(['A'], 'Assign it to me')}${row(['M'], 'Write a comment')}${row(['S'], 'Change its status')}${row(['E'], 'Rename it')}${row(['.'], 'Search')}
       ${row(['?'], 'This list')}</tbody></table>
       <p class="hint">Shortcuts don't work while you're typing in a box. Everything they do can also be done by clicking.</p>`,
   });

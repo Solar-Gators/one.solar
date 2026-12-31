@@ -11,6 +11,7 @@ import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
 import { connectSteps, bindGuides } from './guides.js';
 import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, LEVELS, level, levelShown, within, aiName } from './core.js';
+import { againIn, loadError } from '../../tryAgain.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -232,8 +233,8 @@ export async function renderYourAi(el) {
   try {
     await load();
   } catch (err) {
-    el.innerHTML = `${head}<div class="account-page">${errorBox(err)}<button type="button" class="btn" id="ai-again">Try again</button></div>`;
-    el.querySelector('#ai-again').onclick = () => renderYourAi(el);
+    el.innerHTML = `${head}<div class="account-page">${loadError(err)}</div>`;
+    againIn(el, () => renderYourAi(el));
     return;
   }
   if (home.open === false) return closed();   // the role went since this page was opened

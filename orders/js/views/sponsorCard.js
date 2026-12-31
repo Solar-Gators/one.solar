@@ -28,6 +28,7 @@ import { watchPanel } from '../watch.js';
 import { openPicker, pickPerson, pickDate } from './projects/pick.js';
 import { followDate } from '../followDate.js';
 import { sponsorSettings, today, canEdit, carsOf, whenOf, contactedStage, isOpen, boardPeople, hasPromises, setPromiseDone, canTick } from './sponsors.js';
+import { againIn, loadError } from '../tryAgain.js';
 import '../textPictures.js';   // pictures in its texts
 
 const WRITE_UPS = {
@@ -58,7 +59,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   // 086: the Finances funding source this card's money is part of (only for people who can see Finances)
   const fundsOn = Boolean(card.season) && (auth.can('finances.view') || auth.can('finances.edit'));
   let promisesFailed = null;   // said in the box, never "none yet"
-  const [{ all: people, viewers }, cards, funds, promises] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : [],
+  let [{ all: people, viewers }, cards, funds, promises] = await Promise.all([boardPeople(), api.listSponsorCards(), fundsOn ? api.listFunds(card.season) : [],
     hasPromises(config) ? api.listSponsorPromises(card.id).catch((err) => ((promisesFailed = err), [])) : []]);
   const nameOf = (id) => people.find((p) => p.id === id)?.full_name || 'Someone';
   const stageLabel = (k) => stages.find((s) => s.key === k)?.label || k;
@@ -233,7 +234,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const kept = promises.filter((p) => p.done_at).length;
     return `<div class="sp-promised-head">${list.length ? ring(kept, list.length, { size: 42, inside: true, what: 'promises kept' }) : ''}<h2>What we promised</h2>
         ${editable && !adding && !promisesFailed ? '<button type="button" class="btn btn-sm" data-promise-add>Add a promise</button>' : ''}</div>
-      ${promisesFailed ? errorBox(promisesFailed) : `
+      ${promisesFailed ? loadError(promisesFailed, 'the promises') : `
       ${others.length ? `<ul class="sp-promises">${others.map(promiseRow).join('')}</ul>` : adding || list.length ? '' : '<p class="muted small">Nothing written down yet.</p>'}
       ${editable && adding ? promiseForm(draft.promise) : ''}`}`;
   };
@@ -511,6 +512,11 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     promised.innerHTML = promisesHtml();
     promised.querySelector(focus)?.focus();
   };
+  if (promisesFailed) againIn(promised, async () => {
+    promisesFailed = null;
+    promises = await api.listSponsorPromises(card.id).catch((err) => ((promisesFailed = err), []));
+    drawPromises('[data-promise-add]');
+  });
   const openPromise = async (p) => {
     if (draft.promise && draft.promise.what.trim() !== draft.promise.was && !(await ask({ title: 'Throw away what you typed?', ok: 'Throw it away', cancel: 'Keep writing', danger: true }))) return;
     draft.promise = p && { id: p.id || '', what: p.what || '', was: p.what || '', due_on: p.due_on || '', owner_id: p.owner_id || '' };

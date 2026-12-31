@@ -18,6 +18,8 @@ import { GROUPS, heldWords, isStopped, lineOf, readNear, sentBack, tileKind, til
 import { dateChip, daysTo, face, kindTile, ring, vendorTile } from '../../../shared/look.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
+import { freeKey } from '../shortcuts.js';
+import { loadError } from '../tryAgain.js';
 
 const APP_NAMES = { sgaa: 'Alumni', orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
 const KIND_ACTION = { offer: 'Read the offers', offer_end: 'Say how it ended', offer_card: 'Open the offers', alumni: 'Open it on the Alumni page', join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events', moved: 'Open in Events', asked: 'Answer the invitation',
@@ -26,7 +28,7 @@ const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r
 
 /** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
 const eventOf = (r) => (r.kind === 'rsvp' && /#\/events\/e\/([0-9a-f-]{36})/.exec(r.href)?.[1]) || '';
-const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
+const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t']];
 const rsvpHtml = (r, cls = '') => (eventOf(r) ? `<span class="os-inbox-rsvp${cls}" role="group" aria-label="Your answer">${RSVP.map(([k, label]) => `<button type="button" class="btn btn-sm" data-rsvp="${k}">${label}</button>`).join('')}</span>` : '');
 
 const rpc = async (fn, args) => {
@@ -122,7 +124,7 @@ export async function renderOsInbox(el, { params }) {
   const lines = waiting.filter((r) => safeHref(r.href));
   const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true })).rows;
   const tip = !updates && tipDue();
-  setInboxCount(todo.length);
+  if (!failedWait) setInboxCount(todo.length);
   // an update: the dot marks one you haven't read; everything about one thing is one row, and counts as one
   const told = updateRows(news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, notes: safeHref(r.notes), note: plainText(r.note) }))).map((r) => ({ ...r, urgent: r.unread }));
   const rows = updates ? told : [...todo];
@@ -164,12 +166,12 @@ export async function renderOsInbox(el, { params }) {
               .map(([name, list]) => `<div class="os-inbox-day" aria-hidden="true">${name}</div><ul role="group" aria-label="${name}">${list.map((r) => line(r, shown.indexOf(r))).join('')}</ul>`).join('')}</div>`
             : `<div role="listbox" aria-label="Items">${GROUPS.map(([k, name]) => [k, name, shown.filter((r) => r.group === k)]).filter(([, , list]) => list.length)
               .map(([k, name, list]) => `<div class="os-inbox-group${k === 'late' ? ' is-late' : ''}" aria-hidden="true">${k === 'late' ? icon('clock', 15) : ''}${name} <span>${list.length}</span></div><ul role="group" aria-label="${name}">${list.map((r) => line(r, shown.indexOf(r))).join('')}</ul>`).join('')}</div>`
-            : (updates ? failed : failedWait) ? errorBox(updates ? failed : failedWait) : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
+            : (updates ? failed : failedWait) ? loadError(updates ? failed : failedWait, updates ? 'your updates' : 'what\'s waiting on you') : `<p class="os-inbox-clear">${icon('mywork', 18)} ${filter !== 'all' ? 'Nothing here.'
               : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
-        <section class="os-inbox-preview card" aria-live="polite">${sel ? `
+        <section class="os-inbox-preview card" aria-live="polite"${!sel && (updates ? failed : failedWait) ? ' hidden' : ''}>${sel ? `
           ${updates ? updatePanel(sel) : sel.request?.way ? requestPanel(sel) : sel.kind === 'item' ? itemPanel(sel) : plainPanel(sel)}
-          ${tip || updates ? `<p class="muted small os-inbox-tip">${tip ? 'Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens. ' : ''}${updates ? '<a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : ''}` : '<p class="muted">Pick something on the left.</p>'}
+          ${tip || updates ? `<p class="muted small os-inbox-tip">${tip ? 'Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens. ' : ''}${updates ? '<a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : ''}` : (updates ? failed : failedWait) ? '' : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
   };
@@ -191,7 +193,7 @@ export async function renderOsInbox(el, { params }) {
     now.forEach((r) => (r.urgent = false));
     await api.readUpdates(ids);
   };
-  /** Going / Maybe / Can't make it: the line goes, and Undo takes the answer back and puts the line where it was. */
+  /** Going / Maybe / Can't: the line goes, and Undo takes the answer back and puts the line where it was. */
   const rsvp = async (r, btn) => {
     const id = eventOf(r), answer = btn.dataset.rsvp;
     const note = answer !== 'no' ? '' : await askText({ title: 'Can\'t make it', label: 'Why? (optional, shown to the hosts)', required: false, ok: 'Send' });
@@ -312,8 +314,17 @@ export async function renderOsInbox(el, { params }) {
       else el.querySelector('[data-i][tabindex="0"]')?.focus();
     }
   });
-  el.addEventListener('keydown', (e) => {
-    if (e.target.closest('input, textarea, select') || (e.key === 'Enter' && e.target.closest('[data-rsvp]'))) return;
+  // J and K also when nothing in the list has the focus: on arrival, and after an answer took its line away
+  let here = false;
+  const anywhere = (e) => {
+    if (el.isConnected) here = true;
+    else if (here) document.removeEventListener('keydown', anywhere);
+    if (el.isConnected && ['j', 'k'].includes(e.key) && !el.contains(e.target) && freeKey(e)) step(e);
+  };
+  document.addEventListener('keydown', anywhere);
+  el.addEventListener('keydown', step);
+  function step(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select') || (e.key === 'Enter' && e.target.closest('[data-rsvp]'))) return;
     const n = el.querySelectorAll('[data-i]').length;
     if (!n) return;
     if (['j', 'ArrowDown'].includes(e.key)) picked = Math.min(picked + 1, n - 1);
@@ -323,5 +334,5 @@ export async function renderOsInbox(el, { params }) {
     e.preventDefault();
     draw();
     el.querySelector('[data-i][tabindex="0"]')?.focus();
-  });
+  }
 }

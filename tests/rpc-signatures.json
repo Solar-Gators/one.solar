@@ -674,6 +674,11 @@
   "returns": "numeric",
   "anon": false
  },
+ "ai_part_words": {
+  "args": "p text",
+  "returns": "TABLE(says text, k text, letters boolean, strong boolean)",
+  "anon": false
+ },
  "ai_parts": {
   "args": "",
   "returns": "TABLE(id uuid, sku text, name text, unit text, status text, category_id uuid, place uuid, available numeric, set_aside numeric, expired_or_bad numeric, on_order numeric, requested numeric, low_at numeric, order_qty numeric, state text, coming boolean, days integer, count_due boolean, last_counted date, next_expiry date)",
@@ -852,6 +857,11 @@
  "ai_since": {
   "args": "i pm_items, p_version integer",
   "returns": "text",
+  "anon": false
+ },
+ "ai_skip": {
+  "args": "a jsonb",
+  "returns": "integer",
   "anon": false
  },
  "ai_source": {
@@ -1084,6 +1094,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_car_said": {
+  "args": "p text",
+  "returns": "uuid",
+  "anon": false
+ },
  "ai_work_create_one": {
   "args": "a jsonb",
   "returns": "jsonb",
@@ -1144,6 +1159,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_linked": {
+  "args": "p_kind text, p_ref uuid, p_short boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_work_many": {
   "args": "p_ids uuid[], c jsonb",
   "returns": "jsonb",
@@ -1186,6 +1206,11 @@
  },
  "ai_work_plain": {
   "args": "p jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_quoted": {
+  "args": "p text",
   "returns": "text",
   "anon": false
  },
@@ -1247,6 +1272,21 @@
  "ai_work_template": {
   "args": "p_name text",
   "returns": "uuid",
+  "anon": false
+ },
+ "ai_work_text": {
+  "args": "x jsonb",
+  "returns": "text",
+  "anon": false
+ },
+ "ai_work_texts": {
+  "args": "p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_work_ties": {
+  "args": "it pm_items, p_many boolean",
+  "returns": "jsonb",
   "anon": false
  },
  "ai_work_told": {

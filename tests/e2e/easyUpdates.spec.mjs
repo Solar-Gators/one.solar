@@ -240,6 +240,7 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
 
   // ---- upd-04: the stand-up writes the update; someone who can't post just finishes it
   const standup = async () => {
+    await page.locator('.view-menu > summary').click();
     await page.locator('[data-standup]').click();
     await expect(page.locator('.pm-standup')).toBeVisible();
     await expect(async () => {
@@ -247,11 +248,11 @@ test('from the check-in to the stand-up, every update is one press', async ({ pa
       expect(await page.locator('.pm-standup').count()).toBe(0);
     }).toPass({ timeout: 60_000 });
   };
-  await open(page, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
+  await open(page, `/projects/#/projects/p/${spaceKey}`, '.view-menu');
   const said = expect(page.locator('.os-toast', { hasText: 'Stand-up done.' })).toBeVisible({ timeout: 90_000 });   // it may be gone by the time a slow board is back
   await Promise.all([standup(), said]);
   await expect(page.locator('dialog')).toHaveCount(0);
-  await become(LEE, `/projects/#/projects/p/${spaceKey}`, '[data-standup]');
+  await become(LEE, `/projects/#/projects/p/${spaceKey}`, '.view-menu');
   await standup();
   const dialog = page.locator('dialog');
   await expect(dialog).toContainText('Stand-up done. Post this as the update?');

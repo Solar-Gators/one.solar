@@ -35,7 +35,7 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
 - **Nothing here yet:** `.empty`, saying what to do next.
 - **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js). The app's name at the top
   left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
-  parts of the breadcrumb before the last are links one level up.
+  parts of the breadcrumb before the last are links one level up. In the side menu one row is lit: the page you are on.
 - **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
   (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. An app with two
   or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that
@@ -43,7 +43,9 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
 
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
-- Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
+- One row above it: quick buttons or views, search, and one **View** button with every filter, the grouping and the rest. It names what is on
+  ("View: only mine, 2 filters"), so nothing changes the page unseen. `listBar()` in [`listBar.js`](../../orders/js/listBar.js), or
+  `workBar()` in Workbench; both draw it with [`viewBar.js`](../../orders/js/viewBar.js).
 - A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few

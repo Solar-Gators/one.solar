@@ -181,4 +181,6 @@ export const MIGRATIONS = [
   '179_first_time_orders.sql',
   '180_search_finds_more.sql',
   '181_scope_who_does_what.sql',
+  '182_ai_lists_go_on.sql',
+  '183_ai_fuller_answers.sql',
 ];

@@ -31,12 +31,12 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 ## Shared by every page: use these, don't write another
 | File | What it gives |
 | --- | --- |
-| `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `filterBar`, `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
+| `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `workBar` (the row above a board or list), `filterBar` (the Timeline's), `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
 | `pick.js` | `openPicker` and the pickers for people, status and dates |
 | `kindTiles.js` | New item: the kinds as tiles, "Friday" and "In a week" (a request Space keeps its list of processes) |
 | `inline.js` (through `kit.js` → `ie()`) | Change a field where it shows, save, Undo |
 | `pictureAsk.js` | The "Paste a picture of the part here" line under a Build request's description (164) |
-| `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; Ctrl+K and shortcuts |
+| `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; what search lists first, and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
 `schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several), `whoRuns.js` (why somebody runs a Space, in words), `stopWatching.js` (stop watching one or several, and Undo). `api.js` there holds every read and database call (`pm.…`).

@@ -592,9 +592,39 @@ dialog::backdrop { background: #0b254566; }
 .os-report-msg { margin: 10px 0 0; font-weight: 600; }
 .os-report-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-/* One toolbar for every list (orders/js/listBar.js): search, a Filter ▾ menu, the filters in use as chips, the count. */
-.list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+/* The one row above every list and board (orders/js/viewBar.js): quick buttons, search, "View ▾" with the rest; on a list (listBar.js)
+   then the filters in use as chips, and the count. */
+.view-bar, .list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .list-bar input[type="search"] { flex: 1 1 240px; min-width: 0; max-width: 380px; }
+.view-bar > :is(.pm-quick, .list-views) { flex: 0 1 auto; margin: 0; }
+.view-bar > .btn { flex: none; }
+.view-menu { position: relative; flex: none; }
+.view-menu > summary { max-width: 270px; height: 32px; list-style: none; white-space: nowrap; cursor: pointer; user-select: none; }
+.view-menu > summary::-webkit-details-marker { display: none; }
+.view-on { overflow: hidden; text-overflow: ellipsis; }
+.view-menu > summary.is-on { border-color: var(--navy); color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
+.view-panel { position: absolute; z-index: 45; top: calc(100% + 6px); right: 0; width: 300px; overflow-y: auto; padding: 0 14px;
+  border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+.view-panel.is-wide { display: grid; grid-template: auto 1fr / 1fr 1fr; column-gap: 28px; width: 600px; }
+.view-panel.is-wide > :first-child { grid-row: 1 / 3; }
+.view-part { min-width: 0; padding: 12px 0; }
+.view-part + .view-part { border-top: 1px solid var(--border-soft); }
+.view-panel.is-wide > :nth-child(2) { border-top: 0; }
+.view-part > p { margin: 0 0 8px; color: var(--text); font-size: 12px; font-weight: 600; }
+.view-part :is(.view-fields, .pm-views) { display: grid; gap: 8px; margin: 0; }
+.view-part label:not(.pm-check) { display: grid; grid-template-columns: 78px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: 13px; font-weight: 400; }
+.view-part select { width: 100%; max-width: none; }
+.view-part :is(.btn, .link-btn) { justify-self: start; }
+.view-links { display: grid; }
+.view-links > .pm-pop-note { margin: 0 0 2px; }
+.view-links > button { padding: 6px 0; border: 0; background: none; color: var(--blue); font: 500 13px var(--font); text-align: left; cursor: pointer; }
+.view-links > button:hover { text-decoration: underline; }
+.is-on-view .list-chips { display: none; }   /* the view that's marked says it */
+@media (min-width: 761px) {
+  .view-bar > input[type="search"] { flex: 1 1 130px; min-width: 110px; max-width: 240px; }
+  .view-bar > * + input[type="search"] { margin-left: auto; }
+  .view-bar .list-count { margin-left: 0; }
+}
 .list-bar-select { width: auto; }
 .list-filter, .list-display { position: relative; }
 :is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }
@@ -613,7 +643,8 @@ dialog::backdrop { background: #0b254566; }
 .list-count { margin-left: auto; font-size: var(--fs-sm); white-space: nowrap; }
 @media (max-width: 760px) {
   .list-bar input[type="search"] { flex-basis: 100%; max-width: none; }
-  .list-filter-pop { position: fixed; left: 12px; right: 12px; top: auto; }
+  :is(.list-filter-pop, .view-panel) { position: fixed; left: 12px; right: 12px; top: auto; }
+  .view-panel.view-panel { display: block; width: auto; }
 }
 
 /* Filter sheet (shared/filter-sheet.js): on a phone a list's toolbar opens from one Filter button, at the bottom. */
@@ -635,14 +666,16 @@ dialog::backdrop { background: #0b254566; }
   .fs-head { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
   .fs-head [hidden], .fs-body :is([data-clear-filters], [data-unfilter="*"]) { display: none; }
   .fs-done { display: block; min-height: 44px; margin-top: 4px; }
-  .fs-body :is(label.fs-f, .list-filter-pop label, .pm-filter-body label, label.sheet-only) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--muted); font-weight: 500; }
+  .fs-body :is(label.fs-f, .list-filter-pop label, .pm-filter-body label, .view-part label:not(.pm-check), label.sheet-only) { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--muted); font-weight: 500; }
   .fs-body .fs-f > span { display: block; }
   .fs-body select { width: 100%; max-width: none; }
   /* menus show opened out; the toolbar's own groups stack */
-  .fs-body.fs-body.is-open :is(.pm-views, .pm-filters, .card-actions) { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; margin: 0; flex: none; }
-  .fs-body :is(.pm-filter-pop, .list-filter, .list-display) > summary { display: none; }
-  .fs-body :is(.pm-filter-pop, .list-filter, .list-display, .pm-dots) { display: block; width: 100%; position: static; }
-  .fs-body :is(.pm-filter-body, .list-filter-pop) { position: static; display: grid; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; box-shadow: none; background: none; }
+  .fs-body.fs-body.is-open :is(.pm-views, .pm-filters, .card-actions, .view-fields) { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; margin: 0; flex: none; }
+  .fs-body :is(.view-menu, .pm-filter-pop, .list-filter, .list-display) > summary, .fs-body .view-part > p { display: none; }
+  .fs-body :is(.view-menu, .pm-filter-pop, .list-filter, .list-display, .pm-dots) { display: block; width: 100%; position: static; }
+  .fs-body .view-part { padding: 0; border: 0; }
+  .fs-body .view-links > button { min-height: 40px; }
+  .fs-body :is(.pm-filter-body, .list-filter-pop, .view-panel.view-panel) { position: static; display: grid; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; box-shadow: none; background: none; }
   .fs-body .pm-dots > summary { display: flex; justify-content: center; font-size: 0; }
   .fs-body .pm-dots > summary::after { content: attr(aria-label); font-size: 13px; }
   .fs-body .pm-dots > .pm-more-pop { position: static; width: auto; max-width: none; margin-top: 6px; box-shadow: none; }
@@ -726,6 +759,19 @@ dialog::backdrop { background: #0b254566; }
 .os-row:hover { background: var(--nav-active); color: var(--navy); }
 .os-row[aria-current="page"], .os-app.open > .os-row { color: var(--navy); font-weight: 600; }
 .os-row[aria-current="page"] { background: var(--nav-active); }
+/* Your own groups, under My work (shared/my-groups.js) */
+.os-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.os-group { width: 100%; border: 0; background: none; font: 500 13px var(--font); text-align: left; cursor: pointer; }
+.os-group:hover { background: var(--nav-active); }
+.os-group > .os-tile { width: 20px; height: 20px; border-radius: 5px; }
+.os-group > .os-tile svg { width: 13px; height: 13px; }
+.os-side .os-group { min-height: 28px; padding-left: 26px; gap: 8px; }
+.os-groups-more { color: var(--muted); }
+.os-groups-more > svg { width: 20px; padding: 0 3px; rotate: -90deg; }
+.os-groups-pop { position: fixed; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 190px; max-width: min(320px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); font-size: 13px; }
+.os-groups-pop[hidden] { display: none; }
+/* One row is lit, the page you're on: the app it belongs to is open, not lit too */
+body:not(.os-side-mini) .os-app.open:has(.os-subnav a.active) > .os-row, .os-side:has(.os-places [aria-current="page"]) .os-app.open > .os-row { background: none; color: var(--side-row); font-weight: 500; }
 .os-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-count {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange-strong, var(--orange)); color: #fff;
@@ -744,6 +790,7 @@ details.os-more[open] > summary::after { content: " \25BE"; }
 }
 .os-subnav a:hover { background: var(--nav-active); color: var(--navy); }
 .os-subnav a.active { background: var(--nav-active); color: var(--navy); font-weight: 600; }
+.os-side.is-own-group .os-subnav a.active { background: none; color: var(--muted); font-weight: 500; }
 .os-subnav .nav-count { margin-left: auto; }
 .os-subnav .nav-more, .os-subnav .os-nav-apps { display: none !important; }
 /* You, at the foot */
@@ -1050,6 +1097,9 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   body.os-side-mini .os-brand { padding: 0; }
   body.os-side-mini .os-search { justify-content: center; padding: 0; }
   body.os-side-mini .os-row { justify-content: center; padding: 0; position: relative; }
+  body.os-side-mini .os-side .os-group { padding: 0; }
+  body.os-side-mini .os-groups-pop .os-row { justify-content: flex-start; padding: 0 8px; }
+  body.os-side-mini .os-groups-pop .os-row-label { display: block; }
   body.os-side-mini .os-row .os-count { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
   body.os-side-mini details.os-more > summary { display: block; text-align: center; margin: 10px 0 4px; font-size: 0; }
   body.os-side-mini details.os-more > summary::after { font-size: 12px; content: "\22EF"; }

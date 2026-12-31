@@ -16,7 +16,7 @@
  *   share(href) gives the address to show while that record is open (share(null) when it closes), so the view
  *   with the record open can be copied and sent; openPeek(container, href, opts) opens one from such an address.
  */
-import { esc, errorBox } from './ui.js';
+import { esc } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { keepSections, onStep } from './keepPlace.js';
 import { closePicker } from './views/projects/pick.js';
@@ -24,6 +24,7 @@ import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
 import { isLocked } from '../../shared/person-lock.js';
 import { closeAsking, topDialog } from '../../shared/half-filled.js';
+import { againIn, loadError } from './tryAgain.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
@@ -220,7 +221,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
       await view(target, { ...ctx, params: { id: found.id, query: new URLSearchParams(), parts: [found.id] }, rerender: () => ((p.changed = true), draw().then(() => refreshList(p))) });
     } catch (err) {
       if (again && panel === p && p.seq === seq) return void toast('It\'s saved, but the newest version didn\'t load. Close it and open it again.', 'bad');
-      target.innerHTML = errorBox(err);
+      target.innerHTML = loadError(err, 'it');
     }
     if (panel !== p || p.seq !== seq) return;   // closed, or another row was picked meanwhile
     // drawn again after a save: the same place, the same open sections, and the button or box that had the keyboard
@@ -236,6 +237,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
     });
     restoreTyping(target);
   };
+  againIn(p.body, draw);
   keep(() => (p.body.innerHTML = `<p class="muted peek-loading">Loading ${esc(found.kind.label.toLowerCase())}…</p>`));
   await draw();
 }

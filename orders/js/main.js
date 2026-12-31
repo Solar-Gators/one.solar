@@ -25,12 +25,14 @@ import { startPageLogos } from './logoPages.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
 import { rememberBrand, appUrl, isSafeNext, registerServiceWorker } from '../../shared/onesolar.js';
 import { ask } from '../../shared/ask.js';
+import { buyWords } from '../../shared/open-requests.js';
 import { askAhead, dropAhead } from './ahead.js';
 import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { maySignOut } from '../../shared/forget.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
-import { STATUS, STATUSES, EDITABLE_STATUSES, esc, errorBox, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
+import { STATUS, STATUSES, EDITABLE_STATUSES, esc, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
+import { loadError } from './tryAgain.js';
 
 
 const app = document.getElementById('app');
@@ -201,16 +203,17 @@ async function refreshNavCounts() {
   };
   try {
     // Queue: what's waiting on you: approvals for reviewers, ordering for the Treasurer.
+    let buying = null;   // what is with the department already isn't waiting on the Treasurer
     const queue = [
       auth.can('request.review') || auth.can('request.order')
         ? (await api.countToApprove()) ?? (auth.can('request.review') ? await api.countByStatus(STATUS.SUBMITTED) : 0) : 0,
-      auth.can('request.order') ? await api.countByStatus(STATUS.APPROVED) : 0,
+      auth.can('request.order') ? (buying = await api.toBuy()).buy : 0,
     ];
     set('count-queue', queue[0] + queue[1]);
     // The Queue page's own tabs say which side is waiting.
     for (const [key, n] of [['approvals', queue[0]], ['treasurer', queue[1]]]) {
       const badge = document.querySelector(`[data-tab-count="${key}"]`);
-      if (badge) (badge.textContent = n), (badge.hidden = !n);
+      if (badge) (badge.textContent = n), (badge.hidden = !n), (badge.title = key === 'treasurer' && buying ? buyWords(buying) : '');
     }
     set('count-requests', await api.countMyChangesRequested(auth.user.id)); // yours to fix
     set('count-menu', total); // the folded menu on phones shows the sum
@@ -341,6 +344,7 @@ function frame() {
     member,
     inboxCount: async () => (await api.myInbox()).length,
     trips: () => api.openTrips(),
+    mine: { db: supabase, uid: auth.user?.id },
   });
 }
 
@@ -428,7 +432,7 @@ async function main() {
     lastUser = auth.user?.id || null;
     useSettings(settings);
   } catch (err) {
-    app.innerHTML = errorBox(new Error(`Could not connect to the database: ${err.message}`));
+    app.innerHTML = loadError(err, 'one.solar');
     return;
   }
   if (auth.signedIn && !auth.recovering && goNext()) return; // already signed in (a reset link sets the password here first)
