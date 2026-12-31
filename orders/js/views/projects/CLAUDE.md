@@ -31,7 +31,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 ## Shared by every page: use these, don't write another
 | File | What it gives |
 | --- | --- |
-| `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `filterBar`, `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
+| `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `workBar` (the row above a board or list), `filterBar` (the Timeline's), `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
 | `pick.js` | `openPicker` and the pickers for people, status and dates |
 | `kindTiles.js` | New item: the kinds as tiles, "Friday" and "In a week" (a request Space keeps its list of processes) |
 | `inline.js` (through `kit.js` → `ie()`) | Change a field where it shows, save, Undo |

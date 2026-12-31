@@ -94,8 +94,8 @@ test('menus stay on the screen, and a List keeps its columns beside a long reaso
     await expect.poll(async () => { const r = await menu.boundingBox(); return r.x >= 0 && r.x + r.width <= 1280; }).toBe(true);
   };
   await open(page, `/projects/#/projects/p/${key}/list`, '.pm-rows');
-  await page.locator('.pm-filter-pop > summary').click();
-  await inside(page.locator('.pm-filter-body'));
+  await page.locator('.view-menu > summary').click();
+  await inside(page.locator('.view-panel'));
   const wrap = page.locator('.table-wrap:has(.pm-rows)');
   expect(await wrap.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
   await open(page, '/projects/#/projects/timeline', '.pm-g-label');
@@ -162,7 +162,7 @@ test('every table that names a Space shows its icon, and so do the pickers', asy
     expect((await cells())[1], hash).toBe(0);
   };
   await seen('#/projects/list');
-  await page.locator('.pm-tbar .pm-dots > summary[aria-label="More"]').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-show-archived]').click();
   await expect(page.locator('.pm-archived-table .pm-list-space .os-tile')).toHaveCount(1);
   expect((await cells())[1]).toBe(0);

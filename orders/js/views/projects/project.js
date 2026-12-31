@@ -60,7 +60,7 @@ export async function renderProject(el, ctx) {
   if (['list', 'board'].includes(tab)) loadViews().catch(() => {});   // it asks for these next: with the rest, one wait less (it says so if they don't load)
   const cfg = await loadConfig(b, project.id);
   const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
-    rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b), pair: pairSwitch(project, tab, cfg) };
+    rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
   const work = !['settings', 'docs', 'files'].includes(tab);
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Files)
   el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, work ? cycleSwitch(b) : '', cfg)}${work ? otherCarNote(b) : `<div class="pm-under">${pairSwitch(project, tab, cfg)}</div>`}<div data-body></div>`;

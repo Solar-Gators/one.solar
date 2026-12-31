@@ -142,10 +142,12 @@ test('wb-15: the Calendar starts with this week, says whose each item is, and ke
   await expect(entry('Example finished').getByRole('img', { name: 'Finished' })).toBeVisible();
   await expect(page.locator('.pm-cal-item')).toHaveCount(3);   // due dates only
   await shot(page, 'calendar');
+  await page.locator('.view-menu > summary').click();
   await page.getByLabel('Show scheduled work').check();
   await expect(entry('Starts: Example free')).toHaveCount(1);
   await page.getByLabel('Show scheduled work').uncheck();
   await expect(page.locator('.pm-cal-item')).toHaveCount(3);
+  await page.keyboard.press('Escape');   // (the panel stays for the next choice, until it is closed)
 
   // the items without a date are behind a button; one of them gets a date
   const undated = page.locator('.pm-cal-side');

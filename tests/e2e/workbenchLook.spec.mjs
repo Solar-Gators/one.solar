@@ -45,7 +45,7 @@ test('board cards say what matters: late, waiting, steps, a picture; asked for o
   // pictures can be left off
   await page.goto('about:blank');
   await open(page, '/projects/#/projects/p/PACK/board', '.pm-card-cover');
-  await page.locator('.pm-tbar .pm-more > summary, .pm-tbar [aria-label="More"]').first().click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-board-settings]').click();
   await page.locator('dialog [name="show_pictures"]').uncheck();
   await page.locator('dialog [type="submit"]').click();

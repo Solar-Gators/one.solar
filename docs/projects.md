@@ -20,7 +20,7 @@ can set up a completely new kind of Space without a developer.
 | **Spaces** | Every Space you can see, by division, in the division's color (chosen on the CE Scope Map) and with its subsystem's icon. A card says what is open, late, blocked and free to take (work without an owner), when the next milestone is, its lead, and its newest update. **New Space** starts from a template; **Start a new car cycle** plans the next car (see Car cycles). |
 | **A Space** | Its tabs, in this order on every screen: Board (where a Space always opens), Timeline, Calendar, List, Files, Overview, and the gear for Settings. Old addresses (`…/summary`, `…/backlog`, `…/docs`, `settings/details`) still open the right page. |
 | **Overview** | On top a ring with the share done, the newest update and the last 12 as marks (press them to read them). Then three numbers that open what they count: late, waiting on something, free to take; one that is nought isn't shown. Then what's coming up, people (who runs it, the lead first, each with their role or what else makes them run it, in the same words as Settings → People: `orders/js/projects/whoRuns.js`), orders this season, and what changed lately. |
-| **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. ⋯ → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
+| **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. View → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
 | **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit); **Group by** puts the cards in rows. Drag a card, or press **Move** on it. **+ Owner** on a card gives it to someone. A card says what it waits on across its top (amber: another item, red: blocked), has a red edge when it's late, and leads with the first picture of its description or files (off for a board: "⋯" → Columns & cards). A Space with nothing in it yet shows one button instead, *+ Add the first item*, on its Board and its List. A request to a builder also says what is asked for, who asked and who builds it. |
 | **List → Backlog** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
@@ -354,7 +354,7 @@ and key start as Build and MAKE.
   sponsors list the items linked to them under *Related*.
 - Calendar: *No date yet* (a button, for the month and week) opens the open items without a date; drag one onto a day or use *Pick a date*.
 - Board: a parent chip on cards (click to show only that parent's items), a right-click or ⋯ menu (move, assign,
-  copy link, add a related item, archive), and *Stand-up*, which walks the board one person at a time with a 2-minute
+  copy link, add a related item, archive), and *Stand-up* (under View), which walks the board one person at a time with a 2-minute
   clock (arrow keys move on, Esc ends it).
 - List and Backlog: the **+** on a row adds an item under it, right there.
 
@@ -574,8 +574,10 @@ folders and links, never the files. With it:
 - **Item page:** six cards. *What it depends on* (*Related work* without dependencies) holds its dependencies and the items under it;
   *Files & links* holds everything the item needs (see below). History is folded.
   Empty fields hide unless you can fill them in place (*Show N empty fields*).
-- **List, Board, Backlog, Calendar:** one toolbar line: the saved view (with *Save* only when something changed),
-  search, owner and a *Filter* menu (status, kind, priority, more conditions); the rarer actions sit under ⋯.
+- **List, Board, Backlog, Calendar:** one row: the quick buttons, search and **View**. Under View: *Show only* (owner, status, kind,
+  priority, more conditions), the saved views, and *How it looks* (Group by, Sort by, Stand-up, columns, CSV, archived items). The button
+  names what is on: "View: Monday check-in", "View: only mine, 2 filters". *Table / Backlog* is at the right end of the tabs
+  (`orders/js/viewBar.js`). The Timeline keeps its own row.
 - **Timeline:** one zoom menu, Today and Fit together, *Color by* inside Show, Present under ⋯. A wider work
   column, titles on two lines, and phase and cycle names that stay in view while you scroll.
 - **My work:** Watching (open items that aren't yours; up to 500, latest first), Worked on, Viewed and Finished share one card with tabs.
@@ -593,14 +595,14 @@ folders and links, never the files. With it:
   shows the tick boxes for changing several at once.
 - **Board cards:** the title first, then the due date, parent and counts, then type + key, priority (only when not
   Medium) and owner. There's no status chip, since the column already shows it. Move a card by dragging it or with
-  its **Move** button. Top-level items (Projects) aren't cards unless ⋯ → *Show the projects as cards too* is on; they show
+  its **Move** button. Top-level items (Projects) aren't cards unless View → *Show the projects as cards too* is on; they show
   as the parent name on each card under them.
 - **New item** is a short form: the kinds as tiles (five, the rest under *More*; the kinds every Space starts with say what they
   mean), the title, a description, then owner / priority / dates / parent in one row. *Friday* and *In a week* fill in the due date.
   Required fields come next, and optional ones go under *More fields*. *Create another* keeps the dialog open
   with the same kind and parent.
 - **List as a tree** (in Backlog order): items sit indented under their parent when both are on the page. ▸ / ▾
-  folds them, and this device remembers it. ⋯ → *Show as a flat list* turns it off; any other sort is flat.
+  folds them, and this device remembers it. View → *Show as a flat list* turns it off; any other sort is flat.
 - **Loading:** when a page takes more than a moment, grey placeholder rows (or board columns) show where things
   will appear.
 - **Timeline → Show → Status:** an item's status, or for an item with work under it, a bar of how much is done.

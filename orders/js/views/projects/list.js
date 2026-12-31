@@ -5,7 +5,8 @@
 import { esc, fmtDate } from '../../ui.js';
 import { PRIORITIES } from '../../projects/core.js';
 import { pm } from '../../projects/api.js';
-import { filterBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, moreMenu, treeOrder, personName, itemHref, projectHref, spaceLink, statusChip, typeBadge } from './kit.js';
+import { workBar, bindFilterBar, filterOf, itemTable, TABLE_COLUMNS, can, formDialog, attempt, treeOrder, personName, itemHref, projectHref, spaceLink, statusChip, typeBadge } from './kit.js';
+import { viewField, viewLinks } from '../../viewBar.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker, readySearches } from './saved.js';
 import { emptySpace } from './emptySpace.js';
 import { recentItems } from './command.js';
@@ -162,9 +163,10 @@ export async function renderList(el, scope) {
   const words = want ? [...(st.asked === JSON.stringify(st.f) ? want.words : []), ...(want.car === 'all' ? ['Every car'] : want.car ? [b.programs.find((p) => p.id === want.car).name] : [])] : [];
   const linked = words.length ? `<p class="os-linked" data-linked>${words.map((w) => `<span class="chip">${esc(w)}</span>`).join('')} <a class="small" href="${scope.base}?show=open">Show all open items</a></p>` : '';
 
-  el.innerHTML = `<div class="pm-quick-row">${quickBar(quick, counts)}${scope.pair || ''}</div><div class="pm-toolbar pm-tbar">${viewPicker(b, views, current, { dirty: st.dirty })}${filterBar(b, st.f, { types: scope.types })}
-      <div class="card-actions"><select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>
-        ${moreMenu([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}</div></div>
+  el.innerHTML = `${workBar(b, st.f, { key: 'list', types: scope.types, quickHtml: quickBar(quick, counts),
+      saved: { name: 'Saved views', html: viewPicker(b, views, current, { dirty: st.dirty, inView: true }), current, dirty: st.dirty },
+      look: `${viewField('Sort by', `<select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>`)}
+        ${viewLinks([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}` })}
     ${linked}
     <p class="muted small pm-list-count" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
       ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
