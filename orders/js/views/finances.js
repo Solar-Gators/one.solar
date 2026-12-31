@@ -117,6 +117,7 @@ export async function renderFinances(el, ctx) {
     refocus();
   };
   const at = location.hash;
+  const openOne = view.tab === 'trips' && canEdit && !!ctx.params?.query?.has('new');   // "Open a competition" in + Create
   const changesBefore = changes;
   const purchases = await api.listPurchases();
 
@@ -337,7 +338,7 @@ export async function renderFinances(el, ctx) {
   buttonIsOurs = true;
   const onTrip = view.tab === 'trips' && !over;
   setMainAction(onTrip && trip && isOpen(trip) ? { label: 'I bought something', href: 'orders/#/bought', where: 'Orders' }
-    : onTrip && canEdit ? { label: 'Open a competition', where: 'Finances', act: () => editTrip(null, shared) } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
+    : onTrip && canEdit ? { label: 'Open a competition', where: 'Finances', act: () => editTrip(null, shared), without: ['finances/#/finances/trips?new=1'] } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;
     try {
@@ -363,7 +364,7 @@ export async function renderFinances(el, ctx) {
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
   const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
   const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 149, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
-    source, due, trips, trip, tripRequests, approvals: appUrl('orders/#/approvals'), canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
+    source, due, trips, trip, tripRequests, approvals: appUrl('orders/#/approvals'), canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, nowCalled: (then) => namesNow(renames, then, season), funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);
   endedBox?.addEventListener('click', (e) => {
@@ -371,7 +372,7 @@ export async function renderFinances(el, ctx) {
     if (b) takeBack(Number(b.dataset.takeBack), shared);
   });
   el.querySelector('#fin-late')?.addEventListener('click', () => lateMoney(shared).catch(showError));
-  if (view.tab === 'trips') drawTrips(box, shared);
+  if (view.tab === 'trips') (drawTrips(box, shared), openOne && editTrip(null, shared).catch(showError));
   else if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.compare) drawCompare(box, shared);
   else if (view.tab === 'budget') (view.page ? drawCategory : view.edit ? drawEditBudgets : drawBudget)(box, shared);

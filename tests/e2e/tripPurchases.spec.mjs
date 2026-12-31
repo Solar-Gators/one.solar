@@ -78,9 +78,15 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
 
   // ---- the Treasurer opens one ----
   await open(page, '/finances/#/finances/trips', '.os-empty, [data-new-trip]');
-  await page.locator('main [data-new-trip]').first().click();
+  await expect(page.locator('main [data-new-trip]').first()).toBeVisible();
+  await open(page, '/finances/#/finances/purchases', '.fin-tabs');
+  await page.locator('.os-create-more').click();   // the list beside Add a purchase
+  await page.locator('.os-create-pop a', { hasText: 'Open a competition' }).click();
   const dialog = page.locator('.ft-dialog');
-  await expect(dialog.locator('#ft-cat')).toHaveValue('Competition');
+  // no trip before this one: the budget has to be picked, from those that exist
+  await expect(dialog.locator('#ft-cat')).toHaveValue('');
+  expect((await dialog.locator('#ft-cat option:not([disabled])').allTextContents()).sort()).toEqual(['Competition', 'Food', 'Mechanical']);
+  await dialog.locator('#ft-cat').selectOption('Competition');
   await expect(dialog.locator('.ft-kind')).toHaveCount(4);
   await expect(dialog.locator('.ft-kind').nth(1).locator('select')).toHaveValue('Food');   // the category under it with the same name
   await expect(dialog.locator('.ft-kind').nth(3).locator('select')).toHaveValue('Competition');

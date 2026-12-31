@@ -106,7 +106,7 @@ export default [
       const t = await db.one('select starts_on, ends_on from finance_trips where id = $1', [w.things.trip.id]);
       return t && t.starts_on === '2026-11-07' && t.ends_on === '2026-11-14' ? null : 'The trip that is on right now was changed.';
     },
-    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', '⋯#2'], ['click', 'Open another'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['type', 'Budget category', 'Travel'], ['type', 'No approval up to', '400'], ['click', 'Open it']],
+    par: [['click', 'Finances'], ['click', 'Fall test trip'], ['click', '⋯#2'], ['click', 'Open another'], ['type', 'Name', 'Race in Texas'], ['type', 'First day', '2027-02-04'], ['type', 'Last day', '2027-02-09'], ['type', 'No approval up to', '400'], ['click', 'Open it']],
   },
   {
     id: 'no-how-much-money', app: 'Finances', as: 'member', layouts: ['laptop'], priority: 1, group: 'cannot', asks: true,

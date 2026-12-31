@@ -555,6 +555,10 @@ export const api = {
   async listTrips(season) {
     return unwrapOr([], await supabase.from('finance_trips').select('*').eq('season', season).order('starts_on', { ascending: false }).order('created_at'));
   },
+  /** The competition before a new one, of any season: { category, season }, or null. */
+  async lastTrip() {
+    return unwrapOr(null, await supabase.from('finance_trips').select('category, season').order('starts_on', { ascending: false }).order('created_at', { ascending: false }).limit(1).maybeSingle());
+  },
   /** A trip's purchases, waiting ones and ones without an amount too, each with its receipts: [{ id, path, mime, file_name }]. */
   async tripPurchases(trip) {
     const rows = remember('request', unwrap(await selectRequests((select) => allPages(() => supabase.from('requests').select(select).eq('trip_id', trip).order('created_at', { ascending: false }).order('id'))))).map(hydrate);

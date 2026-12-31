@@ -26,6 +26,7 @@ const LIST = [
   ['ev-schedule-new', 'New shift schedule', 'events/#/events/schedule/new', 'shifts sign up schedule shop days volunteers', '＋', ['events.create']],
   ['sponsors', 'Sponsor board', 'sponsors/#/sponsors', 'sponsors donors', '→', ['sponsors.view', 'sponsors.edit']],
   ['finances', 'Finances', 'finances/#/finances', 'money budget ledger treasurer', '→', ['finances.view', 'finances.edit']],
+  ['trip-new', 'Open a competition', 'finances/#/finances/trips?new=1', 'finances trip race travel receipts reimburse', '＋', ['finances.edit']],
 ];
 
 /** Pages the side list has in every app. Only found by typing: they're already in view. */
