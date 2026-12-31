@@ -1192,7 +1192,7 @@ test.describe('projects', () => {
     await signIn(page, MEMBER);
     await open(page, '/projects/#/projects/p/BAT/settings', '[data-part]');
     await page.locator('.pm-set-nav a', { hasText: 'People' }).click();
-    await expect(page.locator('tr', { hasText: MEMBER.name })).toContainText('Leads the subsystem');
+    await expect(page.locator('tr', { hasText: MEMBER.name })).toContainText('Subsystem Lead');
     await expect(page.locator('[data-part] [name=who][value=private]')).toBeDisabled();
     await expect(page.locator('.pm-set-nav')).not.toContainText('Archive');
     await page.goto('/projects/#/projects/p/BAT/settings/archive');   // nor from its address

@@ -1434,6 +1434,8 @@ td > .pm-list-space { min-width: 124px; font-weight: inherit; text-align: left; 
 .pm-here ul { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 0 0 12px; padding: 0; }
 .pm-here ul.is-faces { gap: 6px; }
 .pm-here li { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.pm-here li a { color: inherit; }
+.pm-here li small { display: block; color: var(--muted); font-size: 12.5px; }
 .pm-here > p { margin: 0; }
 .pm-moneys { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .pm-money { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }

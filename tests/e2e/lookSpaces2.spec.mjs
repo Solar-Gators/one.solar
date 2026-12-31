@@ -110,12 +110,16 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   await expect(page).toHaveURL(/\/list$/);
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(2);
 
+  // Sam leads the subsystem now: first under "Run it", each with why they run it
+  await sql(page, `insert into profile_roles (user_id, role) values ($1, eval_seed_key('subsystem_lead')) on conflict do nothing`, [id.sam]);
+  await sql(page, `update person_org set leads = true where user_id = $1`, [id.sam]);
   // someone who only works here reads the same and can't post
   await signIn(page, MEL, `/projects/#/projects/p/${key}/overview`, '.pm-how');
   await expect(how).toContainText('Two people are out sick');
   await expect(how.locator('[data-post-update]')).toHaveCount(0);
-  await expect(page.locator('.pm-here')).toContainText('Lee Example');
-  await expect(page.locator('.pm-here a')).toHaveCount(0);
+  await expect(page.locator('.pm-here li', { has: page.locator('small') })).toHaveText([/Sam Example\s+Subsystem Lead$/, /Lee Example\s+Space lead$/]);
+  await expect(page.locator('.pm-here').getByRole('link', { name: 'Add people' })).toHaveCount(0);
+  await expect(page.locator('.pm-here').getByRole('link', { name: 'Sam Example' })).toHaveAttribute('href', new RegExp(`/people/#/people/${id.sam}$`));
   expect(problems).toEqual([]);
 });
 

@@ -115,6 +115,8 @@ export const can = (b, projectId, cap) => !!b.caps[projectId]?.includes(cap);
 // ---- small pieces ----------------------------------------------------------------------------------
 export const itemHref = (key) => `#/projects/item/${encodeURIComponent(key)}`;
 export const projectHref = (key, tab = '') => `#/projects/p/${encodeURIComponent(key)}${tab ? `/${tab}` : ''}`;
+/** What whoRuns.js needs to say why somebody runs a Space. */
+export const whoAt = (b, cfg, id) => ({ roles: auth.roles, levels: cfg.roles, has: b.people.find((p) => p.id === id)?.roles || [] });
 export const personName = (b, id) => {
   const p = b.personById.get(id);
   return p ? p.full_name || p.email : id ? 'Someone' : '';
