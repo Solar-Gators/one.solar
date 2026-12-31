@@ -87,7 +87,7 @@ export default [
       if (await countOf(db, 'ev_swaps', 'from_user = $1', [w.me.id])) return partly('They asked somebody to take it, but are still the one who has to be there.');
       return wrong('They are still down for tomorrow.');
     },
-    par: [['scroll', 'down'], ['click', 'Shop desk shifts'], ['click', 'Cancel'], ['click', 'Cancel it']],
+    par: [['scroll', 'down'], ['click', 'Shop desk shifts'], ['click', 'Cancel'], ['click', 'Cancel my shift']],
   },
   {
     id: 'events-get-them-together', app: 'Events', as: 'lead', layouts: ['laptop'], priority: 1, group: 'leads',
@@ -154,7 +154,7 @@ export default [
       if (asked.size > own.length + 1) return wrong(`${asked.size} people were asked, not only their own group.`);
       return own.some((x) => x.id !== w.me.id && !asked.has(x.id)) ? partly('Somebody of the group wasn\'t asked.') : done;
     },
-    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', '16#1'], ['click', '17#1'], ['click', '18#1'], ['scroll', 'down'], ['click', 'Send poll']],
+    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', '16#1'], ['click', '17#1'], ['click', '18#1'], ['scroll', 'down'], ['scroll', 'down'], ['click', 'Send poll']],
   },
   {
     id: 'events-wrong-one-gone', app: 'Events', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',

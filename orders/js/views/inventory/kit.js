@@ -150,7 +150,7 @@ export function bindAttribution(root, b, pick = {}, { prefix = 'att' } = {}) {
  * same operation id is used if they try again (so a lost reply can't make it happen twice). Resolves with what
  * onSubmit returned, or null if cancelled.
  */
-export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wide = false, danger = false }) {
+export function formDialog({ title, body, submit = 'Save', cancel = 'Cancel', onSubmit, onOpen, wide = false, danger = false }) {
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = `card sheet-dialog inv-dialog${wide ? ' inv-dialog-wide' : ''}`;
@@ -158,7 +158,7 @@ export function formDialog({ title, body, submit = 'Save', onSubmit, onOpen, wid
       <h2>${title}</h2>
       <div class="inv-dialog-error" aria-live="polite"></div>
       ${body}
-      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+      <div class="form-actions"><button type="button" class="btn btn-ghost" data-cancel>${esc(cancel)}</button>
         <button type="submit" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-submit>${esc(submit)}</button></div>
     </form>`;
     document.body.append(dialog);

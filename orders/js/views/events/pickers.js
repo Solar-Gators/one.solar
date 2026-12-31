@@ -9,7 +9,7 @@ import { peoplePicker, bindPeoplePicker } from './people.js';
 const check = (name, v, label, on) => `<label class="pm-check"><input type="checkbox" name="${name}" value="${esc(v)}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
 const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(label)}</option>`;
 
-/** Asked to begin with, on something new: a lead's own subsystem; everybody else starts with the whole team. */
+/** Asked to begin with, on a new event or poll (a shift schedule starts with everyone: shop days need many hands): a lead's own subsystem; everybody else starts with the whole team. */
 export const startInvite = (b) => {
   const [own] = ledSubsystems(b.me, b);
   return own ? { subsystems: [own.id] } : { all: true };
