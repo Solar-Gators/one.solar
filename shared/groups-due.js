@@ -25,5 +25,5 @@ export function sawAnswer(address) {
   if (!CHANGES.test(address)) return;
   const had = kept();
   if (had) keep({ ...had, at: 0 });   // still shown until the new answer is here
-  fns.forEach((fn) => fn());
+  fns.forEach((fn) => queueMicrotask(fn));   // apart from the request: a fault in the menu mustn't make a saved change look failed
 }
