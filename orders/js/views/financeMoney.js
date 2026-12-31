@@ -3,11 +3,12 @@
  * them, moving money between two, their notes, and the list of moves.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, fmtDate, errorBox, setFlash } from '../ui.js';
+import { esc, fmtMoney, fmtDate, setFlash } from '../ui.js';
 import { workflowSettings } from '../workflow.js';
 import { CATEGORY_NOTES, NO_CATEGORY } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
 import { track, toAmount, showBoxError } from './financeState.js';
+import { againIn, loadError } from '../tryAgain.js';
 
 const key = (c) => String(c || '').trim().toLowerCase();
 export const noteOf = (name) => Object.entries(CATEGORY_NOTES).find(([k]) => key(k) === key(name))?.[1] || '';
@@ -78,6 +79,9 @@ export function bindMoves(box) {
   at?.addEventListener('toggle', async () => {
     if (!at.open || at.dataset.loaded) return;
     at.dataset.loaded = '1';
+    await read();
+  });
+  const read = async () => {
     const list = at.querySelector('[data-moves]');
     try {
       const moves = await api.budgetMoves(100);
@@ -87,7 +91,8 @@ export function bindMoves(box) {
             <td class="num" data-label="Amount">${fmtMoney(Number(m.amount))}</td><td data-label="Why">${esc(m.note) || '<span class="muted">—</span>'}</td><td data-label="Who">${esc(m.moved_by_name)}</td></tr>`).join('')}</tbody></table></div>`
         : '<p class="muted small">No money moved yet. "Move money…" moves budget from one category to another and keeps a record here.</p>';
     } catch (err) {
-      list.innerHTML = errorBox(err);
+      list.innerHTML = loadError(err, 'the money moves');
+      againIn(list, read);
     }
-  });
+  };
 }

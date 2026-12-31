@@ -10,7 +10,7 @@
  * (look.js) decides, as in My work. A line still shows, with the words of the database, when the reads around it fail.
  */
 import { daysTo, face, firstUp, kindTile, track, vendorTile, workKind } from './look.js';
-import { FINISHED, lineWords, requestWay, whereTo } from './open-requests.js';
+import { FINISHED, buyWords, isToBuy, lineWords, requestWay, toBuy, whereTo } from './open-requests.js';
 import { icon } from './icons.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -31,7 +31,7 @@ export const tileKind = (r) => KINDS[r.kind]?.[0] || APPS[r.app] || r.app;
 /** The groups, in order: [key, what it is called]. */
 export const GROUPS = [['late', 'Late'], ['answer', 'Needs your answer'], ['soon', 'Coming up']];
 /** One press can't be made from here for these: they are only told about, not started on. */
-const onTheWay = (r) => r.kind === 'queue' && /delivery$/i.test(r.note || '');
+const onTheWay = (r) => r.kind === 'queue' && (/delivery$/i.test(r.note || '') || r.answer === false);
 
 export const itemKey = (r) => (r.kind === 'item' ? decodeURIComponent(r.href.split('/item/')[1] || '') : '');
 const requestNumber = (r) => (r.kind === 'request' ? decodeURIComponent(r.href.split('/requests/')[1] || '') : '');
@@ -70,13 +70,14 @@ export async function waitingRows(db, me, inbox, near, { moves, steps = false } 
   const known = new Set((mine || []).map((r) => r.request_number));
   const others = lines.map(requestNumber).filter((n) => n && !known.has(n));   // someone else's, for me to decide
   const quiet = (p, none) => Promise.resolve(p).catch(() => none);
-  const [can, holds, types, asked, standing, checks] = await Promise.all([
+  const [can, holds, types, asked, standing, checks, buying] = await Promise.all([
     keys.length && moves ? quiet(moves(keys), new Map()) : new Map(),
     quiet(waitFor(db, me, own.map((i) => i.id)), new Map()),
     own.length ? quiet(list(db.from('pm_types').select('id, name, level, is_milestone').in('id', [...new Set(own.map((i) => i.type_id))])), []) : [],
     others.length ? quiet(list(db.from('requests').select(REQUEST).in('request_number', others)), []) : [],
     (mine || []).some((r) => r.status === 'Submitted') || others.length ? quiet(Promise.resolve(db.rpc('requests_waiting', {})).then(({ data }) => data || {}), {}) : {},
     steps && own.length ? quiet(list(db.from('pm_checklist').select('item_id, text, done').in('item_id', own.map((i) => i.id)).order('sort').order('id')), []) : [],
+    lines.some(isToBuy) ? quiet(toBuy(db), null) : null,
   ]);
   const all = [...(mine || []), ...asked];
   const who = [...new Set(all.flatMap((r) => approverIds(r, standing[r.id])).concat(all.map((r) => r.created_by)).filter(Boolean))];
@@ -85,7 +86,7 @@ export async function waitingRows(db, me, inbox, near, { moves, steps = false } 
   const byNumber = new Map(all.map((r) => [r.request_number, r]));
   const typeOf = new Map(types.map((t) => [t.id, t]));
   const rows = lines.map((r) => around(r, {
-    me, item: byKey.get(itemKey(r)), move: can.get(itemKey(r)) || null, waits: holds, type: typeOf.get(byKey.get(itemKey(r))?.type_id), request: byNumber.get(requestNumber(r)), steps: checks.filter((c) => c.item_id === byKey.get(itemKey(r))?.id),
+    me, buying: isToBuy(r) && buying && buyWords(buying) ? buying : null, item: byKey.get(itemKey(r)), move: can.get(itemKey(r)) || null, waits: holds, type: typeOf.get(byKey.get(itemKey(r))?.type_id), request: byNumber.get(requestNumber(r)), steps: checks.filter((c) => c.item_id === byKey.get(itemKey(r))?.id),
   }));
   return { rows: inOrder(rows), requests: mine };
 }
@@ -97,7 +98,7 @@ function approverIds(r, now) {
   return ids?.length === 1 ? ids : [];
 }
 
-function around(r, { me, item, move, waits, type, request, steps }) {
+function around(r, { me, buying, item, move, waits, type, request, steps }) {
   const [tile, answer, what, held] = KINDS[r.kind] || [tileKind(r), false, ''];
   const key = itemKey(r);
   const row = { ...r, href: whereTo(r), title: lineWords(r.title), key, item, move, type, request, steps, what, due: what ? r.due : null, since: what ? null : r.due, holding: [], answer: answer && !onTheWay(r) };
@@ -121,6 +122,10 @@ function around(r, { me, item, move, waits, type, request, steps }) {
     row.toMe = toMe;
   }
   row.line = lineOf(row);
+  if (buying) {
+    row.title = buyWords(buying);
+    if (!buying.buy) row.answer = row.holds = false;   // all of them are with the department
+  }
   row.blocked = isStopped(row);
   row.group = row.due && daysTo(row.due) < 0 ? 'late' : row.answer ? 'answer' : 'soon';
   return row;

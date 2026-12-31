@@ -706,10 +706,8 @@ test.describe('projects', () => {
     await dialog(page).locator('[data-cancel]').click();
     // Ctrl+K: type an item's name, Enter opens it
     await page.keyboard.press('Control+k');
-    await expect(page.locator('.pm-cmd')).toBeVisible();
-    await page.locator('.pm-cmd-q').fill('Pack assembly');
-    await expect(page.locator('.pm-cmd-row', { hasText: 'Pack assembly' })).toBeVisible();
-    await page.locator('.pm-cmd-row', { hasText: 'Pack assembly' }).first().click();
+    await page.locator('.os-pal input').fill('Pack assembly');
+    await page.locator('.os-pal-row', { hasText: 'Pack assembly' }).first().click();
     await expect(page).toHaveURL(/#\/projects\/item\/BAT-/);
     await expect(page.locator('h1')).toContainText('Pack assembly');
     // on the item page: the title renames in place, the due date is a click away

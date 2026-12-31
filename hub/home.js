@@ -272,7 +272,7 @@ const tz = { timeZone: 'America/New_York' };
 const dayLine = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...tz });
 /** The strip has no calendar square beside it, so it says the date: "Sun, Jan 4, 10 AM". */
 const whenDated = (iso) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '');
-/** "I'm coming" and "Can't" in the week: saved as on the event's own page, where Maybe and a reason are. */
+/** "Going" and "Can't" in the week: saved as on the event's own page, where Maybe and a reason are. */
 async function answerEvent(btn) {
   const id = btn.closest('[data-event]').dataset.event;
   const e = today.coming.find((x) => x.kind === 'event' && x.href.endsWith(`/e/${id}`));

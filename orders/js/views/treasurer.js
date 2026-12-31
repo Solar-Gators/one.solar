@@ -12,8 +12,8 @@ import { auth } from '../auth.js';
 import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, COLUMNS, requestTable, sortRows, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
 import { dateChip, SOON_DAYS, vendorTile } from '../../../shared/look.js';
 import { appTitle, icon } from '../../../shared/icons.js';
-import { fromEarlier } from '../../../shared/open-requests.js';
-import { stepOf } from '../ledger.js';
+import { buyWords, fromEarlier, sentSteps } from '../../../shared/open-requests.js';
+import { LEDGER, stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { requestFields } from '../formFields.js';
@@ -38,6 +38,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
   const toOrder = all.filter((r) => r.status === STATUS.APPROVED);
   const inTransit = all.filter((r) => r.status === STATUS.ORDERED);
+  const already = () => { const sent = sentSteps(LEDGER); return toOrder.filter((r) => sent.includes(r.purchase?.dept_status)).length; };   // as the count on Home and in the menu
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
   // Every season's: an order from last season is still on its way. Finances and Requests show one season, so say how many are older.
   const older = (rows) => { const n = fromEarlier(rows.filter((r) => r.season && r.season !== config.season).length); return n ? `, ${n}` : ''; };
@@ -61,8 +62,9 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     for (const r of all) Object.assign(r, { purchase: byRequest.get(r.id) || null, editable });
   }
 
-  // "3, $217.20 · 1 from earlier seasons"
-  const tally = (rows) => (rows.length && view === 'list' ? `<span class="muted">${rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
+  // "3, $217.20 · 1 from earlier seasons"; "2, 1 already sent, $217.20"
+  const buying = { buy: toOrder.length - already(), sent: already() };
+  const tally = (rows) => (rows.length && view === 'list' ? `<span class="muted">${rows === toOrder && buying.sent ? [buying.buy, `${buying.sent} already sent`].filter(Boolean).join(', ') : rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
 
   el.innerHTML = `
     ${takeFlash()}
@@ -70,7 +72,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
       <div>
         <h1>${appTitle('orders', 'To order &amp; deliveries')}</h1>
         ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        ${view === 'table' ? `<p class="subtitle"><span>${toOrder.length} to order (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>` : ''}
+        ${view === 'table' ? `<p class="subtitle"><span>${buyWords(buying) || '0 requests to buy'} (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>` : ''}
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}

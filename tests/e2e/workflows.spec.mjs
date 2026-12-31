@@ -94,7 +94,7 @@ test.describe('workflows', () => {
     await expect(page.locator('#r-step-status')).not.toHaveText('');
 
     await open(page, '/orders/#/requests', '#app table');
-    await expect(page.locator('#app tr', { hasText: 'Flow step test' }).locator('.step-chip')).toHaveText('Request sent');
+    await expect(page.locator('#app tr', { hasText: 'Flow step test' }).locator('.step-chip:visible')).toHaveText('Request sent');
 
     await open(page, '/finances/', '.fin-tabs');
     await page.locator('.page-header .head-more > summary').click();

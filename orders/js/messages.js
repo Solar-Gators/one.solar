@@ -39,6 +39,15 @@ export function friendlyMessage(err) {
   return message || 'Something went wrong. Try again, and use Report a problem if it keeps happening.';
 }
 
+/** The same for something that was read, not saved: nobody has to wonder whether it was saved. what: 'this page'. */
+export function loadMessage(err, what) {
+  const said = friendlyMessage(err);
+  if ([OFFLINE_TEXT, RETRY_TEXT].includes(said)) return `Couldn't load ${what}. Check your connection.`;
+  if (said === EXPIRED_TEXT) return `Your sign-in expired, so one.solar couldn't load ${what}. Sign in again in another tab, then try again.`;
+  // the database's own words for a person stay as they are; the ones of its machinery say what they are about first
+  return err?.code && !['P0001', '42501', 'P0002'].includes(err.code) && said !== PERMISSION_TEXT ? `Couldn't load ${what}: ${said}` : said;
+}
+
 /** '“Approve requests” or “Mark as ordered”' from permission keys. */
 export function permissionNames(keys, permissions) {
   const label = (k) => `“${permissions.find((p) => p.key === k)?.label || k}”`;

@@ -9,6 +9,7 @@ import { api } from './api.js';
 import { esc, fmtDate, errorBox } from './ui.js';
 import { ask } from '../../shared/ask.js';
 import { kept } from '../../shared/half-filled.js';
+import { againIn, TRY_AGAIN } from './tryAgain.js';
 
 const MAX_SIZE = 10 * 1024 * 1024;
 // 3D files: browsers don't know their types, so the end of the name says it (148)
@@ -87,7 +88,8 @@ export async function renderAttachments(box, { kind, ownerId, canEdit, canRemove
     list = await api.listAttachments(kind, ownerId);
   } catch (err) {
     console.error(err);
-    box.innerHTML = '<p class="muted small">Files couldn\'t be loaded. Reload the page to try again.</p>';
+    againIn(box, () => renderAttachments(box, { kind, ownerId, canEdit, canRemove, hint, onChange, framed }));
+    box.innerHTML = `<p class="muted small" role="alert">Files couldn't be loaded. ${TRY_AGAIN}</p>`;
     return;
   }
   if (list === null) {

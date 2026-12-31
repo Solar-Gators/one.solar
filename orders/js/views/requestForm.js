@@ -9,7 +9,7 @@ import { openPicker } from './projects/pick.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, todayISO, esc, fmtMoney, fmtPrice, fmtDate, fmtDateTime, itemTotal, totalSoFar, round2, statusBadge, errorBox, setFlash, introText } from '../ui.js';
-import { requestFields, itemFields, shown, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
+import { requestFields, itemFields, shown, fieldOptions, getValue, setValue, renderInput, isVisible, shippingPerRequest, budgetChoices, budgetPath } from '../formFields.js';
 import { settingsButton } from '../setRows.js';
 import { guardLeaving, releaseGuard } from '../leaveGuard.js';
 import { openItemImport } from './itemImportDialog.js';
@@ -131,6 +131,13 @@ export async function renderRequestForm(el, ctx) {
       const v = getValue(source, f);
       if (v !== null && v !== undefined && v !== '') setValue(req, f, v);
     }
+  }
+  // A new one starts with your subsystem, when you are in exactly one and the list has it
+  const subsystemField = rFields.find((f) => f.key === 'subsystem');
+  if (!existing && !source && !kept && subsystemField && !getValue(req, subsystemField)) {
+    const mine = (await api.myOnlySubsystem(auth.user.id).catch((err) => (console.error(err), ''))).trim().toLowerCase();
+    const yours = mine && fieldOptions(subsystemField, config).find((o) => String(o).trim().toLowerCase() === mine) || '';
+    if (yours) setValue(req, subsystemField, yours);
   }
   if (kept) Object.assign(req, kept.request, { data: { ...req.data, ...kept.request.data } });
   /** A copied item: its answers only (not its id or which request it belonged to). */

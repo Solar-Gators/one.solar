@@ -17,6 +17,7 @@ import { sp, previewUrl, whereIn, uidOf, channelFolderUrl, roomForPreview } from
 import { auth } from '../../auth.js';
 import { formDialog, attempt, toast } from './kit.js';
 import { addDocDialog, renderDocs } from './docs.js';
+import { againIn, TRY_AGAIN } from '../../tryAgain.js';
 
 /** Documents that live in SharePoint / Teams show in the Files panel (with a preview). */
 export const isSpDoc = (r) => !!r && ['sharepoint', 'teams'].includes(r.provider) && r.kind !== 'folder';
@@ -229,7 +230,7 @@ export async function renderSpaceFiles(el, scope) {
     const q = el.querySelector('[data-sp-q]').value;
     const rows = await sp.search(q, { channels, limit: 40 }).catch(() => null);
     if (mine !== n) return;
-    if (!rows) return void (body.innerHTML = '<p class="muted">Files couldn\'t be loaded.</p>');
+    if (!rows) return void (body.innerHTML = `<p class="muted" role="alert">Files couldn't be loaded. ${TRY_AGAIN}</p>`);
     // as in the mockup: where it sits, which item its name links it to, and when it was last edited
     const keyRe = new RegExp(`(?:^|[^A-Za-z0-9])(${project.key.replace(/[^A-Za-z0-9]/g, '')}-[0-9]+)(?![0-9])`, 'i');
     fileList(body, rows.map((f) => {
@@ -237,6 +238,7 @@ export async function renderSpaceFiles(el, scope) {
       return { ...fromIndex(f), where: [one ? '' : f.channel, whereIn(f), k ? `linked to ${k}` : ''].filter(Boolean).join(' · '), when: ago(f.modified_at) };
     }), { preview: false, empty: q.trim() ? 'No file in this channel has that in its name.' : 'No files yet.' });
   };
+  againIn(body, load);
   let t;
   el.querySelector('[data-sp-q]').oninput = () => (clearTimeout(t), (t = setTimeout(load, 250)));
   load();

@@ -26,12 +26,12 @@ test('your week: who is coming, and your answer in one press', async ({ page }) 
   const row = page.locator('.week-events li', { hasText: 'Pack work session' });
   await expect(row.locator('.week-faces')).toHaveAttribute('aria-label', /Sam Example/);
   await expect(page.locator('#inbox .today-title', { hasText: 'Pack work session' })).toHaveCount(0);   // only in the week
-  await row.getByRole('button', { name: /I'm coming/ }).click();
+  await row.getByRole('button', { name: /Going/ }).click();
   await expect(row.locator('.week-said')).toBeVisible();
   const answers = () => sql(page, 'select answer from ev_rsvps where event_id = $1 and user_id = $2', [ev.id, mel]);
   await expect.poll(answers).toEqual([{ answer: 'yes' }]);
   await page.locator('.os-toast-undo').last().click();
-  await expect(row.getByRole('button', { name: /I'm coming/ })).toBeVisible();
+  await expect(row.getByRole('button', { name: /Going/ })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await wide(page)).toBeLessThanOrEqual(0);
   expect(problems).toEqual([]);

@@ -8,6 +8,7 @@ import { supabase } from './supabase.js';
 import { auth } from './auth.js';
 import { esc } from './ui.js';
 import { appUrl } from '../../shared/onesolar.js';
+import { againIn, TRY_AGAIN } from './tryAgain.js';
 export { linkFromUrl, exactFirst } from './linkParse.js';
 
 function unwrap({ data, error }) {
@@ -81,6 +82,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
   }
   if (!box.isConnected) return;
   const all = [...work, ...rows];
+  if (failed) againIn(box, () => relatedPanel(box, { kind, refId, rows, title }));
   if (!all.length && !pm && !failed) {
     box.innerHTML = '';
     return;
@@ -97,7 +99,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
         <div class="os-rel-results" aria-label="Workbench items"></div>
         <div data-rel-error></div>
       </div>
-      ${all.length ? `<div class="os-rel-list">${all.map(card).join('')}</div>` : failed ? '' : '<p class="muted small">Nothing linked yet.</p>'}${failed ? '<p class="muted small" role="alert">Linked Workbench items couldn\'t be loaded. Reload the page to try again.</p>' : ''}
+      ${all.length ? `<div class="os-rel-list">${all.map(card).join('')}</div>` : failed ? '' : '<p class="muted small">Nothing linked yet.</p>'}${failed ? `<p class="muted small" role="alert">Linked Workbench items couldn't be loaded. ${TRY_AGAIN}</p>` : ''}
     </section>`;
 
   const find = box.querySelector('[data-rel-find]');
