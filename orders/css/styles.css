@@ -6,7 +6,7 @@
 :is(.pm-item-main, .sp-main, .sp-next, .pm-item-side) > .card, .detail-side .card { margin: 0; border: 0; border-radius: 0; background: none; }
 :is(.pm-item-main, .sp-main, .sp-next) > .card { padding: 16px 18px; }
 :is(.pm-item-main, .sp-main) > :is(.sp-next, .card:not([hidden])) ~ .card { border-top: 1px solid var(--border-soft); }
-.pm-item-side > .card, .detail-side .card { padding: 4px 4px 14px; }
+.pm-item-side > .card, .detail-side .card { padding: 4px 6px 14px; }
 :is(.pm-item-side, .detail-side) > .card ~ .card { padding-top: 14px; border-top: 1px solid var(--border); }
 .detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .export-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -1583,6 +1583,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 10px; margin: 0; font-size: 14px; }
 .sp-dl dt { color: var(--muted); padding: 3px 0; }
 .sp-dl dd { margin: 0; padding: 3px 0; min-width: 0; overflow-wrap: anywhere; }
+.sp-dl dd > a { display: inline-block; max-width: 100%; }   /* a long address keeps its own lines; Edit comes after it */
 .sp-details-body > .sub-heading { padding-top: 12px; margin-bottom: 4px; }
 #sp-empty { margin-top: 4px; }
 .sp-details [data-empty] { margin-top: 8px; }
