@@ -1,25 +1,25 @@
 {
  "tools": {
-  "member": 12592,
-  "admin": 13716,
+  "member": 11733,
+  "admin": 14028,
   "instructions": 698
  },
  "phrases": {
   "member": {
    "of": 64,
    "first": 28,
-   "five": 34,
+   "five": 35,
    "heldFive": 9,
    "none": 20,
-   "characters": 1231
+   "characters": 1237
   },
   "admin": {
    "of": 65,
-   "first": 41,
-   "five": 47,
+   "first": 43,
+   "five": 49,
    "heldFive": 12,
-   "none": 2,
-   "characters": 1318
+   "none": 1,
+   "characters": 1342
   }
  },
  "requests": {
@@ -49,11 +49,11 @@
   },
   "Where is the nickel strip order, and what is in it?": {
    "calls": 2,
-   "characters": 788
+   "characters": 954
   },
   "What holds up the second car's battery pack?": {
-   "calls": 4,
-   "characters": 3763
+   "calls": 3,
+   "characters": 2139
   },
   "Stop watching everything in the Frame Space": {
    "calls": 6,
@@ -69,7 +69,7 @@
   },
   "Do we have nickel strip already?": {
    "calls": 2,
-   "characters": 1842
+   "characters": 1835
   },
   "Order the first strip again": {
    "calls": 1,

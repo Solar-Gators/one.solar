@@ -274,7 +274,7 @@ const rolesOf = async (id) => (await sql('select role from profile_roles where u
 await test('each level lists its own tools, and every tool has a proper description', async () => {
   const [read, act, admin] = [await listed('practice-member-read'), await listed('practice-member-act'), await listed('practice-member-admin')];
   assert.ok(read.includes('whoami') && !read.includes('comment') && !read.some((n) => n.startsWith('request_')));
-  assert.ok(act.includes('comment') && act.includes('request_role_change'));
+  assert.ok(act.includes('comment') && act.includes('request_order_decision'));
   assert.deepEqual(admin, act, 'the third level has nothing of its own (173)');
   for (const t of (await mcp('practice-admin-admin', 'tools/list')).result.tools) {
     assert.ok(t.description.length > 10 && t.inputSchema.type === 'object', t.name);

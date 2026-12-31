@@ -1,4 +1,4 @@
-select public.migration_begin(183);
+select public.migration_begin(184);
 
 -- =============================================================================
 -- What an AI looks for, it finds
@@ -9,6 +9,7 @@ select public.migration_begin(183);
 -- 2. "search" and "team_files_find" look again when nothing has all the words as typed: with their beginnings, and without words like
 --    "order" or "file". A file is then also found by its folder. The answer says what was looked for.
 -- 3. A Workbench board and a sponsor's history say how to go on, and three lists keep their order from page to page.
+-- 4. The Treasurer's line in "inbox_waiting" says "6 to buy, 1 already sent" like the pages, and a reminder about an event says "Can't" like the button.
 -- Nobody finds more than before of what isn't theirs: the same tables with the same rules are asked, and an ability or a tool is only
 -- offered to somebody who can use it.
 
@@ -133,18 +134,14 @@ update public.ai_abilities set words = words || case name when 'season_plan' the
 
 -- ---- 2. "abilities" --------------------------------------------------------------------------------------------------------------
 
-/** Can this person ever use this everyday tool? What ai_ask and budget_use refuse to everybody without the right, and deciding orders: only who may, or whose turn it is. */
+/** Can this person use this everyday tool? As in the list of tools (ai_may), and deciding orders only for who may, or whose turn it is. */
 create or replace function public.ai_tool_may(t jsonb)
 returns boolean language plpgsql stable set search_path = public, pg_temp
 as $$
 begin
-  return ai_may(t) and case t ->> 'name'
-    when 'budget_summary' then sees_finances()
-    when 'request_role_change' then has_permission('users.manage')
-    when 'request_setting_change' then has_permission('settings.edit') or has_permission('workflow.edit') or has_permission('site.admin') or has_permission('finances.edit') or has_permission('site.customize')
-    when 'request_order_decision' then has_permission('request.order') or has_permission('request.review')
-      or exists (select 1 from jsonb_each(requests_waiting()) w where w.value -> 'mine' = 'true' or w.value -> 'can' ? auth.uid()::text)
-    else true end;
+  if not ai_may(t) then return false; end if;
+  return t ->> 'name' <> 'request_order_decision' or has_permission('request.order') or has_permission('request.review')
+    or exists (select 1 from jsonb_each(requests_waiting()) w where w.value -> 'mine' = 'true' or w.value -> 'can' ? auth.uid()::text);
 end;
 $$;
 
@@ -245,6 +242,23 @@ as $$
     group by 1) y
 $$;
 
+-- ---- The words and the count of the pages ----------------------------------------------------------------------------------------
+
+/**
+ * "6 to buy, 1 already sent": the approved requests, as toBuy() in shared/open-requests.js counts them. Sent is what their line in Finances
+ * says: at "Request sent" or a step after it that isn't bought yet. Who may not see Finances, or whose AI may not, gets all of them as to buy.
+ */
+create or replace function public.ai_to_buy()
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$
+  with steps as (select x ->> 'key' as key, o from app_settings s, jsonb_array_elements(case when jsonb_typeof(s.value -> 'steps') = 'array' then s.value -> 'steps' else '[]' end) with ordinality y(x, o)
+      where s.key = 'ledger' and (x ->> 'key' in ('sent', 'dept_approved') or (x ->> 'counts' = 'pipeline' and x ->> 'key' <> 'to_submit'))),
+    after as (select key from steps where o >= coalesce((select min(o) from steps where key = 'sent'), 0) union select unnest('{sent,dept_approved}'::text[])),
+    n as (select count(*) filter (where not x.sent) as buy, count(*) filter (where x.sent) as sent from (
+      select ai_fin() and exists (select 1 from finance_purchases f where f.request_id = r.id and f.dept_status in (select key from after)) as sent from requests r where r.status = 'Approved') x)
+  select jsonb_build_object('buy', buy, 'says', concat_ws(', ', case when buy > 0 then buy || ' to buy' end, case when sent > 0 then sent || ' already sent' end)) from n;
+$$;
+
 do $patch$
 declare p record; v text;
 begin
@@ -284,6 +298,17 @@ begin
     ('public.aix_sponsors_open(jsonb)', $x$    || jsonb_build_object('version', ai_version(to_jsonb(c)),$x$, $x$    || case when (select count(*) from sponsor_activity y where y.card_id = c.id) > ai_skip(a) + least(coalesce((a ->> 'limit')::int, 15), 50)
       then jsonb_build_object('more', true, '_page', jsonb_build_object('list', 'history', 'skip', ai_skip(a), 'in', null)) else '{}' end
     || jsonb_build_object('version', ai_version(to_jsonb(c)),$x$),
+    -- the Treasurer's line in "inbox_waiting" (my_inbox itself stays: the pages put these words in themselves), and the button's word in a reminder
+    ('public.aix_inbox_waiting(jsonb)', $x$'what', x ->> 'title', 'note', os_plain_text(x ->> 'note'),$x$,
+     $x$'what', case when bought is not null then bought ->> 'says' else regexp_replace(x ->> 'title', '^(\d+ orders?) awaiting delivery$', '\1 on the way') end, 'note', regexp_replace(os_plain_text(x ->> 'note'), 'Awaiting delivery$', 'On the way'),$x$),
+    ('public.aix_inbox_waiting(jsonb)', $x$'how_many', x -> 'count',$x$, $x$'how_many', case when bought is not null then nullif(bought -> 'buy', '0') else x -> 'count' end,$x$),
+    ('public.aix_inbox_waiting(jsonb)', $x$ as late from l) z) q$x$, $x$ as late,
+      case when kind = 'queue' and x ->> 'href' = 'orders/#/treasurer' and x ->> 'note' !~ 'Awaiting delivery$' then ai_to_buy() end as bought from l) z) q$x$),
+    ('public.ev_ask_again(uuid)', $x$Maybe or Can''t make it.'$x$, $x$Maybe or Can''t.'$x$),
+    -- shorter in every chat, and a file is found by its folder now
+    ('public.ai_catalog()', $x$Files in the team's SharePoint by name, with links. Not what is in them.$x$, $x$SharePoint files by name or folder, with links. Not what is in them.$x$),
+    ('public.ai_catalog()', $x$Look here before saying it can't be done. Gives names and fields for look_up and do.$x$, $x$Look here before saying it can't be done. Names and fields for look_up and do.$x$),
+    ('public.ai_catalog()', $x$ Not the wiring: see abilities.$x$, $x$ For wiring see abilities.$x$),
     -- 5. three lists where rows of the same moment could change places between two pages
     ('public.aix_evals_to_do(jsonb)', $x$order by i.ce_status = 'shared', i.submitted_at)$x$, $x$order by i.ce_status = 'shared', i.submitted_at, i.self_id, i.type_id)$x$),
     ('public.aix_alumni_find(jsonb)', $x$order by d.grad_year desc nulls last, d.full_name)$x$, $x$order by d.grad_year desc nulls last, d.full_name, d.user_id)$x$),
@@ -297,7 +322,7 @@ begin
 end $patch$;
 
 revoke execute on function public.ai_filler(text), public.ai_word_like(text), public.ai_other_words(), public.ai_tool_words() from public, anon, authenticated;
-revoke execute on function public.ai_find_words(text), public.ai_tool_may(jsonb), public.ai_findable(), public.ai_loose(text) from public, anon;
-grant execute on function public.ai_find_words(text), public.ai_tool_may(jsonb), public.ai_findable(), public.ai_loose(text) to authenticated;
+revoke execute on function public.ai_find_words(text), public.ai_tool_may(jsonb), public.ai_findable(), public.ai_loose(text), public.ai_to_buy() from public, anon;
+grant execute on function public.ai_find_words(text), public.ai_tool_may(jsonb), public.ai_findable(), public.ai_loose(text), public.ai_to_buy() to authenticated;
 
-select public.migration_done(183, '183_ai_finds.sql');
+select public.migration_done(184, '184_ai_finds.sql');
