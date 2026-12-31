@@ -1355,7 +1355,7 @@ async function boot(session){
       $("#tabSum").hidden = !can("evals.view");   // Summary: only people who can "See all evals"
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
-      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }) });
+      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }), mine: { db: sb, uid: me.id } });
       followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) {

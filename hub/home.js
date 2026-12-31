@@ -701,7 +701,7 @@ function draw() {
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
-  if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest, trips: openTrips });
+  if (me.user) mountFrame({ app: 'today', account: $('#account'), can: (p) => me.perms?.has(p), member: !me.guest, trips: openTrips, mine: { db: sb, uid: me.user.id } });
   if (inbox) setInboxCount(waitingCount());
   $('#hello').innerHTML = greeting();
   // Today: the date and how much is waiting, under the greeting (team members).

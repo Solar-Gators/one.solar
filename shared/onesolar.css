@@ -736,6 +736,19 @@ dialog::backdrop { background: #0b254566; }
 .os-row:hover { background: var(--side-active); color: var(--navy); }
 .os-row[aria-current="page"], .os-app.open > .os-row { color: var(--navy); font-weight: 600; }
 .os-row[aria-current="page"] { background: var(--side-active); }
+/* Your own groups, under My work (shared/my-groups.js) */
+.os-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.os-group { width: 100%; border: 0; background: none; font: 500 13px var(--font); text-align: left; cursor: pointer; }
+.os-group:hover { background: var(--side-active); }
+.os-group > .os-tile { width: 20px; height: 20px; border-radius: 5px; }
+.os-group > .os-tile svg { width: 13px; height: 13px; }
+.os-side .os-group { min-height: 28px; padding-left: 26px; gap: 8px; }
+.os-groups-more { color: var(--muted); }
+.os-groups-more > svg { width: 20px; padding: 0 3px; rotate: -90deg; }
+.os-groups-pop { position: fixed; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 190px; max-width: min(320px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); font-size: 13px; }
+.os-groups-pop[hidden] { display: none; }
+/* One row is lit, the page you're on: the app it belongs to is open, not lit too */
+body:not(.os-side-mini) .os-app.open:has(.os-subnav a.active) > .os-row, .os-side:has(.os-places [aria-current="page"]) .os-app.open > .os-row { background: none; color: var(--side-row); font-weight: 500; }
 .os-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-count {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--orange-strong, var(--orange)); color: #fff;
@@ -754,6 +767,7 @@ details.os-more[open] > summary::after { content: " \25BE"; }
 }
 .os-subnav a:hover { background: var(--side-active); color: var(--navy); }
 .os-subnav a.active { background: var(--side-active); color: var(--navy); font-weight: 600; }
+.os-side.is-own-group .os-subnav a.active { background: none; color: var(--muted); font-weight: 500; }
 .os-subnav .nav-count { margin-left: auto; }
 .os-subnav .nav-more, .os-subnav .os-nav-apps { display: none !important; }
 /* You, at the foot */
@@ -1079,6 +1093,9 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
   body.os-side-mini .os-brand { padding: 0; }
   body.os-side-mini .os-search { justify-content: center; padding: 0; }
   body.os-side-mini .os-row { justify-content: center; padding: 0; position: relative; }
+  body.os-side-mini .os-side .os-group { padding: 0; }
+  body.os-side-mini .os-groups-pop .os-row { justify-content: flex-start; padding: 0 8px; }
+  body.os-side-mini .os-groups-pop .os-row-label { display: block; }
   body.os-side-mini .os-row .os-count { position: absolute; top: -5px; right: -6px; min-width: 16px; height: 16px; line-height: 16px; font-size: 12px; }
   body.os-side-mini details.os-more > summary { display: block; text-align: center; margin: 10px 0 4px; font-size: 0; }
   body.os-side-mini details.os-more > summary::after { font-size: 12px; content: "\22EF"; }

@@ -31,7 +31,7 @@ app's stylesheet: dark mode only follows the variables.
 - **Nothing here yet:** `.empty`, saying what to do next.
 - **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js). The app's name at the top
   left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
-  parts of the breadcrumb before the last are links one level up.
+  parts of the breadcrumb before the last are links one level up. In the side menu one row is lit: the page you are on.
 - **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
   (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. An app with two
   or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that

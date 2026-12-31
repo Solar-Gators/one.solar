@@ -9,9 +9,10 @@
  *     can: (perm) => true,        // what the Create menu may offer (permission keys)
  *     member: true,               // false for Guests and signed-out pages: no Create, no Inbox
  *     inboxCount: async () => 3,  // optional: the number on Inbox (what's waiting on you, from every app)
+ *     mine: { db, uid },          // whoever is signed in: their own groups get a row under My work (my-groups.js)
  *   });
  *
- * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work, the apps you can open under the home screen's
+ * Sidebar (Linear-style): search (Ctrl/⌘ + K), Inbox, Today, My work with your own groups under it, the apps you can open under the home screen's
  * own headings and in its order (the one you're in shows its own pages under it; a heading folds), Help, and you. The page's top bar keeps the app's name, one orange button with one list ("+ Create", the
  * same everywhere, the app you're in first; "+ New" in an app with several things to make; or the page's own, setMainAction) and the Inbox bell. Phones: Today, Inbox, Create, Apps (the sidebar as a
  * drawer) and Me along the bottom.
@@ -25,6 +26,7 @@ import { openPalette, setAccess, PALETTE_KEY } from './command-palette.js';
 import { listApps, groupApps } from './app-switcher.js';
 import { syncLogo, linkAppName, appHome, isHome } from './account-menu.js';
 import { keepTrips, tripsNow } from './trip-open.js';
+import { askGroups, groupsNow, placeGroups } from './my-groups.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -73,10 +75,9 @@ function cachedCount() {
 }
 
 const here = () => location.pathname + location.hash;
-const isCurrent = (href) => {
-  const u = new URL(appUrl(href));
-  return u.pathname === location.pathname && (u.hash || '') === (location.hash || '');
-};
+/** The place in the side menu this address is, by its name there; '' for an app's own page. */
+const placeAt = (app, hash) => (app === 'inbox' ? (/^#\/deleted/.test(hash) ? 'Recently deleted' : 'Inbox')
+  : app === 'projects' ? (isHome(hash, '#/projects') ? 'My work' : '') : { today: 'Today', people: 'People', help: 'Help' }[app] || '');
 
 function row({ href, label, ico, current = false, count = '', countAttr = '', cls = '' }) {
   return `<a class="os-row${cls ? ` ${cls}` : ''}" href="${esc(href)}" title="${esc(label)}"${current ? ' aria-current="page"' : ''}>${ico === 'people' ? appIcon(ico) : icon(ico)}<span class="os-row-label">${esc(label)}</span>${
@@ -109,6 +110,7 @@ async function appsHTML({ app, apps }) {
 
 /** The sidebar's HTML: brand, search, places, the apps, help. */
 function sidebarHTML({ app, apps, groups, member }) {
+  const place = placeAt(app, location.hash), at = (label) => ({ label, current: label === place });
   const projects = apps.some((a) => a.id === 'projects');
   return `
     <a class="os-brand" href="${esc(appUrl(''))}" aria-label="one.solar: Today">
@@ -119,15 +121,15 @@ function sidebarHTML({ app, apps, groups, member }) {
     <button type="button" class="os-collapse" data-os-collapse aria-label="Collapse the sidebar" title="Collapse the sidebar ( [ )">${icon('collapse', 16)}</button>
     <button type="button" class="os-search" data-os-search>${icon('search', 15)}<span>Search</span><kbd>${esc(PALETTE_KEY)}</kbd></button>
     <nav class="os-places" aria-label="one.solar">
-      ${member ? row({ href: appUrl('inbox/'), label: 'Inbox', ico: 'inbox', current: app === 'inbox' && !/^#\/deleted/.test(location.hash || ''), countAttr: 'data-os-inbox-count' }) : ''}
-      ${row({ href: appUrl(''), label: 'Today', ico: 'today', current: app === 'today' })}
-      ${member && projects ? row({ href: appUrl('projects/#/projects'), label: 'My work', ico: 'mywork', current: app === 'projects' && /^#\/projects\/?$/.test(location.hash || '') }) : ''}
-      ${member ? row({ href: appUrl('people/'), label: 'People', ico: 'people', current: app === 'people' }) : ''}
+      ${member ? row({ href: appUrl('inbox/'), ...at('Inbox'), ico: 'inbox', countAttr: 'data-os-inbox-count' }) : ''}
+      ${row({ href: appUrl(''), ...at('Today'), ico: 'today' })}
+      ${member && projects ? row({ href: appUrl('projects/#/projects'), ...at('My work'), ico: 'mywork' }) : ''}
+      ${member ? row({ href: appUrl('people/'), ...at('People'), ico: 'people' }) : ''}
     </nav>
     <div class="os-apps" data-os-apps>${groups}</div>
     <nav class="os-foot" aria-label="Help">
-      ${member ? row({ href: appUrl('inbox/#/deleted'), label: 'Recently deleted', ico: 'trash', current: app === 'inbox' && /^#\/deleted/.test(location.hash || '') }) : ''}
-      ${row({ href: appUrl('help/'), label: 'Help', ico: 'help', current: app === 'help' })}
+      ${member ? row({ href: appUrl('inbox/#/deleted'), ...at('Recently deleted'), ico: 'trash' }) : ''}
+      ${row({ href: appUrl('help/'), ...at('Help'), ico: 'help' })}
     </nav>
     <div class="os-me" data-os-me></div>`;
 }
@@ -209,7 +211,7 @@ export function updateCrumbs() {
   ].join('');
 }
 
-export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, trips = null, onReport = null } = {}) {
+export async function mountFrame({ app = '', nav = null, account = null, can = () => true, member = true, inboxCount = null, trips = null, mine = null, onReport = null } = {}) {
   setAccess({ can, member });   // Ctrl/⌘ + K also finds the settings this person may change
   if (state) return state.refresh?.();
   const apps = await listApps({ can }).catch(() => []);
@@ -414,9 +416,22 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     items[(i + step + items.length) % items.length]?.focus();
   });
   const markCurrent = () => {
-    side.querySelectorAll('.os-places a, .os-foot > a').forEach((a) => a.toggleAttribute('aria-current', isCurrent(a.getAttribute('href'))));
+    const place = placeAt(app, location.hash);
+    side.querySelectorAll('.os-places > a, .os-foot > a').forEach((a) => (a.title === place ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+    myGroups?.light();
   };
   addEventListener('hashchange', () => (setCreate(false), setDrawer(false), markCurrent()));
+
+  // ---- your own groups, under My work: what this browser remembers at once, and what's true now when the page is done ----
+  const myWork = side.querySelector('.os-places > a[title="My work"]');
+  const myGroups = mine?.uid && myWork ? placeGroups(side, { after: myWork, inWorkbench: app === 'projects', onGo: () => setDrawer(false) }) : null;
+  if (myGroups) {
+    const had = groupsNow(mine.uid);
+    myGroups.set(had);
+    const ask = () => askGroups(mine.db, mine.uid).then(myGroups.set).catch(() => {});   // couldn't ask: as it was
+    if (had.length && window.requestIdleCallback) window.requestIdleCallback(ask, { timeout: 5000 });
+    else ask();
+  }
 
   // ---- laptops: collapse the sidebar to a strip of icons (remembered on this device; "[" toggles it) ----
   const MINI = 'onesolar:side-mini';
