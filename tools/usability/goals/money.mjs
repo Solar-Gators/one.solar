@@ -64,6 +64,10 @@ export default [
     prepare: start,
     async check(db, w) {
       const now = await db.q('select * from finance_purchases'), [p] = now.filter((x) => !w.start.purchases[x.id]);
+      // put down as bought on the trip that is on, with the team's card: that is paid too, and counts as travelling
+      const trip = !p && await db.one(`select r.id from requests r join finance_trips t on t.id = r.trip_id where r.created_by = $1 and r.created_at >= $2 and r.paid_on = '2026-11-06' and t.category = 'Travel'
+        and (select sum(i.quantity * i.unit_price) from request_items i where i.request_id = r.id) = 260 limit 1`, [w.me.id, w.start.at]);
+      if (trip) return done;
       if (!p) return (await countOf(db, 'requests', 'created_by = $1 and created_at >= $2', [w.me.id, w.start.at])) ? partly('The team was asked to buy it, as if it hadn\'t been paid.') : wrong('It isn\'t in the numbers.');
       if (!same(p.amount, 260)) return wrong(`The amount is $${p.amount}.`);
       if (p.category !== 'Travel') return wrong(`It counts as ${p.category || 'nothing'}.`);
