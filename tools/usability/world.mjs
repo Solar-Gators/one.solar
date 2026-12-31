@@ -103,9 +103,9 @@ export function dbOn(run, info) {
   };
 }
 
-/** A database from a file, in this process. → { db (dbOn), info, close } */
-export async function openWorld(file) {
-  const files = await worldFile(), info = JSON.parse(readFileSync(files.info, 'utf8'));
+/** A database from a file, in this process. `about`: what was known of the team it began as, when that isn't today's. → { db (dbOn), info, close } */
+export async function openWorld(file, about) {
+  const files = await worldFile(), info = JSON.parse(readFileSync(about || files.info, 'utf8'));
   const { PGlite } = await import(pathToFileURL(join(ROOT, 'node_modules/@electric-sql/pglite/dist/index.js')).href);
   const pg = new PGlite({ parsers: { 1082: (v) => v }, loadDataDir: new Blob([readFileSync(file || files.db)]) });
   return { db: dbOn(runOn(pg), info), info, close: () => pg.close() };
@@ -328,7 +328,7 @@ async function story(say, clock) {
     [21, () => item('Test the pit display', { who: 'leadTelemetry', space: 'Telemetry', owner: 'member3', due: 8, to: 1 })],
     [26, () => item('Sand the nose mold', { who: 'leadShell', space: 'Shell', owner: 'member4', due: -6, to: 1 })],
   ];
-  const jobs = ['Photograph', 'Label', 'Measure', 'Write down how to', 'Check'], what = { 'Battery Pack': ['the cell holders', 'the sensor wires', 'the lid seal'], Chassis: ['the weld fixtures', 'the seat rails', 'the jack points'], 'Solar Array': ['the cell stringing', 'the bypass diodes'], Telemetry: ['the antenna mast', 'the data logger'], Shell: ['the layup table', 'the old mold'], Suspension: ['the uprights', 'the steering stops'], 'Low Voltage': ['the horn wiring', 'the brake lights'], Motor: ['the spare hub', 'the phase wires'] };
+  const jobs = ['Photograph', 'Label', 'Measure', 'Clean', 'Check'], what = { 'Battery Pack': ['the cell holders', 'the sensor wires', 'the lid seal'], Chassis: ['the weld fixtures', 'the seat rails', 'the jack points'], 'Solar Array': ['the cell stringing', 'the bypass diodes'], Telemetry: ['the antenna mast', 'the data logger'], Shell: ['the layup table', 'the old mold'], Suspension: ['the uprights', 'the steering stops'], 'Low Voltage': ['the horn wiring', 'the brake lights'], Motor: ['the spare hub', 'the phase wires'] };
   const leadOf = { 'Battery Pack': 'lead', Chassis: 'leadChassis', 'Solar Array': 'leadArray', Telemetry: 'leadTelemetry', Shell: 'leadShell', Suspension: 'member7', 'Low Voltage': 'shopkeeper', Motor: 'member8' };
   for (let i = 0; i < 56; i++) { const space = pick(Object.keys(what)), ago = int(1, 70), owner = chance(0.75) ? pick(Object.keys(people).filter((k) => people[k].sub === space && !['former', 'newMember', 'member'].includes(k))) : null; work.push([ago, () => item(`${pick(jobs)} ${pick(what[space])}`, { who: leadOf[space], space, owner, due: chance(0.7) ? int(-8, 40) : undefined, to: ago > 35 ? 'done' : int(0, 2) }).then(() => {})]); }
 

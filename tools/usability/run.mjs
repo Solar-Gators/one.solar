@@ -1,9 +1,9 @@
 /**
  * The usability test, step by step (how to run it: .claude/skills/usability-test/SKILL.md).
  *
- *   node tools/usability/run.mjs prepare [--goals=a,b | --app=Orders] [--priority=1] [--testers=2] [--layout=laptop] [--run=<folder>]
+ *   node tools/usability/run.mjs prepare [--goals=a,b | --app=Orders] [--priority=1] [--testers=2] [--layout=laptop | --main (only each goal's first layout)] [--run=<folder>]
  *   node tools/usability/run.mjs serve --run=<folder>       the hands, until it is stopped (Ctrl + C)
- *   node tools/usability/run.mjs check --run=<folder> [--transcripts=<folder>]    did they reach the goal? (the database, not their words)
+ *   node tools/usability/run.mjs check --run=<folder> [--transcripts=<folder>] [--again]    did they reach the goal? (the database, not their words)
  *   node tools/usability/run.mjs measure --run=<folder>     steps against par, clicks that did nothing, errors, the page's own faults
  *   node tools/usability/run.mjs replay <tester> --run=<folder> [--stop=7]    does the same steps again and says what is the same
  *   node tools/usability/run.mjs report --run=<folder>      report.html and report.json, compared with the last accepted run
@@ -36,7 +36,7 @@ export const worldOf = (goal, info, end = {}) => ({ me: info.people[goal.as], pe
 /** Runs the checks on the database a tester left behind. */
 export async function judgeFolder(goal, folder) {
   const end = json(join(folder, 'end.json'));
-  const world = await openWorld(join(folder, 'after.tar.gz'));
+  const world = await openWorld(join(folder, 'after.tar.gz'), existsSync(join(folder, 'world.json')) ? join(folder, 'world.json') : undefined);
   try {
     return { ...(await judge(goal, world.db, worldOf(goal, world.info, end))), how: end.how, said: end.said };
   } finally {
@@ -106,9 +106,10 @@ async function prepare() {
   writeFileSync(short, `const { send } = await import('${new URL('./hands.mjs', import.meta.url).href}');\nawait send(process.argv.slice(2));\n`);
   mkdirSync(join(run, 'testers'), { recursive: true });
   let n = idsIn(run).length;
-  const made = [];
-  for (let k = 0; k < each; k++) for (const g of goals) for (const layout of g.layouts.filter((l) => !layouts || layouts.includes(l))) {
-    const id = `t${String(++n).padStart(2, '0')}`, folder = join(run, 'testers', id), persona = [personaFor(g.as, n), g.persona].filter(Boolean).join(' ');
+  const made = [], met = {};   // who had this goal already: the next one is another kind of person
+  for (const id of idsIn(run)) { const { goal } = json(join(run, 'testers', id, 'tester.json')); met[goal] = (met[goal] || 0) + 1; }
+  for (let k = 0; k < each; k++) for (const g of goals) for (const layout of g.layouts.filter((l, i) => (layouts ? layouts.includes(l) : !flag('main') || i === 0))) {
+    const id = `t${String(++n).padStart(2, '0')}`, folder = join(run, 'testers', id), persona = [personaFor(g.as, goals.indexOf(g) + (met[g.id] = (met[g.id] || 0) + 1)), g.persona].filter(Boolean).join(' ');
     mkdirSync(folder, { recursive: true });
     save(join(folder, 'tester.json'), { id, goal: g.id, layout, persona });
     const fill = { name: info.people[g.as]?.name || 'a visitor', persona, goal: g.goal, hands, id, asks: g.asks ? 'This is something you want to **know**. When you stop with `done`, put the answer in one sentence between the quotes.\n\n' : '' };
@@ -127,7 +128,11 @@ async function check() {
     const t = { id, goal: plan.goal, app: goal?.app, as: goal?.as, layout: plan.layout, goalText: goal?.goal };
     if (!goal) Object.assign(t, { result: 'broken', why: 'This goal is not in the list any more.' });
     else if (!existsSync(join(folder, 'after.tar.gz'))) Object.assign(t, { result: 'unfinished', why: existsSync(join(folder, 'steps.jsonl')) ? 'They never stopped, or the hands did first.' : 'They never began.' });
-    else Object.assign(t, await judgeFolder(goal, folder).catch((e) => ({ result: 'broken', why: e.message })));
+    else {   // read once: the answer doesn't change, and a database takes two seconds to open
+      const known = join(folder, 'judged.json'), verdict = existsSync(known) && !flag('again') ? json(known) : await judgeFolder(goal, folder).catch((e) => ({ result: 'broken', why: e.message }));
+      if (verdict.result !== 'broken') save(known, verdict);
+      Object.assign(t, verdict);
+    }
     const own = folder.replaceAll('\\', '/').toLowerCase(), mine = transcripts.filter((x) => x.replaceAll(/\\+/g, '/').toLowerCase().includes(`${own}/prompt.md`) && new RegExp(`hands\\.mjs[^a-z]{1,6}${id}\\b`).test(x) && !/usability[\\/]+run\.mjs/.test(x));
     t.transcript = mine.length > 0;
     t.cheated = mine.flatMap((x) => cheatsIn(x, id, folder));
@@ -152,6 +157,12 @@ async function measureAll() {
 }
 
 const versionNow = () => { try { return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: fileURLToPath(new URL('.', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+/** A picture inside the page, and how big it is (JPEG: the frame header says). */
+function jpeg(bytes) {
+  let i = 2;
+  while (i < bytes.length && !(bytes[i + 1] >= 0xc0 && bytes[i + 1] <= 0xc2)) i += 2 + bytes.readUInt16BE(i + 2);
+  return { src: `data:image/jpeg;base64,${bytes.toString('base64')}`, height: bytes.readUInt16BE(i + 5), width: bytes.readUInt16BE(i + 7) };
+}
 async function report() {
   const run = runDir();
   if (!existsSync(join(run, 'measure.json'))) await measureAll();
@@ -159,8 +170,8 @@ async function report() {
   const bad = findings.flatMap((f) => faultsOf(f, testers).map((x) => `${f.id || f.title || '?'}: ${x}`));
   if (bad.length) { console.error(`findings.json isn't right yet:\n  ${bad.join('\n  ')}`); process.exit(1); }
   const now = summary(testers), was = existsSync(BASELINE) ? json(BASELINE) : null, comparison = compare(now, was?.goals);
-  const data = { date: new Date().toLocaleDateString('sv'), version: versionNow(), testers, findings, signs, comparison };
-  const picture = (name) => { const file = join(run, 'testers', ...name.split('/')); return existsSync(file) ? `data:image/jpeg;base64,${readFileSync(file).toString('base64')}` : null; };
+  const data = { date: new Date().toLocaleDateString('sv'), version: versionNow(), testers, findings, signs, comparison, notes: existsSync(join(run, 'notes.json')) ? json(join(run, 'notes.json')) : {} };
+  const picture = (name) => { const file = join(run, 'testers', ...name.split('/')); return existsSync(file) ? jpeg(readFileSync(file)) : null; };
   writeFileSync(join(run, 'report.html'), reportHtml(data, picture));
   save(join(run, 'report.json'), data);
   for (const c of comparison) console.log(`${c.change.padEnd(8)}${c.goal} (${c.layout}): ${c.words}`);

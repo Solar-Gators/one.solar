@@ -136,7 +136,12 @@ export function readScreen(known) {
         if (best) label = tidy(best[1].words);
       }
       if (e.tagName === 'SELECT') value = tidy(e.selectedOptions[0]?.text || '');
-      else if (e.isContentEditable) value = wordsIn(e);
+      else if (e.isContentEditable) {
+        value = wordsIn(e);
+        // the grey words a box draws itself; and words that are only out of view aren't "empty"
+        const grey = (getComputedStyle(e, '::before').content.match(/^"([^]*)"$/) || [])[1] || '';
+        if (!value) hint = tidy(e.innerText) ? 'what is in it is out of view, scroll to it' : tidy(grey);
+      }
       else if (!tick && type !== 'file') { value = type === 'password' ? '•'.repeat(e.value.length) : e.value; hint = value ? '' : e.placeholder || ''; }
     }
     const state = [];
@@ -204,7 +209,7 @@ export function say(i) {
   if (name) out.push(`"${cut(name, i.kind === 'area' ? 45 : 90)}"`);   // (what an area holds is listed below it)
   if (i.select) out.push(`shows "${cut(i.value, 50)}"`);
   else if (i.value) out.push(`contains "${cut(i.value, 80)}"`);
-  else if (i.value === '') out.push(i.hint ? `(empty, in grey: ${cut(i.hint, 60)})` : '(empty)');
+  else if (i.value === '') out.push(i.hint ? (i.hint.startsWith('what is in it') ? `(${i.hint})` : `(empty, in grey: ${cut(i.hint, 60)})`) : '(empty)');
   if (i.icon) out.push('without words, only a picture');
   else if (!name && !i.hint) out.push('without a name');
   if (i.state.length) out.push(`(${i.state.join(', ')})`);

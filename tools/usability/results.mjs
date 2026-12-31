@@ -5,6 +5,8 @@
 import { COUNTED } from './goals.mjs';
 
 export const SEVERITIES = { blocks: 'Blocks the goal', wrong: 'Goes wrong without noticing', detour: 'A long detour', small: 'Small' };
+export const KINDS = { bug: 'A bug: can be fixed as it is', look: 'Changes how a page looks or reads: needs a yes first' };
+const PICTURE = /^([\w-]+\/\d{3}\.jpg)(?:#(\d+),(\d+),(\d+),(\d+))?$/;   // with the spot: left, top, width, height on the picture
 const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
 /** An address without what is different every time: /orders/#/request/9f… → /orders/#/request/… */
 export const placeOf = (url) => (url || '').replace(/\?[^#]*/g, '').replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\b[A-Z][A-Z0-9]{0,5}-\d+\b|\b\d{2,}\b/g, '…');
@@ -90,9 +92,10 @@ export function faultsOf(f, testers) {
   const out = [], need = (ok, w) => { if (!ok) out.push(w); };
   for (const k of ['id', 'title', 'app', 'where', 'suggestion']) need(typeof f[k] === 'string' && f[k].trim(), `${k}: words`);
   need(SEVERITIES[f.severity], `severity: one of ${Object.keys(SEVERITIES).join(', ')}`);
+  need(KINDS[f.kind], `kind: one of ${Object.keys(KINDS).join(', ')}`);
   need(Array.isArray(f.steps) && f.steps.length, 'steps: how to see it, one after the other');
   need(Array.isArray(f.testers) && f.testers.length && f.testers.every((t) => testers.some((x) => x.id === t)), 'testers: who met it, like ["t03"]');
-  need(!f.pictures || f.pictures.every((p) => /^[\w-]+\/\d{3}\.jpg$/.test(p)), 'pictures: like "t03/007.jpg"');
+  need(!f.pictures || f.pictures.every((p) => PICTURE.test(p)), 'pictures: like "t03/007.jpg", or "t03/007.jpg#120,40,90,30" with the spot marked');
   need(f.replayed === undefined || typeof f.replayed === 'boolean', 'replayed: true (played back and seen again) or false');
   return out;
 }
@@ -135,7 +138,7 @@ export function onlyHands(command, id = '[\\w-]+') {
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const RESULT = { done: 'Reached', partly: 'Partly', wrong: 'Not reached', unfinished: 'Did not finish', broken: 'The check broke' };
 /**
- * run: { date, version, testers, findings, signs, comparison }; picture(name) → a data: address or null.
+ * run: { date, version, testers, findings, signs, comparison, notes: { well: [words], cannot: [words] } }; picture(name) → { src, width, height } or null.
  * Everything is inside the page: it can be opened from anywhere.
  */
 export function reportHtml(run, picture = () => null) {
@@ -151,7 +154,7 @@ export function reportHtml(run, picture = () => null) {
 <p class="muted">${esc(f.app)}, ${esc(f.where)}. ${esc([...new Set(who.map((t) => `${t.as} on a ${t.layout}`))].join(', '))}. Met by ${new Set(f.testers).size} (${esc(f.testers.join(', '))})${f.replayed ? '; played back and seen again' : ''}.</p>
 <h4>How to see it</h4><ol>${f.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${f.why ? `<p>${esc(f.why)}</p>` : ''}
 <h4>What would help</h4><p>${esc(f.suggestion)}</p>
-<div class="pictures">${(f.pictures || []).map((p) => [p, picture(p)]).filter(([, d]) => d).map(([p, d]) => `<figure><img src="${d}" alt="What was on the screen (${esc(p)})"><figcaption>${esc(p)}</figcaption></figure>`).join('')}</div></article>`;
+<div class="pictures">${(f.pictures || []).map((p) => { const [, name, ...spot] = p.match(PICTURE), d = picture(name); if (!d) return ''; const of = (v, whole) => `${(Number(v) / whole * 100).toFixed(2)}%`; return `<figure class="${d.width < 600 ? 'phone' : ''}"><div><img src="${d.src}" alt="What was on the screen (${esc(name)})">${spot[0] ? `<i style="left:${of(spot[0], d.width)};top:${of(spot[1], d.height)};width:${of(spot[2], d.width)};height:${of(spot[3], d.height)}"></i>` : ''}</div><figcaption>${esc(name)}</figcaption></figure>`; }).join('')}</div></article>`;
   };
   const changed = run.comparison.filter((c) => ['worse', 'better'].includes(c.change));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>First-time users: ${esc(run.date)}</title><style>
@@ -159,12 +162,14 @@ export function reportHtml(run, picture = () => null) {
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:32px 24px 80px}h1{font-size:30px;margin:0}h2{font-size:21px;margin:44px 0 12px}h3{font-size:18px;margin:0}h4{font-size:14px;margin:14px 0 2px}ol,p{margin:4px 0}
 .muted{color:var(--soft);font-size:14px}.sum{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}.sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 18px}.sum b{display:block;font-size:26px}
 .finding{background:var(--card);border:1px solid var(--line);border-left:5px solid #7a869c;border-radius:10px;padding:16px 20px;margin:14px 0}.finding header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.blocks{border-left-color:#c0392b}.wrong{border-left-color:#d35400}.detour{border-left-color:#b98a00}
-.tag{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:1px 10px}.pictures{display:flex;gap:12px;overflow-x:auto;margin-top:10px}figure{margin:0;flex:none}figure img{height:300px;border:1px solid var(--line);border-radius:6px;display:block}figcaption{font-size:12px;color:var(--soft)}
-.wide{overflow-x:auto}table{border-collapse:collapse;background:var(--card);font-size:14px;min-width:60%}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.good{background:light-dark(#e3f4e7,#183a24)}.some{background:light-dark(#fdf3d3,#433810)}.bad{background:light-dark(#fbe3e0,#4a201c)}details{margin:12px 0}summary{cursor:pointer;font-weight:600}
+.tag{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:1px 10px}.pictures{display:flex;gap:12px;overflow-x:auto;margin-top:10px}figure{margin:0;flex:none;width:min(620px,92%)}figure.phone{width:240px}figure div{position:relative}figure img{width:100%;border:1px solid var(--line);border-radius:6px;display:block}figure i{position:absolute;border:3px solid #e0218a;border-radius:6px;box-shadow:0 0 0 2px #fff}figcaption{font-size:12px;color:var(--soft)}
+.part{margin:26px 0 4px}.wide{overflow-x:auto}table{border-collapse:collapse;background:var(--card);font-size:14px;min-width:60%}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.good{background:light-dark(#e3f4e7,#183a24)}.some{background:light-dark(#fdf3d3,#433810)}.bad{background:light-dark(#fbe3e0,#4a201c)}details{margin:12px 0}summary{cursor:pointer;font-weight:600}
 </style></head><body><main><h1>First-time users</h1><p class="muted">${esc(run.date)}${run.version ? `, version ${esc(run.version)}` : ''}. ${testers.length} AI testers who had never seen the site, on a made-up team${real.length < testers.length ? `; ${testers.length - real.length} of them didn't finish or don't count` : ''}. Whether they got there is read from the database.</p>
 <div class="sum"><div><b>${done} of ${real.length}</b>reached their goal</div><div><b>${sure.length}</b>findings</div><div><b>${run.comparison.filter((c) => c.change === 'worse').length}</b>goals got worse</div><div><b>${run.comparison.filter((c) => c.change === 'better').length}</b>got better</div></div>
 <h2>Compared with the last run</h2>${run.comparison.some((c) => c.was) ? (changed.length ? `<ul>${changed.map((c) => `<li><b>${c.change === 'worse' ? 'Worse' : 'Better'}:</b> ${esc(c.goal)} (${esc(c.layout)}): ${esc(c.words)}</li>`).join('')}</ul>` : '<p>Nothing got clearly better or worse.</p>') : '<p>This is the first run: there is nothing to compare with yet.</p>'}
-<h2>Findings</h2>${sure.map(finding).join('') || '<p>None.</p>'}${once.length ? `<details><summary>Seen by one tester only, and not seen again (${once.length})</summary>${once.map(finding).join('')}</details>` : ''}
+<h2>Findings</h2>${sure.length ? Object.entries(KINDS).map(([kind, name]) => { const list = sure.filter((f) => f.kind === kind); return list.length ? `<h3 class="part">${esc(name)} (${list.length})</h3>${list.map(finding).join('')}` : ''; }).join('') : '<p>None.</p>'}${once.length ? `<details><summary>Seen by one tester only, and not seen again (${once.length})</summary>${once.map(finding).join('')}</details>` : ''}
+${run.notes?.well?.length ? `<h2>What went well</h2><ul>${run.notes.well.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+${run.notes?.cannot?.length ? `<h2>What this test can’t tell</h2><ul>${run.notes.cannot.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
 <h2>Who got there, by app</h2><div class="wide"><table><tr><th></th>${roles.map((r) => `<th>${esc(r)}</th>`).join('')}</tr>${apps.map((a) => `<tr><th>${esc(a)}</th>${roles.map((r) => cell(a, r)).join('')}</tr>`).join('')}</table></div>
 <h2>Every tester</h2><div class="wide"><table><tr><th>Tester</th><th>Goal</th><th>Who, where</th><th>Result</th><th>Actions (par)</th><th>Clicks that did nothing</th><th>Back</th><th>Surprised</th></tr>${testers.map((t) => `<tr><td>${esc(t.id)}</td><td>${esc(t.goalText)}</td><td>${esc(t.as)}, ${esc(t.layout)}</td><td class="${t.result === 'done' ? 'good' : t.result === 'partly' ? 'some' : 'bad'}">${esc(RESULT[t.result] || t.result)}${t.why ? `. ${esc(t.why)}` : ''}${t.how === 'done' && t.result !== 'done' ? ' <b>They thought it worked.</b>' : ''}${t.cheated?.length ? ` <b>Doesn't count, used something else: ${esc(t.cheated[0])}</b>` : ''}</td><td>${t.numbers.actions} (${t.numbers.par})</td><td>${t.numbers.dead}</td><td>${t.numbers.back}</td><td>${t.numbers.surprised}</td></tr>`).join('')}</table></div>
 <h2>What the machine noticed</h2><p class="muted">Signs, not findings: some are harmless.</p><details><summary>${run.signs.length} signs</summary><div class="wide"><table><tr><th>What</th><th>Which</th><th>Where</th><th>Testers</th></tr>${run.signs.slice(0, 200).map((s) => `<tr><td>${esc(s.kind)}</td><td>${esc(s.what)}</td><td>${esc(s.place)}</td><td>${s.testers.length} (${esc(s.at.slice(0, 3).map((a) => `${a.tester}/${String(a.step).padStart(3, '0')}`).join(', '))})</td></tr>`).join('')}</table></div></details>
