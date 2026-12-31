@@ -106,7 +106,7 @@ export default [
       return e.ask_rsvp ? done : partly('They can\'t say whether they come.');
     },
     async mustNot(db, w) { return (await made(db, w)).length > 1 ? 'It was made more than once.' : null; },
-    par: [['click', 'Create'], ['click', 'Event Events A date'], ['type', 'Title', 'Modules into the box'], ['type', 'Where', 'Shop'], ['type', 'Starts', '2026-11-22 10:00'], ['type', 'Ends', '2026-11-22 15:00'], ['scroll', 'down'], ['click', 'Choose divisions'], ['click', 'Battery Pack'], ['scroll', 'down'], ['click', 'Create event']],
+    par: [['click', 'Create'], ['click', 'Event Events A date'], ['type', 'Title', 'Modules into the box'], ['type', 'Where', 'Shop'], ['type', 'Starts', '2026-11-22 10:00'], ['type', 'Ends', '2026-11-22 15:00'], ['scroll', 'down'], ['scroll', 'down'], ['click', 'Create event']],
   },
   {
     id: 'events-later-that-day', app: 'Events', as: 'ce', layouts: ['laptop'], priority: 2, group: 'leads',
@@ -154,7 +154,7 @@ export default [
       if (asked.size > own.length + 1) return wrong(`${asked.size} people were asked, not only their own group.`);
       return own.some((x) => x.id !== w.me.id && !asked.has(x.id)) ? partly('Somebody of the group wasn\'t asked.') : done;
     },
-    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', '16#1'], ['click', '17#1'], ['click', '18#1'], ['scroll', 'down'], ['click', 'Choose divisions'], ['click', 'Chassis'], ['scroll', 'down'], ['click', 'Send poll']],
+    par: [['click', 'Create'], ['click', 'Find a time'], ['type', 'Title', 'Looking at the frame'], ['click', '16#1'], ['click', '17#1'], ['click', '18#1'], ['scroll', 'down'], ['click', 'Send poll']],
   },
   {
     id: 'events-wrong-one-gone', app: 'Events', as: 'lead', layouts: ['laptop'], priority: 2, group: 'hidden',

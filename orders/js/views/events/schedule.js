@@ -19,7 +19,7 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { keptForm } from './kept.js';
 import { loadBase, needsDatabase, header, mayCreate, organizes, scheduleHref, eventHref, pollHref, personName, placeOf, attempt, oneByOne, toast, formDialog,
   tone, dayText, spanText, dayKey, categoryChip, remember } from './kit.js';
-import { inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
+import { startInvite, inviteFields, bindInvite, readInvite, pickedPeople, rolesEditor, bindRoles, readRoles } from './pickers.js';
 import { questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
@@ -60,7 +60,7 @@ export async function renderScheduleForm(el, ctx) {
     return;
   }
   const kept = keptForm('schedule', source);
-  const s = { ...(source || { title: '', notes: '', invite: { all: true }, mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
+  const s = { ...(source || { title: '', notes: '', invite: startInvite(b), mode: 'self', approve_signups: false, confirm_assignments: true, waitlist: true,
     allow_swaps: true, no_double_booking: false, cancel_cutoff_h: 24, questions: [], host_id: auth.user?.id, cohosts: [] }), ...kept.value };
   const mine = events.filter((e) => e.kind === 'event' && (e.host_id === auth.user?.id || (e.cohosts || []).includes(auth.user?.id) || auth.hasRole('admin'))
     && new Date(e.ends_at || e.starts_at) > new Date(Date.now() - 864e5));

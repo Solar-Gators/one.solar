@@ -16,7 +16,7 @@ import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { keptForm } from './kept.js';
 import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, scheduleHref, eventHref, personName, attempt,
   toast, formDialog, tone, dayText, spanText } from './kit.js';
-import { inviteFields, bindInvite, readInvite, pickedPeople } from './pickers.js';
+import { inviteFields, bindInvite, readInvite, pickedPeople, startInvite, reachText } from './pickers.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 import '../../textPictures.js';   // pictures in its texts
@@ -78,7 +78,7 @@ export async function renderPollForm(el, ctx) {
   }
   const answered = editing ? (await ev.pollResults(editing).catch(() => ({ answered: 0 }))).answered : 0;
   const kept = keptForm('poll', source);
-  const p = { ...(source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: { all: true },
+  const p = { ...(source || { title: '', notes: '', dates: [], day_start: 960, day_end: 1260, slot_min: 30, length_min: 60, invite: startInvite(b),
     required: [], allow_maybe: true, names_visible: false, deadline: null, host_id: auth.user?.id, cohosts: [] }), ...kept.value };
   if (answered) Object.assign(p, { day_start: source.day_start, day_end: source.day_end, slot_min: source.slot_min });   // set since someone answered, whatever a draft says
   const picked = new Set(p.dates);
@@ -137,8 +137,14 @@ export async function renderPollForm(el, ctx) {
   let dirty = !!kept.draft;
   const changed = () => {
     dirty = true;
+    reach();
     kept.keep(typed());
   };
+  /** How many people the button asks, so that the whole team isn't asked by mistake. */
+  function reach() {
+    if (!editing) form.querySelector('[data-submit]').textContent = `Send poll${reachText(b, readInvite(form), 'to', pickedPeople(form, 'required'))}`;
+  }
+  reach();
   guardLeaving(el, () => dirty, { kept: true });
   kept.bind(form, ctx);
   form.addEventListener('input', changed);
