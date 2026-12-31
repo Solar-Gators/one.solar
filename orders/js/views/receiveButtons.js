@@ -34,20 +34,19 @@ export function withReceive(columns, rows, config) {
 }
 
 /**
- * A list grouped by status: the heading already says it, so the Status column keeps only what the heading doesn't (the
- * purchasing step, "Self-approved", the button on ordered requests) and goes away when there's nothing left.
+ * A list grouped by status: the heading already says it, so the Status column is only there for the button on ordered requests.
+ * What the heading doesn't say (the purchasing step, "Self-approved") stands beside the title of the few requests that have it.
  * Phones have no headings above the columns, so they keep the status itself.
  */
 export function statusSaidAbove(columns, rows, config) {
   if (!columns.some((c) => c.key === 'status')) return withReceive(columns, rows, config);
   const receive = rows.some((r) => canMark(r, config));
   const more = (r) => stepTag(r) + selfApprovedTag(r);
-  const steps = rows.some(more);
-  return columns.map((c) => (c.key !== 'status' ? c : {
+  return columns.map((c) => (c.key === 'title' ? { ...c, cell: (r) => c.cell(r, more(r) && `<span class="said-beside">${more(r)}</span>`) } : c.key !== 'status' ? c : {
     ...c,
-    label: steps ? 'Step' : receive ? 'Arrived?' : c.label,
-    className: `${c.className || ''} said-above${receive ? ' col-receive' : ''}${steps || receive ? '' : ' is-bare'}`,
-    cell: (r) => `<span class="said-status">${statusBadge(r.status)}</span>${more(r)}${canMark(r, config) ? button(r, config) : ''}`,
+    label: receive ? 'Arrived?' : c.label,
+    className: `${c.className || ''} said-above${receive ? ' col-receive' : ' is-bare'}`,
+    cell: (r) => `<span class="said-status">${statusBadge(r.status)}${more(r)}</span>${canMark(r, config) ? button(r, config) : ''}`,
   }));
 }
 

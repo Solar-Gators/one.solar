@@ -1,7 +1,7 @@
 /**
  * The Ctrl/⌘ + K command palette (shared/command-palette.js) in every app: pages, actions for what you may do,
  * other apps, and requests / parts / sponsors found in the database (search_everything, 066), which only
- * shows what you could open anyway. Projects keeps its own Ctrl+K bar, which hands off to the palette.
+ * shows what you could open anyway. In Workbench its own things come first.
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, sql } from './helpers.mjs';
@@ -50,6 +50,39 @@ test('Ctrl+K finds a request by number and opens it; actions follow permissions;
   await pal(page).locator('input').fill('admin users');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/people\/#\/people/);
+  expect(problems).toEqual([]);
+});
+
+test('in Workbench the same search: its items, Spaces and pages first, then the rest of one.solar, nothing twice', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Wes Bench', email: 'wes-bench@ufl.edu', password: 'fake-only-palette-pass-6' }, ['member', 'admin']);
+  await sql(page, `insert into requests (request_number, title, status, season, requester)
+    values ('SG27-950', 'Harness tape', 'Submitted', (select value ->> 'season' from app_settings where key = 'general'), 'Wes Bench')`);
+  await sql(page, `insert into org_divisions (id, name) values ('10000000-0000-0000-0000-000000000001', 'Electrical')`);
+  await sql(page, `insert into org_subsystems (division_id, name) values ('10000000-0000-0000-0000-000000000001', 'Low Voltage')`);
+  const [space] = await sql(page, `select id, key from pm_projects where name = 'Low Voltage'`);
+  await open(page, `/projects/#/projects/p/${space.key}`, '.pm-tabs');
+  const made = await page.evaluate(async (id) => {
+    const { loadBase, loadConfig } = await import('/orders/js/views/projects/kit.js');
+    const { pm } = await import('/orders/js/projects/api.js');
+    const cfg = await loadConfig(await loadBase(), id);
+    return pm.createItem(crypto.randomUUID(), { project_id: id, type_id: cfg.types.find((t) => t.name === 'Task').id, title: 'Harness route' });
+  }, space.id);
+  expect(made.key).toMatch(/-\d+$/);
+  await page.keyboard.press('Control+k');
+  const groups = () => pal(page).locator('.os-pal-group').allInnerTexts();
+  await expect.poll(groups).toEqual(expect.arrayContaining(['Do', 'Low Voltage', 'Go to', 'Spaces']));
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'New item in Low Voltage' })).toBeVisible();
+  await pal(page).locator('input').fill('harness');
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'Harness tape' })).toHaveCount(1);
+  await expect(pal(page).locator('.os-pal-row', { hasText: 'Harness route' })).toHaveCount(1);
+  expect((await groups())[0]).toBe('Work');
+  await pal(page).locator('input').fill('low voltage');
+  await expect(pal(page).locator('.os-pal-row').filter({ has: page.locator('.os-pal-t', { hasText: /^Low Voltage/ }) })).toHaveCount(1);
+  await pal(page).locator('input').fill(made.key);
+  await expect(pal(page).locator('.os-pal-row[aria-selected="true"]')).toContainText('Harness route');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`#/projects/item/${made.key}$`));
   expect(problems).toEqual([]);
 });
 

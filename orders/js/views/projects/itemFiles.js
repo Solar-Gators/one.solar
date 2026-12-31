@@ -17,6 +17,7 @@ import { linkFromUrl } from '../../linkParse.js';
 import { searchLinks, describeLinks } from '../../related.js';
 import { docLink, docCategories, editDocDialog } from './docs.js';
 import { attempt, toast } from './kit.js';
+import { againIn, TRY_AGAIN } from '../../tryAgain.js';
 
 const nameOf = (a) => a.label || a.file_name || a.url || '';
 const tools = (kind, id, name, { rename = true, remove = true } = {}) => `<span class="pm-file-tools">${rename ? `<button type="button" class="icon-btn" data-file-name="${kind}:${esc(id)}" title="Rename" aria-label="Rename ${esc(name)}">✎</button>` : ''}${
@@ -170,10 +171,13 @@ export function itemFiles(card, { project, item, x, docs, mayEdit, mayName, site
   });
 
   draw();
-  refresh(first).catch((err) => {
+  const noFiles = (err) => {
     console.error(err);
     onCount(1);
-    box.insertAdjacentHTML('beforeend', '<p class="muted">Files couldn\'t be loaded. Reload the page to try again.</p>');
-  });
+    draw();
+    box.insertAdjacentHTML('beforeend', `<p class="muted" role="alert">Files couldn't be loaded. ${TRY_AGAIN}</p>`);
+  };
+  againIn(box, () => refresh().catch(noFiles));
+  refresh(first).catch(noFiles);
   return { upload };
 }

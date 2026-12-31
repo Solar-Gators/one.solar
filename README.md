@@ -165,8 +165,8 @@ changes go through a PR. Keep that file up to date when you learn something the 
   find a person, a request (by number or title), inventory item, sponsor, project, work item or event. The search is one
   database function, `search_everything` (migration 066; people since 096), that runs as you, so it only finds what you could open.
   [`shared/command-palette.js`](shared/command-palette.js), mounted by `mountAppSwitcher({ supabase })`; the Orders
-  family's actions are in [`orders/js/commands.js`](orders/js/commands.js) (`registerCommands([...])`). Projects keeps
-  its own Ctrl + K bar, which ends with "Search all of one.solar".
+  family's actions are in [`orders/js/commands.js`](orders/js/commands.js) (`registerCommands([...])`). In
+  Workbench the same search lists Workbench first: `putFirst()`, from `orders/js/views/projects/command.js`.
 - **Toasts.** "Saved", "Request submitted", "Deleted · Undo": one short notice at the bottom of the screen in every
   app ([`shared/toast.js`](shared/toast.js), `toast(message, 'ok' | 'bad', { undo })`; Orders' `setFlash` shows one
   on the next page). Deleting a sponsor card, a purchase or a funding source happens at once, with **Undo** on the

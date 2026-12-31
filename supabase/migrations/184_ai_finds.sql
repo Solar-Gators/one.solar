@@ -9,7 +9,7 @@ select public.migration_begin(184);
 -- 2. "search" and "team_files_find" look again when nothing has all the words as typed: with their beginnings, and without words like
 --    "order" or "file". A file is then also found by its folder. The answer says what was looked for.
 -- 3. A Workbench board and a sponsor's history say how to go on, and three lists keep their order from page to page.
--- 4. The Treasurer's line in "inbox_waiting" says "6 to buy, 1 already sent" like the pages, and a reminder about an event says "Can't" like the button.
+-- 4. The Treasurer's line in "inbox_waiting" says "6 requests to buy, 1 already sent" like the pages, and a reminder about an event says "Can't" like the button.
 -- Nobody finds more than before of what isn't theirs: the same tables with the same rules are asked, and an ability or a tool is only
 -- offered to somebody who can use it.
 
@@ -245,7 +245,7 @@ $$;
 -- ---- The words and the count of the pages ----------------------------------------------------------------------------------------
 
 /**
- * "6 to buy, 1 already sent": the approved requests, as toBuy() in shared/open-requests.js counts them. Sent is what their line in Finances
+ * "6 requests to buy, 1 already sent": the approved requests, as toBuy() in shared/open-requests.js counts them. Sent is what their line in Finances
  * says: at "Request sent" or a step after it that isn't bought yet. Who may not see Finances, or whose AI may not, gets all of them as to buy.
  */
 create or replace function public.ai_to_buy()
@@ -256,7 +256,7 @@ as $$
     after as (select key from steps where o >= coalesce((select min(o) from steps where key = 'sent'), 0) union select unnest('{sent,dept_approved}'::text[])),
     n as (select count(*) filter (where not x.sent) as buy, count(*) filter (where x.sent) as sent from (
       select ai_fin() and exists (select 1 from finance_purchases f where f.request_id = r.id and f.dept_status in (select key from after)) as sent from requests r where r.status = 'Approved') x)
-  select jsonb_build_object('buy', buy, 'says', concat_ws(', ', case when buy > 0 then buy || ' to buy' end, case when sent > 0 then sent || ' already sent' end)) from n;
+  select jsonb_build_object('buy', buy, 'says', concat_ws(', ', case when buy > 0 then buy || case when buy = 1 then ' request to buy' else ' requests to buy' end end, case when sent > 0 then sent || case when buy > 0 then ' already sent' when sent = 1 then ' request already sent' else ' requests already sent' end end)) from n;
 $$;
 
 do $patch$

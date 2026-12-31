@@ -152,10 +152,10 @@ await test('the Treasurer reads "to buy" and "already sent", by the steps in Fin
   await db.query(`insert into requests (request_number, title, status, season, created_by) values ('TB-9', 'Thing', 'Ordered', $1, $2)`, [season, mel]);
   const lines = async () => (await t.look(tia, 'inbox_waiting', { limit: 50 })).waiting.filter((x) => x.kind === 'queue');
   const line = async () => (await lines()).find((x) => /to buy|sent/.test(x.what));
-  assert.deepEqual([(await line()).what, (await line()).how_many], ['2 to buy, 3 already sent', 2]);
+  assert.deepEqual([(await line()).what, (await line()).how_many], ['2 requests to buy, 3 already sent', 2]);
   assert.ok((await lines()).some((x) => x.what === '1 order on the way' && /On the way$/.test(x.note)));
   await t.team(['finances']);
-  assert.equal((await line()).what, '5 to buy');
+  assert.equal((await line()).what, '5 requests to buy');
   await t.team();
 });
 

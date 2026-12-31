@@ -15,6 +15,7 @@ import { daysOnTheWay, team, whereNow, whatIs, waited } from '../journey.js';
 import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, whatFrom, yourTurn } from '../requestRows.js';
 import { dateChip, emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
 import { appTitle } from '../../../shared/icons.js';
+import { buyWords } from '../../../shared/open-requests.js';
 
 const APPROVALS = 5, MOVING = 5, LATELY = 3;
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -22,7 +23,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** The steps every request takes: on the first visit, and under "How ordering works". */
 const howItGoes = () => `<div class="oj-how">${stepPath([
   { id: 'ask', name: 'You ask', subHtml: 'what, why, by when' },
-  { id: 'approve', name: 'A lead approves', subHtml: 'or asks for a fix' },
+  { id: 'approve', name: 'A Chief Engineer approves', subHtml: 'or asks for a fix' },
   { id: 'buy', name: 'The Treasurer buys', subHtml: 'through the department' },
   { id: 'here', name: 'It arrives', subHtml: 'you get a message' },
 ], '', { label: 'How ordering works' })}</div>`;
@@ -36,7 +37,7 @@ export async function renderHome(el, { config, rerender }) {
     load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
     load(api.listMyLately(me), [], 'your latest requests'),
     api.listRequests(STATUS.SUBMITTED), // for everyone: an approval rule can name anyone
-    reviews || orders ? api.countByStatus(STATUS.APPROVED) : 0,
+    orders ? api.toBuy() : null,
     api.listRequests([STATUS.ORDERED]),
     load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
     team(),
@@ -75,7 +76,7 @@ export async function renderHome(el, { config, rerender }) {
 
   const queues = [
     ...(reviews && waiting ? [['#/approvals', 'hourglass', `${plural(waiting, 'request')} waiting for someone else's approval`]] : []),
-    ...(orders && toOrder ? [['#/treasurer', 'cart', `${plural(toOrder, 'approved request')} to order`]] : []),
+    ...(toOrder && buyWords(toOrder) ? [['#/treasurer', 'cart', buyWords(toOrder)]] : []),
     ...followUps.map((c) => [`#/sponsors/${c.id}`, 'sponsor', `Follow up with ${c.name}`, '', c.follow_up]),
   ];
   const also = todo.length || queues.length ? `<section class="home-block home-also"><h2>${fixCard || approve.length ? 'Also waiting' : 'Waiting on you'}</h2>
