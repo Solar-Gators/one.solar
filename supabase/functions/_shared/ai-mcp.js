@@ -24,24 +24,28 @@ export const INSTRUCTIONS = 'one.solar is a solar car team\'s workspace. You act
   + 'Use few look-ups: "spending" for money, "subsystem_overview" for a subsystem, "ids" to open several. '
   + 'No tool for it? Look in "abilities". '
   + 'Dates are YYYY-MM-DD, times are Florida\'s. '
-  + 'Lists give 15 rows and the "total"; "limit" gives up to 50. '
+  + 'Lists give 15 rows and the "total"; "limit" gives up to 50, "skip" the ones after. '
   + 'What starts with "request_" or is marked "prepare" changes nothing until the person confirms it on the one.solar website.';
 
 /** The database (or the network) said no. `message` is safe to show. */
 export class RpcError extends Error {
-  constructor(message, { signIn = false } = {}) {
+  constructor(message, { signIn = false, unsure = false } = {}) {
     super(message);
     this.signIn = signIn; // the sign-in itself is missing, wrong or expired
+    this.unsure = unsure; // no answer from the database: what was asked for may have been done all the same
   }
 }
 const UNAVAILABLE = 'one.solar couldn\'t do that just now. Try again in a minute.';
+/** The tools that change something. Sent again after a broken line, they could do it twice (tests/aiServer.test.mjs compares this with the catalog). */
+export const CHANGES = /^(do$|comment$|create_|update_|answer_|vault_add_|request_)/;
+const MAYBE = 'one.solar didn\'t answer in time, so this may have been saved or not. Look first if it is there, and only send it again if it isn\'t. Otherwise it could be there twice.';
 
 /** What to tell the AI about a refused call: the database's own sentences pass through, technical errors don't. */
 export function refusal(status, body) {
   const code = String(body?.code ?? '');
   if (status === 401 || /^PGRST30[1-3]$/.test(code)) return new RpcError('This sign-in has expired or isn\'t valid. Connect to one.solar again.', { signIn: true });
   const own = /^(P0001|OS\d{3}|PT\d{3})$/.test(code) || (code === '42501' && !/^permission denied|^must be |row-level security/.test(body?.message ?? ''));
-  return new RpcError(own && typeof body.message === 'string' ? body.message.slice(0, 500) : UNAVAILABLE);
+  return new RpcError(own && typeof body.message === 'string' ? body.message.slice(0, 500) : UNAVAILABLE, { unsure: !code }); // with a code, the database itself refused and nothing was done
 }
 
 /** Calls a database function through Supabase's API as the person whose token this is. */
@@ -58,7 +62,7 @@ export const supabaseRpc = ({ url, key, token, fetchFn = fetch }) => async (name
     const text = await res.text();
     body = text ? JSON.parse(text) : null;
   } catch {
-    if (!res || res.ok) throw new RpcError(UNAVAILABLE);
+    if (!res || res.ok) throw new RpcError(UNAVAILABLE, { unsure: true });
   }
   if (!res.ok) throw refusal(res.status, body);
   return body;
@@ -274,15 +278,18 @@ export async function handleMcp(request, { rpcFor, gate = async () => {}, metada
       const { name, arguments: args = {} } = params;
       if (typeof name !== 'string' || !/^[a-z][a-z0-9_]{0,63}$/.test(name)) return json(200, failure(id, -32602, 'Unknown tool'));
       if (!isObject(args)) return json(200, failure(id, -32602, 'arguments must be an object'));
+      let asked = false;
       try {
         await gate(token);
+        asked = true;
         const answer = await rpc('ai_run', { p_tool: name, p_args: args });
         // A refusal the database wanted to write down comes back as an answer: raising it would undo the note.
         if (typeof answer?.error === 'string') return ok({ content: [{ type: 'text', text: [answer.error, answer.note].filter(Boolean).join('\n') }], isError: true });
         return ok({ content: [{ type: 'text', text: JSON.stringify(compact(answer ?? null)) }], isError: false });
       } catch (e) {
         if (e?.signIn) throw e;
-        return ok({ content: [{ type: 'text', text: e instanceof RpcError ? e.message : UNAVAILABLE }], isError: true });
+        const unsure = CHANGES.test(name) && (e instanceof RpcError ? e.unsure : asked);
+        return ok({ content: [{ type: 'text', text: unsure ? MAYBE : e instanceof RpcError ? e.message : UNAVAILABLE }], isError: true });
       }
     }
     return json(modern ? 404 : 200, failure(id, -32601, 'Method not found'));

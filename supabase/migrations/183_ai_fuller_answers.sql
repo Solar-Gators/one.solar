@@ -1,4 +1,4 @@
-select public.migration_begin(182);
+select public.migration_begin(183);
 
 -- =============================================================================
 -- An AI's everyday tools say more at once
@@ -40,8 +40,8 @@ as $$
     union all select 11, 'and ' || (jsonb_array_length(p) - 10) || ' more: open it by itself' where jsonb_array_length(p) > 10) z;
 $$;
 
--- The Workbench work linked to a record, as its page shows it (linkedProjectItems in orders/js/related.js): open work first, at most 10,
--- and how many there are if that isn't all (as lines: "and 4 more" at the end). Read as the person, so work in a Space they can't open isn't there and isn't counted.
+-- The Workbench work linked to a record, as its page shows it (linkedProjectItems in orders/js/related.js): open work first, at most 50,
+-- and how many there are if that isn't all. As lines: at most 10, then "and 4 more", and opening the record by itself gives the rest. Read as the person, so work in a Space they can't open isn't there and isn't counted.
 -- Archived work is left out, and all of it when the team left Workbench out for AIs.
 create or replace function public.ai_work_linked(p_kind text, p_ref uuid, p_short boolean)
 returns jsonb language sql stable set search_path = public, pg_temp
@@ -50,10 +50,10 @@ as $$
     select i as item, f.qty, row_number() over (order by i.category = 'done', i.due_date nulls last, i.key) as n, count(*) over () as "of"
     from pm_refs f join pm_items i on i.id = f.item_id join pm_projects p on p.id = i.project_id
     where f.kind = p_kind and f.ref_id = p_ref and i.archived_at is null and p.archived_at is null and not (select ai_work_off() ? 'projects')),
-  l as (select n, "of", ai_work_line(item) || ai_lean(jsonb_build_object('needs', qty)) as x from w where n <= 10)
+  l as (select n, "of", ai_work_line(item) || ai_lean(jsonb_build_object('needs', qty)) as x from w where n <= case when p_short then 10 else 50 end)
   select ai_lean(jsonb_build_object('work', jsonb_agg(case when p_short then to_jsonb(ai_work_text(x)) else x end order by n)
-      || case when p_short and max("of") > 10 then jsonb_build_array('and ' || (max("of") - 10) || ' more') else '[]' end,
-    'work_in_all', case when not p_short and max("of") > 10 then max("of") end)) from l;
+      || case when p_short and max("of") > 10 then jsonb_build_array('and ' || (max("of") - 10) || ' more: open it by itself') else '[]' end,
+    'work_in_all', case when not p_short and max("of") > 50 then max("of") end)) from l;
 $$;
 
 -- What an item hangs together with, for get_item: in full for one, a line each when several are opened at once.
@@ -108,10 +108,10 @@ begin
     ('public.ai_catalog()', $x$"An item with its description, form answers, steps, files, links, comments, what it waits on, and where this person can move it."$x$,
       $x$"An item with its description, form answers, steps, files, comments, linked orders, parts and other records, sub-items, what it waits on and holds up, and where this person can move it."$x$),
     ('public.ai_catalog()', $x$"An order request with its reason, items, costs, decisions and comments.$x$, $x$"An order request with its reason, items, costs, decisions, comments and linked Workbench items.$x$),
-    ('public.ai_catalog()', $x$"Workbench items that aren't finished, soonest due first."$x$, $x$"Workbench items that aren't finished, soonest due first. Or those finished between two dates."$x$),
+    ('public.ai_catalog()', $x$"Workbench items that aren't finished, soonest due first."$x$, $x$"Workbench items that aren't finished, soonest due first, or those finished between two dates."$x$),
     ('public.ai_catalog()', $x$"description":"todo, doing, done, or a status"},"mine"$x$, $x$"description":"todo, doing, done, or a status"},"car":{"type":"string","maxLength":120},"label":{"type":"string","maxLength":40},"finished_from":{"type":"string","format":"date"},"finished_to":{"type":"string","format":"date"},"mine"$x$),
     ('public.ai_catalog()', $x$"Events from now on that this person can see, with their own answer.","props":{$x$,
-      $x$"Events from now on, or between two dates, that this person can see, with their own answer.","props":{"q":{"type":"string","minLength":2,"maxLength":100,"description":"Words in the title, place or notes"},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},$x$),
+      $x$"Events from now on, or between two dates, that this person can see, with their own answer.","props":{"q":{"type":"string","minLength":2,"maxLength":100},"from":{"type":"string","format":"date"},"to":{"type":"string","format":"date"},$x$),
     -- get_item, get_order, inventory_find, inventory_part
     ('public.ai_read(text, jsonb)', $x$|| ai_work_waits(it.id))$x$, $x$|| ai_work_ties(it, v_many))$x$),
     ('public.ai_read(text, jsonb)', $x$|| ai_order_more(o, v_fin, v_not) ||$x$, $x$|| ai_order_more(o, v_fin, v_not) || ai_work_linked('order', o.id, v_many) ||$x$),
@@ -167,4 +167,4 @@ begin
 end;
 $$;
 
-select public.migration_done(182, '182_ai_fuller_answers.sql');
+select public.migration_done(183, '183_ai_fuller_answers.sql');

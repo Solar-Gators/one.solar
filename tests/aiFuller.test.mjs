@@ -103,23 +103,26 @@ await test('an order and a part name their work, and a private Space shows neith
   await link(hush, 'order', alone);
   assert.ok(!('work' in await read(mel, 'get_order', { id: 'F-102' })));
   assert.equal((await read(admin, 'get_order', { id: 'F-102' })).work.length, 1);
-  // many: ten, and how many there are of those this person can open
-  for (let n = 0; n < 11; n++) await link(await make(pack.id, `Use ${n}`), 'order', alone);
+  // many: fifty, and how many there are of those this person can open
+  await db.query(`insert into pm_items (project_id, type_id, seq, key, title, status_id, category) select project_id, type_id, seq + 1000 + g, key || 'U' || g, 'Use ' || g, status_id, category from pm_items, generate_series(1, 51) g where id = $1`, [jig.id]);
+  await db.query(`insert into pm_refs (item_id, project_id, kind, ref_id, label) select id, project_id, 'order', $1, 'x' from pm_items where title like 'Use %'`, [alone]);
   const many = await read(mel, 'get_order', { id: 'F-102' });
-  assert.deepEqual([many.work.length, many.work_in_all], [10, 11]);
+  assert.deepEqual([many.work.length, many.work_in_all], [50, 51]);
+  assert.equal((await read(admin, 'get_order', { id: 'F-102' })).work_in_all, 52);
+  await db.query(`delete from pm_items where title like 'Use %'`);
 });
 
-await test('a list of linked work that stops at 10 says how many more there are, counting only what this person can open', async () => {
+await test('linked work comes whole when one is opened; a short list that stops at 10 says how many more, counting only what this person can open', async () => {
   const target = await make(pack.id, 'Linked a lot');
   const strip = (await one(`insert into inventory_items (sku, name) values ('F-2', 'Busy bracket') returning id`)).id;
   for (let n = 0; n < 15; n++) { const x = await make(n < 14 ? pack.id : secret.id, `Source ${n}`); await link(x, 'item', target.id); await link(x, 'inventory', strip); }
   for (const [uid, all] of [[mel, 14], [rey, 14], [lea, 14], [admin, 15]]) {
     const i = await read(uid, 'get_item', { id: target.key });
-    assert.deepEqual([i.linked_from.length, i.linked_from_in_all], [10, all]);
+    assert.deepEqual([i.linked_from.length, i.linked_from_in_all], [all, undefined]);
     const p = await t.look(uid, 'inventory_part', { part: 'F-2' });
-    assert.deepEqual([p.work.length, p.work_in_all], [10, all]);
+    assert.deepEqual([p.work.length, p.work_in_all], [all, undefined]);
     const [short] = (await read(uid, 'get_item', { ids: [target.key] })).items;
-    for (const lines of [short.linked_from, (await read(uid, 'inventory_find', { q: 'busy bracket' })).parts[0].work]) assert.deepEqual([lines.length, lines.at(-1)], [11, `and ${all - 10} more`]);
+    for (const lines of [short.linked_from, (await read(uid, 'inventory_find', { q: 'busy bracket' })).parts[0].work]) assert.deepEqual([lines.length, lines.at(-1)], [11, `and ${all - 10} more: open it by itself`]);
   }
 });
 
@@ -165,6 +168,10 @@ await test('list_items by car, label and the days it was finished', async () => 
   assert.match((await t.tool(mel, 'list_items', { car: 'car' })).error, /More than one car/);
   assert.deepEqual((await t.look(mel, 'workbench_items', { car: 'fuller', state: 'done' })).items.map((x) => x.key), [a.key]);
   assert.ok(!(await keys({})).includes(a.key));
+  // page by page: each once, the last finished first, and no "more" on the last page
+  const span = { finished_from: '2026-10-01', finished_to: '2026-11-30' };
+  const [one1, two] = [await read(mel, 'list_items', { ...span, limit: 1 }), await read(mel, 'list_items', { ...span, limit: 1, skip: 1 })];
+  assert.deepEqual([one1.items[0].key, one1.more, two.items[0].key, two.more, two.total], [b.key, true, a.key, undefined, 2]);
 });
 
 await test('list_events by words and between two days, past ones too', async () => {
@@ -185,6 +192,8 @@ await test('list_events by words and between two days, past ones too', async () 
   assert.deepEqual(await titles({ q: 'gloves', from: await d(-30) }), ['Fuller kickoff']);
   assert.deepEqual(await titles({ from: await d(-30), to: await d(5) }), ['Fuller kickoff', 'Fuller retro', 'Fuller review']);
   assert.deepEqual(await titles({ to: await d(-1) }), ['Fuller retro', 'Fuller kickoff'], 'only up to a day that is over: the last first');
+  const next = await read(mel, 'list_events', { to: await d(-1), limit: 1, skip: 1 });
+  assert.deepEqual([next.events[0].title, next.total, next.more], ['Fuller kickoff', 2, undefined]);
   assert.deepEqual(await titles({ to: await d(6) }), ['Fuller review'], 'up to a day ahead: from now on');
 });
 

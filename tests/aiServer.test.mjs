@@ -138,6 +138,26 @@ await test('a refusal reads as a plain sentence; technical errors stay inside', 
     assert.match(await said(() => { throw e; }), /^one\.solar couldn't do that/);
   }
 });
+await test('182: with no answer to a change, it says that it may have been saved; to a question, that it can be asked again', async () => {
+  const said = async (name, e) => (await ask(msg('tools/call', { name }), { options: fake(() => { throw e; }) })).body.result.content[0].text;
+  const line = supabaseRpc({ url: '', key: '', token: '', fetchFn: async () => { throw new DOMException('timeout', 'TimeoutError'); } });
+  const page = supabaseRpc({ url: '', key: '', token: '', fetchFn: async () => new Response('<html>', { status: 504 }) });
+  for (const rpc of [line, page]) {
+    const e = await rpc('ai_run').catch((x) => x);
+    for (const name of ['do', 'create_item', 'update_item', 'request_order_decision']) {
+      const text = await said(name, e);
+      assert.match(text, /may have been saved/, name);
+      assert.doesNotMatch(text, /Try again/, name);
+    }
+    for (const name of ['look_up', 'search', 'abilities']) assert.match(await said(name, e), /couldn't do that just now\. Try again/, name);
+  }
+  // the database's own no is certain: nothing was done
+  assert.match(await said('do', refusal(500, { code: '57014', message: 'canceling statement due to statement timeout' })), /couldn't do that just now/);
+  assert.equal(await said('do', refusal(400, { code: 'P0001', message: 'Only a lead can do that.' })), 'Only a lead can do that.');
+  // before the database was asked (the gate), nothing was done either
+  const gated = await ask(msg('tools/call', { name: 'do' }), { options: { ...fake(() => ({})), gate: async () => { throw new TypeError('secret'); } } });
+  assert.match(gated.body.result.content[0].text, /couldn't do that just now/);
+});
 await test('calls to Supabase carry the public key and the caller\'s token, and a dropped connection is a plain sentence', async () => {
   let sent;
   const rpc = supabaseRpc({ url: 'https://p.test', key: 'public', token: 'tok', fetchFn: async (url, o) => { sent = { url, ...o }; return new Response('{"a":1}'); } });
