@@ -1280,6 +1280,7 @@ function commentReaders(e){
     ...readers({...e, subject_id:null, member_email:"", self_eval_id:null, type_settings:{...S(e), visibility:{...S(e).visibility, eval:{...v, viewers:"never"}}}}, "shared"),
     ...(stageOk("shared", v.viewers) ? byRole("evals.view") : []), ...byRole("evals.all")])].filter(x => x && x !== "nobody else");
 }
+const NO_COMMENT = "You haven't written any.";
 const commentWhoHTML = e => `<span class="mcwho">Who can read this: ${esc(listText(commentReaders(e)) || "nobody else yet")}.</span>`;
 const commentBoxHTML = (e, id = "") => `<div class="notesbox"${id ? ` id="${id}"` : ""}><h4>Your comments</h4><span class="savest" data-mcs></span><textarea class="fi" data-mc maxlength="4000" aria-label="Your comments">${esc(e.member_comments || "")}</textarea>${commentWhoHTML(e)}</div>`;
 const iCanComment = e => S(e).comments !== false && ((e.status === "shared" && e.member_id === me.id) || (e.subject_id === me.id && stageOk(e.status, S(e).visibility.eval.subject)));
@@ -3240,7 +3241,7 @@ function drawEval(){
     from:letterFrom({semester:e.semester, type:letterType(e), writer:personName(e.evaluator_id), label:L(s, "evaluator"), own, mine})});
   if (reads) {
     if (iCanComment(e) && !(e.member_comments || "").trim()) h += nextCard({title:"Add your side", tileHtml:kindTile("comment", {name:""}), level:3,
-      factsHtml:`<span>Your comments go on the eval next to ${esc(personName(e.evaluator_id).split(" ")[0] || "the evaluator")}'s. You haven't written any.</span>`,
+      factsHtml:`<span>Your comments go on the eval next to ${esc(personName(e.evaluator_id).split(" ")[0] || "the evaluator")}'s. <span data-mcany>${NO_COMMENT}</span></span>`,
       actionsHtml:`<button type="button" class="btn btn-primary" data-act="goComment"${evalState.commentHere ? " hidden" : ""}>Write a comment</button>`});
     if (iCanComment(e) && evalState.commentHere) h += commentBoxHTML(e, "mcHere");
   }
@@ -3980,10 +3981,10 @@ async function flushAside(st, kind){
   if (a.saving) { await a.saving; return a.err ? undefined : flushAside(st, kind); }
   if (!a.dirty) return;
   clearTimeout(a.timer); a.dirty = false;
-  const sent = typedOn(st);
+  const sent = typedOn(st), text = a.text;
   st.was.push(sent);
-  a.saving = ASIDES[kind].save(st.row.id, a.text)
-    .then(() => { savedTyped(st, sent, [kind]); a.err = ""; })
+  a.saving = ASIDES[kind].save(st.row.id, text)
+    .then(() => { savedTyped(st, sent, [kind]); a.err = ""; a.saved = text; })
     .catch(e => {
       if (evalState !== st) return;   // signed out meanwhile: nothing left to try again
       a.err = noAnswer(e); a.dirty = true; clearTimeout(a.timer); a.timer = setTimeout(() => flushAside(st, kind), 8000);
@@ -3996,6 +3997,8 @@ function showAsides(){
   for (const [kind, a] of Object.entries(evalState?.asides || {})) {
     for (const el of document.querySelectorAll(ASIDES[kind].el)) el.textContent = a.err ? errText(a.err) : a.dirty || a.saving ? "Saving…" : "Saved";
   }
+  const mine = evalState?.asides?.comment?.saved, any = $("[data-mcany]");   // "Add your side" says what is saved
+  if (any && mine !== undefined) any.textContent = mine.trim() ? "Yours are saved." : NO_COMMENT;
 }
 
 /* What isn't saved yet is also kept in this browser tab (shared/drafts.js: only for the person who typed it, gone once it's
