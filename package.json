@@ -23,6 +23,7 @@
     "build:site": "node tools/build-site.mjs",
     "gatorwire": "node tools/gatorwire-onesolar.mjs",
     "clearer:practice": "node tools/clearer-practice.mjs",
+    "usability": "node tools/usability/run.mjs",
     "gatorwire:practice": "node tools/gatorwire-practice.mjs",
     "new-app": "node tools/new-app.mjs"
   },

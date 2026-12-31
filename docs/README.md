@@ -17,6 +17,7 @@
 | How do people connect their own AI? (Admins only at first, off until turned on) | [ai-access.md](ai-access.md) |
 | What was agreed for a larger feature? | [specs/](specs/README.md) |
 | Which tests do I run? | [tests/CLAUDE.md](../tests/CLAUDE.md) |
+| Can somebody who never saw the site use it? (AI testers with everyday goals) | [tools/usability/README.md](../tools/usability/README.md) |
 | How do records in two apps link to each other? | [integrations.md](integrations.md) |
 
 **One page per app:** [Orders, Finances, Sponsors, Admin](orders.md) · [Workbench](projects.md) · [Inventory](inventory.md) ·

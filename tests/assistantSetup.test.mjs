@@ -56,7 +56,7 @@ test('a new migration and every other file can be edited', () => {
 
 test('each skill can be found: its name is its folder, and it says when to use it', () => {
   const skills = readdirSync(new URL('.claude/skills/', ROOT));
-  assert.deepEqual(skills.sort(), ['database-change', 'finish-change', 'plan-feature', 'ui-proposal']);
+  assert.deepEqual(skills.sort(), ['database-change', 'finish-change', 'plan-feature', 'ui-proposal', 'usability-test']);
   for (const s of skills) {
     const f = frontmatter(`.claude/skills/${s}/SKILL.md`);
     assert.equal(f.name, s);
