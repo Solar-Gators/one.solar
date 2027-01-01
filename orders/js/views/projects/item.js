@@ -32,6 +32,7 @@ import { linkTypes, describeLinks, searchLinks, linkOption, linkedProjectItems }
 import { linkFromUrl, exactFirst } from '../../linkParse.js';
 import { recentItems } from './command.js';
 import { closeAfter } from '../../peek.js';
+import { orderRecord } from '../../recordPage.js';
 import { api } from '../../api.js';
 import { enterPosts, enterHint, touchKeyboard } from '../../enterPosts.js';
 import { requestCard, requestTile, fileChips, quietField, besidesPicture } from './request.js';
@@ -308,8 +309,8 @@ export async function renderItem(el, { config, params, rerender }) {
       ? `<strong>Finished and accepted.</strong> Reviewed by ${esc(personName(b, item.accepted_by))} on ${esc(fmtDate(item.accepted_at))}.${may('approve') ? ' <button type="button" class="btn btn-sm btn-ghost" data-accept="0">Withdraw</button>' : ''}`
       : `<strong>Finished${item.completed_at ? ` on ${esc(fmtDate(item.completed_at))}` : ''}.</strong> Not formally reviewed yet.${may('approve') ? ' <button type="button" class="btn btn-sm btn-primary" data-accept="1">Review and accept</button>' : ''}`}</div>` : ''}
 
-    <div class="pm-item">
-      <div class="pm-item-main">
+    <div class="pm-item" data-record="860">
+      <div class="pm-item-main" data-record-main>
         <section class="card" data-desc-card><h2>${process ? esc(labelOf('description')) : 'What\'s expected'} ${mayEdit && item.description ? '<button type="button" class="btn btn-sm btn-ghost" data-edit-desc>Edit</button>' : ''}</h2>
           <div data-desc>${about ? `<div class="pm-rich rt-text">${rich(about, texts)}</div>` : mayEdit ? '<button type="button" class="pm-fv-add" data-edit-desc>+ Say what needs to happen</button>' : '<p class="muted">No description yet.</p>'}</div>
           ${item.acceptance || (mayEdit && all) ? `<div class="pm-target${item.acceptance ? '' : ' is-empty'}" data-row="acceptance">${item.acceptance ? `<h3>${icon('target', 18)} Done means</h3>` : ''}${mayEdit
@@ -351,19 +352,20 @@ export async function renderItem(el, { config, params, rerender }) {
 
         ${adds.length ? `<div class="pm-add-row" data-add-row><span class="muted small">Add</span> ${adds.map(([k, label]) => `<button type="button" class="btn btn-sm" data-open-card="${k}">+ ${label}</button>`).join('')}</div>` : ''}
 
-        <section class="card pm-activity-card" data-activity><div class="pm-activity-head"><h2>Activity</h2>
+        <section class="card pm-activity-card" data-activity data-record-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" role="tab" data-activity-tab="${k}" class="${activityTab === k ? 'is-on' : ''}" aria-selected="${activityTab === k}">${l}</button>`).join('')}</div></div>
           ${may('comment') ? `<form data-comment class="pm-comment-form"><textarea data-typing="item:${item.id}:comment" rows="2" placeholder="Add a comment. Type @ to mention someone. (M)" aria-label="Comment" data-rich data-mentions data-pictures="${texts}" required></textarea>
             <div class="form-actions">${mayEdit ? '<label class="btn btn-ghost btn-sm pm-file-pick" title="Or paste or drop one. It goes in Files &amp; links.">Add a photo<input type="file" accept="image/*" multiple data-photo-pick></label>' : ''}${enterHint()}<button type="submit" class="btn btn-primary btn-sm">Comment</button></div></form>` : ''}
           <ul class="pm-feed os-line" data-feed>${feed(activityTab)}</ul></section>
       </div>
-      <aside class="pm-item-side"><section class="card pm-side-card">${details}
+      <aside class="pm-item-side" data-record-side><section class="card pm-side-card">${details}
         ${all ? `<h3>People</h3><dl class="pm-dl"><div><dt>${process ? 'Requester' : 'Reporter'}</dt><dd>${esc(personName(b, item.reporter_id) || '—')}</dd></div></dl>
         <p class="muted small">Created ${esc(fmtDate(item.created_at))}. Last changed ${esc(fmtDateTime(item.updated_at))}.</p>` : `<dl class="pm-dl"><div><dt>Asked</dt><dd>${esc(fmtDate(item.created_at))}</dd></div></dl>`}
         ${process ? `<p class="pm-side-tools"><button type="button" class="btn btn-sm btn-ghost" data-show-all aria-expanded="${all}">${all ? 'Show less' : 'Show everything'}</button></p>` : ''}</section>
         <div class="card pm-side-card" data-watch-panel></div>${alumni.card}</aside>
     </div>`;
+  orderRecord(el);
   // 081: the Watching panel every record page has; the 👁 count in the header follows it
   watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => again() });
   // 139: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them

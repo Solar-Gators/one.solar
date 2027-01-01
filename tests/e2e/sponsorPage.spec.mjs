@@ -51,6 +51,8 @@ test('Log contact asks when to follow up again: nothing picked changes nothing, 
   await expect(box.locator('[data-follow="pick"]')).toHaveAttribute('aria-pressed', 'true');
   await page.setViewportSize({ width: 375, height: 800 });
   await page.waitForTimeout(800);
+  // one column: the facts come before what happened, for Tab too (recordPage.js)
+  expect(await page.evaluate(() => { const [side, last] = ['side', 'activity'].map((k) => document.querySelector(`[data-record-${k}]`)); return !!(side.compareDocumentPosition(last) & 4) && side.getBoundingClientRect().top < last.getBoundingClientRect().top; })).toBe(true);
   await box.scrollIntoViewIfNeeded();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/14-follow-phone.png` });

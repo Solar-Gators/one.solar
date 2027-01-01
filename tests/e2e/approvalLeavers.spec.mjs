@@ -41,7 +41,7 @@ test('a request that waited for someone who left can be finished; the rule page 
   await expect(page.locator('#count-queue')).toHaveText('1');
 
   await open(page, '/orders/#/requests/SG99-901', '#review-form');
-  await expect(page.locator('.action-card').first()).toContainText('approve again to finish it');
+  await expect(page.locator('.os-decide')).toContainText('approve again to finish it');
   await page.locator('[data-decision="approve"]').click();
   await expect(page.locator('.os-toast')).toContainText('SG99-901 approved');
 
@@ -61,7 +61,7 @@ test('a request that waited for someone who left can be finished; the rule page 
       [id, { type: 'people', rule: 'Battery', people: [gone], submitted_at: '2026-01-01T00:00:00Z' }]);
   });
   await open(page, '/orders/#/requests/SG99-903', '#review-form');
-  await expect(page.locator('[data-can]')).toContainText('Ada Admin or Hal Here can approve');
+  await expect(page.locator('[data-can]')).toContainText('Ada Admin (you), Hal Here');
 
   // a Chief Engineer can't take somebody a rule names off the team, and reads why
   const roleTo = (role) => page.evaluate(async (role) => {
