@@ -147,7 +147,9 @@ await test('requests without a person (the public key, files, other sites) go ou
 });
 
 await test('every page that makes its own Supabase client uses this fetch', () => {
-  for (const f of ['orders/js/supabase.js', 'hub/home.js', 'evals/index.html', 'tools/new-app.mjs']) {
+  const home = readFileSync(new URL('../hub/home.js', import.meta.url), 'utf8');
+  assert.ok(home.includes("import('../orders/js/supabase.js')") && !/\bcreateClient\(|supabase-js@/.test(home), 'the home screen uses the one in orders/js/supabase.js');
+  for (const f of ['orders/js/supabase.js', 'evals/index.html', 'tools/new-app.mjs']) {
     assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /createClient\([\s\S]{0,400}?global: ?\{ ?fetch: personFetch ?\}/, f);
   }
 });

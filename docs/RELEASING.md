@@ -136,6 +136,6 @@ Every app page carries a `<meta http-equiv="Content-Security-Policy">` written b
 - GatorWire has its own, stricter policy, which `npm run gatorwire` writes.
 
 ## Upgrading a library loaded from a CDN
-- `orders/js/supabase.js` (2.119.0), `hub/home.js` and `evals/index.html` (2.45.4) and `orders/js/excel.js` pin exact versions. `npm test` refuses `@2`-style ranges.
+- `orders/js/supabase.js` (2.119.0: the connection of every app but Solar Evals), `evals/index.html` (2.45.4) and `orders/js/excel.js` pin exact versions. `npm test` refuses `@2`-style ranges.
 - To upgrade, change one file's version in its own pull request. Run `npm run test:smoke`, which includes a check that the pinned supabase-js works with our client options. Then do the smoke checklist on a deploy preview or right after merging.
 - Prefer versions at least two weeks old.
