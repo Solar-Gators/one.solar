@@ -1,10 +1,11 @@
 /**
- * "Add item" and "Edit" on Inventory's first page: one short form with only what people need day to day. Everything else
- * (SKU, suppliers, lots, safety links…) is on the item's own page.
+ * "Add item", from anywhere, and "Edit" on Inventory's first page: one short form with only what people need day to day. Everything else
+ * (code, suppliers, lots, safety links…) is behind "More details", which takes along what was typed (itemForm.js).
  */
 import { esc, errorBox } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
-import { soundsLikeChemical, guessUnit, plainQty, datedLot, putInto } from '../../inventory/simple.js';
+import { soundsLikeChemical, guessUnit, plainQty, datedLot, putInto, typedAddress } from '../../inventory/simple.js';
+import { toast } from '../../../../shared/toast.js';
 import { can, formDialog, invalidate, newOpId, itemHref } from './kit.js';
 import { placeField, bindPlace } from './place.js';
 import { unitOptions } from './arrive.js';
@@ -37,23 +38,24 @@ function bindCategory(f) {
 const lowField = (value = '') => `<div class="field"><label for="x-low">Warn when this many are left</label><input id="x-low" name="low" type="number" min="0" step="any" inputmode="decimal" value="${esc(value ?? '')}" placeholder="Only when it's out"></div>`;
 const notesField = (value = '') => `<div class="field"><label for="x-notes">Notes <span class="muted">(optional)</span></label><input id="x-notes" name="notes" maxlength="500" value="${esc(value)}" placeholder="e.g. Mix 2 resin : 1 hardener"></div>`;
 
-/** Add something new. Resolves with { name } or null. */
-export function addItemDialog(b) {
+/** Add something new. start: what is known already ({ name, mpn, qty }). Resolves with { name }, { more: the address of the long form } or null. */
+export function addItemDialog(b, start = {}) {
   let place;
   let category;
   let id = null;   // made already, if putting it on the shelf failed and they try again
   return formDialog({
     title: 'Add item', submit: 'Add to inventory',
-    body: `<div class="field"><label for="x-name">What is it?</label><input id="x-name" name="name" maxlength="120" required autocomplete="off" list="x-names" placeholder="e.g. Acetone (1 gal)">
+    body: `<div class="field"><label for="x-name">What is it?</label><input id="x-name" name="name" maxlength="120" required autocomplete="off" list="x-names" value="${esc(start.name || '')}" placeholder="e.g. Acetone (1 gal)">
         <datalist id="x-names">${presetsLeft(b.items.filter((i) => i.status !== 'archived')).map((p) => `<option value="${esc(p.name)}"></option>`).join('')}</datalist></div>
-      <div class="x-two"><div class="field"><label for="x-qty">How many?</label><input id="x-qty" name="qty" type="number" min="0" step="any" inputmode="decimal" value="1" required></div>
+      <div class="x-two"><div class="field"><label for="x-qty">How many?</label><input id="x-qty" name="qty" type="number" min="0" step="any" inputmode="decimal" value="${esc(start.qty ?? 1)}" required></div>
         <div class="field"><label for="x-unit">Counted in</label><select id="x-unit" name="unit">${unitOptions('ea')}</select></div></div>
       ${placeField(b, { label: 'Where is it?' })}
       ${categoryField(b, '')}
       <div class="x-two">${lowField()}<div class="field"><label for="x-exp">Expires <span class="muted">(if it says)</span></label><input id="x-exp" name="expires" type="date"></div></div>
       ${notesField()}
-      <label class="inline-check"><input type="checkbox" name="chem"> It's a chemical</label>`,
-    onOpen: (f) => {
+      <label class="inline-check"><input type="checkbox" name="chem"> It's a chemical</label>
+      <p class="x-more"><button type="button" class="link-btn" data-more>More details</button></p>`,
+    onOpen: (f, close) => {
       place = bindPlace(f, b);
       category = bindCategory(f);
       let own = false;
@@ -74,18 +76,33 @@ export function addItemDialog(b) {
         if (!own) f.chem.checked = soundsLikeChemical(e.target.value);
         if (!f.unit.dataset.own) f.unit.value = guessUnit(e.target.value);
       });
+      if (start.name) f.elements.name.dispatchEvent(new Event('input'));
+      f.querySelector('[data-more]').addEventListener('click', () => close({
+        more: typedAddress({ ...Object.fromEntries(['qty', 'unit', 'place', 'place_name', 'category', 'category_name', 'low', 'expires', 'notes'].map((k) => [k, f[k].value])), name: f.elements.name.value, chem: f.chem.checked, mpn: start.mpn }),
+      }));
     },
     onSubmit: async (f, op) => {
       const name = f.elements.name.value.trim().replace(/\s+/g, ' ');
       const where = await place();
       const lots = !!f.expires.value;
       id ||= await inv.saveItem(null, { name, unit: f.unit.value, decimals: 2, category_id: await category(), hazardous: f.chem.checked, track_lots: lots,
-        default_location_id: where, reorder_point: f.low.value, description: f.notes.value.trim() });
+        mpn: start.mpn || '', default_location_id: where, reorder_point: f.low.value, description: f.notes.value.trim() });
       if (Number(f.qty.value) > 0) await inv.receive(op, { item_id: id, location_id: where, qty: f.qty.value, source: 'Added by hand', ...(lots ? { lot: datedLot(today(), f.expires.value) } : {}) });
       invalidate();
       return { name };
     },
   });
+}
+
+/** The short form, then what follows on any page: the long form, or the page again with a word about it. */
+export async function addHere(b, start, redraw) {
+  const r = await addItemDialog(b, start);
+  if (r?.more) location.hash = r.more;
+  else if (r) {
+    await redraw();
+    toast(`${r.name} added to inventory.`);
+  }
+  return r;
 }
 
 /** Change an item (inventory managers): its name, how many, where, and so on; or take it off the list. */

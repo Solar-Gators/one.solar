@@ -215,7 +215,9 @@ await test('events: publish, RSVP with guests up to capacity, and no deleting on
 });
 
 await test('the hub\'s words: editors save them; the giving link must be https', async () => {
+  await by(coord, 'sgaa_save_settings', { heading: 'Race ready' });
   await by(coord, 'sgaa_save_settings', { intro: 'Hello alumni', giveUrl: 'https://give.ufl.edu/solar' });
+  assert.equal((await one(`select value ->> 'heading' h from app_settings where key = 'sgaa'`)).h, 'Race ready');   // only the fields sent change
   const s = (await hub(null)).settings;
   assert.equal(s.intro, 'Hello alumni');
   assert.equal(s.giveUrl, 'https://give.ufl.edu/solar');

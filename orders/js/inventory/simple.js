@@ -151,5 +151,28 @@ export function unitsPer(line, itemId) {
 /** The lot for something with an expiry date: named by the day it came in (nobody has to find a lot number). */
 export const datedLot = (today, expires) => ({ lot_code: `In ${today}${expires ? `, exp ${expires}` : ''}`, expires_on: expires || '' });
 
+/** What a batch to check is about first: [its date, 'expires' or 'test']. */
+export const batchDate = (l) => (l.expires_on && (!l.retest_on || l.expires_on <= l.retest_on) ? [l.expires_on, 'expires'] : [l.retest_on, 'test']);
+/** …and that in words: "marked damaged", "due for a test since Feb 1", "expire Feb 10". */
+export function batchWords(l, today, say) {
+  if ((l.condition || 'good') !== 'good') return `marked ${l.condition}`;
+  const [date, what] = batchDate(l), over = date < today;
+  return what === 'expires' ? `${over ? 'expired' : 'expire'} ${say(date)}` : `${over ? 'due for a test since' : 'to test again by'} ${say(date)}`;
+}
+/** The batches to check that an item's row doesn't say already. said(itemId): the expiry date in its row. */
+export const batchesToSay = (lots, said) => lots.filter((l) => {
+  const [date, what] = batchDate(l);
+  return (l.condition || 'good') !== 'good' || what !== 'expires' || said(l.item_id) !== date;
+});
+
+/** "More details" in the short form: the long one's address, with what was typed already. */
+const TYPED = ['name', 'mpn', 'qty', 'unit', 'place', 'place_name', 'category', 'category_name', 'low', 'expires', 'notes', 'chem'];
+export function typedAddress(v) {
+  const q = new URLSearchParams(TYPED.map((k) => [k, v[k] === true ? '1' : String(v[k] || '').trim()]).filter(([, x]) => x));
+  return `#/inventory/items/new/details${q.size ? `?${q}` : ''}`;
+}
+/** …and back: what is in such an address. */
+export const typedBefore = (query) => Object.fromEntries(TYPED.filter((k) => query?.get(k)).map((k) => [k, query.get(k)]));
+
 /** A location's short code from what someone typed: "Flammables cabinet" → "FLAMMABLES-CABINET". */
 export const placeCode = (name) => plain(name).toUpperCase().replace(/ /g, '-').slice(0, 24).replace(/-+$/, '');

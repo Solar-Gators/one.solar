@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import jsQR from 'jsqr';
-import { stockState, suggestedOrder, needsReorder, unitsFor, inventoryLink, parseInventoryLink, useForLabel, locationTree,
+import { stockState, suggestedOrder, stockValue, unitsFor, inventoryLink, parseInventoryLink, useForLabel, locationTree,
   locationAndChildren, firstExpiringFirst, lotProblem, fmtQty, newOpId } from '../orders/js/inventory/core.js';
 import { parseCsv, detectMapping, checkRows, normalizeUnit, parseNumber, parseDate, toCsv, fileHash } from '../orders/js/inventory/importer.js';
 import { rollup, byItem, groupTotals, byMonth, suggestClasses } from '../orders/js/inventory/reports.js';
@@ -40,8 +40,7 @@ await test('low stock looks at what\'s available, and only counts what\'s actual
   assert.equal(stockState({ available: 0, reorder_point: 5 }).key, 'out');
   assert.equal(stockState({ available: 0, on_hand: 4, reorder_point: null }).key, 'low', 'all of it set aside or expired');
   assert.equal(stockState({ available: 3, reorder_point: null }).key, 'ok');
-  assert.equal(needsReorder({ available: 30, reorder_point: 40 }), true);
-  assert.equal(needsReorder({ available: 30, reorder_point: 40, on_order: 20 }), false);
+  assert.equal(stockValue([{ on_hand: 3, unit_cost: 2.5 }, { on_hand: '4', unit_cost: null }, { on_hand: 2, unit_cost: 9, status: 'archived' }]), 7.5);
   assert.equal(suggestedOrder({ reorder_qty: 100 }), 100);
   assert.equal(suggestedOrder({ reorder_point: 40, available: 30, on_order: 0 }), 50);
 });

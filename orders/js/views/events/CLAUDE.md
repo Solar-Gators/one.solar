@@ -23,7 +23,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 
 No page, tested in Node, in `orders/js/events/`: `core.js`, `stats.js`, `slots.js` (poll grid, time zones), `shifts.js`
 (coverage, repeats, suggestions), `ics.js` (calendar file), `teams.js` (which Teams addresses count, when Join shows),
-`lessons.js` (which past answers to show), `weeks.js` (the next three weeks). `api.js` there holds every read and database call (`ev.…`).
+`lessons.js` (which past answers to show), `weeks.js` (the next three weeks), `pictures.js` (a category's picture). `api.js` there holds every read and database call (`ev.…`).
 
 ## Traps
 - **A shift is an event** (`ev_events.kind = 'shift'`). Anything that lists events has to decide whether shifts belong.

@@ -491,12 +491,12 @@ await test('Spaces, their settings and cars wait for the yes of who may', async 
   assert.equal((await one(`select visibility from pm_projects where key = 'NEW'`)).visibility, 'private');
   await t.refused(plain, mel, 'workbench_space_settings', { space: pack.key, name: 'Taken over' });
   await t.refused(plain, lea, 'workbench_space_settings', { space: pack.key, who_sees: 'added' });   // more than leading it
-  await t.does(lea, 'workbench_space_settings', { space: pack.key, sprint_days: 7, car: 'Flare' });
+  await t.does(lea, 'workbench_space_settings', { space: pack.key, sprint_days: 7, wiring: true });
   await by(admin, 'pm_save_project', pack.id, { name: 'Pack space 2' });
   await assert.rejects(t.confirm(lea));   // changed in between
-  await t.does(lea, 'workbench_space_settings', { space: pack.key, sprint_days: 7, car: 'Flare' });
+  await t.does(lea, 'workbench_space_settings', { space: pack.key, sprint_days: 7, wiring: true });
   await t.confirm(lea);
-  assert.equal((await one('select vehicle from pm_projects where id = $1', [pack.id])).vehicle, 'Flare');
+  assert.equal((await one("select settings -> 'wiring' w from pm_projects where id = $1", [pack.id])).w, true);
   await t.refused(plain, lea, 'workbench_archive_space', { space: pack.key });
   await t.does(admin, 'workbench_archive_space', { space: 'NEW' });
   await t.confirm(admin);
@@ -631,7 +631,7 @@ await test('many at once: the page says before the yes which stay as they are, a
 });
 
 await test('each setting of a Space alone, a sprint and a subsystem by name', async () => {
-  const lines = { name: ['Pack space 3', 'Name', 'Pack space 3'], lead: ['Lea Leads', 'Lead', 'Lea Leads'], car: ['Glow', 'Car', 'Glow'], sprints: [true, 'Plans in sprints', 'yes'], sprint_days: [9, 'Days in a sprint', '9'], hidden_tabs: [['list'], 'Hidden tabs', 'list'],
+  const lines = { name: ['Pack space 3', 'Name', 'Pack space 3'], lead: ['Lea Leads', 'Lead', 'Lea Leads'], wiring: [false, 'Link to GatorWire', 'no'], sprints: [true, 'Plans in sprints', 'yes'], sprint_days: [9, 'Days in a sprint', '9'], hidden_tabs: [['list'], 'Hidden tabs', 'list'],
     days_off: [['2027-12-25', '2027-12-26'], 'Days off', '2027-12-25, 2027-12-26'], order_days: [4, 'Warn about orders, days before', '4'], budget: [500, 'Budget', '500'], who_sees: ['added', 'Who sees it', 'only people added'], whole_team: ['works', 'The whole team', 'works there too'], subsystem: ['Q Pack', 'Belongs to', 'Q Pack'] };
   assert.deepEqual(Object.keys((await one("select takes -> 'props' p from ai_abilities where name = 'workbench_space_settings'")).p).filter((k) => k !== 'space').sort(), Object.keys(lines).sort());
   for (const [k, [value, label, words]] of Object.entries(lines)) {
@@ -773,10 +773,10 @@ await test('everything an AI prepares: each field it passes is on the page in fu
     workbench_close_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'], move_to: ['MOther', 'MOther'] }, admin],
     workbench_delete_sprint: [{ space: pack.key, sprint: 'MSprint' }, { space, sprint: ['MSprint', 'MSprint'] }, admin],
     workbench_new_space: [{ name: 'Zq', key: 'ZQA' }, { name: [last(120), last(120)], key: ['zqb', '(ZQB)'], template: ['Like the pack', 'Like the pack'], subsystem: ['Q Pack', 'Q Pack'], who_sees: ['added', 'Only people added to it'] }, admin],
-    workbench_space_settings: [{ space: pack.key, budget: 5 }, { space, name: [last(120), last(120)], lead: ['Mel Member', 'Mel Member'], car: [last(80), last(80)], subsystem: ['Q Electrical', 'Q Electrical'], who_sees: ['added', '→ only people added'], whole_team: ['works', '→ works there too'], sprints: [true, 'Plans in sprints'], sprint_days: [13, '→ 13'],
+    workbench_space_settings: [{ space: pack.key, budget: 5 }, { space, name: [last(120), last(120)], lead: ['Mel Member', 'Mel Member'], wiring: [true, 'Link to GatorWire'], subsystem: ['Q Electrical', 'Q Electrical'], who_sees: ['added', '→ only people added'], whole_team: ['works', '→ works there too'], sprints: [true, 'Plans in sprints'], sprint_days: [13, '→ 13'],
       hidden_tabs: [['list', 'backlog'], '→ list, backlog'], days_off: [Array.from({ length: 90 }, (_, n) => new Date(Date.UTC(2027, 1, n)).toISOString().slice(0, 10)), '2027-04-30'], order_days: [17, '→ 17'], budget: [812, '→ 812'] }, admin],
     workbench_archive_space: [{ space: pack.key }, { space, restore: [true, 'Bring this Space back?', { space: 'NEW' }] }, admin],
-    workbench_car_cycle: [{ name: 'Car 11' }, { car: ['Car 9', 'Car 9', { name: undefined, about: 'x' }], name: [last(80), last(80)], number: [last(80), last(80)], about: [last(1000), last(1000)], from: [await day(50), await day(50)], to: [await day(51), await day(51)], current: [true, 'The current one,yes'], archived: [true, 'no → yes', { car: 'Car 9' }] }, admin],
+    workbench_car_cycle: [{ name: 'Car 11' }, { car: ['Car 9', 'Car 9', { name: undefined, about: 'x' }], name: [last(80), last(80)], about: [last(1000), last(1000)], from: [await day(50), await day(50)], to: [await day(51), await day(51)], current: [true, 'The current one,yes'], archived: [true, 'no → yes', { car: 'Car 9' }] }, admin],
     workbench_delete_baseline: [{ space: pack.key, name: 'MBase' }, { space, name: ['MBase', 'MBase'] }, admin],
     workbench_save_kind: [{ space: pack.key, name: 'Zq kind' }, { space, whole_team: [true, 'in every Space', { space: undefined }], kind: [kind, kind, { name: 'Other' }], name: [last(40), last(40)], about: [last(500), last(500)], icon: ['🦎', '🦎'], color: ['teal', 'teal'], milestone: [true, 'A milestone,yes'], level: [2, 'Level,2'], archived: [true, 'no → yes', { kind }] }, admin],
     workbench_save_field: [{ space: pack.key, name: 'Zq field', type: 'select', choices: ['a'] }, { space, field: ['Mat', 'Mat', { type: undefined, choices: undefined }], name: [text60, text60], type: ['multiselect', 'multiselect'], hint: [last(500), last(500)], choices: [Array.from({ length: 60 }, (_, n) => 'choice number ' + n), 'choice number 59'], only_on: [[kind], 'Only on,' + kind], archived: [true, 'no → yes', { field: 'Mat', type: undefined, choices: undefined }] }, admin],

@@ -18,7 +18,7 @@ import { pm } from '../../projects/api.js';
 import { supabase } from '../../supabase.js';
 import { giveGroups } from '../../../../shared/my-groups.js';
 import { cycleForNew } from './cycles.js';
-import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
+import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder, linksToWiring, asksFor } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
 import { todayISO } from '../../projects/schedule.js';
 import { openPicker, pickPerson } from './pick.js';
@@ -166,8 +166,6 @@ const PAIRS = { list: [['list', 'Table'], ['backlog', 'Backlog']], files: [['fil
  */
 /** Only looking at a Space (not even sending requests to it): asking to work there is one click away. */
 export const mayAsk = (b, project) => !project.archived_at && !can(b, project.id, 'create');
-/** The subsystems whose work is wiring, by their name: their Space has a link to it. */
-const WIRED = /^(low voltage|battery pack)\b/i;
 export function projectTop(b, project, page, actions = '', cfg = null) {
   const sprints = sprintsOn(project, cfg);
   const active = page === 'docs' ? 'files' : page === 'backlog' && !sprints ? 'list' : page;
@@ -183,7 +181,7 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const both = active === 'list' ? pairSwitch(project, page, cfg, 'span role="group"') : '';
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${WIRED.test(b.subsystemById.get(project.subsystem_id)?.name || '') ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${linksToWiring(project, b.subsystemById.get(project.subsystem_id)?.name) ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map((t) => (t[0] === 'settings' ? both + link(t) : link(t))).join('')}${settings ? '' : both}</div></nav>`;
 }
 /** On List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). List's stands at the right end of the tabs, Files' under them. */
@@ -789,7 +787,7 @@ export function bindFilterBar(root, b, state, onChange, ctx = {}) {
 }
 
 /** The fields a condition can test, with the kind of value each takes. */
-function conditionFields(b, { fields = [], statuses = [], sprints = [] } = {}) {
+function conditionFields(b, { fields = [], statuses = [], sprints = [], layouts = [] } = {}, current = null) {
   const uniq = (list) => [...new Map(list.map((x) => [x[0], x])).values()];
   return [
     ['owner', 'Owner', 'person'], ['reporter', 'Reporter', 'person'], ['priority', 'Priority', PRIORITIES.map(([k, l]) => [k, l])],
@@ -797,9 +795,9 @@ function conditionFields(b, { fields = [], statuses = [], sprints = [] } = {}) {
     ['been_in', 'Status history', uniq(statuses.map((s) => [s.name, s.name])), 'history'],                   // 069
     ['parent_status', 'Parent\'s status', uniq(statuses.map((s) => [s.name, s.name]))],
     ['division', 'CE division', b.divisions.map((d) => [d.id, d.name])], ['subsystem', 'Subsystem', b.subsystems.map((s) => [s.id, s.name])],
-    ['project', 'Space', b.projects.map((p) => [p.id, p.name])], ['program', 'Program', b.programs.map((p) => [p.id, p.name])],
+    ['project', 'Space', b.projects.map((p) => [p.id, p.name])], ['program', 'Car cycle', b.programs.map((p) => [p.id, p.name])],
     ...(sprints.length ? [['sprint', 'Sprint', sprints.map((s) => [s.id, s.name])]] : []),
-    ['labels', 'Label', 'text'], ['title', 'Title', 'text'], ['vehicle', 'Car', 'text'], ['due', 'Due date', 'date'], ['start', 'Start date', 'date'],
+    ['labels', 'Label', 'text'], ['title', 'Title', 'text'], ...(asksFor(layouts, 'vehicle') || JSON.stringify(current || '').includes('"vehicle"') ? [['vehicle', 'Car', 'text']] : []), ['due', 'Due date', 'date'], ['start', 'Start date', 'date'],
     ['created', 'Created', 'date'], ['updated', 'Last changed', 'date'], ['completed', 'Finished on', 'date'], ['estimate', 'Estimate (hours)', 'number'], ['progress', 'Progress %', 'number'],
     ['blocked', 'Is blocked', 'flag'], ['overdue', 'Is overdue', 'flag'], ['open_deps', 'Is waiting on another item', 'flag'], ['milestone', 'Is a milestone', 'flag'],
     ['awaiting', 'Is awaiting approval', 'flag'], ['unassigned', 'Has no owner', 'flag'], ['mine', 'Is mine (owner or collaborator)', 'flag'], ['watching', 'I\'m watching it', 'flag'], ['worked_on', 'I changed it in the last 30 days', 'flag'],
@@ -824,7 +822,7 @@ const OPS = {
  * automation rules and workflow conditions. Resolves with the condition, null (none), or undefined if cancelled.
  */
 export function conditionDialog(b, current, ctx = {}, title = 'Filter') {
-  const defs = conditionFields(b, ctx);
+  const defs = conditionFields(b, ctx, current);
   const kindOf = (f) => {
     const d = defs.find((x) => x[0] === f);
     return !d ? 'text' : d[3] || (Array.isArray(d[2]) ? 'list' : d[2] === 'person' ? 'list' : d[2]);

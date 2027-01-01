@@ -60,9 +60,9 @@ const { renderSponsorCard } = pageCode(() => import('./views/sponsorCard.js'));
 const { renderExport } = pageCode(() => import('./views/exportPage.js'));
 const { renderArchive } = pageCode(() => import('./views/archive.js'));
 const { renderInvShelf } = pageCode(() => import('./views/inventory/shelf.js'));
+const { renderInvNew } = pageCode(() => import('./views/inventory/new.js'));
 const { renderInvFirstCount } = pageCode(() => import('./views/inventory/firstCount.js'));
 const { renderInvTools } = pageCode(() => import('./views/inventory/tools.js'));
-const { renderInvDashboard } = pageCode(() => import('./views/inventory/dashboard.js'));
 const { renderInvItems } = pageCode(() => import('./views/inventory/items.js'));
 const { renderInvItem } = pageCode(() => import('./views/inventory/item.js'));
 const { renderInvItemForm } = pageCode(() => import('./views/inventory/itemForm.js'));
@@ -221,9 +221,10 @@ const ROUTES = [
   { pattern: /^\/inventory$/, nav: 'inv-home', view: renderInvShelf, perm: INV_PERMS },
   { pattern: /^\/inventory\/first-count$/, nav: 'inv-first', view: renderInvFirstCount, perm: INV_PERMS },
   { pattern: /^\/inventory\/tools$/, nav: 'inv-tools', view: renderInvTools, perm: INV_PERMS },
-  { pattern: /^\/inventory\/overview$/, nav: 'inv-tools', view: renderInvDashboard, perm: INV_PERMS },
+  { pattern: /^\/inventory\/overview$/, redirect: () => '#/inventory' },   // the first page before; its value is in Reports
   { pattern: /^\/inventory\/items$/, nav: 'inv-tools', view: renderInvItems, perm: INV_PERMS },
-  { pattern: /^\/inventory\/items\/new$/, nav: 'inv-tools', view: renderInvItemForm, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items\/new$/, nav: 'inv-home', view: renderInvNew, perm: INV_PERMS },
+  { pattern: /^\/inventory\/items\/new\/details$/, nav: 'inv-tools', view: renderInvItemForm, perm: INV_PERMS },
   { pattern: /^\/inventory\/items\/([^/]+)\/edit$/, nav: 'inv-tools', view: renderInvItemForm, perm: INV_PERMS },
   { pattern: /^\/inventory\/items\/([^/]+)$/, nav: 'inv-tools', view: renderInvItem, perm: INV_PERMS },
   { pattern: /^\/inventory\/locations\/([^/]+)$/, nav: 'inv-tools', view: renderInvLocation, perm: INV_PERMS },

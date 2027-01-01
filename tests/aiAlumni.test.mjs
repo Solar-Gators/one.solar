@@ -109,9 +109,10 @@ await test('editors: drafts, publishing, contacts, the page\'s words', async () 
   assert.equal((await t.look(lee, 'alumni_messages')).messages[0].text, 'Hello there.');
   assert.equal((await t.look(admin, 'alumni_messages')).messages.length, 1);
   await t.refused(/https:/, admin, 'alumni_save_page', { giving_link: 'http://x.org' });
-  await t.does(admin, 'alumni_save_page', { intro: 'Welcome back.' });
+  await t.does(admin, 'alumni_save_page', { intro: 'Welcome back.', big_line: 'Car 8 is on its way' });
   await t.confirm(admin);
-  assert.equal((await t.look(mel, 'alumni_page', { show: 'words' })).intro, 'Welcome back.');
+  const words = await t.look(mel, 'alumni_page', { show: 'words' });
+  assert.deepEqual([words.intro, words.big_line], ['Welcome back.', 'Car 8 is on its way']);
 });
 
 await test('cards, the directory, who wants to join', async () => {
@@ -199,7 +200,7 @@ await test('every field somebody says yes to is on the page', async () => {
   await no();
   await t.does(admin, 'alumni_save_contact', { contact: 'Donations', remove: true });
   await no();
-  await t.does(admin, 'alumni_save_page', { title: 'Alumni', intro: 'Hello', how_to_help: 'Give', giving_link: 'https://example.org/give', giving_button: 'Give now', note: 'x' }, { other: { giving_link: 'https://example.org/other' } });
+  await t.does(admin, 'alumni_save_page', { title: 'Alumni', big_line: 'Here we go', intro: 'Hello', how_to_help: 'Give', giving_link: 'https://example.org/give', giving_button: 'Give now', note: 'x' }, { other: { giving_link: 'https://example.org/other' } });
   await no();
   for (const [i, name] of ['Pat One', 'Pat Two'].entries()) { const p = await t.person(name, ['member'], { level: null }); await t.setRoles(p, ['guest']); await db.query(`insert into sgaa_alumni (user_id, status, grad_year, requested_at) values ($1, 'pending', $2, now())`, [p, 2020 + i]); await db.query('update auth.users set email_confirmed_at = now() where id = $1', [p]); }
   await t.does(admin, 'alumni_decide', { person: 'Pat One', answer: 'decline', text: 'Sorry', note: 'x' }, { other: { person: 'Pat Two' } });

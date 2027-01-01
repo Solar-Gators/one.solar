@@ -15,7 +15,7 @@ poll_id uuid pk → ev_polls, user_id uuid pk → profiles, marks jsonb!, note t
 Read: `((user_id = auth.uid()) OR ( SELECT ev_sees_all() AS ev_sees_all) OR ev_runs_poll(poll_id))`
 
 ### ev_categories
-id uuid pk, name text!, color text!, sort int!, archived_at timestamptz, created_at timestamptz!, updated_at timestamptz!
+id uuid pk, name text!, color text!, sort int!, archived_at timestamptz, created_at timestamptz!, updated_at timestamptz!, icon text!
 
 Read: `( SELECT is_member() AS is_member)`
 
@@ -154,7 +154,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_runs_poll(poll uuid)` → bool · 075:262
 - `ev_runs_schedule(schedule uuid)` → bool · 075:248
 - `ev_save_availability(poll uuid, marks jsonb, note text)` → jsonb · 075:642
-- `ev_save_category(id uuid, p jsonb)` → jsonb · 064:686 · needs `events.create`
+- `ev_save_category(id uuid, p jsonb)` → jsonb · 193:23 · needs `events.create`
 - `ev_save_event(id uuid, p jsonb)` → jsonb · 158:82 · 076's; new: "tell_moved" (true: tell the people invited if the day, time or place changed), and "told": how m…
 - `ev_save_lesson(event uuid, text text, was text)` → jsonb · 121:18
 - `ev_save_list(id uuid, p jsonb)` → jsonb · 075:1830

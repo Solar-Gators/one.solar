@@ -172,7 +172,7 @@ export async function renderCalendar(el, scope) {
   bindQuick(el, scope, quick);
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-calendar', done: 'Show the calendar', n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more].filter(Boolean).length,
     clear: () => el.querySelector('.pm-tbar [data-clear-filters]')?.click() });
-  bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses });
+  bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses, layouts: scope.layouts });
   const redate = async (id, iso) => {
     const i = byId.get(id);
     if (!i || i.due_date === iso) return;

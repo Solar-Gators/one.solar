@@ -1,16 +1,16 @@
 /**
- * Inventory → Reports: what was used, by CE division and subsystem (each use counted once: in its subsystem,
- * as whole-division use, or as General shop), by item, person, project and month, for a date range. Costs are
+ * Inventory → Reports: what everything on the shelves is worth now, and what was used, by CE division and subsystem (each use counted once: in its subsystem,
+ * as whole-division use, or as General shop), by item, person, purpose and month, for a date range. Costs are
  * estimates (the item's unit cost when it was used); uses with no known cost are flagged.
- * A month, person, project, division or subsystem opens the uses it adds up: the same page with ?month=, ?person=, …
+ * A month, person, purpose, division or subsystem opens the uses it adds up: the same page with ?month=, ?person=, …
  */
 import { esc, fmtMoney } from '../../ui.js';
 import { divisionDot, face, loadDivisionColors } from '../../../../shared/look.js';
 import { supabase } from '../../supabase.js';
 import { inv } from '../../inventory/api.js';
-import { fmtNum } from '../../inventory/core.js';
+import { fmtNum, stockValue } from '../../inventory/core.js';
 import { rollup, byItem, groupTotals, byMonth } from '../../inventory/reports.js';
-import { header, needsDatabase, itemHref } from './kit.js';
+import { header, loadBase, needsDatabase, itemHref } from './kit.js';
 import { pieHtml, bindPie } from '../pie.js';
 import { from as backTo } from '../../wayBack.js';
 import { PRESETS } from './seasonDates.js';
@@ -33,7 +33,7 @@ export async function renderInvReports(el, ctx) {
   const presets = PRESETS(ctx.config);
   const from = query.has('from') ? query.get('from') : presets[1][1];
   const to = query.has('to') ? query.get('to') : presets[1][2];
-  const all = await inv.usage(from || null, to || null);
+  const [all, { items: stocked }] = await Promise.all([inv.usage(from || null, to || null), loadBase()]);
   const picks = Object.keys(PICKS).filter((k) => query.get(k));
   const rows = all.filter((r) => picks.every((k) => PICKS[k][0](r) === query.get(k)));
   const range = (extra = {}) => `#/inventory/reports?${new URLSearchParams({ from, to, ...extra })}`;
@@ -67,6 +67,7 @@ export async function renderInvReports(el, ctx) {
     <div class="fin-tiles">
       <div class="fin-tile"><span class="fin-tile-label">Used</span><strong>${fmtMoney(total)}</strong><span class="muted small">${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}${unknown ? `, ${unknown} without a cost` : ''}</span></div>
       <div class="fin-tile"><span class="fin-tile-label">Items</span><strong>${items.length}</strong></div>
+      ${picks.length ? '' : `<div class="fin-tile" data-worth><span class="fin-tile-label">On the shelves now</span><strong>${fmtMoney(stockValue(stocked))}</strong><span class="muted small">from each item's unit cost</span></div>`}
       <div class="fin-tile"><span class="fin-tile-label">Divisions</span><strong>${tree.filter((d) => d.id !== 'general').length}</strong></div>
     </div>
     ${picks.length ? `<p class="os-linked">${picks.map((k) => `<span class="chip">${esc(PICKS[k][1](query.get(k), rows[0]))}</span>`).join('')}<a class="small" href="${esc(range())}">Show everything used</a></p>${usesHtml(rows, table)}` : rows.length ? `
@@ -87,8 +88,8 @@ export async function renderInvReports(el, ctx) {
     <div class="two-col">
       <section class="card"><div class="card-head"><h2>By person</h2></div>
         ${table('<th>Who</th><th class="num">Entries</th><th class="num">Cost</th>', people.map((p) => `<tr><td data-label="Who"><a class="os-go" ${go({ person: p.key })}>${esc(p.key)}</a></td><td class="num" data-label="Entries">${p.lines}</td><td class="num" data-label="Cost">${fmtMoney(p.cost)}</td></tr>`).join(''))}</section>
-      <section class="card"><div class="card-head"><h2>By project</h2></div>
-        ${projects.length ? table('<th>Project</th><th class="num">Entries</th><th class="num">Cost</th>', projects.map((p) => `<tr><td data-label="Project"><a class="os-go" ${go({ project: p.key })}>${esc(p.key)}</a></td><td class="num" data-label="Entries">${p.lines}</td><td class="num" data-label="Cost">${fmtMoney(p.cost)}</td></tr>`).join('')) : '<p class="empty">No projects were named.</p>'}</section>
+      <section class="card"><div class="card-head"><h2>By purpose</h2></div>
+        ${projects.length ? table('<th>Purpose</th><th class="num">Entries</th><th class="num">Cost</th>', projects.map((p) => `<tr><td data-label="Purpose"><a class="os-go" ${go({ project: p.key })}>${esc(p.key)}</a></td><td class="num" data-label="Entries">${p.lines}</td><td class="num" data-label="Cost">${fmtMoney(p.cost)}</td></tr>`).join('')) : '<p class="empty">Nobody wrote what it was for.</p>'}</section>
     </div>` : '<p class="empty">Nothing was used in this period.</p>'}`;
 
   bindPie(el);

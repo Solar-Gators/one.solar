@@ -313,6 +313,12 @@ await test('categories and question sets: "Create events" holders edit them; mem
   const c = await by(db, lead, 'ev_save_category', null, { name: 'Competition prep', color: 'red' });
   await rejects(by(db, lead, 'ev_save_category', null, { name: ' competition PREP ' }), /already a category/, 'OS412');
   await rejects(by(db, mia, 'ev_save_category', null, { name: 'Mine' }), /Create events/);
+  assert.equal(c.icon, '');   // the one that fits its name
+  assert.equal((await by(db, lead, 'ev_save_category', c.id, { icon: 'wheel' })).icon, 'wheel');
+  assert.equal((await by(db, lead, 'ev_save_category', c.id, { name: 'Race prep' })).icon, 'wheel');   // another change leaves it
+  assert.equal((await by(db, lead, 'ev_save_category', c.id, { icon: '' })).icon, '');
+  await rejects(by(db, lead, 'ev_save_category', c.id, { icon: '<b>' }), /no such picture/);
+  await rejects(by(db, mia, 'ev_save_category', c.id, { icon: 'sun' }), /Create events/);
   await by(db, lead, 'ev_save_category', c.id, { archived: true });
   const t = await by(db, ce, 'ev_save_template', null, { name: 'Shop day', questions: [{ label: 'Hours', type: 'number' }] });
   assert.equal(t.questions[0].type, 'number');

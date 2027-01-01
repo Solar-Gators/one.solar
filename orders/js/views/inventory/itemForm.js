@@ -1,13 +1,15 @@
 /**
- * Add or edit an item. While typing a name or part number, items that look the same show up underneath so the
+ * "More details" when adding an item, and editing one. While typing a name or part number, items that look the same show up underneath so the
  * catalog doesn't end up with two of one thing; the database refuses an exact part-number or name match
  * unless "this is a different item" is ticked (OS412).
  */
 import { esc, setFlash } from '../../ui.js';
 import { guardLeaving, changedSince, releaseGuard } from '../../leaveGuard.js';
 import { inv } from '../../inventory/api.js';
-import { HAZARDS } from '../../inventory/core.js';
+import { HAZARDS, newOpId } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions, starRequired } from './kit.js';
+import { placeNamed } from './place.js';
+import { datedLot, typedBefore } from '../../inventory/simple.js';
 import { suggestNames } from '../../suggestNames.js';
 
 const field = (id, label, input, hint = '', span = 'span-2') =>
@@ -27,25 +29,29 @@ export async function renderInvItemForm(el, ctx) {
     el.innerHTML = '<section class="card no-access"><h1>Item not found</h1></section>';
     return;
   }
-  const query = ctx.params.query || new URLSearchParams();
-  const it = item || { name: query.get('name') || '', mpn: query.get('mpn') || '', manufacturer: '', unit: 'ea', decimals: 0, status: 'active', count_class: 'C',
-    specs: {}, hazard_classes: [], default_location_id: '', category_id: '', reorder_point: null, reorder_qty: null, unit_cost: null };
+  const typed = id ? {} : typedBefore(ctx.params.query);   // in the short form, before "More details"
+  const newPlace = (typed.place || '').startsWith('ready:') ? typed.place.slice(6) : typed.place === 'new' ? typed.place_name || '' : '';
+  const newCategory = typed.category === 'new' ? typed.category_name || '' : '';
+  const it = item || { name: typed.name || '', mpn: typed.mpn || '', manufacturer: '', unit: typed.unit || 'ea', decimals: Number(typed.qty || 0) % 1 ? 2 : 0, status: 'active', count_class: 'C',
+    specs: {}, hazard_classes: [], default_location_id: newPlace ? 'new' : typed.place || '', category_id: newCategory ? 'new' : typed.category || '', reorder_point: typed.low || null, reorder_qty: null, unit_cost: null,
+    description: typed.notes || '', hazardous: !!typed.chem, track_lots: !!typed.expires };
   const units = b.units;
   const specs = Object.entries(it.specs || {});
 
-  el.innerHTML = `${header(id ? `Edit ${esc(it.name)}` : 'Add an item', id ? `<span class="mono">${esc(it.sku)}</span>` : 'One entry per kind of thing the shop keeps. Quantities come from receiving it.')}
+  el.innerHTML = `${header(id ? `Edit ${esc(it.name)}` : 'Add an item', id ? `<span class="mono">${esc(it.sku)}</span>` : 'One entry per kind of thing the shop keeps.')}
     <form class="card" data-form novalidate>
       <div class="inv-dialog-error" data-error aria-live="polite"></div>
       <div class="form-grid">
         ${field('i-name', 'Name', `<input id="i-name" name="name" required maxlength="120" value="${esc(it.name)}" autocomplete="off">`, 'What people call it, e.g. "M3×8 socket head cap screw".', 'span-4')}
+        ${id ? '' : field('i-qty', 'How many?', `<input id="i-qty" name="qty" type="number" min="0" step="any" value="${esc(typed.qty || '')}">`) + field('i-exp', 'Expires <span class="muted">(if it says)</span>', `<input id="i-exp" name="expires" type="date" value="${esc(typed.expires || '')}">`)}
         ${field('i-sku', 'Code <span class="muted">(optional)</span>', `<input id="i-sku" name="sku" maxlength="32" value="${esc(it.sku || '')}" class="mono" placeholder="made for you">`, 'Leave empty to get one like INV-00001.')}
-        ${field('i-cat', 'Category', `<select id="i-cat" name="category_id"><option value="">None</option>${b.categories.filter((c) => !c.archived_at || c.id === it.category_id).map((c) => `<option value="${esc(c.id)}" ${c.id === it.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
+        ${field('i-cat', 'Category', `<select id="i-cat" name="category_id"><option value="">None</option>${newCategory ? `<option value="new" selected>${esc(newCategory)}</option>` : ''}${b.categories.filter((c) => !c.archived_at || c.id === it.category_id).map((c) => `<option value="${esc(c.id)}" ${c.id === it.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
         ${field('i-mfr', 'Manufacturer', `<input id="i-mfr" name="manufacturer" maxlength="120" value="${esc(it.manufacturer)}">`)}
         ${field('i-mpn', 'Manufacturer part number', `<input id="i-mpn" name="mpn" maxlength="80" value="${esc(it.mpn)}" class="mono" autocomplete="off">`)}
-        ${field('i-unit', 'Unit', `<select id="i-unit" name="unit">${units.map((u) => `<option value="${esc(u.code)}" ${u.code === it.unit ? 'selected' : ''}>${esc(u.code)} · ${esc(u.name)}</option>`).join('')}</select>`,
+        ${field('i-unit', 'Unit', `<select id="i-unit" name="unit">${units.map((u) => `<option value="${esc(u.code)}" ${u.code === it.unit ? 'selected' : ''}>${esc(u.label)}</option>`).join('')}</select>`,
           id ? 'Fixed once it has history.' : 'How you count it: each, meters, grams…')}
         ${field('i-dec', 'Decimal places', `<input id="i-dec" name="decimals" type="number" min="0" max="4" value="${esc(it.decimals)}">`, '0 for things you count whole.')}
-        ${field('i-loc', 'Usual place', `<select id="i-loc" name="default_location_id">${locationOptions(b, it.default_location_id || '', { blank: 'None' })}</select>`)}
+        ${field('i-loc', 'Usual place', `<select id="i-loc" name="default_location_id">${newPlace ? `<option value="new" selected>${esc(newPlace)}</option>` : ''}${locationOptions(b, it.default_location_id || '', { blank: 'None' })}</select>`)}
         ${field('i-status', 'Status', `<select id="i-status" name="status">${[['active', 'Active'], ['discontinued', 'Discontinued (use up, don\'t reorder)'], ['archived', 'Archived (hidden)']].map(([v, l]) => `<option value="${v}" ${v === it.status ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${field('i-rp', 'Reorder point', `<input id="i-rp" name="reorder_point" type="number" min="0" step="any" value="${esc(it.reorder_point ?? '')}">`, 'Shown as low at or below this. Leave empty to never warn.')}
         ${field('i-rq', 'Reorder quantity', `<input id="i-rq" name="reorder_qty" type="number" min="0" step="any" value="${esc(it.reorder_qty ?? '')}">`)}
@@ -84,6 +90,9 @@ export async function renderInvItemForm(el, ctx) {
 
   const form = el.querySelector('[data-form]');
   starRequired(form);
+  form.expires?.addEventListener('change', () => form.expires.value && (form.track_lots.checked = true));
+  const op = newOpId();
+  let saved = null;   // made already, if putting it on the shelf failed and they try again
   el.querySelector('[data-add-spec]').addEventListener('click', () => el.querySelector('[data-specs]').insertAdjacentHTML('beforeend', specRow('', '')));
   el.querySelector('[data-specs]').addEventListener('click', (e) => e.target.closest('[data-del-spec]')?.closest('.inv-spec').remove());
   form.querySelectorAll('[name="hz"]').forEach((c) => c.addEventListener('change', () => {
@@ -133,13 +142,18 @@ export async function renderInvItemForm(el, ctx) {
     };
     if (!id && f.supplier.value.trim()) p.supplier = { supplier: f.supplier.value, supplier_pn: f.supplier_pn.value, pack_qty: f.pack_qty.value || 1, last_price: f.last_price.value, url: f.url.value.trim() };
     if (!p.name.trim()) return (err.innerHTML = '<div class="alert alert-error">Give the item a name.</div>');
+    const qty = id ? 0 : Number(f.qty.value) || 0;
+    if (qty > 0 && !p.default_location_id) return (err.innerHTML = '<div class="alert alert-error">Pick the usual place, so we know where they are. Or leave "How many?" empty.</div>', err.scrollIntoView({ block: 'center' }));
     const btn = f.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
-      const saved = await inv.saveItem(id || null, p);
+      if (p.category_id === 'new') p.category_id = f.category_id.selectedOptions[0].value = await inv.saveCategory(null, newCategory, null);
+      if (p.default_location_id === 'new') p.default_location_id = f.default_location_id.selectedOptions[0].value = await placeNamed(b, newPlace);
+      saved ||= await inv.saveItem(id || null, p);
+      if (qty > 0) await inv.receive(op, { item_id: saved, location_id: p.default_location_id, qty, source: 'Added by hand', ...(p.track_lots ? { lot: datedLot(new Date().toLocaleDateString('en-CA'), f.expires.value) } : {}) });
       invalidate();
       releaseGuard();
-      setFlash(id ? 'Item saved.' : `Added. ${can.receive() ? 'Use Receive to put stock in.' : ''}`);
+      setFlash(id ? 'Item saved.' : 'Added.');
       location.hash = itemHref(saved);
     } catch (ex) {
       err.innerHTML = `<div class="alert alert-error" role="alert">${esc(ex.message)}</div>`;

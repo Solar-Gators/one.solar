@@ -118,7 +118,7 @@ async function linkDialog(b, line, { itemId = '', per = '' } = {}) {
     body: `<p class="muted small">${companyName(line.vendor)}${line.part_number ? ` · part number <span class="mono">${esc(line.part_number)}</span>` : ''}${/^https?:\/\//i.test(line.product_link || '') ? ` · <a href="${esc(line.product_link)}" target="_blank" rel="noopener">product page</a>` : ''}</p>
       <div class="field"><label for="k-q">Find the item in Inventory</label><input id="k-q" type="search" data-q placeholder="Name, code, part number" autocomplete="off" value="${esc(itemId ? '' : line.part_number || '')}"></div>
       <div class="field"><label for="k-item">Item</label><select id="k-item" name="item" required size="6" data-items></select>
-        <div class="hint">Not in the catalog? <a href="#/inventory/items/new?name=${encodeURIComponent(line.item_name || '')}&mpn=${encodeURIComponent(line.part_number || '')}" target="_blank" rel="noopener">Add it</a> (opens a new tab), then search again.</div></div>
+        <div class="hint">Not in the catalog? <a href="#/inventory/items/new?qty=0&name=${encodeURIComponent(line.item_name || '')}&mpn=${encodeURIComponent(line.part_number || '')}" target="_blank" rel="noopener">Add it</a> (opens a new tab), then search again.</div></div>
       <div class="field"><label for="k-per">One ordered unit holds</label><div class="inv-amount"><input id="k-per" name="per" type="number" min="0" step="any" required value="${esc(per || line.link?.units_per || 1)}"><span data-unit></span></div>
         <div class="hint">1 unless the order is in packs: a box of 100 screws → 100; a 25 ft spool when you track feet → 25.</div></div>`,
     submit: 'Link',
@@ -236,7 +236,7 @@ async function manualReceive(b, prefs, locationId) {
     body: `<p class="muted small">For stock that didn't come through Orders: a donation, a sample, stock found on a shelf. Orders deliveries are received from their line above, so the request stays up to date.</p>
       <div class="field"><label for="m-q">Find the item <span class="req">*</span></label><input id="m-q" type="search" data-q autocomplete="off" placeholder="Name, code, part number"></div>
       <div class="field"><select name="item" size="8" aria-label="Item" data-items required></select>
-        <div class="hint">Not in the catalog? <a href="#/inventory/items/new">Add it first</a>.</div></div>`,
+        <div class="hint">Not in the catalog? <a href="#/inventory/items/new?qty=0">Add it first</a>.</div></div>`,
     submit: 'Next',
     onOpen: (f) => {
       const sel = f.querySelector('[data-items]');

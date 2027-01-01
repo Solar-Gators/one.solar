@@ -96,13 +96,12 @@ export function bindCycleSwitch(el, b, rerender) {
   }));
 }
 
-/** Add or change a car cycle: name, vehicle, dates, whether it's the current car. Resolves with it or null. */
+/** Add or change a car cycle: name, dates, whether it's the current car. Resolves with it or null. */
 export function cycleDialog(b, g = null) {
   return formDialog({
     title: g ? `Edit ${g.name}` : 'New car cycle', submit: 'Save',
     body: `<div class="form-grid">
-        <div class="field span-2"><label for="cy-name">Name</label><input id="cy-name" name="name" type="text" maxlength="80" required value="${esc(g?.name || '')}" placeholder="Car 8"></div>
-        <div class="field span-2"><label for="cy-vehicle">Car (optional)</label><input id="cy-vehicle" name="vehicle" type="text" maxlength="80" value="${esc(g?.vehicle || '')}"></div>
+        <div class="field span-4"><label for="cy-name">Name</label><input id="cy-name" name="name" type="text" maxlength="80" required value="${esc(g?.name || '')}" placeholder="Car 8"></div>
         <div class="field span-2"><label for="cy-start">Starts</label><input id="cy-start" name="start" type="date" value="${esc(g?.start_date || '')}"></div>
         <div class="field span-2"><label for="cy-end">Ends</label><input id="cy-end" name="end" type="date" value="${esc(g?.end_date || '')}"></div>
         <div class="field span-4"><label for="cy-desc">Notes</label><textarea id="cy-desc" name="description" rows="2">${esc(g?.description || '')}</textarea></div></div>
@@ -110,7 +109,7 @@ export function cycleDialog(b, g = null) {
       ${g ? '<label class="pm-check"><input type="checkbox" name="archived"> Archive this car cycle (its Spaces stay)</label>' : ''}`,
     onSubmit: async (f) => {
       const e = f.elements;
-      const r = await pm.saveProgram(g?.id || null, { name: e.name.value, vehicle: e.vehicle.value, description: e.description.value, start_date: e.start.value, end_date: e.end.value,
+      const r = await pm.saveProgram(g?.id || null, { name: e.name.value, description: e.description.value, start_date: e.start.value, end_date: e.end.value,
         current: e.current.checked, ...(g ? { archived: e.archived.checked } : {}) });
       invalidate();
       return r;
@@ -127,14 +126,13 @@ export function newCycleDialog(b) {
     title: 'Start a new car cycle', submit: 'Start it',
     body: `<p class="muted">Plan the next car while this one is still being built. Every Space carries on; switch to the new car at the top of Workbench to add its work.</p>
       <div class="form-grid">
-        <div class="field span-2"><label for="nc-name">Name</label><input id="nc-name" name="name" type="text" maxlength="80" required placeholder="Car 8"></div>
-        <div class="field span-2"><label for="nc-vehicle">Car (optional)</label><input id="nc-vehicle" name="vehicle" type="text" maxlength="80"></div>
+        <div class="field span-4"><label for="nc-name">Name</label><input id="nc-name" name="name" type="text" maxlength="80" required placeholder="Car 8"></div>
         <div class="field span-2"><label for="nc-start">Starts</label><input id="nc-start" name="start" type="date"></div>
         <div class="field span-2"><label for="nc-end">Ends</label><input id="nc-end" name="end" type="date"></div></div>
       <label class="pm-check"><input type="checkbox" name="current" ${cyclesOf(b).length ? '' : 'checked'}> Make it the current car now</label>`,
     async onSubmit(form) {
       const e = form.elements;
-      const cycle = await pm.saveProgram(null, { name: e.name.value, vehicle: e.vehicle.value, start_date: e.start.value, end_date: e.end.value, current: e.current.checked });
+      const cycle = await pm.saveProgram(null, { name: e.name.value, start_date: e.start.value, end_date: e.end.value, current: e.current.checked });
       invalidate();
       setCycleChoice('');
       return { cycle };

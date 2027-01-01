@@ -5,7 +5,7 @@
  *   node tests/inventorySimple.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, placeCode, orderedThatFit } from '../orders/js/inventory/simple.js';
+import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, typedAddress, typedBefore, batchDate, batchWords, batchesToSay, placeCode, orderedThatFit } from '../orders/js/inventory/simple.js';
 import { PRESETS, presetsLeft, presetNamed } from '../orders/js/inventory/presets.js';
 
 let passed = 0;
@@ -104,6 +104,26 @@ test('packs: the line\'s own link, else the pack size saved with the part number
   assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'a'), 50);
   assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'c'), 1);
   assert.equal(unitsPer({}, 'a'), 1);
+});
+
+test('More details: what was typed in the short form goes along, and nothing that is empty', () => {
+  const typed = { name: 'Brake fluid & more', qty: '3', unit: 'can', place: '', expires: '2028-01-01', chem: true, other: 'x' };
+  const to = typedAddress(typed);
+  assert.match(to, /^#\/inventory\/items\/new\/details\?/);
+  assert.deepEqual(typedBefore(new URLSearchParams(to.split('?')[1])), { name: 'Brake fluid & more', qty: '3', unit: 'can', expires: '2028-01-01', chem: '1' });
+  assert.equal(typedAddress({ name: ' ' }), '#/inventory/items/new/details');
+});
+
+test('batches to check: not again what the row of the item says; another date, a test or damage still is', () => {
+  const lot = (lot_id, item_id, more) => ({ lot_id, item_id, condition: 'good', expires_on: null, retest_on: null, ...more });
+  const lots = [lot(1, 'low', { expires_on: '2027-02-03' }), lot(2, 'low', { expires_on: '2027-02-10' }), lot(3, 'low', { expires_on: '2027-02-03', condition: 'damaged' }),
+    lot(4, 'low', { expires_on: '2027-02-03', retest_on: '2027-02-01' }), lot(5, 'fine', { expires_on: '2027-02-03' })];
+  const said = (id) => ({ low: '2027-02-03' })[id];
+  assert.deepEqual(batchesToSay(lots, said).map((l) => l.lot_id), [2, 3, 4, 5]);
+  assert.deepEqual(batchesToSay(lots.slice(0, 1), said), []);
+  assert.deepEqual([...lots.slice(1, 4), lot(6, 'x', { expires_on: '2027-01-02' }), lot(7, 'x', { retest_on: '2027-01-02' })].map((l) => batchWords(l, '2027-01-10', (d) => d)),
+    ['expire 2027-02-10', 'marked damaged', 'to test again by 2027-02-01', 'expired 2027-01-02', 'due for a test since 2027-01-02']);
+  assert.deepEqual([batchDate(lots[0]), batchDate(lots[3])], [['2027-02-03', 'expires'], ['2027-02-01', 'test']]);
 });
 
 test('words, units, lots and place codes', () => {

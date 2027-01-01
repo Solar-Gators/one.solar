@@ -14,11 +14,14 @@ const PHOTO = { src: '../shared/assets/landing-flare.jpg', alt: 'The team\'s sol
 const SHORT = 'What the team is working on, what it needs, and how you can help.';
 const FILLED_IN = 'Solar Gators alumni keep the team on the road. Here\'s what the team is working on, what it needs, and how you can help.';
 
+/** The big line over the photo, until the team writes its own (Manage → Pages). */
+export const HEADING = 'What we\'re building this year';
+
 /** The car, one line, one orange button. The photo is the one on the site's sign-in page (look: signInLook of the settings). join: they could join as an alum. */
 export const heroHtml = (s, { needs = 0, join = false, look = signInLook() } = {}) => `<section class="hero" data-next>
     <img ${pictureAttrs(look, PHOTO)} fetchpriority="high">
     <div class="hero-words"><p class="hero-of">${esc(s.title || 'Solar Gators Alumni')}</p>
-      <h1>What we're building this year</h1>
+      <h1>${esc(s.heading?.trim() || HEADING)}</h1>
       <p>${esc(!s.intro || s.intro === FILLED_IN ? SHORT : s.intro)}</p>
       <div class="hero-actions">${needs ? '<a class="btn btn-primary" href="#/needs">See what we need</a>' : '<a class="btn btn-primary" href="#/help">How to help</a>'}${join ? '<a class="btn" href="#/join">Join as an alum</a>' : ''}</div></div>
   </section>`;

@@ -84,7 +84,7 @@ export async function historySheet(b, { from, to } = {}) {
     name: 'History',
     columns: [{ header: 'Date', type: 'date' }, { header: 'Recorded', width: 20 }, { header: 'What', width: 14 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 },
       { header: 'Change', type: 'number' }, { header: 'Unit', width: 8 }, { header: 'Location', width: 12 }, { header: 'Set aside', width: 9 }, { header: 'For', width: 28 },
-      { header: 'Project', width: 16 }, { header: 'Reason / note', width: 30 }, { header: 'By', width: 18 }, { header: 'Undo of an earlier entry', width: 10 }, { header: 'Undone', width: 9 }, { header: 'Operation', width: 38 }],
+      { header: 'Purpose', width: 16 }, { header: 'Reason / note', width: 30 }, { header: 'By', width: 18 }, { header: 'Undo of an earlier entry', width: 10 }, { header: 'Undone', width: 9 }, { header: 'Operation', width: 38 }],
     rows: movements.map((m) => {
       const i = b.itemById.get(m.item_id) || {};
       const op = ops.get(m.op_id) || {};
@@ -122,7 +122,7 @@ export function usageSheets(usage) {
     {
       name: 'Usage detail',
       columns: [{ header: 'Month', width: 9 }, { header: 'CE division', width: 22 }, { header: 'Subsystem', width: 22 }, { header: 'Item code', width: 14 }, { header: 'Item', width: 30 },
-        { header: 'Used', type: 'number' }, { header: 'Unit', width: 8 }, { header: 'Estimated cost', type: 'money' }, { header: 'Cost known', width: 10 }, { header: 'By', width: 18 }, { header: 'Project', width: 16 }],
+        { header: 'Used', type: 'number' }, { header: 'Unit', width: 8 }, { header: 'Estimated cost', type: 'money' }, { header: 'Cost known', width: 10 }, { header: 'By', width: 18 }, { header: 'Purpose', width: 16 }],
       rows: usage.map((u) => [u.month, u.division_name || (u.use_for === 'general' ? 'General shop' : ''), u.subsystem_name || '', u.sku || '', u.item_name, u.qty, u.unit, u.cost,
         u.cost_known ? 'yes' : 'no', u.used_by || '', u.project || '']),
     },

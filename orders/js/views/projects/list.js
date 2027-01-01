@@ -204,7 +204,7 @@ export async function renderList(el, scope) {
     location.hash = scope.base;
   });
   el.querySelector('[data-done-too]')?.addEventListener('click', () => ((st.f.category = ''), setQuick(scope, ''), changed()));
-  bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
+  bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints, layouts: cfg?.layouts });
   // phones: the bar opens from one Filter button; what a button above the list set isn't counted on it
   const { f } = st;
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-list', done: `Show ${page.total} item${page.total === 1 ? '' : 's'}`,
