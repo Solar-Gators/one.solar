@@ -16,6 +16,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | `linkbox.js` | "Anyone on the team with the link" |
 | `lessons.js` | "What should we do differently next time?": the box on a past event, the last answers in the form |
 | `agreed.js`, `dayRows.js` | "What we agreed": work and decisions typed in a meeting; how a line of work looks on an event |
+| `jobs.js` | "Jobs for this day" on a workday, and "Jobs for today" after check-in |
 | `calendar.js` | "Add to calendar": the pop-up |
 | `join.js` | "Join on Teams": the button and link, and the form's box (153) |
 | `people.js`, `pickers.js` | Picking people (`peoplePicker`, `personSelect`), and who's invited: use these in any form |

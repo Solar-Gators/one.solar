@@ -240,14 +240,15 @@ export async function renderEvent(el, ctx) {
   attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx });
 }
 
-/** What we agreed: read with the page. When it didn't come, it says so. */
+/** Jobs for this day and What we agreed: read with the page. When they didn't come, it says so. */
 async function dayCards(box, { b, e, day, host, early, invitees }) {
   if (!day) {
     againIn(box, async () => { const now = await ev.work(e.id).catch(() => null); if (now) dayCards(box, { b, e, day: now, host, early, invitees }); });
-    return void (box.innerHTML = `<section class="card"><p class="muted small" role="alert">What was agreed couldn't be loaded. ${TRY_AGAIN}</p></section>`);
+    return void (box.innerHTML = `<section class="card"><p class="muted small" role="alert">The work of this event couldn't be loaded. ${TRY_AGAIN}</p></section>`);
   }
-  box.innerHTML = '<div data-agreed-box></div>';
-  const { agreedCard } = await import('./agreed.js');
+  box.innerHTML = '<div data-jobs-box></div><div data-agreed-box></div>';
+  const [{ jobsCard }, { agreedCard }] = await Promise.all([import('./jobs.js'), import('./agreed.js')]);
+  jobsCard(box.querySelector('[data-jobs-box]'), { b, e, day, writes: host && ['upcoming', 'now'].includes(phase(e)) && wants(b, e, 'jobs') });
   await agreedCard(box.querySelector('[data-agreed-box]'), { b, e, day, invited: invitees.map((i) => i.user_id), writes: host && !e.cancelled_at && !early && wants(b, e, 'agreed') });
 }
 

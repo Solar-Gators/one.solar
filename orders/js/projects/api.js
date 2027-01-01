@@ -98,6 +98,7 @@ export const pm = {
     return alias ? unwrap(await supabase.from('pm_items').select('*').eq('id', alias.item_id).maybeSingle()) : null;
   },
   itemsByIds: async (ids) => (ids.length ? unwrap(await supabase.from('pm_items').select('id, key, title, project_id, status_id, category, owner_id, start_date, due_date, type_id, completed_at, actual_start, estimate_hours').in('id', ids)) : []),
+  typesOf: (ids) => inParts(ids, (some) => supabase.from('pm_types').select('id, level, is_milestone').in('id', some)),
   /** What these items wait on, for a board: Map(item → titles of the unfinished ones, '' for one I can't see). known: items the page has already. */
   async waitsOn(ids, known = []) {
     const [deps, titles] = [await inParts(ids, (some) => supabase.from('pm_deps').select('from_item, to_item').in('to_item', some).order('created_at')), new Map(known.map((i) => [i.id, i]))];

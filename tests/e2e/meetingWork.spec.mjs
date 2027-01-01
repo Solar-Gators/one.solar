@@ -102,3 +102,60 @@ test('a line typed in the meeting is work with a number, or a decision, and last
   await expect(page.locator('[data-decision]')).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('a host picks jobs for a workday, and somebody without work takes one after checking in', async ({ page }) => {
+  const problems = await watch(page);
+  await undoStays(page);
+  const { space, person, event } = await team(page);
+  const day = await event('Battery workday 3', 'Workday', -0.1);
+  const [type] = await sql(page, `select t.id, (select s.id from pm_statuses s where s.workflow_id = t.workflow_id order by s.sort limit 1) as status from pm_types t where t.project_id = $1 and t.level = 1 order by t.sort limit 1`, [space.id]);
+  const add = (title, due, owner = null) => sql(page, `insert into pm_items (project_id, key, seq, title, type_id, status_id, category, owner_id, reporter_id, due_date, rank)
+    select $1, $2 || '-' || n, n, $3, $4, $5, 'todo', $6, $7, current_date + $8::int, n from (select count(*)::int + 1 as n from pm_items where project_id = $1) x`, [space.id, space.key, title, type.id, type.status, owner, person.Hassan, due]);
+  await add('Clean up the welding corner', 2);
+  await add('Order spare cell holders', 9);
+  await add('Check the lid seal', 33);
+  await add('Print the brackets', 1, person.Rafael);
+
+  await open(page, `/events/#/events/e/${day}`, '[data-jobs]');
+  await expect(page.locator('[data-agreed]')).toHaveCount(0);   // a workday has jobs; what we agreed is for meetings
+  await page.locator('[data-job-add]').click();
+  await expect(page.locator('.pm-pick-opt')).toHaveCount(4);
+  await expect(page.locator('.pm-pick-opt').last()).toContainText('Rafael Rios');   // what nobody has comes first
+  for (const words of ['Clean up', 'Order spare', 'Check the lid']) await page.locator('.pm-pick-opt', { hasText: words }).click();
+  await page.locator('[data-pick-save]').click();
+  const jobs = page.locator('[data-jobs] [data-job]');
+  await expect(jobs).toHaveCount(3);
+  await expect(jobs.first()).toContainText('Nobody has it yet');
+  await shot(page, 'mem-04-step1');
+  await jobs.last().locator('[data-job-off]').click();
+  await expect(jobs).toHaveCount(2);
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(jobs).toHaveCount(3);
+
+  // which categories have which card is a setting
+  await open(page, '/events/#/events/setup', '[data-edit-cat]');
+  await page.locator('[data-cat]', { hasText: 'Social' }).locator('[data-edit-cat]').click();
+  await expect(page.getByLabel('What we agreed')).toBeChecked();
+  await page.getByLabel('Jobs for this day').check();
+  await page.locator('dialog [data-submit]').click();
+  await expect.poll(() => sql(page, `select agreed, jobs from ev_categories where name = 'Social'`)).toEqual([{ agreed: true, jobs: true }]);
+
+  // after the green tick: no work of one's own, so the jobs
+  await page.setViewportSize({ width: 598, height: 700 });
+  await sql(page, 'update ev_events set checkin_open = true, checkin_opened_at = now() where id = $1', [day]);
+  const [{ code }] = await sql(page, `select evx_code($1, floor(extract(epoch from now()) / 30)::bigint) as code`, [day]);
+  await open(page, `/events/#/events/checkin/${day}?c=${code}`, '[data-checkin-form]');
+  await page.locator('.ev-here').click();
+  const mine = page.locator('.ev-work [data-job]');
+  await expect(mine).toHaveCount(3);
+  await shot(page, 'mem-04-step2');
+  await mine.first().getByRole('button', { name: /I'll take it/ }).click();
+  await expect(mine.first()).toContainText('Yours');
+  await expect.poll(async () => (await sql(page, `select owner_id from pm_items where title like 'Clean up%'`))[0].owner_id).toBe(person.Hassan);
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(mine.first().getByRole('button', { name: /I'll take it/ })).toBeVisible();
+  await page.locator('[data-not-now]').click();
+  await expect(page.locator('.ev-work')).toHaveCount(0);
+  await expect(page.locator('[data-checked-in]')).toBeVisible();
+  expect(problems).toEqual([]);
+});

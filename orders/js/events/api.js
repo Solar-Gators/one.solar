@@ -91,6 +91,8 @@ export const ev = {
   deleteDecision: (id) => call('ev_delete_decision', { p_id: id }),
   /** An item on the event's list: 'agreed', 'job', or '' to take it off. */
   eventWork: (eventId, itemId, what) => call('ev_event_work', { p_event: eventId, p_item: itemId, p_what: what }),
+  /** Jobs I could take now: the event's that nobody has, or up to three of my subsystem. */
+  freeJobs: (eventId) => call('ev_free_jobs', { p_event: eventId }),
   saveLesson: (eventId, text, was) => call('ev_save_lesson', { p_event: eventId, p_text: text, p_was: was }),
   rsvp: (eventId, answer, note = '') => call('ev_rsvp', { p_event: eventId, p_answer: answer, p_note: note }),
   setCheckin: (eventId, open) => call('ev_set_checkin', { p_event: eventId, p_open: open }),

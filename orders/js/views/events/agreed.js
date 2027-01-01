@@ -45,7 +45,7 @@ export async function agreedCard(box, { b, e, day, writes, invited }) {
 
   const draw = (focus = '') => {
     const list = [...day.work.map((i) => workRow(b, i)), ...day.decisions.map(decisionRow)].join('');
-    box.innerHTML = `<section class="card ev-day" data-agreed><h2>What we agreed</h2>
+    box.innerHTML = `<section class="card ev-daywork" data-agreed><h2>What we agreed</h2>
       ${list ? `<ul class="ev-day-list">${list}</ul>` : ''}${writes ? line() : ''}
       ${day.last ? `<h3>Still open from ${esc(meetingDay(day.last.starts_at))}</h3><ul class="ev-day-list" data-still-open>${day.last.work.map((i) => workRow(b, i)).join('')}</ul>` : ''}</section>`;
     if (focus) box.querySelector(focus)?.focus({ preventScroll: true });

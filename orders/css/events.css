@@ -168,8 +168,8 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-lesson textarea { width: 100%; }
 .ev-lesson .form-actions { margin-top: 8px; }
 /* What we agreed and Jobs for this day (agreed.js, jobs.js): lines of work, and one line to add another. */
-.ev-day h2 { margin: 0; font-size: 16px; color: var(--text); }
-.ev-day h3 { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+.ev-daywork h2 { margin: 0; font-size: 16px; color: var(--text); }
+.ev-daywork h3 { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
 .ev-day-list { list-style: none; margin: 6px 0 0; padding: 0; }
 .ev-day-list li { display: flex; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
 .ev-day-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -178,6 +178,11 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-day-text :is(a, button):hover { text-decoration: underline; }
 .ev-day-text small { display: block; color: var(--muted); font-size: 13px; }
 .ev-day-who { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+/* A box to type in that opens the shared list */
+.ev-day-add { width: 100%; min-height: var(--h-control); margin-top: 10px; padding: 5px 12px; border: 1px solid var(--control-border); border-radius: var(--r); background: var(--control-bg); color: var(--muted); font: inherit; text-align: left; cursor: text; }
+.ev-day-add:focus-visible, .ev-day-add[aria-expanded="true"] { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px var(--focus); }
+.ev-day-off { flex: none; padding-inline: 8px; }
+.ev-phone.ev-daywork .btn { flex: none; min-height: 40px; }
 .ev-agree { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .ev-agree.is-saving { opacity: .6; }
 .ev-agree .segmented { margin: 0; }
