@@ -3,7 +3,7 @@
  *   #/settings/display/page     — what a request's page shows (layout settings)
  *   #/settings/display/exports  — Excel export templates
  *   #/settings/display          — the page holding those two and Request lists
- *   #/admin/text     — one.solar: announcement banner, sign-in message, Help page
+ *   #/admin/text     — one.solar: announcement banner, sign-in page, Help page
  *   #/admin/intros   — Orders: the line under each Orders page's title
  */
 import { setGroup, setRow } from '../setRows.js';
@@ -13,8 +13,9 @@ import { COPY_MODES, pageLayout, detailCandidates, itemCandidates } from '../pag
 import { exportCatalog, exportTemplates } from '../excel.js';
 import { adminHeader, adminTop } from './admin.js';
 import { renderLists } from './adminSetup.js';
-import { guardLeaving } from '../leaveGuard.js';
+import { guardLeaving, changedSince, releaseGuard } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
+import { signInRows, signInPreview, startSignInSettings } from './signInSettings.js';
 import '../textPictures.js';   // pictures in its texts
 
 const move = (list, i, d) => {
@@ -392,7 +393,7 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
     ${takeFlash()}
     ${adminHeader(part, intros
       ? 'The line under the title of each page in Orders, Finances and Sponsors.'
-      : 'What everyone sees across one.solar: a banner for news, a note on the sign-in page, and the Help page.')}
+      : 'What everyone sees across one.solar: a banner for news, the sign-in page, and the Help page.')}
     <div id="text-errors"></div>
     <form id="text-form" novalidate>
       ${intros ? introsCard : `<div class="card set-card">
@@ -408,8 +409,10 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
             control: `<input id="ann-until" name="annUntil" type="date" value="${esc(ann.until || '')}">` }),
         ])}
         ${setGroup('Sign-in page', [
+          ...signInRows(a),
           setRow({ id: 'signin-msg', name: 'Sign-in message', line: 'Under the sign-in box. Optional.', wide: true, help: 'There is one sign-in page for every app.',
             control: `<textarea id="signin-msg" data-rich name="signIn" rows="2" maxlength="500" placeholder="e.g. Use your @ufl.edu email. Questions? Ask the Treasurer.">${esc(a.signInMessage || '')}</textarea>` }),
+          signInPreview(),
         ])}
         ${setGroup('Help page', [
           setRow({ id: 'help-text', name: 'Help text', line: 'Leave empty for no Help page of your own', wide: true,
@@ -430,9 +433,22 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
     form.help.addEventListener('input', preview);
     preview();
   }
+  const signIn = intros ? null : startSignInSettings(form, { config, message: () => form.signIn.value });
+  const typed = changedSince(form);
+  guardUnsaved(el, () => typed() || !!signIn?.changed());
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const button = form.querySelector('button[type=submit]');
+    button.disabled = true;
+    try {
+      await save();
+    } catch (err) {
+      el.querySelector('#text-errors').innerHTML = errorBox(err);
+      button.disabled = false;
+    }
+  });
+  async function save() {
     const value = { ...(config.appearance || {}) };
     if (intros) {
       value.intros = Object.fromEntries([...form.querySelectorAll('[data-intro]')].map((i) => [i.dataset.intro, i.value.trim()]).filter(([, v]) => v));
@@ -442,19 +458,16 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
         signInMessage: form.signIn.value.trim(),
         helpText: form.help.value.trim(),
       });
+      const page = await signIn.value();   // uploads a picture that was picked
+      delete value.signIn;
+      if (Object.keys(page).length) value.signIn = page;   // nothing of its own: the page as it comes
     }
-    const button = form.querySelector('button[type=submit]');
-    button.disabled = true;
-    try {
-      await api.updateSettings('appearance', value);
-      await reloadConfig();
-      setFlash(intros ? 'Page intros saved.' : 'Banner & messages saved.');
-      await rerender();
-    } catch (err) {
-      el.querySelector('#text-errors').innerHTML = errorBox(err);
-      button.disabled = false;
-    }
-  });
+    await api.updateSettings('appearance', value);
+    releaseGuard();
+    await reloadConfig();
+    setFlash(intros ? 'Page intros saved.' : 'Banner & messages saved.');
+    await rerender();
+  }
 }
 
 // ---- Lists, layout & Excel: one Admin page with three sections ------------------------------

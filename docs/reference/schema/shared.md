@@ -87,7 +87,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (63)
+## Functions the website calls (65)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
@@ -134,6 +134,8 @@ Read: only through functions
 - `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24
+- `os_sign_in_address(p text)` → bool · 187:21
+- `os_sign_in_standard()` → jsonb · 187:15
 - `os_unused_pictures()` → text[] · 164:325
 - `os_watch(kind text, id uuid, user uuid, on bool)` → void · 081:57
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`

@@ -476,7 +476,7 @@ const PART = {
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
   approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', accent: 'accent color', optionColors: 'dropdown colors',
-  announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', season: 'season', seasonPrefix: 'request numbers',
+  announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers',
 };
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */
 const words = (k) => k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
