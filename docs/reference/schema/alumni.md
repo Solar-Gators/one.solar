@@ -83,7 +83,7 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 - `sgaa_save_event(id uuid, p jsonb)` → uuid · 052:513 · needs `sgaa.edit`
 - `sgaa_save_need(id uuid, p jsonb)` → uuid · 163:305 · needs `sgaa.edit` · Same as 142; the words are saved by sgaa_put_need.
 - `sgaa_save_profile(p jsonb)` → void · 052:708
-- `sgaa_save_settings(p jsonb)` → void · 052:585 · needs `sgaa.edit`
+- `sgaa_save_settings(p jsonb)` → void · 189:54 · needs `sgaa.edit`
 - `sgaa_save_update(id uuid, p jsonb)` → uuid · 163:55 · needs `sgaa.edit` · Same as 052, except: an update is signed with the writer's name or with nothing.
 - `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`

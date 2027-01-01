@@ -184,7 +184,7 @@ test('home: the car, the team\'s own line or the short one, and one orange butto
   assert.ok(own.includes('href="#/help">How to help') && !own.includes('See what we need'));   // nothing needed: no way to an empty page
   assert.equal(own.split('btn-primary').length, 2);
   assert.ok(!heroHtml({}, { needs: 1 }).includes('Join as an alum'));
-  const line = (heading) => heroHtml({ heading }, {}).match(/<h1>(.*?)<\/h1>/)[1];
+  const line = (heading) => heroHtml({ heading }, {}).match(/<h1>(.*?)<\/h1>/)[1].replace('&#39;', "'");
   assert.deepEqual([line(undefined), line('  '), line('Race <b>ready</b>')], [HEADING, HEADING, 'Race &lt;b&gt;ready&lt;/b&gt;']);   // empty: the standard one
 });
 
