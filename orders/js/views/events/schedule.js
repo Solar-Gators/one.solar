@@ -424,7 +424,7 @@ export async function renderSchedule(el, ctx) {
 function bindTop(el, { s }, ctx) {
   const publish = async () => {
     const ok = await formDialog({ title: `Publish ${esc(s.title)}?`, submit: 'Publish',
-      body: `<p>The people asked can see its shifts${s.mode === 'self' ? ' and sign up' : ''}.</p><label class="pm-check"><input type="checkbox" name="notify" checked> Email them</label>`,
+      body: `<p>The people asked can see its shifts${s.mode === 'self' ? ' and sign up' : ''}.</p><label class="pm-check"><input type="checkbox" name="notify" checked> Message them</label>`,
       onSubmit: (f) => ev.publishSchedule(s.id, 'published', f.elements.notify.checked) });
     if (ok) ctx.rerender();
   };

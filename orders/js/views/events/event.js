@@ -563,7 +563,7 @@ function remindButton(e, silent, host, ctx) {
 async function remind(silent, { e, ctx }) {
   const n = toRemind(silent);
   if (!await ask({ title: `Remind ${peopleWords(n)}?`, ok: `Remind ${peopleWords(n)}`,
-    text: 'Everyone who hasn\'t answered gets a line in their Inbox, and an email if they take invitation emails. You can do this once a day.' })) return;
+    text: 'Everyone who hasn\'t answered gets a line in their Inbox, and a message if they take invitations by email or Teams. You can do this once a day.' })) return;
   const sent = await attempt(() => ev.askAgain(e.id));
   if (!sent) return;
   ctx.rerender();

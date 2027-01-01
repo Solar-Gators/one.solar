@@ -344,8 +344,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   const events = EVENTS.filter((ev) => !ev.schema || Number(config.schemaVersion) >= ev.schema);
   const eventRows = () =>
     events.map((ev, i) => {
-      // An email-only event (SGAA messages) is on unless turned off, like the database treats it.
-      const on = ev.emailOnly ? { email: state.events[ev.key]?.email !== false } : state.events[ev.key] || {};
+      // For these the email is on unless turned off, like the database treats it.
+      const on = ev.emailOnly || ev.emailOn ? { ...state.events[ev.key], email: state.events[ev.key]?.email !== false } : state.events[ev.key] || {};
       const heading = i === 0 || appOfEvent(events[i - 1]) !== appOfEvent(ev)
         ? `<tr class="group-row"><th colspan="4" scope="colgroup">${esc(appOfEvent(ev))}</th></tr>` : '';
       const t = state.templates[ev.key] || {};
