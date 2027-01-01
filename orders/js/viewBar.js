@@ -7,6 +7,9 @@
  *   bindViewBar(el.querySelector('.view-bar'));
  *   sayView(bar, words)      after a choice that doesn't draw the bar again
  *
+ * The quick buttons are quickButton() everywhere, also where there is no row (Inbox, CE Scope Map): one look, .quick-btn in
+ * shared/onesolar.css.
+ *
  * key: a page that draws itself again after each choice keeps the panel open for the next one, with the cursor where it was.
  * wide: two columns. attrs, cls: on the row. afterHtml: after the button (what a list has beside its filters, the count).
  * On phones shared/filter-sheet.js takes the same row apart: one Filter button, and the rest opens from the bottom.
@@ -22,6 +25,13 @@ const label = (words) => `<span class="view-on">${words.length ? `View: ${esc(wo
 const hint = (words) => (words.length ? `This page is changed by: ${words.join(', ')}` : 'Filters, grouping and saved views');
 /** "2 filters" */
 export const filtersOn = (n) => (n ? [`${n} filter${n === 1 ? '' : 's'}`] : []);
+
+/**
+ * A button that filters a list in one press; on = pressed. n: how many it finds (left out when it isn't known), mark: a class on
+ * that number (is-late, is-zero), icon: html, attrs: its data-attributes, cls: what the page calls it.
+ */
+export const quickButton = (words, { n, on = false, attrs = '', cls = '', mark = '', icon = '', title = '' } = {}) =>
+  `<button type="button" class="quick-btn${cls ? ` ${cls}` : ''}" ${attrs} aria-pressed="${!!on}"${title ? ` title="${esc(title)}"` : ''}>${icon}${esc(words)}${n === undefined || n === null ? '' : ` <b${mark ? ` class="${mark}"` : ''}>${n}</b>`}</button>`;
 
 /** A control in the panel, with its name before it. */
 export const viewField = (name, controlHtml) => `<label><span>${esc(name)}</span>${controlHtml}</label>`;

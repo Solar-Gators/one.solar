@@ -3,7 +3,7 @@
  * how many unfinished items it finds. One at a time; it's added to whatever the filter bar says, holds on all three pages, and
  * starts fresh each time: leaving the Space (its own items aside) turns it off. …/list?quick=late (any of the three) opens with one on.
  */
-import { esc } from '../../ui.js';
+import { quickButton } from '../../viewBar.js';
 import { pm } from '../../projects/api.js';
 import { icon } from '../../../../shared/icons.js';
 import { quickWork, quickCounted, reviewSteps } from '../../projects/quickWork.js';
@@ -44,8 +44,8 @@ export const quickFilter = (k, scope) => quickWork(k, scope);
 export const quickCounts = (scope) => pm.counts({ project: scope.project?.id || null, cars: scope.only,
   filters: Object.fromEntries(here(scope).map(([k]) => [k, quickCounted(k, scope)])) }).catch(() => ({}));
 
-export const quickBar = (scope, on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${here(scope).map(([k, label, about, , , ico]) => `<button type="button" data-quick="${k}" class="${k === 'late' || k === 'blocked' ? 'is-late' : ''}" aria-pressed="${on === k}" title="${esc(about)}">${icon(ico, 15)}${label}${
-  counts[k] === undefined ? '' : ` <b class="${counts[k] ? '' : 'is-zero'}">${counts[k]}</b>`}</button>`).join('')}${on ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
+export const quickBar = (scope, on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${here(scope).map(([k, label, about, , , ico]) => quickButton(label, { n: counts[k], on: on === k,
+  attrs: `data-quick="${k}"`, cls: k === 'late' || k === 'blocked' ? 'is-late' : '', mark: counts[k] ? '' : 'is-zero', icon: icon(ico, 15), title: about })).join('')}${on ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
 /** New numbers on the buttons after something changed in place, without redrawing the rows under the reader. */
 export async function recount(el, scope) {
   const counts = await quickCounts(scope);

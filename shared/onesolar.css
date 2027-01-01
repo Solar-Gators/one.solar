@@ -603,6 +603,17 @@ dialog::backdrop { background: #0b254566; }
 .os-report-msg { margin: 10px 0 0; font-weight: 600; }
 .os-report-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+/* A button that filters a list in one press (quickButton in orders/js/viewBar.js), the same in every app: framed, with a dark
+   frame when it is on. Each page keeps its own text size. */
+.quick-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; min-height: 0; margin: 0; padding: 0 11px; border: 1px solid var(--control-border); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
+.quick-btn:hover { background: var(--surface-2); }
+.quick-btn b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.quick-btn.is-late b:not(.is-zero) { color: var(--st-danger-fg); }
+.quick-btn.is-need b { color: var(--st-warning-fg); }
+.quick-btn[aria-pressed="true"] { border-color: var(--navy); background: var(--nav-active); color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
+.quick-btn[aria-pressed="true"] b { color: inherit; }
+
 /* The one row above every list and board (orders/js/viewBar.js): quick buttons, search, "View ▾" with the rest; on a list (listBar.js)
    then the filters in use as chips, and the count. */
 .view-bar, .list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
@@ -1020,10 +1031,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .os-inbox-list ul { list-style: none; margin: 0; padding: 0; }
 .os-inbox-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
-.os-chip { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--side-row); font: 500 12px var(--font); cursor: pointer; min-height: 0; }
-.os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--nav-active); color: var(--navy); }
-.os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
-.os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
+.os-chip { padding: 0 8px; font-size: 12px; }   /* five apps in one line */
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-group { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); color: var(--navy); font-size: 13px; font-weight: 600; }
 .os-inbox-group.is-late { color: var(--st-danger-fg); }
@@ -1135,21 +1143,16 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 @media (max-width: 1023px) { .os-collapse { display: none; } }
 
 /* ---- Lists (approved list layout): view tabs, Display menu, groups, people ---- */
-.list-views { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; }
-.list-view { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: var(--r, 6px); }
-.list-view > button[data-view] { height: 28px; padding: 0 10px; border: 0; background: none; border-radius: var(--r, 6px); color: var(--text);
-  font: 500 var(--fs-sm, 12.5px) var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 0; }
-.list-view > button[data-view]:hover { background: var(--row-hover, var(--surface-2)); }
-.list-view:has(> [aria-pressed="true"]) { border-color: var(--border); background: var(--nav-active); }
-.list-view > [aria-pressed="true"] { color: var(--navy); font-weight: 600; }
-.list-view-n { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-.list-view-x { border: 0; background: none; color: var(--muted); padding: 0 6px 0 0; cursor: pointer; font-size: 14px; min-height: 0; }
+.list-views { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.list-view { display: inline-flex; align-items: center; }
+.list-view > .quick-btn { font-size: var(--fs-sm, 12.5px); }
+.list-view-x { border: 0; background: none; color: var(--muted); padding: 0 4px; cursor: pointer; font-size: 14px; min-height: 0; }
 .list-view-x:hover { color: var(--text); }
-.list-view-save { height: 28px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--r, 6px); background: none; color: var(--muted);
+.list-view-save { height: 32px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--r, 6px); background: none; color: var(--muted);
   font: 500 var(--fs-sm, 12.5px) var(--font); cursor: pointer; min-height: 0; }
 .list-view-save:hover { color: var(--text); border-color: var(--muted); }
 .list-view-form { display: inline-flex; gap: 6px; align-items: center; }
-.list-view-form input { height: 28px; width: 170px; padding: 0 8px; font-size: var(--fs-sm, 12.5px); }
+.list-view-form input { height: 32px; width: 170px; padding: 0 8px; font-size: var(--fs-sm, 12.5px); }
 .list-display .list-filter-pop { left: auto; right: 0; }
 .table tr.list-group th { padding: 7px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border-soft); text-transform: none; letter-spacing: 0;
   font-size: 13px; font-weight: 600; color: var(--text); text-align: left; }
@@ -1546,7 +1549,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 /* Fingers: small buttons are easier to hit. Chips grow; small icons look the same but answer to a tap just around them. */
 @media (pointer: coarse) {
   .rt-bar button { min-width: 38px; height: 38px; }
-  .os-chip, .list-view > button[data-view], .list-view-save { height: 36px; }
+  .quick-btn, .list-view-save { height: 38px; }
   :where(.icon-btn, .copy-btn, .fav, .os-prop-edit, .os-rel-add, .org-x) { position: relative; }
   :where(.icon-btn, .copy-btn:not(.copied), .fav, .os-prop-edit, .os-rel-add, .org-x)::after {
     content: ""; position: absolute; inset: min(0px, (100% - var(--tap, 38px)) / 2); }

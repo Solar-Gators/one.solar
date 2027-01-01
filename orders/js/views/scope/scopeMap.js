@@ -4,6 +4,7 @@
  * taken back. Phones open on the list. The panel and its forms: panel.js. The drawing's sums: ../../scope/shape.js.
  */
 import { esc, fmtDate, fmtDateTime, moreMenu } from '../../ui.js';
+import { quickButton } from '../../viewBar.js';
 import { ask } from '../../../../shared/ask.js';
 import { toast } from '../../../../shared/toast.js';
 import { appUrl } from '../../../../shared/onesolar.js';
@@ -102,7 +103,7 @@ export async function renderScope(el, ctx) {
   }
   const count = (k) => data.topics.filter(QUICK[k][1]).length;
   const bar = (extra = '') => `<div class="sm-bar"><div class="sm-find"><input type="search" data-q placeholder="Find a topic, a part or a job" aria-label="Find on the map" role="combobox" aria-expanded="false" aria-controls="sm-hits" autocomplete="off" spellcheck="false" value="${esc(S.q)}"><div class="sm-hits" id="sm-hits" role="listbox" aria-label="Topics" hidden></div></div>
-    <div class="sm-quick" role="group" aria-label="Show only">${Object.keys(QUICK).filter((k) => QUICK[k][2]()).map((k) => `<button type="button" data-quick="${k}" aria-pressed="${S.quick === k}">${QUICK[k][0]} <b>${count(k)}</b></button>`).join('')}</div>${extra}</div>`;
+    <div class="sm-quick" role="group" aria-label="Show only">${Object.keys(QUICK).filter((k) => QUICK[k][2]()).map((k) => quickButton(QUICK[k][0], { n: count(k), on: S.quick === k, attrs: `data-quick="${k}"` })).join('')}</div>${extra}</div>`;
 
   /** Where a label goes; one at the edge stays whole. */
   const spot = (t) => `left:${(((Math.max(VIEW.x + widthOf(t) / 2 + 4, Math.min(VIEW.x + VIEW.w - widthOf(t) / 2 - 4, t.x)) - VIEW.x) / VIEW.w) * 100).toFixed(2)}%;top:${(((t.y - VIEW.y) / VIEW.h) * 100).toFixed(2)}%`;

@@ -9,6 +9,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, askText, renderRichText, todayISO } from '../../ui.js';
+import { quickButton } from '../../viewBar.js';
 import { ask } from '../../../../shared/ask.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, peopleWords } from '../../events/core.js';
@@ -692,8 +693,8 @@ function sheetTab(box, data, ctx) {
     }).join('')}</ul></section>` : ''}
     <section class="card">
       <div class="card-head"><h2>${runs ? 'What members see' : 'Shifts'}</h2>
-        <div class="ev-chips"><button type="button" class="ev-chip${onlyOpen ? ' is-on' : ''}" data-only-open aria-pressed="${onlyOpen}">Only ones with room</button>
-        <button type="button" class="ev-chip${onlyMine ? ' is-on' : ''}" data-only-mine aria-pressed="${onlyMine}">Only mine</button>
+        <div class="ev-chips">${quickButton('Only ones with room', { on: onlyOpen, attrs: 'data-only-open' })}
+        ${quickButton('Only mine', { on: onlyMine, attrs: 'data-only-mine' })}
         ${forCalendar.length ? '<button type="button" class="btn btn-sm" data-calendar>Add my shifts to my calendar</button>' : ''}</div></div>
       <p class="hint">${[rule, s.per_member_min ? `Asked: at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each (you have ${holding}).` : '',
         s.per_member_max ? `At most ${s.per_member_max} each.` : '', s.cancel_cutoff_h ? `Cancel up to ${s.cancel_cutoff_h} h before; after that, ask the organizers${s.allow_swaps ? ' or give it to someone' : ''}.` : ''].filter(Boolean).map(esc).join(' ')}</p>

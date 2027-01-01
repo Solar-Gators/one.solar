@@ -18,7 +18,7 @@
  * rememberedGroup); bindListBar's onGroup(value) is called when it changes. usual: the grouping the button doesn't name.
  */
 import { esc } from './ui.js';
-import { bindViewBar, filtersOn, sayView, viewBar, viewField } from './viewBar.js';
+import { bindViewBar, filtersOn, quickButton, sayView, viewBar, viewField } from './viewBar.js';
 
 const KEY = (id) => `onesolar:list:${id}`;
 const VIEWS = (id) => `onesolar:views:${id}`;
@@ -61,7 +61,7 @@ function viewsHTML(id, views, count, values, filters) {
   const on = filters.some((f) => values[f.key]);
   const matched = all.some((v) => same(v.values, current));
   return `<div class="list-views" role="group" aria-label="Views" data-list-views>
-      ${all.map((v) => `<span class="list-view${v.saved ? ' is-saved' : ''}"><button type="button" data-view="${esc(v.key)}" aria-pressed="${same(v.values, current)}">${esc(v.label)}${count ? `<span class="list-view-n">${count(v.values)}</span>` : ''}</button>${v.saved ? `<button type="button" class="list-view-x" data-unview="${esc(v.key)}" aria-label="Delete the ${esc(v.label)} view" title="Delete this view">×</button>` : ''}</span>`).join('')}
+      ${all.map((v) => `<span class="list-view${v.saved ? ' is-saved' : ''}">${quickButton(v.label, { n: count?.(v.values), on: same(v.values, current), attrs: `data-view="${esc(v.key)}"` })}${v.saved ? `<button type="button" class="list-view-x" data-unview="${esc(v.key)}" aria-label="Delete the ${esc(v.label)} view" title="Delete this view">×</button>` : ''}</span>`).join('')}
       ${on && !matched ? '<button type="button" class="list-view-save" data-view-save>+ Save view</button>' : ''}
     </div>`;
 }

@@ -23,11 +23,6 @@ main.container:has(> .scope-page) { max-width: 1360px; }
 .sm-hits p { margin: 8px; }
 .sm-hits mark { padding: 0 1px; border-radius: 2px; background: var(--st-warning-bg); color: var(--st-warning-fg); }
 .sm-quick { display: flex; flex-wrap: wrap; gap: 6px; }
-.sm-quick button { display: inline-flex; align-items: center; gap: 6px; height: 34px; min-height: 0; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
-.sm-quick button:hover { background: var(--surface-2); }
-.sm-quick button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--surface); }
-.sm-quick b { font-weight: 600; color: var(--muted); }
-.sm-quick [aria-pressed="true"] b { color: inherit; }
 .sm-group { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 auto; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .sm-group select { width: auto; }
 .sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 0 0 10px; font-size: 13px; }
@@ -133,7 +128,7 @@ a.sm-link:hover { border-color: var(--control-border, var(--muted)); background:
   .sm-bar { gap: 8px; }
   .sm-find { flex-basis: 100%; max-width: none; }
   .sm-quick { width: 100%; }
-  .sm-quick button { flex: none; height: 38px; }
+  .sm-quick button { height: 38px; }
   .sm-group { margin: 0; width: 100%; }
   .sm-group select { flex: 1; }
   .sm-row { grid-template-columns: 1fr auto; padding: 11px 14px; min-height: 58px; }

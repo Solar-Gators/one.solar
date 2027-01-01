@@ -1363,15 +1363,9 @@ td > .pm-list-space { min-width: 124px; font-weight: inherit; text-align: left; 
 .pm-t-under .is-amber { color: var(--st-warning-fg); }
 .pm-t-under .is-dead { text-decoration: line-through; }
 .pm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.pm-quick button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
-.pm-quick button:hover { background: var(--surface-2); }
-.pm-quick button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--surface); }
-.pm-quick button[aria-pressed="true"] b { color: inherit; }
 .pm-bl-hint { margin: 0 0 8px; }
 .pm-nochannel p { margin: 0; }
-.pm-quick .pm-quick-clear { border-color: transparent; background: none; color: var(--blue); }
-.pm-quick b { font-weight: 600; color: var(--muted); }
-.pm-quick .is-late:not([aria-pressed="true"]) b:not(.is-zero) { color: var(--st-danger-fg); }
+.pm-quick-clear { height: 32px; min-height: 0; padding: 0 12px; border: 0; background: none; color: var(--blue); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
 .pm-nums a.is-late { color: var(--st-danger-fg); }
 .pm-upd-text { margin-top: 6px; font-size: 13.5px; overflow-wrap: anywhere; }
 .pm-health { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; border: 0; }

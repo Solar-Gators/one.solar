@@ -10,6 +10,7 @@ import { auth } from '../auth.js';
 import { supabase } from '../supabase.js';
 import { esc, fmtDate, fmtMoney, plainText, errorBox, askText } from '../ui.js';
 import { updateRows } from '../updateRows.js';
+import { quickButton } from '../viewBar.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../easyMoves.js';
 import { ev } from '../events/api.js';
 import { appUrl } from '../../../shared/onesolar.js';
@@ -153,7 +154,7 @@ export async function renderOsInbox(el, { params }) {
     const shown = visible();
     picked = Math.min(picked, Math.max(shown.length - 1, 0));
     const sel = shown[picked];
-    const chip = (key, label, n) => `<button type="button" class="os-chip" data-filter="${esc(key)}" aria-pressed="${filter === key}">${esc(label)}${n ? ` <span class="os-chip-n">${n}</span>` : ''}</button>`;
+    const chip = (key, label, n) => quickButton(label, { n: n || undefined, on: filter === key, attrs: `data-filter="${esc(key)}"`, cls: 'os-chip' });
     el.innerHTML = `
       <div class="page-header"><div><h1>Inbox</h1></div></div>
       <nav class="page-tabs" aria-label="Inbox">${tabs()}</nav>
