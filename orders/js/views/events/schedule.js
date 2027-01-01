@@ -25,6 +25,7 @@ import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from 
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { figures } from '../../../../shared/look.js';
+import { offerPush } from '../../../../shared/push.js';
 import { teamsField, bindTeamsField } from './join.js';
 import { TEAMS_SINCE } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';

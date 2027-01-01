@@ -279,7 +279,7 @@ moved to later is announced again at its new time. Without
 [`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql) and `cron_send_notifications.sql` it only goes out when
 someone happens to have one.solar open, so it can be late or not go out at all. It's never sent once the event has started.
 
-**Shifts and availability polls** (`event_schedule`): a poll or schedule that opens, a reminder a day
+**Shifts** (`event_schedule`) and **Availability polls** (`event_poll`, apart since 189, each with its own ticks and words): a poll or schedule that opens, a reminder a day
 before a poll's deadline (to those who haven't answered) and a day before a shift, being put on / moved / taken off
 a shift, a cancelled or moved shift, a waitlist place, a shift offered to you, and (to organizers) sign-ups to
 approve and "can't make it". Admin → Notifications turns it off or changes the wording. The timed ones run when
@@ -287,8 +287,8 @@ someone opens Events (at most every 15 minutes); [`supabase/ops/cron_events.sql`
 optionally runs them every 15 minutes from the database.
 
 **On Teams** (`187_events_on_teams.sql`): event invitations (also moved, cancelled, back on, *Are you coming?*) and shifts and
-polls can go out on Teams as well as by email. It's off until an Admin ticks **Teams** for *Event invitations* or *Shifts and
-availability polls* in Admin → Notifications; then each person can turn it off for themselves in My account. The card has the
+polls can go out on Teams as well as by email. It's off until an Admin ticks **Teams** for *Event invitations*, *Shifts* or
+*Availability polls* in Admin → Notifications; then each person can turn it off for themselves in My account. The card has the
 day, time and place under each other and a button that opens it. Messages about events go to Teams twenty in five minutes
 ([why](MAINTAINING.md#2b-teams-and-optionally-email-with-power-automate)), so an invitation to 60 people takes about ten
 minutes there; the emails all go at once. One that stopped being true while it waited isn't sent.

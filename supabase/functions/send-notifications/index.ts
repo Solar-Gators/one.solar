@@ -30,7 +30,7 @@
  * That means "Verify JWT" can be off for this function: it checks callers itself (the scheduled job has
  * no sign-in to send).
  *
- * Deploy: see docs/MAINTAINING.md → "Email & Teams notifications".
+ * Deploy: see docs/MAINTAINING.md → "Email, Teams & push notifications".
  * This file has no imports at the top so it can also be loaded by the Node tests.
  */
 

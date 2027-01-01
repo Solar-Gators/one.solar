@@ -239,7 +239,7 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 
 `npm test` (`tests/rpc.test.mjs`) fails if a callable function gets a second version, if any callable signature changes without updating `tests/rpc-signatures.json` (`node tests/rpc.test.mjs --update`), or if any call in the website names a missing argument or function. It also fails if signed-in accounts can call a function that nothing on the site uses: Supabase lets every account run every new function, so close a helper with `revoke execute on function … from public, anon, authenticated;` in the migration that makes it (094 did this for the older ones).
 
-## Email & Teams notifications
+## Email, Teams & push notifications
 
 How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. The log on that page shows each message.
 
@@ -325,8 +325,27 @@ be lost unseen. Messages about events (invitations, shifts, polls, reminders) th
 messages of any kind went out in the last 5 minutes; the others wait for the sender's next run (`claim_notifications`, 187). That
 needs the schedule in step 3. Every other message goes out at once, as before.
 
+### 2c. Push notifications
+
+They need no account, no key to copy and no secret: the sender makes its signing key the first time it runs and keeps it in the database (`push_keys`, which no person and no AI can read). It's part of the encrypted nightly backup, so a restored site keeps its devices.
+
+**After the update that brings them (189):** paste the new `index.ts` into the function and deploy it, as in step 1. Until then email and Teams go on as before and a push waits. The order doesn't matter.
+
+**Try it before the team gets it.** While **Push notifications** is off in Admin → Notifications, only Admins see it:
+1. On each phone or computer you want to try: open **My account**, scroll to **Notifications**, and press **Turn on**. On an iPhone or iPad first put one.solar on the Home Screen (the page shows how, with pictures) and do it in there.
+2. **Admin → one.solar → Notifications → Try it → Push.** Every device of yours gets "It works". Tap it: My account opens.
+3. Lock the phone and send another one, to see what shows on a locked screen.
+4. Turn the switch on and **Save**. Nobody gets a push until they turn it on for a device of their own; they are asked once, when it helps.
+
+To stop all of them, turn the switch off. People keep their devices for when it's turned on again.
+
+- **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added.
+- **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself.
+- **In the log** each device is a line: "Push", with the device's name. "sent" means the push service took it.
+- **Replacing the key** (only if the database was seen by someone who shouldn't have): empty `push_keys` in the SQL Editor (`delete from push_keys;`) and leave `push_devices`. The sender makes a new key, and each device takes it by itself within a day of one.solar being opened there.
+
 ### 3. Turn it on
-1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams per event, and **Save**.
+1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams / push per event, and **Save**.
 2. Click **Send me a test email** and **Send me a test Teams message**. Setup problems (missing secret, wrong password, flow error) show right there and in **Recent messages**.
 
 3. **Schedule the sender (recommended; needed for the alumni hub):** "Needs your approval" messages wait (30 minutes by default, Admin → one.solar → Notifications) so a CE approving their own order doesn't notify the others; the schedule is what sends the ones still waiting, and it retries failed messages. Alumni can't start the sender themselves (only team members can), so their messages to contacts go out on this schedule, within 5 minutes.

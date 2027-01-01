@@ -456,7 +456,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           control: `<input type="url" id="n-site" value="${esc(state.siteUrl)}" placeholder="https://one.ufsolargators.org/orders/" aria-describedby="n-site-line">` }),
         about(`<p>Delayed messages go out the next time the sender runs, so it should be scheduled to run every 5–10 minutes in Supabase (Integrations → Cron).</p>
           <p>Sending needs a one-time setup in Supabase (email account and/or a Power Automate flow for Teams).
-          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email &amp; Teams notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes'),
+          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email, Teams &amp; push notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes'),
       ])}
       ${setGroup('Try it', [
         setRow({ name: 'Send yourself a test message', line: `To ${esc(auth.user.email)}. Shows any setup problem.`,

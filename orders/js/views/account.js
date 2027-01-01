@@ -412,7 +412,7 @@ async function pushCard(box, notify) {
       ${notify.enabled && notify.push.on ? '' : '<p class="muted small">Only Admins see this until push notifications are turned on for the team (<a href="../admin/#/admin/notifications">Admin, Notifications</a>). You can turn it on here and send yourself a test there.</p>'}
       ${s.needs === 'app' ? `<p>On an ${d.ipad ? 'iPad' : 'iPhone'} they only work from the app on your Home Screen${d.old ? ', with iOS 16.4 or newer' : ''}:</p>${stepsHtml(how)}${how.way === 'steps' ? '<p class="muted small">Then come back here in the app and turn them on.</p>' : ''}` : ''}
       <ul class="push-list">${here}${s.devices.filter((x) => !x.here).map((x) => row(x.name, `since ${fmtDate(x.since)}`, `<button type="button" class="btn" data-push-remove="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button>`)).join('')}</ul>
-      ${s.needs !== 'app' && canInstall() ? '<button type="button" class="btn btn-ghost" data-get-app>Get the app</button>' : ''}
+      ${s.needs !== 'app' && canInstall() ? '<button type="button" class="btn" data-get-app>Get the app</button>' : ''}
       <p class="muted small" role="status"></p>`;
   };
   box.addEventListener('click', async (e) => {
