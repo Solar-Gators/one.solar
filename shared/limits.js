@@ -10,7 +10,7 @@ export const LIMITS = {
   budget_near: { standard: 80, min: 1, max: 100, unit: '%', name: 'Budget nearly used up', line: 'How much of it is used' },
   update_missing: { standard: 14, min: 1, max: 180, unit: 'days', name: 'Update missing', line: 'How long after the last one' },
   no_subsystem: { standard: 14, min: 0, max: 180, unit: 'days', name: 'No subsystem yet', line: 'How long after someone joined' },
-  messages_stopped: { standard: 1, min: 0, max: 30, unit: 'days', name: 'Scheduled messages stopped', line: 'How long after they last went out. 0 is never' },
+  messages_stopped: { standard: 1, min: 0, max: 30, unit: 'days', name: 'Scheduled messages stopped', line: 'How long after the schedule last ran. 0 is never' },
   files_stopped: { standard: 14, min: 0, max: 180, unit: 'days', name: 'SharePoint list stopped', line: 'How long after the last update of the list. 0 is never' },
 };
 const KEY = 'onesolar.limits';   // remembered, so a page that has to ask for them is right at once the next time
