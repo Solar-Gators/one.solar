@@ -588,7 +588,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
         if (state.siteUrl && !/^https?:\/\/\S+$/.test(state.siteUrl)) throw new Error('The website address must start with https://');
         const wrong = push && events.find((ev) => notAllowed(ev.key).length);
         if (wrong) throw new Error(`The push text of "${wrong.label}" uses {${notAllowed(wrong.key)[0]}}. A push can show on a locked screen, so that word isn't allowed in it.`);
-        const empty = push && events.find((ev) => !pushText(ev.key, 'title').trim());
+        const empty = push && events.find((ev) => !ev.noPush && !pushText(ev.key, 'title').trim());
         if (empty) throw new Error(`Give the push notification of "${empty.label}" a title.`);
         await api.updateSettings('notifications', { ...saved, ...state });
         await reloadConfig();
