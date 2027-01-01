@@ -161,7 +161,7 @@ const since = (x) => `<span class="oj-step">${!x.l ? stepTag(x.r) : x.days === n
 const nextButton = (x, { may }) => {
   const step = x.l && nextStep(x.l);
   const allowed = step && !step.onRequest && (step.key === 'paid_back' ? may.pays : x.l.kind === 'own' ? may.own : may.steps);
-  if (allowed) return `<button type="button" class="btn btn-sm" data-next="${esc(step.key)}" data-key="${esc(x.l.key)}" aria-label="${esc(`${step.label}: ${lineName(x.l)}`)}">${esc(step.label)}</button>`;
+  if (allowed) return `<button type="button" class="btn btn-sm" data-step="${esc(step.key)}" data-key="${esc(x.l.key)}" aria-label="${esc(`${step.label}: ${lineName(x.l)}`)}">${esc(step.label)}</button>`;
   if (x.l?.kind === 'own') return '';
   return openButton(x.r, x.group === 'ready' && may.orders ? 'Open to order' : 'Open');
 };
@@ -205,14 +205,14 @@ function bindSteps(el, queue, rerender) {
     toast(`${lineName(l)}: ${stepOf(to).label}.`, 'ok', { undo: () => api.savePurchase(l.purchaseId, { dept_status: was }).then(rerender).catch(fail) });
   };
   el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-next], [data-all-next]');
+    const b = e.target.closest('[data-step], [data-all-next]');
     if (!b) return;
     b.disabled = true;   // a second click waits for the first
     const l = queue.find((x) => x.l?.key === b.dataset.key)?.l;
     try {
       if (b.hasAttribute('data-all-next')) await runSeveral('step', queue.filter((x) => x.group === 'to_submit' && (only !== 'soon' || neededSoon(x.r))).map((x) => x.l), { rerender, showError: fail });
-      else if (b.dataset.next === 'paid_back') await payBack(l, { rerender });
-      else await move(l, b.dataset.next);
+      else if (b.dataset.step === 'paid_back') await payBack(l, { rerender });
+      else await move(l, b.dataset.step);
     } catch (err) {
       fail(err);
     }

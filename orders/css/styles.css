@@ -2439,7 +2439,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .is-moving .oj-cells { grid-template-columns: 200px 92px 108px 92px; }
 .is-approve .oj-cells { grid-template-columns: 176px 108px 96px 72px; }
 .is-approve.has-budget .oj-cells { grid-template-columns: 150px 100px 150px 90px 68px; }
-.is-buy .oj-cells { grid-template-columns: 150px 92px 108px 86px 116px; }
+.is-buy .oj-cells { grid-template-columns: 150px 88px 108px 86px 120px; }
 .is-way .oj-cells { grid-template-columns: 150px 108px 96px 92px; }
 .is-todo .oj-cells { grid-template-columns: 108px 80px; }
 .oj-money { text-align: right; font-weight: 600; white-space: nowrap; }
@@ -2454,7 +2454,7 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 :is(.oj-row, .os-next) .step-select { background-image: var(--chevron); background-repeat: no-repeat; background-position: right 9px center; background-size: 12px; }
 .oj-since { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .oj-since.is-late { color: var(--amber); font-weight: 600; }
-.is-buy .oj-act .btn { white-space: nowrap; }
+.is-buy .oj-act .btn { height: auto; white-space: normal; overflow-wrap: anywhere; text-align: center; text-wrap: balance; line-height: 1.25; }   /* a step can have a long name */
 .oj-note { display: inline-flex; color: var(--muted); }
 button.oj-note { padding: 4px; margin: -4px 0; border: 0; border-radius: 6px; background: none; cursor: pointer; opacity: .55; }
 button.oj-note.has-note { color: var(--blue); opacity: 1; }
@@ -2469,6 +2469,7 @@ button.oj-note:is(:hover, :focus-visible) { background: var(--row-hover); opacit
 .oj-head.is-plain h2 .muted { font-size: inherit; font-weight: inherit; }
 .oj-quick { margin: 8px 0 0; }
 .oj-quick:empty { display: none; }
+.page-header > div:has(> .oj-quick) { min-width: 0; }   /* on a phone the row scrolls, not the page */
 .oj-head > :last-child:not(h2) { margin-left: auto; }
 .oj-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .oj-bar label { display: inline-flex; align-items: center; gap: 6px; }
@@ -2484,7 +2485,7 @@ button.oj-note:is(:hover, :focus-visible) { background: var(--row-hover); opacit
 .home-foot details { flex: 1; }
 .oj-how { width: 100%; max-width: 720px; margin: 20px auto 0; }
 .home-foot .oj-how { margin: 14px 0 0; }
-@container (min-width: 901px) and (max-width: 1040px) { .is-buy .oj-cells { grid-template-columns: 116px 80px 104px 86px 116px; gap: 10px; } }   /* the title keeps its room */
+@container (min-width: 901px) and (max-width: 1040px) { .is-buy .oj-cells { grid-template-columns: 116px 80px 104px 86px 120px; gap: 10px; } }   /* the title keeps its room */
 @container (max-width: 900px) {   /* narrow: the cells under the title, the button beside it */
   .oj-row { grid-template-columns: 32px minmax(0, 1fr); padding: 12px 14px; }
   .oj-tile { align-self: start; }
