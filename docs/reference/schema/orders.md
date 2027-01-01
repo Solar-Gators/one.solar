@@ -257,7 +257,7 @@ Triggers: season_plan_money
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
-- `os_notice_request` · 179:194
+- `os_notice_request` · 179:194, changed later
 - `os_request_saved` · 164:267
 - `request_item_link` · 142:663
 - `requests_fill_subsystem` · 146:459

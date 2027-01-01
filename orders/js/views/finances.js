@@ -497,8 +497,8 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
   let steps = STEPS.map((x) => ({ ...x }));
   let shownTo = config.ledger?.showStepsInOrders || 'finances';
   const canShow = Number(config.schemaVersion) >= 49;
-  // 196: when it has been at the department too long, and the words of the Queue's "Copy a reminder"
-  const canRemind = Number(config.schemaVersion) >= 196;
+  // 197: when it has been at the department too long, and the words of the Queue's "Copy a reminder"
+  const canRemind = Number(config.schemaVersion) >= 197;
   let late = String(limit('dept_late')), reminder = config.ledger?.reminder || REMINDER;
   // The steps a request's status sets: Orders calls them by its own status names (Admin → Appearance).
   const ORDERS_NAME = { ordered: 'Ordered', received: 'Received', cancelled: 'Cancelled' };

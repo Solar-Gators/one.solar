@@ -1,4 +1,4 @@
-select public.migration_begin(195);
+select public.migration_begin(196);
 
 -- =============================================================================
 -- What we agreed (a meeting's work and decisions), and Jobs for this day
@@ -409,4 +409,4 @@ select public.ai_abilities_add($j$[
  {"name":"workbench_free_jobs","app":"projects","kind":"read","title":"Jobs this person could take","description":"Jobs nobody has: those picked for today's workday, or a few of their own subsystem. To take one, update_item with them as assignee.","words":"job for today nothing to do free take workday help","props":{"event":{"type":"string","maxLength":120,"description":"A workday: its id or whole title"}}}
 ]$j$);
 
-select public.migration_done(195, '195_meeting_work.sql');
+select public.migration_done(196, '196_meeting_work.sql');

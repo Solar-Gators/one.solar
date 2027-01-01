@@ -346,7 +346,7 @@ async function renderSettings(el, { config, rerender, reloadConfig }, part) {
       <div class="form-actions sticky-actions">
         <button type="submit" class="btn btn-primary">Save dropdowns &amp; rules</button>
       </div>
-    </form>${limitsReady(config) ? `<div class="card set-card" data-limits>${setGroup('When a warning shows', limitRows(config, ['needed_soon', 'delivery_late', ...(Number(config.schemaVersion) >= 196 && auth.can('finances.edit') ? ['dept_late'] : [])]), { spot: 'order-warnings' })}</div>` : ''}`;
+    </form>${limitsReady(config) ? `<div class="card set-card" data-limits>${setGroup('When a warning shows', limitRows(config, ['needed_soon', 'delivery_late', ...(Number(config.schemaVersion) >= 197 && auth.can('finances.edit') ? ['dept_late'] : [])]), { spot: 'order-warnings' })}</div>` : ''}`;
 
   // 043: only an Admin changes who can sign up.
   const domainsLocked = Number(general.schemaVersion) >= 43 && !auth.hasRole('admin');

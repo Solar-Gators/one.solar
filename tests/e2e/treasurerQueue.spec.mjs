@@ -63,7 +63,7 @@ test('one order from approved to arrived: seven clicks, all on one page', async 
   expect(problems).toEqual([]);
 });
 
-test('196: what the department has had too long is amber, with a reminder to copy; nothing is said without a day', async ({ page }) => {
+test('197: what the department has had too long is amber, with a reminder to copy; nothing is said without a day', async ({ page }) => {
   await team(page);
   await sql(page, `update finance_purchases set sent_on = os_today() - 3 where dept_status = 'sent'`);
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
@@ -110,7 +110,7 @@ test('purchases added in Finances go their whole way here, Undo takes a step bac
   await expect(row(page, 'Glue run')).toBeVisible();
 
   await expect(page.locator('#owed h2')).toContainText('1 from an earlier season');
-  await page.getByRole('button', { name: 'Mark handed in: Old gas' }).click();   // 196
+  await page.getByRole('button', { name: 'Mark handed in: Old gas' }).click();   // 197
   await expect(row(page, 'Old gas')).toContainText('handed in');
   await page.getByRole('button', { name: 'Mark paid back: Old gas' }).click();
   await expect(page.locator('#owed .oj-row')).toHaveCount(1);

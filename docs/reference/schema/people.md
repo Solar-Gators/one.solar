@@ -115,7 +115,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
 - `limit_rules()` → jsonb · 199:36
-- `limits_check(p jsonb)` → void · 199:41 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage` / `site.admin`
+- `limits_check(p jsonb)` → void · 199:41 · needs `settings.edit` / `finances.edit` / `inventory.manage` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage` / `site.admin`
 - `my_first_week()` → jsonb · 118:34
 - `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
@@ -222,7 +222,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `settings_rule_without_category()` → text · 191:129
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39
-- `validate_ledger_settings(value jsonb)` → void · 025:51
+- `validate_ledger_settings(value jsonb)` → void · 025:51, changed later
 - `validate_onesolar_settings(value jsonb)` → void · 029:15, changed later
 - `validate_sign_in_page_settings(p jsonb)` → void · 188:19
 

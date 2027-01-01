@@ -18,7 +18,7 @@ export function stateOf(p) {
   }
   if (p.paid_back_on) return { text: `Paid back ${fmtDate(p.paid_back_on).replace(/, \d{4}$/, '')}`, tone: 'teal' };
   if (!p.receipt) return { text: 'No receipt yet', tone: 'amber', needs: true };
-  if (p.handed_in_on && !p.team_card) return { text: `With the department since ${fmtDate(p.handed_in_on).replace(/, \d{4}$/, '')}`, tone: 'blue' };   // 196
+  if (p.handed_in_on && !p.team_card) return { text: `With the department since ${fmtDate(p.handed_in_on).replace(/, \d{4}$/, '')}`, tone: 'blue' };   // 197
   return p.team_card ? { text: 'Team card', tone: 'gray' } : null;
 }
 export const stateChips = (p) => {
@@ -59,7 +59,7 @@ export const purchaseOf = (r, owed = null) => ({
   owed: r.team_card || r.paid_back_on || r.status !== STATUS.RECEIVED ? 0 : owed ?? r.total,
 });
 
-/** Who is owed what: [{ person, name, ready: [purchases], amount, toHandIn: [those of them the department doesn't have yet (196)], missing: [without a receipt], missingAmount }], the most first. */
+/** Who is owed what: [{ person, name, ready: [purchases], amount, toHandIn: [those of them the department doesn't have yet (197)], missing: [without a receipt], missingAmount }], the most first. */
 export function owedTo(purchases) {
   const by = new Map();
   for (const p of purchases) {

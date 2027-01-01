@@ -71,7 +71,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `delete_purchase(id uuid)` → void · 047:122 · needs `finances.edit`
 - `delete_trip(id uuid)` → void · 172:682 · needs `finances.edit`
 - `finance_refunds()` → jsonb · 144:51 · The same for Finances (and what an AI reads for someone who sees Finances): [{ id, request_id, number, status…
-- `mark_handed_in(ids uuid[], on date)` → jsonb · 196:44 · needs `finances.edit`
+- `mark_handed_in(ids uuid[], on date)` → jsonb · 197:44 · needs `finances.edit`
 - `mark_paid_back(id uuid, on date, amount numeric)` → jsonb · 172:184 · needs `finances.edit`
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
@@ -96,13 +96,13 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trip_add(once uuid, trip uuid, p jsonb)` → jsonb · 172:839
 - `trip_add_receipt(id uuid, path text, file_name text, size bigint, mime text)` → uuid · 172:945
 - `trip_change(id uuid, p jsonb, seen timestamptz)` → jsonb · 172:883
-- `trip_mine()` → jsonb · 172:722
+- `trip_mine()` → jsonb · 172:722, changed later
 - `trip_pay_back(trip uuid, person uuid, on date, amount numeric)` → jsonb · 172:978 · needs `finances.edit`
 - `trip_pay_back_undo(ids uuid[])` → void · 172:1011 · needs `finances.edit`
 - `trip_put_back(id uuid)` → jsonb · 172:921
 - `trip_remove(id uuid)` → void · 172:903
 - `trips_open()` → jsonb · 172:712
-- `undo_handed_in(ids uuid[])` → void · 196:76 · needs `finances.edit`
+- `undo_handed_in(ids uuid[])` → void · 197:76 · needs `finances.edit`
 - `undo_paid_back(id uuid)` → void · 172:1084 · needs `finances.edit`
 
 ## Helpers, only used inside the database (27)
@@ -120,7 +120,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `org_budget_line_of(name text)` → text · 146:164
 - `org_budget_line_renamed(old text, new text, both bool, kept jsonb)` → text · 172:1529
 - `os_budget_names(season text)` → SETOF text · 192:102
-- `purchase_waits_for(step text)` → text · 196:12
+- `purchase_waits_for(step text)` → text · 197:12
 - `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:21 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines…
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
@@ -139,7 +139,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 
 - `already_paid_is_here` · 149:24
 - `budgets_keep` · 125:83 · 095, plus: someone who can't see the amounts saves the approval rules; the budgets stay as they are
-- `keep_sent_day` · 196:16
+- `keep_sent_day` · 197:16
 - `keep_workflow_open` · 125:56
 - `notify_purchase_step` · 049:65 · "Purchasing step changed": tell the requester and watchers (when they're allowed to see steps).
 - `requests_fill_budget_line` · 079:188

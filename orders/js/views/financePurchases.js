@@ -70,7 +70,7 @@ export async function payBack(l, s, on = todayISO()) {
     toast(err.message, 'bad');
   }
 }
-/** 196: what people paid for themselves was handed in to the department. list: lines; or requests as { id }. */
+/** 197: what people paid for themselves was handed in to the department. list: lines; or requests as { id }. */
 export async function handIn(list, s, on = todayISO(), clear = () => {}) {
   const ids = list.map((l) => l.request?.id || l.id);
   try {
@@ -149,7 +149,7 @@ export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 
  * cols: which columns, in order: pick, name, category, status, date, cost, next. tile: with the vendor's letters in front.
  */
 export function purchaseRow(l, s, { cols, on = false, tile = false }) {
-  const there = atDeptSince(l);   // 196: since when the department has it
+  const there = atDeptSince(l);   // 197: since when the department has it
   const since = there && `${l.pay ? 'handed in' : 'sent'} ${day(there)}`;
   const about = [l.number, l.pay ? `${l.request.paid_by_name || 'Someone'} paid` : vendorOf(l), since, forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
   const cell = {

@@ -5,20 +5,20 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [People's own AI](ai.md) | 5 | 1002 |
+| [People's own AI](ai.md) | 5 | 1012 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 38 |
 | [CE Scope Map](scope.md) | 2 | 31 |
-| [Workbench](workbench.md) | 40 | 190 |
-| [Events](events.md) | 22 | 113 |
+| [Workbench](workbench.md) | 41 | 194 |
+| [Events](events.md) | 23 | 123 |
 | [Solar Evals](evals.md) | 14 | 84 |
 | [Inventory](inventory.md) | 17 | 61 |
-| [Alumni hub](alumni.md) | 9 | 61 |
-| [Sponsors](sponsors.md) | 4 | 34 |
-| [Finances](finances.md) | 9 | 79 |
+| [Alumni hub](alumni.md) | 9 | 62 |
+| [Sponsors](sponsors.md) | 4 | 37 |
+| [Finances](finances.md) | 9 | 83 |
 | [People, roles and settings](people.md) | 17 | 142 |
 | [Orders](orders.md) | 21 | 137 |
-| [Shared by every app](shared.md) | 19 | 146 |
+| [Shared by every app](shared.md) | 19 | 151 |
 
 **How to read a page**
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.

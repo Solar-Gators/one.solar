@@ -101,7 +101,7 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await expect(owed.locator('h2')).toHaveText(/Owed to people\s+\$42\.50/);
   await expect(owed.locator('.oj-row')).toContainText('Pat Payer paid');
   await expect(page.locator('[data-tab-count="treasurer"]')).toBeHidden();
-  await owed.getByRole('button', { name: 'Mark handed in: Shop rags' }).click();   // 196
+  await owed.getByRole('button', { name: 'Mark handed in: Shop rags' }).click();   // 197
   await owed.getByRole('button', { name: 'Mark paid back: Shop rags' }).click();
   await expect(page.locator('.os-toast')).toContainText('Pat Payer was paid back $42.50');
   await expect(owed).toBeEmpty();

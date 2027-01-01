@@ -88,7 +88,7 @@ await test('sent back, rejected and cancelled: where it stopped, and the words s
   assert.match(nextWords(late).html, /Sold out/);
 });
 
-await test('its receipt was handed in (196): the department has it since then, and there is nothing left to do', () => {
+await test('its receipt was handed in (197): the department has it since then, and there is nothing left to do', () => {
   const r = make({ status: 'Received', already_paid: true, approvals: [said('Lee Lead', 'approve')], order: { order_date: day(-5) }, handed_in_on: day(-2) });
   assert.deepEqual(names(r), ['Sent', 'Approved', 'With the department', 'Paid back']);
   assert.equal(steps(r).now, 'dept');

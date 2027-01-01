@@ -129,8 +129,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       purchaseId: p?.id || null,
       description: r.title || 'Untitled request',
       number: r.request_number,
-      sentOn: p?.sent_on,   // 196: the day it went to the department; undefined where the database doesn't keep it
-      handedOn: r.handed_in_on,   // 196: the day what somebody paid for themself was handed in there
+      sentOn: p?.sent_on,   // 197: the day it went to the department; undefined where the database doesn't keep it
+      handedOn: r.handed_in_on,   // 197: the day what somebody paid for themself was handed in there
       amount: num(r.total),
       refunded,
       pay,   // '' for what the team ordered; else 'owed', 'back' (paid back), 'none' (the shop refunded it all) or 'card' (172: the team's card, so nobody is owed)
@@ -351,7 +351,7 @@ const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === 
 /**
  * The step after the one a line is at: { key, label, onRequest }, or null when there's none. Hidden steps are skipped.
  * onRequest: a site request is ordered and received on the request itself (it records the date and ticket number).
- * 'paid_back' isn't a step of the department's: it's its own change to the request (149), and so is 'handed_in' before it (196), which can be skipped.
+ * 'paid_back' isn't a step of the department's: it's its own change to the request (149), and so is 'handed_in' before it (197), which can be skipped.
  */
 export function nextStep(l) {
   let key = '';
@@ -381,7 +381,7 @@ export function groupOf(l) {
   if (l.status === 'ordered') return 'way';
   return 'done';
 }
-/** Since when the department has it: the day it was sent, or its receipt was handed in (196). '' when it isn't there, or went before that was kept. */
+/** Since when the department has it: the day it was sent, or its receipt was handed in (197). '' when it isn't there, or went before that was kept. */
 export const atDeptSince = (l) => (l.pay === 'owed' ? l.handedOn : groupOf(l) === 'dept' ? l.sentOn : '') || '';
 
 

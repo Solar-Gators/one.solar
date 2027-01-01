@@ -42,7 +42,7 @@ export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 
 
 /**
  * What somebody who paid themself reads until the money is back: who to ask, and that it takes a while. The same words everywhere.
- * handed: the department has all of it already (196). start: as a sentence of its own ("Camila Castellano, the Treasurer, gets…"), else to go on with. done: nothing is left for them to do.
+ * handed: the department has all of it already (197). start: as a sentence of its own ("Camila Castellano, the Treasurer, gets…"), else to go on with. done: nothing is left for them to do.
  */
 export function paidBackWords(who = NOBODY, { start = false, done = false, handed = false } = {}) {
   const name = firstName(who.buyer);
@@ -140,7 +140,7 @@ export function whereNow(r, who = NOBODY) {
   }
 }
 
-/** 196: for who sees its line in Finances: since when the department has it, amber once that is too long. r.sent: the day. */
+/** 197: for who sees its line in Finances: since when the department has it, amber once that is too long. r.sent: the day. */
 const sentWords = (r) => {
   const step = stepTag(r).trim();
   return r.sent ? `${step}${sub([], `${step ? 'since' : 'sent'} ${day(r.sent)}`, -daysTo(r.sent) > limit('dept_late') ? 'is-late' : '')}` : '';
@@ -166,7 +166,7 @@ export function steps(r, who = NOBODY) {
   const bought = { id: 'ordered', name: 'Ordered', subHtml: ordered ? sub([by('ordered')], day(r.order.order_date)) : '' };
   const here = { id: 'here', name: 'Arrived', category: 'done', subHtml: '' };
   const paidBack = { id: 'here', name: 'Paid back', category: 'done', subHtml: r.paid_back_on ? sub([], day(r.paid_back_on)) : '' };
-  const there = { id: 'dept', name: 'With the department', subHtml: r.handed_in_on ? sub([], day(r.handed_in_on)) : '' };   // 196: its receipt was handed in
+  const there = { id: 'dept', name: 'With the department', subHtml: r.handed_in_on ? sub([], day(r.handed_in_on)) : '' };   // 197: its receipt was handed in
   const card = { id: 'here', name: 'Team card', category: 'done', subHtml: '' };   // 172: it owes nobody
   const end = r.team_card ? [card] : r.already_paid ? [paidBack] : [bought, here];
   const all = [sent, approved, ...end];

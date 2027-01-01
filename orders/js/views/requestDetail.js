@@ -325,7 +325,7 @@ function propsList(r, config, deciders = '') {
     r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
     r.trip_id && row('Bought at', `${esc(r.trip?.name || 'A competition')}${r.trip_kind ? ` <span class="muted">${esc(r.trip_kind)}</span>` : ''}`),   // 172
     r.trip_id && row('Paid with', r.team_card ? 'The team card' : 'Their own money'),
-    isPaidAlready(r) && !r.team_card && r.handed_in_on && row('Handed in', fmtDate(r.handed_in_on)),   // 196
+    isPaidAlready(r) && !r.team_card && r.handed_in_on && row('Handed in', fmtDate(r.handed_in_on)),   // 197
     isPaidAlready(r) && !r.team_card && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
     o.received_date && row('Received', fmtDate(o.received_date)),
@@ -371,7 +371,7 @@ function historyEntries(r) {
         comment: e.note || '', kind: e.kind === 'paid_back' ? 'received' : 'restored' });
       continue;
     }
-    if (e.kind === 'handed_in' || e.kind === 'handed_in_undone') {   // 196
+    if (e.kind === 'handed_in' || e.kind === 'handed_in_undone') {   // 197
       events.push({ when: e.created_at, text: `<strong>${e.kind === 'handed_in' ? 'Handed in to the department' : 'Handed in undone'}</strong> · ${e.kind === 'handed_in' ? 'marked by' : 'by'} ${esc(e.actor_name || 'unknown')}`,
         comment: e.note || '', kind: e.kind === 'handed_in' ? 'ordered' : 'restored' });
       continue;
@@ -754,7 +754,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
         ${marks ? '<button type="button" class="btn btn-block" id="undo-paid-back">Undo</button>' : ''}</section>`;
     }
     if (owed === 0) return `<section class="card action-card" data-record-next id="pay-card"><h2>Nothing to pay back</h2><p class="muted small">The shop refunded all of it.</p><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
-    // 196: first it is handed in to the department, which can be skipped. Both buttons use the day above them.
+    // 197: first it is handed in to the department, which can be skipped. Both buttons use the day above them.
     const toHand = r.handed_in_on === null;
     const payBtn = (id, label, main) => `<button type="submit" name="${id}" class="btn btn-block${main ? ' btn-primary' : ''}">${label}</button>`;
     return `<section class="card action-card" data-record-next id="pay-card"><h2>${r.handed_in_on ? 'With the department' : 'Waiting to be paid back'}</h2>
@@ -895,7 +895,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     r.trip_id ? load(api.tripOf(r), null, 'the competition it was bought at') : null,   // 172
   ]);
   r.trip = trip;
-  if (r.status === STATUS.APPROVED && purchase?.sent_on && waitsFor(purchase.dept_status, config.ledger) === 'dept') r.sent = purchase.sent_on;   // 196
+  if (r.status === STATUS.APPROVED && purchase?.sent_on && waitsFor(purchase.dept_status, config.ledger) === 'dept') r.sent = purchase.sent_on;   // 197
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const { people, names } = who;
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.

@@ -25,7 +25,7 @@ const input = (f, value, attrs = '') => `<input data-f="${f}" value="${esc(value
 /** The steps it goes through, with the one it's at. */
 function progress(l) {
   if (l.pay && !['none', 'card'].includes(l.pay)) {   // 149: somebody's own money
-    const names = ['Approved', 'Owed', ...(l.handedOn || (l.handedOn === null && l.pay === 'owed') ? ['Handed in'] : []), 'Paid back'];   // 196: the step between can be skipped
+    const names = ['Approved', 'Owed', ...(l.handedOn || (l.handedOn === null && l.pay === 'owed') ? ['Handed in'] : []), 'Paid back'];   // 197: the step between can be skipped
     const at = l.pay === 'owed' ? (l.handedOn ? 2 : 1) : names.length - 1;
     return `<ol class="fin-steps" aria-label="How far along it is">${names.map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${x}</li>`).join('')}</ol>`;
   }
@@ -43,7 +43,7 @@ function payRow(l, s) {
   if (l.pay === 'none') return `<p class="muted small">The shop refunded all of it, so ${who} isn't owed anything.</p>`;
   if (l.pay === 'back') return `<div class="fin-row"><span>The department paid ${who} back on <strong>${fmtDate(l.request.paid_back_on)}</strong>.</span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-paid>Undo</button>' : ''}</div>`;
   const less = l.refunded ? `<p class="muted small">${fmtMoney(l.owed)} is owed: the shop refunded the rest.</p>` : '';
-  // 196: first it is handed in to the department; that can be skipped
+  // 197: first it is handed in to the department; that can be skipped
   if (l.handedOn === null && s.mayPay) return `<div class="fin-row fin-pay"><label class="field"><span>Handed in, or paid back, on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-hand-in>Mark handed in</button><button type="button" class="btn btn-ghost" data-pay-back>Mark paid back</button></div>${less}`;
   const handed = l.handedOn ? `<div class="fin-row"><span${lateThere(l, s.today) ? ' class="is-late"' : ''}>With the department since <strong>${esc(day(l.handedOn))}</strong></span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-handed>Undo</button>' : ''}</div>` : '';
   return handed + (s.mayPay ? `<div class="fin-row fin-pay"><label class="field"><span>The department paid them on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-pay-back>Mark paid back</button></div>${less}`

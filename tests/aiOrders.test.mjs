@@ -256,7 +256,7 @@ await test('a competition: what I bought is mine alone, counts up to the limit, 
   assert.ok(trip);
 });
 
-await test('with the department (196): the longest there first; handing receipts in waits for a yes, for the Treasurer only', async () => {
+await test('with the department (197): the longest there first; handing receipts in waits for a yes, for the Treasurer only', async () => {
   const [a, b] = [await approved(), await approved()];
   for (const n of [a, b]) await t.by(tia, 'save_purchase', null, J({ request_id: await idOf(n), dept_status: 'sent' }));
   await t.db.query('update finance_purchases set sent_on = os_today() - 12 where request_id = $1', [await idOf(b)]);

@@ -1579,6 +1579,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_agree_work": {
+  "args": "p_op uuid, p_event uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_answer_assignment": {
   "args": "p_id uuid, p_yes boolean, p_note text",
   "returns": "jsonb",
@@ -1639,6 +1644,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_delete_decision": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
  "ev_delete_event": {
   "args": "p_id uuid",
   "returns": "void",
@@ -1662,6 +1672,16 @@
  "ev_delete_shift": {
   "args": "p_event uuid",
   "returns": "void",
+  "anon": false
+ },
+ "ev_event_work": {
+  "args": "p_event uuid, p_item uuid, p_what text",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_free_jobs": {
+  "args": "p_event uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_going": {
@@ -1756,6 +1776,11 @@
  },
  "ev_save_category": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_decision": {
+  "args": "p_id uuid, p_event uuid, p_text text",
   "returns": "jsonb",
   "anon": false
  },
@@ -1872,6 +1897,11 @@
  "ev_withdraw_swap": {
   "args": "p_swap uuid",
   "returns": "void",
+  "anon": false
+ },
+ "ev_work": {
+  "args": "p_event uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "eval_answers_visible": {
@@ -2449,6 +2479,11 @@
   "returns": "void",
   "anon": false
  },
+ "mark_handed_in": {
+  "args": "p_ids uuid[], p_on date",
+  "returns": "jsonb",
+  "anon": false
+ },
  "mark_ordered": {
   "args": "p_id uuid, p_order_date date, p_order_number text, p_notes text",
   "returns": "void",
@@ -2519,6 +2554,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_inbox_before_helps": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_notice_updates": {
   "args": "",
   "returns": "jsonb",
@@ -2560,6 +2600,11 @@
   "anon": false
  },
  "my_notice_updates_171": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_notice_updates_194": {
   "args": "",
   "returns": "jsonb",
   "anon": false
@@ -2704,6 +2749,11 @@
   "returns": "void",
   "anon": false
  },
+ "os_helps_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "os_link_describe": {
   "args": "p_kind text, p_ids uuid[]",
   "returns": "jsonb",
@@ -2747,6 +2797,11 @@
  "os_mentions_seen": {
   "args": "p_kind text, p_id uuid",
   "returns": "void",
+  "anon": false
+ },
+ "os_part_here": {
+  "args": "p_request uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "os_picture_file_open": {
@@ -2896,6 +2951,11 @@
  },
  "pm_ask_access": {
   "args": "p_space text, p_level text, p_note text",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_ask_help": {
+  "args": "p_item uuid, p_who uuid, p_question text",
   "returns": "jsonb",
   "anon": false
  },
@@ -3262,6 +3322,11 @@
  "pm_watch": {
   "args": "p_item uuid, p_on boolean",
   "returns": "void",
+  "anon": false
+ },
+ "pm_who_can_help": {
+  "args": "p_item uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "pmx_linked_request_total": {
@@ -4017,6 +4082,11 @@
  "trips_open": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "undo_handed_in": {
+  "args": "p_ids uuid[]",
+  "returns": "void",
   "anon": false
  },
  "undo_new_season": {

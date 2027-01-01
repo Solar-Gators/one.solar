@@ -1,7 +1,7 @@
 -- How long the department has had something. An order knows the day it was sent there; what somebody paid for themself knows the day its receipt was
 -- handed in. Both turn amber after the same number of days, which the Treasurer sets (settings "limits", dept_late). No total changes, nobody is told
 -- anything new, and what was sent before this has no day: the pages say nothing for it instead of guessing.
-select public.migration_begin(196);
+select public.migration_begin(197);
 
 -- ---- 1. The day an order went to the department -----------------------------------------------------------------------------
 
@@ -181,4 +181,4 @@ update public.ai_abilities set description = 'The Treasurer''s list of all purch
 update public.ai_abilities set description = 'Prepare changing one: needed soon (3 days), late delivery (14), too long with the department (7), low soon in Inventory (21), budget nearly used (80 %), Space update missing (14), no subsystem yet (14).',
   takes = jsonb_set(takes, '{props,warning,enum}', '["needed_soon","delivery_late","dept_late","stock_low","budget_near","update_missing","no_subsystem"]') where name = 'admin_warnings';
 
-select public.migration_done(196, '196_with_the_department.sql');
+select public.migration_done(197, '197_with_the_department.sql');

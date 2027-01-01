@@ -1,5 +1,5 @@
 /**
- * How long the department has had something (196): an order since the day it was sent, what somebody paid for themself since its receipt was handed in.
+ * How long the department has had something (197): an order since the day it was sent, what somebody paid for themself since its receipt was handed in.
  * Who may say so, what is refused, that no total changes, and what the Queue shows. What an AI may do is in aiOrders.test.mjs.
  *
  *   node tests/withDepartment.test.mjs
@@ -12,7 +12,7 @@ import { lateThere, queueOf, reminderText, waiting } from '../orders/js/queue.js
 
 const t = await aiTeam();
 const { db, one, all, by } = t;
-const { test, done } = tests('With the department (196)');
+const { test, done } = tests('With the department (197)');
 const J = JSON.stringify;
 await db.query(`insert into roles (key, label) values ('buyer', 'Buyer'), ('lead', 'Lead') on conflict do nothing`);
 await db.query(`insert into role_permissions (role, permission) values ('buyer', 'request.order') on conflict do nothing`);
@@ -139,7 +139,7 @@ await test('the Queue: the clock runs since then, late after the Treasurer\'s da
   const text = reminderText([of(fresh).l, of(old).l]);
   assert.ok(text.indexOf(old.n) < text.indexOf(fresh.n) && /more than 7 days/.test(text) && /\$20\.00/.test(text), text);
   assert.match(reminderText([of(old).l], 'Hi {list}'), new RegExp(`^Hi - ${old.n}`));
-  // before 196 a line has neither day: the next step is the one there was
+  // before 197 a line has neither day: the next step is the one there was
   const l = ledgerLines({ season: SEASON, purchases: [], requests: (await lines()).requests.filter((r) => r.id === owed.id).map(({ handed_in_on, ...r }) => r) })[0];
   assert.equal(nextStep(l).key, 'paid_back');
   assert.equal(waiting(l, TODAY).days >= 0, true);
