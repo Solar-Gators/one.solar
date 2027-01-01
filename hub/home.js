@@ -67,6 +67,8 @@ const FAKE = isLocal && new URLSearchParams(location.search).has('fake');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (sel, root = document) => root.querySelector(sel);
 
+document.body.dataset.code = 'here';   // index.html waits a little longer before it says that the page didn't load
+
 // Before the connection is made: that would use the link up here, where nobody is asked for a new password.
 if (fromEmailLink(location)) {
   location.replace(appUrl(`sign-in/${location.search}${location.hash}`));
