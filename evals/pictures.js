@@ -148,7 +148,7 @@ export function queueHTML(queue, { missing = null, divisionId = () => '', showOl
 
 // ---- An opened evaluation reads like a letter --------------------------------------------------------------------------
 
-const givenName = (name) => { const n = String(name || '').trim(); return n.includes('@') ? '' : n.split(/\s+/)[0]; };
+export const givenName = (name) => { const n = String(name || '').trim(); return n.includes('@') ? '' : n.split(/\s+/)[0]; };
 const small = (label) => String(label || '').trim().replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase());   // "Driver" → "driver"; "E-board member" and "CE" stay
 const roleWord = (label) => (/^CE$/i.test(String(label || '').trim()) ? 'Chief Engineer' : small(label));
 /**
@@ -178,6 +178,16 @@ export function letterFrom({ semester = '', type = '', writer = '', label = '', 
 export const letterHTML = ({ title, from, bodyHtml = '', footHtml = '', cls = '' }) => `<article class="ev-letter${cls ? ` ${cls}` : ''}" aria-labelledby="ev-letter-h">
     <header class="ev-letter-top">${appIcon('evals')}<div><h2 id="ev-letter-h">${esc(title)}</h2><p>${esc(from)}</p></div><span class="ev-private">${icon('eye', 15)} Private</span></header>
     ${bodyHtml}${footHtml ? `<p class="ev-foot">${footHtml}</p>` : ''}</article>`;
+
+/**
+ * The top while somebody writes it: title and buttons, then who can read it now and if it is saved. noteHtml: who reads it later, opened from
+ * "Who reads it then". pickHtml: who gives input, when the form has no place of its own for it.
+ */
+export const writingTopHTML = ({ title, crumb, line, noteHtml, open = false, mainHtml = '', moreHtml = '', badgeHtml = '', pickHtml = '' }) => `<header class="ev-write" data-crumb="${esc(crumb)}">
+    <div class="ev-write-head">${appIcon('evals')}<h2>${esc(title)}</h2><div class="ev-write-do">${mainHtml}${moreHtml}</div></div>
+    <div class="ev-write-line"><span class="ev-write-who">${icon('eye', 15)} ${esc(line)} <button type="button" class="ev-link" data-act="evWho" aria-expanded="${open}" aria-controls="evReads">Who reads it then <span aria-hidden="true">▾</span></button></span>
+      <span class="ev-write-state">${badgeHtml}<span class="savest" id="saveState"></span></span>${pickHtml}</div>
+    <div class="banner note" id="evReads"${open ? '' : ' hidden'}>${noteHtml}</div></header>`;
 
 // ---- Your eval as a picture ------------------------------------------------------------------------------------------
 

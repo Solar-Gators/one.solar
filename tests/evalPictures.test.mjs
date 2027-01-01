@@ -5,7 +5,7 @@
  *   node tests/evalPictures.test.mjs
  */
 import assert from 'node:assert/strict';
-import { answered, letterFrom, letterHTML, letterTitle, queueOf, queueHTML, scoresHTML, scoresOf, selfCard } from '../evals/pictures.js';
+import { answered, letterFrom, letterHTML, letterTitle, queueOf, queueHTML, scoresHTML, scoresOf, selfCard, writingTopHTML } from '../evals/pictures.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -155,6 +155,7 @@ test('who wrote it and when', () => {
 test('what people typed stays text', () => {
   const h = letterHTML({ title: letterTitle({ name: '<b>x', semester: 'Fall 2026', type: 'Member eval' }), from: letterFrom({ writer: '<i>', semester: '<u>' }) });
   assert.doesNotMatch(h, /<b>x|<i>|<u>/);
+  assert.doesNotMatch(writingTopHTML({ title: '<b>x', crumb: '"<i>', line: '<u>' }), /<b>x|<i>|<u>|""/);
 });
 
 console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

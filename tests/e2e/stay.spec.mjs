@@ -521,7 +521,7 @@ test('Solar Evals: an evaluation opens at its top, and Back returns to the same 
   const was = await y(page);
   expect(was).toBeGreaterThan(500);
   await row.locator('.ev-who').click();
-  await expect(page.locator('.ev-letter h2')).toContainText('Person');
+  await expect(page.locator('.ev-write h2')).toContainText('Person');
   await stays(page, 0);
   // a rating is saved as it's given, right where it is
   const rate = page.locator('td.lv button').nth(30);
@@ -535,7 +535,7 @@ test('Solar Evals: an evaluation opens at its top, and Back returns to the same 
   await expect(page.locator('#fQ')).toHaveValue('person');
   await stays(page, was);
   await page.goForward();
-  await expect(page.locator('.ev-letter h2')).toContainText('Person');
+  await expect(page.locator('.ev-write h2')).toContainText('Person');
   await stays(page, at);
   await page.locator('#tabs a[data-tab="evals"]').click();
   await expect(page.locator('#fQ')).toBeVisible();
