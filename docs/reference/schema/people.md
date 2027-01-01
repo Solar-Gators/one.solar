@@ -114,8 +114,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_undo(id uuid)` → jsonb · 150:452
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
-- `limit_rules()` → jsonb · 188:182
-- `limits_check(p jsonb)` → void · 188:191 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage`
+- `limit_rules()` → jsonb · 188:315
+- `limits_check(p jsonb)` → void · 188:324 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage`
 - `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
@@ -142,7 +142,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
-- `team_limit(p text)` → int · 188:186
+- `team_limit(p text)` → int · 188:319
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `evals.templates` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96

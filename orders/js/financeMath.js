@@ -3,7 +3,7 @@
  * A season is one school year: from the day the team started it (106), or August 1 where that wasn't recorded.
  */
 import { SPENT, NO_CATEGORY, fundAmounts, countsIn, findCategory, linesIn } from './ledger.js';
-import { isInKind } from './sponsorMeans.js';
+import { isFundInKind } from './sponsorMeans.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -49,7 +49,7 @@ export function monthsOf(season) {
   const nr = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
   const first = nr([days[0], `${y[0]}-08-01`].sort()[0]);
   const last = nr(new Date(Date.parse(`${days[1]}T00:00:00Z`) - 864e5).toISOString());
-  return Array.from({ length: Math.max(1, Math.min(nr(`${y[1]}-07`), last) - first + 1) }, (_, i) => `${Math.floor((first + i) / 12)}-${String(((first + i) % 12) + 1).padStart(2, '0')}`);
+  return Array.from({ length: Math.max(1, last - first + 1) }, (_, i) => `${Math.floor((first + i) / 12)}-${String(((first + i) % 12) + 1).padStart(2, '0')}`);
 }
 
 /** The season somebody joined in, "2026-2027". */
@@ -81,7 +81,7 @@ export function moneyIn({ funds = [], payments = [], board = [] }) {
   const card = (source) => (c) => ({ source, amount: num(c.amount), date: c.received_on || null });
   const paid = (cards) => (cards || []).filter((c) => c.paid && !c.inKind);
   return [
-    ...funds.filter((f) => !isInKind(f.kind)).flatMap((f) => {
+    ...funds.filter((f) => !isFundInKind(f.kind)).flatMap((f) => {
       const listed = payments.filter((p) => p.fund_id === f.id).map((p) => ({ source: f.name, amount: num(p.amount), date: p.received_on }));
       return [...listed, { source: f.name, amount: round(num(f.received) - sum(listed)), date: f.received_on || null }, ...paid(f.sponsorCards).map(card(f.name))];
     }),
@@ -112,7 +112,7 @@ export function seasonMonths({ season, lines, ins, due = [], today }) {
 
 /** Money still to come: [{ source, amount, got, date, late }]. got: what is in already. late: the day it was expected has passed. */
 export function moneyDue(funds, boardPledged = 0, today = '') {
-  const out = funds.filter((f) => !isInKind(f.kind)).map((f) => {
+  const out = funds.filter((f) => !isFundInKind(f.kind)).map((f) => {
     const a = fundAmounts(f);
     return { source: f.name, amount: round(a.expected - a.received), got: Math.max(0, a.received), date: f.expected_on || null, late: !!f.expected_on && f.expected_on < today };
   });
@@ -185,7 +185,7 @@ export const budgetRows = (rows) => budgetTree(rows).filter((r) => r.share || r.
  */
 export function moneyFlow({ funds, table, board = {}, due = [], over = false, plan = false }) {
   const add = (list, f) => round(list.reduce((t, x) => t + f(x), 0));
-  const cash = funds.filter((f) => !isInKind(f.kind));
+  const cash = funds.filter((f) => !isFundInKind(f.kind));
   const all = cash.map((f) => {
     const a = fundAmounts(f);
     return { key: sourceKey(f, funds), name: f.name || 'A source without a name', got: a.received, due: Math.max(0, round(a.expected - a.received)), date: f.expected_on || null, late: due.some((d) => d.late && d.source === f.name && d.date === f.expected_on) };

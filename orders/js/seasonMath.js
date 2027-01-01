@@ -3,9 +3,8 @@
  * for one that ended (the rows kept then, 138), and for what the New season page still asks about.
  */
 import { LEDGER, setLedgerSettings, ledgerLines, budgetTable, fundingTotals, fundAmounts, countsIn, SPENT, NO_CATEGORY, linesIn } from './ledger.js';
-import { isInKind } from './sponsorMeans.js';
+import { isFundInKind, isInKind, stageMeans } from './sponsorMeans.js';
 import { budgetRows, seasonYears } from './financeMath.js';
-import { stageMeans } from './sponsorMeans.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -28,7 +27,7 @@ export function seasonFunding(funds, sponsors) {
     const mine = sponsors.cards.filter((c) => c.fund_id === f.id);
     f.sponsorCards = mine;
     // cash only: donated parts are added up on their own (in a source that is itself in-kind, everything is)
-    const counted = mine.filter((c) => isInKind(f.kind) || !c.inKind);
+    const counted = mine.filter((c) => isFundInKind(f.kind) || !c.inKind);
     f.sponsorIn = sumOf(counted.filter((c) => c.paid));
     f.sponsorDue = sumOf(counted.filter((c) => !c.paid));
   }
@@ -36,9 +35,9 @@ export function seasonFunding(funds, sponsors) {
   sponsors.loose = cashCards;
   sponsors.received = sumOf(cashCards.filter((c) => c.paid));
   sponsors.pledged = sumOf(cashCards.filter((c) => !c.paid));
-  const funding = fundingTotals(funds.filter((f) => !isInKind(f.kind)), sponsors.received, sponsors.pledged);
-  const gifts = fundingTotals(funds.filter((f) => isInKind(f.kind)));
-  const inKindFund = new Set(funds.filter((f) => isInKind(f.kind)).map((f) => f.id));
+  const funding = fundingTotals(funds.filter((f) => !isFundInKind(f.kind)), sponsors.received, sponsors.pledged);
+  const gifts = fundingTotals(funds.filter((f) => isFundInKind(f.kind)));
+  const inKindFund = new Set(funds.filter((f) => isFundInKind(f.kind)).map((f) => f.id));
   const giftCards = sponsors.cards.filter((c) => c.inKind && !inKindFund.has(c.fund_id));
   funding.inKind = gifts.received + sumOf(giftCards.filter((c) => c.paid));
   funding.inKindExpected = gifts.expected + sumOf(giftCards);
@@ -75,7 +74,7 @@ export function unfinished({ lines, funds }) {
   return {
     purchases: lines.filter((l) => l.kind === 'own' && l.status !== 'cancelled' && !SPENT.has(l.status)),
     // what a sponsor promised is on their card, not on the source, so it isn't asked here
-    funds: funds.filter((f) => !isInKind(f.kind)).map((f) => ({ ...f, toCome: round(fundAmounts(f).expected - fundAmounts(f).received - num(f.sponsorDue)) })).filter((f) => f.toCome > 0 && num(f.expected) > num(f.received)),
+    funds: funds.filter((f) => !isFundInKind(f.kind)).map((f) => ({ ...f, toCome: round(fundAmounts(f).expected - fundAmounts(f).received - num(f.sponsorDue)) })).filter((f) => f.toCome > 0 && num(f.expected) > num(f.received)),
   };
 }
 

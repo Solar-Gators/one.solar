@@ -66,6 +66,9 @@ await test('a purchase is added, changed and deleted; nothing goes in twice or w
   const r = await t.does(tia, 'finances_change_purchase', { id: tape, version: p.version, notes: 'For the pack', step: 'Request sent' });
   assert.equal(r.was[0].notes, '');
   await t.refused(/changed since/, tia, 'finances_change_purchase', { id: tape, version: p.version, amount: 5 });
+  await t.db.query(`update finance_purchases set dept = 'M' where id = $1`, [tape]);   // who placed the order, from before 188
+  await t.does(tia, 'finances_change_purchase', { id: tape, version: (await one(tape)).version, notes: 'For the pack, twice' });
+  assert.equal((await t.one('select dept from finance_purchases where id = $1', [tape])).dept, 'M', 'an older note stays');
   await yes('finances_purchase_done', { purchase: tape, step: 'Received', version: (await one(tape)).version });
   assert.equal((await one(tape)).step, 'Received');
   const junk = (await buy({ description: 'Mistake', amount: 1 })).id;
@@ -80,7 +83,7 @@ await test('several at once, orders too: all or none', async () => {
   const [l] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;
   const p = await one(tape);
   await t.refused(/changed since/, tia, 'finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: 'x', category: 'Cells' }] });
-  assert.equal((await one(tape)).notes, 'For the pack');
+  assert.equal((await one(tape)).notes, 'For the pack, twice');
   await t.refused(/on the order/, tia, 'finances_change_purchase', { id: n, version: l.version, amount: 3 });
   await yes('finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: l.version, category: 'Cells', notes: 'mine' }] });
   const [after] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;

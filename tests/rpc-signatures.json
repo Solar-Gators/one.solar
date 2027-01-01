@@ -2759,6 +2759,11 @@
   "returns": "text",
   "anon": false
  },
+ "os_put_back_blocked": {
+  "args": "p_kind text, p_label text, p_season text, p_snapshot jsonb, p_children jsonb",
+  "returns": "text",
+  "anon": false
+ },
  "os_recently_deleted": {
   "args": "",
   "returns": "jsonb",

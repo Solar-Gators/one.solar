@@ -165,7 +165,7 @@ Triggers: season_plan_money
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
-- `season_days(season text)` → TABLE(first date, next date) · 188:237
+- `season_days(season text)` → TABLE(first date, next date) · 188:370
 - `season_inbox()` → jsonb · 107:659 · needs `seasons.manage` / `request.order`
 - `season_plan()` → jsonb · 128:473
 - `season_questions()` → jsonb · 107:630

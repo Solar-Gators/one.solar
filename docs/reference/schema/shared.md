@@ -13,6 +13,7 @@ Read: `(( SELECT is_member() AS is_member) AND ( SELECT has_permission('site.adm
 id bigint pk, kind text!, record_id uuid!, label text!, season text!, snapshot jsonb!, children jsonb!, deleted_by uuid → profiles, deleted_by_name text!, deleted_at timestamptz!, restored_at timestamptz, restored_by_name text!, scope_id uuid
 
 Read: `(( SELECT is_member() AS is_member) AND (((kind = 'sponsor_card'::text) AND ( SELECT has_permission('sponsors.edit'::text) AS has_permission)) OR ((kind = ANY…`
+Triggers: os_deleted_names
 
 ### notification_outbox
 id bigint pk, created_at timestamptz!, event text!, request_id uuid → requests, recipient_id uuid → profiles, email text!, channel text!, payload jsonb!, status text!, attempts int!, claimed_at timestamptz, sent_at timestamptz, error text!, send_after timestamptz!, failed_at timestamptz, due_at timestamptz!, retried_at timestamptz, maybe_arrived bool!, claimed_with int, old_backlog bool!, details_cleared_at timestamptz, about_eval uuid, about_id uuid → profiles
@@ -87,7 +88,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (63)
+## Functions the website calls (64)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
@@ -131,6 +132,7 @@ Read: only through functions
 - `os_picture_words(text text)` → text · 161:126
 - `os_pictures_back(new text, old text)` → text · 161:137
 - `os_plain_text(text text)` → text · 161:152 · 100's, pictures as words first
+- `os_put_back_blocked(kind text, label text, season text, snapshot jsonb, children jsonb)` → text · 188:157
 - `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24
@@ -139,7 +141,7 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 188:100 · needs `request.order`
+- `restore_deleted_record(id bigint)` → jsonb · 188:172 · needs `request.order` / `finances.edit`
 - `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 174:274 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
@@ -153,7 +155,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (50)
+## Helpers, only used inside the database (52)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 187:399 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
@@ -172,9 +174,11 @@ Read: only through functions
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 187:342 · 158's; new: tomorrow's shift, on Teams.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 174:142
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
+- `os_deleted_parts(kind text, snapshot jsonb, children jsonb)` → jsonb · 188:132
 - `os_keep_pictures(new text, old text, kind text, ref text)` → void · 164:228
 - `os_leads_only()` → jsonb · 164:56
 - `os_link_type(kind text)` → os_link_types · 068:104
+- `os_links_out(parts jsonb)` → jsonb · 188:112
 - `os_logo_here()` → bool · 170:58
 - `os_logo_key(p text)` → text · 170:53
 - `os_logo_line(id uuid)` → jsonb · 170:162
@@ -206,11 +210,12 @@ Read: only through functions
 - `sharepoint_sync_key_ok(key text)` → bool · 089:176
 - `sharepoint_uid_of(link text)` → uuid · 089:65
 
-## Trigger functions (8)
+## Trigger functions (9)
 
 - `notification_paid_already` · 167:224 · One that somebody paid for themself has other steps (sent, approved, paid back); the message has to know.
 - `notify_status_change` · 179:160 · Status messages: same as 025 / 016, but quiet during an undo.
 - `os_comments_cleanup` · 082:52 · A record's comments go when it does (requests, parts and events are deleted for good, or kept in their own co…
+- `os_deleted_names` · 188:141
 - `os_notice_eval` · 150:91 · 101's: "from …" is whoever wrote it, also when an Admin shares it for them.
 - `os_notice_event` · 105:54
 - `os_pictures_said` · 164:345

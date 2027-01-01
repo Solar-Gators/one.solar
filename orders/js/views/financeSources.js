@@ -12,7 +12,7 @@ import { pressToChange } from '../logoPages.js';
 import { suggestNames } from '../suggestNames.js';
 import { kindTile, vendorTile, companyName } from '../../../shared/look.js';
 import { fundAmounts } from '../ledger.js';
-import { isInKind } from '../sponsorMeans.js';
+import { isFundInKind } from '../sponsorMeans.js';
 import { BOARD, sourceKey } from '../financeMath.js';
 import { whole, plural } from './financeParts.js';
 import { sourceLink } from './financeFlow.js';
@@ -135,7 +135,7 @@ export function drawSources(box, s) {
     const a = fundAmounts(f);
     const paid = paymentsOf(f);
     const old = before(f);
-    return row({ id: f.id, name: f.name, kind: f.kind || '', expected: a.expected, received: a.received, on: f.expected_on, notes: f.notes || '', gift: isInKind(f.kind), word: 'payment',
+    return row({ id: f.id, name: f.name, kind: f.kind || '', expected: a.expected, received: a.received, on: f.expected_on, notes: f.notes || '', gift: isFundInKind(f.kind), word: 'payment',
       list: [
         ...paid.map((p) => `<li><span>${fmtDate(p.received_on)}${p.note ? ` <span class="muted">${esc(p.note)}</span>` : ''}</span><span>${fmtMoney(Number(p.amount))}${canEdit ? ` <button type="button" class="icon-btn" data-take-off="${esc(p.id)}" aria-label="Take off the ${esc(fmtMoney(Number(p.amount)))} payment of ${esc(fmtDate(p.received_on))}" title="Take it off">&times;</button>` : ''}</span></li>`),
         ...(old ? [`<li><span>${f.received_on ? fmtDate(f.received_on) : 'No date'}${paid.length ? ' <span class="muted">earlier</span>' : ''}</span><span>${fmtMoney(old)}</span></li>`] : []),

@@ -812,8 +812,10 @@ function treasurerNotesCard(r, purchase) {
 }
 
 /** The Treasurer: delete a request entirely, e.g. an accidental duplicate (025). */
-function deleteCard(r, config) {
+function deleteCard(r, config, purchase) {
   if (!auth.can('request.order') || Number(config.schemaVersion) < 25) return '';
+  const counted = purchase || [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED, STATUS.CANCELLED].includes(r.status);
+  if (counted && /^\d{4}-\d{4}$/.test(r.season) && r.season < config.season) return `<section class="card delete-card"><p class="muted small">${esc(`${r.request_number} counts in ${r.season}, which has ended, so it can't be deleted.`)}</p></section>`;
   return `<section class="card delete-card">
     <details>
       <summary class="danger-link">Delete this request…</summary>
@@ -931,7 +933,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div id="request-files"></div>
         ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
         ${isLead() && !r.trip_id ? ownerCard(r, people, names) : ''}
-        ${deleteCard(r, config)}
+        ${deleteCard(r, config, purchase)}
       </aside>
     </div>`;
 

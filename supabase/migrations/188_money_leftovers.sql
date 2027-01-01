@@ -61,6 +61,9 @@ begin
   select * into v_req from requests where id = p_id for update;
   if not found then raise exception 'Request not found. It may already be deleted.'; end if;
   if v_reason = '' then raise exception 'Say why it''s being deleted (e.g. "Duplicate of SG-014").'; end if;
+  if season_closed(v_req.season) and (v_req.status in ('Approved', 'Ordered', 'Received', 'Cancelled') or exists (select 1 from finance_purchases where request_id = p_id)) then
+    raise exception '% counts in %, which has ended, so it can''t be deleted.', v_req.request_number, v_req.season;
+  end if;
   select coalesce(array_agg(id), '{}') into v_items from request_items where request_id = p_id;
 
   insert into deleted_requests (request_number, title, season, status, total, reason, deleted_by, deleted_by_name, snapshot)
@@ -94,30 +97,160 @@ do $$ begin
     alter function public.restore_deleted_record(bigint) rename to restore_deleted_record_111;
   end if;
 end $$;
-revoke execute on function public.restore_deleted_record_111(bigint), public.os_loose_links(regclass, uuid[]) from public, anon, authenticated;
 
-/** 111, and a request that was deleted for good: as it was, with a line in its history. */
+/** The budget categories of a season: the ones with an amount, a place in the order, or something under or above them. */
+create or replace function public.os_budget_names(p_season text)
+returns setof text language sql stable security definer set search_path = public, pg_temp
+as $$
+  with b as (select case when p_season = current_season() then (select value -> 'budgets' from app_settings where key = 'workflow') else (select budgets from season_budgets where season = p_season) end as v)
+  select lower(trim(k)) from b, jsonb_object_keys(case when jsonb_typeof(v -> 'amounts') = 'object' then v -> 'amounts' else '{}' end) k
+  union select lower(trim(k)) from b, jsonb_array_elements_text(case when jsonb_typeof(v -> 'order') = 'array' then v -> 'order' else '[]' end) k
+  union select lower(trim(k)) from b, jsonb_each_text(case when jsonb_typeof(v -> 'parents') = 'object' then v -> 'parents' else '{}' end) e(x, y), unnest(array[x, y]) k
+$$;
+
+/** What the rows of a copy point at outside of it, people left out: [{t, col, needed, parent, pcol, id, name}]; name is null when it is gone. */
+create or replace function public.os_links_out(p_parts jsonb)
+returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare r record; v jsonb; out jsonb := '[]';
+begin
+  for r in
+    select e ->> 't' as t, e -> 'rows' as list, a.attname as col, a.attnotnull as needed, c.confrelid::regclass as parent, pa.attname as pcol,
+      coalesce((select array_agg(y ->> pa.attname) from jsonb_array_elements(p_parts) q, jsonb_array_elements(q -> 'rows') y where (q ->> 't')::regclass = c.confrelid), '{}') as inside
+    from jsonb_array_elements(p_parts) e join pg_constraint c on c.conrelid = (e ->> 't')::regclass and c.contype = 'f' and cardinality(c.conkey) = 1 and c.confrelid <> 'public.profiles'::regclass
+      join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1] join pg_attribute pa on pa.attrelid = c.confrelid and pa.attnum = c.confkey[1]
+  loop
+    execute format('select coalesce(jsonb_agg(jsonb_build_object(''id'', x.id, ''name'', case when p.%1$I is not null then coalesce(to_jsonb(p) ->> ''name'', to_jsonb(p) ->> ''title'', '''') end)), ''[]'')
+      from (select distinct y ->> %2$L as id from jsonb_array_elements($1) y) x left join %3$s p on p.%1$I::text = x.id where x.id is not null and x.id <> all ($2)', r.pcol, r.col, r.parent) into v using r.list, r.inside;
+    select out || coalesce(jsonb_agg(x || jsonb_build_object('t', r.t, 'col', r.col, 'needed', r.needed, 'parent', r.parent::text)), '[]') into out from jsonb_array_elements(v) x;
+  end loop;
+  return out;
+end;
+$$;
+
+/** A deleted thing as a copy's parts. */
+create or replace function public.os_deleted_parts(p_kind text, p_snapshot jsonb, p_children jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$
+  select case when p_kind in ('purged_request', 'request', 'event', 'work_item') then coalesce(p_children -> 'parts', '[]')
+    else jsonb_build_array(jsonb_build_object('t', case p_kind when 'purchase' then 'finance_purchases' when 'fund' then 'finance_funds' when 'sponsor_card' then 'sponsor_cards' when 'finance_sheet' then 'finance_sheets' else 'finance_rows' end,
+      'rows', jsonb_build_array(p_snapshot))) end
+$$;
+
+/** A request or purchase that is deleted remembers what it was linked to, by name: {"finance_trips:<id>": "Race"}, and its budget categories. */
+create or replace function public.os_deleted_names()
+returns trigger language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare v_parts jsonb := os_deleted_parts(new.kind, new.snapshot, new.children);
+begin
+  new.children := coalesce(new.children, '{}') || jsonb_build_object(
+    'names', (select coalesce(jsonb_object_agg(concat(x ->> 'parent', ':', x ->> 'id'), x ->> 'name'), '{}') from jsonb_array_elements(os_links_out(v_parts)) x where x ->> 'name' is not null),
+    'budget', (select coalesce(jsonb_agg(distinct c), '[]') from jsonb_array_elements(v_parts) e, jsonb_array_elements(e -> 'rows') y,
+        lateral (select trim(case e ->> 't' when 'requests' then y -> 'data' ->> 'budget_line' when 'finance_purchases' then y ->> 'category' end) as c) z where lower(c) in (select os_budget_names(new.season))));
+  return new;
+end;
+$$;
+drop trigger if exists deleted_names on public.deleted_records;
+create trigger deleted_names before insert on public.deleted_records for each row when (new.kind in ('purged_request', 'request', 'purchase')) execute function public.os_deleted_names();
+
+/** Why this can't come back, or null: what a season that has ended counted stays as it was. */
+create or replace function public.os_put_back_blocked(p_kind text, p_label text, p_season text, p_snapshot jsonb, p_children jsonb)
+returns text language sql stable security definer set search_path = public, pg_temp
+as $$
+  select format('%s has ended, so %s can''t come back: it would change that season''s numbers.', p_season, coalesce(p_snapshot ->> 'request_number', '"' || p_label || '"'))
+  where season_closed(p_season) and (p_kind in ('purchase', 'fund') or p_kind = 'purged_request' and (p_snapshot ->> 'status' in ('Approved', 'Ordered', 'Received', 'Cancelled')
+    or exists (select 1 from jsonb_array_elements(coalesce(p_children -> 'parts', '[]')) e where e ->> 't' = 'finance_purchases')))
+$$;
+revoke execute on function public.restore_deleted_record_111(bigint), public.os_loose_links(regclass, uuid[]), public.os_budget_names(text), public.os_links_out(jsonb), public.os_deleted_names(), public.os_deleted_parts(text, jsonb, jsonb),
+  public.os_put_back_blocked(text, text, text, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.os_put_back_blocked(text, text, text, jsonb, jsonb) to authenticated;
+
+/**
+ * 111, and a request that was deleted for good: as it was, with a line in its history. What it was linked to and is gone since is left out,
+ * and "note" says which. The database's own errors never leave here.
+ */
 create or replace function public.restore_deleted_record(p_id bigint)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp
 as $$
-declare d deleted_records; l jsonb; v_number text;
+declare
+  d deleted_records; l jsonb; g jsonb; v_number text; v_parts jsonb; v_gone jsonb; v_words text[] := '{}'; v_word text; v_note text; v_out jsonb; v_state text; v_error text; v_n int;
 begin
   select * into d from deleted_records where id = p_id for update;
-  if d.kind is distinct from 'purged_request' then return restore_deleted_record_111(p_id); end if;   -- checks who may
-  perform require_permission('request.order');
+  if d.kind = 'purged_request' then perform require_permission('request.order'); end if;   -- (111 checks the others, and then nothing of this stays)
+  if d.id is null or d.restored_at is not null then
+    if d.kind is distinct from 'purged_request' then return restore_deleted_record_111(p_id); end if;
+    raise exception 'It was already put back.';
+  end if;
   v_number := d.snapshot ->> 'request_number';
-  if d.restored_at is not null or exists (select 1 from requests where id = d.record_id) then raise exception 'It was already put back.'; end if;
-  if exists (select 1 from requests where request_number = v_number) then raise exception 'Another request is called % now, so this one can''t come back.', v_number; end if;
-  perform os_put_back(d.children -> 'parts');
-  insert into os_comments select * from jsonb_populate_recordset(null::os_comments, coalesce(d.children -> 'comments', '[]')) on conflict do nothing;
-  for l in select * from jsonb_array_elements(coalesce(d.children -> 'links', '[]')) loop
-    execute format('update %s set %I = $1 where id = $2 and %I is null', (l ->> 't')::regclass, l ->> 'col', l ->> 'col') using (l ->> 'to')::uuid, (l ->> 'id')::uuid;
-  end loop;
-  insert into request_events (request_id, kind, actor_id, actor_name, note)
-  values (d.record_id, 'restored', auth.uid(), coalesce(my_display_name(), ''), d.snapshot ->> 'status');
-  update deleted_records set restored_at = now(), restored_by_name = coalesce(my_display_name(), '') where id = p_id;
-  return jsonb_build_object('kind', d.kind, 'id', d.record_id, 'label', d.label, 'path', 'orders/#/requests/' || v_number);
+  if d.kind = 'purged_request' then
+    if exists (select 1 from requests where id = d.record_id) then raise exception 'It was already put back.'; end if;
+    if exists (select 1 from requests where request_number = v_number) then raise exception 'Another request is called % now, so this one can''t come back.', v_number; end if;
+  end if;
+
+  begin
+    v_parts := os_deleted_parts(d.kind, d.snapshot, d.children);
+    select coalesce(jsonb_agg(x), '[]') into v_gone from jsonb_array_elements(os_links_out(v_parts)) x where x ->> 'name' is null;
+    for g in select * from jsonb_array_elements(v_gone) loop
+      -- a row that can't be without it goes, except the thing itself; any other only loses the link
+      select jsonb_agg(case when e ->> 't' <> g ->> 't' then e else jsonb_build_object('t', e -> 't', 'rows', (
+          select coalesce(jsonb_agg(case when y ->> (g ->> 'col') = g ->> 'id' and not (g ->> 'needed')::boolean then y || jsonb_build_object(g ->> 'col', null) else y end order by i), '[]')
+          from jsonb_array_elements(e -> 'rows') with ordinality z(y, i)
+          where not ((g ->> 'needed')::boolean and coalesce(y ->> (g ->> 'col') = g ->> 'id', false)) or y ->> 'id' = d.record_id::text)) end order by o)
+        into v_parts from jsonb_array_elements(v_parts) with ordinality p(e, o);
+    end loop;
+    -- the budget categories it had that the season doesn't have now
+    for v_word in select trim(c) from jsonb_array_elements_text(coalesce(d.children -> 'budget', '[]')) c where lower(trim(c)) not in (select os_budget_names(d.season)) loop
+      select jsonb_agg(jsonb_build_object('t', e -> 't', 'rows', (select coalesce(jsonb_agg(
+          case when e ->> 't' = 'requests' and lower(trim(y -> 'data' ->> 'budget_line')) = lower(v_word) then jsonb_set(y, '{data}', (y -> 'data') - 'budget_line')
+               when e ->> 't' = 'finance_purchases' and lower(trim(y ->> 'category')) = lower(v_word) then y || '{"category": ""}' else y end order by i), '[]') from jsonb_array_elements(e -> 'rows') with ordinality z(y, i))) order by o)
+        into v_parts from jsonb_array_elements(v_parts) with ordinality p(e, o);
+      v_words := v_words || format('the budget category "%s"', v_word);
+    end loop;
+    if v_gone <> '[]' or cardinality(v_words) > 0 then
+      update deleted_records set children = case when kind in ('purged_request', 'request', 'event', 'work_item') then children || jsonb_build_object('parts', v_parts) else children end,
+        snapshot = case when kind in ('purged_request', 'request', 'event', 'work_item') then snapshot else v_parts #> '{0,rows,0}' end where id = p_id;
+    end if;
+
+    v_error := case when d.kind = 'purged_request' or has_permission('finances.edit') then os_put_back_blocked(d.kind, d.label, d.season, d.snapshot, d.children) end;
+    if v_error is not null then raise exception '%', v_error; end if;
+    if d.kind <> 'purged_request' then v_out := restore_deleted_record_111(p_id);
+    else
+      perform os_put_back(v_parts || jsonb_build_array(jsonb_build_object('t', 'os_comments', 'rows', coalesce(d.children -> 'comments', '[]'))));
+      for l in select * from jsonb_array_elements(coalesce(d.children -> 'links', '[]')) loop
+        execute format('update %s set %I = $1 where id = $2 and %I is null', (l ->> 't')::regclass, l ->> 'col', l ->> 'col') using (l ->> 'to')::uuid, (l ->> 'id')::uuid;
+        get diagnostics v_n = row_count;
+        if v_n = 0 then
+          execute format('select count(*) from %s where id = $1', (l ->> 't')::regclass) into v_n using (l ->> 'id')::uuid;
+          if v_n = 0 then v_gone := v_gone || jsonb_build_object('parent', l ->> 't', 'id', l ->> 'id', 'col', ''); end if;
+        end if;
+      end loop;
+      insert into request_events (request_id, kind, actor_id, actor_name, note)
+      values (d.record_id, 'restored', auth.uid(), coalesce(my_display_name(), ''), d.snapshot ->> 'status');
+      update deleted_records set restored_at = now(), restored_by_name = coalesce(my_display_name(), '') where id = p_id;
+      v_out := jsonb_build_object('kind', d.kind, 'id', d.record_id, 'label', d.label, 'path', 'orders/#/requests/' || v_number);
+    end if;
+  exception when others then
+    get stacked diagnostics v_error = message_text, v_state = returned_sqlstate;
+    if v_state = 'P0001' or v_state like 'OS%' or (v_state = '42501' and v_error !~* 'permission denied|row-level security') then raise; end if;
+    raise exception '% can''t be put back: something it needs isn''t there any more.', coalesce(nullif(d.label, ''), 'It');
+  end;
+
+  if d.kind in ('purged_request', 'request', 'purchase') then
+    select v_words || coalesce(array_agg(w order by w), '{}') into v_words from (select distinct case x ->> 'parent' when 'finance_trips' then 'the competition' when 'org_subsystems' then 'the subsystem' when 'org_divisions' then 'the division'
+          when 'inventory_items' then 'the Inventory part' when 'inventory_receipts' then 'its delivery in Inventory' when 'finance_rows' then 'its row in an old Finances sheet' else 'something it was linked to' end
+        || coalesce(' "' || nullif(coalesce(d.children -> 'names' ->> concat(x ->> 'parent', ':', x ->> 'id'), case when x ->> 'parent' = 'org_subsystems' then d.snapshot ->> 'subsystem' end), '') || '"', '') as w
+      from jsonb_array_elements(v_gone) x
+      -- a subsystem of the same name took its place
+      where not (x ->> 'parent' = 'org_subsystems' and x ->> 't' = 'requests' and exists (select 1 from requests where id = d.record_id and subsystem_id is not null))) y;
+    if cardinality(v_words) > 0 then
+      v_note := array_to_string(v_words[1:cardinality(v_words) - 1], ', ') || case when cardinality(v_words) > 1 then ' and ' else '' end || v_words[cardinality(v_words)]
+        || case when cardinality(v_words) > 1 then ' aren''t' else ' isn''t' end || ' there any more.';
+      v_note := upper(left(v_note, 1)) || substr(v_note, 2);
+    end if;
+  elsif v_gone <> '[]' then v_note := 'Something it was linked to isn''t there any more.';
+  end if;
+  return v_out || case when v_note is null then '{}' else jsonb_build_object('note', v_note) end;
 end;
 $$;
 revoke execute on function public.restore_deleted_record(bigint) from public, anon;
@@ -163,10 +296,10 @@ as $$
   select case when p_stage = '{}' then null
     when coalesce(nullif(p_stage ->> 'kind', ''), 'open') <> 'open' then p_stage ->> 'kind'
     when p_stage ->> 'means' in ('asking', 'talks', 'promised') then p_stage ->> 'means'
-    when concat_ws(' ', p_stage ->> 'key', p_stage ->> 'label') ~* 'commit|pledg|promis' then 'promised'
+    when concat_ws(' ', p_stage ->> 'key', p_stage ->> 'label') ~* 'commit|pledge|promis' then 'promised'
     when concat_ws(' ', p_stage ->> 'key', p_stage ->> 'label') ~* 'talk|negotiat|meeting' then 'talks' else 'asking' end
 $$;
-/** Is this type parts, services or a discount, and not money? The tick in the board's settings; where nobody set it, its words say (isInKind() in orders/js/ledger.js). */
+/** Is this type of sponsor parts, services or a discount, and not money? (A funding source goes by its words: ai_gift().) The tick in the board's settings; where nobody set it, its words say (isInKind() in orders/js/ledger.js). */
 create or replace function public.sponsor_gift(p_kind text)
 returns boolean language sql stable set search_path = public, pg_temp
 as $$
@@ -356,24 +489,28 @@ begin
     raise exception 'Unknown settings key "%".', p_key;$x$),
     ('public.os_recently_deleted()', $x$when 'request' then 'orders' else 'finances' end$x$, $x$when 'request' then 'orders' when 'purged_request' then 'orders' else 'finances' end$x$),
     ('public.os_recently_deleted()', $x$when 'request' then 'Request' else 'Work item' end$x$, $x$when 'request' then 'Request' when 'purged_request' then 'Request' else 'Work item' end$x$),
-    ('public.os_recently_deleted()', $x$'label', d.label, 'season', d.season, 'deleted_at', d.deleted_at,$x$, $x$'label', d.label, 'season', d.season, 'why', case when d.kind = 'purged_request' then d.children ->> 'why' end, 'deleted_at', d.deleted_at,$x$),
-    ('public.aix_recently_deleted(jsonb)', $x$'by', x ->> 'deleted_by_name',$x$, $x$'by', x ->> 'deleted_by_name', 'why', x ->> 'why',$x$),
-    ('public.aix_orders_deleted(jsonb)', $x$from deleted_requests d where ($x$, $x$from deleted_requests d where not exists (select 1 from requests r where r.id::text = d.snapshot -> 'request' ->> 'id') and ($x$),
+    ('public.os_recently_deleted()', $x$'label', d.label, 'season', d.season, 'deleted_at', d.deleted_at,$x$, $x$'label', d.label, 'season', d.season, 'why', case when d.kind = 'purged_request' then d.children ->> 'why' end, 'blocked', os_put_back_blocked(d.kind, d.label, d.season, d.snapshot, d.children), 'deleted_at', d.deleted_at,$x$),
+    ('public.aix_recently_deleted(jsonb)', $x$'by', x ->> 'deleted_by_name',$x$, $x$'by', x ->> 'deleted_by_name', 'why', x ->> 'why', 'cant_come_back', x ->> 'blocked',$x$),
+    ('public.aix_orders_deleted(jsonb)', $x$from deleted_requests d where ($x$, $x$from deleted_requests d where not exists (select 1 from requests r where r.id::text = d.snapshot -> 'request' ->> 'id')
+      and not exists (select 1 from deleted_requests l where (l.deleted_at, l.id) > (d.deleted_at, d.id) and l.snapshot -> 'request' ->> 'id' = d.snapshot -> 'request' ->> 'id') and ($x$),
+    ('public.ai_work_deleted(text)', $x$  return v;$x$, $x$  if v ->> 'blocked' is not null then raise exception '%', v ->> 'blocked'; end if;
+  return v;$x$),
+    ('public.aix_record_put_back(jsonb)', $x$declare v jsonb := ai_work_deleted(a ->> 'id');$x$, $x$declare v jsonb := ai_work_deleted(a ->> 'id'); v_back jsonb;$x$),
+    ('public.aix_record_put_back(jsonb)', $x$perform restore_deleted_record((v ->> 'id')::bigint);$x$, $x$v_back := restore_deleted_record((v ->> 'id')::bigint);$x$),
+    ('public.aix_record_put_back(jsonb)', $x$(v ->> 'label') || '".');$x$, $x$(v ->> 'label') || '".' || coalesce(' ' || (v_back ->> 'note'), ''));$x$),
+    ('public.aix_record_put_back_many(jsonb)', $x$declare x text; begin$x$, $x$declare x text; v jsonb; v_notes text; begin$x$),
+    ('public.aix_record_put_back_many(jsonb)', $x$perform restore_deleted_record((ai_work_deleted(x) ->> 'id')::bigint); end loop; return '{}';$x$,
+      $x$v := restore_deleted_record((ai_work_deleted(x) ->> 'id')::bigint); v_notes := concat_ws(' ', v_notes, (v ->> 'label') || ': ' || (v ->> 'note')); end loop; return case when v_notes = '' or v_notes is null then '{}' else jsonb_build_object('done', 'Put back. ' || v_notes) end;$x$),
     -- promised, and parts
     ('public.ai_funding(text,boolean)', $x$(coalesce(nullif(s ->> 'kind', ''), 'open') = 'open' and concat_ws(' ', s ->> 'key', s ->> 'label') ~* 'commit|pledge|promis')$x$, $x$sponsor_means(s) = 'promised'$x$),
     ('public.ai_funding(text,boolean)', $x$coalesce(c.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(c.kind)$x$),
-    ('public.ai_funding(text,boolean)', $x$coalesce(f.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(f.kind)$x$),
     ('public.ai_sponsor_money(text)', $x$concat_ws(' ', s.x ->> 'key', s.x ->> 'label') as called$x$, $x$sponsor_means(s.x) = 'promised' as called$x$),
     ('public.ai_sponsor_money(text)', $x$concat_ws(' ', x ->> 'key', x ->> 'label') as called$x$, $x$sponsor_means(x) = 'promised' as called$x$),
     ('public.ai_sponsor_money(text)', $x$(coalesce(nullif(e.means, ''), 'open') = 'open' and e.called ~* 'commit|pledge|promis')$x$, $x$e.called$x$),
     ('public.ai_sponsor_money(text)', $x$coalesce(c.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(c.kind)$x$),
-    ('public.ai_sources(text)', $x$coalesce(x.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(x.kind)$x$),
-    ('public.ai_gift(text)', $x$coalesce(p_kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(p_kind)$x$),
-    ('public.aix_gift(text)', $x$coalesce(p_kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(p_kind)$x$),
     ('public.aix_sponsors_money(jsonb)', $x$coalesce(x.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(x.kind)$x$),
     ('public.aix_sponsors_money(jsonb)', $x$s.kind = 'open' and concat_ws(' ', s.key, s.label) ~* 'commit|pledge|promis' as said$x$, $x$s.key in (select y ->> 'key' from app_settings g, jsonb_array_elements(g.value -> 'stages') y where g.key = 'sponsors' and sponsor_means(y) = 'promised') as said$x$),
     ('public.aix_sponsors_money_received_shows(jsonb)', $x$coalesce(c.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(c.kind)$x$),
-    ('public.aix_sponsors_money_received_shows(jsonb)', $x$coalesce(v_fund.kind, '') ~* 'in[[:space:]-]?kind|discount|donated (parts|goods|services)'$x$, $x$sponsor_gift(v_fund.kind)$x$),
     ('public.aix_counted_cards(jsonb,jsonb)', $x$concat_ws(' ', s ->> 'key', s ->> 'label') as says$x$, $x$sponsor_means(s) = 'promised' as says$x$),
     ('public.aix_counted_cards(jsonb,jsonb)', $x$s.kind = 'open' and s.says ~* 'commit|pledge|promis'$x$, $x$s.says$x$),
     ('public.sgaa_offer_card(uuid)', $x$s ->> 'kind' = 'open' and o.kind <> 'intro' and (s ->> 'key') || ' ' || (s ->> 'label') ~* 'commit|pledge|promis'$x$, $x$sponsor_means(s) = 'promised' and o.kind <> 'intro'$x$),
@@ -385,7 +522,7 @@ begin
     ('public.aix_sponsors_settings_shows(jsonb)', $x$case when a ? 'means' then 'What a stage means changes what counts as money in Finances.' end$x$, $x$case when a ? 'means' then 'What a stage means changes what counts as money in Finances.' when a ? 'parts' then 'Parts aren''t added up as money in Finances.' end$x$),
     ('public.ai_work_on_schedule(uuid[],date)', $x$(p_today - 14)::timestamp$x$, $x$(p_today - team_limit('update_missing'))::timestamp$x$),
     ('public.ai_months(text)', $x$make_date(left(p_season, 4)::int, 8, 1) + make_interval(months => i), 'YYYY-MM') as k from generate_series(0, 11) i where p_season ~ '^\d{4}-\d{4}$')$x$,
-      $x$d, 'YYYY-MM') as k from season_days(p_season) s, generate_series(date_trunc('month', least(s.first, make_date(left(p_season, 4)::int, 8, 1))::timestamp), (least(s.next, make_date(right(p_season, 4)::int, 8, 1)) - 1)::timestamp, interval '1 month') d)$x$),
+      $x$d, 'YYYY-MM') as k from season_days(p_season) s, generate_series(date_trunc('month', least(s.first, make_date(left(p_season, 4)::int, 8, 1))::timestamp), (s.next - 1)::timestamp, interval '1 month') d)$x$),
     ('public.ai_to_buy()', $x$' request to buy' else ' requests to buy'$x$, $x$' request to order' else ' requests to order'$x$),
     ('public.aix_evals_setup(jsonb)', $x$'questionnaires', (select coalesce(jsonb_agg(name order by name), '[]') from eval_questionnaires),$x$, $x$'questionnaires', (select coalesce(jsonb_agg(name order by name), '[]') from eval_questionnaires), 'standard_questions', aix_questions_say(eval_default_questions()),$x$)
   ) y(fn, was, becomes)) x order by x.fn, x.n loop   -- a function's changes together: half of them wouldn't fit
@@ -397,8 +534,6 @@ begin
     if p.last then execute v; end if;
   end loop;
 end $patch$;
-alter function public.ai_gift(text) stable;
-alter function public.aix_gift(text) stable;
 alter function public.aix_counted_cards(jsonb, jsonb) stable;
 revoke execute on function public.ai_means(text), public.aix_admin_warnings(jsonb), public.aix_admin_warnings_shows(jsonb), public.aix_evals_standard_questions(jsonb), public.aix_evals_standard_questions_shows(jsonb) from public, anon;
 grant execute on function public.ai_means(text), public.aix_admin_warnings(jsonb), public.aix_admin_warnings_shows(jsonb), public.aix_evals_standard_questions(jsonb), public.aix_evals_standard_questions_shows(jsonb) to authenticated;

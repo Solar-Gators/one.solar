@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
-import { isInKind, setGiftTypes, stageMeans, withMeans } from '../orders/js/sponsorMeans.js';
+import { isFundInKind, isInKind, setGiftTypes, stageMeans, withMeans } from '../orders/js/sponsorMeans.js';
 import { countedCards, seasonFunding } from '../orders/js/seasonMath.js';
 
 const t = await aiTeam();
@@ -19,12 +19,12 @@ const season = (await one(`select value ->> 'season' as s from app_settings wher
 
 const STAGES = [
   { key: 'prospect', label: 'Prospect', kind: 'open' }, { key: 'talks', label: 'In talks', kind: 'open' }, { key: 'committed', label: 'Committed', kind: 'open' },
-  { key: 'x', label: 'Pledged' }, { key: 'y', label: 'Said yes', kind: 'open' }, { key: 'z', label: 'Said yes', kind: 'open', means: 'promised' },
+  { key: 'x', label: 'Pledged' }, { key: 'p', label: 'Pledging', kind: 'open' }, { key: 'y', label: 'Said yes', kind: 'open' }, { key: 'z', label: 'Said yes', kind: 'open', means: 'promised' },
   { key: 'committed', label: 'Committed', kind: 'open', means: 'asking' }, { key: 'received', label: 'Received', kind: 'received', means: 'asking' }, { key: 'lost', label: 'Lost', kind: 'lost' }];
 const TYPES = ['', 'Sponsorship', 'In-kind (parts or services)', 'Discount', 'donated parts', 'Free machining'];
 
 await test('the page and the database say the same about every stage and type, said or not', async () => {
-  assert.deepEqual(STAGES.map(stageMeans), ['asking', 'talks', 'promised', 'promised', 'asking', 'promised', 'asking', 'received', 'lost']);
+  assert.deepEqual(STAGES.map(stageMeans), ['asking', 'talks', 'promised', 'promised', 'asking', 'asking', 'promised', 'asking', 'received', 'lost']);
   for (const s of STAGES) assert.equal((await one('select sponsor_means($1) as m', [s])).m, stageMeans(s), s.label);
   for (const gifts of [{}, { 'Free machining': true, Discount: false }]) {
     await save({ gifts });
@@ -66,5 +66,23 @@ await test('a renamed stage and a new type: the totals stay, on the page and for
   await save({ stages: stages.map((s) => (s.key === 'committed' ? { ...withMeans(s, stageMeans(s)), key: 'committed', label: 'Said yes' } : s)) });
   assert.deepEqual(await pageMoney(), now);
   assert.deepEqual(await aiMoney(), now);
+});
+
+await test('ticking a type as parts is about sponsors: a funding source of that kind stays money', async () => {
+  await db.query(`insert into finance_funds (name, kind, season, expected, received) values ('Student government', 'Grant', $1, 9000, 4000)`, [season]);
+  const sources = async () => { const m = await t.look(ada, 'finances_funding'); return [m.totals.expected, m.totals.received, m.sources[0].donated_parts ?? false]; };
+  const page = async () => {
+    setGiftTypes((await board()).gifts);
+    const f = seasonFunding(await all('select * from finance_funds where season = $1', [season]), { cards: [] });
+    setGiftTypes({});
+    return [f.expected, f.received];
+  };
+  const before = await sources(), then = await page();
+  const b = await board();
+  await save({ kinds: [...b.kinds, 'Grant'], gifts: { ...b.gifts, Grant: true } });
+  assert.deepEqual(await sources(), before);
+  assert.deepEqual(await page(), then);
+  assert.deepEqual(then, [9000, 4000]);
+  assert.deepEqual(['Grant', 'In-kind', 'Discount', ''].map(isFundInKind), [false, true, true, false]);
 });
 done();

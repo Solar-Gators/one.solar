@@ -137,6 +137,9 @@ await test('a season starts on its real first day, and the one before ends there
   assert.equal(of('2026-06-15', '2025-2026').at(-1).key, '2026-06');
   assert.equal(of('2026-05-01', '2025-2026').at(-1).key, '2026-04');
   assert.deepEqual(of('2026-09-10').map((m) => m.key), standard.map((m) => m.key), 'started late: August is still there');
+  const late = (on) => { setSeasonStart(S, '2026-09-10'); return out(seasonMonths({ season: '2025-2026', ins: [], lines: [line(on, 70)], today: '2026-09-15' }).months); };
+  assert.equal(of('2026-09-10', '2025-2026').at(-1).key, '2026-09', 'the season before runs until the day this one started');
+  assert.deepEqual([late('2026-07-30'), late('2026-08-20'), late('2026-09-05')], [[['2026-07', 70]], [['2026-08', 70]], [['2026-09', 70]]], 'paid late is not July');
   assert.ok(seasonGone(S, '2026-09-09') === 0 && seasonGone(S, '2026-09-20') > 0);
   assert.deepEqual(['2026-09-09', '2026-09-10', '2027-07-31', '2027-08-01'].map(seasonOn), ['2025-2026', S, S, '2027-2028']);
   setSeasonStart(S, '2031-01-01');

@@ -93,6 +93,112 @@ await test('its number was given to another request: it stays in the list and sa
   await t.by(tia, 'restore_deleted_record', Number(id));
 });
 
+const back = async (number, uid = tia) => t.by(uid, 'restore_deleted_record', Number((await entry(uid, number)).id));
+const gone = (...args) => t.db.query(...args);
+const noTeam = async (id) => { await gone('update pm_projects set subsystem_id = null where subsystem_id = $1', [id]); await gone('delete from org_subsystems where id = $1', [id]); };
+const div = (await t.one(`insert into org_divisions (name) values ('Wheels') returning id`)).id;
+/** A request linked to a competition, a subsystem, a budget category and a part in Inventory. */
+async function linked(title) {
+  const q = await full(t, { mel, ada, tia }, title);
+  const sub = (await t.one(`insert into org_subsystems (division_id, name) values ($2, $1) returning id`, [`${title} team`, div])).id;
+  const trip = (await t.one(`insert into finance_trips (name, season, starts_on, ends_on, category) values ($1, current_season(), '2026-12-01', '2026-12-09', 'Travel') returning id`, [`${title} race`])).id;
+  const part = (await t.one('insert into inventory_items (name, sku) values ($1, upper(left($1, 3))) returning id', [`${title} part`])).id;
+  await gone(`update app_settings set value = jsonb_set(value, '{budgets}', coalesce(value -> 'budgets', '{}') || jsonb_build_object('amounts', jsonb_build_object($1::text, '50'))) where key = 'workflow'`, [`${title} money`]);
+  await gone('update requests set subsystem = $2, subsystem_id = $3, trip_id = $4, data = data || jsonb_build_object($5::text, $6::text) where id = $1', [q.id, `${title} team`, sub, trip, 'budget_line', `${title} money`]);
+  await gone('update finance_purchases set category = $2 where request_id = $1', [q.id, `${title} money`]);
+  await gone('insert into inventory_order_links (request_item_id, item_id) values ($1, $2)', [q.items[0].id, part]);
+  return { ...q, sub, trip, part };
+}
+
+await test('what it was linked to is gone: it comes back without that, and the answer says which', async () => {
+  const cody = await t.person('Cody Comments', ['treasurer']);
+  for (const [title, clear, says, left] of [
+    ['Race', (q) => gone('delete from finance_trips where id = $1', [q.trip]), 'The competition "Race race" isn\'t there any more.', 'trip_id'],
+    ['Aero', (q) => noTeam(q.sub), 'The subsystem "Aero team" isn\'t there any more.', 'subsystem_id'],
+    ['Part', (q) => gone('delete from inventory_items where id = $1', [q.part]), 'The Inventory part "Part part" isn\'t there any more.', null],
+    ['Cost', () => gone(`update app_settings set value = value #- '{budgets,amounts}' where key = 'workflow'`), 'The budget category "Cost money" isn\'t there any more.', null]]) {
+    const q = await linked(title);
+    await t.by(cody, 'os_add_comment', 'request', q.id, 'Mine');
+    await t.by(tia, 'purge_request', q.id, 'Twice');
+    await clear(q);
+    const out = await back(q.number);
+    assert.equal(out.note, says);
+    const r = (await everything(t, q.id)).requests[0];
+    if (left) assert.equal(r[left], null, title);
+    assert.equal(r.data.budget_line ?? '', title === 'Cost' ? '' : `${title} money`, title);
+    assert.equal((await t.one('select category from finance_purchases where request_id = $1', [q.id])).category, title === 'Cost' ? '' : `${title} money`);
+    assert.equal((await t.all('select 1 from inventory_order_links where request_item_id = $1', [q.items[0].id])).length, title === 'Part' ? 0 : 1);
+    assert.equal(r.subsystem, `${title} team`);
+  }
+  const q = await linked('All');
+  await t.by(cody, 'os_add_comment', 'request', q.id, 'Mine');
+  await t.by(tia, 'purge_request', q.id, 'Twice');
+  await gone('delete from finance_trips where id = $1', [q.trip]);
+  await noTeam(q.sub);
+  await gone('delete from profiles where id = $1', [cody]);
+  const said = JSON.stringify(await t.does(tia, 'record_put_back', { id: (await entry(tia, q.number)).id }));
+  assert.ok(said.includes('The competition \\"All race\\" and the subsystem \\"All team\\" aren\'t there any more.'), said);
+  assert.deepEqual(await t.all(`select body, author_id from os_comments where ref_id = $1`, [q.id]), [{ body: 'Mine', author_id: null }]);
+});
+
+await test('nothing linked is gone: nothing is said about it', async () => {
+  const q = await linked('Fine');
+  await t.by(tia, 'purge_request', q.id, 'Twice');
+  assert.equal((await back(q.number)).note, undefined);
+});
+
+await test('the same for a purchase added in Finances; the database\'s own error never shows', async () => {
+  const sub = (await t.one(`insert into org_subsystems (division_id, name) values ($1, 'Glue team') returning id`, [div])).id;
+  const id = await t.by(tia, 'save_purchase', null, { description: 'Glue', amount: '9', subsystem_id: sub });
+  await t.by(tia, 'delete_purchase', id);
+  await noTeam(sub);
+  const e = (await t.by(tia, 'os_recently_deleted')).find((x) => x.label === 'Glue');
+  assert.equal((await t.by(tia, 'restore_deleted_record', Number(e.id))).note, 'The subsystem "Glue team" isn\'t there any more.');
+  assert.equal(Number((await t.one('select amount from finance_purchases where id = $1', [id])).amount), 9);
+  await t.by(tia, 'delete_purchase', id);
+  const broken = (await t.by(tia, 'os_recently_deleted')).find((x) => x.label === 'Glue');
+  await gone(`update deleted_records set snapshot = snapshot || '{"season": null}' where id = $1`, [Number(broken.id)]);
+  await assert.rejects(t.by(tia, 'restore_deleted_record', Number(broken.id)), (err) => /can't be put back/.test(err.message) && !/null value|constraint|relation/.test(err.message));
+});
+
+await test('deleted more than once: an AI lists it once, and only while it is deleted', async () => {
+  for (const why of ['One', 'Two', 'Three']) {
+    await t.by(tia, 'purge_request', r.id, why);
+    const list = (await t.look(tia, 'orders_deleted')).deleted.filter((x) => x.order === r.number);
+    assert.deepEqual(list.map((x) => x.reason), [why]);
+    await back(r.number);
+    assert.ok(!JSON.stringify(await t.look(tia, 'orders_deleted')).includes(r.number));
+  }
+});
+
+await test('a season that has ended keeps its numbers: nothing counted in it is deleted or put back', async () => {
+  const kept = await full(t, { mel, ada, tia }, 'Kept'), out = await full(t, { mel, ada, tia }, 'Out');
+  const waiting = await submit(t, mel, 'Waiting'), idOf = async (n) => (await t.one('select id from requests where request_number = $1', [n])).id;
+  const glue = (await t.by(tia, 'save_purchase', null, { description: 'Tape', amount: '4' }));
+  await t.by(tia, 'delete_purchase', glue);
+  await t.by(tia, 'purge_request', out.id, 'Twice');
+  const was = (await t.one(`select value ->> 'season' as s from app_settings where key = 'general'`)).s, y = Number(was.slice(5));
+  const set = (s) => gone(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [s]);
+  await set(`${y}-${y + 1}`);
+  const words = `${was} has ended, so ${out.number} can't come back: it would change that season's numbers.`;
+  await assert.rejects(t.by(tia, 'purge_request', kept.id, 'Twice'), new RegExp(`${kept.number} counts in ${was}, which has ended, so it can't be deleted`));
+  await t.refused(/which has ended/, tia, 'orders_delete', { order: kept.number, note: 'Twice' });
+  assert.equal((await entry(tia, out.number)).blocked, words);
+  assert.ok((await t.by(tia, 'os_recently_deleted')).find((x) => x.label === 'Tape').blocked.startsWith(`${was} has ended`));
+  await assert.rejects(back(out.number), (err) => err.message === words);
+  const tape = (await t.by(tia, 'os_recently_deleted')).find((x) => x.label === 'Tape');
+  await assert.rejects(t.by(tia, 'restore_deleted_record', Number(tape.id)), (err) => err.message === tape.blocked);
+  await t.refused(/has ended, so/, tia, 'record_put_back', { id: (await entry(tia, out.number)).id });
+  assert.ok(JSON.stringify(await t.look(tia, 'recently_deleted')).includes(words));
+  // one that was never counted changes no number
+  await t.by(tia, 'purge_request', await idOf(waiting), 'Twice');
+  assert.equal((await entry(tia, waiting)).blocked ?? null, null);
+  await back(waiting);
+  await set(was);
+  assert.equal((await entry(tia, out.number)).blocked ?? null, null);
+  await back(out.number);
+});
+
 await test('the ones deleted before this can be put back too', async () => {
   const old = await aiTeam({ upTo: migrationNumber(file) - 1 });
   const who = { mel: await old.person('Mel Member', ['member']), ada: await old.person('Ada Admin', ['admin']), tia: await old.person('Tia Treasurer', ['treasurer']) };

@@ -45,7 +45,7 @@ export async function renderOsDeleted(el, { rerender }) {
         <td data-label="Name"><strong>${esc(r.label || 'Untitled')}</strong>${r.season ? ` <span class="muted small">${esc(r.season)}</span>` : ''}${r.why ? `<div class="muted small">${esc(r.why)}</div>` : ''}</td>
         <td class="nowrap" data-label="Deleted">${esc(fmtDateTime(r.deleted_at))}</td>
         <td data-label="By">${esc(r.deleted_by_name || '—')}</td>
-        <td data-label=""><button type="button" class="btn btn-sm" data-restore="${esc(r.source)}:${esc(r.id)}">Put back</button></td>
+        <td data-label="">${r.blocked ? `<span class="muted small">${esc(r.blocked)}</span>` : `<button type="button" class="btn btn-sm" data-restore="${esc(r.source)}:${esc(r.id)}">Put back</button>`}</td>
       </tr>`).join('')}</tbody></table></div>`
       : '<div class="empty"><h2>Nothing to put back</h2><p class="muted">Nothing you could restore was deleted in the last 90 days.</p></div>'}`;
 
@@ -65,7 +65,7 @@ export async function renderOsDeleted(el, { rerender }) {
         ? unwrap(await supabase.rpc('eval_restore', { p_deletion: id }))
         : unwrap(await supabase.rpc('restore_deleted_record', { p_id: Number(id) }));
       const path = pathOf(row, out);
-      toast(`${row.label || 'It'} is back.`, 'ok', path ? { undo: () => { location.href = appUrl(path); }, undoLabel: 'Open' } : {});
+      toast(`${row.label || 'It'} is back.${out?.note ? ` ${out.note}` : ''}`, 'ok', path ? { undo: () => { location.href = appUrl(path); }, undoLabel: 'Open' } : {});
       await rerender();
     } catch (err) {
       btn.disabled = false;

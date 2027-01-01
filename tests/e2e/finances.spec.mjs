@@ -137,6 +137,15 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   expect(sheets.Purchases.some((r) => r.includes('Fell through'))).toBe(false);
   expect(sheets.Cancelled.some((r) => r.includes('Fell through'))).toBe(true);
   expect(sheets.Purchases.at(-1).slice(0, 3)).toEqual(['Total', undefined, 800]);
+  // who placed the order: only when something in the download still says so
+  expect(sheets.Purchases[0]).not.toContain('M/E');
+  await q(`update finance_purchases set dept = 'M' where id = (select id from finance_purchases where season = $1 and dept_status <> 'cancelled' order by id limit 1)`, [season]);
+  await open(page, '/finances/', '.fin-tabs');
+  await page.locator('.page-header .head-more > summary').click();
+  const [again] = await Promise.all([page.waitForEvent('download'), page.locator('#fin-download').click()]);
+  const with188 = (await sheetsOf(page, again)).Purchases, at = with188[0].indexOf('M/E');
+  expect(at).toBe(3);
+  expect(with188.slice(1).filter((r) => r[at] === 'M')).toHaveLength(1);
 
   // The next season: blank, then last year's amounts; last year's page keeps its own
   await q(`update app_settings set value = value || '{"season": "2031-2032"}' where key = 'general'`);
@@ -558,4 +567,32 @@ test('144: an order that was partly refunded and is then cancelled gives the mon
   await page.locator('[data-tab="budget"]').click();
   await expect(page.locator('[data-item="Aero"]')).toContainText('$500');
   await expect(page.locator('[data-item="Aero"]')).not.toContainText('$550');
+});
+
+test('a season that has ended: what counted in it can\'t be deleted or put back, and the page says why', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia@ufl.edu', password }, ['member', 'treasurer']);
+  const q = (sql, p = []) => page.evaluate(([s, a]) => window.fakeSql(s, a).then((r) => r.rows || r), [sql, p]);
+  const season = (await q(`select value ->> 'season' s from app_settings where key = 'general'`))[0].s;
+  await q(`insert into requests (request_number, title, status, season, requester) values ('SG99-001', 'Foam', 'Received', $1, 'x'), ('SG99-002', 'Resin', 'Received', $1, 'x')`, [season]);
+  await open(page, '/orders/#/requests/SG99-002', '.delete-card');
+  await page.locator('.delete-card summary').click();
+  await page.fill('#p-reason', 'Twice');
+  await page.locator('#purge-form [type="submit"]').click();
+  await answer(page);
+  await expect(page.locator('.delete-card')).toHaveCount(0);
+  await q(`update app_settings set value = value || '{"season": "2031-2032"}' where key = 'general'`);
+  await page.reload();
+  await open(page, '/orders/#/requests/SG99-001', '.delete-card');
+  await expect(page.locator('.delete-card')).toHaveText(`SG99-001 counts in ${season}, which has ended, so it can't be deleted.`);
+  await open(page, '/inbox/#/deleted', '.table-wrap');
+  const row = page.locator('tr', { hasText: 'SG99-002' });
+  await expect(row).toContainText(`${season} has ended, so SG99-002 can't come back`);
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await q(`update app_settings set value = value || jsonb_build_object('season', $1::text) where key = 'general'`, [season]);
+  await page.reload();
+  await open(page, '/inbox/#/deleted', '[data-restore]');
+  await row.getByRole('button', { name: 'Put back' }).click();
+  await expect(page.locator('.os-toast, .toast').first()).toContainText('is back.');
+  expect(problems).toEqual([]);
 });

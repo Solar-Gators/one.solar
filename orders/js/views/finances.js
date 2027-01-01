@@ -268,7 +268,7 @@ export async function renderFinances(el, ctx) {
     ${canEdit ? '<div id="fin-deleted"></div>' : ''}`;
 
   const errors = el.querySelector('#fin-errors');
-  if (canEdit) mountRecentlyDeleted(el.querySelector('#fin-deleted'), ['purchase', 'fund', 'finance_sheet', 'finance_row'], { onRestored: () => rerender() });
+  if (canEdit) mountRecentlyDeleted(el.querySelector('#fin-deleted'), ['purchase', 'fund', 'finance_sheet', 'finance_row'], { now: config.season, onRestored: () => rerender() });
   const showError = (err) => (errors.innerHTML = errorBox(err));
   const box = el.querySelector('#fin-tab');
   box.addEventListener('change', (e) => {
@@ -405,7 +405,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   const ws = sheet('Purchases');
   ws.columns = [
     { header: 'Status', key: 'status', width: 16 }, { header: 'Item Description', key: 'description', width: 48 },
-    { header: 'Cost', key: 'amount', width: 12 }, { header: 'Category', key: 'category', width: 18 },
+    { header: 'Cost', key: 'amount', width: 12 }, ...(lines.some((l) => l.dept) ? [{ header: 'M/E', key: 'dept', width: 6 }] : []), { header: 'Category', key: 'category', width: 18 },
     { header: 'Order #', key: 'order', width: 12 }, { header: 'Request', key: 'number', width: 10 }, { header: 'Date', key: 'date', width: 12 },
     { header: 'Notes', key: 'notes', width: 48 }, { header: 'Vendor', key: 'vendor', width: 22 }, { header: 'Requested by', key: 'requester', width: 22 }, { header: 'Subsystem', key: 'subsystem', width: 20 },
   ];
@@ -424,7 +424,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   for (const w of [ws, wsC].filter(Boolean)) {
     w.getColumn('amount').numFmt = money;
     w.getColumn('date').numFmt = 'mm/dd/yyyy';
-    w.autoFilter = { from: 'A1', to: `L${w.rowCount}` };
+    w.autoFilter = { from: 'A1', to: `${w.getColumn('subsystem').letter}${w.rowCount}` };
     head(w);
   }
   const last = ws.rowCount;
