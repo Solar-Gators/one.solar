@@ -342,7 +342,9 @@ main:has(.os-landing) { max-width: none; padding: 0; }
 .os-landing-brand:hover { color: #fff; }
 .os-landing-brand .brand-accent { color: #ff9a5c; }
 .os-landing-logo { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 6px; background: #fff; }
-.os-landing-logo img { height: 24px; width: auto; }
+.os-landing-logo img { height: 24px; width: auto; max-width: 200px; object-fit: contain; }
+.os-landing-logo.is-light { padding: 0; background: none; }
+.os-landing-brand.is-waiting { visibility: hidden; }
 .os-landing-photo { position: relative; flex-grow: 1; min-height: 300px; border-radius: 10px; overflow: hidden; background: #0f325c; }
 .os-landing-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 60%; }
 .os-landing-copy { display: grid; gap: 8px; max-width: 520px; }
@@ -625,6 +627,15 @@ dialog::backdrop { background: #0b254566; }
   .view-bar > * + input[type="search"] { margin-left: auto; }
   .view-bar .list-count { margin-left: 0; }
 }
+/* Workbench's six quick buttons stay in that one row: on a laptop the buttons have no icons, and the words on "View" are cut shorter only when it is still too narrow. */
+@media (min-width: 1200px) {
+  .view-bar:has(> .pm-quick) { flex-wrap: nowrap; }
+  .view-bar:has(> .pm-quick) > .pm-quick { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
+  .view-bar:has(> .pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
+  .view-bar:has(> .pm-quick) > input[type="search"] { flex-shrink: 1000; }
+  .view-bar:has(> .pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
+}
+@media (min-width: 761px) and (max-width: 1450px) { .view-bar > .pm-quick svg { display: none; } }
 .list-bar-select { width: auto; }
 .list-filter, .list-display { position: relative; }
 :is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }

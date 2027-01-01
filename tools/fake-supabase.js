@@ -505,6 +505,10 @@ const storageApi = {
         await kept('readwrite', (s) => s.put(file, `${bucket}/${path}`));
         return { data: { path }, error: null };
       }
+      if (bucket === 'site-pictures') {   // still there after a reload, and read at once
+        const src = await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); });
+        localStorage.setItem(`fake-picture:${path}`, src);
+      }
       if (fakeFiles.has(path)) return { data: null, error: { message: 'The resource already exists' } };
       fakeFiles.set(path, URL.createObjectURL(file));
       if (bucket === 'attachments') await kept('readwrite', (s) => s.put(file, `${bucket}/${path}`));
@@ -519,7 +523,9 @@ const storageApi = {
     },
     // Public buckets (SGAA photos): the in-memory file, or nothing after a reload.
     getPublicUrl(path) {
-      return { data: { publicUrl: fakeFiles.get(path) || '' } };
+      const data = { publicUrl: fakeFiles.get(path) || '' };
+      data.publicUrl ||= localStorage.getItem(`fake-picture:${path}`) || '';   // (the sign-in page's picture)
+      return { data };
     },
     async remove(paths) {
       for (const p of paths) (fakeFiles.delete(p), await kept('readwrite', (s) => s.delete(`${bucket}/${p}`)));

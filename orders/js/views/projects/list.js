@@ -101,6 +101,7 @@ export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
   if (!project) loadDivisionColors(supabase);   // each row's Space has its division's color
   const st = stateOf(project?.id || '');
+  const byLink = !!scope.params?.query?.get?.('quick');
   const on = quickOf(scope);   // first: it tidies ?quick= out of the address
   const query = scope.params?.query;
   const want = fromAddress(query, b);
@@ -110,7 +111,7 @@ export async function renderList(el, scope) {
   const show = [...asked.keys()].join() === 'show' ? asked.get('show') : asked.toString();
   if (want && st.shown !== show) {
     // keep what the List showed before, to go back to it when the List is opened without ?show=
-    if (!st.shown) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
+    if (!st.shown && !st.linked) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
     const kind = asked.get('show') || (asked.get('week') ? 'finished' : '');
     const recent = ['finished', 'changed', 'added', 'done'].includes(kind);
     Object.assign(st, { view: 'none', dirty: true, page: 0, sort: recent ? 'updated' : kind === 'open' ? 'rank' : 'due', dir: recent ? 'desc' : 'asc' });
@@ -123,12 +124,23 @@ export async function renderList(el, scope) {
     st.before = null;
   }
   st.shown = want ? show : '';
+  // …/list?quick=late shows all of them, whatever the list was narrowed to: whoever pressed a number sees what it counted. Then back as it was
+  if (want) st.linked = false;
+  else if (byLink && on) {
+    if (!st.linked) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
+    Object.assign(st, { linked: true, view: 'none', dirty: false, page: 0, sort: 'due', dir: 'asc', archived: false });
+    Object.assign(st.f, BLANK, { category: 'open' });
+  } else if (st.linked && !on) {
+    const { f, ...rest } = st.before;
+    Object.assign(st, rest, { linked: false, before: null });
+    Object.assign(st.f, f);
+  }
   // the car the link was about, instead of the one chosen at the top; every Space that isn't archived, like the Dashboards
   const only = !want?.car ? scope.only : want.car === 'all' ? null : { f: 'program', op: 'in', v: [want.car] };
   const within = want && !project ? { f: 'project', op: 'in', v: scope.projectIds } : null;
   const quick = want ? SAME[Object.keys(SAME).find((k) => sameFilter(st.f, SHOW[k]))] || '' : on;   // an address says what it wants by itself
   const filter = (f = st.f, button = on) => {
-    const all = [...(filterOf(f)?.all || []), ...(within ? [within] : []), ...(!want && button ? [quickFilter(button, scope.types)] : [])];
+    const all = [...(filterOf(f)?.all || []), ...(within ? [within] : []), ...(!want && button ? [quickFilter(button, scope)] : [])];
     return all.length ? { all } : null;
   };
   if (st.archived) return renderArchived(el, scope, st);
@@ -163,7 +175,7 @@ export async function renderList(el, scope) {
   const words = want ? [...(st.asked === JSON.stringify(st.f) ? want.words : []), ...(want.car === 'all' ? ['Every car'] : want.car ? [b.programs.find((p) => p.id === want.car).name] : [])] : [];
   const linked = words.length ? `<p class="os-linked" data-linked>${words.map((w) => `<span class="chip">${esc(w)}</span>`).join('')} <a class="small" href="${scope.base}?show=open">Show all open items</a></p>` : '';
 
-  el.innerHTML = `${workBar(b, st.f, { key: 'list', types: scope.types, quickHtml: quickBar(quick, counts),
+  el.innerHTML = `${workBar(b, st.f, { key: 'list', types: scope.types, quickHtml: quickBar(scope, quick, counts),
       saved: { name: 'Saved views', html: viewPicker(b, views, current, { dirty: st.dirty, inView: true }), current, dirty: st.dirty },
       look: `${viewField('Sort by', `<select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>`)}
         ${viewLinks([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}` })}

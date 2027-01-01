@@ -81,8 +81,8 @@ Also:
 
 ## The cards on Home and What we need
 
-- The photo of the car is `shared/assets/landing-flare.jpg`. The big line over it is the team's own, from Manage → Pages; left empty it says
-  "What we're building this year". The line under the title is the introduction from
+- The photo of the car is the one on the sign-in page: an Admin changes both in Admin → one.solar → Banner & messages (`shared/assets/landing-flare.jpg` until then). The big line over it is
+  the team's own, from Manage → Pages (empty: "What we're building this year"). The line under the title is the introduction from
   Manage → Pages; while that is still the one the page came with, a shorter one shows.
 - A need with its own picture shows it; without one, an icon says what kind of help it is. The card opens the need. Its button opens the
   reply form with a choice already made: "I can give" (money), "I know someone" (an introduction), "I can make or send this" (the part itself).

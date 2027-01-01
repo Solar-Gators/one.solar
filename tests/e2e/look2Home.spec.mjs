@@ -37,6 +37,55 @@ test('your week: who is coming, and your answer in one press', async ({ page }) 
   expect(problems).toEqual([]);
 });
 
+test('a line for the group you lead: each number opens exactly what it counted, also with a saved view; nobody else has one', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, LEE, ['member', 'subsystem_lead']);
+  const lee = await id(page, LEE);
+  const [division] = await sql(page, `insert into org_divisions (name) values ('Zeta Power') returning id`);
+  const [sub] = await sql(page, `insert into org_subsystems (division_id, name) values ($1, 'Zeta Pack') returning id, division_id, name`, [division.id]);
+  await sql(page, 'select pmx_ensure_space($1)', [sub.id]);
+  const [space] = await sql(page, 'select id, key from pm_projects where subsystem_id = $1 and archived_at is null order by created_at limit 1', [sub.id]);
+  await sql(page, 'insert into person_org (user_id, division_id, subsystem_id, main, leads) values ($1, $2, $3, true, true)', [lee, sub.division_id, sub.id]);
+  const [type] = await sql(page, 'select id, workflow_id from pm_types where project_id = $1 and level = 1 order by sort limit 1', [space.id]);
+  const steps = await sql(page, 'select id, category from pm_statuses where workflow_id = $1 order by sort', [type.workflow_id]);
+  const add = (n, title, at, owner, due) => sql(page, `insert into pm_items (project_id, key, seq, title, type_id, status_id, category, owner_id, due_date, rank) values ($1, $2, $3::int, $4, $5, $6, $7, $8, current_date + $9::int, $3::int)`,
+    [space.id, `${space.key}-${900 + n}`, 900 + n, title, type.id, steps[at].id, steps[at].category, owner, due]);
+  await add(1, 'Zeta to review', 2, lee, 5);
+  await add(2, 'Zeta late', 0, lee, -4);
+  await add(3, 'Zeta late and free', 1, null, -4);
+  await add(4, 'Zeta finished', 3, null, -4);
+  // the List opens with this view by itself: it would hide most of them
+  await sql(page, `insert into pm_views (owner_id, project_id, kind, name, config, sharing, is_default) values ($1, $2, 'list', 'Only Alpha', '{"filter_state": {"q": "Alpha"}}', 'private', true)`, [lee, space.id]);
+  const line = page.locator('.ld-line');
+  const fresh = async () => { await page.evaluate(() => localStorage.removeItem('onesolar:groups')); await open(page, '/', '.ld-line'); };
+  await open(page, '/', '#inbox .today-card-head');
+  await fresh();
+  await expect(line).toHaveCount(1);
+  await expect(line.locator('.ld-fig')).toHaveText([/^1\s*to review$/, /^2\s*late$/, /^1\s*free to take$/]);
+  await expect(page.locator('#inbox > :first-child')).toHaveClass(/\bld\b/);
+  const rows = page.locator('.pm-rows tr[data-item]');
+  for (const [words, button, titles] of [['1 to review', 'In review', ['Zeta to review']], ['2 late', 'Late', ['Zeta late', 'Zeta late and free']], ['1 free to take', 'No owner', ['Zeta late and free']]]) {
+    await page.getByRole('link', { name: `${sub.name}: ${words}` }).click();
+    await expect(rows).toHaveCount(titles.length);
+    for (const t of titles) await expect(rows.filter({ hasText: t }).first()).toBeVisible();
+    await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveText(new RegExp(`${button}\\s*${titles.length}$`));
+    await open(page, '/', '.ld-line');
+  }
+  // the choice off again: the List as it opens by itself
+  await page.getByRole('link', { name: `${sub.name}: 2 late` }).click();
+  await page.locator('[data-quick-clear]').click();
+  await expect(page.locator('.pm-tbar input[type="search"]').first()).toHaveValue('Alpha');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, '/', '.ld-line');
+  expect(await wide(page)).toBeLessThanOrEqual(0);
+  // in the group, and not its lead
+  await sql(page, 'update person_org set leads = false where user_id = $1', [lee]);
+  await page.evaluate(() => localStorage.removeItem('onesolar:groups'));
+  await open(page, '/', '#inbox .today-card-head');
+  await expect(line).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
 test('Search: by kind, each with how it is doing; before typing, what you opened last', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, LEE, ['member', 'admin']);

@@ -6,6 +6,9 @@ import { esc, money, ago, URGENCY } from './lib.js';
 import { endText } from './idea.js';
 import { icon } from '../shared/icons.js';
 import { kindTile, dateWords } from '../shared/look.js';
+import { pictureAttrs, signInLook } from '../shared/sign-in-page.js';
+
+const PHOTO = { src: '../shared/assets/landing-flare.jpg', alt: 'The team\'s solar car on the road' };
 
 /** What the page says until the team writes its own introduction (Manage → Pages). 052 filled in the longer one. */
 const SHORT = 'What the team is working on, what it needs, and how you can help.';
@@ -14,9 +17,9 @@ const FILLED_IN = 'Solar Gators alumni keep the team on the road. Here\'s what t
 /** The big line over the photo, until the team writes its own (Manage → Pages). */
 export const HEADING = 'What we\'re building this year';
 
-/** The car, one line, one orange button. The photo is the one on the site's sign-in page. join: they could join as an alum. */
-export const heroHtml = (s, { needs = 0, join = false } = {}) => `<section class="hero" data-next>
-    <img src="../shared/assets/landing-flare.jpg" alt="The team's solar car on the road" width="1400" height="700" fetchpriority="high">
+/** The car, one line, one orange button. The photo is the one on the site's sign-in page (look: signInLook of the settings). join: they could join as an alum. */
+export const heroHtml = (s, { needs = 0, join = false, look = signInLook() } = {}) => `<section class="hero" data-next>
+    <img ${pictureAttrs(look, PHOTO)} fetchpriority="high">
     <div class="hero-words"><p class="hero-of">${esc(s.title || 'Solar Gators Alumni')}</p>
       <h1>${esc(s.heading?.trim() || HEADING)}</h1>
       <p>${esc(!s.intro || s.intro === FILLED_IN ? SHORT : s.intro)}</p>

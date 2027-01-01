@@ -7,6 +7,7 @@
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
+import { carsInOrder, currentCar, workOfCars } from '../../projects/quickWork.js';
 import { formDialog, invalidate } from './kit.js';
 
 const KEY = 'pm.cycle';
@@ -27,10 +28,9 @@ export function carsAt(b, where) {
   pm.newCar = cycleForNew(b) || null;
 }
 
-/** Car cycles that aren't archived, oldest first (by start date, then the order they were set in). */
-export const cyclesOf = (b) => b.programs.filter((g) => !g.archived_at)
-  .sort((a, z) => ((a.start_date || '9999') < (z.start_date || '9999') ? -1 : (a.start_date || '9999') > (z.start_date || '9999') ? 1 : (a.sort - z.sort) || a.name.localeCompare(z.name)));
-export const currentCycle = (b) => cyclesOf(b).find((g) => g.is_current) || cyclesOf(b)[0] || null;
+/** Car cycles that aren't archived, oldest first, and the current one. */
+export const cyclesOf = (b) => carsInOrder(b.programs);
+export const currentCycle = (b) => currentCar(b.programs);
 /** The car after the current one. */
 export const nextCycle = (b) => {
   const all = cyclesOf(b);
@@ -58,16 +58,8 @@ export function cyclesInView(b) {
   if (c === 'now') return [currentCycle(b).id];
   return [c];
 }
-/**
- * 074: the switcher's choice as a search filter on the item's car, or null for everything. Items with no car count
- * as the current car's.
- */
-export function carFilter(b) {
-  const ids = cyclesInView(b);
-  if (!ids) return null;
-  const inCars = { f: 'program', op: 'in', v: ids.length ? ids : ['00000000-0000-0000-0000-000000000000'] };
-  return ids.includes(currentCycle(b)?.id) ? { any: [inCars, { f: 'program', op: 'empty' }] } : inCars;
-}
+/** 074: the switcher's choice as a search filter on the item's car, or null for everything. */
+export const carFilter = (b) => workOfCars(b.programs, cyclesInView(b));
 /** Where new work goes: the one car in view, else the current car. */
 export function cycleForNew(b) {
   const ids = cyclesInView(b);

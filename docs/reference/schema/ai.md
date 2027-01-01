@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (952)
+## Functions the website calls (957)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -330,6 +330,8 @@ Read: only through functions
 - `aix_admin_settings(a jsonb)` → jsonb · 177:4277
 - `aix_admin_settings_history(a jsonb)` → jsonb · 177:4321
 - `aix_admin_sharepoint(a jsonb)` → jsonb · 177:4696 · SharePoint folders
+- `aix_admin_sign_in_page(a jsonb)` → jsonb · 188:75
+- `aix_admin_sign_in_page_shows(a jsonb)` → jsonb · 188:78
 - `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
 - `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
 - `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
@@ -856,6 +858,9 @@ Read: only through functions
 - `aix_settings_app(key text)` → text · 177:4274
 - `aix_settings_diff(key text, then jsonb)` → TABLE(k text, v_then text, v_now text) · 177:4314
 - `aix_settings_now(key text)` → jsonb · 177:4293
+- `aix_sign_in_links(look jsonb)` → text · 188:71
+- `aix_sign_in_now(look jsonb)` → jsonb · 188:68
+- `aix_sign_in_standard()` → jsonb · 188:62
 - `aix_spent_steps(ledger jsonb)` → SETOF text · 177:2105
 - `aix_sponsors_add_link(a jsonb)` → jsonb · 176:2263
 - `aix_sponsors_again(a jsonb)` → jsonb · 176:2281

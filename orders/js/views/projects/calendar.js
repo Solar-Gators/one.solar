@@ -56,7 +56,7 @@ export async function renderCalendar(el, scope) {
     to = from + 59;
   }
   const [fromISO, toISO_] = [toISO(from), toISO(to)];
-  const user = [filterOf(st.f), quickFilter(quick, scope.types)].filter(Boolean);
+  const user = [filterOf(st.f), quickFilter(quick, scope)].filter(Boolean);
   const counting = quickCounts(scope);
   const inRange = (f) => ({ all: [{ f, op: 'gte', v: fromISO }, { f, op: 'lte', v: toISO_ }] });
   const side = st.mode !== 'agenda';   // V6: open items with no due date, for the month and week
@@ -156,7 +156,7 @@ export async function renderCalendar(el, scope) {
   const more = quick ? Math.max(0, (counts[quick] || 0) - here) : 0;
   const planIn = scope.projectIds.filter((id) => can(b, id, 'plan'));
 
-  el.innerHTML = `${load.note()}${workBar(b, st.f, { key: 'calendar', types: scope.types, quickHtml: quickBar(quick, counts), last: [st.work && 'scheduled work'],
+  el.innerHTML = `${load.note()}${workBar(b, st.f, { key: 'calendar', types: scope.types, quickHtml: quickBar(scope, quick, counts), last: [st.work && 'scheduled work'],
       look: `<label class="pm-check" title="Also show when items start, and every day between their start and due date"><input type="checkbox" data-work ${st.work ? 'checked' : ''}> Show scheduled work</label>` })}
     ${more ? `<p class="muted small">${more} more ${esc(QUICKS.find(([k]) => k === quick)[4])} ${more === 1 ? 'isn\'t' : 'aren\'t'} on these days. <a href="${listHref}">See them all in the List</a></p>` : ''}<div class="pm-toolbar pm-cal-bar"><div class="card-actions">
         <button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>

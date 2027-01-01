@@ -6,6 +6,10 @@ import { auth } from '../auth.js';
 import { esc, errorBox, renderRichText } from '../ui.js';
 import { emailLink, emailLinkProblem } from '../emailLink.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { landingHtml, signInLook, standIn } from '../../../shared/sign-in-page.js';
+import { signInPictureUrl } from '../signInPicture.js';
+
+standIn(document);
 
 let mode = 'signin'; // 'signin' | 'signup' | 'forgot' | 'check'
 let notice = '';
@@ -36,32 +40,14 @@ const connecting = () => {
  * The signed-out landing (approved mockup): a navy panel about the team on the left, the sign-in card on the right.
  * Wraps the .auth-wrap each screen draws; phones get the card first, with a short band above it.
  */
-function landing(el) {
+function landing(el, config) {
   const wrap = el.querySelector('.auth-wrap');
   if (!wrap) return;
   const page = document.createElement('div');
   page.className = 'os-landing';
-  page.innerHTML = `
-    <section class="os-landing-hero" aria-label="UF Solar Gators">
-      <a class="os-landing-brand" href="${esc(appUrl(''))}">
-        <span class="os-landing-logo"><img src="${esc(appUrl('shared/assets/solar-gators-logo.png'))}" alt="Solar Gators" width="800" height="237"></span>
-        <span>one<span class="brand-accent">.solar</span></span>
-      </a>
-      <div class="os-landing-photo"><img src="${esc(appUrl('shared/assets/landing-flare.jpg'))}" alt="Flare, the Solar Gators' solar car, on track" width="1400" height="700"></div>
-      <div class="os-landing-copy">
-        <p class="os-landing-title">The UF Solar Gators engineering hub</p>
-        <p>Parts orders, work and timelines, inventory, events and evals for the team, with one account.</p>
-      </div>
-    </section>
-    <section class="os-landing-side"></section>`;
+  page.innerHTML = landingHtml(signInLook(config.appearance, signInPictureUrl), appUrl);
   wrap.replaceWith(page);
-  const side = page.querySelector('.os-landing-side');
-  side.append(wrap);
-  side.insertAdjacentHTML('beforeend', `<nav class="os-landing-links" aria-label="Public links">
-      <a href="https://ufsolargators.org/" rel="noopener">Solar Gators website</a>
-      <a href="https://wiki.ufsolargators.org/" rel="noopener">Team wiki</a>
-      <a href="${esc(appUrl('sgaa/'))}">Alumni</a>
-    </nav>`);
+  page.querySelector('.os-landing-side').prepend(wrap);
 }
 
 /** Friendlier wording for common Supabase auth errors. */
@@ -75,18 +61,19 @@ function explain(err) {
   return err;
 }
 
-export async function renderLogin(el, { config }) {
-  if (emailLink.tokenHash && !emailLink.used) return renderEmailLink(el, { config });
-  clearInterval(ticker);
-  if (mode === 'check' && check?.email) return renderCheckEmail(el, { config });
+const domainsOf = (config) => {
   const domains = config.allowedEmailDomains || [];
-  const domainHint = domains.length ? `Use your ${domains.map((d) => '@' + d).join(' or ')} email.` : '';
+  return { domains, domainHint: domains.length ? `Use your ${domains.map((d) => '@' + d).join(' or ')} email.` : '' };
+};
 
+/** The sign-in box with what's under it, as HTML. Admin's preview of the page (signInSettings.js) shows the same one. */
+export function cardHtml(config, mode = 'signin', { email = '', after = '', alertsHtml = '' } = {}) {
+  const { domainHint } = domainsOf(config);
   const titles = { signin: 'Sign in', signup: 'Create an account', forgot: 'Reset your password' };
   const fields = {
     signin: `
       <div class="field"><label for="l-email">Email</label>
-        <input id="l-email" name="email" type="email" autocomplete="email" value="${esc(lastEmail)}" required></div>
+        <input id="l-email" name="email" type="email" autocomplete="email" value="${esc(email)}" required></div>
       <div class="field"><label for="l-pass">Password</label>
         <input id="l-pass" name="password" type="password" autocomplete="current-password" required></div>`,
     signup: `
@@ -112,18 +99,13 @@ export async function renderLogin(el, { config }) {
     forgot: `<button type="button" class="link-btn" data-mode="signin">← Back to sign in</button>`,
   };
 
-  // Problems with the email link this page was opened from (expired, already used, opened in another browser).
-  const urlError = emailLinkProblem(auth.signedIn);
-
-  el.innerHTML = `
+  return `
     <div class="auth-wrap">
       <div class="auth-card card">
         <div class="auth-brand">one.solar · ${esc(config.teamName)}</div>
         <h1>${titles[mode]}</h1>
-        ${mode === 'signin' ? `<p class="muted small auth-sub">One account for every Solar Gators app${connecting() ? '. You\'ll go back to where you were' : returning() ? '. You\'ll go to Today after signing in' : ''}.</p>` : ''}
-        ${urlError ? `<div class="alert alert-error">${esc(urlError)}</div>` : ''}
-        ${auth.removed && mode === 'signin' ? '<div class="alert alert-warning">Your one.solar account was removed, so you were signed out. If that\'s a mistake, ask a Chief Engineer or an Admin.</div>' : ''}
-        ${notice ? `<div class="alert alert-success">${esc(notice)}</div>` : ''}
+        ${mode === 'signin' ? `<p class="muted small auth-sub">One account for every Solar Gators app${after}.</p>` : ''}
+        ${alertsHtml}
         <div id="auth-errors"></div>
         <div id="auth-resend"></div>
         <form id="auth-form" novalidate>
@@ -135,7 +117,24 @@ export async function renderLogin(el, { config }) {
       ${config.appearance?.signInMessage ? `<div class="auth-message">${renderRichText(config.appearance.signInMessage)}</div>` : ''}
       <p class="muted small auth-foot">${esc(config.teamName)} · ${esc(config.season)} season</p>
     </div>`;
-  landing(el);
+}
+
+export async function renderLogin(el, { config }) {
+  if (emailLink.tokenHash && !emailLink.used) return renderEmailLink(el, { config });
+  clearInterval(ticker);
+  if (mode === 'check' && check?.email) return renderCheckEmail(el, { config });
+  const { domains, domainHint } = domainsOf(config);
+
+  // Problems with the email link this page was opened from (expired, already used, opened in another browser).
+  const urlError = emailLinkProblem(auth.signedIn);
+
+  el.innerHTML = cardHtml(config, mode, {
+    email: lastEmail, after: connecting() ? '. You\'ll go back to where you were' : returning() ? '. You\'ll go to Today after signing in' : '',
+    alertsHtml: `${urlError ? `<div class="alert alert-error">${esc(urlError)}</div>` : ''}
+        ${auth.removed && mode === 'signin' ? '<div class="alert alert-warning">Your one.solar account was removed, so you were signed out. If that\'s a mistake, ask a Chief Engineer or an Admin.</div>' : ''}
+        ${notice ? `<div class="alert alert-success">${esc(notice)}</div>` : ''}`,
+  });
+  landing(el, config);
 
   const switchMode = (next) => {
     mode = next;
@@ -239,7 +238,7 @@ function renderCheckEmail(el, { config }) {
       </div>
       <p class="muted small auth-foot">${esc(config.teamName)} · ${esc(config.season)} season</p>
     </div>`;
-  landing(el);
+  landing(el, config);
 
   const btn = el.querySelector('#c-resend');
   const errors = el.querySelector('#auth-errors');
@@ -300,7 +299,7 @@ function renderEmailLink(el, { config }) {
         <p class="muted small" style="margin-top:12px">This extra step stops email scanners from using up your link before you do.</p>
       </div>
     </div>`;
-  landing(el);
+  landing(el, config);
   el.querySelector('#link-go').addEventListener('click', async (e) => {
     e.currentTarget.disabled = true;
     emailLink.used = true;
