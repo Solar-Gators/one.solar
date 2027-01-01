@@ -327,9 +327,9 @@ needs the schedule in step 3. Every other message goes out at once, as before.
 
 ### 2c. Push notifications
 
-They need no account, no key to copy and no secret: the sender makes its signing key the first time it runs and keeps it in the database (`push_keys`, which no person and no AI can read). It's part of the encrypted nightly backup, so a restored site keeps its devices.
+They need no account, no key to copy and no secret: the sender makes its signing key the first time it runs and keeps it in the database (`push_keys`, which no person and no AI can read). It's part of the encrypted nightly backup, so a restored site keeps its devices, and a restored **test copy** could message them: [RECOVERY.md → Restoring](RECOVERY.md#restoring), step 4, says what to empty first.
 
-**After the update that brings them (189):** paste the new `index.ts` into the function and deploy it, as in step 1. Until then email and Teams go on as before and a push waits. The order doesn't matter.
+**After the update that brings them (189)** there is nothing to do: the GitHub integration runs the database update and deploys the sender by itself (*Automatic* above). Only if it's off or its run failed: put the new `index.ts` in by hand, as in step 1. Until the new sender is there, email and Teams go on as before and a push waits.
 
 **Try it before the team gets it.** While **Push notifications** is off in Admin → Notifications, only Admins see it:
 1. On each phone or computer you want to try: open **My account**, scroll to **Notifications**, and press **Turn on**. On an iPhone or iPad first put one.solar on the Home Screen (the page shows how, with pictures) and do it in there.
@@ -339,10 +339,10 @@ They need no account, no key to copy and no secret: the sender makes its signing
 
 To stop all of them, turn the switch off. People keep their devices for when it's turned on again.
 
-- **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added.
+- **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added. About an item in a Space only some people may open, it's always "You have an update in Workbench".
 - **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself, and so is one where its person hasn't opened one.solar for 60 days; My account offers it again there.
 - **In the log** each device is a line: "Push", with the device's name. "sent" means the push service took it.
-- **Replacing the key** (only if the database was seen by someone who shouldn't have): empty `push_keys` in the SQL Editor (`delete from push_keys;`) and leave `push_devices`. The sender makes a new key, and each device takes it by itself within a day of one.solar being opened there.
+- **Replacing the key** (only if the database was seen by someone who shouldn't have): empty `push_keys` in the SQL Editor (`delete from push_keys;`) and leave `push_devices`. The sender makes a new key, and it reaches nobody until people open one.solar once on each of their devices (a day or more after they last did). Tell them. `push_devices` stays: a device that isn't in it any more has to be turned on again.
 
 ### 3. Turn it on
 1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams / push per event, and **Save**.

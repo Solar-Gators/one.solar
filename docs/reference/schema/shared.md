@@ -174,11 +174,11 @@ Read: only through functions
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 188:574 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
-- `claim_push()` → jsonb · 188:953
+- `claim_push()` → jsonb · 188:982
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 188:160 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
-- `finish_push(id bigint, ok bool, error text, gone bool, unsure bool)` → void · 188:1004
+- `finish_push(id bigint, ok bool, error text, gone bool, unsure bool)` → void · 188:1035
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy

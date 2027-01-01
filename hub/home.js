@@ -126,9 +126,9 @@ async function loadMe() {
   waiting = [];
   inbox = today = firstWeek = null;
   inboxFailed = todayFailed = false;
+  if (!me.failed) startPush(sb, me.user?.id);
   if (!me.user) return;
   pageFor(me.user.id);
-  startPush(sb, me.user.id);
   const [{ data: profile }, { data: roles, error: noRoles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),

@@ -18,11 +18,16 @@ let db = null, uid = null, key = '';
 
 const kept = () => { try { return JSON.parse(localStorage.getItem(KEPT)) || null; } catch { return null; } };
 const keep = (v) => { try { if (v) localStorage.setItem(KEPT, JSON.stringify(v)); else localStorage.removeItem(KEPT); } catch { /* storage blocked */ } };
-/** sw.js can't read localStorage. It shows a message only when it's for this person. */
+/**
+ * sw.js can't read localStorage. It shows a message's words only when it's for this person. The full address: a short one would mean
+ * another place in every app (account/who), and sw.js reads one (the same there).
+ */
+const WHO = appUrl('who');
 async function tellWorker(who) {
   try {
     const c = await caches.open('onesolar-push');
-    if (who) await c.put('who', new Response(who)); else await c.delete('who');
+    for (const old of await c.keys()) if (!who || old.url !== WHO) await c.delete(old);
+    if (who) await c.put(WHO, new Response(who));
   } catch { /* no caches: sw.js says "sign in to see it" */ }
 }
 const call = async (name, args = {}) => {
@@ -53,8 +58,10 @@ export function startPush(client, person) {
   db = client;
   uid = person || null;
   const k = kept();
-  if (!uid || !k || !supported()) return;
+  if (!k || !supported()) return;
+  if (!uid) { tellWorker(''); return; }   // the session ran out: no more words on this screen until they sign in again
   if (k.who !== uid) { dropHere(); return; }   // a shared computer: the last person's messages stop here
+  tellWorker(uid);
   // once a day: browsers change the address now and then, without telling the site; and the database hears the device is still used
   // (after 60 days of silence it's removed, and My account offers it again)
   if (Notification.permission === 'granted' && Date.now() - k.looked > 86_400_000) (async () => {

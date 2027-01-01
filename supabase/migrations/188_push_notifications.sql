@@ -141,7 +141,7 @@ as $$
 declare v_words text[] := (select k.words from push_kinds() k where k.event = p_event);
 begin
   if v_words is null or not push_on() then return; end if;
-  v_words := v_words || '{app_path,event_id,starts_at,item_id}'::text[];
+  v_words := v_words || '{app_path,event_id,starts_at,item_id,kind}'::text[];
   insert into notification_outbox (event, request_id, recipient_id, email, channel, about_eval, about_id, device_id, payload)
   select p_event, p_request, p.id, p.email, 'push', p_eval, p_about, d.id,
     coalesce((select jsonb_object_agg(k, v) from jsonb_each(p_payload) x(k, v) where k = any(v_words)), '{}') || jsonb_build_object('recipient_id', p.id, 'device', d.name)
@@ -327,7 +327,7 @@ begin
   v_payload := jsonb_build_object(
     'what', v_what, 'details', regexp_replace(v_details, '\s+', ' ', 'g'), 'actor', v_actor,
     'member', e.member_name, 'semester', e.semester, 'app_path', v_path);
-  perform push_to(array_remove(p_recipients, auth.uid()), 'eval_update', jsonb_build_object('app_path', v_path), null, v_eval, v_about);
+  perform push_to(array_remove(p_recipients, auth.uid()), 'eval_update', jsonb_build_object('app_path', v_path, 'kind', p_kind) || case when p_kind = 'meeting' then jsonb_build_object('starts_at', e.meeting_at) else '{}' end, null, v_eval, v_about);
 
   for v_person in
     select * from profiles where id = any(p_recipients) and id is distinct from auth.uid()
@@ -386,7 +386,7 @@ begin
     if (v_pref -> 'email') = 'false'::jsonb then continue; end if;
     if p_kind not in ('assigned', 'mentioned', 'review', 'due', 'dependency', 'automation') and (v_pref -> 'email') is distinct from 'true'::jsonb then continue; end if;
     perform push_to(array[v_person.id], 'project_update', jsonb_build_object('what', case when p_kind = 'automation' then 'From a rule: ' || v_item.title else p_title end, 'key', v_item.key,
-      'item_id', p_item, 'app_path', 'projects/#/projects/item/' || v_item.key));
+      'item_id', p_item, 'kind', p_kind, 'app_path', 'projects/#/projects/item/' || v_item.key));
     if (v_ev -> 'email') = 'true'::jsonb and v_person.notify_email
        and (v_person.notify_events -> 'project_update' -> 'email') is distinct from 'false'::jsonb then
       insert into notification_outbox (event, recipient_id, email, channel, payload)
@@ -905,7 +905,7 @@ create or replace function public.push_why_not(o public.notification_outbox)
 returns text language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
-  u uuid := o.recipient_id; r requests; e ev_events; v_said text := coalesce(o.payload ->> 'what', ''); v_id uuid; v_old text;
+  u uuid := o.recipient_id; r requests; e ev_events; it pm_items; va evals; v_pref jsonb; v_said text := coalesce(o.payload ->> 'what', ''); v_kind text := coalesce(o.payload ->> 'kind', ''); v_id uuid; v_old text;
 begin
   if not exists (select 1 from push_devices where id = o.device_id and user_id = u) then return 'Push notifications were turned off on that device.'; end if;
   if not is_member(u) then return 'They aren''t on the team any more.'; end if;
@@ -923,14 +923,36 @@ begin
     if o.event = 'submitted' and exists (select 1 from approvals where request_id = r.id and approver_id = u and created_at > o.created_at) then return 'They answered already.'; end if;
   elsif o.event = 'sponsor_update' then
     if not (user_has_permission(u, 'sponsors.view') or user_has_permission(u, 'sponsors.edit')) then return 'They can''t see sponsors any more.'; end if;
+    v_id := substring(o.payload ->> 'app_path' from '/sponsors/([0-9a-f-]{36})$')::uuid;
+    if v_id is not null and not exists (select 1 from sponsor_cards where id = v_id) then return 'The sponsor was deleted.'; end if;
+    if v_id is not null and not exists (select 1 from sponsor_watchers where card_id = v_id and user_id = u) then return 'They don''t watch that sponsor any more.'; end if;
   elsif o.event = 'project_update' then
-    if not exists (select 1 from pm_items i where i.id = (o.payload ->> 'item_id')::uuid and 'view' = any(pmx_caps_for(i.project_id, u))) then return 'They can''t see that item any more.'; end if;
+    select * into it from pm_items where id = (o.payload ->> 'item_id')::uuid;
+    if it.id is null or not ('view' = any(pmx_caps_for(it.project_id, u))) then return 'They can''t see that item any more.'; end if;
+    if it.archived_at is not null or exists (select 1 from pm_projects where id = it.project_id and archived_at is not null) then return 'The item was archived.'; end if;
+    v_pref := (select notify -> v_kind -> 'email' from pm_prefs where user_id = u);   -- the one choice for email, Teams and push (pmx_notify)
+    if v_pref = 'false' or v_kind not in ('', 'assigned', 'mentioned', 'review', 'due', 'dependency', 'automation') and v_pref is distinct from 'true' then return 'They turned this kind of Workbench message off.'; end if;
+    if v_kind = 'assigned' and it.owner_id is distinct from u then return 'It was given to someone else.'; end if;
+    if v_kind = 'due' and (it.owner_id is distinct from u or it.category = 'done' or it.due_date is null or it.due_date > os_today() + 1) then return 'It isn''t due for them any more.'; end if;
+    if v_kind = 'review' and v_said like 'Needs your approval: %' and not exists (select 1 from pm_approvals where item_id = it.id and status = 'pending') then return 'It was decided already.'; end if;
+    if v_kind = 'status' and not exists (select 1 from pm_statuses s where s.id = it.status_id and starts_with(v_said, '"' || s.name || '": ')) then return 'It has another status by now.'; end if;
   elsif o.event = 'eval_update' then
-    if o.about_eval is not null and not exists (select 1 from evals where id = o.about_eval) then return 'The evaluation was deleted.'; end if;
+    v_id := coalesce(o.about_eval, substring(o.payload ->> 'app_path' from '/evals/([0-9a-f-]{36})$')::uuid);
+    if v_id is not null then
+      select * into va from evals where id = v_id;
+      if va.id is null then return 'The evaluation was deleted.'; end if;
+      if v_kind = 'shared' and va.status <> 'shared' or v_kind = 'finished' and va.status not in ('final', 'shared') then return 'The evaluation isn''t out any more.'; end if;
+      if v_kind = 'input' and not (u = any(va.input_ids)) then return 'They aren''t asked for input any more.'; end if;
+      if v_kind in ('shared', 'finished', 'meeting') and not coalesce(u in (va.member_id, va.evaluator_id, eval_subject_account(va)), false) then return 'The evaluation isn''t theirs any more.'; end if;
+      if v_kind = 'meeting' and va.meeting_at is distinct from (o.payload ->> 'starts_at')::timestamptz then return 'The meeting was moved or cancelled.'; end if;
+    end if;
   elsif o.event = 'event_invite' then
     v_id := (o.payload ->> 'event_id')::uuid;
     if v_id is not null and not exists (select 1 from ev_invitees where event_id = v_id and user_id = u) then return 'They aren''t invited any more.'; end if;
-  elsif o.event = 'event_schedule' and o.payload ? 'event_id' then
+  elsif o.event = 'event_schedule' and not o.payload ? 'event_id' then
+    v_id := substring(o.payload ->> 'app_path' from '/s/([0-9a-f-]{36})')::uuid;
+    if v_id is not null and not exists (select 1 from ev_schedules where id = v_id) then return 'The schedule was deleted.'; end if;
+  elsif o.event = 'event_schedule' then
     select * into e from ev_events where id = (o.payload ->> 'event_id')::uuid;
     if e.id is null then return 'The shift was deleted.'; end if;
     if e.starts_at is distinct from (o.payload ->> 'starts_at')::timestamptz then return 'The shift was moved again.'; end if;
@@ -941,6 +963,13 @@ begin
   elsif o.event = 'event_poll' then
     v_id := substring(o.payload ->> 'app_path' from '/poll/([0-9a-f-]{36})$')::uuid;
     if v_id is not null and not exists (select 1 from ev_polls p join ev_poll_invitees i on i.poll_id = p.id where p.id = v_id and i.user_id = u and p.closed_at is null) then return 'The poll is closed, or they aren''t asked any more.'; end if;
+    if o.payload ? 'event_id' then   -- "It's decided"
+      select * into e from ev_events where id = (o.payload ->> 'event_id')::uuid;
+      if e.id is null then return 'The event was deleted.'; end if;
+      if e.cancelled_at is not null then return 'The event was cancelled.'; end if;
+      if e.starts_at is distinct from (o.payload ->> 'starts_at')::timestamptz then return 'The event was moved.'; end if;
+      if e.starts_at <= now() then return 'The event has already started.'; end if;
+    end if;
   end if;
   return '';
 end;
@@ -955,6 +984,7 @@ returns jsonb language plpgsql security definer set search_path = public, pg_tem
 as $$
 declare
   o notification_outbox; x notification_outbox; d push_devices; v_kind record; v_why text; v_ids bigint[]; v_titles text[]; v_set jsonb; v_many boolean;
+  v_closed boolean;   -- about an item in a Space only some people may open: its title stays off a locked screen
 begin
   -- nobody opened one.solar there for 60 days (a session that ran out, a computer given away): nothing more goes to it
   delete from push_devices where seen_at < now() - interval '60 days';
@@ -988,10 +1018,11 @@ begin
   select * into d from push_devices where id = o.device_id;
   select * into v_kind from push_kinds() k where k.event = o.event;
   v_set := (select value -> 'pushTexts' -> o.event from app_settings where key = 'notifications');
+  v_closed := o.event = 'project_update' and not exists (select 1 from pm_items i join pm_projects p on p.id = i.project_id where i.id = (o.payload ->> 'item_id')::uuid and p.visibility = 'team');
   return jsonb_build_object('id', o.id, 'event', o.event,
-    'title', case when v_many then '{n} requests need your approval' else coalesce(nullif(btrim(v_set ->> 'title'), ''), v_kind.title) end,
-    'body', case when v_many then '{titles}' else coalesce(v_set ->> 'body', v_kind.body) end,
-    'values', coalesce((select jsonb_object_agg(w, coalesce(o.payload ->> w, '')) from unnest(v_kind.words) w), '{}') || case when v_many then jsonb_build_object('n', cardinality(v_ids), 'titles', array_to_string(v_titles, ', ')) else '{}' end,
+    'title', case when v_closed then 'You have an update in Workbench' when v_many then '{n} requests need your approval' else coalesce(nullif(btrim(v_set ->> 'title'), ''), v_kind.title) end,
+    'body', case when v_closed then '' when v_many then '{titles}' else coalesce(v_set ->> 'body', v_kind.body) end,
+    'values', case when v_closed then '{}'::jsonb else coalesce((select jsonb_object_agg(w, coalesce(o.payload ->> w, '')) from unnest(v_kind.words) w), '{}') end || case when v_many then jsonb_build_object('n', cardinality(v_ids), 'titles', array_to_string(v_titles, ', ')) else '{}' end,
     'path', case when v_many then 'orders/#/requests?status=Submitted' else coalesce(o.payload ->> 'app_path', '') end,
     'tag', o.event || '-' || case when v_many then 'several' else coalesce(o.request_id::text, o.payload ->> 'event_id', o.payload ->> 'item_id', o.id::text) end,
     'to', o.recipient_id, 'at', o.due_at, 'urgent', o.event in ('event_reminder', 'event_schedule'),

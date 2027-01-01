@@ -51,13 +51,18 @@ await test('an iPhone before 16.4 is known as too old for push', () => {
   assert.equal(thisOne(device({ userAgent: WIN })), 'this computer');
 });
 
-/** sw.js with a pretend browser. `who`: the person signed in here, as push.js writes it down. */
-function worker({ who = '', open = [] } = {}) {
+/** The browser's own store, as strict as a real one: a short address counts from whoever asks (a page, or sw.js at the top of the site). */
+function cacheFor(store, base) {
+  const full = (k) => new URL(k.url || k, base).href;
+  return { open: async () => ({ match: async (k) => store.get(full(k))?.clone(), put: async (k, v) => void store.set(full(k), v), delete: async (k) => store.delete(full(k)), keys: async () => [...store.keys()].map((url) => ({ url })) }) };
+}
+/** sw.js with a pretend browser. `who`: the person signed in here; store: what the pages wrote. */
+function worker({ who = '', open = [], store = new Map(who ? [['https://one.example/who', new Response(who)]] : []) } = {}) {
   const on = {}, shown = [], opened = [], focused = [];
   const self = { addEventListener: (k, f) => (on[k] = f), skipWaiting() {},
     registration: { scope: 'https://one.example/', showNotification: async (title, o) => shown.push({ title, ...o }) },
     clients: { claim() {}, matchAll: async () => open.map((url) => ({ url, focus: async () => focused.push(url) })), openWindow: async (u) => opened.push(u) } };
-  const caches = { open: async () => ({ match: async (k) => (k === 'who' && who ? new Response(who) : undefined) }) };
+  const caches = cacheFor(store, 'https://one.example/sw.js');
   new Function('self', 'caches', readFileSync(new URL('../sw.js', import.meta.url), 'utf8'))(self, caches);
   const send = async (kind, e) => { let p; on[kind]({ ...e, waitUntil: (x) => (p = x) }); await p; };
   return { shown, opened, focused, push: (m) => send('push', { data: { json: () => (typeof m === 'string' ? JSON.parse(m) : m) } }), tap: (path) => send('notificationclick', { notification: { close() {}, data: { path } } }) };
@@ -79,6 +84,34 @@ await test('a push shows its words only to the person it is for', async () => {
   const broken = worker({ who: 'me' });
   await broken.push('{');
   assert.equal(broken.shown.length, 1);
+});
+
+await test('what a page in any app writes down is what the service worker reads; signed out, nobody\'s words are shown', async () => {
+  const store = new Map([['https://one.example/orders/who', new Response('me')]]), kept = new Map();
+  const src = readFileSync(new URL('../shared/push.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
+  /** push.js as a page at this address has it. */
+  const page = (at) => new Function('appUrl', 'caches', 'localStorage', 'navigator', 'PushManager', 'Notification', 'globalThis', `${src}; return { startPush, forgetPush };`)(
+    (p) => new URL(p, 'https://one.example/').href, cacheFor(store, at), { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) },
+    { serviceWorker: { getRegistration: async () => null } }, class {}, { permission: 'granted' }, { PushManager: 1, Notification: 1 });
+  const words = async () => { const w = worker({ store }); await w.push(MSG); return w.shown[0].title; };
+  const soon = () => new Promise((ok) => setTimeout(ok, 5));
+  const on = () => kept.set('onesolar-push', JSON.stringify({ who: 'me', at: 'x', looked: Date.now() }));
+  for (const app of ['', 'account/', 'orders/', 'events/']) {
+    on();
+    page(`https://one.example/${app}`).startPush({}, 'me');
+    await soon();
+    assert.equal(await words(), MSG.title, `turned on in /${app}`);
+    assert.deepEqual([...store.keys()], ['https://one.example/who'], 'one place, and strays are gone');
+    page('https://one.example/sign-in/').startPush({}, null);   // the session ran out
+    await soon();
+    assert.equal(await words(), 'one.solar');
+    page('https://one.example/inventory/').startPush({}, 'me');   // the same person is back
+    await soon();
+    assert.equal(await words(), MSG.title);
+    await page('https://one.example/orders/').forgetPush();   // signing out in another app
+    assert.equal(await words(), 'one.solar');
+    assert.equal(store.size, 0);
+  }
 });
 
 await test('a tap opens the page, in its tab when there is one, and never another site', async () => {
