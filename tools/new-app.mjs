@@ -56,6 +56,7 @@ const script = accounts
   import { renderAccount } from '../shared/account-menu.js';
   import { mountAppSwitcher } from '../shared/app-switcher.js';
   import { pageFor } from '../shared/person-lock.js';
+  import { signOut } from '../shared/sign-out.js';
 
   // one.solar accounts: the same sign-in as every other app (one session for the whole site).
   mountAppSwitcher();
@@ -74,7 +75,7 @@ const script = accounts
   }
   renderAccount(document.getElementById('account'), {
     user, name, role,
-    onSignOut: async () => { await sb.auth.signOut(); location.reload(); },
+    onSignOut: async () => { await signOut(sb); location.reload(); },
   });
 
   const main = document.getElementById('main');

@@ -3,7 +3,7 @@
  * signs in: the next person on a shared computer starts with none of it. (What they were typing: drafts.js.)
  *
  *   maySignOut()     first: asks when purchases on this device aren't sent yet ("I bought something", 172). false: they stay
- *   forgetPerson()   "Sign out" was pressed. Await it: what's in the browser's database goes too
+ *   forgetPerson()   "Sign out" was pressed (sign-out.js calls it). Await it: what's in the browser's database goes too
  *   browserOf(uid)   this person is signed in now (person-lock.js calls it for every app)
  *
  * A new list of records someone opened, kept in localStorage? Add its name here.
