@@ -97,7 +97,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)) AND ((key <> 'accounts'::text) OR ( SELECT ha…`
 
-## Functions the website calls (53)
+## Functions the website calls (56)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -114,6 +114,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_undo(id uuid)` → jsonb · 150:452
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
+- `limit_rules()` → jsonb · 192:315
+- `limits_check(p jsonb)` → void · 192:324 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage`
 - `my_first_week()` → jsonb · 118:34
 - `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
@@ -145,8 +147,9 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `settings_version_change(id bigint)` → jsonb · 191:149
 - `settings_version_value(h settings_history)` → jsonb · 191:90
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
+- `team_limit(p text)` → int · 192:319
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
-- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
+- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` / `evals.templates` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `validate_first_week(p jsonb)` → void · 191:16
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`

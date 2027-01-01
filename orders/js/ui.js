@@ -6,7 +6,8 @@ import { friendlyMessage } from './messages.js';
 import { howItWorks } from '../../shared/help.js';
 import { shownStatus } from '../../shared/shown-words.js';
 import { whoAsks, leftSince } from './whoAsked.js';
-import { dateChip, daysTo, face, initials, teamToday, SOON_DAYS, companyName } from '../../shared/look.js';
+import { dateChip, daysTo, face, initials, teamToday, companyName } from '../../shared/look.js';
+import { limit } from '../../shared/limits.js';
 
 export { howItWorks, helpOpen } from '../../shared/help.js';
 /**
@@ -18,9 +19,6 @@ export const about = (html, summary = 'How this works', id = '') =>
 
 // Workflow statuses. The database enforces the transitions (supabase/schema.sql);
 // keep this list in sync with the `status` check constraint there.
-/** Orders still "on their way" after this many days are highlighted for the Treasurer. */
-export const LATE_DELIVERY_DAYS = 14;
-
 export const STATUS = Object.freeze({
   DRAFT: 'Draft',
   SUBMITTED: 'Submitted',
@@ -185,7 +183,7 @@ export const priorityTag = (priority) =>
   priority ? `<span class="priority tone-${priorityColor(priority)}">${esc(priority)}</span>` : '';
 
 /** Late already, or so close that its date is amber. */
-export const neededSoon = (r) => (daysTo(r.needed_by) ?? Infinity) <= SOON_DAYS;
+export const neededSoon = (r) => (daysTo(r.needed_by) ?? Infinity) <= limit('needed_soon');
 /** When it's needed. Late only once the request was sent and nothing has come of it yet; before and after that, the date alone. */
 export const neededChip = (r) => {
   const waiting = [STATUS.SUBMITTED, STATUS.APPROVED].includes(r.status);
@@ -364,7 +362,7 @@ export const COLUMNS = {
       if (!d) return '—';
       const days = -daysTo(d);
       const age = r.status === STATUS.ORDERED && days >= 1
-        ? ` <span class="${days > LATE_DELIVERY_DAYS ? 'late-tag' : 'muted small'}" title="Ordered ${days} days ago">${days} day${days === 1 ? '' : 's'}</span>`
+        ? ` <span class="${days > limit('delivery_late') ? 'late-tag' : 'muted small'}" title="Ordered ${days} days ago">${days} day${days === 1 ? '' : 's'}</span>`
         : '';
       return listDate(d) + age;
     },
@@ -389,7 +387,7 @@ export const COLUMNS = {
   },
   itemCount: { label: 'Items', className: 'num', cell: (r) => String(r.items.length), sort: (r) => r.items.length, defaultDir: 'desc', dirLabels: NUM_LABELS },
   // The Treasurer's columns (025). `r.purchase` (its Finances line) is attached by the Queue page;
-  // `r.editable` makes the step a dropdown and the note editable there.
+  // `r.editable` makes the step a dropdown there.
   step: {
     label: 'Step',
     className: 'nowrap',
@@ -403,13 +401,6 @@ export const COLUMNS = {
       return `<span class="step-chip step-${esc(stepOf(key).tone)}">${esc(stepOf(key).label)}</span>`;
     },
     sort: (r) => STEPS.findIndex((x) => x.key === requestStep(r)),
-  },
-  treasurerNote: {
-    label: 'Treasurer notes',
-    className: 'note-cell',
-    cell: (r) => `<span class="note-text">${esc(r.purchase?.notes || '')}</span>${r.editable
-      ? `<button type="button" class="icon-btn note-edit" data-note-for="${esc(r.id)}" title="${r.purchase?.notes ? 'Edit note' : 'Add a note'}" aria-label="Edit note">✎</button>` : ''}`,
-    sort: (r) => r.purchase?.notes || '',
   },
   arrived: {
     label: 'Arrived',
@@ -436,10 +427,10 @@ for (const [key, col] of Object.entries(COLUMNS)) col.key = key;
 
 /**
  * Pages grouped under one top-bar item get small tabs at the top:
- * Requests (this season, Archive, Excel download) and Queue (approving, ordering).
+ * Requests (with Archive, once old spreadsheets were imported) and Queue (approving, ordering).
  */
 const PAGE_GROUPS = {
-  requests: [['requests', 'Requests'], ['archive', 'Archive'], ['export', 'Download Excel']],
+  requests: [['requests', 'Requests'], ['archive', 'Archive']],
   queue: [['approvals', 'To approve'], ['treasurer', 'To order & deliveries']],
 };
 export function pageTabs(group, active) {

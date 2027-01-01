@@ -1,7 +1,7 @@
 /**
  * Requests as rows to read, not as a table: the vendor's tile, the title, what is bought, then a few cells, the amount and one
- * button. Home, To approve and To buy draw with these; each says which cells (docs/orders.md → "Lists"). The whole row opens the
- * request. The table with every column stays one press away: viewBar().
+ * button. Home, To approve and To order draw with these; each says which cells (docs/orders.md → "Lists"). The whole row opens the
+ * request.
  */
 import { STATUS, esc, fmtMoney, neededChip, priorityTag, showPriorityInLists, seasonTag, selfApprovedTag, sortSelect } from './ui.js';
 import { firstName, whatIs } from './journey.js';
@@ -78,26 +78,5 @@ export function yourTurn(unfinished, { button, asked = false }) {
 /** Late first, then needed soonest: which one is the card. */
 export const mostUrgent = (list) => [...list].sort(firstUp((r) => ({ due: r.needed_by })))[0];
 
-// ---- List or table --------------------------------------------------------------------------------------------------
-
-const viewKey = (page) => `onesolar:orders-view:${page}`;
-const chosen = new Map();   // for a private window, where nothing can be kept
-/** 'table' when this person chose the table for that page, in this browser. */
-export function viewOf(page) {
-  try { return (localStorage.getItem(viewKey(page)) ?? chosen.get(page)) === 'table' ? 'table' : 'list'; } catch { return chosen.get(page) || 'list'; }
-}
-/** "Sort by" and "Show as a table". The table has its own arrows, so there it's only the way back. */
-export const viewBar = (page, view, { columns = null, sort = null } = {}) => `<div class="oj-bar">${
-  view === 'list' && sort ? `<label class="muted small">Sort by ${sortSelect(columns, sort)}</label>` : ''}<button type="button" class="link-btn small" data-view-switch="${esc(page)}">${view === 'table' ? 'Show as a list' : 'Show as a table'}</button></div>`;
-/** Makes the switch work. rerender draws the page again; the keyboard stays on the switch. */
-export function bindView(el, rerender) {
-  el.addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-view-switch]');
-    if (!b) return;
-    const page = b.dataset.viewSwitch, to = viewOf(page) === 'table' ? 'list' : 'table';
-    chosen.set(page, to);
-    try { localStorage.setItem(viewKey(page), to); } catch { /* chosen has it */ }
-    await rerender();
-    document.querySelector(`[data-view-switch="${CSS.escape(page)}"]`)?.focus({ preventScroll: true });
-  });
-}
+/** "Sort by", for a list with more than one. bindSorting() makes it work. */
+export const sortBar = (columns, sort) => `<label class="muted small">Sort by ${sortSelect(columns, sort)}</label>`;

@@ -3,7 +3,7 @@
  * Everybody on the team sees who is in what and who leads it, and can filter by division, subsystem, role and when
  * people joined. People who may change others also get Edit (personEdit.js), who needs attention (waiting to join,
  * no subsystem yet, signed up again after being removed, leads to check), former members, and behind "⋯" the removed
- * people, the role changes and "Fill in from Solar Evals".
+ * people and the role changes.
  *
  * The filters are in the address, so a view can be linked to: #/people?subsystem=<id>, ?show=waiting, ?view=az …
  * What each person may read or change is decided in the database; the parts below aren't even asked for without the right.
@@ -21,22 +21,20 @@ import { face, kindTile, loadDivisionColors, subsystemIcon } from '../../../shar
 import { appTitle, icon } from '../../../shared/icons.js';
 import { toast } from '../../../shared/toast.js';
 import { takeAhead } from '../ahead.js';
+import { limit } from '../../../shared/limits.js';
+import { askLimit, limitsReady } from '../limitRows.js';
+import { seasonOn } from '../financeMath.js';
 import { friendlyMessage } from '../messages.js';
 import { openPicker } from './projects/pick.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../../../shared/accept-several.js';
 
 const PAGE = 50;           // A to Z shows this many at a time
-const SETTLED_DAYS = 14;   // after this, someone with no subsystem has probably been missed
 const KEYS = ['division', 'subsystem', 'role', 'joined', 'who', 'show', 'view', 'letter'];
 let query = '';            // kept while going to a person's page and back
 let notAccepted = null;    // { ids, place, problems }: who stays ticked, and why, when the page is drawn again after "Accept 4"
 
-/** The school year someone joined in, "2026-2027" (it turns over in August). */
-const yearOf = (p) => {
-  const d = new Date(p.accepted_at || p.created_at);
-  const y = d.getFullYear() - (d.getMonth() < 7 ? 1 : 0);
-  return `${y}-${y + 1}`;
-};
+/** The season someone joined in, "2026-2027". */
+const yearOf = (p) => seasonOn(new Date(p.accepted_at || p.created_at).toLocaleDateString('en-CA'));
 const monthYear = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 const many = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 /** "Today", "Yesterday" or the date someone signed up. */
@@ -75,7 +73,7 @@ export async function renderPeople(el, ctx) {
   org.leadRole = new Set(team.filter((p) => p.roles.includes(lead)).map((p) => p.id));
   const flagged = manage ? all.filter((p) => rejoinedFlag(p, removed)) : [];
   const mayPlace = auth.can('people.subsystems') || manage;
-  const settled = (p) => Date.now() - new Date(p.accepted_at || p.created_at) > SETTLED_DAYS * 864e5;
+  const settled = (p) => Date.now() - new Date(p.accepted_at || p.created_at) > limit('no_subsystem') * 864e5;
   const unplaced = mayPlace ? team.filter((p) => !places(p).length && settled(p)) : [];
   // 115: leads of several subsystems nobody confirmed (before 115 a lead led every one they were in), or of none at all
   const several = manage ? team.filter((p) => led(p).length > 1 && led(p).some((r) => !r.leads_by_name) && (p.id !== auth.user.id || iAmAdmin)) : [];
@@ -232,7 +230,7 @@ export async function renderPeople(el, ctx) {
   const table = (heads, rows) => `<div class="table-wrap"><table class="table stack-mobile"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const NOTES = {
     waiting: () => `<p>These people made an account and see only the public tools until someone accepts them. ${back}</p>`,
-    unplaced: () => `<p>On the team for two weeks or more, and in no subsystem. Ask them, then press Edit. ${back}</p>`,
+    unplaced: () => `<p>On the team for ${limit('no_subsystem')} days or more, and in no subsystem. Ask them, then press Edit. ${back}</p>`,
     again: () => `<p>These people were removed, and signed up again. ${back}</p>`,
     leads: () => `${several.length ? `<p>A lead manages that subsystem's Space and reads its self-evaluations. Nobody has confirmed these:</p>
       <ul class="ppl-check-leads">${several.map((p) => `<li>${esc(nameOf(p))} leads ${esc(led(p).map((r) => placeOf(r).subsystem?.name || 'a removed subsystem').join(', '))} <button type="button" class="btn btn-sm" data-right="${esc(p.id)}">That's right</button></li>`).join('')}</ul>` : ''}
@@ -256,8 +254,8 @@ export async function renderPeople(el, ctx) {
       ${manage ? `<div class="card-actions">${moreMenu([
         `<button type="button" data-show="changes">Role changes</button>`,
         `<button type="button" data-show="removed">Removed people${removed.length ? ` (${removed.length})` : ''}</button>`,
-        `<button type="button" data-org-fill title="Everyone with no division or subsystem yet gets the one their latest Solar Evals eval names. Nobody who has one is changed.">Fill in from Solar Evals</button>`,
         `<a href="${esc(appUrl('admin/'))}#/admin/roles">What each role can do</a>`,
+        ...(limitsReady(config) ? ['<button type="button" data-limit="no_subsystem">When "No subsystem yet" shows…</button>'] : []),
       ])}</div>` : ''}</div>
     ${!manage && mayPlace && !scope.size ? `<p class="alert alert-info">Put yourself in your division first (<a href="${esc(appUrl('account/'))}">My account</a>): then you can move people within it.</p>` : ''}
     <div data-errors role="alert"></div>
@@ -372,6 +370,7 @@ export async function renderPeople(el, ctx) {
       draw();
       return el.querySelectorAll('.os-people-name')[next]?.focus();
     }
+    if (d.limit) return void ((await askLimit(d.limit, ctx)) && rerender());
     if (d.show != null) {
       const again = d.show === S.show;
       const from = S.show;
@@ -392,18 +391,6 @@ export async function renderPeople(el, ctx) {
         fail(err);
       }
       return;
-    }
-    if ('orgFill' in d) {
-      b.disabled = true;
-      try {
-        const { data, error } = await supabase.rpc('person_org_fill_from_evals');
-        if (error) throw error;
-        setFlash(data ? `Filled in ${many(data)} from Solar Evals.` : 'Nobody new to fill in.');
-        await rerender();
-      } catch (err) {
-        b.disabled = false;
-        fail(err);
-      }
     }
   });
   draw();

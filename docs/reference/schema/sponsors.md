@@ -28,7 +28,7 @@ card_id uuid pk → sponsor_cards, user_id uuid pk → profiles
 Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( SELECT has_permission('sponsors.edit'::text) AS has_permission))`
 Triggers: deleted_person_stays, require_member_write
 
-## Functions the website calls (17)
+## Functions the website calls (19)
 
 - `add_sponsor_comment(id uuid, body text)` → void · 100:78 · needs `sponsors.edit` / `sponsors.view`
 - `ask_sponsors_again(ids uuid[], season text, car text)` → int · 111:157
@@ -46,6 +46,8 @@ Triggers: deleted_person_stays, require_member_write
 - `save_sponsor_settings(value jsonb)` → void · 015:65 · needs `sponsors.edit`
 - `set_sponsor_key(ids uuid[], key text)` → void · 027:213 · needs `sponsors.edit`
 - `set_sponsor_watch(id uuid, user uuid, on bool)` → void · 015:377 · needs `sponsors.edit` / `sponsors.view`
+- `sponsor_gift(kind text)` → bool · 192:303
+- `sponsor_means(stage jsonb)` → text · 192:293
 - `sponsor_promises_inbox()` → jsonb · 111:228 · needs `sponsors.view` / `sponsors.edit`
 
 ## Helpers, only used inside the database (14)

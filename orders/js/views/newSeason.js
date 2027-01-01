@@ -14,7 +14,8 @@ import { groupSponsors } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';
-import { isInKind, stepOf } from '../ledger.js';
+import { stepOf } from '../ledger.js';
+import { isFundInKind } from '../sponsorMeans.js';
 import { spaceNames } from '../spaceNames.js';
 import { seesBudgets } from '../workflow.js';
 import { appUrl } from '../../../shared/onesolar.js';
@@ -424,7 +425,7 @@ export async function renderNewSeason(el, ctx) {
     const { table, funding, funds, sponsors, bought } = money;
     const list = Object.keys(config.workflow?.budgets?.amounts || {}).length;
     const never = money.never - open.purchases.filter((l) => orders.purchases?.[l.purchaseId] === 'move').length - inGroup('approved').filter((r) => (orders.one?.[r.id] || orders.approved) === 'move' && r.season === from).length;
-    const sources = funds.filter((f) => !isInKind(f.kind)).length;
+    const sources = funds.filter((f) => !isFundInKind(f.kind)).length;
     const toCome = Math.max(0, funding.expected - funding.received - open.funds.filter((f) => orders.funds?.[f.id] === 'gone').reduce((t, f) => t + f.toCome, 0));
     const line = (name, value, note = '') => `<div class="ns-keep"><span>${name}${note ? `<span class="muted small">${note}</span>` : ''}</span><strong>${value}</strong></div>`;
     return `<section class="ns-kept"><h4>Kept with ${esc(from)}, as it is on the day you start</h4>

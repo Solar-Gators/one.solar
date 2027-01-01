@@ -231,7 +231,10 @@ await test('a season that ended: the same as the page, also after names, sponsor
   await t.refused(/has ended/, tia, 'orders_cancel', { order: bars, note: 'x' });
   await t.refused(/has ended/, mel, 'orders_bought_remove', { order: lunch });
   await t.db.query('update sponsor_cards set amount = 9000 where id = $1', [ford]);
-  for (const n of [gone, sentBack]) await yes('orders_delete', { order: n, note: 'A double' });
+  for (const n of [gone, sentBack]) {
+    await t.refused(/has ended, so it can't be deleted/, tia, 'orders_delete', { order: n, note: 'A double' });   // 192
+    await t.db.query('delete from requests where request_number = $1', [n]);   // one deleted before 192: the season still counts it
+  }
   await yes('sponsors_delete', { sponsor: parts });
   await yes('finances_steps', { version: (await t.look(tia, 'finances_settings')).version, step: 'Paid', name: 'All paid' });
   await setting('sponsors', { stages: (await t.one(`select value from app_settings where key = 'sponsors'`)).value.stages.map((x) => (x.kind === 'received' ? { ...x, label: 'Money is in' } : x)) });

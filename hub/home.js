@@ -45,6 +45,7 @@ import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
 import { appIcon } from '../shared/icons.js';
 import { dateChip, kindTile, nextCard } from '../shared/look.js';
+import { loadLimits } from '../shared/limits.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
 import { leadWork, leadNumbers, leadHtml } from './leadGroups.js';
@@ -93,6 +94,7 @@ async function loadSettings() {
   const [{ data, error }, { data: look }] = await Promise.all([
     sb.from('app_settings').select('value').eq('key', 'onesolar').maybeSingle(),
     sb.from('app_settings').select('value').eq('key', 'appearance').maybeSingle(),
+    loadLimits(sb),
   ]);
   settingsFailed = !!error;
   settings = { cards: {}, ...(data?.value || {}) };

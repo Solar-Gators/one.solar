@@ -1,9 +1,10 @@
 /** What a person's AI can do in Finances and Sponsors (migration 176), and never more than they can.   node tests/aiMoney.test.mjs */
 import assert from 'node:assert/strict';
+import { stageMeans } from '../orders/js/sponsorMeans.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ledgerLines, countsIn, fundAmounts, setLedgerSettings } from '../orders/js/ledger.js';
 import { seasonNumbers } from '../orders/js/seasonMath.js';
-import { moneyIn, seasonMonths } from '../orders/js/financeMath.js';
+import { moneyIn, monthsOf, seasonMonths, setSeasonStart } from '../orders/js/financeMath.js';
 
 process.env.TZ = 'America/New_York';   // the page's days are Gainesville's, also on a machine set to UTC
 const t = await aiTeam();
@@ -65,6 +66,9 @@ await test('a purchase is added, changed and deleted; nothing goes in twice or w
   const r = await t.does(tia, 'finances_change_purchase', { id: tape, version: p.version, notes: 'For the pack', step: 'Request sent' });
   assert.equal(r.was[0].notes, '');
   await t.refused(/changed since/, tia, 'finances_change_purchase', { id: tape, version: p.version, amount: 5 });
+  await t.db.query(`update finance_purchases set dept = 'M' where id = $1`, [tape]);   // who placed the order, from before 192
+  await t.does(tia, 'finances_change_purchase', { id: tape, version: (await one(tape)).version, notes: 'For the pack, twice' });
+  assert.equal((await t.one('select dept from finance_purchases where id = $1', [tape])).dept, 'M', 'an older note stays');
   await yes('finances_purchase_done', { purchase: tape, step: 'Received', version: (await one(tape)).version });
   assert.equal((await one(tape)).step, 'Received');
   const junk = (await buy({ description: 'Mistake', amount: 1 })).id;
@@ -79,7 +83,7 @@ await test('several at once, orders too: all or none', async () => {
   const [l] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;
   const p = await one(tape);
   await t.refused(/changed since/, tia, 'finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: 'x', category: 'Cells' }] });
-  assert.equal((await one(tape)).notes, 'For the pack');
+  assert.equal((await one(tape)).notes, 'For the pack, twice');
   await t.refused(/on the order/, tia, 'finances_change_purchase', { id: n, version: l.version, amount: 3 });
   await yes('finances_change_many', { purchases: [{ id: tape, version: p.version, notes: 'both' }, { id: n, version: l.version, category: 'Cells', notes: 'mine' }] });
   const [after] = (await t.look(tia, 'finances_purchases', { q: n })).purchases;
@@ -224,6 +228,12 @@ await test('every line, total and month is what the page works out', async () =>
   const m = seasonMonths({ season, lines: p.lines, ins, today: `${y + 1}-07-31` });
   const got = await t.as(tia, () => t.all('select month, came_in, went_out from ai_months($1)', [season]));
   assert.deepEqual(got.map((x) => [x.month, Number(x.came_in), Number(x.went_out)]), [...m.months.map((x) => [x.key, x.in, x.out]), ['', m.none.in, m.none.out]]);
+  // the season started on another day than August 1: the same months, this season and the one before (192)
+  for (const day of [`${y}-06-15`, `${y}-09-20`, `${y + 1}-09-01`, '']) {
+    await t.db.query(`update app_settings set value = value || jsonb_build_object('seasonStarted', $1::text) where key = 'general'`, [day]);
+    setSeasonStart(season, day);
+    for (const s of [`${y - 1}-${y}`, season, `${y + 1}-${y + 2}`]) assert.deepEqual((await t.as(tia, () => t.all(`select month from ai_months($1) where month <> ''`, [s]))).map((x) => x.month), monthsOf(s), `${s} from ${day}`);
+  }
   await t.team(['sponsors']);
   assert.ok((await t.look(tia, 'finances_funding')).totals.received < p.funding.received, 'what sponsors gave is left out with Sponsors');
   await t.team();
@@ -405,10 +415,27 @@ await test('every field of what is prepared in Sponsors is on the page for the y
   const files = (await t.look(bea, 'sponsors_open', { sponsor: acme })).files;
   await shown(bea, 'sponsors_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
   await board({ add: 'Signed', after: 'In talks', means: 'done' }, { other: { after: 'Contacted' } });
-  await board({ stage: 'In talks', name: 'Talking', means: 'open' }, { other: { stage: 'Contacted' } });
+  await board({ stage: 'In talks', name: 'Talking', means: 'asking' }, { other: { stage: 'Contacted' } });
   await board({ stage: 'In talks', remove: true });
   await board({ kinds: ['Sponsorship', 'Donation', 'Prize'] }, { other: { kinds: ['Sponsorship'] } });
+  await board({ parts: ['Donation'] }, { other: { parts: ['Sponsorship'] } });
   await t.db.query('delete from ai_requests');
+});
+
+await test('an AI renames a stage and its meaning stays; it can say what one means and which types are parts', async () => {
+  const sponsorBoard = async () => (await t.one(`select value from app_settings where key = 'sponsors'`)).value;
+  const stageNow = async (key) => (await sponsorBoard()).stages.find((s) => s.key === key);
+  await t.does(bea, 'sponsors_settings', { stage: 'In talks', name: 'Calls' }, { other: { stage: 'Contacted' } });
+  await t.confirm(bea);
+  assert.deepEqual([(await stageNow('talks')).label, stageMeans(await stageNow('talks'))], ['Calls', 'talks']);
+  await t.does(bea, 'sponsors_settings', { stage: 'Calls', means: 'promised' }, { other: { stage: 'Contacted' } });
+  await t.confirm(bea);
+  assert.deepEqual([(await stageNow('talks')).kind, stageMeans(await stageNow('talks'))], ['open', 'promised']);
+  await t.does(bea, 'sponsors_settings', { parts: ['Grant'] }, { other: { parts: ['Donation'] } });
+  await t.confirm(bea);
+  assert.equal((await sponsorBoard()).gifts.Discount ?? false, false);
+  assert.equal((await sponsorBoard()).gifts['Grant'], true);
+  await t.refused(/are some of the kinds/, bea, 'sponsors_settings', { parts: ['Nonsense'] });
 });
 
 await test('a cancelled refund is put back only while the sum stays within the cost', async () => {

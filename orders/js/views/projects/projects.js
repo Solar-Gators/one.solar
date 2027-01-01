@@ -6,6 +6,8 @@
  */
 import { esc, fmtDate, setFlash, takeFlash, moreMenu, plainText } from '../../ui.js';
 import { pm } from '../../projects/api.js';
+import { auth } from '../../auth.js';
+import { askLimit, limitsReady } from '../../limitRows.js';
 import { progressOf } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
@@ -24,7 +26,7 @@ export const progressBar = (p) => (p.total
       <span class="is-done" style="flex:${p.done}"></span><span class="is-doing" style="flex:${p.doing}"></span><span class="is-todo" style="flex:${p.todo}"></span></div>`
   : '<div class="pm-bar is-empty" role="img" aria-label="No items yet"></div>');
 
-export async function renderProjects(el, { config, rerender }) {
+export async function renderProjects(el, { config, rerender, reloadConfig }) {
   const missing = needsDatabase(config);
   if (missing) return void (el.innerHTML = missing);
   const [b, rollup, latest] = await Promise.all([loadBase(), pm.rollup(), pm.latestUpdates().catch(() => ({}))]);
@@ -56,7 +58,8 @@ export async function renderProjects(el, { config, rerender }) {
   };
 
   el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Spaces'), 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
-    `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
+    `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`,
+      ...(auth.can('projects.manage') && limitsReady(config) ? ['<button type="button" data-limit="update_missing">When "Update missing" shows…</button>'] : [])])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
         ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
       <span class="hint">Spaces last across cars; pick a car at the top of a Space to see its work.</span></div>` : ''}
@@ -87,6 +90,7 @@ export async function renderProjects(el, { config, rerender }) {
     setFlash(`${r.cycle.name} is ready. Every Space carries on; pick ${r.cycle.name} at the top of a Space to add its work.`);
     rerender();
   });
+  el.querySelector('[data-limit]')?.addEventListener('click', async () => (await askLimit('update_missing', { config, reloadConfig })) && rerender());
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-edit-program]');
     if (t && (await cycleDialog(b, b.programs.find((g) => g.id === t.dataset.editProgram)))) rerender();

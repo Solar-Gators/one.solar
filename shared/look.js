@@ -5,6 +5,7 @@
  */
 import { ICONS, icon } from './icons.js';
 import { pointAt } from './point-card.js';
+import { limit } from './limits.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -14,8 +15,6 @@ const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const TEAM_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Today in Florida, "2027-01-20", wherever the computer is (docs/decisions/015). */
 export const teamToday = () => TEAM_DAY.format(new Date());
-/** From this many days before, a date is amber. */
-export const SOON_DAYS = 3;
 /** Whole days from today to a date: 0 today, negative once it has passed, null without one. A moment counts as its day in Florida. */
 export function daysTo(date, today = teamToday()) {
   if (!date) return null;
@@ -36,9 +35,10 @@ const written = (date, today, year) => {
 export function dateWords(date, { done = false, today = teamToday() } = {}) {
   const n = daysTo(date, today);
   if (n === null) return { text: '', tone: '' };
-  if (done || n > 7) return { text: written(date, today), tone: '' };
+  const soon = limit('needed_soon');
+  if (done || n > Math.max(7, soon)) return { text: written(date, today), tone: '' };
   if (n < 0) return { text: `${plural(-n, 'day')} late`, tone: 'late' };
-  return { text: ['Today', 'Tomorrow'][n] || `In ${n} days`, tone: n <= SOON_DAYS ? 'soon' : '' };
+  return { text: ['Today', 'Tomorrow'][n] || `In ${n} days`, tone: n <= soon ? 'soon' : '' };
 }
 /** The date chip. what: what the date is, for its title: "Due Dec 27, 2026". */
 export function dateChip(date, { done = false, what = 'Due', today = teamToday() } = {}) {

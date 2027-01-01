@@ -1,5 +1,5 @@
 /**
- * The Orders pages as pictures: the way a request goes, Home, To approve, To buy, the Requests list, the first visit and the
+ * The Orders pages as pictures: the way a request goes, Home, To approve, To order, the Requests list, the first visit and the
  * New request form. Fake backend only; the people and requests are made up. The words are in tests/journey.test.mjs.
  */
 import { test, expect } from '@playwright/test';
@@ -242,7 +242,7 @@ test('day-03: who approves and buys sees that first, with what it leaves in the 
   await expect(card(page)).toContainText('waiting 5 days');
   await expect(card(page)).toContainText(/\$1,863 left after it\s*Electronics/);
   await expect(line(page, 'Isolation tester leads')).toContainText(/over after it\s*Battery/);
-  await expect(page.locator('.home-also')).toContainText('2 requests to buy');
+  await expect(page.locator('.home-also')).toContainText('2 requests to order');
   await expect(line(page, 'Aluminum tube')).toContainText('Sam Beam');   // the Treasurer receives everybody's
   await shot(page, 'day-03-lead');
   await line(page, 'Brake pads').getByRole('link', { name: 'Review SG27-812' }).click();
@@ -281,13 +281,12 @@ test('day-09: the first visit says what the page is for, and is gone after the f
 
 const titles = (page, box) => page.locator(`${box} .oj-link`).allTextContents();
 
-test('day-04: To approve starts with the late one; Review opens it beside the list; the table is one press away', async ({ page }) => {
+test('day-04: To approve starts with the late one; Review opens it beside the list', async ({ page }) => {
   test.setTimeout(240000);
   const problems = await watch(page);
   await signUp(page, LEE, ['ce']);
   await open(page, '/orders/#/approvals', '#queue .empty');
   await expect(page.locator('main')).not.toContainText('$0.00');
-  await expect(page.locator('[data-view-switch]')).toHaveCount(0);   // nothing to switch
   await everything(page);
   const kim = await person(page, 'Kim Chief', 'ce');
   await request(page, { by: 'Cole Watts', n: 822, title: 'Steering rack', status: 'Submitted', vendor: 'Mouser', sent: -3, needed: 1, plan: { type: 'people', people: [kim], submitted_at: '2026-01-01T00:00:00Z' } });
@@ -345,23 +344,10 @@ test('day-04: To approve starts with the late one; Review opens it beside the li
   await expect(peek).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(peek).toHaveCount(0);
-
-  // the table, with the columns chosen in Settings; remembered
-  await sql(page, `insert into app_settings (key, value) values ('lists', '{"approvals": {"columns": ["title", "vendors", "total"]}}') on conflict (key) do update set value = excluded.value`);
-  await page.reload();
-  await page.getByRole('button', { name: 'Show as a table' }).click();
-  await expect(page.locator('#queue thead th')).toHaveText([/Title/i, /Vendor/, /Total/]);
-  await expect(page.getByRole('button', { name: 'Show as a list' })).toBeFocused();
-  await expect(card(page)).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator('#queue tr[data-href]')).toHaveCount(2);
-  await shot(page, 'day-04-table', { dark: false, phone: false });
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  await expect(card(page)).toBeVisible();
   expect(problems).toEqual([]);
 });
 
-test('day-05: To buy and On the way read like a shopping list; the step is changed right there', async ({ page }) => {
+test('day-05: To order and On the way read like a shopping list; the step is changed right there', async ({ page }) => {
   test.setTimeout(240000);
   const problems = await watch(page);
   await signUp(page, VIC, ['treasurer']);
@@ -370,7 +356,7 @@ test('day-05: To buy and On the way read like a shopping list; the step is chang
   await page.reload();
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
 
-  await expect(page.locator('main h2').first()).toContainText('To buy 3, $217.17');
+  await expect(page.locator('main h2').first()).toContainText('To order 3, $217.17');
   await expect(page.locator('#awaiting')).toContainText('On the way 3, $325.97');
   await expect(card(page)).toContainText('Buy first');
   await expect(card(page)).toContainText('Solar cell tabbing wire');
@@ -387,11 +373,11 @@ test('day-05: To buy and On the way read like a shopping list; the step is chang
   // the step, in the card and in a row
   for (const box of [card(page), line(page, 'Bearings')]) await box.locator('[data-step-for]').selectOption({ index: 1 });
   await expect.poll(async () => (await sql(page, `select count(*)::int n from finance_purchases where dept_status <> 'to_submit' and request_id in (select id from requests where status = 'Approved')`))[0].n).toBe(2);
-  // a note is a small mark here, and is written on the request or in the table
+  // a note is a small mark here, blue once there is one, and can be written right there
   await sql(page, `update finance_purchases set notes = 'Quote 8812' where request_id = (select id from requests where request_number = 'SG27-813')`);
   await page.reload();
-  await expect(line(page, 'Bearings').getByRole('img', { name: 'Note: Quote 8812' })).toBeVisible();
-  await expect(line(page, 'Telemetry').locator('.oj-note')).toHaveCount(0);
+  await expect(line(page, 'Bearings').getByRole('button', { name: 'Note: Quote 8812' })).toHaveClass(/has-note/);
+  await expect(line(page, 'Telemetry').locator('.oj-note')).not.toHaveClass(/has-note/);
 
   const several = page.getByRole('button', { name: 'Bought several in one checkout?' });
   await expect(page.locator('#batch')).toBeHidden();
@@ -405,11 +391,6 @@ test('day-05: To buy and On the way read like a shopping list; the step is chang
   await expect(page.locator('aside.peek #order-form')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Show as a table' }).click();
-  await expect(page.locator('#to-order tr[data-href]')).toHaveCount(3);
-  await expect(page.locator('#to-order')).toContainText('Quote 8812');
-  await expect(page.locator('#soon-only')).toBeVisible();
-  await page.getByRole('button', { name: 'Show as a list' }).click();
   await sql(page, `delete from requests`);
   await page.reload();
   await expect(page.locator('#to-order')).toContainText('No approved requests are waiting to be ordered.');

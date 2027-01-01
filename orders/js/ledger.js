@@ -64,8 +64,6 @@ export const stepOf = (key) => STEPS.find((s) => s.key === key) || { key, label:
 /** Steps to offer in a dropdown: not hidden, except the one it's at now. */
 export const stepChoices = (filter, current) => STEPS.filter((x) => (!x.hidden || x.key === current) && filter(x));
 
-/** Who places the order (the old sheet's M/E column). */
-export const DEPTS = [['M', 'MAE'], ['E', 'ECE'], ['A', 'Other']];
 
 const num = (v) => {
   const n = Number(String(v ?? '').replace(/[$,\s]/g, ''));
@@ -379,11 +377,6 @@ export function groupOf(l) {
   return 'done';
 }
 
-/**
- * Parts, services and discounts a sponsor or donor gives instead of money. They're worth something, but can't pay for
- * an order, so Finances and Sponsors keep them apart from cash. By the type: "In-kind (parts or services)", "Discount"…
- */
-export const isInKind = (kind) => /in[\s-]?kind|discount|donated (parts|goods|services)/i.test(String(kind || ''));
 
 /** Funding: totals of expected and received, plus what the Sponsors board brought in (and has been promised). */
 /**

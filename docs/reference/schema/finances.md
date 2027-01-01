@@ -103,7 +103,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trips_open()` → jsonb · 172:712
 - `undo_paid_back(id uuid)` → void · 172:1084 · needs `finances.edit`
 
-## Helpers, only used inside the database (25)
+## Helpers, only used inside the database (26)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -117,6 +117,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `ledger_step_kind(key text)` → text · 025:35
 - `org_budget_line_of(name text)` → text · 146:164
 - `org_budget_line_renamed(old text, new text, both bool, kept jsonb)` → text · 172:1529
+- `os_budget_names(season text)` → SETOF text · 192:102
 - `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:21 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines…
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17

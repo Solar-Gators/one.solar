@@ -36,12 +36,14 @@ import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
 import { listBar, bindListBar } from '../listBar.js';
-import { isInKind } from '../ledger.js';
+import { isInKind, stageMeans, withMeans } from '../sponsorMeans.js';
 import { from } from '../wayBack.js';
 import { loadError } from '../tryAgain.js';
 
-const STAGE_KINDS = [
-  ['open', 'Working on it'],
+const MEANS = [
+  ['asking', 'Asking them'],
+  ['talks', 'In talks'],
+  ['promised', 'Promised to us'],
   ['received', 'Money received (adds it to Finances)'],
   ['done', 'Done'],
   ['lost', 'Not happening'],
@@ -312,7 +314,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       ${mine.length > list.length ? `<button type="button" class="link-btn sp-now-all" data-now-all>Show all ${mine.length}</button>` : ''}</section>`;
   };
   /** How real a sponsor's amount is: in, promised, in talks, or only asked (or still to ask). */
-  const moneyPart = (c) => (['received', 'done'].includes(kindOf(c)) ? 'in' : /commit|promis|pledg/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'soon' : /talk|negotiat|meeting/i.test(`${c.stage} ${stageLabel(c.stage)}`) ? 'talks' : 'ask');
+  const moneyPart = (c) => ({ received: 'in', done: 'in', promised: 'soon', talks: 'talks' }[stageMeans(stages.find((x) => x.key === c.stage))] || 'ask');
   /** The season's money as one thin bar: in, promised, in talks, and what is asked or still to ask. Parts aren't money: they're said beside it, as in Finances. */
   const moneyLine = (shown) => {
     const sum = (list) => list.reduce((t, c) => t + (Number(c.amount) || 0), 0);
@@ -349,8 +351,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           ${canEdit() ? `<form class="kanban-add" data-add="${esc(s.key)}"><input type="text" placeholder="+ Add a sponsor" aria-label="Add a sponsor to ${esc(s.label)}" maxlength="120"></form>` : ''}
         </section>`;
       })
-      .join('')}</div>
-      <p class="hint hide-touch">Drag cards between columns. Click a card for its details, notes and history.</p>`;
+      .join('')}</div>`;
   };
 
   // ---- By sponsor: one row per sponsor, every car and season they were on ----
@@ -916,7 +917,8 @@ function openImport(box, { config, cards, cars, rerender, onDone }) {
 
 async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
   const current = sponsorSettings(config);
-  const state = { stages: structuredClone(current.stages), kinds: [...current.kinds], income: structuredClone(current.income) };
+  // what a stage means is kept with it from the first save: renaming one never changes what counts as money
+  const state = { stages: current.stages.map((s) => withMeans(s, stageMeans(s))), kinds: current.kinds.map((name) => ({ name, parts: isInKind(name) })), income: structuredClone(current.income) };
   // received money may still be copied to one of Finances' old custom sheets: that can be turned off here, not on
   const sheets = current.income.sheet && (auth.can('finances.view') || auth.can('finances.edit')) ? await api.listFinanceSheets().catch(() => []) : [];
   const oldSheet = sheets.find((x) => x.id === current.income.sheet);
@@ -939,7 +941,7 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
               <button type="button" class="icon-btn" data-stage-move="1" ${i === state.stages.length - 1 ? 'disabled' : ''} aria-label="Move ${esc(s.label)} right">→</button>
             </span>
             <input type="text" data-stage-label value="${esc(s.label)}" maxlength="40" aria-label="Stage name">
-            <select data-stage-kind aria-label="What this stage means">${STAGE_KINDS.map(([k, l]) => `<option value="${k}" ${k === (s.kind || 'open') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+            <select data-stage-kind aria-label="What ${esc(s.label)} means">${MEANS.map(([k, l]) => `<option value="${k}" ${k === stageMeans(s) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
             <button type="button" class="icon-btn" data-stage-del aria-label="Delete stage ${esc(s.label)}" title="Delete stage">&times;</button>
           </li>`
         )
@@ -948,7 +950,12 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       <p class="hint">Cards in a deleted stage move to the first stage. The first stage is where new sponsors start.</p>
 
       <h3 class="sub-heading">Types</h3>
-      <textarea id="kinds" rows="4" placeholder="One per line">${esc(state.kinds.join('\n'))}</textarea>
+      <ul class="stage-list sp-types">${state.kinds.map((k, i) => `<li data-type="${i}">
+            <input type="text" data-type-name value="${esc(k.name)}" maxlength="60" aria-label="Type">
+            <label class="sp-type-parts"><input type="checkbox" data-type-parts ${k.parts ? 'checked' : ''}> Parts or a discount, not money</label>
+            <button type="button" class="icon-btn" data-type-del aria-label="Delete type ${esc(k.name)}" title="Delete type">&times;</button>
+          </li>`).join('')}</ul>
+      <button type="button" class="btn btn-sm" id="type-add">+ Add type</button>
 
       <h3 class="sub-heading">When money is received</h3>
       <p class="muted small">Cards in a "money received" stage count on the <a href="#/finances/funding">Finances</a> Funding tab on their own.</p>
@@ -967,11 +974,14 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
   box.oninput = (e) => {
     const li = e.target.closest('li[data-i]');
     if (li && e.target.matches('[data-stage-label]')) state.stages[Number(li.dataset.i)].label = e.target.value;
-    if (e.target.id === 'kinds') state.kinds = e.target.value.split('\n').map((s) => s.trim()).filter(Boolean);
+    const type = e.target.closest('li[data-type]');
+    if (type && e.target.matches('[data-type-name]')) state.kinds[Number(type.dataset.type)].name = e.target.value;
   };
   box.onchange = (e) => {
     const li = e.target.closest('li[data-i]');
-    if (li && e.target.matches('[data-stage-kind]')) state.stages[Number(li.dataset.i)].kind = e.target.value;
+    if (li && e.target.matches('[data-stage-kind]')) state.stages[Number(li.dataset.i)] = withMeans(state.stages[Number(li.dataset.i)], e.target.value);
+    const type = e.target.closest('li[data-type]');
+    if (type && e.target.matches('[data-type-parts]')) state.kinds[Number(type.dataset.type)].parts = e.target.checked;
     if (e.target.id === 'income-sheet') {
       state.income = e.target.checked ? structuredClone(current.income) : {};
     }
@@ -991,9 +1001,16 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       state.stages.splice(i, 1);
       draw();
     } else if (btn.id === 'stage-add') {
-      state.stages.push({ key: keyFor('New stage'), label: 'New stage', kind: 'open' });
+      state.stages.push({ key: keyFor('New stage'), label: 'New stage', kind: 'open', means: 'asking' });
       draw();
       [...box.querySelectorAll('[data-stage-label]')].pop()?.select();
+    } else if (btn.hasAttribute('data-type-del')) {
+      state.kinds.splice(Number(btn.closest('li[data-type]').dataset.type), 1);
+      draw();
+    } else if (btn.id === 'type-add') {
+      state.kinds.push({ name: '', parts: false });
+      draw();
+      [...box.querySelectorAll('[data-type-name]')].pop()?.focus();
     } else if (btn.id === 'set-cancel') {
       box.innerHTML = '';
       onDone();
@@ -1006,7 +1023,9 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
       try {
         // Keep whatever income sheet was set if this person can't see Finances.
         const income = oldSheet ? state.income : current.income;
-        await api.saveSponsorSettings({ ...(config.sponsors || {}), stages: state.stages.map((s) => ({ ...s, label: s.label.trim() })), kinds: state.kinds, income });
+        const kinds = state.kinds.map((k) => ({ ...k, name: k.name.trim() })).filter((k, i, all) => k.name && all.findIndex((x) => x.name === k.name) === i);
+        await api.saveSponsorSettings({ ...(config.sponsors || {}), stages: state.stages.map((s) => ({ ...s, label: s.label.trim() })), kinds: kinds.map((k) => k.name),
+          gifts: { ...(config.sponsors?.gifts || {}), ...Object.fromEntries(kinds.map((k) => [k.name, k.parts])) }, income });
         await reloadConfig();
         setFlash('Board settings saved.');
         rerender();
@@ -1017,15 +1036,4 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
     }
   };
   draw();
-}
-
-/** For Home: open cards you lead or watch whose follow-up date has come. */
-export async function sponsorFollowUps(config) {
-  if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return [];
-  const { stages } = sponsorSettings(config);
-  const me = auth.user.id;
-  const cards = await api.listSponsorCards();   // Home says so if this fails
-  return cards
-    .filter((c) => c.follow_up && c.follow_up <= today() && isOpen(stages, c) && (c.owner_id === me || c.watchers.includes(me)))
-    .sort((a, b) => a.follow_up.localeCompare(b.follow_up));
 }

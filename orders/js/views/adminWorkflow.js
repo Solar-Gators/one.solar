@@ -153,12 +153,11 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
   const draw = () => {
     el.querySelector('#rules').innerHTML = rulesList();
-    // (Budgets are edited on the Finances page.)
   };
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader('workflow', 'Who approves which requests. Budgets are set by the Treasurer on the <a href="#/finances/budget">Finances page</a>.')}
+    ${adminHeader('workflow', 'Who approves which requests.')}
     <div id="wf-errors"></div>
     <section class="card">
       <div class="card-head"><h2>Approval rules</h2><button type="button" class="btn btn-sm" id="add-rule">+ Add rule</button></div>
@@ -169,7 +168,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
     </section>
     <div class="form-actions sticky-actions">
       <span class="muted small" id="wf-dirty" hidden>Unsaved changes</span>
-      <button type="button" class="btn btn-primary" id="wf-save" disabled>Save workflow</button>
+      <button type="button" class="btn btn-primary" id="wf-save" disabled>Save rules</button>
     </div>`;
 
   const markDirty = () => {
@@ -259,7 +258,7 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
         await api.updateSettings('workflow', { ...latest, rules: state.rules });
         await reloadConfig();
         dirty = false;
-        setFlash('Workflow saved. New rules apply to requests submitted from now on.');
+        setFlash('Rules saved. They apply to requests submitted from now on.');
         await rerender();
       } catch (err) {
         el.querySelector('#wf-errors').innerHTML = errorBox(err);

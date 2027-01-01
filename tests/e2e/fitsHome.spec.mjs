@@ -298,7 +298,7 @@ test('Orders: every list, a request, a new one, several at once and the settings
     ['to-approve', '/orders/#/approvals', '.oj-row, .os-next'],
     ['to-order', '/orders/#/treasurer', '.oj-row, .os-next'],
     ['archive', '/orders/#/archive', 'h1', null, EDGES],
-    ['excel', '/orders/#/export', '.export-summary'],
+    ['excel', '/orders/#/export', '.export-card'],
     ['set-form', '/orders/#/settings/fields', '.ff-open'],
     ['set-dropdowns', '/orders/#/settings/dropdowns', 'h1'],
     ['set-approval', '/orders/#/settings/workflow', 'h1'],
@@ -339,9 +339,7 @@ test('the windows: several at once, the tables, receiving, using, adding, handin
   const W = { widths: [1280, 1024, 375], menus: false, window: true };
   const press = (name) => async () => { await page.getByRole('button', { name }).filter({ visible: true }).first().click(); await pause(page, 500); };
   await each(page, [
-    ['approvals-table', '/orders/#/approvals', '[data-view-switch]', press(/as a table/), { ...EDGES, widths: WIDTHS }],
-    ['order-table', '/orders/#/treasurer', '[data-view-switch]', press(/as a table/), { ...EDGES, widths: WIDTHS }],
-    ['several-at-once', '/orders/#/treasurer', '[data-view-switch]', press(/Bought several/), { ...EDGES, widths: WIDTHS }],
+    ['several-at-once', '/orders/#/treasurer', '#batch-open', press(/Bought several/), { ...EDGES, widths: WIDTHS }],
     ['window-receive-a-line', '/inventory/#/inventory/receive', '[data-receive]', () => page.locator('[data-receive]').first().click(), W],
     ['window-receive-else', '/inventory/#/inventory/receive', '[data-manual]', () => page.click('[data-manual]'), W],
     ['window-use', `/inventory/#/inventory/items/${id}`, '.part-now', press(/^(Use|Take)/), W],

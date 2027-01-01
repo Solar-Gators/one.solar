@@ -286,7 +286,7 @@ await test('deleted, it leaves nothing behind but the copy, which says who paid'
   await by(tia, 'mark_paid_back', r.id, TODAY, 25);
   await by(tia, 'purge_request', r.id, 'Twice');
   assert.equal(await spent(), before);
-  const kept = (await one(`select snapshot -> 'request' as q from deleted_requests where request_number = $1`, [r.request_number])).q;
+  const kept = (await one(`select snapshot as q from deleted_records where kind = 'purged_request' and record_id = $1`, [r.id])).q;
   assert.deepEqual([kept.already_paid, kept.paid_by_name, Number(kept.paid_back_amount)], [true, 'Mel Member', 25]);
   assert.deepEqual((await told(mel)).filter((x) => x.href.endsWith(r.request_number)), []);
 });

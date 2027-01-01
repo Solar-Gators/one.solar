@@ -1842,7 +1842,7 @@ await test('Cancelled: an Ordered request can be cancelled too, and goes back to
   assert.equal((await as(treasurer, () => rpc('restore_request', [fresh.id]))).rows[0].result, 'Approved');
 });
 
-await test('Deleting a request entirely: the Treasurer, with a reason; a copy is kept (025)', async () => {
+await test('Deleting a request: the Treasurer, with a reason; a copy is kept (025)', async () => {
   const { number, id } = await approved();
   await as(treasurer, () => rpc('save_purchase', [null, { request_id: id, notes: 'dup' }]));
   await as(member, () => rejects(rpc('purge_request', [id, 'Duplicate']), /does not allow/));

@@ -104,7 +104,9 @@ The **Leadership eval** form came from the leadership positions PDF: a main form
 - **Your own questions** (anyone with "Fill out evals"): the self-eval questions people answer when they pick you, for eval types whose questions come from the evaluator.
 - **Shared questionnaires** (anyone with "Edit eval rubrics"): named lists of questions to pick for an eval type in Setup.
 
-You can copy questions from the defaults, other questionnaires and other evaluators. A submitted self-eval keeps the questions it was answered with.
+- **Standard questions** (192, anyone with "Edit eval rubrics"): what an evaluator with no questions of their own asks, and what every new list starts with. **Use the built-in ones** goes back.
+
+You can copy questions from the standard ones, other questionnaires and other evaluators. A submitted self-eval keeps the questions it was answered with.
 
 ## Evaluations
 

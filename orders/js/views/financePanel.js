@@ -5,7 +5,7 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, DEPTS, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundOf, refundText } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundOf, refundText } from '../ledger.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
@@ -84,14 +84,13 @@ export function panelHTML(l, s) {
       ${own ? '' : line(l.pay ? 'Paid by' : 'Asked by', esc((l.pay && l.request.paid_by_name) || l.request.requester || ''))}
       ${line(l.pay ? 'Paid on' : 'Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
       ${l.pay ? '' : line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
-      ${l.pay ? '' : line('<abbr title="Who orders it: M is MAE, E is ECE, A is other">M/E</abbr>', canEdit ? input('dept', l.dept, 'list="fin-depts" maxlength="20" aria-label="M/E"') : esc(l.dept))}
+      ${line('M/E', esc(l.dept))}
       ${line('Notes', canEdit ? `<textarea data-f="notes" rows="2" maxlength="2000" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes))}
     </dl>
     ${files ? `<button type="button" class="btn btn-sm" data-files>📎 ${plural(files, 'file')}</button>` : ''}
     ${mayAttach(l, s) ? `<div class="fin-drop" data-drop>📎 Drop ${files ? 'another file' : 'a file'} here, or <button type="button" class="link-btn" data-add-receipt>pick a file</button>${files ? '' : ' or <button type="button" class="link-btn" data-files>paste a link</button>'}</div>` : ''}
     ${refunds || mine ? `<div class="ledger-panel-foot">${refunds ? '<button type="button" class="btn btn-sm" data-refund>Record a refund…</button>' : ''}${mine ? '<button type="button" class="btn btn-sm btn-ghost danger-link" data-delete>Delete</button>' : ''}</div>` : ''}
-    ${canEdit ? `<datalist id="fin-depts">${DEPTS.map(([k, x]) => `<option value="${k}">${esc(x)}</option>`).join('')}</datalist>
-      <datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}`;
+    ${canEdit ? `<datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}`;
 }
 
 /** Any step, from the panel: the ones this purchase can have, and for a request what's done on the request itself. */

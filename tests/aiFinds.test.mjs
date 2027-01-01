@@ -141,7 +141,7 @@ await test('a board and a sponsor\'s history say how to go on, until the end', a
   assert.deepEqual([last.cut, last.data.more], [undefined, undefined]);
 });
 
-await test('the Treasurer reads "to buy" and "already sent", by the steps in Finances; without Finances all are to buy', async () => {
+await test('the Treasurer reads "to order" and "already sent", by the steps in Finances; without Finances all are to order', async () => {
   const tia = await t.person('Tia Treasurer', ['member', 'treasurer']);
   const season = (await one(`select value ->> 'season' s from app_settings where key = 'general'`)).s;
   await db.query(`update app_settings set value = '{"steps": [{"key": "to_submit", "counts": "pipeline"}, {"key": "x_early", "counts": "pipeline"}, {"key": "sent", "counts": "pipeline"}, {"key": "x_late", "counts": "pipeline"}, {"key": "ordered", "counts": "spent"}]}' where key = 'ledger'`);
@@ -152,11 +152,11 @@ await test('the Treasurer reads "to buy" and "already sent", by the steps in Fin
   }
   await db.query(`insert into requests (request_number, title, status, season, created_by) values ('TB-9', 'Thing', 'Ordered', $1, $2)`, [season, mel]);
   const lines = async () => (await t.look(tia, 'inbox_waiting', { limit: 50 })).waiting.filter((x) => x.kind === 'queue');
-  const line = async () => (await lines()).find((x) => /to buy|sent/.test(x.what));
-  assert.deepEqual([(await line()).what, (await line()).how_many], ['2 requests to buy, 3 already sent', 2]);
+  const line = async () => (await lines()).find((x) => /to order|sent/.test(x.what));
+  assert.deepEqual([(await line()).what, (await line()).how_many], ['2 requests to order, 3 already sent', 2]);
   assert.ok((await lines()).some((x) => x.what === '1 order on the way' && /On the way$/.test(x.note)));
   await t.team(['finances']);
-  assert.equal((await line()).what, '5 requests to buy');
+  assert.equal((await line()).what, '5 requests to order');
   await t.team();
 });
 

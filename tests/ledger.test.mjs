@@ -3,7 +3,8 @@
  * table, funding totals, and reading the old Financials spreadsheet.   node tests/ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isInKind, ledgerLines, budgetTable, fundingTotals, fundAmounts, refundOf, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { ledgerLines, budgetTable, fundingTotals, fundAmounts, refundOf, setLedgerSettings, STEPS, stepOf, moveBudgetRow, budgetSibling, parseBudgetLines } from '../orders/js/ledger.js';
+import { isInKind } from '../orders/js/sponsorMeans.js';
 import { isSelfApproved, selfApprovedTag } from '../orders/js/ui.js';
 
 let passed = 0;

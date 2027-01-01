@@ -5,11 +5,12 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, setFlash, errorBox, about } from '../ui.js';
 import { ask } from '../../../shared/ask.js';
-import { NEAR } from '../workflow.js';
+import { near } from '../workflow.js';
 import { STEPS, CATEGORY_NOTES, NO_CATEGORY, moneyOf, linesIn, budgetSibling, moveBudgetRow, parseBudgetLines } from '../ledger.js';
 import { seasonGone } from '../financeMath.js';
 import { pickDialog } from '../pickDialog.js';
-import { view, money, toAmount, track, showBoxError, budgetFields, rowMenu } from './financeState.js';
+import { limitRows, bindLimits } from '../limitRows.js';
+import { view, money, toAmount, track, showBoxError, rowMenu } from './financeState.js';
 import { whole, useBar } from './financeParts.js';
 import { noteOf, saveNote, saveBudgets as saveAll, withAmount, moveMoney, movesBox, bindMoves } from './financeMoney.js';
 
@@ -35,7 +36,6 @@ let budgetAdding = null;   // null, or the category new ones go under ('' = top 
 export function drawEditBudgets(box, s) {
   const { table, canBudget, config, budgets, reloadConfig, rerender, showError } = s;
   const saveBudgets = (next) => saveAll(s, next);
-  const fields = budgetFields(config);
   // Reordering and renaming / combining need migration 021; notes per category 025; categories inside categories 058.
   const organize = Number(config.schemaVersion) >= 21;
   const notesOn = Number(config.schemaVersion) >= 25;
@@ -53,10 +53,10 @@ export function drawEditBudgets(box, s) {
   const bar = (r) => {
     if (r.budget === null || r.budget <= 0) return '';
     const used = Math.round(((r.spent + r.pipeline) / r.budget) * 100);
-    return `<div class="budget-bar-row">${useBar(r, gone)}<span class="budget-pct${used > 100 ? ' is-over' : used >= NEAR * 100 ? ' is-near' : ''}">${used}%</span></div>`;
+    return `<div class="budget-bar-row">${useBar(r, gone)}<span class="budget-pct${used > 100 ? ' is-over' : used >= near() * 100 ? ' is-near' : ''}">${used}%</span></div>`;
   };
   const pill = (r) => (r.left === null ? '<span class="muted">—</span>'
-    : `<span class="fin-pill ${r.left < 0 ? 'is-over' : r.budget > 0 && (r.spent + r.pipeline) / r.budget >= NEAR ? 'is-near' : 'is-ok'}">${money2(r.left)}</span>`);
+    : `<span class="fin-pill ${r.left < 0 ? 'is-over' : r.budget > 0 && (r.spent + r.pipeline) / r.budget >= near() ? 'is-near' : 'is-ok'}">${money2(r.left)}</span>`);
   // B6: what a group's sub-budgets leave over, in one short line (the full figures on hover)
   const allocation = (r) => {
     if (r.allocated === null || r.budget === null || r.unallocated === 0) return '';
@@ -144,13 +144,12 @@ export function drawEditBudgets(box, s) {
     </div>
     <aside class="ledger-panel budget-panel" id="budget-panel" aria-label="The picked category"></aside></div>
     ${canBudget ? `<datalist id="fin-categories">${s.categories.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
-      <details class="about"><summary>Budget settings</summary><div>
-        <div class="field"><label for="budget-field">Requests count toward the budget of their</label>
-          <select id="budget-field"><option value="">(choose a dropdown)</option>${fields.map((f) => `<option value="${esc(f.key)}" ${f.key === budgets.field ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select></div>
+      <details class="about" data-spot="budget-settings"><summary>Budget settings</summary><div>
         <label class="rule-toggle"><input type="checkbox" id="budget-block" ${budgets.block ? 'checked' : ''}>
           <span>Approving over budget needs a written reason <span class="hint">The approver has to say why; it's kept in the request's History.</span></span></label>
+        ${limitRows(config, ['budget_near']).join('')}
       </div></details>` : ''}
-    <p class="hint">${gone > 0 && gone < 1 ? `The mark on each bar is today: ${Math.round(gone * 100)}% of the season (August to July) is gone, so a bar past it is spending faster than that. ` : ''}Spent = ${STEPS.filter((x) => x.counts === 'spent' && !x.hidden).map((x) => x.label).join(', ')}. Approved = not ordered yet (${STEPS.filter((x) => x.counts === 'pipeline' && !x.hidden).map((x) => x.label).join(', ')}).${canBudget && organize ? ' Drag ⋮⋮ to reorder; drop onto a category to put it under that one.' : ''}</p>
+    <p class="hint">${gone > 0 && gone < 1 ? `The mark on each bar is today: ${Math.round(gone * 100)}% of the season is gone, so a bar past it is spending faster than that. ` : ''}Spent = ${STEPS.filter((x) => x.counts === 'spent' && !x.hidden).map((x) => x.label).join(', ')}. Approved = not ordered yet (${STEPS.filter((x) => x.counts === 'pipeline' && !x.hidden).map((x) => x.label).join(', ')}).${canBudget && organize ? ' Drag ⋮⋮ to reorder; drop onto a category to put it under that one.' : ''}</p>
     ${about(`<p>Purchases added by hand count too; cancelled ones don't. The same budgets warn approvers before a request goes over.${notesOn && s.canEdit ? ' Click a category to write a note on it, just for whoever sees Finances.' : ''}
       ${tree ? ' A category with others under it counts everything under it; approving checks its budget too. With "Approving over budget needs a written reason" on, sub-budgets also can\'t add up to more than their parent\'s.' : ''}</p>`, 'How budgets are counted', 'finances-budgets')}
     ${tree ? movesBox() : ''}`;
@@ -185,6 +184,7 @@ export function drawEditBudgets(box, s) {
   });
 
   bindMoves(box);
+  bindLimits(box, { config, reloadConfig }, { saved: rerender });
 
   const focusNew = () => requestAnimationFrame(() => document.querySelector('.budget-new-row [data-new-name]')?.focus());
   const startAdding = async (under) => {
@@ -202,7 +202,6 @@ export function drawEditBudgets(box, s) {
       t.defaultValue = t.value;
       return saveBudgets(withAmount(t.dataset.budget, value));
     }
-    if (t.id === 'budget-field') return saveBudgets({ field: t.value });
     if (t.dataset.categoryNote !== undefined) {
       t.defaultValue = t.value;
       return track(saveNote(s, t.dataset.categoryNote, t.value)).then(rerender).catch(showBoxError);

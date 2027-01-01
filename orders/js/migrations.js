@@ -191,4 +191,5 @@ export const MIGRATIONS = [
   '189_push_notifications.sql',
   '190_mail_still_true.sql',
   '191_admin_without_code.sql',
+  '192_money_leftovers.sql',
 ];

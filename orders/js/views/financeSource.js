@@ -4,7 +4,8 @@
  * up from the sponsor cards that aren't part of another source.
  */
 import { esc, fmtMoney, fmtDate, moreMenu } from '../ui.js';
-import { fundAmounts, isInKind } from '../ledger.js';
+import { fundAmounts } from '../ledger.js';
+import { isFundInKind } from '../sponsorMeans.js';
 import { whole, plural } from './financeParts.js';
 import { fundActions, fundWhen } from './financeSources.js';
 import { companyName, figures, kindTile, vendorTile } from '../../../shared/look.js';
@@ -19,7 +20,7 @@ export function drawSource(box, s) {
   });
   const { expected, received } = board ? { expected: sponsors.received + sponsors.pledged, received: sponsors.received } : fundAmounts(f);
   const toCome = Math.max(0, Math.round((expected - received) * 100) / 100);
-  const gift = !board && isInKind(f.kind);
+  const gift = !board && isFundInKind(f.kind);
   const cards = [...(board ? sponsors.loose : f.sponsorCards || [])].sort((a, b) => b.paid - a.paid || String(b.received_on || '').localeCompare(a.received_on || ''));
   const paid = board ? [] : act.paymentsOf(f).sort((a, b) => b.received_on.localeCompare(a.received_on));
   const old = board ? 0 : act.before(f);
