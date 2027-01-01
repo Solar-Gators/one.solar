@@ -12,6 +12,7 @@ import { auth } from '../auth.js';
 import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, PUSH_TEXTS, workflowSettings } from '../workflow.js';
+import { buttonOf, fill, messageText, sampleOf } from '../messageSamples.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
@@ -275,31 +276,8 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
 /** About one request in Orders: the message shows its steps by itself (supabase/functions/send-notifications). */
 const ORDERS_EVENT = (ev) => Boolean(ev) && !ev.app;
-/** Same filling rules as the Edge Function (lines whose placeholders are all empty are dropped). */
-function fill(template, values) {
-  return String(template || '')
-    .split('\n')
-    .filter((line) => {
-      const keys = [...line.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => k in values);
-      return !keys.length || keys.some((k) => values[k] !== '');
-    })
-    .map((line) => line.replace(/\{(\w+)\}/g, (m, k) => (k in values ? values[k] : m)))
-    .join('\n')
-    .trim();
-}
-
-const SAMPLE = {
-  request_number: 'SG26-014', title: 'Steering hardware', requester: 'Austin Stang', first_name: 'Austin',
-  total: '$123.45', vendor: 'McMaster-Carr', approver: 'Griffin York', comment: 'Looks good', ticket: 'PO-1234',
-  where: 'In our office', received_by: 'Cara Lopez',
-  status: 'Approved', rule: 'Battery orders', link: '…/#/requests/SG26-014',
-};
-/** Sample values for the alumni hub's message (052). */
-const SGAA_SAMPLE = { ...SAMPLE, from_name: 'Alex Alum', from_kind: 'an alum', need: 'Carbon fiber prepreg', what: 'Carbon fiber prepreg',
-  details: 'Happy to help with layups.' };
-
 /** Made-up words for the preview of a push notification. */
-const PUSH_SAMPLE = { ...SAMPLE, title: 'Seat foam', requester: 'Owen Okafor', sponsor: 'Sunny Metals', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
+const PUSH_SAMPLE = { ...sampleOf('approved'), title: 'Seat foam', requester: 'Owen Okafor', sponsor: 'Sunny Metals', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
   what: "You're on a shift: Shop desk", from_kind: 'an alum' };
 
 const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-blue', failed: 'tone-red', cancelled: 'tone-gray' };
@@ -360,7 +338,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       const on = ev.emailOnly || ev.emailOn ? { ...state.events[ev.key], email: state.events[ev.key]?.email !== false } : state.events[ev.key] || {};
       const heading = i === 0 || appOfEvent(events[i - 1]) !== appOfEvent(ev)
         ? `<tr class="group-row"><th colspan="${COLS}" scope="colgroup">${esc(appOfEvent(ev))}</th></tr>` : '';
-      const t = state.templates[ev.key] || {};
+      const t = messageText(ev.key, state.templates[ev.key]);
       return `${heading}<tr data-ev="${ev.key}">
         <td class="cell-primary" data-label=""><strong>${esc(ev.label)}</strong><div class="muted small">${esc(ev.who)}</div></td>
         <td class="center" data-label="Email"><input type="checkbox" data-ch="email" aria-label="Email for ${esc(ev.label)}" ${on.email ? 'checked' : ''}></td>
@@ -377,7 +355,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
                 <div class="field"><label>Message</label><textarea data-t="body" rows="5">${esc(t.body || '')}</textarea>
                   <div class="hint">A line whose placeholders are all empty is left out, e.g. "Comment: {comment}" when there's no comment. ${ORDERS_EVENT(ev) ? 'The request\'s name, amount and steps are shown above your text, and a button that opens it below. **Two stars** make words bold.' : 'A button linking to it is added automatically.'}</div></div>
               </div>
-              <div class="template-preview"><div class="muted small">Preview</div><div id="preview">${preview(t)}</div></div>
+              <div class="template-preview"><div class="muted small">Preview</div><div id="preview">${preview(ev.key)}</div></div>
               ${push ? `<div>
                 <div class="field"><label for="push-title">Push title</label><input type="text" id="push-title" data-p="title" value="${esc(pushText(ev.key, 'title'))}" maxlength="100"></div>
                 <div class="field"><label for="push-body">Push text</label><input type="text" id="push-body" data-p="body" value="${esc(pushText(ev.key, 'body'))}" maxlength="200">
@@ -396,12 +374,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       ${bad.length ? `<p class="error-text" role="alert">${bad.map((w) => `{${esc(w)}}`).join(', ')} can't be used in a push notification.</p>` : ''}`;
   }
 
-  function preview(t) {
-    const sgaa = editing === 'sgaa_message';
-    const sample = sgaa ? SGAA_SAMPLE : SAMPLE;
-    return `<strong>${esc(fill(t.subject, sample).split('\n')[0] || '(no subject)')}</strong>
-      ${fill(t.body, sample).split('\n').filter(Boolean).map((l) => `<p>${esc(l).replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>')}</p>`).join('')}
-      <span class="btn btn-sm btn-primary" aria-hidden="true">${sgaa ? 'See your alumni messages' : ORDERS_EVENT(EVENTS.find((e) => e.key === editing)) ? 'See your request' : 'Open it'}</span>`;
+  function preview(key) {
+    const t = messageText(key, state.templates[key]);
+    const shown = (text) => fill(text, sampleOf(key), PLACEHOLDERS.map(([k]) => k));
+    return `<strong>${esc(shown(t.subject).split('\n')[0] || 'one.solar')}</strong>
+      ${shown(t.body).split('\n').filter(Boolean).map((l) => `<p>${esc(l).replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>')}</p>`).join('')}
+      <span class="btn btn-sm btn-primary" aria-hidden="true">${esc(buttonOf(key))}</span>`;
   }
 
   const logTable = () => {
@@ -531,7 +509,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       markDirty();
     } else if (t.dataset.t && editing) {
       state.templates[editing] = { ...(state.templates[editing] || {}), [t.dataset.t]: t.value };
-      el.querySelector('#preview').innerHTML = preview(state.templates[editing]);
+      el.querySelector('#preview').innerHTML = preview(editing);
       markDirty();
     }
   });

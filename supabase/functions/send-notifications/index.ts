@@ -71,11 +71,14 @@ export const teamsLink = (s: unknown) => {
     || /^https:\/\/(teams\.microsoft\.com|teams\.cloud\.microsoft)\/l\/meetup-join\/19(:|%3a)[a-z0-9%@._~-]+\/[0-9]+(\?[a-z0-9%=&:@._~-]*)?$/i.test(v)) ? v : '';
 };
 
+/** The team's own logo, from Admin → Logo & accent: a file in the public bucket (190), or ''. */
+export const ownLogoUrl = (supabaseUrl: string, name: unknown) => (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/.test(String(name ?? '')) ? `${supabaseUrl}/storage/v1/object/public/site-pictures/${name}` : '');
+
 /** The team logo under every message: the copy the website itself serves (needs Website address in Admin, which is the
     Orders app's address; the shared files are one folder up). */
 export const logoUrl = (siteUrl: string) => (siteUrl ? `${siteUrl.replace(/#.*$/, '').replace(/\/?$/, '/').replace(/\/orders\/$/, '/')}shared/assets/solar-gators-logo.png` : '');
 
-const FALLBACK: Record<string, Template> = {
+export const FALLBACK: Record<string, Template> = {
   submitted: { subject: 'Needs your approval: {title}', body: '**{requester} asks for this.** You decide.' },
   approved: { subject: 'Approved: {title}', body: '**{approver} approved it.** The Treasurer buys it next.' },
   ready_to_order: { subject: 'Ready to order: {title}', body: '**{approver} approved it.** It\'s ready to buy.' },
@@ -241,7 +244,7 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     link: values.link,
     linkLabel: helper || (sgaa ? 'See your alumni messages' : events ? 'Open in Events' : projects ? 'Open in Workbench' : evals ? 'Open Solar Evals' : sponsor ? 'Open on the Sponsors board' : request ? (toRequester ? 'See your request' : 'See the request') : values.request_number ? `Open ${values.request_number}` : 'Open one.solar'),
     facts: row.event === 'test' ? [] : facts,
-    logo: logoUrl(settings?.siteUrl || ''),
+    logo: settings?.ownLogo || logoUrl(settings?.siteUrl || ''),
     ...(request ? { request: {
       title: values.title, amount: values.total,
       about: [values.vendor, values.request_number, !toRequester && values.requester ? `from ${values.requester}` : ''].filter(Boolean).join(' · '),
@@ -590,11 +593,12 @@ async function handle(req: Request): Promise<Response> {
     return res.status === 204 ? null : res.json();
   };
 
-  const [[notif], [general]] = await Promise.all([
+  const [[notif], [general], looks] = await Promise.all([
     rest('app_settings?key=eq.notifications&select=value'),
     rest('app_settings?key=eq.general&select=value'),
+    rest('app_settings?key=eq.appearance&select=logo:value->>logoMail').catch(() => []),   // without an answer: the standard logo
   ]);
-  const settings = notif?.value || {};
+  const settings = { ...(notif?.value || {}), ownLogo: ownLogoUrl(url, looks?.[0]?.logo) };
   const teamName = general?.value?.teamName || 'Solar Gators';
   const flowUrl = env('FLOW_URL');
   const smtp = env('SMTP_USER') && env('SMTP_PASS');

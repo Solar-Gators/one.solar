@@ -14,6 +14,7 @@ import { LISTS, availableColumns, availableFilters, listSettings } from '../list
 import { requestFields, itemFields, fieldOptions } from '../formFields.js';
 import { adminHeader, adminTop } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { addLogoForMail } from '../logoForMail.js';
 import { ask } from '../../../shared/ask.js';
 import { shownStatus } from '../../../shared/shown-words.js';
 
@@ -238,7 +239,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
                 <button type="button" class="btn btn-sm btn-ghost" id="logo-reset" ${a.logo ? '' : 'hidden'}>Use the standard logo</button>
               </div>
             </div>
-            <div class="hint">Top left of every app and on the sign-in page. The standard logo has a light and a dark version; your own logo is used in both.</div>
+            <div class="hint">Top left of every app, on the sign-in page, and in emails and Teams messages. The standard logo has a light and a dark version; your own logo is used in both.</div>
           </div>
           <div class="field">
             <label for="accent">Accent color <span class="muted">(buttons, highlights, the line under the top bar)</span></label>
@@ -407,6 +408,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
     if (brand) {
       const accent = form.querySelector('#accent').value.toLowerCase();
       Object.assign(value, { logo, accent: accent === STANDARD_ACCENT ? '' : accent });
+      if (!logo) delete value.logoMail;
     } else {
       Object.assign(value, {
         statuses: Object.fromEntries(
@@ -428,6 +430,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
+      if (brand && logo && Number(config.schemaVersion) >= 190 && (logo !== a.logo || !a.logoMail)) value.logoMail = await addLogoForMail(logo);   // the one messages show
       await api.updateSettings('appearance', value);
       await reloadConfig();
       setFlash(brand ? 'Logo & accent saved.' : 'Statuses & colors saved.');
@@ -480,7 +483,7 @@ const PART = {
   requestIdPrefix: 'request ID prefix', allowedEmailDomains: 'allowed email domains', statuses: 'status labels & colors',
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
-  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', accent: 'accent color', optionColors: 'dropdown colors',
+  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', accent: 'accent color', optionColors: 'dropdown colors',
   announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers',
 };
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */

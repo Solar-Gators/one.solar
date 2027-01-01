@@ -108,6 +108,8 @@ The first app behind them. Every rule about who may look, change, give access or
 
 **The sign-in page** (`admin_sign_in_page`): its title, text, links and the picture's description are prepared, and the person confirms them. The picture itself is chosen on the website, like the logo.
 
+**A role's first week and the accounts to hand over** (`admin_first_week`, `admin_season_accounts`, 190) are prepared the same way. How to connect an AI can only be changed on the website.
+
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 
 ### Many at once, and what an AI changed (migration 185)
@@ -196,8 +198,8 @@ The person who owns the Supabase project does these, in this order. Nothing here
    tools, and refuses to work if it isn't so: if you get your name, that check passed. Stay on Read only for the first days.
 
 ## Connecting your AI
-**My account → Your AI** has the address, `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`, and the steps for each app
-(`orders/js/views/ai/guides.js`). They follow each company's help page, read 2026-12-26. Only ChatGPT has been connected for real so far (2026-12-26, Read only).
+**My account → Your AI** has the address, `https://xvacijpdfqccsigcoctg.supabase.co/functions/v1/ai`, and the steps for each app.
+An Admin changes them, adds an app or removes one in **Admin → AI access → How to connect each AI**. The standard ones (`orders/js/views/ai/guides.js`) follow each company's help page, read 2026-12-26. Only ChatGPT has been connected for real so far (2026-12-26, Read only).
 
 | App | Where the steps come from | Limits it states |
 | --- | --- | --- |
