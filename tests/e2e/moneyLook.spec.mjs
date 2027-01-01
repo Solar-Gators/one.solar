@@ -194,7 +194,7 @@ test('a sponsor\'s page: the stages as a way, what we still owe them on top, and
   expect(problems).toEqual([]);
 });
 
-test('Purchases: the money in three steps, each its own list; 7 days to submit and 30 on the way before it is amber', async ({ page }) => {
+test('Purchases: the money in three steps, each its own list; nothing there asks for work, the Queue says what waits too long', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
   await signUp(page, { name: 'Tess Treasurer', email: 'tess-steps@ufl.edu', password }, ['member', 'treasurer']);
@@ -204,12 +204,13 @@ test('Purchases: the money in three steps, each its own list; 7 days to submit a
   await open(page, '/finances/#/finances/purchases', '.fp-steps');
   const steps = page.getByRole('group', { name: 'Steps' }).getByRole('button');
   const rows = page.locator('#ledger-body tr[data-line]');
-  const amber = page.locator('.fp-steps .is-soon, .fp-since .is-late');
+  const amber = page.locator('.fp-steps .is-soon, #ledger-body .is-late');
   await expect(steps).toHaveText([/\$121\s+2 to submit\s+longest 7 days/, /\$200\s+1 on the way\s+longest 29 days/, /\$600\s+1 done\s*$/]);
   await expect(amber).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Quick lists' }).getByRole('button')).toHaveCount(0);
-  await expect(rows.first().locator('.os-tile')).toHaveText(/^(Ai|MC)$/);
-  await expect(page.locator('th.fp-status')).toHaveCount(0);   // nothing to say there
+  await expect(rows).toHaveText([/Glue/, /Rods/, /Tube/, /Foam/, /Never mind/]);   // newest first, each with its status
+  await expect(rows.first().locator('.os-tile')).toHaveText('MC');
+  await expect(rows.locator('.fp-status')).toHaveText(['To submit', 'To submit', 'Ordered', 'Received', 'Cancelled']);
 
   // a step is its list; again is all of them. By keyboard, and it stays where it was
   await steps.nth(1).focus();
@@ -218,19 +219,25 @@ test('Purchases: the money in three steps, each its own list; 7 days to submit a
   await expect(steps.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(steps.nth(1)).toBeFocused();
   await steps.nth(2).click();
-  await expect(rows).toHaveText([/Foam/]);   // done isn't folded away when it was asked for
-  await expect(page.locator('th.fp-status')).toHaveCount(1);
+  await expect(rows).toHaveText([/Foam/]);
   await steps.nth(2).click();
   await expect(page.locator('.fp-steps [aria-pressed="true"]')).toHaveCount(0);
-  await expect(rows).toHaveCount(3);
+  await expect(rows).toHaveCount(5);
 
-  // a day later both are too long; what is with the department has a small button of its own
+  // what the department approved is ready to order: a choice under View, and its chip says it in words
   await sql(page, `update finance_purchases set purchased_on = purchased_on - 1`);
   await sql(page, `insert into finance_purchases (season, description, amount, dept_status, purchased_on) values (current_season(), 'Resin', 30, 'dept_approved', current_date)`);
   await page.reload();
-  await expect(amber).toHaveText(['longest 8 days', 'longest 30 days', '8 days', '30 days']);
-  await page.getByRole('group', { name: 'Quick lists' }).getByRole('button', { name: 'With the dept 1' }).click();
+  await expect(steps).toContainText([/longest 8 days/, /longest 30 days/, /done/]);
+  await expect(amber).toHaveCount(0);
+  await page.locator('.view-menu > summary').click();
+  await page.locator('[data-filter="status"]').selectOption('@ready');
   await expect(rows).toHaveText([/Resin/]);
+  await expect(page.locator('.list-chip')).toContainText('Step: Ready to order (1)');
+  // the Queue: 8 days to submit is too long (7 isn't)
+  await page.getByRole('link', { name: '3 to do in the Queue' }).click();
+  await expect(page.locator('.oj-since.is-late')).toHaveText('8 days');
+  await expect(page.locator('#to-order .oj-row', { hasText: 'Glue' }).locator('.oj-since')).toHaveText('4 days');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(problems).toEqual([]);

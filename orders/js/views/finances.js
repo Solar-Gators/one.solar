@@ -91,7 +91,7 @@ export async function renderFinances(el, ctx) {
   const canEdit = mayEdit && !over;   // nothing in a season that ended is changed here
   view.now = config.season;
   if (view.season !== season) {
-    if (view.season) Object.assign(view, { open: '', folded: { done: true, cancelled: true }, sort: '' }), clearFilters();
+    if (view.season) Object.assign(view, { open: '', sort: '' }), clearFilters();
     trail.length = 0;
     view.season = season;
   }
@@ -117,6 +117,9 @@ export async function renderFinances(el, ctx) {
     refocus();
   };
   const at = location.hash;
+  // a link to one purchase (the Queue has those added here)
+  const one = view.tab === 'purchases' && ctx.params?.query?.get('open');
+  if (one) Object.assign(view, { open: `p:${one}`, remembered: true }), clearFilters();
   const openOne = view.tab === 'trips' && canEdit && !!ctx.params?.query?.has('new');   // "Open a competition" in + Create
   const changesBefore = changes;
   const purchases = await api.listPurchases();
@@ -133,7 +136,7 @@ export async function renderFinances(el, ctx) {
   const schema = Number(config.schemaVersion);
   const years = seasonYears(season);
   const lastSeason = years ? `${years[0] - 1}-${years[0]}` : '';
-  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore, divisions, trips, tripRequests] = await Promise.all([
+  const [requestsNow, funds, seasonInfo, seasons, purchaseFiles, requestFiles, sponsorsNow, filed, last, payments, lastRequests, org, oldSheets, past, renames, owedBefore, divisions, trips, tripRequests, toDo] = await Promise.all([
     api.listRequests(['Approved', 'Ordered', 'Received', 'Cancelled'], { season }),
     api.listFunds(season),
     api.getFinanceSeason(season),
@@ -153,6 +156,8 @@ export async function renderFinances(el, ctx) {
     schema >= 165 ? loadDivisionColors(supabase) : [],
     schema >= 172 ? load(api.listTrips(season), [], 'the competitions') : [],
     schema >= 172 && view.tab === 'trips' && view.trip ? api.tripPurchases(view.trip).catch((err) => { if (/uuid/.test(err.message)) return []; throw err; }) : [],
+    // the Queue's number, for who can work there
+    view.tab === 'purchases' && canEdit && (auth.can('request.order') || auth.can('request.review')) ? load(api.toBuy(true), { buy: 0 }, 'how many are to do in the Queue') : null,
   ]);
   // From here to the end nothing waits, so what's being typed can't change before the page is swapped.
   if (typingIn() || changes !== changesBefore) {
@@ -232,8 +237,7 @@ export async function renderFinances(el, ctx) {
 
   // a number on a tab is always something to look at there
   const count = (list, says) => (list.length ? [list.length, says] : null);
-  const marks = {
-    purchases: canEdit && !over && count(lines.filter((l) => l.status === 'to_submit'), 'to submit'),
+  const marks = {   // (what there is to do about purchases is the Queue's number)
     budget: !over && count(table.rows.filter((r) => r.left !== null && r.left < 0), 'over'),
     funding: count(due.filter((d) => d.late), 'late'),
   };
@@ -363,7 +367,7 @@ export async function renderFinances(el, ctx) {
   // what came after the day it ended is shown apart from the season itself
   const isAfter = (l) => (!!ended && l.date > ended) || late.some((x) => x.kind !== 'in' && x.row === l.purchaseId);
   const closing = past?.kept ? seasonNumbers({ season, ...keptThen(past.kept, purchases || []) }) : null;
-  const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 149, owedBefore, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
+  const shared = { ...ctx, org, mayEdit, mayPay: mayEdit && schema >= 149, owedBefore, toDo, now: config.season, seasons: seasonList, ended, isAfter, late, later: then?.later || [], closing, rerender, view, years, go, openTab, openPurchases, openCategory, schema, today, payments, lastSeason, lastLines,
     source, due, trips, trip, tripRequests, approvals: appUrl('orders/#/approvals'), canEdit, canBudget: thisBudget, thisSeason, over, filed, copyFrom, season, lines, table, nowCalled: (then) => namesNow(renames, then, season), funds, funding, sponsors, seasonInfo, categories, budgets, fileCount, showError };
   const endedBox = el.querySelector('#fin-ended');
   if (endedBox) endedBox.innerHTML = closingCard(shared);

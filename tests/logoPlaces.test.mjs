@@ -30,6 +30,7 @@ const LEFT_OUT = [
   ['views/home.js', "r.vendors.join(', '), mine(r)", 'the same rows'],
   ['views/home.js', "line: esc(r.vendors.join(', '))", 'the same rows'],
   ['treasurer.js', "const line = [esc(r.vendors.join(', '))", 'the same rows'],
+  ['treasurer.js', "x.r.paid_by_name || 'Someone'", 'the same rows'],
   ['treasurer.js', '${tile(vendor, rows)}', 'tile() on the same line is vendorTile'],
   ['requestDetail.js', 'class="here-items"', 'the heading over the items; the tile is at the top of the page'],
   ['requestDetail.js', '<h2 class="os-label">Items (', 'the same'],

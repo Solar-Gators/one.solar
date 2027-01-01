@@ -37,7 +37,7 @@ export async function renderHome(el, { config, rerender }) {
     load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
     load(api.listMyLately(me), [], 'your latest requests'),
     api.listRequests(STATUS.SUBMITTED), // for everyone: an approval rule can name anyone
-    orders ? api.toBuy() : null,
+    orders ? api.toBuy(auth.can('finances.edit')) : null,
     api.listRequests([STATUS.ORDERED]),
     team(),
   ]);

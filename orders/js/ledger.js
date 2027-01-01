@@ -7,6 +7,8 @@
  * and notes, and can change the budget category it counts toward) or a purchase logged on its own (bought outside the site).
  */
 
+import { waitsFor } from '../../shared/open-requests.js';
+
 /**
  * The purchasing steps, in order, with the colors of the Treasurer's old spreadsheet legend.
  * The Treasurer can rename, recolor and hide them, and add steps (Finances › Purchases ›
@@ -366,13 +368,12 @@ export function stepForAll(lines) {
   return can.length ? { ...all[0], can, out: lines.filter((l, i) => all[i].onRequest) } : null;
 }
 
-/** Purchases by what they wait for. Every line is in exactly one group. */
-export const GROUPS = [['owed', 'Owed to people'], ['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['done', 'Done'], ['cancelled', 'Cancelled']];
+/** Purchases by what they wait for. Every line is in exactly one group; what an approved order waits for is waitsFor() in shared/open-requests.js. */
+export const GROUPS = [['ready', 'Ready to order'], ['owed', 'Owed to people'], ['to_submit', 'To submit'], ['dept', 'With the department'], ['way', 'On the way'], ['done', 'Done'], ['cancelled', 'Cancelled']];
 export function groupOf(l) {
   if (l.status === 'cancelled') return 'cancelled';
   if (l.pay === 'owed') return 'owed';
-  if (l.status === 'to_submit') return 'to_submit';
-  if (COMMITTED.has(l.status)) return 'dept';
+  if (COMMITTED.has(l.status)) return waitsFor(l.status, LEDGER);
   if (l.status === 'ordered') return 'way';
   return 'done';
 }

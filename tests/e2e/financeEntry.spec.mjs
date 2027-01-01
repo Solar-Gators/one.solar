@@ -149,7 +149,8 @@ test('"Already paid" goes straight to Paid and counts as spent, never as somethi
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page.getByText('It\'s paid, so it\'s under Done.')).toBeVisible();
   await expect.poll(() => q(page, 'select description d, dept_status s from finance_purchases order by amount')).toEqual([{ d: 'Quote by phone', s: 'to_submit' }, { d: 'Trailer rental', s: 'paid' }]);
-  await expect(page.locator('.fin-tabs [data-tab="purchases"] .fin-tab-n')).toHaveText(/^1 to submit$/);
+  await expect(page.locator('.fin-tabs [data-tab="purchases"] .fin-tab-n')).toHaveCount(0);   // what is to do is in the Queue, and the link says how much
+  await expect(page.getByRole('link', { name: '1 to do in the Queue' })).toHaveAttribute('href', '#/treasurer');
   await open(page, '/finances/#/finances/budget/Travel', '.fin-cat');
   // of the $1,000: $260 is gone, $40 is still to come, $700 is left
   const box = page.locator('#fin-tab');
@@ -193,34 +194,27 @@ test('A group\'s box ticks only the lines shown under it; Shift ticks a range; n
   const season = `(select value ->> 'season' from app_settings where key = 'general')`;
   await q(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values
     ${[['Brake pads', 84, 'Brakes', 'sent'], ['Cable ties', 12.5, 'Electrical', 'sent'], ['Epoxy', 61.2, 'Brakes', 'sent'], ['Bolts', 5, 'Brakes', 'to_submit'], ['Old foam', 7, 'Aero', 'received'], ['Old tape', 8, 'Aero', 'received']]
-    .map(([d, a, c, s]) => `(${season}, '${d}', ${a}, '${c}', '${s}', current_date)`).join(', ')}`);
+    .map(([d, a, c, s]) => `(${season}, '${d}', ${a}, '${c}', '${s}', current_date - ${s === 'sent' ? 0 : 40})`).join(', ')}`);   // three this month, the others in an earlier one
   const saved = () => q(page, `select description, amount::float a, dept_status, category, updated_at::text u from finance_purchases order by 1`);
   const before = await saved();
   await open(page, '/finances/', '.fin-tabs');
-  const group = (name) => page.locator('.fp-group', { hasText: name }).locator('[data-tick-group]');
+  const group = (i) => page.locator('.fp-group').nth(i).locator('[data-tick-group]');
   const tick = (name) => page.locator('#ledger-body tr[data-line]', { hasText: name }).locator('[data-tick]');
   const bar = page.locator('.fin-several');
   await expect(page.locator('#ledger-body input:checked')).toHaveCount(0);
 
-  await group('With the department').check();
+  await group(0).check();
   await expect(bar).toContainText('3 picked');
   await expect(tick('Bolts')).not.toBeChecked();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/12-group-laptop.png` });
   await tick('Epoxy').uncheck();
-  expect(await group('With the department').evaluate((b) => [b.checked, b.indeterminate])).toEqual([false, true]);
-  await group('With the department').check();   // the rest too
+  expect(await group(0).evaluate((b) => [b.checked, b.indeterminate])).toEqual([false, true]);
+  await group(0).check();   // the rest too
   await expect(bar).toContainText('3 picked');
-  await group('With the department').uncheck();
-  await expect(bar).toHaveCount(0);
-
-  // folded: no box to tick. Opened, ticked and folded again: they are let go
-  const done = page.locator('[data-fold="done"]');
-  await expect(done).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.locator('.fp-group', { has: done }).locator('[data-tick-group]')).toHaveCount(0);
-  await done.click();
-  await page.locator('.fp-group', { has: done }).locator('[data-tick-group]').check();
-  await expect(bar).toContainText('2 picked');
-  await done.click();
+  await group(1).check();   // another month with them
+  await expect(bar).toContainText('6 picked');
+  await group(1).uncheck();
+  await group(0).uncheck();
   await expect(bar).toHaveCount(0);
 
   // Shift: everything from the last one to this one, in the order shown
@@ -236,13 +230,13 @@ test('A group\'s box ticks only the lines shown under it; Shift ticks a range; n
   // searching: only what's found
   await page.fill('#ledger-q', 'Cable');
   await expect(all).toHaveCount(1);
-  await group('With the department').check();
+  await group(0).check();
   await expect(bar).toContainText('1 picked');
   await page.click('[data-several="clear"]');
   await page.fill('#ledger-q', '');
   await page.setViewportSize({ width: 375, height: 800 });
   await page.waitForTimeout(800);
-  await group('With the department').check();
+  await group(0).check();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/12-group-phone.png` });
   expect(await saved()).toEqual(before);
@@ -265,10 +259,13 @@ test('Several purchases at once: the next step, the category and who for, left o
   const steps = () => q(page, `select description d, dept_status s, category c, subsystem_id is not null o from finance_purchases where request_id is null order by 1`);
   const before = await steps();
 
-  await page.click('[data-all-next]');
+  // all of them to the next step: in the Queue
+  await open(page, '/orders/#/treasurer', '[data-all-next]');
+  await page.getByRole('button', { name: 'Mark both sent' }).click();
   await expect.poll(async () => (await steps()).map((x) => x.s)).toEqual(['sent', 'dept_approved', 'sent']);
-  await page.locator('.os-toast-undo').click();
+  await page.locator('.os-toast', { hasText: '2 purchases: Request sent.' }).locator('.os-toast-undo').click();
   await expect.poll(steps).toEqual(before);
+  await open(page, '/finances/', '.fin-tabs');
 
   // ticking keeps the panel shut; a request's Ordered is done on the request, so it's left out, by name
   await row('Foam').locator('[data-tick]').check();

@@ -58,22 +58,21 @@ const tia = (page) => signUp(page, { name: 'Tia Treasurer', email: 'tia-fits@ufl
 /** Signed in as the Treasurer of a team with a whole season in it. */
 const treasurer = (page) => once(page, async () => { await tia(page); await fill(page); await fillMore(page); await page.reload(); await page.waitForTimeout(500); });
 
-test('Purchases: every step\'s button can be read and pressed, whatever the step is called', async ({ page }) => {
+test('Purchases and the Queue: every step can be read and its button pressed, whatever the step is called', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = await watch(page);
   await stayHome(page.context());
   await treasurer(page);
   await open(page, '/finances/#/finances/purchases', '.fp-steps');
-  await expect(page.locator('[data-next]', { hasText: 'Request sent to MAE' }).first()).toBeVisible();
   const card = page.locator('.fp-card');
   const inside = async (w) => {
     await page.waitForTimeout(200);   // (a size is only true once the page is drawn at it)
-    const [box, over, name] = await card.evaluate((c) => [c.getBoundingClientRect().right, Math.max(c.querySelector('table').getBoundingClientRect().right - 1, ...[...c.querySelectorAll('.fp-next .btn')].map((b) => b.getBoundingClientRect().right)), c.querySelector('[data-line] .fp-name').getBoundingClientRect().width]);
-    expect(over, `the buttons are inside the card at ${w}`).toBeLessThanOrEqual(box);
+    const [box, over, name] = await card.evaluate((c) => [c.getBoundingClientRect().right, Math.max(c.querySelector('table').getBoundingClientRect().right - 1, ...[...c.querySelectorAll('.step-chip')].map((b) => b.getBoundingClientRect().right)), c.querySelector('[data-line] .fp-name').getBoundingClientRect().width]);
+    expect(over, `the steps are inside the card at ${w}`).toBeLessThanOrEqual(box);
     expect(name, `the purchase's name has room at ${w}`).toBeGreaterThan(110);
   };
   const found = {};
-  for (const [i, sort] of ['next', 'newest'].entries()) {
+  for (const [i, sort] of ['newest', 'cost'].entries()) {
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.locator('.list-bar .view-menu > summary').click();
     await page.locator('#ledger-sort').selectOption(sort);
@@ -92,6 +91,24 @@ test('Purchases: every step\'s button can be read and pressed, whatever the step
     Object.assign(found, await look(page, 'purchases-panel', [1600, 1280]));
     await page.locator('[data-panel-close]').click();
   }
+  // the Queue: the buttons stay in their lists, and the name has room
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, '/orders/#/treasurer', '#to-order [data-step]');
+  await expect(page.locator('[data-step]', { hasText: 'Request sent to MAE' }).first()).toBeVisible();
+  Object.assign(found, await look(page, 'queue'));
+  for (const w of pick([1600, 1366, 1280, 1241, 1150, 1040, 1001, 900, 780, 390], [1366, 1150, 390])) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(200);
+    const bad = await page.evaluate(() => [...document.querySelectorAll('#to-order .oj-row')].flatMap((r) => {
+      const [b, m, i, n] = ['.btn', '.oj-money', null, '.oj-main'].map((q) => (q ? r.querySelector(q) : r).getBoundingClientRect());
+      const beside = b.top < m.bottom && m.top < b.bottom;
+      const wrong = [b.right > i.right + 1 && 'button past the edge', b.left < i.left && 'button before the edge', beside && b.left < m.right - 1 && 'button over the amount', n.width < 110 && 'no room for the name'].filter(Boolean);
+      return wrong.length ? [`${wrong}: ${r.querySelector('.oj-link').textContent}`] : [];
+    }));
+    expect(bad, `rows of the Queue at ${w}`).toEqual([]);
+  }
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await open(page, '/finances/#/finances/purchases', '.fp-steps');
   // the three steps on top: "8 on the way" stays on one line in a small window
   await page.setViewportSize({ width: 1024, height: 900 });
   await page.waitForTimeout(200);

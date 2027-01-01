@@ -9,27 +9,44 @@ const waitsForDelivery = (r) => r.kind === 'queue' && r.href === 'orders/#/treas
 export const whereTo = (r) => (waitsForDelivery(r) ? `${r.href}?show=delivery` : r.href);
 /** Its title or note in the words of the pages: the database says "awaiting delivery", the list is called "On the way". */
 export const lineWords = (text) => String(text ?? '').replace(/^(\d+ orders?) awaiting delivery$/, '$1 on the way').replace(/Awaiting delivery$/, 'On the way');
-/**
- * The Treasurer's count: approved requests, { buy: not bought yet, sent: with the department already }, from every season. Sent is what their
- * line in Finances says: at "Request sent" or a step after it. Who may not see Finances gets all of them as to buy.
- */
-export async function toBuy(db) {
-  const read = async (query) => { const { data, error } = await query; if (error) throw error; return data || []; };
-  const [approved, saved] = await Promise.all([read(db.from('requests').select('id').eq('status', 'Approved')), read(db.from('app_settings').select('value').eq('key', 'ledger'))]);
-  if (!approved.length) return { buy: 0, sent: 0 };
-  const lines = await read(db.from('finance_purchases').select('request_id, dept_status').in('dept_status', sentSteps(saved[0]?.value)));
-  const sent = new Set(lines.map((l) => l.request_id));
-  const n = approved.filter((r) => sent.has(r.id)).length;
-  return { buy: approved.length - n, sent: n };
+/** The purchasing steps before an order is bought, in the Treasurer's order, with their own ones (settings "ledger": orders/js/ledger.js): [{ key, hidden }]. */
+const BEFORE = ['to_submit', 'sent', 'dept_approved'], BOUGHT = ['ordered', 'received', 'paid', 'cancelled'];
+function stepsBefore(ledger) {
+  const all = (Array.isArray(ledger?.steps) ? ledger.steps : []).filter((s) => BEFORE.includes(s.key) || (!BOUGHT.includes(s.key) && s.counts !== 'spent'));
+  return [...all, ...BEFORE.filter((key) => !all.some((s) => s.key === key)).map((key) => ({ key }))];
 }
-/** The steps after "To submit" that aren't bought yet, with the Treasurer's own ones (settings "ledger": orders/js/ledger.js). */
-export function sentSteps(ledger) {
-  const steps = (Array.isArray(ledger?.steps) ? ledger.steps : []).filter((s) => ['sent', 'dept_approved'].includes(s.key) || (s.counts === 'pipeline' && s.key !== 'to_submit')).map((s) => s.key);
-  return [...new Set([...steps.slice(Math.max(steps.indexOf('sent'), 0)), 'sent', 'dept_approved'])];
+/**
+ * What an approved order waits for, by the step it is at: 'ready' (no step is left: place the order), 'to_submit' (not sent yet: also at a step of
+ * the Treasurer's own before "Request sent") or 'dept' (the department has it). The Treasurer can go on with the first two. One rule for the
+ * Queue's lists, Finances and every number (toBuy).
+ */
+export function waitsFor(step, ledger) {
+  const all = stepsBefore(ledger), place = (key) => all.findIndex((s) => s.key === key);
+  const at = place(step) < 0 ? place('to_submit') : place(step);
+  if (!all.slice(at + 1).some((s) => !s.hidden)) return 'ready';
+  return all[at].key !== 'dept_approved' && (all[at].key === 'to_submit' || at < place('sent')) ? 'to_submit' : 'dept';
+}
+/**
+ * The Treasurer's count: { buy: what they can do now, sent: with the department, other: some aren't requests }. Approved requests from every season
+ * and, for who changes Finances (own), this season's purchases added there. People to pay back aren't in it. Who may not see Finances gets all
+ * of them as to buy.
+ */
+export async function toBuy(db, { own = false } = {}) {
+  const read = async (query) => { const { data, error } = await query; if (error) throw error; return data || []; };
+  const [approved, saved] = await Promise.all([read(db.from('requests').select('id').eq('status', 'Approved')), read(db.from('app_settings').select('key, value').in('key', ['ledger', 'general']))]);
+  const setting = (key) => saved.find((s) => s.key === key)?.value;
+  const ledger = setting('ledger');
+  if (!approved.length && !own) return { buy: 0, sent: 0, other: false };
+  const lines = await read(db.from('finance_purchases').select('request_id, dept_status, season').in('dept_status', stepsBefore(ledger).map((s) => s.key)));
+  const step = new Map(lines.filter((l) => l.request_id).map((l) => [l.request_id, l.dept_status]));
+  const added = own ? lines.filter((l) => !l.request_id && l.season === setting('general')?.season) : [];
+  const all = [...approved.map((r) => (step.has(r.id) ? waitsFor(step.get(r.id), ledger) : 'to_submit')), ...added.map((l) => waitsFor(l.dept_status, ledger))];
+  const sent = all.filter((x) => x === 'dept').length;
+  return { buy: all.length - sent, sent, other: added.length > 0 };
 }
 /** "6 requests to order, 1 already sent"; what is 0 is left out. */
-export const buyWords = ({ buy, sent }) => {
-  const of = (n) => `${n} request${n === 1 ? '' : 's'}`;
+export const buyWords = ({ buy, sent, other = false }) => {
+  const of = (n) => `${n} ${other ? 'purchase' : 'request'}${n === 1 ? '' : 's'}`;
   return [buy && `${of(buy)} to order`, sent && `${buy ? sent : of(sent)} already sent`].filter(Boolean).join(', ');
 };
 /** The line of my_inbox() with that count. */
