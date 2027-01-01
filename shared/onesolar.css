@@ -1205,8 +1205,9 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .is-one-column > .action-card { margin: 16px var(--in) 0; }
 .is-one-column > .os-record-main { padding: 18px var(--in) 20px; }
 .is-one-column > .os-record-side { display: contents; }
-.is-one-column > .os-record-side > * { margin: 0 var(--in) 20px; }
+.os-record.is-one-column > .os-record-side > :not(.action-card) { margin: 0 var(--in) 20px; }
 .is-one-column > #activity { margin: 0 var(--in) 20px; }
+@media print { .os-record.is-one-column { display: block; } }   /* a flex column can leave the first sheet empty */
 
 /* ---- The searchable picker (projects/pick.js openPicker): one look in every app ---- */
 .pm-pick { position: absolute; z-index: 1100; display: grid; gap: 6px; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;
