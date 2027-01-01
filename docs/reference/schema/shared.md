@@ -97,9 +97,8 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (71)
+## Functions the website calls (69)
 
-- `jsonb_over(now jsonb, old jsonb)` → jsonb · 191:75
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_form_subsystem()` → text · 179:359
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -169,7 +168,6 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 189:650 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 - `update_my_push(on bool)` → void · 189:873
-- `version_before_update(at timestamptz, update text)` → bool · 191:81
 
 ## Helpers, only used inside the database (60)
 

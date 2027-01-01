@@ -97,7 +97,7 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)) AND ((key <> 'accounts'::text) OR ( SELECT ha…`
 
-## Functions the website calls (51)
+## Functions the website calls (53)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -140,6 +140,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `settings_before_update(at timestamptz, update text)` → bool · 191:81
+- `settings_over(now jsonb, old jsonb)` → jsonb · 191:75
 - `settings_version_change(id bigint)` → jsonb · 191:125
 - `settings_version_value(h settings_history)` → jsonb · 191:89
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22

@@ -72,13 +72,13 @@ $$;
 -- ---- Putting an earlier version back -----------------------------------------------------------------------------------
 
 /** p_old over p_now: what only p_now has stays, at every level. */
-create or replace function public.jsonb_over(p_now jsonb, p_old jsonb)
+create or replace function public.settings_over(p_now jsonb, p_old jsonb)
 returns jsonb language sql immutable set search_path = public, pg_temp
 as $$ select case when jsonb_typeof(p_now) = 'object' and jsonb_typeof(p_old) = 'object'
-  then p_now || coalesce((select jsonb_object_agg(k, case when p_now ? k then jsonb_over(p_now -> k, v) else v end) from jsonb_each(p_old) e(k, v)), '{}') else p_old end $$;
+  then p_now || coalesce((select jsonb_object_agg(k, case when p_now ? k then settings_over(p_now -> k, v) else v end) from jsonb_each(p_old) e(k, v)), '{}') else p_old end $$;
 
 /** Was this version saved before that update? p_update: its file's name without the number. */
-create or replace function public.version_before_update(p_at timestamptz, p_update text)
+create or replace function public.settings_before_update(p_at timestamptz, p_update text)
 returns boolean language sql stable set search_path = public, pg_temp
 as $$ select coalesce((select p_at < applied_at from schema_migrations where name ~ ('^\d+_' || p_update || '\.sql$')), false) $$;
 
@@ -100,16 +100,16 @@ begin
   n := coalesce((select value from app_settings where key = h.key), '{}');
   if h.key in ('first_week', 'accounts', 'ai_steps', 'gatorwire') then return v;
   elsif h.key = 'notifications' then
-    return n || v || (select coalesce(jsonb_object_agg(k, jsonb_over(n -> k, v -> k)), '{}') from unnest('{events,templates,push}'::text[]) k where n ? k and v ? k);
+    return n || v || (select coalesce(jsonb_object_agg(k, settings_over(n -> k, v -> k)), '{}') from unnest('{events,templates,push}'::text[]) k where n ? k and v ? k);
   elsif h.key = 'ai' then return n || v || jsonb_build_object('on', coalesce(n -> 'on', 'false'));
   elsif h.key = 'appearance' then
-    if not v ? 'signIn' and n ? 'signIn' and version_before_update(h.changed_at, 'sign_in_page') then v := v || jsonb_build_object('signIn', n -> 'signIn'); end if;
+    if not v ? 'signIn' and n ? 'signIn' and settings_before_update(h.changed_at, 'sign_in_page') then v := v || jsonb_build_object('signIn', n -> 'signIn'); end if;
     if h.value = '{}' then return v; end if;
     return (n - '{signIn,logoMail}'::text[]) || v   -- the picture for messages belongs to its logo
       || case when not v ? 'logoMail' and n ? 'logoMail' and v -> 'logo' = n -> 'logo' then jsonb_build_object('logoMail', n -> 'logoMail') else '{}' end;
   elsif v = '{}' then return v;
   end if;
-  if h.key = 'form' and version_before_update(h.changed_at, 'budget_line') and not coalesce(v -> 'requestFields' @> '[{"key": "budget_line"}]', true) then
+  if h.key = 'form' and settings_before_update(h.changed_at, 'budget_line') and not coalesce(v -> 'requestFields' @> '[{"key": "budget_line"}]', true) then
     select x into f from jsonb_array_elements(n -> 'requestFields') x where x ->> 'key' = 'budget_line';
     if f is not null then
       v := jsonb_set(v, '{requestFields}', (select jsonb_agg(x order by i, second) from (
@@ -340,8 +340,8 @@ update public.permissions set description = 'Change the eval forms.' where key =
 
 revoke execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb), public.validate_ai_steps(jsonb) from public, anon, authenticated;
 grant execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb) to authenticated;   -- an AI's change is checked before the person is asked
-revoke execute on function public.jsonb_over(jsonb, jsonb), public.version_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint), public.restore_settings_version(bigint) from public, anon;
-grant execute on function public.jsonb_over(jsonb, jsonb), public.version_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint) to authenticated;
+revoke execute on function public.settings_over(jsonb, jsonb), public.settings_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint), public.restore_settings_version(bigint) from public, anon;
+grant execute on function public.settings_over(jsonb, jsonb), public.settings_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint) to authenticated;
 grant execute on function public.restore_settings_version(bigint) to authenticated;
 
 select public.migration_done(191, '191_admin_without_code.sql');

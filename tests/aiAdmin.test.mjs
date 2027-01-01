@@ -40,12 +40,12 @@ await test('settings and their history: read as the page allows, back to a versi
   await t.refused(/on the website only/, admin, 'admin_restore_settings', { id: (await one('select max(id)::int as id from settings_history')).id });
   const kept = async (key, v) => (await one('insert into settings_history (key, value) values ($1, $2) returning id::int as id', [key, JSON.stringify(v)])).id;
   await t.refused(/on the website only/, admin, 'admin_restore_settings', { id: await kept('permissions', { treasurer: ['site.admin'] }) });
-  // whatever is different is on the page: the order, 5 and "5", empty ones, a line with a comma in it
+  // whatever is different is on the page (what the version didn't have yet stays, 191): the order, 5 and "5", empty ones, a line with a comma in it
   const put = (v) => db.query("insert into app_settings (key, value) values ('inventory', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify(v)]);
   const inventory = await value('inventory');
   await put({ a: ['x', 'y'], b: 5, c: true, d: ['one, two'], e: 'same', 'f.g': 1, h: [1, 2] });
   const shown = await t.raw(admin, 'admin_restore_settings_shows', { id: await kept('inventory', { a: ['y', 'x'], b: '5', c: 'true', d: ['one', 'two'], e: 'same', f: { g: 1 }, h: [2, 1], i: null, j: [], k: {}, l: '' }) });
-  assert.deepEqual(shown.rows.sort(), [['a', 'x, y', 'y, x'], ['b', '5', '"5"'], ['c', 'true', '"true"'], ['d', '["one, two"]', 'one, two'], ['f.g', '', '1'], ['f.g', '1', ''], ['h', '[1, 2]', '[2, 1]'], ['i', '', 'null'], ['j', '', '[]'], ['k', '', '{}'], ['l', '', '""']].sort());
+  assert.deepEqual(shown.rows.sort(), [['a', 'x, y', 'y, x'], ['b', '5', '"5"'], ['c', 'true', '"true"'], ['d', '["one, two"]', 'one, two'], ['f.g', '', '1'], ['h', '[1, 2]', '[2, 1]'], ['i', '', 'null'], ['j', '', '[]'], ['k', '', '{}'], ['l', '', '""']].sort());
   await db.query("update app_settings set value = coalesce($1::jsonb, '{}') where key = 'inventory'", [inventory ? JSON.stringify(inventory) : null]);
   // an app that is left out is left out here too
   const ledger = await kept('ledger', { ...await value('ledger'), showStepsInOrders: 'requester' });

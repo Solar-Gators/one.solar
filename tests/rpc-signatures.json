@@ -2424,11 +2424,6 @@
   "returns": "boolean",
   "anon": false
  },
- "jsonb_over": {
-  "args": "p_now jsonb, p_old jsonb",
-  "returns": "jsonb",
-  "anon": false
- },
  "log_client_error": {
   "args": "p jsonb",
   "returns": "void",
@@ -3644,6 +3639,16 @@
   "returns": "void",
   "anon": false
  },
+ "settings_before_update": {
+  "args": "p_at timestamp with time zone, p_update text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "settings_over": {
+  "args": "p_now jsonb, p_old jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "settings_version_change": {
   "args": "p_id bigint",
   "returns": "jsonb",
@@ -4071,11 +4076,6 @@
  },
  "vaultx_in": {
   "args": "",
-  "returns": "boolean",
-  "anon": false
- },
- "version_before_update": {
-  "args": "p_at timestamp with time zone, p_update text",
   "returns": "boolean",
   "anon": false
  },
