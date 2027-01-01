@@ -178,13 +178,14 @@ export function steps(r, who = NOBODY) {
       if (s.needAll && s.people.length === 2) {   // both have to say yes: a step each, whoever did first
         const two = [...s.people].sort((a, b) => s.approvedBy.includes(b) - s.approvedBy.includes(a)).map((id) => {
           const yes = said.find((a) => a.approver_id === id), name = who.names[id] || '';
-          return { id, name: yes ? 'Approved' : 'Approval', subHtml: yes ? sub([yes.approver], day(yes.created_at)) : name ? sub([name], firstName(name)) : '' };
+          return { id, name: yes ? 'Approved' : 'Approval', subHtml: yes ? sub([yes.approver], day(yes.created_at)) : id === auth.user?.id ? sub([], 'You') : name ? sub([name], firstName(name)) : '' };
         });
         const next = two.find((x) => x.name === 'Approval') || two[1];
         return { now: next.id, steps: [sent, ...two, ...end] };
       }
       const a = approver(r, who);
       const n = s.needAll ? `${s.approvedBy.length} of ${s.people.length} said yes` : a.name ? firstName(a.name) : /^A /.test(a.role) ? 'Chief Engineer' : a.role;
+      if (waitingOnMe(r)) return { now: 'approved', steps: [sent, { ...approved, name: 'Approval', subHtml: sub([], s.needAll ? `You (${n})` : 'You') }, ...end] };
       return { now: 'approved', steps: [sent, { ...approved, name: 'Approval', subHtml: sub(s.needAll ? said.map((x) => x.approver) : [a.name], n) }, ...end] };
     }
     case STATUS.APPROVED:
@@ -222,7 +223,8 @@ export function nextWords(r, who = NOBODY, { owed = null } = {}) {
       const reply = answered(r);   // sent back with a question, and answered (179): both above what's next
       const before = reply ? `${quote(reply.asked.approver, reply.asked.comment)}<br>${quote(reply.by, reply.answer)}<br>` : '';
       const then = (words) => { const n = next(words, reply ? 'comment' : 'shield'); return { ...n, html: before + n.html }; };
-      if (waitingOnMe(r)) return then('you approve it, or ask for a fix.');
+      // it waits for me: "You" stands under the step, and the decision is right below. Only what was asked and answered is said here.
+      if (waitingOnMe(r)) return reply ? { html: before.replace(/<br>$/, ''), icon: icon('comment', 16), tone: '' } : null;
       const a = approver(r, who);
       const s = approvalState(r);
       const people = a.name ? esc(firstName(a.name)) : a.role === 'A Chief Engineer' ? 'a Chief Engineer' : s.needAll ? `${s.waitingOn.length} people` : `one of ${s.waitingOn.length} people`;
