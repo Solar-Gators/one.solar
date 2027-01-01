@@ -699,11 +699,10 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .si-links { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
 .si-links li { display: flex; align-items: center; gap: 6px; }
 .si-links input { flex: 1 1 0; min-width: 0; }
-.si-links input[data-of="href"] { flex-grow: 1.6; }
 .si-preview { padding: 12px 0; }
-.si-frame { position: relative; overflow: hidden; margin-top: 10px; width: 100%; }
+.si-frame { position: relative; overflow: hidden; margin-top: 10px; border-radius: var(--r); }
 .si-frame iframe { display: block; border: 0; transform-origin: 0 0; }
-.si-frame::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--si-w, 100%); box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r); pointer-events: none; }
+.si-frame::after { content: ''; position: absolute; inset: 0; border: 1px solid var(--border); border-radius: var(--r); pointer-events: none; }
 @media (max-width: 640px) {
   .si-links li { flex-wrap: wrap; }
   .si-links input { flex-basis: 100%; }

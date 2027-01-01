@@ -84,9 +84,9 @@ const accountUrl = () => appUrl('account/');
 
 /** The picture an Admin chose for the sign-in page. Without an answer soon, the standard one: the page never waits for it. */
 async function loadLook() {
-  const asked = Promise.resolve(sb.from('app_settings').select('signIn:value->signIn').eq('key', 'appearance').maybeSingle()).then(({ data }) => data, () => null);
+  const asked = Promise.resolve(sb.from('app_settings').select('kept:value->signIn').eq('key', 'appearance').maybeSingle()).then(({ data }) => data?.kept, () => null);
   const late = new Promise((done) => setTimeout(done, 1500, null));
-  look = signInLook(await Promise.race([asked, late]), (name) => sb.storage.from(PICTURES).getPublicUrl(name)?.data?.publicUrl);
+  look = signInLook({ signIn: await Promise.race([asked, late]) }, (name) => sb.storage.from(PICTURES).getPublicUrl(name)?.data?.publicUrl);
 }
 
 async function loadHub() {

@@ -21,7 +21,7 @@ const SIZES = { laptop: [1280, 720], phone: [375, 667] };
 export const signInRows = (appearance) => {
   const now = signInLook(appearance, signInPictureUrl);
   return [
-    setRow({ name: 'Picture', line: 'Also on the Alumni page. Click it where it should never be cut off.', wide: true,
+    setRow({ name: 'Picture', line: 'Also on the Alumni page. Click the part that must stay in view.', wide: true,
       control: `<div class="si-drop" data-drop><div class="si-photo"><img data-photo alt=""><button type="button" class="si-spot" data-spot-at></button></div>
         <div class="si-acts"><button type="button" class="btn btn-sm" id="signin-choose">Choose a picture</button><span class="muted small">or drop or paste one</span>${back('picture', 'Picture')}</div>
         <input type="file" id="signin-file" accept="${PICTURE_TYPES.join(',')},.heic,.heif" aria-label="Choose a picture" hidden><p class="si-note" role="status"></p></div>` }),
@@ -78,10 +78,9 @@ export function startSignInSettings(form, { config, message }) {
     const doc = frame.contentDocument;
     const main = doc?.querySelector('main');
     const [w, h] = SIZES[screen];
-    const k = Math.min(1, frame.parentElement.clientWidth / w, 500 / h);
+    const k = Math.min(1, at('.si-preview').clientWidth / w, 500 / h);
     Object.assign(frame.style, { width: `${w}px`, height: `${h}px`, transform: `scale(${k})` });
-    Object.assign(frame.parentElement.style, { height: `${h * k}px` });
-    frame.parentElement.style.setProperty('--si-w', `${w * k}px`);
+    Object.assign(frame.parentElement.style, { width: `${w * k}px`, height: `${h * k}px` });
     form.querySelectorAll('[data-screen]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.screen === screen)));
     form.querySelectorAll('[data-shade]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shade === shade)));
     if (!main) return;

@@ -444,7 +444,9 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
     try {
       await save();
     } catch (err) {
-      el.querySelector('#text-errors').innerHTML = errorBox(err);
+      const box = el.querySelector('#text-errors');
+      box.innerHTML = errorBox(err);
+      box.scrollIntoView({ block: 'center' });   // the button is a long way down
       button.disabled = false;
     }
   });
