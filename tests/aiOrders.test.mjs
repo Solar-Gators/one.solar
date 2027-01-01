@@ -260,8 +260,8 @@ await test('with the department (196): the longest there first; handing receipts
   const [a, b] = [await approved(), await approved()];
   for (const n of [a, b]) await t.by(tia, 'save_purchase', null, J({ request_id: await idOf(n), dept_status: 'sent' }));
   await t.db.query('update finance_purchases set sent_on = os_today() - 12 where request_id = $1', [await idOf(b)]);
-  const list = (await t.look(tia, 'finances_purchases', { group: 'with_department' })).purchases.filter((x) => [a, b].includes(x.order));
-  assert.deepEqual(list.map((x) => [x.order, x.days_with_department ?? 0]), [[b, 12], [a, 0]]);
+  const list = (await t.look(tia, 'finances_purchases', { group: 'with_department' })).purchases.filter((x) => [a, b].includes(x.id));
+  assert.deepEqual(list.map((x) => [x.id, x.days_with_department ?? 0]), [[b, 12], [a, 0]]);
   const paid = async () => {
     const n = await order(mel, 'draft', { already_paid: true, paid_on: '2026-12-05', needed_by: '', priority: '' }), id = await idOf(n);
     await t.by(mel, 'add_attachment', 'request', id, `request/${id}/r.pdf`, null, 'r.pdf', 10, 'application/pdf', '');
