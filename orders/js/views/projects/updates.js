@@ -8,17 +8,17 @@ import { relDay, standupText, firstNames } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
 import { can, formDialog, rich, toast } from './kit.js';
 import { icon } from '../../../../shared/icons.js';
+import { limit } from '../../../../shared/limits.js';
 import { face, ring } from '../../../../shared/look.js';
 
 export const HEALTH = { on_track: ['On track', 'green', 'check'], at_risk: ['At risk', 'amber', 'clock'], off_track: ['Off track', 'red', 'stop'] };
-const STALE_DAYS = 14;
 const MARKS = { on_track: 'check', at_risk: 'alert', off_track: 'cross' };   // on the Overview, where many stand in a row
 const MANY = 12;   // how many of them show at once
 const chip = (health) => `<span class="chip-tone tone-${HEALTH[health][1]} pm-with-ico">${icon(MARKS[health], 12)}${HEALTH[health][0]}</span>`;
 const localDay = (at) => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
-const old = (at) => Date.now() - Date.parse(at) > STALE_DAYS * 864e5;
+const old = (at) => Date.now() - Date.parse(at) > limit('update_missing') * 864e5;
 
-/** On a Space's card: how it's going, from its newest update; "Update missing" after two weeks without one. */
+/** On a Space's card: how it's going, from its newest update; "Update missing" when there was none for a while (limits.js). */
 export function updateChip(space, u) {
   if (space.archived_at) return '';
   if (u && !old(u.created_at)) return `<span class="chip-tone tone-${HEALTH[u.health][1]} pm-with-ico" title="${esc(`Update from ${relDay(localDay(u.created_at))}`)}">${icon(HEALTH[u.health][2], 13)}${HEALTH[u.health][0]}</span>`;
@@ -88,7 +88,7 @@ export async function updateAfterStandup(b, scope) {
     last = updates[0];
     const kind = (i) => scope.cfgOf(i)?.typeById.get(i.type_id);
     const firsts = new Set(scope.cfgOf({ project_id: project.id })?.workflows.map((w) => scope.statuses.filter((s) => s.workflow_id === w.id && s.category === 'doing').sort((x, y) => x.sort - y.sort)[0]?.id));
-    text = standupText(items.filter((i) => kind(i)?.level !== 0), { since: last?.created_at || new Date(Date.now() - STALE_DAYS * 864e5).toISOString(), today: todayISO(), nameOf: firstNames(b.people),
+    text = standupText(items.filter((i) => kind(i)?.level !== 0), { since: last?.created_at || new Date(Date.now() - limit('update_missing') * 864e5).toISOString(), today: todayISO(), nameOf: firstNames(b.people),
       statusOf: (i) => ({ name: scope.statuses.find((s) => s.id === i.status_id)?.name || 'In progress', first: firsts.has(i.status_id) }) });
   } catch (err) {
     console.error(err);

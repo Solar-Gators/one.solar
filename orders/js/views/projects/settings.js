@@ -7,7 +7,7 @@ import { esc, fmtDateTime, softReads } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, builderRole, isProcess, LEVELS, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId } from '../../projects/core.js';
+import { holdsValue, builderRole, isProcess, LEVELS, TONES, FIELD_TYPES, BUILTIN_FIELDS, PRIORITIES, DOC_CATEGORIES, fieldLabel, layoutFor, filterText, starterRules, newId, linksToWiring, asksFor } from '../../projects/core.js';
 import { checkFormula, FORMULA_FUNCTIONS, FORMULA_BUILTINS } from '../../projects/formula.js';
 import { can, whoAt, formDialog, attempt, toast, invalidate, loadConfig, peopleField, personName, avatar, bindOrgPickers, typeBadge, typeSwatch, formSections, canCreateProjects, conditionDialog, projectHref, OPTIONAL_TABS, infoTip } from './kit.js';
 import { renderWorkflows, actionsEditor } from './workflowEditor.js';
@@ -72,21 +72,16 @@ const lockedFor = (b, project) => (can(b, project.id, 'space') ? '' : ' disabled
 function about(el, scope) {
   const { b, project } = scope;
   const locked = lockedFor(b, project);
-  const others = project.participants.length;
   el.innerHTML = partForm('About', `
       <div class="form-grid"><div class="field span-3"><label for="pd-name">Name</label><input id="pd-name" name="name" type="text" maxlength="120" required value="${esc(project.name)}"></div>
         <div class="field"><label>Key</label><output class="pm-formula">${esc(project.key)}</output><div class="hint">Can't change: it's in every item's name.</div></div>
         <div class="field span-4"><label for="pd-desc">About this Space</label><textarea id="pd-desc" data-rich data-pictures="space:${esc(project.id)}" name="description" rows="3">${esc(project.description)}</textarea></div>
-        <div class="field span-2"><label for="pd-lead">Space lead</label>${peopleField('lead', 'pd-lead', b, project.lead_id, { blank: 'Nobody' })}</div>
-        <div class="field span-2"><label for="pd-vehicle">Car (optional)</label><input id="pd-vehicle" name="vehicle" type="text" maxlength="80" value="${esc(project.vehicle)}"></div>
+        <div class="field span-4"><label for="pd-lead">Space lead</label>${peopleField('lead', 'pd-lead', b, project.lead_id, { blank: 'Nobody' })}</div>
         <div class="field span-2"><label for="pd-div">CE division</label><select id="pd-div" name="division" data-division${locked}>${opt('', '—', !project.division_id)}${b.divisions.filter((d) => !d.archived_at || d.id === project.division_id).map((d) => opt(d.id, d.name, d.id === project.division_id)).join('')}</select></div>
-        <div class="field span-2"><label for="pd-sub">Subsystem</label><select id="pd-sub" name="subsystem" data-subsystem${locked}>${opt('', '—', !project.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === project.subsystem_id).map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === project.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div></div>
-      <fieldset class="pm-section"><legend>Other subsystems involved</legend><details class="pm-multi"><summary>${others || 'No'} other subsystem${others === 1 ? '' : 's'}</summary>
-        <div class="pm-checks">${b.subsystems.filter((s) => !s.archived_at).map((s) => `<label class="pm-check"><input type="checkbox" name="part" value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${project.participants.some((p) => p.subsystem_id === s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')}</div></details></fieldset>`);
+        <div class="field span-2"><label for="pd-sub">Subsystem</label><select id="pd-sub" name="subsystem" data-subsystem${locked}>${opt('', '—', !project.subsystem_id)}${b.subsystems.filter((s) => !s.archived_at || s.id === project.subsystem_id).map((s) => `<option value="${esc(s.id)}" data-div="${esc(s.division_id)}" ${s.id === project.subsystem_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div></div>`);
   bindPart(el, scope, (form) => {
     const f = form.elements;
-    return { name: f.name.value.trim(), description: f.description.value, lead_id: f.lead.value || null, division_id: f.division.value || null, subsystem_id: f.subsystem.value || null, vehicle: f.vehicle.value,
-      participants: [...form.querySelectorAll('[name=part]:checked')].map((n) => ({ division_id: n.dataset.div, subsystem_id: n.value })) };
+    return { name: f.name.value.trim(), description: f.description.value, lead_id: f.lead.value || null, division_id: f.division.value || null, subsystem_id: f.subsystem.value || null };
   });
   bindOrgPickers(el);
 }
@@ -130,16 +125,18 @@ function dates(el, scope) {
 // ---- Tabs and planning ---------------------------------------------------------------------------------
 function tabsAndPlanning(el, scope) {
   const st = scope.project.settings;
+  const byName = linksToWiring({}, scope.b.subsystemById.get(scope.project.subsystem_id)?.name);
   const off = st.hidden_tabs || [];
   el.innerHTML = partForm('Tabs and planning', `
       <fieldset class="pm-section"><legend>Tabs</legend><p class="hint" style="margin-top:0">Untick the ones this Space doesn't use. Board, Files and Overview always show; a hidden tab still opens from a link.</p>
         <div class="pm-checks">${OPTIONAL_TABS.map(([k, l]) => `<label class="pm-check"><input type="checkbox" name="tab" value="${esc(k)}" ${off.includes(k) ? '' : 'checked'}> ${esc(l)}</label>`).join('')}</div></fieldset>
       <fieldset class="pm-section"><legend>Sprints</legend><label class="pm-check"><input type="checkbox" name="sprints" ${st.sprints ? 'checked' : ''}> Plan in sprints: a week or two of work at a time, on a Backlog tab of its own</label>
         <div class="field" style="max-width:220px;margin-top:8px"><label for="pd-sprint-days">A sprint lasts (days)</label><input id="pd-sprint-days" name="sprint_days" type="number" min="1" max="90" value="${esc(st.sprint_days || 14)}"></div></fieldset>
+      <fieldset class="pm-section"><legend>GatorWire</legend><label class="pm-check"><input type="checkbox" name="wiring" ${st.wiring ?? byName ? 'checked' : ''}> A Wiring button at the top of this Space</label></fieldset>
       <div class="field"><label for="pd-cats">Categories for links (one per line)</label><textarea id="pd-cats" name="cats" rows="4">${esc((st.doc_categories?.length ? st.doc_categories : DOC_CATEGORIES).join('\n'))}</textarea></div>`);
   bindPart(el, scope, (form) => {
     const gone = OPTIONAL_TABS.map(([k]) => k).filter((k) => !form.querySelector(`[name=tab][value="${k}"]`).checked);
-    return { settings: { sprints: form.elements.sprints.checked, sprint_days: Number(form.elements.sprint_days.value) || 14, doc_categories: lines(form.elements.cats.value), hidden_tabs: gone } };
+    return { settings: { sprints: form.elements.sprints.checked, sprint_days: Number(form.elements.sprint_days.value) || 14, doc_categories: lines(form.elements.cats.value), hidden_tabs: gone, wiring: form.elements.wiring.checked === byName ? null : form.elements.wiring.checked } };
   });
 }
 
@@ -391,9 +388,9 @@ async function types(el, { b, project, cfg, reload }) {
   const mayFlows = can(b, project.id, 'workflows');
   const sharing = (t) => cfg.types.filter((x) => !x.archived_at && x.workflow_id === t.workflow_id).length;
   const list = [...cfg.types].sort((x, y) => !!x.archived_at - !!y.archived_at || x.level - y.level || x.sort - y.sort);
-  el.innerHTML = `<section class="card"><h2>Kinds of work ${infoTip(`Each type has its own workflow, its own forms and its place in the hierarchy. The ones marked <span class="chip">Team</span> are on the whole team's list (<a href="#/projects/kinds">Kinds of work</a>): their name, icon and color are the same in every Space, and only leads change them. You can still hide one here, and pick its workflow and what it goes under. Level 0 is the top (a project); an item can go under any item of a lower-numbered level, or only under the types you name.`)}</h2>
+  el.innerHTML = `<section class="card"><h2>Kinds of work</h2>
     <div class="table-wrap"><table class="table pm-table stack-mobile" data-fit><thead><tr><th>Kind</th><th>Level</th><th>Goes under</th><th>Statuses</th><th></th></tr></thead><tbody>${list.map((t) => `<tr class="${t.archived_at ? 'is-done' : ''}">
-      <td class="cell-primary">${typeSwatch(t)} <strong>${esc(t.name)}</strong>${t.kind_id ? ' <span class="chip" title="On the whole team\'s list of kinds of work">Team</span>' : ''}${t.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${t.archived_at ? ` <span class="chip-tone tone-gray">${t.kind_id ? 'Hidden here' : 'Archived'}</span>` : ''}<div class="muted small">${esc(t.description)}</div></td>
+      <td class="cell-primary">${typeSwatch(t)} <strong>${esc(t.name)}</strong>${t.kind_id ? ' <a class="chip" href="#/projects/kinds" title="On the whole team\'s list of kinds of work">Team</a>' : ''}${t.is_milestone ? ' <span class="chip">Milestone</span>' : ''}${t.archived_at ? ` <span class="chip-tone tone-gray">${t.kind_id ? 'Hidden here' : 'Archived'}</span>` : ''}<div class="muted small">${esc(t.description)}</div></td>
       <td data-label="Level">${t.level}</td><td data-label="Goes under">${t.parent_type_ids.length ? t.parent_type_ids.map((id) => esc(cfg.typeById.get(id)?.name || '')).join(', ') : t.level === 0 ? '<span class="muted">Top level</span>' : '<span class="muted">Anything higher up</span>'}</td>
       <td data-label="Statuses"><span>${mayFlows ? `<a href="${projectHref(project.key, `settings/workflows/${t.workflow_id}`)}">${esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}</a>` : esc(flows.find((w) => w.id === t.workflow_id)?.name || '')}
         ${mayFlows && !t.archived_at && sharing(t) > 1 ? `<div class="muted small">Shared by ${sharing(t)} kinds · <button type="button" class="link-btn" data-own-flow="${esc(t.id)}">Give it its own</button></div>` : ''}</span></td><td class="pm-row-acts"><button type="button" class="btn btn-sm" data-edit-type="${esc(t.id)}">Edit</button>
@@ -415,9 +412,9 @@ async function types(el, { b, project, cfg, reload }) {
           <div class="field"><label for="ty-color">Color</label><select id="ty-color" name="color" ${ty?.kind_id ? 'disabled' : ''}>${TONES.map((c) => opt(c, c, (ty?.color || 'blue') === c)).join('')}</select></div>
           <div class="field span-4"><label for="ty-desc">What it's for</label><input id="ty-desc" name="description" type="text" maxlength="500" value="${esc(ty?.description || '')}"></div>
           <div class="field"><label for="ty-level">Level</label><select id="ty-level" name="level">${[[0, '0 · top (project)'], [1, '1 · ordinary work'], [2, '2 · under level 1'], [3, '3'], [4, '4']].map(([n, l]) => opt(n, l, (ty?.level ?? 1) === n)).join('')}</select></div>
-          <div class="field span-3"><label for="ty-flow">Workflow</label><select id="ty-flow" name="workflow">${flows.map((w) => opt(w.id, w.name, w.id === ty?.workflow_id)).join('')}</select></div></div>
-        <fieldset class="pm-section"><legend>Can only go under these types (leave empty for "any higher level")</legend><div class="pm-checks">${cfg.types.filter((x) => !x.archived_at).map((x) => `<label class="pm-check"><input type="checkbox" name="parent" value="${esc(x.id)}" ${ty?.parent_type_ids.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></fieldset>
-        <fieldset class="pm-section"><legend>New items of this type start with</legend><div class="form-grid">
+          <div class="field span-3"><label for="ty-flow">Statuses</label><select id="ty-flow" name="workflow">${flows.map((w) => opt(w.id, w.name, w.id === ty?.workflow_id)).join('')}</select></div></div>
+        <fieldset class="pm-section"><legend>Can only go under these kinds (leave empty for "any higher level")</legend><div class="pm-checks">${cfg.types.filter((x) => !x.archived_at).map((x) => `<label class="pm-check"><input type="checkbox" name="parent" value="${esc(x.id)}" ${ty?.parent_type_ids.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('')}</div></fieldset>
+        <fieldset class="pm-section"><legend>New items of this kind start with</legend><div class="form-grid">
           <div class="field"><label for="ty-prio">Priority</label><select id="ty-prio" name="priority">${PRIORITIES.map(([k, l]) => opt(k, l, (ty?.defaults?.priority || 'medium') === k)).join('')}</select></div>
           <div class="field"><label for="ty-est">Estimate (hours)</label><input id="ty-est" name="estimate" type="number" min="0" step="any" value="${esc(ty?.defaults?.estimate_hours ?? '')}"></div>
           <div class="field span-4"><label for="ty-body">Description (a starting outline)</label><textarea id="ty-body" data-rich data-pictures="space:${esc(project.id)}" name="body" rows="2">${esc(ty?.defaults?.description || '')}</textarea></div>
@@ -450,7 +447,7 @@ async function types(el, { b, project, cfg, reload }) {
   async function ownWorkflow(ty) {
     const wf = cfg.workflows.find((w) => w.id === ty.workflow_id);
     const ok = await formDialog({ title: `Give ${esc(ty.name)} its own workflow?`, submit: 'Make a copy for it',
-      body: `<p>${esc(ty.name)} shares "${esc(wf.name)}" with ${sharing(ty) - 1} other type${sharing(ty) === 2 ? '' : 's'}. This makes a copy named "${esc(ty.name)} workflow" that only ${esc(ty.name)} uses, so you can change it without touching the others.</p>
+      body: `<p>${esc(ty.name)} shares "${esc(wf.name)}" with ${sharing(ty) - 1} other kind${sharing(ty) === 2 ? '' : 's'}. This makes a copy named "${esc(ty.name)} workflow" that only ${esc(ty.name)} uses, so you can change it without touching the others.</p>
         <p class="hint">Its items stay in the same status (in the copy). An approval that's waiting on one of them is cancelled and can be asked for again.</p>`,
       onSubmit: async () => {
         const ids = new Map(cfg.statuses.filter((q) => q.workflow_id === wf.id).map((q) => [q.id, newId()]));
@@ -570,7 +567,7 @@ async function forms(el, { b, project, cfg, reload }) {
   const keep = () => (st.draft = { key: draftKey, sections });
   const available = () => {
     const used = new Set(sections.flatMap((s) => s.fields.map((f) => f.key)));
-    return [...BUILTIN_FIELDS.map(([k]) => k), ...cfg.fields.filter((f) => !f.archived_at && (!st.type || !f.type_ids.length || f.type_ids.includes(st.type))).map((f) => `cf.${f.key}`)].filter((k) => !used.has(k));
+    return [...BUILTIN_FIELDS.map(([k]) => k).filter((k) => k !== 'vehicle' || asksFor(cfg.layouts, k)), ...cfg.fields.filter((f) => !f.archived_at && (!st.type || !f.type_ids.length || f.type_ids.includes(st.type))).map((f) => `cf.${f.key}`)].filter((k) => !used.has(k));
   };
   const draw = () => {
     el.querySelector('[data-builder]').innerHTML = `${sections.map((s, si) => `<fieldset class="pm-section pm-form-sec" data-si="${si}">
@@ -713,7 +710,7 @@ async function rules(el, { b, project, cfg, reload }) {
         show();
         f.elements.trigger.onchange = show;
         f.querySelector('[data-cond]').onclick = async () => {
-          const next = await conditionDialog(b, conditions, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints }, 'Only for items where…');
+          const next = await conditionDialog(b, conditions, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints, layouts: cfg.layouts }, 'Only for items where…');
           if (next !== undefined) ((conditions = next), (f.querySelector('[data-cond-text]').textContent = filterText(conditions) || 'always'));
         };
         f.querySelector('[data-try]').onclick = async () => {

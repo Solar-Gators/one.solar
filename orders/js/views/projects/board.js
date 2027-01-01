@@ -175,7 +175,7 @@ export async function renderBoard(el, scope) {
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-board', done: `Show ${items.length} card${items.length === 1 ? '' : 's'}`, n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more, lane].filter(Boolean).length,
     clear: () => ((st.config = { ...st.config, swimlane: '' }), Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }), changed()) });
   el.querySelector('[data-clear-all]')?.addEventListener('click', () => el.querySelector('.pm-tbar [data-clear-filters]')?.click());
-  bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints });
+  bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints, layouts: cfg?.layouts });
   bindViewPicker(el, { b, kind: 'board', projectId: project?.id, views, current, noun: 'board', getConfig: () => ({ ...st.config, columns, filter_state: st.f }),
     onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
   el.querySelector('[data-lane]').onchange = (e) => ((st.config = { ...st.config, swimlane: e.target.value }), changed());

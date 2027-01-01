@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (957)
+## Functions the website calls (968)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -46,7 +46,7 @@ Read: only through functions
 - `ai_arrival(request uuid)` → TABLE(n int, line jsonb, part uuid, per numeric, place… · 176:2779
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 185:217 · 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and en…
-- `ai_board_changed(a jsonb)` → jsonb · 176:2397
+- `ai_board_changed(a jsonb)` → jsonb · 192:384
 - `ai_bought(p text)` → jsonb · 176:629
 - `ai_budget_amount(p text)` → numeric · 176:1665
 - `ai_budget_card(name text, a jsonb)` → jsonb · 176:1662
@@ -133,6 +133,7 @@ Read: only through functions
 - `ai_many_tell()` → void · 190:371
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
+- `ai_means(p text)` → text · 192:419
 - `ai_moment(p text)` → timestamptz · 177:16
 - `ai_money(p numeric)` → text · 168:1128
 - `ai_money_in(season text)` → jsonb · 176:1123
@@ -308,6 +309,8 @@ Read: only through functions
 - `aix_account_messages(a jsonb)` → jsonb · 189:739
 - `aix_account_save(a jsonb)` → jsonb · 177:1991
 - `aix_account_settings(a jsonb)` → jsonb · 189:722
+- `aix_admin_first_week(a jsonb)` → jsonb · 191:281
+- `aix_admin_first_week_shows(a jsonb)` → jsonb · 191:284
 - `aix_admin_home_card(a jsonb)` → jsonb · 177:4444
 - `aix_admin_home_card_shows(a jsonb)` → jsonb · 177:4447
 - `aix_admin_home_link(a jsonb)` → jsonb · 177:4503
@@ -322,6 +325,8 @@ Read: only through functions
 - `aix_admin_problems(a jsonb)` → jsonb · 177:4615 · problems
 - `aix_admin_restore_settings(a jsonb)` → jsonb · 177:4336
 - `aix_admin_restore_settings_shows(a jsonb)` → jsonb · 177:4339
+- `aix_admin_season_accounts(a jsonb)` → jsonb · 191:227
+- `aix_admin_season_accounts_shows(a jsonb)` → jsonb · 191:230
 - `aix_admin_send_again(a jsonb)` → jsonb · 177:4586
 - `aix_admin_send_again_shows(a jsonb)` → jsonb · 177:4589
 - `aix_admin_sent(a jsonb)` → jsonb · 177:4574
@@ -334,6 +339,8 @@ Read: only through functions
 - `aix_admin_sign_in_page_shows(a jsonb)` → jsonb · 188:78
 - `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
 - `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
+- `aix_admin_warnings(a jsonb)` → jsonb · 192:439
+- `aix_admin_warnings_shows(a jsonb)` → jsonb · 192:424
 - `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
 - `aix_alumni_answer_offer_shows(a jsonb)` → jsonb · 177:3929
 - `aix_alumni_ask(a jsonb)` → jsonb · 177:3836
@@ -466,6 +473,8 @@ Read: only through functions
 - `aix_evals_set_stage(a jsonb)` → jsonb · 177:2681
 - `aix_evals_set_stage_shows(a jsonb)` → jsonb · 177:2684
 - `aix_evals_setup(a jsonb)` → jsonb · 177:2992
+- `aix_evals_standard_questions(a jsonb)` → jsonb · 192:466
+- `aix_evals_standard_questions_shows(a jsonb)` → jsonb · 192:451
 - `aix_evals_start(a jsonb)` → jsonb · 177:2602
 - `aix_evals_submit_self(a jsonb)` → jsonb · 177:2544
 - `aix_evals_submit_self_shows(a jsonb)` → jsonb · 177:2547
@@ -834,6 +843,8 @@ Read: only through functions
 - `aix_scope_say(kind text, b jsonb)` → jsonb · 181:53 · 177's, the same
 - `aix_scope_set(kind text, a jsonb)` → jsonb · 177:3604
 - `aix_scope_undo(a jsonb)` → jsonb · 177:3674
+- `aix_season_account_lines(p jsonb)` → text · 191:223
+- `aix_season_accounts()` → jsonb · 191:218 · needs `seasons.manage`
 - `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 177:2266
 - `aix_season_answer(a jsonb)` → jsonb · 177:2009 · needs `seasons.manage`
 - `aix_season_finish_people(a jsonb)` → jsonb · 177:2242
@@ -849,7 +860,7 @@ Read: only through functions
 - `aix_season_save_step(a jsonb)` → jsonb · 177:2211
 - `aix_season_save_step_shows(a jsonb)` → jsonb · 177:2229
 - `aix_season_sponsor_key(key text, name text)` → text · 177:2258
-- `aix_season_step(a jsonb, p jsonb)` → jsonb · 177:2139 · needs `finances.edit`
+- `aix_season_step(a jsonb, p jsonb)` → jsonb · 177:2139 · needs `finances.edit` / `seasons.manage`
 - `aix_season_step_no(p text)` → int · 177:2208
 - `aix_season_work(a jsonb)` → jsonb · 177:2075
 - `aix_season_work_shows(a jsonb)` → jsonb · 177:2078
@@ -989,7 +1000,7 @@ Read: only through functions
 - `aix_workbench_workload(a jsonb)` → jsonb · 175:688
 - `aix_yes(p bool)` → text · 177:101
 
-## Helpers, only used inside the database (32)
+## Helpers, only used inside the database (33)
 
 - `ai_abilities_add(p jsonb)` → void · 185:21 · 173's, with many, makes and about. Left out, they stay as they are.
 - `ai_about_shown(p text)` → jsonb · 185:435
@@ -1023,6 +1034,7 @@ Read: only through functions
 - `ai_word_base(p text)` → text · 186:22
 - `ai_word_forms(p text)` → text · 186:34
 - `ai_word_like(p text)` → text · 184:26
+- `validate_ai_steps(p jsonb)` → void · 191:46
 
 ## Trigger functions (1)
 

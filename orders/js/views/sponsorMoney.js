@@ -6,14 +6,15 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, todayISO } from '../ui.js';
 import { pickDialog } from '../pickDialog.js';
-import { fundAmounts, isInKind } from '../ledger.js';
+import { fundAmounts } from '../ledger.js';
+import { isFundInKind, isInKind } from '../sponsorMeans.js';
 
 /** The fields to save with the move ({ amount, fund_id?, received_on? }), or null if they cancelled. */
 export async function askSponsorMoney(card, config) {
   const schema = Number(config.schemaVersion);
   const sees = schema >= 86 && card.season && (auth.can('finances.view') || auth.can('finances.edit'));
   const gift = isInKind(card.kind);
-  const funds = sees ? (await api.listFunds(card.season)).filter((f) => isInKind(f.kind) === gift || f.id === card.fund_id) : [];
+  const funds = sees ? (await api.listFunds(card.season)).filter((f) => isFundInKind(f.kind) === gift || f.id === card.fund_id) : [];
   // most teams keep one "Sponsors" line in Funding: that's where it belongs unless they say otherwise
   const likely = card.fund_id || (gift ? '' : funds.find((f) => /sponsor/i.test(`${f.kind} ${f.name}`))?.id) || '';
   const share = (f) => {

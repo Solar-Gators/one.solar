@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { freshDb } from './support/supabase-stub.mjs';
 import * as ledger from '../orders/js/ledger.js';
+import { isInKind } from '../orders/js/sponsorMeans.js';
 import * as core from '../orders/js/inventory/core.js';
 import { seasonNumbers, endedSeason, countedCards, seasonFunding } from '../orders/js/seasonMath.js';
 import { round2, itemTotal } from '../orders/js/ui.js';
@@ -161,7 +162,7 @@ await test("money that came in: an AI is told what Finances shows, with the spon
   const funds = await all(`select * from finance_funds where season = $1 order by position`, [season]);
   const sponsors = { cards: countedCards(cards, stages) };
   const total = seasonFunding(funds, sponsors);
-  const money = (rows) => rows.filter((f) => !ledger.isInKind(f.kind)).reduce((t, f) => ({ expected: t.expected + (f.expected || 0), received: t.received + (f.received || 0) }), { expected: 0, received: 0 });
+  const money = (rows) => rows.filter((f) => !isInKind(f.kind)).reduce((t, f) => ({ expected: t.expected + (f.expected || 0), received: t.received + (f.received || 0) }), { expected: 0, received: 0 });
   const rows = (await told(tia, 'budget_summary')).funding;
   assert.deepEqual(rows.map((f) => [f.name, f.expected, f.received]), [['University', 3400, 2500], ['Alumni', null, null], ['Parts', 100, 80], ['Sponsors board', 250, 250]]);
   assert.deepEqual(money(rows), { expected: total.expected, received: total.received });

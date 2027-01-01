@@ -1,18 +1,17 @@
 /**
  * Treasurer: approved requests to order, and ordered requests awaiting delivery.
  * They read like a shopping list: the one needed soonest is the highlighted card, the others are rows with what to buy, the
- * purchasing step, the date and the amount. "Show as a table" has every column (Admin → Orders → Lists, layout & Excel), the notes
- * to write in, and what is late or needed soon on its own; the sort is the same in both.
+ * purchasing step, the date and the amount. "Late or needed within 3 days" leaves only those.
  * Budgets live on Finances → Budget; this page only warns when one is over.
- * The Treasurer's working columns (025) always show for them: the purchasing step (a dropdown
- * in To order), how many items arrived, and their own notes (editable right in the list).
+ * The Treasurer changes the purchasing step and writes their own notes right in the rows (025).
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, fmtMoney, fmtDateTime, todayISO, COLUMNS, requestTable, sortRows, bindRowLinks, bindSorting, errorBox, softReads, listDate, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
-import { dateChip, SOON_DAYS, vendorTile } from '../../../shared/look.js';
+import { STATUS, esc, fmtMoney, todayISO, COLUMNS, sortRows, bindRowLinks, bindSorting, errorBox, softReads, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { vendorTile } from '../../../shared/look.js';
+import { limit } from '../../../shared/limits.js';
 import { appTitle, icon } from '../../../shared/icons.js';
-import { buyWords, fromEarlier, sentSteps } from '../../../shared/open-requests.js';
+import { fromEarlier, sentSteps } from '../../../shared/open-requests.js';
 import { LEDGER, stepOf } from '../ledger.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { budgetLeft, plainMoney } from '../budgetBar.js';
@@ -20,20 +19,12 @@ import { listColumns, listSort } from '../listColumns.js';
 import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
 import { bindPeek, bindPeekLinks } from '../peek.js';
-import { withReceive, bindReceive, canMark, receivedButton } from './receiveButtons.js';
+import { bindReceive, canMark, receivedButton } from './receiveButtons.js';
 import { ago, daysOnTheWay, isSlow, whatIs } from '../journey.js';
-import { row, rows as rowList, requestCard, mostUrgent, money, date, person, act, openButton, neededStill, whatFrom, viewOf, viewBar, bindView } from '../requestRows.js';
+import { row, rows as rowList, requestCard, mostUrgent, money, date, person, act, openButton, neededStill, whatFrom, sortBar } from '../requestRows.js';
 
 // Only what's late or needed within three days. Kept while the page redraws (marking one received), like each list's sort.
 let soonOnly = false;
-
-/** Here the needed-by date says how close it is, also once ordered: it can still arrive too late. */
-const DATE_CELLS = {
-  requested: (r) => listDate(r.created_at),
-  approvedOn: (r) => (r.latest_approval ? listDate(r.latest_approval.created_at) : '—'),
-  needed_by: (r) => dateChip(r.needed_by, { what: 'Needed by' }) || '—',
-};
-const withDates = (columns) => columns.map((c) => (DATE_CELLS[c.key] ? { ...c, cell: DATE_CELLS[c.key] } : c));
 
 export async function renderTreasurer(el, { config, rerender, params }) {
   const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
@@ -43,17 +34,14 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
   // Every season's: an order from last season is still on its way. Finances and Requests show one season, so say how many are older.
   const older = (rows) => { const n = fromEarlier(rows.filter((r) => r.season && r.season !== config.season).length); return n ? `, ${n}` : ''; };
-  const late = inTransit.filter(isSlow);
-  const view = viewOf('treasurer');
   const asksDate = requestFields(config).some((f) => f.key === 'needed_by' && !f.hidden);
   const soon = asksDate ? all.filter(neededSoon) : [];
-  soonOnly = soonOnly && soon.length > 0 && view === 'table';
+  soonOnly = soonOnly && soon.length > 0;
   const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
   const load = softReads();
-  const [purchases, budgets, deleted] = await Promise.all([
+  const [purchases, budgets] = await Promise.all([
     ledgerOn ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
     hasBudgets(config) && seesBudgets() ? load(api.budgetUse(), [], 'the budgets') : [],
-    auth.can('request.order') && Number(config.schemaVersion) >= 25 ? load(api.listDeletedRequests(), null, 'deleted requests') : null,
   ]);
   const noLedger = load.missed.includes('the purchases in Finances');   // then steps and notes would be wrong
   // Each request's line on Finances (its step and the Treasurer's note).
@@ -65,7 +53,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
 
   // "3, $217.20 · 1 from earlier seasons"; "2, 1 already sent, $217.20"
   const buying = { buy: toOrder.length - already(), sent: already() };
-  const tally = (rows) => (rows.length && view === 'list' ? `<span class="muted">${rows === toOrder && buying.sent ? [buying.buy, `${buying.sent} already sent`].filter(Boolean).join(', ') : rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
+  const tally = (rows) => (rows.length ? `<span class="muted">${rows === toOrder && buying.sent ? [buying.buy, `${buying.sent} already sent`].filter(Boolean).join(', ') : rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
 
   const tight = budgets.filter((b) => b.over || b.near).sort((a, b) => !a.over - !b.over || a.remaining / a.amount - b.remaining / b.amount);
 
@@ -74,53 +62,43 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     <div class="page-header">
       <div>
         <h1>${appTitle('orders', 'To order &amp; deliveries')}</h1>
-        ${introText('treasurer', '') ? `<p class="page-intro">${introText('treasurer', '')}</p>` : ''}
-        ${view === 'table' ? `<p class="subtitle"><span>${buyWords(buying) || '0 requests to buy'} (${sum(toOrder)})${older(toOrder)} · ${inTransit.length} on the way (${sum(inTransit)})${older(inTransit)}${late.length ? ` · <strong class="late-text">${late.length} ordered over ${LATE_DELIVERY_DAYS} days ago</strong>` : ''}${soon.length ? ` · <button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button>` : ''}</span></p>` : ''}
+        ${introText('treasurer') ? `<p class="page-intro">${introText('treasurer')}</p>` : ''}
+        ${soon.length ? '<p class="subtitle"><button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button></p>' : ''}
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
     ${load.note(noLedger ? 'Steps and notes are left out.' : '')}
-    ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
     ${tight.length ? `<ul class="budget-chips" aria-label="Budgets that are over or nearly used up">${tight.map((b) => `<li><a href="#/finances/budget/${encodeURIComponent(b.value)}" aria-label="${esc(`${b.value}: ${plainMoney(Math.abs(b.remaining))} ${b.over ? 'over' : 'left in'} its budget`)}">${budgetLeft(b, 0)}</a></li>`).join('')}</ul>` : ''}
 
-    <div class="oj-head"><h2>${icon('cart', 18)} To buy ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
-      <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${all.length ? viewBar('treasurer', view) : ''}</div></div>
+    <div class="oj-head"><h2>${icon('cart', 18)} To order ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
+      <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${toOrder.length > 1 ? `<span data-sort-for="treasurerToOrder"></span>` : ''}</div></div>
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
 
-    <div class="oj-head" id="awaiting"><h2>${icon('orders', 18)} On the way ${tally(inTransit)}<span class="muted" data-shown="treasurerOrdered"></span></h2></div>
-    <div id="in-transit"></div>
-    ${deleted?.length ? deletedCard(deleted) : ''}`;
+    <div class="oj-head" id="awaiting"><h2>${icon('orders', 18)} On the way ${tally(inTransit)}<span class="muted" data-shown="treasurerOrdered"></span></h2>${inTransit.length > 1 ? '<div class="oj-bar"><span data-sort-for="treasurerOrdered"></span></div>' : ''}</div>
+    <div id="in-transit"></div>`;
 
   const lists = [
     ['treasurerToOrder', el.querySelector('#to-order'), toOrder, 'No approved requests are waiting to be ordered.'],
     ['treasurerOrdered', el.querySelector('#in-transit'), inTransit, 'Nothing is on order right now.'],
   ];
-  // The Treasurer's working columns show even if the list's saved columns predate them.
-  const always = { treasurerToOrder: ['step', 'treasurerNote'], treasurerOrdered: ['arrived', 'treasurerNote'] };
+  const days = limit('needed_soon');
+  const when = days ? `within ${days} day${days === 1 ? '' : 's'}` : 'today';
   const draws = [];
   for (const [name, box, rows, empty] of lists) {
     const columns = listColumns(name, config);
-    if (editable) {
-      const all = new Map(listColumns(name, { ...config, lists: {} }).map((c) => [c.key, c]));
-      for (const key of always[name]) if (!columns.some((c) => c.key === key) && all.get(key)) columns.push(all.get(key));
-    }
     const sort = rememberedSort(name, listSort(name, config), columns);
-    const shownColumns = withReceive(withDates(columns), rows, config);
-    const drawList = () => {
-      box.innerHTML = !rows.length ? `<div class="empty">${esc(empty)}</div>`
-        : (name === 'treasurerToOrder' ? toBuyList : onTheWayList)(sortRows(rows, columns, sort), config);
-    };
-    const drawTable = () => {
+    const sorting = el.querySelector(`[data-sort-for="${name}"]`);
+    const draw = () => {
       const shown = soonOnly ? rows.filter(neededSoon) : rows;
       el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
-      box.innerHTML = requestTable(shown, shownColumns, rows.length && !shown.length ? `Nothing here is late or needed within ${SOON_DAYS} days.` : empty, sort);
+      box.innerHTML = !shown.length ? `<div class="empty">${esc(rows.length ? `Nothing here is late or needed ${when}.` : empty)}</div>`
+        : (name === 'treasurerToOrder' ? toOrderList : onTheWayList)(sortRows(shown, columns, sort), config);
     };
-    const draw = view === 'table' ? drawTable : drawList;
     draws.push(draw);
     bindReceive(box, rerender);
-    bindSorting(box, sort, columns, draw);
+    if (sorting) { sorting.innerHTML = sortBar(columns, sort); bindSorting(sorting, sort, columns, draw); }
     bindPeek(box, { ctx: { config, rerender, live: true } });   // a click opens the request beside the list
     bindPeekLinks(box, { ctx: { config, rerender, live: true } });
     draw();
@@ -128,7 +106,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const soonBtn = el.querySelector('#soon-only');
   const near = (rows) => rows.filter(neededSoon).length;
   const label = () => {
-    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed within ${SOON_DAYS} days: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
+    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed ${when}: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
     soonBtn.setAttribute('aria-pressed', String(soonOnly));
   };
   if (soonBtn) label();
@@ -143,17 +121,20 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     setTimeout(() => el.querySelector('#awaiting')?.scrollIntoView({ block: 'start' }));
   }
   bindRowLinks(el);
-  bindView(el, rerender);
   bindBatch(el, toOrder, rerender);
   if (editable) bindLedgerEdits(el, all);
 }
 
-/** Rows that have a Treasurer's note say so; the note is on the request (and in the table). */
-const noteMark = (r) => (r.purchase?.notes ? `<span class="oj-note oj-over" role="img" aria-label="${esc(`Note: ${r.purchase.notes}`)}" title="${esc(r.purchase.notes)}">${icon('comment', 14)}</span>` : '');
+/** The Treasurer's own note on a request: press it to read or write it. Who can't write here reads it on hover. */
+const noteMark = (r) => {
+  const note = r.purchase?.notes || '';
+  if (!r.editable) return note ? `<span class="oj-note oj-over" role="img" aria-label="${esc(`Note: ${note}`)}" title="${esc(note)}">${icon('comment', 14)}</span>` : '';
+  return `<button type="button" class="oj-note oj-over${note ? ' has-note' : ''}" data-note-for="${esc(r.id)}" title="${esc(note || 'Add a note')}" aria-label="${esc(note ? `Note: ${note}` : `Add a note to ${r.request_number}`)}">${icon('comment', 14)}</button>`;
+};
 const needed = (r) => date(neededStill(r));
 
-/** To buy: the one needed soonest first, with the step to change right there. */
-function toBuyList(rows) {
+/** To order: the one needed soonest first, with the step to change right there. */
+function toOrderList(rows) {
   const buys = auth.can('request.order');
   const first = buys ? mostUrgent(rows) : null;
   const step = (r) => (r.editable || r.purchaseStep || r.purchase !== undefined ? COLUMNS.step.cell(r) : '');
@@ -163,7 +144,7 @@ function toBuyList(rows) {
     facts: [whatFrom(first), `${person(first)}${step(first)}${noteMark(first)}`],
   }) : ''}${rest.length ? rowList(rest.map((r) => row(r, {
     more: noteMark(r), cells: [person(r, { name: false }), `<span class="oj-step">${step(r)}</span>`, needed(r), money(r), act(openButton(r, 'Open'))],
-  })), 'buy', first ? 'Then buy' : 'To buy') : ''}`;
+  })), 'buy', first ? 'Then order' : 'To order') : ''}`;
 }
 
 /** On the way: from whom, the ticket, how long ago; red once it takes longer than a delivery should. */
@@ -184,7 +165,7 @@ function bindLedgerEdits(el, rows) {
       r.purchase = { ...(r.purchase || { id }), ...fields };
       return true;
     } catch (err) {
-      node.closest('td, .oj-main, .os-next-main, .oj-row').insertAdjacentHTML('beforeend', errorBox(err));
+      node.closest('.oj-main, .os-next-main, .oj-row').insertAdjacentHTML('beforeend', errorBox(err));
       return false;
     }
   };
@@ -199,10 +180,12 @@ function bindLedgerEdits(el, rows) {
     const btn = e.target.closest('[data-note-for]');
     if (!btn) return;
     const r = rows.find((x) => x.id === btn.dataset.noteFor);
-    const cell = btn.closest('td');
-    cell.innerHTML = `<textarea class="note-input" rows="2" maxlength="2000" aria-label="Treasurer note for ${esc(r.request_number)}"
-      placeholder="Quote #, who you emailed, what's left…">${esc(r.purchase?.notes || '')}</textarea>`;
-    const box = cell.querySelector('textarea');
+    const main = btn.closest('.oj-main, .os-next-main');
+    const open = main.querySelector('.note-input');
+    if (open) return open.focus();
+    main.insertAdjacentHTML('beforeend', `<textarea class="note-input oj-over" rows="2" maxlength="2000" aria-label="Treasurer note for ${esc(r.request_number)}"
+      placeholder="Quote #, who you emailed, what's left…">${esc(r.purchase?.notes || '')}</textarea>`);
+    const box = main.querySelector('.note-input');
     box.focus();
     let saving = false;
     const done = async () => {
@@ -210,7 +193,8 @@ function bindLedgerEdits(el, rows) {
       saving = true;
       box.disabled = true;
       if (box.value !== (r.purchase?.notes || '') && !(await save(r, { notes: box.value }, box))) return (box.disabled = false), (saving = false);
-      cell.innerHTML = `<span class="note-text">${esc(r.purchase?.notes || '')}</span><button type="button" class="icon-btn note-edit" data-note-for="${esc(r.id)}" title="Edit note" aria-label="Edit note">✎</button>`;
+      box.remove();
+      main.querySelector('[data-note-for]').outerHTML = noteMark(r);
     };
     box.addEventListener('blur', done);
     box.addEventListener('change', done);
@@ -221,22 +205,6 @@ function bindLedgerEdits(el, rows) {
       }
     });
   });
-}
-
-/** Requests the Treasurer deleted entirely (duplicates, mistakes), with why. A copy of each is kept. */
-function deletedCard(rows) {
-  return `<details class="card deleted-requests">
-    <summary><strong>Deleted requests</strong> <span class="muted small">${rows.length} · removed entirely, e.g. duplicates. A copy of each is kept in the database.</span></summary>
-    <div class="table-wrap flat"><table class="table stack-mobile" data-fit>
-      <thead><tr><th>Request</th><th>Status</th><th class="num">Total</th><th>Deleted</th><th>Why</th></tr></thead>
-      <tbody>${rows.map((d) => `<tr>
-        <td class="cell-primary" data-label=""><span class="mono small">${esc(d.request_number)}</span> ${esc(d.title || 'Untitled')}</td>
-        <td data-label="Status">${esc(d.status)}</td>
-        <td class="num" data-label="Total">${fmtMoney(d.total)}</td>
-        <td data-label="Deleted">${fmtDateTime(d.deleted_at)}<div class="muted small">${esc(d.deleted_by_name || '')}</div></td>
-        <td data-label="Why">${esc(d.reason)}</td></tr>`).join('')}</tbody>
-    </table></div>
-  </details>`;
 }
 
 /**

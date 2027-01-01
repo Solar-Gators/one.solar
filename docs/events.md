@@ -19,7 +19,7 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
 | **All** | leads | Tabs: **Events** (every event you can see, by category: upcoming ones by week, with everyone's answers as a bar for whoever may see them; past ones as a table with who came), **Find a time** (polls) and **Shift schedules**. |
 | **Stats** | *See attendance* | **People**, **Events** and **Divisions & subsystems** (below). **Count** picks Events (the default), Shifts, or both. |
-| **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, retire; green, amber, orange and red aren't offered, because they say how something is going), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
+| **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, choose the picture, retire; green, amber, orange and red aren't offered, because they say how something is going), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
 | **Find a time** | *Create events* to make one; anyone asked answers | See [Finding a time and shift schedules](#finding-a-time-and-shift-schedules-075). |
 | **Shift schedules** | *Create events* to make one; anyone asked signs up | The same. |
 

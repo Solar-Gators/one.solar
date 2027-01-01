@@ -4,7 +4,6 @@
  *   #/settings/display/exports  — Excel export templates
  *   #/settings/display          — the page holding those two and Request lists
  *   #/admin/text     — one.solar: announcement banner, sign-in page, Help page
- *   #/admin/intros   — Orders: the line under each Orders page's title
  */
 import { setGroup, setRow } from '../setRows.js';
 import { api } from '../api.js';
@@ -352,51 +351,22 @@ export async function renderExportTemplates(el, { config, rerender, reloadConfig
   draw();
 }
 
-// ---- Banner & messages (one.solar), Page intros (Orders) ------------------------------------------------------------------
+// ---- Banner & messages (one.solar) ------------------------------------------------------------------
 
-/** Pages whose intro line can be replaced. */
-export const INTRO_PAGES = [
-  ['home', 'Home', 'Request parts for the team and follow them through approval, ordering and delivery.'],
-  ['requests', 'Requests', 'Purchase requests for the current season.'],
-  ['new', 'New request', 'Fill in the request, add one row per item, then submit for Chief Engineer approval.'],
-  ['approvals', 'To approve', 'How many requests are waiting, and their total.'],
-  ['treasurer', 'To order & deliveries', 'How many requests are waiting to be ordered or delivered.'],
-  ['archive', 'Archive', 'Orders from past seasons.'],
-  ['export', 'Download Excel', 'Download requests and items as an Excel workbook.'],
-  ['finances', 'Finances', 'The season and whether you can edit (the standard line).'],
-  ['sponsors', 'Sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.'],
-];
+/** Pages with room for a line of the team's own under the title (introText in ui.js). Empty: no line. */
+const INTRO_PAGES = [['home', 'Orders, Home'], ['requests', 'Requests'], ['new', 'New request'], ['approvals', 'To approve'], ['treasurer', 'To order & deliveries'],
+  ['archive', 'Archive'], ['export', 'Download Excel'], ['finances', 'Finances'], ['sponsors', 'Sponsors']];
 
-/** one.solar → Page intros: the line under each page's title (Orders, Finances, Sponsors). */
-export const renderIntros = (el, ctx) => renderTextBanner(el, ctx, 'intros');
-
-/**
- * one.solar → Banner & messages (part 'text'), and Orders → Page intros (part 'intros').
- * Both are in the "appearance" settings; each saves only its own part.
- */
-export async function renderTextBanner(el, { config, rerender, reloadConfig }, part = 'text') {
+/** one.solar → Banner & messages, in the "appearance" settings. */
+export async function renderTextBanner(el, { config, rerender, reloadConfig }) {
   const a = config.appearance || {};
   const ann = a.announcement || {};
-  const intros = part === 'intros';
-
-  const introsCard = `
-      <section class="card">
-        <h2>Page intros</h2>
-        <p class="muted small">The line under each page's title. Leave empty to keep the standard text.</p>
-        <div class="form-grid">${INTRO_PAGES.map(
-          ([k, label, hint]) => `<div class="field span-2"><label for="intro-${k}">${esc(label)}</label>
-            <input id="intro-${k}" type="text" data-intro="${k}" value="${esc(a.intros?.[k] || '')}" placeholder="${esc(hint)}" maxlength="200"></div>`
-        ).join('')}</div>
-      </section>`;
-
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader(part, intros
-      ? 'The line under the title of each page in Orders, Finances and Sponsors.'
-      : 'What everyone sees across one.solar: a banner for news, the sign-in page, and the Help page.')}
+    ${adminHeader('text', 'What everyone sees across one.solar: a banner for news, the sign-in page, the Help page, and a line under a page\'s title.')}
     <div id="text-errors"></div>
     <form id="text-form" novalidate>
-      ${intros ? introsCard : `<div class="card set-card">
+      <div class="card set-card">
         ${setGroup('Announcement banner', [
           setRow({ id: 'ann-text', name: 'Banner message', line: 'On top of every app. Leave empty for no banner.', wide: true,
             help: 'Shown at the top of the home screen and every app for signed-in people, e.g. "No orders during finals week".',
@@ -415,27 +385,26 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
           signInPreview(),
         ])}
         ${setGroup('Help page', [
-          setRow({ id: 'help-text', name: 'Help text', line: 'Leave empty for no Help page of your own', wide: true,
-            help: 'When filled in, <strong>Help</strong> appears for everyone in the account menu of Orders, Finances, Sponsors and Admin.',
+          setRow({ id: 'help-text', name: 'Help text', line: 'Shown at the bottom of Help', wide: true,
             control: `<textarea id="help-text" data-rich data-pictures="text" name="help" rows="12" maxlength="20000">${esc(a.helpText || '')}</textarea>
               <details class="about set-preview" open><summary>Preview</summary><div class="help-preview rt-text" id="help-preview"></div></details>` }),
         ])}
-      </div>`}
+        ${setGroup("Under a page's title", INTRO_PAGES.map(([k, name]) => setRow({ id: `intro-${k}`, name, wide: true,
+          control: `<input id="intro-${k}" type="text" data-intro="${k}" value="${esc(a.intros?.[k] || '')}" maxlength="200">` })), { spot: 'intros', about: 'One line of your own. Empty: no line.' })}
+      </div>
 
       <div class="form-actions sticky-actions">
-        <button type="submit" class="btn btn-primary">${intros ? 'Save page intros' : 'Save banner & messages'}</button>
+        <button type="submit" class="btn btn-primary">Save banner &amp; messages</button>
       </div>
     </form>`;
 
   const form = el.querySelector('#text-form');
-  if (!intros) {
-    const preview = () => (el.querySelector('#help-preview').innerHTML = renderRichText(form.help.value, { pictures: 'text' }) || '<p class="muted">Nothing yet.</p>');
-    form.help.addEventListener('input', preview);
-    preview();
-  }
-  const signIn = intros ? null : startSignInSettings(form, { config, message: () => form.signIn.value });
+  const preview = () => (el.querySelector('#help-preview').innerHTML = renderRichText(form.help.value, { pictures: 'text' }) || '<p class="muted">Nothing yet.</p>');
+  form.help.addEventListener('input', preview);
+  preview();
+  const signIn = startSignInSettings(form, { config, message: () => form.signIn.value });
   const typed = changedSince(form);
-  guardUnsaved(el, () => typed() || !!signIn?.changed());
+  guardUnsaved(el, () => typed() || signIn.changed());
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -452,22 +421,19 @@ export async function renderTextBanner(el, { config, rerender, reloadConfig }, p
   });
   async function save() {
     const value = { ...(config.appearance || {}) };
-    if (intros) {
-      value.intros = Object.fromEntries([...form.querySelectorAll('[data-intro]')].map((i) => [i.dataset.intro, i.value.trim()]).filter(([, v]) => v));
-    } else {
-      Object.assign(value, {
-        announcement: form.annText.value.trim() ? { text: form.annText.value.trim(), tone: form.annTone.value, until: form.annUntil.value || '' } : null,
-        signInMessage: form.signIn.value.trim(),
-        helpText: form.help.value.trim(),
-      });
-      const page = await signIn.value();   // uploads a picture that was picked
-      delete value.signIn;
-      if (Object.keys(page).length) value.signIn = page;   // nothing of its own: the page as it comes
-    }
+    Object.assign(value, {
+      announcement: form.annText.value.trim() ? { text: form.annText.value.trim(), tone: form.annTone.value, until: form.annUntil.value || '' } : null,
+      signInMessage: form.signIn.value.trim(),
+      helpText: form.help.value.trim(),
+      intros: Object.fromEntries([...form.querySelectorAll('[data-intro]')].map((i) => [i.dataset.intro, i.value.trim()]).filter(([, v]) => v)),
+    });
+    const page = await signIn.value();   // uploads a picture that was picked
+    delete value.signIn;
+    if (Object.keys(page).length) value.signIn = page;   // nothing of its own: the page as it comes
     await api.updateSettings('appearance', value);
     releaseGuard();
     await reloadConfig();
-    setFlash(intros ? 'Page intros saved.' : 'Banner & messages saved.');
+    setFlash('Banner & messages saved.');
     await rerender();
   }
 }

@@ -121,7 +121,7 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 Triggers: season_plan_money
 
-## Functions the website calls (56)
+## Functions the website calls (58)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_request(id uuid, answer text, question uuid)` → text · 179:253
@@ -152,7 +152,7 @@ Triggers: season_plan_money
 - `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:502 · needs `settings.edit`
 - `orders_subsystem_links()` → jsonb · 146:569 · needs `settings.edit`
 - `orders_unlink_subsystem(change bigint)` → void · 146:534 · needs `settings.edit`
-- `purge_request(id uuid, reason text)` → text[] · 025:380 · needs `request.order`
+- `purge_request(id uuid, reason text)` → text[] · 192:51 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 172:1451 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
 - `request_hints(items jsonb, vendor text, request uuid)` → jsonb · 172:219 · "reserved" is what's still needed, as inventory_reserved() has it since 122: not what was used already.
 - `request_state(r requests)` → text · 172:104
@@ -165,6 +165,7 @@ Triggers: season_plan_money
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
 - `save_season_step(season text, step int, choices jsonb, done bool)` → void · 128:49 · needs `seasons.manage`
 - `save_season_step_seen(season text, step int, choices jsonb, done bool, seen jsonb)` → void · 128:130 · needs `seasons.manage`
+- `season_days(season text)` → TABLE(first date, next date) · 192:370
 - `season_inbox()` → jsonb · 107:659 · needs `seasons.manage` / `request.order`
 - `season_plan()` → jsonb · 128:473
 - `season_questions()` → jsonb · 107:630
@@ -178,6 +179,7 @@ Triggers: season_plan_money
 - `undo_new_season()` → text · 138:510 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 149:513 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
+- `validate_season_accounts(p jsonb)` → void · 191:28
 - `withdraw_request(id uuid)` → void · 172:1256 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
 ## Helpers, only used inside the database (64)

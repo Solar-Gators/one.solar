@@ -10,7 +10,7 @@ import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
-import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
+import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, linksToWiring, asksFor, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -56,6 +56,16 @@ test('nothing to say: nothing written; a long list is cut short', () => {
 
 console.log('Working calendar');
 
+test('a Space links to GatorWire when it says so; when it says nothing, by the name of its subsystem', () => {
+  const by = (name, wiring) => linksToWiring({ settings: wiring === undefined ? {} : { wiring } }, name);
+  assert.deepEqual([by('Low Voltage'), by('Battery Pack 2'), by('Battery Systems'), by('Aero')], [true, true, false, false]);
+  assert.deepEqual([by('Aero', true), by('Low Voltage', false), by('Low Voltage', null)], [true, false, true]);
+  assert.equal(linksToWiring({}, undefined), false);
+});
+test('"Car" typed by hand: only offered where a form or the condition itself already has it', () => {
+  const form = (...keys) => [{ sections: [{ fields: keys.map((key) => ({ key })) }] }];
+  assert.deepEqual([asksFor(form('owner', 'vehicle'), 'vehicle'), asksFor(form('owner'), 'vehicle'), asksFor(undefined, 'vehicle')], [true, false, false]);
+});
 test('working days skip weekends and days off', () => {
   const cal = makeCalendar({ working_days: [1, 2, 3, 4, 5], holidays: ['2027-01-06'] });
   assert.equal(cal.isWork(toDay('2027-01-04')), true);

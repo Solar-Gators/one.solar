@@ -892,6 +892,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWork
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
+import { loadLimits } from "../shared/limits.js";
 import { startRichText, formatText } from "../shared/rich-text.js";
 import { filterSheet } from "../shared/filter-sheet.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
@@ -901,6 +902,7 @@ import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
 import { askEarly } from "../shared/my-groups.js";
 import { showWayBack } from "../shared/way-back.js";
+import { startBanner } from "../shared/banner.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { moreMenu } from "../shared/more-menu.js";
@@ -1257,7 +1259,7 @@ function ruleText0(rule){
     case "role": return `people in the ${roleLabel(rule.value)} role`;
     case "group": return `the “${groups.find(g => g.id === rule.value)?.name || "?"}” group`;
     case "person": return personName(rule.value) || "one person";
-    case "chart": return "whoever the evaluation chart says";
+    case "chart": return "whoever the Who evaluates whom tab says";
     default: return "nobody else";
   }
 }
@@ -1352,7 +1354,8 @@ async function boot(session){
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
       askEarly(sb, me.id);   // your groups, for the side menu: not waited for
-      await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
+      startBanner(sb);       // the announcement: not waited for either
+      await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg(), loadLimits(sb)]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");
       $("#tabAssign").hidden = !can("evals.assign") || !setupReady;
@@ -1591,7 +1594,7 @@ function render(){
   if (section === "rubrics") { renderSide(); renderRubric(); }
   else if (section === "setup") {
     try { renderSetupSide(); renderSetup(); }
-    catch (e) { console.error(e); $("#main").innerHTML = toolbarHTML("Setup", "", "", "var(--orange)") + `<div class="empty"><h3>Setup couldn't open</h3><p>${esc(e.message || e)}</p></div>`; }
+    catch (e) { console.error(e); $("#main").innerHTML = toolbarHTML("Settings", "", "", "var(--orange)") + `<div class="empty"><h3>Settings couldn't open</h3><p>${esc(e.message || e)}</p></div>`; }
   }
   else if (section === "eval") renderEval();
   else if (section === "questions") renderQuestions();
@@ -1695,7 +1698,7 @@ function chartEditorHTML(){
 
 function chartUseHTML(){
   const mayUse = can("evals.assign") || can("evals.types");
-  return `<div class="card scard"><h3>Which evals use the chart</h3><p class="sd">On: who evaluates whom (and, unless anyone can be evaluated, who gets this eval) comes from the chart. Off: the rules in Setup, as before. Turning it off puts back the rules it had.</p>
+  return `<div class="card scard"><h3>Which evals use the chart</h3><p class="sd">On: who evaluates whom (and, unless anyone can be evaluated, who gets this eval) comes from the chart. Off: the rules in Settings. Turning it off puts back the rules it had.</p>
     ${types.filter(t => t.active || usesChart(t.id)).map(t => srow(esc(t.name), `<label class="sw2"><input type="checkbox" data-ch-use="${esc(t.id)}"${usesChart(t.id) ? " checked" : ""}${mayUse ? "" : " disabled"}> Use the chart</label>`,
       usesChart(t.id) ? `${chart.filter(c => c.type_id === t.id).length} role${chart.filter(c => c.type_id === t.id).length === 1 ? "" : "s"} on the chart get this eval.` : "")).join("")}</div>`;
 }
@@ -1754,7 +1757,7 @@ function renderAssign(){
   if (!typeById(asgView.type)) asgView.type = (types.find(t => t.settings?.assigned) || typeById("eboard") || types[0])?.id || "member";
   const ty = typeById(asgView.type), s = ty.settings, ev = lc(L(s, "evaluator")), subj = lc(L(s, "subject"));
   const rs = assignments.filter(a => a.type_id === ty.id);
-  let h = toolbarHTML("Evaluation chart", `<div class="meta">Who evaluates whom, and whose feedback goes in. Only people whose role can “Assign evaluators” change it; everyone sees the result when they start an eval.</div>`, "", "var(--orange)", true);
+  let h = toolbarHTML("Who evaluates whom", `<div class="meta">And whose feedback goes in. Everyone sees the result when they start an eval.</div>`, "", "var(--orange)", true);
   h += `<div class="setup ch-page">`;
   h += `<div class="card scard"><h3>The chart</h3><p class="sd">Click a box to change it. Boxes are one.solar roles: give people their roles in People.</p>${chartTreeHTML()}${chartEditorHTML()}</div>`;
   h += chartUseHTML();
@@ -1915,7 +1918,7 @@ async function renderSummary(){
   const tabBtn = (k, n) => `<button type="button" class="${sumView.tab === k ? "on" : ""}" data-act="sumTab" data-k="${k}" aria-pressed="${sumView.tab === k}">${n}</button>`;
   const typeSel = typeOptions.length > 1 ? `<label class="sum-ctl">Eval type <select class="sel" data-act="sumType">${typeOptions.map(t => `<option value="${esc(t.id)}"${t.id === sumView.type ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</select></label>` : "";
   const semSel = semList.length ? `<label class="sum-ctl">Semester <select class="sel" data-act="sumSem">${semList.slice().reverse().map(x => `<option${x === sumView.sem ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></label>` : "";
-  let h = toolbarHTML("Summary", `<div class="meta">Team-wide numbers, semester by semester. Only people whose role can “See all evals” see this page.</div>`,
+  let h = toolbarHTML("Summary", `<div class="meta">Team-wide numbers, semester by semester.</div>`,
     `<button class="btn" data-act="sumReload">Refresh</button>`, "var(--orange)", true);
   h += `<div class="sum"><div class="sum-bar"><div class="sum-tabs" role="group" aria-label="Summary view">${tabBtn("scores", "Scores")}${tabBtn("makeup", "Team makeup")}</div>${typeSel}${semSel}</div>`;
   if (sumErr) h += `<div class="banner"><span class="bt">Couldn't load the evals: ${esc(sumErr)}</span></div>`;
@@ -2007,7 +2010,7 @@ function sumMakeupHTML(allSems){
   const mk = sem ? teamMakeup(sumRows, sem, {typeId: sumView.type}) : {total: 0, divisions: []};
   const pct = n => Math.round((100 * n) / (mk.total || 1));
   let h = "";
-  if (!mk.total) h += `<div class="empty"><h3>Nobody counted for ${esc(sem || "this semester")} yet</h3><p>People are counted from their ${esc(typeById(sumView.type)?.name || "Member eval")} that semester (their self-eval or their evaluator's eval), with the CE division and subsystem picked there.</p></div>`;
+  if (!mk.total) h += `<div class="empty"><h3>Nobody counted for ${esc(sem || "this semester")} yet</h3></div>`;
   else {
     const subsCount = mk.divisions.reduce((a, d) => a + d.subsystems.length, 0);
     h += `<div class="kpis">
@@ -2018,7 +2021,7 @@ function sumMakeupHTML(allSems){
     <section class="sum-card"><h3>CE divisions · ${esc(sem)}</h3><div class="sub">Each person once, in their division and subsystem in <a href="${esc(appUrl("people/#/people"))}">People</a>.${(() => {
       const rows = sumRows.filter(e => e.unlisted && (e.type_id || "member") === sumView.type && (e.semester || "").trim() === sem);
       const names = [...new Map(rows.map(e => [e.subject_id || e.member_id || e.id, (e.member_name || "").trim() || "someone"])).values()].sort((a, b) => a.localeCompare(b));
-      return names.length ? ` <b>${names.length} ${names.length === 1 ? "person" : "people"} ${names.length === 1 ? "isn't" : "aren't"} listed there yet</b>, so they're placed from what their eval says: ${esc(listText(names.slice(0, 12)))}${names.length > 12 ? ` and ${names.length - 12} more` : ""}. Add them in Admin to place them for sure.` : "";
+      return names.length ? ` <b>${names.length} ${names.length === 1 ? "person" : "people"} ${names.length === 1 ? "isn't" : "aren't"} listed there yet</b>, so they're placed from what their eval says: ${esc(listText(names.slice(0, 12)))}${names.length > 12 ? ` and ${names.length - 12} more` : ""}. Add them in <a href="${esc(appUrl("people/#/people"))}">People</a>.` : "";
     })()}</div>
       <div class="mk-stack" role="img" aria-label="${esc(mk.divisions.map(d => `${d.name} ${d.count}`).join(", "))}">${mk.divisions.map(d => `<span style="flex:${d.count};background:${sumColor(d.name)}" title="${esc(`${d.name}: ${d.count} (${pct(d.count)}%)`)}">${d.count / mk.total >= 0.08 ? d.count : ""}</span>`).join("")}</div>
       <div class="mk-grid">${mk.divisions.map(d => {
@@ -2127,7 +2130,7 @@ function renderRubric(){
   if (!isLatest) h += `<div class="banner note"><span class="bt">You're looking at an older version. The latest is <b>${esc(vs[vs.length - 1].label)}</b>.</span>
      <button class="btn" data-act="pickLatest">Show latest</button></div>`;
   const users = usedBy(topOf(t.id)).map(x => x.name);
-  const usedTxt = users.length ? ` Used by: <b>${esc(listText(users))}</b>.` : ` No eval type uses it yet${can("evals.types") ? ` (pick it in <a href="#/setup">Setup</a>)` : ""}.`;
+  const usedTxt = users.length ? ` Used by: <b>${esc(listText(users))}</b>.` : ` No eval type uses it yet${can("evals.types") ? ` (pick it in <a href="#/setup">Settings</a>)` : ""}.`;
   if (parent) {
     const root = masterRoot(v), ml = latest(parent.id);
     if (root && ml && root.id !== ml.id && isLatest) h += `<div class="banner note"><span class="bt">The ${esc(parent.name)} main form has changed since this version was made
@@ -2616,7 +2619,7 @@ function openTrackDlg(mode, t){
   $("#trackTitle").textContent = mode === "rename" ? `Rename ${t.parent ? "variant" : "form"}` : mode === "variant" ? `Add a variant of ${parent.name}` : "New form";
   $("#trackLead").textContent = mode === "rename" ? "Its versions, and evals written on it, stay with it."
     : mode === "variant" ? `A version of ${parent.name} for one group, e.g. a division or a role. Its first version starts as a copy of ${parent.name}. Eval types that use ${parent.name} with variants let people pick it.`
-    : "A separate form, e.g. for a different kind of eval. It starts with no versions: you'll build the first one from a blank page or a copy. Then pick it for an eval type in Setup.";
+    : "A separate form, e.g. for a different kind of eval. It starts with no versions: you'll build the first one from a blank page or a copy. Then pick it for an eval type in Settings.";
   $("#tName").placeholder = mode === "variant" ? "e.g. Treasurer, or Strategy" : "e.g. Leadership eval";
   $("#tName").value = t ? t.name : ""; $("#tColor").value = t ? (t.color || "#5d6d7e") : parent ? (parent.color || "#5d6d7e") : "#13315c";
   openDlg("#dTrack"); $("#tName").focus();
@@ -3289,7 +3292,7 @@ function renderSelf(){
     title:letterTitle({name:e.member_name, semester:e.semester, type:typeName(e), role:L(s, "subject"), own:mine, self:true}),
     from:letterFrom({semester:e.semester, type:letterType(e), writer:e.member_name, label:evL, mine, self:true, to:personName(e.ce_id)})});
   if (e.preview) h += `<div class="banner preview"><span class="bt"><b>Preview as a member.</b> This is what someone sees while they fill out their ${esc(typeName(e))} self-evaluation, with your name in it.
-    Type, pick and press anything: nothing is saved, submitted or emailed.</span><button class="btn" data-act="pvExit">Back to Setup</button></div>`;
+    Type, pick and press anything: nothing is saved, submitted or emailed.</span><button class="btn" data-act="pvExit">Back to Settings</button></div>`;
   if (!mine && e.ce_id !== me.id && can("evals.all")) h += `<div class="banner note"><span class="bt">${TROUBLESHOOT_NOTE}</span></div>`;
   const qs = questionsOf(e), v = s.visibility.eval.subject;
   const after = v === "final" ? (s.meeting ? " You'll be told when their eval is finished, and about the meeting." : " You'll be told when their eval is finished, and can read it then.")
@@ -3361,6 +3364,7 @@ async function submitSelf(on){
      Your own questions  (evals.write): for eval types whose questions come from the evaluator
      Shared questionnaires (evals.templates): picked for an eval type in Setup
    ========================================================= */
+let qBuiltIn = true;   // the standard questions are the built-in ones: nobody changed them (settings "evals", 192)
 let qsets = [];        // every evaluator's saved list: {owner_id, questions, updated_at}
 let defaultQs = [];    // used by an evaluator who hasn't saved their own
 let qError = "";       // set when they didn't load: the editor stays shut, or saving would replace your list with the defaults
@@ -3368,15 +3372,16 @@ let qDraft = null, qDirty = false, qSel = null, qName = "";
 async function loadQuestions(){
   qError = "";
   const missed = e => { console.error(e); qError = e.message || String(e); return []; };
-  const [s, d] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(missed) : [], call("eval_default_questions", {}).catch(missed)]);
-  qsets = s; defaultQs = d || [];
+  const [s, d, own] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(missed) : [], call("eval_default_questions", {}).catch(missed),
+    can("evals.templates") ? rows(sb.from("app_settings").select("value").eq("key", "evals")).catch(missed) : []]);
+  qsets = s; defaultQs = d || []; qBuiltIn = !own[0]?.value?.standardQuestions;
 }
 const myQs = () => { const r = qsets.find(q => q.owner_id === me.id); return r && r.questions?.length ? r : null; };
 const qnaire = id => qnaires.find(q => q.id === id);
 const qUsedBy = id => types.filter(t => t.settings?.questionnaire?.on && t.settings.questionnaire.source === "questionnaire" && t.settings.questionnaire.id === id);
 function qPicks(){
   return [...(can("evals.write") ? [{k:"mine", n:"Your own questions"}] : []), ...qnaires.map(q => ({k:q.id, n:q.name})),
-    ...(can("evals.templates") ? [{k:"new", n:"+ New questionnaire"}] : [])];
+    ...(can("evals.templates") ? [{k:"standard", n:"Standard questions"}, {k:"new", n:"+ New questionnaire"}] : [])];
 }
 async function qSelect(k){
   if (k === qSel) return;
@@ -3388,24 +3393,24 @@ function renderQuestions(){
   if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Nothing was changed. Check your connection.</p><div class="row"><button class="btn btn-primary" data-act="qRetry">Try again</button></div></div>`; return; }
   if (!picks.some(p => p.k === qSel)) { qSel = picks[0]?.k || null; qDraft = null; }
   if (!qSel) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty"><h3>Nothing to edit</h3></div>`; return; }
-  const mineTab = qSel === "mine", isNew = qSel === "new", shared = !mineTab && !isNew ? qnaire(qSel) : null, mine = myQs();
+  const mineTab = qSel === "mine", isNew = qSel === "new", std = qSel === "standard", shared = !mineTab && !isNew && !std ? qnaire(qSel) : null, mine = myQs();
   if (!qDraft) {
     qDraft = clone(mineTab ? (mine ? mine.questions : defaultQs) : shared ? shared.questions : defaultQs.length ? defaultQs : [{id:uid(), text:"", hint:""}]);
     qName = shared ? shared.name : ""; qDirty = false;
   }
   const editable = mineTab || can("evals.templates");
   const used = shared ? qUsedBy(shared.id).map(t => t.name) : [];
-  const meta = mineTab
-    ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${mine ? `Saved ${fmtDate(mine.updated_at)}.` : "You're using the default questions until you save your own."}
+  const meta = std ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}An evaluator with no questions of their own asks these. Every new list starts with them.</div>` : mineTab
+    ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${mine ? `Saved ${fmtDate(mine.updated_at)}.` : "You're using the standard questions until you save your own."}
         People who pick you as their evaluator answer these, in eval types whose questions come from the evaluator.</div>`
     : `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${shared ? `Saved ${fmtDate(shared.updated_at)}${shared.updated_by_name ? ` by ${esc(shared.updated_by_name)}` : ""}. ` : ""}
-        ${used.length ? `Used by <b>${esc(listText(used))}</b>.` : `A shared list of questions. Pick it for an eval type in ${can("evals.types") ? `<a href="#/setup">Setup</a>` : "Setup"}.`}</div>`;
-  const acts = !editable ? "" : `${shared && can("evals.templates") ? `<button class="btn btn-danger" data-act="qRemove"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Remove</button>` : ""}
+        ${used.length ? `Used by <b>${esc(listText(used))}</b>.` : `A shared list of questions. Pick it for an eval type in ${can("evals.types") ? `<a href="#/setup">Settings</a>` : "Settings"}.`}</div>`;
+  const acts = !editable ? "" : `${std && !qBuiltIn ? `<button class="btn" data-act="qBuiltIn">Use the built-in ones</button>` : ""}${shared && can("evals.templates") ? `<button class="btn btn-danger" data-act="qRemove"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Remove</button>` : ""}
     ${qDirty ? `<button class="btn" data-act="qDiscard">Discard changes</button>` : ""}<button class="btn btn-primary" data-act="qSave"${qDirty || isNew ? "" : " disabled"}>${isNew ? "Create questionnaire" : "Save questions"}</button>`;
   let h = `<div class="qpick">${picks.map(p => `<button class="btn${p.k === qSel ? " on" : ""}" data-act="qTab" data-k="${esc(p.k)}">${esc(p.n)}</button>`).join("")}</div>`;
-  h += toolbarHTML(mineTab ? "Questions your members answer" : isNew ? "New questionnaire" : shared.name, meta, acts, "var(--orange)");
+  h += toolbarHTML(mineTab ? "Questions your members answer" : isNew ? "New questionnaire" : std ? "Standard questions" : shared.name, meta, acts, "var(--orange)");
   h += `<div class="banner note"><span class="bt">A draft self-eval always shows the latest questions. Once someone submits, theirs keeps the questions they answered, so changing these later doesn't affect it.</span></div>`;
-  if (!mineTab && editable) h += `<div class="qe" style="margin-bottom:10px"><label class="fl" for="qnName">Name</label><input class="fi" id="qnName" value="${esc(qName)}" maxlength="60" placeholder="e.g. Officer self-eval" autocomplete="off"></div>`;
+  if (!mineTab && !std && editable) h += `<div class="qe" style="margin-bottom:10px"><label class="fl" for="qnName">Name</label><input class="fi" id="qnName" value="${esc(qName)}" maxlength="60" placeholder="e.g. Officer self-eval" autocomplete="off"></div>`;
   h += `<div class="qe">${qDraft.map((q, i) => editable ? `<div class="qrow"><div class="qi">${i + 1}.</div><div>
       <textarea class="fi" data-qtext="${i}" rows="2" maxlength="500" placeholder="The question" aria-label="Question ${i + 1}">${esc(q.text)}</textarea>
       <label class="qhl" for="qh-${i}">Hint shown under the question (optional)</label>
@@ -3417,7 +3422,7 @@ function renderQuestions(){
       : `<div class="qrow"><div class="qi">${i + 1}.</div><div style="padding-top:8px">${esc(q.text)}${q.hint ? `<div class="fh">${esc(q.hint)}</div>` : ""}</div><div></div></div>`).join("")}
     ${editable ? `<button class="btn" data-act="qNew"${qDraft.length >= 20 ? " disabled" : ""}>+ Add a question</button>` : ""}</div>`;
   if (editable) {
-    const sets = [{key:"default", name:"Default questions", qs:defaultQs},
+    const sets = [...(std ? [] : [{key:"default", name:"Standard questions", qs:defaultQs}]),
       ...qnaires.filter(q => q.id !== qSel).map(q => ({key:"q:" + q.id, name:q.name, qs:q.questions})),
       ...qsets.filter(s => s.owner_id !== me.id && s.questions?.length).map(s => ({key:s.owner_id, name:`${personName(s.owner_id) || "A former evaluator"}'s questions`, qs:s.questions}))]
       .filter(s => s.qs?.length);
@@ -3460,14 +3465,22 @@ async function saveQuestions(){
     if (qSel === "mine") {
       await call("eval_questions_save", {p:list});
       await loadQuestions(); toast("Saved. People who pick you as their evaluator will answer these.");
+    } else if (qSel === "standard") {
+      await call("update_settings", {p_key:"evals", p_value:{standardQuestions:list}});
+      await loadQuestions(); toast("Saved. New self-evals use these questions.");
     } else {
       if (!qName.trim()) { toast("Give the questionnaire a name."); $("#qnName")?.focus(); return; }
       const id = await call("eval_questionnaire_save", {p_id:qSel === "new" ? null : qSel, p_name:qName.trim(), p_questions:list});
       await loadSetup(); qSel = id;
-      toast(qUsedBy(id).length ? "Saved. New self-evals use these questions." : "Saved. Pick it for an eval type in Setup.");
+      toast(qUsedBy(id).length ? "Saved. New self-evals use these questions." : "Saved. Pick it for an eval type in Settings.");
     }
     qDraft = null; qDirty = false; renderQuestions();
   } catch (e) { fail("Couldn't save the questions", e); }
+}
+async function builtInQuestions(){
+  if (!(await ask({title:"Use the built-in questions?", text:"Your standard questions are replaced.", ok:"Use the built-in ones"}))) return;
+  try { await call("update_settings", {p_key:"evals", p_value:{}}); await loadQuestions(); qDraft = null; qDirty = false; renderQuestions(); toast("The built-in questions are back."); }
+  catch (e) { fail("Couldn't change the questions", e); }
 }
 async function removeQuestionnaire(){
   const q = qnaire(qSel); if (!q || !(await ask({title:`Remove the “${q.name}” questionnaire?`, text:"Self-evals already answered keep their questions.", ok:"Remove questionnaire", danger:true}))) return;
@@ -3554,7 +3567,7 @@ const trackLabel = id => { const t = track(id); return t ? (t.parent ? `${track(
 
 /** A "who" picker: kind of rule, then the permission / position / group / person. */
 function ruleHTML(path, rule, opts = {}){
-  const kinds = RULES.filter(([k]) => !opts.no?.includes(k)).concat(opts.chart ? [["chart", "From the evaluation chart"]] : [], opts.none ? [["none", opts.none]] : []);
+  const kinds = RULES.filter(([k]) => !opts.no?.includes(k)).concat(opts.chart ? [["chart", "From Who evaluates whom"]] : [], opts.none ? [["none", opts.none]] : []);
   const r = rule || {rule:"anyone"};
   const sel = (list, val, ph) => `<select class="fi" data-sp="${path}.value" aria-label="${esc(ph)}"><option value="">${esc(ph)}</option>${list.map(([v, l]) => `<option value="${esc(v)}"${v === val ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   let second = "";
@@ -3625,7 +3638,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 function renderSetup(){
   const m = $("#main");
-  if (!setupReady) { m.innerHTML = toolbarHTML("Setup", "", "", "var(--orange)") + `<div class="empty"><h3>Setup couldn't load</h3><p>${setupError ? `The database said: <b>${esc(setupError)}</b>.` : ""}
+  if (!setupReady) { m.innerHTML = toolbarHTML("Settings", "", "", "var(--orange)") + `<div class="empty"><h3>Settings couldn't load</h3><p>${setupError ? `The database said: <b>${esc(setupError)}</b>.` : ""}
       If 036_eval_types.sql hasn't been run in Supabase, run it. If it has, reload this page.</p><div class="row"><button class="btn btn-primary" data-act="sRetry">Try again</button></div></div>`; return; }
   if (setupView.id === "groups") { renderGroups(); return; }
   const d = setupView.draft, s = d.settings, v = s.visibility, isNew = setupView.id === "new", t = typeById(setupView.id);
@@ -3661,11 +3674,11 @@ function renderSetup(){
       ${srow(`Who is evaluated (${L2("subject")})`, ruleHTML("settings.subjects", s.subjects, {chart:true, except:"Someone in any of these doesn't get this eval, even if they fit the rule above: they can't start its self-eval, and nobody can start one about them. E.g. leave Subsystem Leads out of the Member eval when they get the Leadership eval."}))}
       ${s.subjects.rule !== "none" && s.subjects.rule !== "person" ? srow("Their own eval comes first", chk("settings.subjects.except_others", !!s.subjects.except_others, "Leave out people whose role has its own eval"),
         (() => { const pos = [...new Set(chart.filter(c => c.type_id !== setupView.id && typeById(c.type_id)?.active).map(c => roleLabel(c.role)))];
-          return `${s.subjects.except_others ? "On: someone who also holds a role the evaluation chart puts under another eval doesn't get this one (that eval already covers it)."
-            : "Off: someone who fits the rule above gets this eval even if their role has its own."}${pos.length ? ` Roles with their own eval now: ${esc(listText(pos))}.` : " Nothing on the evaluation chart uses another eval yet."}`; })()) : ""}
+          return `${s.subjects.except_others ? "On: someone who also holds a role that Who evaluates whom puts under another eval doesn't get this one (that eval already covers it)."
+            : "Off: someone who fits the rule above gets this eval even if their role has its own."}${pos.length ? ` Roles with their own eval now: ${esc(listText(pos))}.` : " Nothing on Who evaluates whom uses another eval yet."}`; })()) : ""}
       ${srow(`Who evaluates (${L2("evaluator")})`, ruleHTML("settings.evaluators", s.evaluators, {chart:true, except:"Someone in any of these can't write this eval or be picked as the evaluator, even if they fit the rule above."}), s.evaluators.rule === "chart" ? `Set it on the <a href="#/assign">Evaluation chart</a> tab.` : s.evaluators.rule === "person" ? "Self-evals go straight to them." : "People pick theirs on their self-eval; evaluators can also start an eval themselves.")}
       ${s.evaluators.rule === "person" || s.evaluators.rule === "chart" ? "" : srow("Assigned", chk("settings.assigned", !!s.assigned, "An Admin or the President says who evaluates whom"),
-        s.assigned ? `Set it on the <a href="#/assign/${esc(setupView.id || "")}">Assignments</a> tab (anyone whose role can “Assign evaluators”). Someone with no assignment picks from the list above; assigned people still need to be on it.`
+        s.assigned ? `Set it on the <a href="#/assign/${esc(setupView.id || "")}">Who evaluates whom</a> tab (anyone whose role can “Assign evaluators”). Someone with no assignment picks from the list above; assigned people still need to be on it.`
                    : "Off: people pick their own from the list above.")}
       ${s.assigned || s.evaluators.rule === "chart" ? srow("Only who's assigned", chk("settings.strict", !!s.strict, "Nobody else can start one"),
         `${s.strict ? "Someone nobody is assigned to can't be evaluated (or pick an evaluator) until an Admin or the President assigns one."
@@ -3684,7 +3697,7 @@ function renderSetup(){
       ${srow("Self-eval", chk("settings.questionnaire.on", s.questionnaire.on, `The ${lc(L(s, "subject"))} answers questions first`), s.questionnaire.on ? "" : `The ${lc(L(s, "evaluator"))} starts the eval directly.`)}
       ${s.questionnaire.on ? srow("Questions", `${pick("settings.questionnaire.source", [["evaluator", `Each ${lc(L(s, "evaluator"))}'s own questions`], ["questionnaire", "A shared questionnaire"]], s.questionnaire.source, "Questions")}
         ${s.questionnaire.source === "questionnaire" ? `<div style="margin-top:8px">${pick("settings.questionnaire.id", [["", qnaires.length ? "Pick one" : "None yet: make one in Questionnaires"], ...qnaires.map(q => [q.id, q.name])], s.questionnaire.id || "", "Questionnaire")}</div>` : ""}`,
-        s.questionnaire.source === "evaluator" ? "Evaluators set theirs in Questionnaires → Your own questions; until then the defaults are used." : `Edit them in <a href="#/questions">Questionnaires</a>.`) : ""}</div>
+        s.questionnaire.source === "evaluator" ? "Evaluators set theirs in Questionnaires → Your own questions; until then the standard questions are used." : `Edit them in <a href="#/questions">Questionnaires</a>.`) : ""}</div>
     <div class="card scard"><h3>Steps</h3>
       ${srow("Meeting", chk("settings.meeting", s.meeting, `The ${lc(L(s, "evaluator"))} schedules a meeting once the eval is finished`))}
       ${srow("Comments", chk("settings.comments", s.comments, `The ${lc(L(s, "subject"))} can add comments once they can read it`, v.eval.subject === "never" && !s.comments))}</div>
@@ -4286,6 +4299,7 @@ document.addEventListener("click", async e => {
     case "sCheck": runRuleCheck(); break;
     case "sLoad": { const x = window._thist?.[+d.i]; if (x) { $("#dTHist").close(); setupView.draft = {name:x.name, description:x.description, active:x.active, settings:fillSettings(clone(x.settings))}; setupView.dirty = true; renderSetup(); toast("Loaded. Save to make it current again."); } break; }
     case "sApply": applyType(); break;
+    case "qBuiltIn": builtInQuestions(); break;
     case "qRetry": loadQuestions().then(renderQuestions); break;
     case "sRetry": loadSetup().then(() => { setupView = {id:null, draft:null, dirty:false}; route(); }); break;
     case "sDelete": deleteType(); break;

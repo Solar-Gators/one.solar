@@ -40,7 +40,7 @@ test('every app: from a page deep in it to its first page and back to the same s
   // the name, a page in the app, its first page, and the breadcrumb: its link's name and where that goes, then this page
   const APPS = [
     ['Orders', '/orders/#/requests/SG27-501', '#/home', ['Requests', '#/requests'], 'SG27-501'],
-    ['Orders', '/orders/#/archive', '#/home', ['Requests', '#/requests'], 'Archive'],
+    ['Orders', '/orders/#/export', '#/home', ['Requests', '#/requests'], 'Download Excel'],
     ['Orders', '/orders/#/approvals', '#/home', null, 'Queue'],
     ['Inventory', `/inventory/#/inventory/items/${id(5)}`, '#/inventory', ['More tools', '#/inventory/tools'], 'Zinc washer'],
     ['Sponsors', SPONSOR, '#/sponsors', null, 'Northwind Bearings'],

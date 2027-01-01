@@ -81,7 +81,7 @@ export async function renderBacklog(el, scope) {
 
   const again = () => scope.rerender();
   const reload = async () => (invalidate(project.id), await loadConfig(b, project.id), again());
-  bindFilterBar(el, b, st.f, again, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints });
+  bindFilterBar(el, b, st.f, again, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints, layouts: cfg.layouts });
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-plan', done: `Show ${items.length} item${items.length === 1 ? '' : 's'}`, n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more, st.group].filter(Boolean).length,
     clear: () => ((st.group = ''), Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }), again()) });
   el.querySelector('[data-group]').onchange = (e) => ((st.group = e.target.value), again());

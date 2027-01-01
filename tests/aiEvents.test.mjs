@@ -8,6 +8,7 @@ import { aiTeam, tests } from './support/ai-team.mjs';
 import { peopleStats, eventsTable, groupStats, byMonth } from '../orders/js/events/stats.js';
 import { bestTimes, weeklyTimes } from '../orders/js/events/slots.js';
 import { suggest } from '../orders/js/events/shifts.js';
+import { EVENT_PICTURES } from '../orders/js/events/pictures.js';
 
 const t = await aiTeam();
 const { db, one, all } = t;
@@ -284,12 +285,20 @@ await test('categories, lists and question sets are saved by who makes events', 
   await t.refused(/can't do that/, mel, 'events_save_setup', { kind: 'category', name: 'Socials' });
   await t.does(lee, 'events_save_setup', { kind: 'category', name: 'Socials', color: 'pink' });
   await t.refused(/one of/, lee, 'events_save_setup', { kind: 'category', name: 'Socials', color: 'red' });
+  await t.does(lee, 'events_save_setup', { kind: 'category', name: 'Socials', picture: 'gift' });
+  await t.refused(/one of/, lee, 'events_save_setup', { kind: 'category', name: 'Socials', picture: 'skull' });
+  const offered = (await one("select takes #> '{props,picture,enum}' e from ai_abilities where name = 'events_save_setup'")).e;
+  assert.deepEqual(offered, ['auto', ...EVENT_PICTURES.map(([k]) => k)], 'an AI can choose what the page offers');
   await t.does(lee, 'events_save_setup', { kind: 'people_list', name: 'Drivers', people: ['Mel Member'] });
   const again = await t.does(lee, 'events_save_setup', { kind: 'people_list', name: 'Drivers', people: ['Mel Member', 'Max Member'] });
   assert.deepEqual(again.was.people, ['Mel Member']);
   await t.does(lee, 'events_save_setup', { kind: 'question_set', name: 'Sizes', questions: [{ question: 'Size?', answer: 'text' }] });
   const seen = await t.look(mel, 'events_setup');
   assert.equal(seen.categories.find((c) => c.name === 'Socials').color, 'pink');
+  assert.equal(seen.categories.find((c) => c.name === 'Socials').picture, 'gift');
+  const back = await t.does(lee, 'events_save_setup', { kind: 'category', name: 'Socials', picture: 'auto' });
+  assert.equal(back.was.picture, 'gift');
+  assert.equal((await one("select icon from ev_categories where name = 'Socials'")).icon, '');
   assert.deepEqual(seen.question_sets, [], 'as on the page: only for who makes events');
 });
 await test('a reminder that would go out right away needs a yes', async () => {

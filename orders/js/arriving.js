@@ -9,7 +9,8 @@ import { typed } from './keepTyping.js';
 import { STATUS, esc, fmtMoney, fmtDate, todayISO, errorBox } from './ui.js';
 import { getValue, displayValue, isVisible } from './formFields.js';
 import { canAddToInventory } from './views/receiveButtons.js';
-import { daysTo, kindTile, SOON_DAYS } from '../../shared/look.js';
+import { daysTo, kindTile } from '../../shared/look.js';
+import { limit } from '../../shared/limits.js';
 import { icon } from '../../shared/icons.js';
 
 /** Items arrive one by one (025): on its way or received, and not something a person already bought. */
@@ -38,7 +39,7 @@ export function hereCard(r, config) {
   if (r.status !== STATUS.ORDERED || r.already_paid || !(inventory || marks(r))) return '';
   const done = r.items.filter((i) => i.arrived_on).length;
   const days = daysTo(r.needed_by);
-  const now = (days !== null && days <= SOON_DAYS) || (done > 0 && done === r.items.length);
+  const now = (days !== null && days <= limit('needed_soon')) || (done > 0 && done === r.items.length);
   const main = now ? 'btn-primary' : '';
   const said = [arrivals(r) ? `${done} of ${r.items.length} arrived.` : '',
     inventory ? 'This adds it to inventory too. Only some? Untick the rest there.'

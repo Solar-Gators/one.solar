@@ -10,7 +10,7 @@ const PASS = ['new', 'menu', 'only', '2208'].join('-');
 /** What an Admin's top bar says, page by page. New: the list of this app's own. */
 const PAGES = {
   '/': 'Create', '/inbox/': 'Create', '/account/': 'Create', '/help/': 'Create', '/admin/': 'Create', '/people/': 'Create', '/vault/': 'Create',
-  '/orders/#/requests': 'New request', '/orders/#/archive': 'Create', '/orders/#/new': 'Create',
+  '/orders/#/requests': 'New request', '/orders/#/export': 'Create', '/orders/#/new': 'Create',
   '/projects/': 'New item', '/projects/#/projects/all': 'New Space', '/finances/': 'Add a purchase', '/sponsors/': 'New sponsor', '/evals/': 'New evaluation', '/scope-map/': 'New topic',
   '/events/': 'New', '/events/#/events/all': 'New', '/events/#/events/stats': 'New', '/events/#/events/setup': 'New',
   '/inventory/': 'New', '/inventory/#/inventory/items': 'New', '/inventory/#/inventory/receive': 'New', '/inventory/#/inventory/scan': 'New', '/inventory/#/inventory/activity': 'New',

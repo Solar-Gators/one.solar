@@ -1,17 +1,12 @@
 /**
- * Two Admin pages that point to settings kept somewhere else:
- *   #/admin/home  — one.solar → Home screen: what's customized there, and a button to edit it on the home
- *                   screen itself (✎ Edit home screen, hub/home.js; settings "onesolar", migration 029)
- *   #/admin/apps  — Other apps → where Sponsors, Finances and Solar Evals keep their own settings
+ * #/admin/home — one.solar → Home screen: what's customized there, and a button to edit it on the home
+ * screen itself (✎ Edit home screen, hub/home.js; settings "onesolar", migration 029)
  */
 import { api } from '../api.js';
-import { auth } from '../auth.js';
 import { esc } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { APPS as CARDS, SECTIONS } from '../../../hub/apps.js';
 import { adminHeader } from './admin.js';
-
-// ---- Home screen -------------------------------------------------------------------------------
 
 const SHOW_WORDS = { everyone: 'everyone', signedIn: 'anyone signed in', roles: 'some roles', hidden: 'nobody (hidden)' };
 
@@ -40,7 +35,7 @@ export async function renderHomeScreen(el) {
         </ul>
         <a class="btn btn-primary" href="${esc(appUrl('?edit'))}">Open the home screen editor</a>
         <p class="muted small">Who sees a card only tidies the home screen; each app's own permissions decide what people can do in it.
-          Everyone can also ☆ favourite cards and star them; that's kept in their own browser.</p>
+          Everyone can also ☆ favorite cards; that's kept in their own browser.</p>
       </section>
       <section class="card">
         <h2>What's customized now</h2>
@@ -53,60 +48,4 @@ export async function renderHomeScreen(el) {
         ${renamed.length ? `<h3 class="sub-heading">Renamed</h3>${list(renamed.map(([id, c]) => `<li>${esc(CARDS.find((x) => x.id === id).name)} → ${esc(c.name)}</li>`))}` : ''}
       </section>
     </div>`;
-}
-
-// ---- Other apps ----------------------------------------------------------------------------------
-
-/** Where each app keeps its own settings. `perm`: who can change them (shown so admins know who to ask). */
-const OTHER_APPS = [
-  {
-    icon: '🤝', name: 'Sponsors', perm: 'sponsors.edit', who: 'Edit sponsors',
-    items: [
-      ['Settings', 'The board\'s stages, sponsor types, and which Finances funding line received money goes to.', 'sponsors/'],
-      ['Tags', 'Rename or merge the tags used on sponsor cards (it spots lookalikes such as "In-kind" and "inkind").', 'sponsors/'],
-    ],
-    where: 'On the Sponsors board: <strong>⋯ → Settings</strong> and <strong>⋯ → Tags…</strong>',
-  },
-  {
-    icon: '💵', name: 'Finances', perm: 'finances.edit', who: 'Edit Finances',
-    items: [
-      ['Purchasing steps', 'The department\'s steps a purchase goes through (To submit → Request sent → … → Paid): rename, recolor, hide or add.', 'finances/'],
-      ['Budgets', 'Each budget category and its amount for the season.', 'finances/#/finances/edit-budgets'],
-    ],
-    where: 'On the Finances page: <strong>⋯ → Edit purchase steps…</strong> and <strong>Budget → Edit budgets</strong>.',
-  },
-  {
-    icon: '📝', name: 'Solar Evals', perm: 'evals.write', who: 'Set up Solar Evals (Settings), Edit eval rubrics (Forms), Fill out evals (their own questions)',
-    items: [
-      ['Settings', 'Each kind of eval: who evaluates whom, who gives input, the form, the questionnaire, the meeting, who sees what and when, and the emails. Also groups of people.', 'evals/#/setup'],
-      ['Forms', 'Every evaluation form, its variants (divisions, roles) and their versions.', 'evals/#/rubrics'],
-      ['Questionnaires', 'Shared self-eval questionnaires, and each evaluator\'s own questions.', 'evals/#/questions'],
-    ],
-    where: 'In Solar Evals: the <strong>Settings</strong>, <strong>Forms</strong> and <strong>Questionnaires</strong> tabs.',
-  },
-  {
-    icon: '🗺️', name: 'CE Scope Map', who: 'Everyone on the team looks. Chief Engineers and Admins edit',
-    items: [['The map', 'Who owns what on the car. Every change is kept, with Undo.', 'scope-map/']],
-    where: 'On the page: open a topic, then <strong>Edit</strong>.',
-  },
-  {
-    icon: '🔌', name: 'GatorWire', who: 'Everyone on the team looks. Chief Engineers and leads of the chosen divisions, and people they allow, edit',
-    items: [['Who can edit', 'Give access, answer requests, and choose the divisions that look after the wiring.', 'gatorwire/#access']],
-    where: 'In GatorWire: the <strong>Saved</strong> button at the top right, then <strong>Who can edit</strong>.',
-  },
-];
-
-export function renderOtherApps(el) {
-  el.innerHTML = `
-    ${adminHeader('apps', 'Settings that belong to one app are kept in that app, next to what they change. Here is where to find them.')}
-    <div class="app-settings-grid">${OTHER_APPS.map((a) => `
-      <section class="card app-settings">
-        <div class="card-head"><h2><span aria-hidden="true">${a.icon}</span> ${esc(a.name)}</h2>
-          <a class="btn btn-sm" href="${esc(appUrl(a.items[0][2]))}">Open ${esc(a.name)}</a></div>
-        <dl class="app-settings-list">${a.items.map(([label, what, href]) => `
-          <div><dt><a href="${esc(appUrl(href))}">${esc(label)}</a></dt><dd>${esc(what)}</dd></div>`).join('')}</dl>
-        <p class="muted small">${a.where} Who can change them: ${esc(a.who)}${a.perm && auth.can(a.perm) ? ' (you can)' : ''}.</p>
-      </section>`).join('')}
-    </div>
-    <p class="muted small">Who can use each app is set in <a href="#/admin/roles">Roles &amp; permissions</a>; which cards people see on the home screen is in <a href="#/admin/home">Home screen</a>.</p>`;
 }

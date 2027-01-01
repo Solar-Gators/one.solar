@@ -7,17 +7,14 @@ import { bar, calendarTile, dateChip, dateWords } from '../../../../shared/look.
 import { esc } from '../../ui.js';
 import { phase, whenText } from '../../events/core.js';
 import { placeText } from '../../events/teams.js';
+import { categoryPicture } from '../../events/pictures.js';
 import { dayKey, timeText, phaseChip } from './kit.js';
-
-/** A kind of event has a name the team chose; its icon goes by that. */
-const ICONS = [[/test|drive|race/i, 'flask'], [/work|build|shop/i, 'wrench'], [/outreach|visit|recruit|tabling|fair/i, 'speaker'], [/hall|meeting|social/i, 'people']];
-export const kindIcon = (name) => ICONS.find(([re]) => re.test(name))?.[1] || 'events';
 
 export const fact = (ico, html) => `<span class="ev-fact">${icon(ico, 15)}<span>${html}</span></span>`;
 /** "🔧 Workday", or nothing without a kind. */
 export function kindFact(b, e) {
-  const name = b.categoryById.get(e.category_id)?.name;
-  return name ? fact(kindIcon(name), esc(name)) : '';
+  const kind = b.categoryById.get(e.category_id);
+  return kind ? fact(categoryPicture(kind), esc(kind.name)) : '';
 }
 /** "10:00 AM – 2:00 PM": the day is on the tile. */
 export const hoursText = (e) => whenText(e).split(' · ').slice(1).join(' · ');

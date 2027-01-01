@@ -13,6 +13,7 @@
  * The pure parts are tested in tests/sponsorImport.test.mjs.
  */
 import { toMoney } from './itemImport.js';
+import { stageMeans } from './sponsorMeans.js';
 
 // Title patterns per field, in the order columns are claimed (each column is used once).
 const COLUMNS = [
@@ -119,8 +120,8 @@ export function stageFor(row, stages) {
   if (/declin|reject|not interested|turned down|no response|\bno\b|lost|not this year/i.test(outcome + ' ' + status)) return find(/declin|not this year|lost/i, 'lost')?.key ?? null;
   if (/thank/i.test(outcome + ' ' + status)) return find(/thank/i, 'done')?.key ?? null;
   if (/received|paid|delivered|arrived/i.test(outcome + ' ' + status)) return find(/receiv/i, 'received')?.key ?? null;
-  if (/secured|accepted|approved|\byes\b|won|committed|confirmed|agreed/i.test(outcome + ' ' + status)) return find(/commit/i)?.key ?? null;
-  if (/talk|meeting|negotiat|repl(y|ied)|respond|call scheduled/i.test(status)) return find(/talk/i)?.key ?? null;
+  if (/secured|accepted|approved|\byes\b|won|committed|confirmed|agreed/i.test(outcome + ' ' + status)) return (find(/commit/i) || stages.find((s) => stageMeans(s) === 'promised'))?.key ?? null;
+  if (/talk|meeting|negotiat|repl(y|ied)|respond|call scheduled/i.test(status)) return (find(/talk/i) || stages.find((s) => stageMeans(s) === 'talks'))?.key ?? null;
   if (/sent|contacted|emailed|called|reached|submitted|applied/i.test(status)) return find(/contact/i)?.key ?? null;
   if (/not assigned|drafting|to ?do|not started|research|prospect|idea/i.test(status)) return stages[0]?.key ?? null;
   return null;

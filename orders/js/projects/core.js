@@ -51,6 +51,12 @@ export function fieldLabel(key, fields = []) {
   return BUILTIN_FIELDS.find(([k]) => k === key)?.[1] || key;
 }
 
+/** Does a form ask for this field already? */
+export const asksFor = (layouts, key) => (layouts || []).some((l) => (l.sections || []).some((s) => (s.fields || []).some((f) => f.key === key)));
+
+/** Does a Space have a button to GatorWire? What its settings say; until somebody chose, by the name of its subsystem. */
+export const linksToWiring = (project, subsystem) => project.settings?.wiring ?? /^(low voltage|battery pack)\b/i.test(subsystem || '');
+
 /**
  * The form for a kind of item: the type's own layout, else the project's, else the standard one (every built-in
  * field, then every custom field that applies to the type). → [{ title, fields: [{ key, required }] }]

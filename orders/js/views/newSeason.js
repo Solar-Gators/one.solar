@@ -14,10 +14,12 @@ import { groupSponsors } from '../sponsorGroups.js';
 import { carsOf } from './sponsors.js';
 import { leftOver, loadSeason } from './financeSeason.js';
 import { unfinished } from '../seasonMath.js';
-import { isInKind, stepOf } from '../ledger.js';
+import { stepOf } from '../ledger.js';
+import { isFundInKind } from '../sponsorMeans.js';
 import { spaceNames } from '../spaceNames.js';
 import { seesBudgets } from '../workflow.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { ACCOUNTS, accountsOf, accountsProblem, accountSettings } from '../seasonAccounts.js';
 import { adminHeader } from './admin.js';
 import { notesHref } from './roleNotes.js';
 import { companyName, dateChip, figures } from '../../../shared/look.js';
@@ -25,12 +27,6 @@ import { companyName, dateChip, figures } from '../../../shared/look.js';
 const STEPS = ['Who is coming back?', "Last season's orders and money", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
 export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
 export const WORK = [['carry', 'Carry on, clear the old dates'], ['archive', 'Archive, can be restored'], ['leave', 'Leave as they are']];
-const ACCOUNTS = [
-  ['supabase', 'Supabase', 'The database. At least 2 people'],
-  ['github', 'GitHub', 'The code. At least 2 people'],
-  ['email', 'Email flow', 'Add the new owner before the old UF account closes'],
-  ['gmail', 'Team Gmail', "In the team's password manager"],
-];
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const select = (attrs, options, value, label) => `<select ${attrs} aria-label="${esc(label)}">${options
   .map(([v, text]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
@@ -50,7 +46,9 @@ export async function renderNewSeason(el, ctx) {
   const open = money ? unfinished(money) : { purchases: [], funds: [] };
   const { season, from, started, people, choices, done } = plan;
   const at = Math.min(7, Math.max(1, Number(params?.parts?.[0]) || (started ? 6 : 1)));
-  const finished = (n) => (n === 5 ? !!started : !!done[n]);
+  const accounts = accountsOf(config.accounts);
+  const toHandOver = accounts.filter((a) => !choices.outside?.[a.key]).length;
+  const finished = (n) => (n === 5 ? !!started : !!done[n] && !(n === 7 && toHandOver));   // an account added later is still to do
   const who = new Map(people.map((p) => [p.id, p]));
   const first = (id) => (who.get(id)?.name || 'Someone').split(' ')[0];
   const leaving = (p) => p.answer === 'graduating' || p.answer === 'leaving';
@@ -81,7 +79,7 @@ export async function renderNewSeason(el, ctx) {
     `${many(plan.spaces.reduce((n, s) => n + s.open, 0), 'open item')}`,
     started ? `Started ${fmtDate(started.at)}` : 'One button, with undo',
     "Budgets, sponsors, what's left",
-    `${ACCOUNTS.filter(([k]) => !choices.outside?.[k]).length || 'No'} accounts to hand over`,
+    toHandOver ? `${many(toHandOver, 'account')} to hand over` : 'No accounts to hand over',
   ];
 
   el.innerHTML = `${takeFlash()}${head}
@@ -427,7 +425,7 @@ export async function renderNewSeason(el, ctx) {
     const { table, funding, funds, sponsors, bought } = money;
     const list = Object.keys(config.workflow?.budgets?.amounts || {}).length;
     const never = money.never - open.purchases.filter((l) => orders.purchases?.[l.purchaseId] === 'move').length - inGroup('approved').filter((r) => (orders.one?.[r.id] || orders.approved) === 'move' && r.season === from).length;
-    const sources = funds.filter((f) => !isInKind(f.kind)).length;
+    const sources = funds.filter((f) => !isFundInKind(f.kind)).length;
     const toCome = Math.max(0, funding.expected - funding.received - open.funds.filter((f) => orders.funds?.[f.id] === 'gone').reduce((t, f) => t + f.toCome, 0));
     const line = (name, value, note = '') => `<div class="ns-keep"><span>${name}${note ? `<span class="muted small">${note}</span>` : ''}</span><strong>${value}</strong></div>`;
     return `<section class="ns-kept"><h4>Kept with ${esc(from)}, as it is on the day you start</h4>
@@ -491,17 +489,58 @@ export async function renderNewSeason(el, ctx) {
     const ticks = { ...(choices.outside || {}) };
     const mine = auth.displayName || 'you';
     box.innerHTML = `<p class="muted">The site can't check these, so each one needs a name and a tick.</p>
-      ${ACCOUNTS.map(([key, name, note]) => row(name, note, select(`data-out="${key}"`, [['', 'Not done'], ['yes', `Done, checked by ${ticks[key]?.by || mine}`]], ticks[key] ? 'yes' : '', name))).join('')}
+      ${accounts.map(({ key, name, note }) => row(esc(name), esc(note), select(`data-out="${key}"`, [['', 'Not done'], ['yes', `Done, checked by ${ticks[key]?.by || mine}`]], ticks[key] ? 'yes' : '', name))).join('')}
+      ${Number(config.schemaVersion) >= 191 ? '<p><button type="button" class="link-btn" id="ns-edit">Edit the list</button></p>' : ''}
       ${go('ns-save', 'Save')}`;
-    const label = () => ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');
+    $('#ns-edit')?.addEventListener('click', editAccounts);
+    const label = () => $('#ns-save') && ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');
     label();
     box.addEventListener('change', () => ((dirty = true), label()));
     act('#ns-save', async () => {
       const value = Object.fromEntries([...box.querySelectorAll('[data-out]')].filter((s) => s.value).map((s) => [s.dataset.out, ticks[s.dataset.out] || { by: mine, at: new Date().toISOString() }]));
-      const all = ACCOUNTS.every(([k]) => value[k]);
+      const all = accounts.every((a) => value[a.key]);
       await api.saveSeasonStep(season, 7, value, all, seen(7));
-      setFlash(all ? 'All four are handed over.' : 'Saved.');
+      setFlash(all ? 'All of them are handed over.' : 'Saved.');
     });
+  }
+  /** The list itself: add, rename, move, remove. Ticks stay with their account. */
+  function editAccounts() {
+    let rows = accounts.map((a) => ({ ...a }));
+    const read = () => box.querySelectorAll('[data-row]').forEach((r, i) => Object.assign(rows[i], { name: r.querySelector('[data-f="name"]').value, note: r.querySelector('[data-f="note"]').value }));
+    const drawRows = (focus) => {
+      box.innerHTML = `${rows.map((r, i) => `<div class="ns-account" data-row>
+          <input type="text" data-f="name" value="${esc(r.name)}" maxlength="60" placeholder="Name" aria-label="Account ${i + 1}">
+          <input type="text" data-f="note" value="${esc(r.note || '')}" maxlength="120" placeholder="Never a password" aria-label="What account ${i + 1} is for">
+          <span><button type="button" class="icon-btn" data-do="up" ${i ? '' : 'disabled'} aria-label="Move account ${i + 1} up">↑</button><button type="button" class="icon-btn" data-do="down" ${i < rows.length - 1 ? '' : 'disabled'} aria-label="Move account ${i + 1} down">↓</button><button type="button" class="icon-btn" data-do="remove" aria-label="Remove account ${i + 1}">✕</button></span></div>`).join('')}
+        <p><button type="button" class="link-btn" data-do="add" ${rows.length < 20 ? '' : 'disabled'}>+ Add an account</button> <button type="button" class="link-btn" data-do="standard">Use the standard list</button></p>
+        <div class="form-actions"><button type="button" class="btn" id="ns-cancel">Cancel</button><button type="button" class="btn btn-primary" id="ns-list">Save the list</button></div>`;
+      if (focus) $(focus)?.focus();
+      $('#ns-cancel').onclick = () => ((dirty = false), releaseGuard(), rerender());
+      act('#ns-list', async () => {
+        read();
+        const wrong = accountsProblem(rows);
+        if (wrong) throw new Error(wrong);
+        await api.updateSettings('accounts', accountSettings(rows));
+        await reloadConfig();
+        setFlash('The list is saved.');
+      });
+    };
+    box.onclick = (e) => {
+      const what = e.target.closest('[data-do]')?.dataset.do;
+      if (!what) return;
+      read();
+      dirty = true;
+      const i = [...box.querySelectorAll('[data-row]')].indexOf(e.target.closest('[data-row]'));
+      if (what === 'add') rows.push({ key: crypto.randomUUID(), name: '', note: '' });
+      else if (what === 'standard') rows = ACCOUNTS.map((a) => ({ ...a }));
+      else {
+        const [r] = rows.splice(i, 1);
+        if (what !== 'remove') rows.splice(i + (what === 'up' ? -1 : 1), 0, r);
+      }
+      drawRows(what === 'add' ? '[data-row]:last-of-type [data-f="name"]' : '');
+    };
+    box.addEventListener('input', () => (dirty = true));
+    drawRows('[data-f="name"]');
   }
 }
 

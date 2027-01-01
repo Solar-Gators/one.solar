@@ -1,5 +1,5 @@
 /**
- * Requests page: this season's requests (or a past season), filterable and sortable.
+ * Requests page: this season's requests (or a past season, or every season), filterable and sortable.
  * Columns, filters and the default sort come from Admin → Lists, layout & Excel (js/listColumns.js).
  * On top: your own requests that need you (from any season). Newcomers start on Home.
  * The address keeps the filters once they're changed (#/requests?status=Approved&subsystem=Battery), so a link opens the
@@ -19,11 +19,12 @@ import { face, vendorTile } from '../../../shared/look.js';
 import { appTitle } from '../../../shared/icons.js';
 
 // Kept while navigating around the app; the filters are also remembered in this browser (listBar.js).
-// season '' means "the current season"; values holds each filter's choice (null: not read from the browser yet).
+// season '' means "the current season", EVERY all of them; values holds each filter's choice (null: not read from the browser yet).
 const state = { season: '', q: '', values: null, sort: null, sortFrom: '', group: null, linked: false, limit: 0, of: '' };
 // a Space's money card asks for several statuses at once: status=@spent, or @sent for everything it counts
 const SEVERAL = { '@spent': ['Ordered or received', ['Ordered', 'Received']], '@sent': ['Sent in, not refused', ['Submitted', 'Approved', 'Ordered', 'Received']] };
 const PAGE = 100;
+const EVERY = 'every';
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** Filters only a link can set: ordered or received together, a subsystem by its id (renamed or not), a list of requests. */
@@ -44,9 +45,9 @@ function linkFilters(query, filters, config, all) {
 /** Everything a search can match: IDs, names, vendors, items, part numbers, ticket #, custom answers. */
 function searchText(r) {
   return [
-    r.request_number, r.title, r.requester, ...r.vendors, ...Object.values(r.data || {}),
+    r.request_number, r.title, r.requester, r.subsystem, r.justification, ...r.vendors, ...Object.values(r.data || {}),
     r.order?.department_order_number,
-    ...r.items.flatMap((i) => [i.item_name, i.part_number, ...Object.values(i.data || {})]),
+    ...r.items.flatMap((i) => [i.item_name, i.part_number, i.product_link, i.notes, ...Object.values(i.data || {})]),
   ]
     .filter(Boolean)
     .join(' ')
@@ -60,14 +61,15 @@ export async function renderRequestList(el, { config, rerender, params }) {
   else if (state.linked) Object.assign(state, { q: '', season: '', values: null });   // back to the list as it was left
   state.linked = linked;
   const numbers = !!query.get('numbers');   // these can be from any season
-  const season = state.season || config.season;
+  const season = state.season || config.season, every = season === EVERY;
   const load = softReads();
-  const [all, seasons, mine, watched, who] = await Promise.all([
-    api.listRequests(null, { standing: true, ...(numbers ? {} : { season }) }),
+  const [all, seasons, mine, watched, who, archive] = await Promise.all([
+    api.listRequests(null, { standing: true, ...(numbers || every ? {} : { season }) }),
     api.listSeasons(),
     load(api.listMyUnfinished(auth.user.id), [], 'your drafts'),
     load(api.listMyWatchedRequestIds(auth.user.id), [], 'which requests you watch'),
     team(),
+    load(api.hasArchive(), false, 'whether there is an archive'),
   ]);
   const watching = new Set(watched);
   const seasonList = [...new Set([config.season, ...seasons])].filter(Boolean).sort().reverse();
@@ -135,17 +137,17 @@ export async function renderRequestList(el, { config, rerender, params }) {
     <div class="page-header">
       <div>
         <h1>${appTitle('orders', 'Requests')}</h1>
-        ${isCurrent && !introText('requests', '') ? '' : `<p class="subtitle">${isCurrent ? introText('requests', '') : `Past season: ${esc(season)}.`}</p>`}
+        ${isCurrent && !introText('requests') ? '' : `<p class="subtitle">${isCurrent ? introText('requests') : every ? 'Every season.' : `Past season: ${esc(season)}.`}</p>`}
       </div>
       <div class="card-actions"><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
     </div>
-    ${pageTabs('requests', 'requests')}
+    ${archive ? pageTabs('requests', 'requests') : ''}
     ${yours.card}${yours.rest.length ? rowList(yours.rest, 'todo', 'Yours to finish') : ''}
-    ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
+    ${isCurrent ? '' : `<div class="alert alert-info small">You're looking at <strong>${every ? 'every season' : esc(season)}</strong>. <a href="#" id="back-current">Back to ${esc(config.season)}</a></div>`}
     ${listBar({
       id: 'requests', views, count, group: groupOptions.length ? { options: groupOptions, value: state.group, usual: usualGroup } : null,
       q: state.q, placeholder: 'Search ID, title, person, vendor, item, part #, ticket #…', filters, values: state.values, searchAttr: 'id="q"',
-      season: seasonList.length > 1 && !numbers ? { name: isCurrent ? '' : season, html: `<select id="season" aria-label="Season">${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` } : null,
+      season: seasonList.length > 1 && !numbers ? { name: isCurrent ? '' : every ? 'Every season' : season, html: `<select id="season" aria-label="Season"><option value="${EVERY}" ${every ? 'selected' : ''}>Every season</option>${seasonList.map((s) => `<option value="${esc(s)}" ${s === season ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select>` } : null,
       extra: `<label class="sheet-only"><span>Sort by</span>${sortSelect(columns, state.sort)}</label>`,
     })}
     <div id="results" class="two-line"></div>`;
@@ -176,7 +178,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
     sheet?.set({ n: filters.filter((f) => state.values[f.key]).length, done: `Show ${rows.length} request${rows.length === 1 ? '' : 's'}` });
     const results = el.querySelector('#results');
     if (!rows.length && state.values.owner === 'mine' && !all.some((r) => r.created_by === auth.user.id) && !words.length) {
-      results.innerHTML = `<div class="empty">You haven't made a request ${isCurrent ? 'this season' : 'in this season'} yet.
+      results.innerHTML = `<div class="empty">You haven't made a request ${isCurrent ? 'this season yet' : every ? 'yet' : 'in this season'}.
         <div><a class="btn btn-sm" href="#/new">+ New request</a></div></div>`;
       return;
     }
@@ -185,7 +187,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
       requestTable(
         sorted.slice(0, state.limit),
         (state.group === 'status' ? statusSaidAbove : withReceive)(columns, sorted.slice(0, state.limit), config),
-        all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New request”.' : 'No requests in this season.',
+        all.length ? 'No requests match these filters.' : isCurrent ? 'No requests yet this season. Create one with “New request”.' : every ? 'No requests yet.' : 'No requests in this season.',
         state.sort,
         grouping(rows)
       ) + (rows.length > state.limit ? `<p class="center"><button type="button" class="btn" id="more">Show ${Math.min(PAGE, rows.length - state.limit)} more</button></p>` : '');

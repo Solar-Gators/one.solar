@@ -46,7 +46,6 @@ test('the source was read: routes, Admin pages and permissions', () => {
 
 test('every Admin and Orders settings page is on the list, for the same people', () => {
   for (const t of TABS) {
-    if (t.key === 'apps') continue;   // that page only links to the others
     const address = t.key === 'users' ? 'people/#/people' : `${t.group === 'Orders' ? 'orders/#/settings/' : 'admin/#/admin/'}${['lists', 'page', 'exports'].includes(t.key) ? 'display' : t.key}`;
     const s = SETTINGS.find((x) => x.href === address);
     assert.ok(s, `"${t.label}" (${address}) is missing from shared/settings-list.js`);
@@ -65,7 +64,7 @@ test('every other settings page is on the list: Inventory, Events, Workbench, Ev
     assert.ok(at(new RegExp(`^evals/#/${page}$`)), `Solar Evals → ${page}`);
   }
   // A page whose address says it's settings must be on the list too, so a new one can't be forgotten.
-  const known = /^\^\\\/(admin\\\/(settings|apps)|settings|\(\?:admin\|settings\)|admin\\\/\(|admin)(\$|\\\/|\()/;
+  const known = /^\^\\\/(admin\\\/settings|settings|\(\?:admin\|settings\)|admin\\\/\(|admin)(\$|\\\/|\()/;
   for (const r of ROUTES.filter((x) => /setup|settings|admin|kinds|templates/.test(x.source) && !/redirect/.test(x.source))) {
     if (known.test(r.source) && !SETTINGS.some((s) => r.test(s.href.split('#')[1]?.split('?')[0] || ''))) continue;
     if (/events\\\/s\\\//.test(r.source)) continue;   // one schedule's own page
@@ -79,6 +78,7 @@ test('every address on the list exists', () => {
     assert.ok(existsSync(new URL(`../${folder}index.html`, import.meta.url)), `${s.name}: no page at ${folder}`);
     const path = hash.split('?')[0];
     if (folder === 'evals/') assert.ok(evals.includes(`a === "${path.slice(1)}"`), `${s.name}: evals has no ${path}`);
+    else if (folder === 'gatorwire/') assert.ok(read('gatorwire/addon/team.js').includes(`'#${path}'`), `${s.name}: GatorWire has no #${path}`);
     else if (folder === 'sgaa/') assert.match(path, /^\/manage(\/alumni)?$/);
     else assert.ok(ROUTES.some((r) => r.test(path)), `${s.name}: nothing opens at ${path}`);
   }

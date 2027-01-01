@@ -15,7 +15,7 @@ test('the page\'s main button is in the top bar, and follows the page and the pe
   await open(page, '/orders/#/requests', '.list-bar');
   await expect(btn).toHaveText('New request');
   await expect(page.locator('main [data-main]')).toBeHidden();
-  await page.evaluate(() => { location.hash = '#/archive'; });   // nothing to make there
+  await page.evaluate(() => { location.hash = '#/export'; });   // nothing to make there
   await expect(btn).toHaveText('Create');
   await expect(more).toBeHidden();
   await page.evaluate(() => { location.hash = '#/requests'; });

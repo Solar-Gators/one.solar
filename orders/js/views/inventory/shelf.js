@@ -1,7 +1,7 @@
 /**
  * Inventory's first page: what we have, with big − and + buttons. Made for someone in the shop with a phone and no
  * time: one tap takes one out, one tap puts one in, Undo fixes a slip. What's low or out comes first, and orders on
- * their way are above it: what arrived first, the rest folded to one line. The detailed tools (lots, moves, counts, reports) are on the other tabs.
+ * their way are above it: what arrived first, the rest folded to one line, and after what runs low, what has a batch that expires or isn't good. The detailed tools (lots, moves, counts, reports) are on the other tabs.
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
@@ -11,12 +11,12 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { isLead, pageLayout } from '../../pageLayout.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
-import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, pictureOf, orderedThatFit } from '../../inventory/simple.js';
+import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, batchWords, batchesToSay, pictureOf, orderedThatFit } from '../../inventory/simple.js';
 import { placesOf, drawingSvg } from '../../inventory/places.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks, attributionFields, bindAttribution, myStart } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
-import { addItemDialog, editItemDialog } from './itemDialog.js';
+import { addHere, editItemDialog } from './itemDialog.js';
 import { arriveDialog, arrivedMessage } from './arrive.js';
 import { confirmRestock } from './restock.js';
 import { presetsLeft } from '../../inventory/presets.js';
@@ -25,7 +25,7 @@ import { downloadWorkbook, catalogSheet, stockSheet, lowStockSheet, fileDate } f
 const VIEW = 'onesolar:inv-view';
 const GENERAL = { use_for: 'general', division_id: null, subsystem_id: null };
 const isoDay = (d) => d.toLocaleDateString('en-CA');
-const LOW = 'Running low or out';
+const LOW = 'Running low or out', CHECK = 'Batches to check';
 const RANK = { out: 0, low: 1, ok: 2 };
 
 // ---- What is still being saved. Kept for the whole visit: the page is drawn again while someone goes on tapping. ----
@@ -71,7 +71,8 @@ export async function renderInvShelf(el, ctx) {
     .sort((x, y) => RANK[levelOf(x).key] - RANK[levelOf(y).key] || x.name.localeCompare(y.name));   // kept while they tap: rows don't jump
   shownItems = items;
   const chem = new Set(items.filter((i) => isChemical(i, catName.get(i.category_id))).map((i) => i.id));
-  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
+  const toCheck = new Set((b.overview.lots || []).map((l) => l.item_id));   // a batch that expired, expires soon, is due for a test or isn't good
+  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? toCheck.has(i.id) ? CHECK : catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
   const isLow = (i) => levelOf(i).key !== 'ok';
 
   // On the way, and what Orders says arrived but nobody put into inventory (so nothing slips past).
@@ -146,13 +147,16 @@ export async function renderInvShelf(el, ctx) {
     if (!ids.length && putInto(i, stock)) ids.push(putInto(i, stock));
     return ids.map((id) => b.locById.get(id)?.name || b.locById.get(id)?.code).filter(Boolean).slice(0, 2).join(', ');
   };
+  const firstExpiry = (i) => stock.filter((s) => s.item_id === i.id && s.lot_id && Number(s.qty) > 0).map((s) => lotById.get(s.lot_id)?.expires_on).filter(Boolean).sort()[0];
   const expiryOf = (i) => {
-    const left = stock.filter((s) => s.item_id === i.id && s.lot_id && Number(s.qty) > 0).map((s) => lotById.get(s.lot_id)?.expires_on).filter(Boolean).sort()[0];
+    const left = firstExpiry(i);
     if (!left) return '';
     const days = Math.round((Date.parse(left) - Date.parse(today)) / 86400000);
     if (days < 0) return `<span class="shelf-warn">expired ${esc(fmtDate(left))}</span>`;
     return days <= Number(b.settings.expiryWarnDays || 30) ? `<span class="shelf-warn">expires ${esc(fmtDate(left))}</span>` : `expires ${esc(fmtDate(left))}`;
   };
+  /** What its batches to check say that its date doesn't: damaged, due for a test, a second batch with another date. */
+  const batchesOf = (i) => batchesToSay((b.overview.lots || []).filter((l) => l.item_id === i.id), () => firstExpiry(i)).map((l) => `<span class="shelf-warn">${esc(plainQty(l.qty, i.unit))} ${esc(batchWords(l, today, fmtDate))}</span>`);
   /** Its photo, over the icon for what it is (which stays when the photo can't be loaded). */
   const pictureHtml = (i) => {
     const photo = /^https:/i.test(i.image_url || '') && safeHref(i.image_url);
@@ -170,7 +174,7 @@ export async function renderInvShelf(el, ctx) {
     const l = levelOf(i);
     const have = Number(i.available) || 0;
     const r = runs.get(i.id);
-    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : '',
+    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), ...batchesOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : '',
       l.coming ? 'more on the way' : l.key !== 'ok' ? `<button type="button" class="link-btn" data-order="${esc(i.id)}" aria-label="Order ${esc(i.name)}">Order</button>` : ''].filter(Boolean);
     return `<li class="shelf-row is-${l.key}" data-id="${esc(i.id)}">
       ${pictureHtml(i)}
@@ -214,8 +218,8 @@ export async function renderInvShelf(el, ctx) {
     const rows = shown();
     const ordered = q ? onOrder() : [];
     const names = new Set(rows.map((i) => group.get(i.id)));
-    const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW));
-    const heads = [LOW, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, 'Everything else'].includes(g)).sort(), 'Everything else'];
+    const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW) && !names.has(CHECK));
+    const heads = [LOW, CHECK, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, CHECK, 'Everything else'].includes(g)).sort(), 'Everything else'];
     list.innerHTML = rows.length ? (plainList ? rows.map(row).join('') : view === 'low' ? headHtml(LOW) + rows.map(row).join('') : heads.map((g) => {
       const mine = rows.filter((i) => group.get(i.id) === g);
       return mine.length ? headHtml(g) + mine.map(row).join('') : '';
@@ -416,12 +420,13 @@ export async function renderInvShelf(el, ctx) {
   };
 
   draw();
-  el.querySelector('[data-new]')?.addEventListener('click', async () => {
-    const r = await addItemDialog(b);
-    if (!r) return;
-    await refresh(ctx);
-    toast(`${r.name} added to inventory.`);
-  });
+  el.querySelector('[data-new]')?.addEventListener('click', () => addHere(b, {}, () => refresh(ctx)));
+  if (ctx.params.adding) {   // #/inventory/items/new, from any page: the form over the first page, which is where closing it leaves them
+    const start = ctx.params.query;
+    ctx.params = { ...ctx.params, adding: false, query: new URLSearchParams() };
+    history.replaceState(history.state, '', '#/inventory');
+    addHere(b, { name: start?.get('name') || '', mpn: start?.get('mpn') || '', qty: start?.get('qty') || 1 }, () => refresh(ctx));
+  }
   /** The search is in the address, so it's still there after an item is changed, or on the way back. */
   const keepAddress = (back = false) => {
     const p = new URLSearchParams(ctx.params.query);

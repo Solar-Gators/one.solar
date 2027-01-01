@@ -23,7 +23,7 @@ import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js'
 import { budgetBar } from '../budgetBar.js';
 import { orderRecord } from '../recordPage.js';
 import { pressToChange } from '../logoPages.js';
-import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
+import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, near } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
 import { inv } from '../inventory/api.js';
 import { fmtNum } from '../inventory/core.js';
@@ -553,7 +553,7 @@ function budgetNote(r, config, budget, { short = false } = {}) {
   if (budget.unknown) return `<div class="budget-note is-near" role="alert" data-missed>Couldn't check the budget. Try again before you decide. ${TRY_AGAIN}</div>`;
   const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
-  return budgetBar(budget, r.status === STATUS.SUBMITTED ? r.total : 0, { near: NEAR, short, moreHtml: blocks && !short ? '<p>To approve it anyway, add a note below saying why.</p>' : '' });
+  return budgetBar(budget, r.status === STATUS.SUBMITTED ? r.total : 0, { near: near(), short, moreHtml: blocks && !short ? '<p>To approve it anyway, add a note below saying why.</p>' : '' });
 }
 
 /** Whoever asked for it can stop it themself (179), unless cancelFacts() says why it's too late. The Treasurer has the fuller box anyway. */
@@ -812,18 +812,19 @@ function treasurerNotesCard(r, purchase) {
 }
 
 /** The Treasurer: delete a request entirely, e.g. an accidental duplicate (025). */
-function deleteCard(r, config) {
+function deleteCard(r, config, purchase) {
   if (!auth.can('request.order') || Number(config.schemaVersion) < 25) return '';
+  const counted = purchase || [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED, STATUS.CANCELLED].includes(r.status);
+  if (counted && /^\d{4}-\d{4}$/.test(r.season) && r.season < config.season) return `<section class="card delete-card"><p class="muted small">${esc(`${r.request_number} counts in ${r.season}, which has ended, so it can't be deleted.`)}</p></section>`;
   return `<section class="card delete-card">
     <details>
       <summary class="danger-link">Delete this request…</summary>
-      <p class="muted small">For duplicates and requests made by mistake. It's removed for everyone, with its items, history and files.
-        A copy is kept (Queue › To order &amp; deliveries › Deleted requests).</p>
+      <p class="muted small">For duplicates and requests made by mistake. It goes to <a href="${esc(appUrl('inbox/#/deleted'))}">Recently deleted</a>, where you can put it back for 90 days.</p>
       <form id="purge-form" novalidate>
         <div class="field"><label for="p-reason">Why? <span class="req">*</span></label>
           <input id="p-reason" data-typing="~${esc(r.id)}:p-reason" name="reason" maxlength="500" placeholder="e.g. Duplicate of SG-014"></div>
         <div id="purge-errors"></div>
-        <button type="submit" class="btn btn-danger btn-block">Delete ${esc(r.request_number)} for good</button>
+        <button type="submit" class="btn btn-danger btn-block">Delete ${esc(r.request_number)}</button>
       </form>
     </details>
   </section>`;
@@ -932,7 +933,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div id="request-files"></div>
         ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
         ${isLead() && !r.trip_id ? ownerCard(r, people, names) : ''}
-        ${deleteCard(r, config)}
+        ${deleteCard(r, config, purchase)}
       </aside>
     </div>`;
 
@@ -1152,7 +1153,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       reason.classList.add('is-invalid');
       return reason.focus();
     }
-    if (!(await ask({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}" for good?`, text: 'It disappears for everyone, with its items, history and files.', ok: 'Delete request', danger: true }))) return;
+    if (!(await ask({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}"?`, text: 'It disappears for everyone. You can put it back for 90 days.', ok: 'Delete request', danger: true }))) return;
     e.target.querySelector('button').disabled = true;
     try {
       await api.purgeRequest(r.id, reason.value);

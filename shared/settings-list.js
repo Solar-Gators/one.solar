@@ -54,6 +54,7 @@ export const SETTINGS = [
     words: ['users', 'accounts', 'members', 'accept', 'new member', 'let someone in', 'waiting to join', 'join', 'guest', 'give a role', 'make someone an admin', 'admin access', 'who has admin', 'remove someone', 'delete an account', 'kick', 'deactivate', 'graduate', 'graduated', 'alumni', 'left the team', 'reactivate', 'email address of a person', 'promote', 'treasurer', 'chief engineer',
       'put someone on', 'join brakes', 'suspension lead', 'subsystem lead', 'team lead', 'who leads', 'make someone a lead', 'put someone in a subsystem', 'move a person', 'teams', 'team members', 'roster', 'assign to a team'],
     spots: [
+      { line: 'When "No subsystem yet" shows (under ⋯)', words: ['no subsystem yet', 'without a subsystem', 'needs attention'], need: ['users.manage'] },
       { line: 'People who asked to join', href: 'people/#/people?show=waiting', words: ['waiting to join', 'who wants to join', 'accept a new member'], need: ['users.manage'] },
       { line: 'People who left the team or graduated', href: 'people/#/people?who=former', words: ['former member', 'former members', 'bring someone back', 'reactivate'], need: ['users.manage'] },
       { line: 'Who was given or lost a role, and when', href: 'people/#/people?show=changes', spot: 'role-changes', words: ['role changes', 'who changed a role', 'log of roles'], need: ['users.manage'] },
@@ -66,6 +67,7 @@ export const SETTINGS = [
       { line: 'Who can do this? Type what, or a name', spot: 'who-can', words: ['who can', 'who is allowed', 'what can someone do', 'who has access'] },
       { line: 'Add, rename or delete a role', spot: 'roles', words: ['add a role', 'delete a role', 'create a position'], need: ['roles.edit'] },
       { line: 'Tick what each role may do', spot: 'permissions', words: ['give access', 'take away access', 'change permissions'], need: ['roles.edit'] },
+      { line: "What each role does in its first week", spot: 'roles', words: ['first week', 'onboarding', 'help for new members', 'getting started'], need: ['roles.edit'] },
     ] },
 
   // ---- Season & car ----
@@ -80,7 +82,8 @@ export const SETTINGS = [
       { line: 'When this season started', spot: 'season-card', words: ['season start', 'start date', 'season started'] },
     ] },
   { id: 'new-season', name: 'New season', line: 'The seven steps, once a year', group: 'season', app: 'Admin', href: 'admin/#/admin/new-season', need: ['seasons.manage'],
-    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'] },
+    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'],
+    spots: [{ line: 'The accounts to hand over', href: 'admin/#/admin/new-season/7', words: ['accounts to hand over', 'supabase account', 'github account', 'team gmail', 'passwords of the team'] }] },
   { id: 'cars', name: 'Car cycles', line: 'Add the next car', group: 'season', app: 'Workbench', href: 'projects/#/projects/all', need: ['projects.create', 'projects.manage'],
     words: ['car', 'cars', 'new car', 'add a car', 'vehicle', 'next car', 'which car'] },
 
@@ -104,6 +107,7 @@ export const SETTINGS = [
       { line: 'The title, text and links on the sign-in page', spot: 'signin-title', words: ['login page text', 'sign in page', 'login page', 'words under the picture', 'links at the bottom'] },
       { line: 'The message on the sign-in page', spot: 'signin-msg', words: ['welcome message', 'sign in message'] },
       { line: "Your team's own words on the Help page", spot: 'help-text', words: ['help page', 'instructions', 'guide', 'faq'] },
+      { line: "A line under a page's title", spot: 'intros', words: ['page intro', 'subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
     ] },
   { id: 'home', name: 'Home screen', line: 'Cards, links and their order', group: 'look', app: 'Admin', href: 'admin/#/admin/home', need: ['site.customize'],
     words: ['front page', 'add a link', 'add an app', 'cards', 'start page', 'sidebar', 'menu', 'hide an app', 'app order', 'drive folder', 'landing page', 'dashboard'] },
@@ -115,8 +119,6 @@ export const SETTINGS = [
     ] },
   { id: 'logos', name: 'Logos and icons', line: 'Pictures of vendors, sponsors and funding', group: 'look', app: 'Admin', href: 'admin/#/admin/logos', need: ['site.admin'],
     words: ['vendor logo', 'sponsor logo', 'company logo', 'shop picture', 'vendor icon', 'funding icon', 'piggy bank', 'add a logo', 'change a logo', 'spelling of a vendor'] },
-  { id: 'intros', name: 'Page intros', line: 'The line under a page title', group: 'look', app: 'Admin', href: 'admin/#/admin/intros', need: ['site.customize'],
-    words: ['subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
 
   // ---- Orders ----
   { id: 'fields', name: 'Request form', line: 'The questions people fill in', group: 'orders', app: 'Orders', href: 'orders/#/settings/fields', need: ['settings.edit'],
@@ -131,6 +133,7 @@ export const SETTINGS = [
       { line: 'One vendor on each request', spot: 's-one-vendor', words: ['vendor', 'one vendor', 'supplier', 'shop', 'several vendors', 'store'] },
       { line: 'Shipping cost on the request', spot: 's-shipping', words: ['shipping', 'delivery cost', 'postage'] },
       { line: 'Ask for the order number', spot: 's-order-number', words: ['order number', 'confirmation number', 'receipt number'] },
+      { line: 'When an order is late, and when a date turns amber', spot: 'order-warnings', words: ['late delivery', 'needed soon', 'when is an order late', 'warning', 'amber', 'yellow date'] },
     ] },
   { id: 'workflow', name: 'Approval rules', line: 'Who approves what, over how much', group: 'orders', app: 'Orders', href: 'orders/#/settings/workflow', need: ['workflow.edit'],
     words: ['orders above', 'over 1000', 'two people approve', 'both have to approve', 'approve', 'who approves', 'approval', 'approver', 'sign off', 'limit', 'amount', 'over 500', 'needs approval', 'auto approve', 'skip approval', 'spending limit', 'second approval'] },
@@ -148,7 +151,8 @@ export const SETTINGS = [
 
   // ---- Finances & sponsors ----
   { id: 'budget', name: 'Budget', line: 'Budget lines and their amounts', group: 'money', app: 'Finances', href: 'finances/#/finances/edit-budgets', need: ['finances.edit'], and: ['request.order', 'workflow.edit'],
-    words: ['budget', 'budget lines', 'money', 'amount for a subsystem', 'budget category', 'how much can we spend', 'limit', 'funds', 'move money'] },
+    words: ['budget', 'budget lines', 'money', 'amount for a subsystem', 'budget category', 'how much can we spend', 'limit', 'funds', 'move money'],
+    spots: [{ line: 'When a budget is nearly used up, and a reason for going over', spot: 'budget-settings', words: ['budget warning', 'nearly used up', '80 percent', 'over budget', 'written reason'] }] },
   { id: 'trips', name: 'Competitions', line: 'What people buy themselves there, and who is owed what', group: 'money', app: 'Finances', href: 'finances/#/finances/trips', need: ['finances.edit'],
     words: ['competition', 'trip', 'receipts', 'i bought something', 'team card', 'approval on a trip', 'paid back', 'reimbursement'] },
   { id: 'steps', name: 'Purchasing steps', line: "The department's steps, from sent to paid", group: 'money', app: 'Finances', href: 'finances/#/finances/purchases', spot: 'edit-steps', need: ['finances.edit'],
@@ -173,13 +177,14 @@ export const SETTINGS = [
   { id: 'locations', name: 'Shop locations', line: 'Rooms, cabinets, shelves, bins', group: 'apps', app: 'Inventory', href: 'inventory/#/inventory/setup/locations', need: ['inventory.manage'],
     words: ['shelf names', 'shelves', 'rename a shelf', 'location', 'locations', 'shelf', 'cabinet', 'bin', 'drawer', 'room', 'where parts are kept', 'storage', 'toolbox'] },
   { id: 'counting', name: 'Counting parts', line: 'How often to count, and who checks', group: 'apps', app: 'Inventory', href: 'inventory/#/inventory/setup/settings', need: ['inventory.manage'],
-    words: ['count', 'counts', 'counting', 'how often to count', 'stock take', 'inventory settings', 'recount', 'expiry', 'expired parts', 'lots'] },
+    words: ['count', 'counts', 'counting', 'how often to count', 'stock take', 'inventory settings', 'recount', 'expiry', 'expired parts', 'lots'],
+    spots: [{ line: 'When a part says "Low soon"', spot: 'stock-warnings', words: ['low soon', 'running low', 'stock warning', 'low stock'] }] },
   { id: 'part-categories', name: 'Part categories', line: 'Fasteners, wire, bearings…', group: 'apps', app: 'Inventory', href: 'inventory/#/inventory/setup/categories', need: ['inventory.manage'],
     words: ['part types', 'kinds of parts', 'categories', 'inventory categories', 'sort parts'] },
   { id: 'inv-import', name: 'Import parts', line: 'Bring in parts from a spreadsheet', group: 'apps', app: 'Inventory', href: 'inventory/#/inventory/setup/import', need: ['inventory.manage'],
     words: ['upload part list', 'part list', 'parts list', 'import inventory', 'upload parts', 'spreadsheet of parts', 'excel', 'bulk add'] },
-  { id: 'eval-questions', name: 'Questionnaires', line: 'The questions of a self-eval', group: 'apps', app: 'Solar Evals', href: 'evals/#/questions', need: ['evals.templates', 'evals.write'],
-    words: ['self eval questions', 'questionnaire', 'survey', 'questions before an eval'] },
+  { id: 'eval-questions', name: 'Questionnaires', line: 'The questions of a self-eval, and the standard ones', group: 'apps', app: 'Solar Evals', href: 'evals/#/questions', need: ['evals.templates', 'evals.write'],
+    words: ['self eval questions', 'questionnaire', 'survey', 'questions before an eval', 'default questions', 'standard questions'] },
   { id: 'eval-assign', name: 'Who evaluates whom', line: 'By position, or for one person', group: 'apps', app: 'Solar Evals', href: 'evals/#/assign', need: ['evals.assign'],
     words: ['assign evaluators', 'evaluator', 'eval chart', 'who does my eval', 'change evaluator'] },
   { id: 'kinds', name: 'Kinds of work', line: 'Task, test, design review… and their fields', group: 'apps', app: 'Workbench', href: 'projects/#/projects/kinds', need: ['projects.kinds', 'projects.manage'],
@@ -187,11 +192,14 @@ export const SETTINGS = [
   { id: 'templates', name: 'Workbench templates', line: 'What a new Space starts with', group: 'apps', app: 'Workbench', href: 'projects/#/projects/templates', need: ['projects.create', 'projects.manage'],
     words: ['template', 'project template', 'space template', 'workflow template', 'starting columns', 'board columns'] },
   { id: 'spaces', name: 'Spaces', line: 'A new Space, or the settings of one', group: 'apps', app: 'Workbench', href: 'projects/#/projects/all', need: ['projects.create', 'projects.manage'],
-    words: ['new space', 'project settings', 'add a project', 'space settings', 'who is in a space', 'workbench'] },
+    words: ['new space', 'project settings', 'add a project', 'space settings', 'who is in a space', 'workbench'],
+    spots: [{ line: 'When a Space says "Update missing" (under ⋯)', words: ['update missing', 'space update', 'how often to post an update'], need: ['projects.manage'] }] },
   { id: 'sgaa', name: 'Alumni pages', line: 'What the team needs, updates, events, contacts', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage', need: ['sgaa.edit'],
     words: ['alumni', 'alumni page', 'sgaa', 'alumni needs', 'alumni news', 'alumni contacts'] },
   { id: 'sgaa-alumni', name: 'Approve alumni', line: 'People who signed up as an alum', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage/alumni', need: ['sgaa.alumni'],
     words: ['alumni', 'accept an alum', 'alumni waiting', 'graduates'] },
+  { id: 'gatorwire', name: 'Who can edit the wiring', line: 'The divisions that may change GatorWire', group: 'apps', app: 'GatorWire', href: 'gatorwire/#access', need: ['site.admin'],
+    words: ['gatorwire', 'wiring', 'who can edit', 'wire diagram', 'harness', 'electrical'] },
 
   // ---- Behind the scenes ----
   { id: 'diagnostics', name: 'Diagnostics', line: 'Errors and problem reports', group: 'behind', app: 'Admin', href: 'admin/#/admin/diagnostics', need: ['site.admin'],
@@ -205,6 +213,7 @@ export const SETTINGS = [
       { line: 'The most any AI may do', spot: 'ai-limit', words: ['ai limits', 'read only ai'] },
       { line: 'Which apps an AI may use', spot: 'ai-apps', words: ['ai apps', 'hide finances from ai'] },
       { line: 'Who has connected an AI', spot: 'ai-who', words: ['who uses ai', 'connected ais', 'disconnect ai'] },
+      { line: 'How to connect each AI', spot: 'ai-steps', words: ['ai steps', 'connect chatgpt', 'connect claude', 'add an ai', 'ai instructions'] },
     ] },
   { id: 'history', name: 'History', line: 'Earlier versions of every setting', group: 'behind', app: 'Admin', href: 'admin/#/admin/history', need: ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'],
     words: ['undo', 'go back', 'restore', 'earlier version', 'who changed', 'revert', 'log', 'previous settings', 'audit'] },

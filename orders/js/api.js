@@ -922,16 +922,9 @@ export const api = {
     return to || 'Approved';
   },
 
-  /** The Treasurer: delete a request entirely (a duplicate, a mistake). A copy is kept (025). */
+  /** The Treasurer: delete a request (a duplicate, a mistake). It goes to Recently deleted with its files (192). */
   async purgeRequest(id, reason) {
-    const paths = unwrap(await supabase.rpc('purge_request', { p_id: id, p_reason: reason })) || [];
-    if (paths.length) await supabase.storage.from('attachments').remove(paths).catch(() => {}); // its files
-  },
-
-  /** Requests deleted entirely, newest first (Treasurer / admins), or null before 025. */
-  async listDeletedRequests() {
-    return unwrapOr(null, await supabase.from('deleted_requests')
-      .select('id, request_number, title, status, total, reason, deleted_by_name, deleted_at').order('deleted_at', { ascending: false }).limit(50));
+    unwrap(await supabase.rpc('purge_request', { p_id: id, p_reason: reason }));
   },
 
   /** Mark items arrived (or not). Returns how many haven't arrived yet (025). */
@@ -955,6 +948,11 @@ export const api = {
   },
 
   // ---- Archive & import -----------------------------------------------------
+
+  /** Were old spreadsheets imported? Then Requests has an Archive tab. */
+  async hasArchive() {
+    return unwrap(await supabase.from('archive_imports').select('id').limit(1)).length > 0;
+  },
 
   async listArchiveImports() {
     return unwrap(await supabase.from('archive_imports').select('*').order('season', { ascending: false }).order('imported_at'));
@@ -1162,6 +1160,10 @@ export const api = {
   /** Saved versions of settings and permissions, newest first. */
   async listSettingsHistory(limit = 150) {
     return unwrap(await supabase.from('settings_history').select('*').order('id', { ascending: false }).range(0, limit - 1));
+  },
+  /** 191: { now, then }: what a version would put back. */
+  async settingsVersionChange(id) {
+    return unwrap(await supabase.rpc('settings_version_change', { p_id: id }));
   },
   async restoreSettingsVersion(id) {
     unwrap(await supabase.rpc('restore_settings_version', { p_id: id }));

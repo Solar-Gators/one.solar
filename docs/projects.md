@@ -122,7 +122,7 @@ starts or stops leading sees it within half an hour, like the side menu.
   aren't shown.
 - **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Overview and on its card in
   Spaces (point at it to see when it's from). Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
-  After 14 days without one the card says "Update missing"; nobody gets a message about it.
+  After 14 days without one the card says "Update missing" (**⋯ → When "Update missing" shows…** on Spaces changes the 14); nobody gets a message about it.
 
 ### An item
 
@@ -360,7 +360,7 @@ and key start as Build and MAKE.
 - *Work types → Form & fields* opens that type's form with the Space's unused fields beside it. Click a field to add
   it to the last section, or use *New field* to make one there (it's ticked for that type). Nothing is kept until
   *Save this form*. The full Forms page and the All fields list are still there for bulk work.
-- *Settings → Tabs and planning* hides tabs the Space doesn't use (a hidden tab still opens from a link). *Settings → Dates → Phases* are
+- *Settings → Tabs and planning* hides tabs the Space doesn't use (a hidden tab still opens from a link), and turns the button to GatorWire on or off (until then, Low Voltage and Battery Pack have it). *Settings → Dates → Phases* are
   named date ranges (Design, Build, Test) shaded on the timeline; they never move items.
 - An item's *+ Link a record* picks the kind of record inside one dialog (only the kinds your role can link). Events and
   sponsors list the items linked to them under *Related*.
@@ -397,7 +397,7 @@ and key start as Build and MAKE.
 
 ## Car cycles
 
-A car cycle (Car 7, Car 8…) has a name, an optional vehicle, start and end dates, and one of them is the **current
+A car cycle (Car 7, Car 8…) has a name, start and end dates, and one of them is the **current
 car**. Every Space belongs to one; Spaces made before there were car cycles count as the current car's.
 
 - **The switcher** at the top of Workbench, the team Timeline, Boards, Calendar, All work and Dashboards shows one

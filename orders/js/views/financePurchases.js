@@ -312,8 +312,7 @@ export function drawPurchases(box, s) {
       <div class="card fp-card"><table class="fp-table is-buys"></table></div>
       <aside class="card ledger-panel fin-panel" id="ledger-panel" aria-label="The picked purchase" hidden></aside>
     </div>
-    <div data-several-host></div>
-    ${s.over ? '' : '<p class="hint">Requests show up here once they\'re approved. "Add a purchase" is for anything bought outside the site.</p>'}`;
+    <div data-several-host></div>`;
 
   bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: drawList });
   const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);

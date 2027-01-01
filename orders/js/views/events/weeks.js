@@ -6,7 +6,7 @@ import { esc } from '../../ui.js';
 import { icon } from '../../../../shared/icons.js';
 import { threeWeeks } from '../../events/weeks.js';
 import { dayKey, dayText, timeText, formDialog } from './kit.js';
-import { kindIcon } from './row.js';
+import { categoryPicture } from '../../events/pictures.js';
 
 /** How a day is drawn, in the key's words. The first three are always in the key, "open" only when there is one. */
 const LOOKS = [['going', 'you\'re going'], ['ask', 'not answered'], ['no', 'can\'t make it'], ['open', '']];
@@ -16,7 +16,7 @@ const longDay = (d) => d.toLocaleDateString('en-US', { weekday: 'long', month: '
 const whenWords = (m, day) => (dayKey(m.e.starts_at) === day.key ? `at ${timeText(m.e.starts_at)}` : `since ${dayText(m.e.starts_at)}`);
 const says = (m, day) => `${m.title} ${whenWords(m, day)}, ${m.words}`;
 
-const chip = (b, m) => `<span class="ev-wk-chip is-${m.look}">${icon(m.e.kind === 'shift' ? 'people' : kindIcon(b.categoryById.get(m.e.category_id)?.name || ''), 13)}<span>${esc(m.title)}</span></span>`;
+const chip = (b, m) => `<span class="ev-wk-chip is-${m.look}">${icon(m.e.kind === 'shift' ? 'people' : categoryPicture(b.categoryById.get(m.e.category_id)), 13)}<span>${esc(m.title)}</span></span>`;
 
 function dayHtml(b, day) {
   const { items } = day;

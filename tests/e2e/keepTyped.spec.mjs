@@ -211,9 +211,9 @@ test('Leaving a half-filled inventory item or alumni form asks first; an untouch
     await expect(page.locator(landmark).first()).toBeVisible();
   };
   await open(page, '/inventory/#/inventory/items', '#app h1');
-  await asks('#/inventory/items/new', '#/inventory/items', '[data-form] [name="name"]', '#app h1');
+  await asks('#/inventory/items/new/details', '#/inventory/items', '[data-form] [name="name"]', '#app h1');
   // saved: it goes to the item without asking
-  await go('#/inventory/items/new');
+  await go('#/inventory/items/new/details');
   await expect(page.locator('[data-form]')).toBeVisible();
   const size = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });   // as wide as a phone: a question in the middle of it is on the screen

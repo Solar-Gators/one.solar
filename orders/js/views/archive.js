@@ -1,11 +1,9 @@
 /**
- * Archive: past seasons, searchable. Two sources, shown together:
- *   • old order sheets imported from Excel (click a row to see every original column)
- *   • requests made in this app in earlier seasons (click a row to open the request)
- * Imports and the season rollover are in Admin → Team → Team & season.
+ * Archive: old order sheets imported from Excel, searchable (click a row to see every original column). A tab on Requests
+ * once something was imported (Orders → Settings → Import old orders); without any, its address opens Requests with every
+ * season. Requests made on this site stay on Requests: View → Season.
  */
 import { api } from '../api.js';
-import { auth } from '../auth.js';
 import { esc, fmtMoney, listDate, introText, pageTabs } from '../ui.js';
 import { listBar, bindListBar, rememberedFilters, setListCount } from '../listBar.js';
 import { vendorTile } from '../../../shared/look.js';
@@ -14,53 +12,19 @@ import { vendorTile } from '../../../shared/look.js';
 const filters = { q: '', values: null };   // kept while navigating around the app; the filters are also remembered (listBar.js)
 const PAGE = 200;
 
-/** One archive row per item of a past-season request, shaped like an imported sheet row (drafts left out). */
-function fromRequests(requests) {
-  return requests.filter((r) => r.status !== 'Draft').flatMap((r) =>
-    (r.items.length ? r.items : [{}]).map((i, idx) => ({
-      id: `app-${r.id}-${idx}`,
-      app: true,
-      request_number: r.request_number,
-      season: r.season,
-      order_date: (r.created_at || '').slice(0, 10),
-      requester: r.requester,
-      subteam: r.subsystem,
-      item: i.item_name || r.title,
-      vendor: i.vendor || '',
-      title: r.title,
-      cost: i.item_total ?? null,
-      status: r.status,
-      ticket: r.order?.department_order_number || '',
-      _search: [r.request_number, r.title, r.requester, r.subsystem, r.justification, r.status, r.order?.department_order_number,
-        i.item_name, i.vendor, i.part_number, i.product_link, i.notes, ...Object.values(r.data || {}), ...Object.values(i.data || {})]
-        .filter(Boolean).join(' ').toLowerCase(),
-    }))
-  );
-}
+/** Who sold it: the old sheet's own Vendor column. */
+const vendorOf = (r) => Object.entries(r.fields || {}).find(([k, v]) => /^vendor\b/i.test(k) && v && !/https?:/i.test(v))?.[1] || '';
 
-/** Who sold it: on a request, or in the old sheet's own Vendor column. */
-const vendorOf = (r) => r.vendor || Object.entries(r.fields || {}).find(([k, v]) => /^vendor\b/i.test(k) && v && !/https?:/i.test(v))?.[1] || '';
-
-export async function renderArchive(el, { config }) {
-  const [imports, sheetRows, pastRequests] = await Promise.all([
+export async function renderArchive(el) {
+  const [imports, rows] = await Promise.all([
     api.listArchiveImports(),
     api.listArchive(),
-    api.listRequests(null, { notSeason: config.season }),
   ]);
   const columnsByImport = Object.fromEntries(imports.map((i) => [i.id, i.columns]));
-  for (const r of sheetRows) r._search = Object.values(r.fields).join(' ').toLowerCase();
-  const rows = [...fromRequests(pastRequests), ...sheetRows];
+  for (const r of rows) r._search = Object.values(r.fields).join(' ').toLowerCase();
   const seasons = [...new Set(rows.map((r) => r.season))].sort().reverse();
 
-  if (!rows.length) {
-    el.innerHTML = `
-      ${pageTabs('requests', 'archive')}
-      <div class="page-header"><div><h1>Archive</h1><p class="subtitle">Past seasons' orders.</p></div></div>
-      <div class="empty">Nothing here yet. Past seasons show up once a new season starts, or when old spreadsheets are imported.${
-        auth.can('settings.edit') ? ' Add them in <a href="#/admin/season">Admin → Team &amp; season</a>.' : ''
-      }</div>`;
-    return;
-  }
+  if (!rows.length) return location.replace('#/requests?season=every');   // nothing was imported: past seasons are there
 
   const distinct = (key) => [...new Set(rows.map((r) => r[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
@@ -75,7 +39,7 @@ export async function renderArchive(el, { config }) {
     <div class="page-header">
       <div>
         <h1>Archive</h1>
-        <p class="subtitle">${introText('archive', `Orders from past seasons (${seasons.map(esc).join(', ')}). Imported spreadsheet rows show every original column; requests made on this site open their full page.`)}</p>
+        ${introText('archive') ? `<p class="subtitle">${introText('archive')}</p>` : ''}
       </div>
     </div>
     ${pageTabs('requests', 'archive')}
@@ -124,7 +88,7 @@ export async function renderArchive(el, { config }) {
                 <td class="nowrap" data-label="Date">${r.order_date ? listDate(r.order_date) : esc(r.fields?.Date || '—')}</td>
                 <td data-label="Requester">${esc(r.requester || '—')}</td>
                 <td data-label="Subsystem">${esc(r.subteam || '—')}</td>
-                <td class="cell-title cell-primary" data-label=""><span class="title-line">${vendorOf(r) ? vendorTile(vendorOf(r), { size: 'sm' }) : ''}<span class="title-link" title="${esc(r.item || '')}">${esc(r.item || '—')}</span>${r.app ? ` <span class="mono small muted">${esc(r.request_number)}</span>` : ''}${r.app && r.title && r.title !== r.item ? `<span class="title-of" title="Request: ${esc(r.title)}">in ${esc(r.title)}</span>` : ''}</span></td>
+                <td class="cell-title cell-primary" data-label=""><span class="title-line">${vendorOf(r) ? vendorTile(vendorOf(r), { size: 'sm' }) : ''}<span class="title-link" title="${esc(r.item || '')}">${esc(r.item || '—')}</span></span></td>
                 <td class="num" data-label="Cost">${r.cost === null ? '—' : fmtMoney(r.cost)}</td>
                 <td data-label="Status">${esc(r.status || '—')}</td>
                 <td data-label="Ticket">${esc(r.ticket || '—')}</td>
@@ -137,10 +101,6 @@ export async function renderArchive(el, { config }) {
 
   const toggle = (tr) => {
     const row = rows.find((r) => r.id === tr.dataset.id);
-    if (row.app) {
-      location.hash = `#/requests/${row.request_number}`; // made on this site: open the full request
-      return;
-    }
     const open = tr.nextElementSibling?.classList.contains('archive-detail');
     if (open) tr.nextElementSibling.remove();
     else tr.insertAdjacentHTML('afterend', detail(row));

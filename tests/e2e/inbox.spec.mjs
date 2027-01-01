@@ -92,7 +92,7 @@ test('orders on the way: the line on Today says how many are from earlier season
   await open(page, '/', '#inbox .inbox-row');
   const wait = page.locator('#inbox .inbox-row', { hasText: '8 orders on the way' });
   await expect(wait).toContainText('5 from earlier seasons');
-  await expect(page.locator('#inbox .os-next')).toContainText('to buy');   // waiting for a delivery is never the thing to start on
+  await expect(page.locator('#inbox .os-next')).toContainText('to order');   // waiting for a delivery is never the thing to start on
   await wait.click();
   await expect(page.locator('#awaiting')).toContainText('On the way 8, $0.00 · 5 from earlier seasons');
   await expect(page.getByRole('heading', { name: 'On the way' })).toBeInViewport();

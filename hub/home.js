@@ -26,6 +26,7 @@
 // A namespace import, so a browser still holding an older cached apps.js (GitHub Pages caches files
 // for 10 minutes) gets the default sections instead of a blank page.
 import * as appList from './apps.js';
+import { cardsOf } from './cards.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
@@ -35,6 +36,7 @@ import { touched } from '../shared/half-filled.js';
 import { safeHref, mountPalette } from '../shared/app-switcher.js';
 import { notShown, rememberApps } from '../shared/remembered-apps.js';
 import { setAccess } from '../shared/command-palette.js';
+import { showBanner } from '../shared/banner.js';
 import { showWayBack } from '../shared/way-back.js';
 import { mountFrame, setInboxCount } from '../shared/frame.js';
 import { keepTrips, tripsNow, onNow, notSent } from '../shared/trip-open.js';
@@ -43,6 +45,7 @@ import { startPlaces } from '../orders/js/keepPlace.js';
 import { fromEarlier, requestWay } from '../shared/open-requests.js';
 import { appIcon } from '../shared/icons.js';
 import { dateChip, kindTile, nextCard } from '../shared/look.js';
+import { loadLimits } from '../shared/limits.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
 import { leadWork, leadNumbers, leadHtml } from './leadGroups.js';
@@ -56,7 +59,6 @@ import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
 import { startPush } from '../shared/push.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
-const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
 
 // npm run dev:fake: its server (tools/dev-server.mjs) puts this made-up address in place of the real database's.
@@ -92,6 +94,7 @@ async function loadSettings() {
   const [{ data, error }, { data: look }] = await Promise.all([
     sb.from('app_settings').select('value').eq('key', 'onesolar').maybeSingle(),
     sb.from('app_settings').select('value').eq('key', 'appearance').maybeSingle(),
+    loadLimits(sb),
   ]);
   settingsFailed = !!error;
   settings = { cards: {}, ...(data?.value || {}) };
@@ -102,19 +105,6 @@ async function loadSettings() {
     rememberBrand(appearance);
     syncLogo();
   }
-}
-
-/** The announcement banner (Admin → one.solar → Banner & messages), for signed-in people, until its end date. */
-function drawAnnouncement() {
-  const box = $('#announcement');
-  const ann = appearance.announcement;
-  const today = new Date().toLocaleDateString('en-CA'); // 2027-01-20, on this device's clock;
-  const show = !!me.user && !!ann?.text && (!ann.until || today <= ann.until);
-  box.hidden = !show;
-  const tone = ['info', 'warning', 'success', 'error'].includes(ann?.tone) ? ann.tone : 'info';
-  box.className = `announcement announcement-${tone}`;
-  // Plain text with line breaks (the apps' banner also allows **bold** and links; kept simple here).
-  box.innerHTML = show ? `<div class="container">${String(ann.text).split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : '';
 }
 
 /** Same as Orders: roles from profile_roles, permissions from role_permissions. */
@@ -607,20 +597,6 @@ const canCustomize = () => me.perms.has('site.customize');
 const isExternal = (href) => /^https?:/i.test(href);
 const newId = (prefix) => `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
 
-/** Every card, with the admins' changes applied, in order. */
-function cardsOf(s) {
-  const links = (s.links || [])
-    .filter((l) => l && l.id && safeHref(l.href))
-    .map((l) => ({ id: l.id, name: l.name || 'Link', blurb: l.blurb || '', href: l.href, icon: l.icon || '🔗', access: 'public', section: 'links', added: true }));
-  const all = [...APPS, ...links].map((a) => {
-    const o = s.cards?.[a.id] || {};
-    return { ...a, name: o.name || a.name, blurb: o.blurb ?? a.blurb, icon: o.icon || a.icon, section: o.section || a.section || 'apps', base: a };
-  });
-  const order = s.order || [];
-  const rank = (id) => (order.includes(id) ? order.indexOf(id) : 1000 + all.findIndex((a) => a.id === id));
-  return all.sort((a, b) => rank(a.id) - rank(b.id));
-}
-
 /** The sections, in order; any a card uses that isn't listed comes last. */
 function sectionsOf(s, cards) {
   const list = (s.sections?.length ? s.sections : SECTIONS).map((x) => ({ ...x }));
@@ -717,7 +693,7 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 }
 
 function draw() {
-  drawAnnouncement();
+  showBanner(appearance.announcement, !!me.user);
   renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOut });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
@@ -1041,7 +1017,7 @@ async function save(btn) {
   btn.disabled = false;
   btn.textContent = 'Save changes';
   if (error) {
-    err.textContent = /Unknown settings key/.test(error.message) ? 'The database needs 029_onesolar.sql first (Supabase → SQL Editor).' : error.message;
+    err.textContent = error.message;
     err.hidden = false;
     return;
   }

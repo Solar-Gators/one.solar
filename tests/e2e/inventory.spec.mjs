@@ -67,7 +67,7 @@ test.describe('inventory', () => {
   });
 
   test('make an item; receive 100 into Cabinet A; use 20 for Battery; move 30 to Cabinet B', async () => {
-    await open(page, '/inventory/#/inventory/items/new', '#i-name');
+    await open(page, '/inventory/#/inventory/items/new/details', '#i-name');
     await page.fill('#i-name', ITEM);
     await page.fill('#i-mpn', '91292A112');
     await page.fill('#i-rp', '40');
@@ -294,6 +294,33 @@ test.describe('inventory', () => {
     await expect.poll(have).toBe(0);
   });
 
+  test('what has a batch to check comes after what runs low, and nothing is listed twice', async () => {
+    const lot = (name, days) => sql(page, `with l as (insert into inventory_lots (item_id, lot_code, expires_on) select id, 'B' || $2::text, current_date + $2::int from inventory_items where name = $1 returning id, item_id)
+      insert into inventory_stock (item_id, location_id, lot_id, status, qty) select l.item_id, (select id from inventory_locations where code = 'CAB-A'), l.id, 'available', 3 from l`, [name, days]);
+    await sql(page, `insert into inventory_items (sku, name, unit, reorder_point, track_lots) values ('GLUE-1', 'Low glue', 'ea', 9, true), ('GLUE-2', 'Plenty glue', 'ea', 1, true)`);
+    await lot('Low glue', 9);
+    await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+    await expect(page.locator('.shelf-row', { hasText: 'Low glue' })).toContainText('expires');
+    const head = page.locator('.shelf-group', { hasText: 'Batches to check' }), one = (name) => page.locator('.shelf-row', { hasText: name });
+    await expect(head).toHaveCount(0);   // said in its row: no heading either
+    await lot('Low glue', 11);
+    await lot('Plenty glue', 9);
+    await open(page, '/inventory/#/inventory/tools', '.inv-tools');
+    await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
+    await expect(page.locator('.shelf > :first-child')).toContainText('Running low or out');
+    await expect(page.locator('.shelf-group:has-text("Batches to check") + .shelf-row')).toContainText('Plenty glue');
+    await expect(one('Plenty glue')).toHaveCount(1);
+    await expect(one('Plenty glue').locator('.shelf-plus')).toBeVisible();
+    await expect(one('Low glue')).toHaveCount(1);
+    await expect(one('Low glue')).toContainText('3 expire ');   // the second batch, in the same row
+    await page.click('[data-view="low"]');
+    await expect(one('Low glue')).toBeVisible();
+    await expect(one('Plenty glue')).toHaveCount(0);
+    await expect(head).toHaveCount(0);
+    await sql(page, `delete from inventory_stock where item_id in (select id from inventory_items where name in ('Low glue', 'Plenty glue'))`);
+    await sql(page, `update inventory_items set status = 'archived' where name in ('Low glue', 'Plenty glue')`);
+  });
+
   test('"It arrived" on an order puts it all in inventory: a new item is made, a known one is added to', async () => {
     const [{ id }] = await sql(page, `insert into requests (title, status, season) values ('Resin restock', 'Ordered', (select season from requests limit 1)) returning id`);
     await sql(page, `insert into order_information (request_id, order_date) values ($1, current_date)`, [id]);
@@ -316,6 +343,29 @@ test.describe('inventory', () => {
     const [req] = await sql(page, 'select status from requests where id = $1', [id]);
     expect(req.status).toBe('Received');
     await expect(page.locator('[data-arrived]')).toHaveCount(0);
+  });
+
+  test('the same short form from every way in; More details takes along what was typed; old addresses still open', async () => {
+    await open(page, '/inventory/#/inventory/items', '.inv-items');
+    await createFromMenu(page, '#/inventory/items/new');
+    await dialog(page).locator('#x-name').fill('Brake fluid');
+    await dialog(page).locator('#x-qty').fill('3');
+    await dialog(page).getByRole('button', { name: 'Cabinet B', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'More details' }).click();
+    await expect(page.locator('#i-name')).toHaveValue('Brake fluid');
+    await page.fill('#i-mpn', 'DOT-4');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await expect(page.locator('h1')).toContainText('Brake fluid');
+    const now = () => sql(page, `select i.mpn, l.code, sum(s.qty)::float8 q from inventory_items i join inventory_stock s on s.item_id = i.id join inventory_locations l on l.id = s.location_id where i.name = 'Brake fluid' group by 1, 2`);
+    expect(await now()).toEqual([{ mpn: 'DOT-4', code: 'CAB-B', q: 3 }]);
+
+    await open(page, '/inventory/#/inventory/items/new?name=Shim&qty=0', '.inv-dialog');
+    await expect(dialog(page).locator('#x-name')).toHaveValue('Shim');
+    await expect(dialog(page).locator('#x-qty')).toHaveValue('0');
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(/#\/inventory$/);
+    await open(page, '/inventory/#/inventory/overview', '.shelf');
+    await expect(page).toHaveURL(/#\/inventory$/);
   });
 
   test('+ Add item and Edit on the main page; "Mark as received" from the list of requests', async () => {
