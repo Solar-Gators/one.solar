@@ -67,6 +67,7 @@ await test('the picture: where it is cut, and the standard one when it is gone o
   assert.match(pictureAttrs(look, { src: 'old.jpg', alt: 'Old' }), new RegExp(`^src="https://files.example.test/${PIC}" alt="The team" .* style="object-position: 20% 80%" data-standard="old.jpg" data-standard-alt="Old"$`));
   assert.equal(signInLook({ signIn: { picture: PIC } }, () => 'x').alt, '', 'not the words about another picture');
   for (const url of [() => '', () => null, () => { throw new Error('x'); }]) assert.ok(page({ picture: PIC, alt: 'The team' }, url).includes('landing-flare.jpg" alt="Flare'));
+  assert.equal(signInLook({ signIn: { picture: PIC, x: 80, y: 30 } }, () => '').at, '', 'the standard one is where it always was');
   for (const x of [-1, 101, '5;color:red', NaN]) assert.equal(signInLook({ signIn: { x, y: 5 } }).at, '');
   let heard;
   standIn({ addEventListener: (type, fn, capture) => { assert.deepEqual([type, capture], ['error', true]); heard = fn; } });

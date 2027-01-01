@@ -49,7 +49,7 @@ export function signInLook(appearance, pictureUrl = () => '') {
   let src = '';
   try { src = typeof s.picture === 'string' && s.picture ? String(pictureUrl(s.picture) || '') : ''; } catch { /* the standard one */ }
   const own = !!src;
-  const [x, y] = [percent(s.x), percent(s.y)];
+  const [x, y] = s.picture && !own ? [null, null] : [percent(s.x), percent(s.y)];   // (aimed at a picture that isn't there)
   return {
     own, src, alt: own ? words(s.alt, MOST.alt) : STANDARD.alt,
     at: x !== null && y !== null ? `${x}% ${y}%` : own ? '50% 50%' : '',
