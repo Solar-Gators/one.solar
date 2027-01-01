@@ -330,7 +330,7 @@ test('day-04: To approve starts with the late one; Review opens it beside the li
     const at = parts.map((p) => el.querySelector(p));
     return at.slice(1).every((n, i) => at[i].compareDocumentPosition(n) & 4 && at[i].getBoundingClientRect().top <= n.getBoundingClientRect().top + 1);
   }, parts);
-  expect(await inOrder(peek)).toBe(true);
+  await expect.poll(() => inOrder(peek)).toBe(true);
   await expect(peek.locator('.os-record-props')).toContainText('(you)');
   await peek.locator('#r-comment').fill('Two lines\nof words');
   expect((await peek.locator('#r-comment').boundingBox()).height).toBeGreaterThan(45);   // it grows with what's typed
