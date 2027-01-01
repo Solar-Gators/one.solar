@@ -184,4 +184,5 @@ export const MIGRATIONS = [
   '182_ai_lists_go_on.sql',
   '183_ai_fuller_answers.sql',
   '184_ai_finds.sql',
+  '185_ai_many.sql',
 ];

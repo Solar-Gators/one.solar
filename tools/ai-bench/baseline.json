@@ -1,17 +1,17 @@
 {
  "tools": {
-  "member": 11733,
-  "admin": 14028,
+  "member": 11854,
+  "admin": 14149,
   "instructions": 698
  },
  "phrases": {
   "member": {
    "of": 64,
-   "first": 28,
+   "first": 29,
    "five": 35,
    "heldFive": 9,
    "none": 20,
-   "characters": 1237
+   "characters": 1244
   },
   "admin": {
    "of": 65,
@@ -19,7 +19,7 @@
    "five": 49,
    "heldFive": 12,
    "none": 1,
-   "characters": 1342
+   "characters": 1350
   }
  },
  "requests": {
@@ -56,8 +56,8 @@
    "characters": 2139
   },
   "Stop watching everything in the Frame Space": {
-   "calls": 6,
-   "characters": 2716
+   "calls": 3,
+   "characters": 2572
   },
   "Move my five late items to next week": {
    "calls": 3,
