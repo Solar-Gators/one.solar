@@ -1,7 +1,7 @@
 /**
  * Inventory's first page: what we have, with big − and + buttons. Made for someone in the shop with a phone and no
  * time: one tap takes one out, one tap puts one in, Undo fixes a slip. What's low or out comes first, and orders on
- * their way are above it: what arrived first, the rest folded to one line, and after what runs low, the batches that expire or aren't good and aren't said there. The detailed tools (lots, moves, counts, reports) are on the other tabs.
+ * their way are above it: what arrived first, the rest folded to one line, and after what runs low, what has a batch that expires or isn't good. The detailed tools (lots, moves, counts, reports) are on the other tabs.
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
@@ -11,7 +11,7 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { isLead, pageLayout } from '../../pageLayout.js';
 import { safeHref } from '../../../../shared/app-switcher.js';
 import { inv } from '../../inventory/api.js';
-import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, batchDate, batchesToSay, pictureOf, orderedThatFit } from '../../inventory/simple.js';
+import { isChemical, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, datedLot, batchWords, batchesToSay, pictureOf, orderedThatFit } from '../../inventory/simple.js';
 import { placesOf, drawingSvg } from '../../inventory/places.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks, attributionFields, bindAttribution, myStart } from './kit.js';
 import { matches } from './items.js';
@@ -25,7 +25,7 @@ import { downloadWorkbook, catalogSheet, stockSheet, lowStockSheet, fileDate } f
 const VIEW = 'onesolar:inv-view';
 const GENERAL = { use_for: 'general', division_id: null, subsystem_id: null };
 const isoDay = (d) => d.toLocaleDateString('en-CA');
-const LOW = 'Running low or out';
+const LOW = 'Running low or out', CHECK = 'Batches to check';
 const RANK = { out: 0, low: 1, ok: 2 };
 
 // ---- What is still being saved. Kept for the whole visit: the page is drawn again while someone goes on tapping. ----
@@ -71,7 +71,8 @@ export async function renderInvShelf(el, ctx) {
     .sort((x, y) => RANK[levelOf(x).key] - RANK[levelOf(y).key] || x.name.localeCompare(y.name));   // kept while they tap: rows don't jump
   shownItems = items;
   const chem = new Set(items.filter((i) => isChemical(i, catName.get(i.category_id))).map((i) => i.id));
-  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
+  const toCheck = new Set((b.overview.lots || []).map((l) => l.item_id));   // a batch that expired, expires soon, is due for a test or isn't good
+  const group = new Map(items.map((i) => [i.id, levelOf(i).key === 'ok' ? toCheck.has(i.id) ? CHECK : catName.get(i.category_id) || 'Everything else' : LOW]));   // also kept while they tap
   const isLow = (i) => levelOf(i).key !== 'ok';
 
   // On the way, and what Orders says arrived but nobody put into inventory (so nothing slips past).
@@ -98,21 +99,6 @@ export async function renderInvShelf(el, ctx) {
     const list = `<ul>${rows.map(orderRow).join('')}</ul>`;
     if (rows.length <= 3) return `<section class="shelf-wait"><h2>On the way <span>${rows.length}</span></h2>${list}</section>`;
     return `<details class="shelf-wait"><summary><h2>On the way <span>${rows.length} orders${rows[0].ordered_on ? `, the oldest from ${listDate(rows[0].ordered_on)}` : ''}</span></h2></summary>${list}</details>`;
-  };
-
-  /** Batches that expired, expire soon or aren't good, without what the rows under "Running low or out" (low) say already: up to three in view, like the orders. */
-  const batchesBox = (rows, low) => {
-    if (q) return '';
-    const inLow = new Map(low.map((i) => [i.id, firstExpiry(i)])), here = new Set(rows.map((i) => i.id));
-    const batches = batchesToSay(b.overview.lots || [], (id) => inLow.get(id)).filter((l) => (!shownPlace && view !== 'low') || here.has(l.item_id));
-    if (!batches.length) return '';
-    const row = (l) => {
-      const i = b.itemById.get(l.item_id);
-      return `<li><div><strong><a href="${itemHref(l.item_id)}">${esc(i?.name || 'Item')}</a></strong><div class="muted small">${esc(plainQty(l.qty, i?.unit))} left</div></div>
-        <span class="chip chip-tone tone-${l.problem ? 'red' : 'amber'}">${esc(l.problem ? l.problem.replace(/\d{4}-\d\d-\d\d/, fmtDate) : `${batchDate(l)[1]} ${fmtDate(batchDate(l)[0])}`)}</span></li>`;
-    };
-    const head = `<h2>Batches to check <span>${batches.length}</span></h2>`, list = `<ul>${batches.map(row).join('')}</ul>`;
-    return `<li class="shelf-batches" data-batches>${batches.length <= 3 ? `<section class="shelf-wait">${head}${list}</section>` : `<details class="shelf-wait"><summary>${head}</summary>${list}</details>`}</li>`;
   };
 
   let view = ctx.params.query?.get('show') || '';
@@ -169,6 +155,8 @@ export async function renderInvShelf(el, ctx) {
     if (days < 0) return `<span class="shelf-warn">expired ${esc(fmtDate(left))}</span>`;
     return days <= Number(b.settings.expiryWarnDays || 30) ? `<span class="shelf-warn">expires ${esc(fmtDate(left))}</span>` : `expires ${esc(fmtDate(left))}`;
   };
+  /** What its batches to check say that its date doesn't: damaged, due for a test, a second batch with another date. */
+  const batchesOf = (i) => batchesToSay((b.overview.lots || []).filter((l) => l.item_id === i.id), () => firstExpiry(i)).map((l) => `<span class="shelf-warn">${esc(plainQty(l.qty, i.unit))} ${esc(batchWords(l, today, fmtDate))}</span>`);
   /** Its photo, over the icon for what it is (which stays when the photo can't be loaded). */
   const pictureHtml = (i) => {
     const photo = /^https:/i.test(i.image_url || '') && safeHref(i.image_url);
@@ -186,7 +174,7 @@ export async function renderInvShelf(el, ctx) {
     const l = levelOf(i);
     const have = Number(i.available) || 0;
     const r = runs.get(i.id);
-    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : '',
+    const bits = [i.description ? `<span class="shelf-note">${esc(i.description)}</span>` : '', esc(whereOf(i)), expiryOf(i), ...batchesOf(i), r && have > 0 ? `${esc(roughly(r.days))} left` : '', Number(i.unusable) ? `${esc(plainQty(i.unusable, i.unit))} can't be used` : '',
       l.coming ? 'more on the way' : l.key !== 'ok' ? `<button type="button" class="link-btn" data-order="${esc(i.id)}" aria-label="Order ${esc(i.name)}">Order</button>` : ''].filter(Boolean);
     return `<li class="shelf-row is-${l.key}" data-id="${esc(i.id)}">
       ${pictureHtml(i)}
@@ -230,12 +218,11 @@ export async function renderInvShelf(el, ctx) {
     const rows = shown();
     const ordered = q ? onOrder() : [];
     const names = new Set(rows.map((i) => group.get(i.id)));
-    const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW));
-    const heads = [LOW, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, 'Everything else'].includes(g)).sort(), 'Everything else'];
-    const batches = batchesBox(rows, plainList ? [] : view === 'low' ? rows : rows.filter((i) => group.get(i.id) === LOW));
-    list.innerHTML = rows.length ? (plainList ? batches + rows.map(row).join('') : view === 'low' ? headHtml(LOW) + rows.map(row).join('') + batches : heads.map((g) => {
+    const plainList = q || (view !== 'low' && names.size < 2 && !names.has(LOW) && !names.has(CHECK));
+    const heads = [LOW, CHECK, ...[...new Set(rows.map((i) => group.get(i.id)))].filter((g) => ![LOW, CHECK, 'Everything else'].includes(g)).sort(), 'Everything else'];
+    list.innerHTML = rows.length ? (plainList ? rows.map(row).join('') : view === 'low' ? headHtml(LOW) + rows.map(row).join('') : heads.map((g) => {
       const mine = rows.filter((i) => group.get(i.id) === g);
-      return (mine.length ? headHtml(g) + mine.map(row).join('') : '') + (g === LOW ? batches : '');
+      return mine.length ? headHtml(g) + mine.map(row).join('') : '';
     }).join('')) : ordered.length ? '' : `<li class="empty">${q ? `Nothing called "${esc(q)}".` : view === 'low' ? 'Nothing is running low.' : `Nothing here yet.${can.receive() ? ' <a href="#/inventory/first-count">Count a shelf</a> or use + Add item.' : ''}`}</li>`;
     list.insertAdjacentHTML('beforeend', ordered.map(orderedRow).join(''));
     counts();

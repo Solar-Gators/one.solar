@@ -294,24 +294,29 @@ test.describe('inventory', () => {
     await expect.poll(have).toBe(0);
   });
 
-  test('batches to check come after what runs low, without what its rows already say', async () => {
+  test('what has a batch to check comes after what runs low, and nothing is listed twice', async () => {
     const lot = (name, days) => sql(page, `with l as (insert into inventory_lots (item_id, lot_code, expires_on) select id, 'B' || $2::text, current_date + $2::int from inventory_items where name = $1 returning id, item_id)
       insert into inventory_stock (item_id, location_id, lot_id, status, qty) select l.item_id, (select id from inventory_locations where code = 'CAB-A'), l.id, 'available', 3 from l`, [name, days]);
-    await sql(page, `insert into inventory_items (sku, name, unit, reorder_point, track_lots) values ('GLUE-1', 'Low glue', 'ea', 5, true), ('GLUE-2', 'Plenty glue', 'ea', 1, true)`);
+    await sql(page, `insert into inventory_items (sku, name, unit, reorder_point, track_lots) values ('GLUE-1', 'Low glue', 'ea', 9, true), ('GLUE-2', 'Plenty glue', 'ea', 1, true)`);
     await lot('Low glue', 9);
     await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
     await expect(page.locator('.shelf-row', { hasText: 'Low glue' })).toContainText('expires');
-    await expect(page.locator('[data-batches]')).toHaveCount(0);   // said in its row: no heading either
+    const head = page.locator('.shelf-group', { hasText: 'Batches to check' }), one = (name) => page.locator('.shelf-row', { hasText: name });
+    await expect(head).toHaveCount(0);   // said in its row: no heading either
+    await lot('Low glue', 11);
     await lot('Plenty glue', 9);
     await open(page, '/inventory/#/inventory/tools', '.inv-tools');
     await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
-    await expect(page.locator('[data-batches]')).toContainText('Plenty glue');
-    await expect(page.locator('[data-batches]')).not.toContainText('Low glue');
     await expect(page.locator('.shelf > :first-child')).toContainText('Running low or out');
-    await expect(page.locator('.shelf-row.is-low + [data-batches], .shelf-row.is-out + [data-batches]')).toHaveCount(1);
+    await expect(page.locator('.shelf-group:has-text("Batches to check") + .shelf-row')).toContainText('Plenty glue');
+    await expect(one('Plenty glue')).toHaveCount(1);
+    await expect(one('Plenty glue').locator('.shelf-plus')).toBeVisible();
+    await expect(one('Low glue')).toHaveCount(1);
+    await expect(one('Low glue')).toContainText('3 expire ');   // the second batch, in the same row
     await page.click('[data-view="low"]');
-    await expect(page.locator('.shelf-row', { hasText: 'Low glue' })).toBeVisible();
-    await expect(page.locator('[data-batches]')).toHaveCount(0);
+    await expect(one('Low glue')).toBeVisible();
+    await expect(one('Plenty glue')).toHaveCount(0);
+    await expect(head).toHaveCount(0);
     await sql(page, `delete from inventory_stock where item_id in (select id from inventory_items where name in ('Low glue', 'Plenty glue'))`);
     await sql(page, `update inventory_items set status = 'archived' where name in ('Low glue', 'Plenty glue')`);
   });

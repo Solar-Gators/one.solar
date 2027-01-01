@@ -254,13 +254,6 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .first-list li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .first-list li:first-child { border-top: 0; }
 .shelf-group { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 16px; background: var(--surface-2); border-top: 1px solid var(--border-soft); }
-.shelf-batches { border-top: 1px solid var(--border-soft); }
-.shelf-batches:first-child { border-top: 0; }
-.shelf-batches .shelf-wait { border: 0; }
-.shelf-batches .shelf-wait h2 { font-size: 14px; }
-.shelf-batches .shelf-wait > :is(h2, summary) { padding: 10px 16px; }
-.shelf-batches .shelf-wait li { padding: 7px 16px; }
-.shelf-batches + .shelf-row { border-top: 1px solid var(--border); }
 .shelf-group:first-child { border-top: 0; border-radius: var(--radius) var(--radius) 0 0; }
 .shelf-group h2 { margin: 0; font-size: 14px; }
 .shelf-group h2 span { margin-left: 6px; color: var(--muted); font-weight: 500; }
