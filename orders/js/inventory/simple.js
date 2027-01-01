@@ -152,6 +152,14 @@ export function unitsPer(line, itemId) {
 /** The lot for something with an expiry date: named by the day it came in (nobody has to find a lot number). */
 export const datedLot = (today, expires) => ({ lot_code: `In ${today}${expires ? `, exp ${expires}` : ''}`, expires_on: expires || '' });
 
+/** What a batch to check is about first: [its date, 'expires' or 'test again by']. */
+export const batchDate = (l) => (l.expires_on && (!l.retest_on || l.expires_on <= l.retest_on) ? [l.expires_on, 'expires'] : [l.retest_on, 'test again by']);
+/** The batches to check that the list doesn't say already. said(itemId): the expiry date beside an item under "Running low or out", if it is there. */
+export const batchesToSay = (lots, said) => lots.filter((l) => {
+  const [date, what] = batchDate(l);
+  return (l.condition || 'good') !== 'good' || what !== 'expires' || said(l.item_id) !== date;
+});
+
 /** "More details" in the short form: the long one's address, with what was typed already. */
 const TYPED = ['name', 'mpn', 'qty', 'unit', 'place', 'place_name', 'category', 'category_name', 'low', 'expires', 'notes', 'chem'];
 export function typedAddress(v) {
