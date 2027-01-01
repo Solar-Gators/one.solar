@@ -511,6 +511,7 @@ table.list.asg-t{min-width:0}
 @media print{
   html,body{background:#fff!important}
   #evLeft,.topbar,aside.side,.tb,.banner,.ptools,.cmp,.rv,.inbox,.ev-scores,.os-next,.empty,.os-toast,dialog,.ed{display:none!important}
+  .ev-open > :has(~ .sheets){display:none!important}   /* nothing above the form: who gives input is on it, and notes for the evaluator are private */
   .ev-letter:not(.is-self){display:none!important}   /* the form below says who and when itself */
   .ev-letter.is-self{--navy:#0b2545;--muted:#5d6d7e;--ink:#1d2a36;--ink-2:#34414e;--line:#cfd8df;max-width:none;padding:.45in .6in;border:0;box-shadow:none;background:#fff;color:var(--ink)}
   .ev-private{display:none}

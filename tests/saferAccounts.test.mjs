@@ -606,6 +606,8 @@ await test('a deleted order\'s kept copy: only its old messages lose their addre
   assert.deepEqual((await all(`select user_id from request_watchers where request_id = $1 and user_id = any($2)`, [id, [lead, jonah]])).map((r) => r.user_id), [lead]);
 });
 
+/** What an AI did is kept for 180 days, and the code that notices the same new thing twice for ten minutes (185). */
+const KEPT_FOR_A_WHILE = new Set(['ai_log', 'ai_made']);
 await test('nothing else is touched, however old: every table filled, everything ten years old, compared value by value', async () => {
   await by(admin, 'deactivate_person', dante, 'Left');
   await by(admin, 'remove_person', dante, '');
@@ -631,6 +633,7 @@ await test('nothing else is touched, however old: every table filled, everything
   const after = await rowsOfAll();
   const changed = new Set();
   for (const t of Object.keys(before)) {
+    if (KEPT_FOR_A_WHILE.has(t)) { assert.deepEqual([before[t].length, after[t].length], [1, 0], `${t}: what is that old goes`); continue; }
     assert.equal(after[t].length, before[t].length, `${t}: no row goes`);
     const key = (r) => JSON.stringify(Object.entries(r).filter(([c]) => !MAY.has(`${t}.${c}`)));
     const [a, b] = [before[t], after[t]].map((list) => [...list].sort((x, y) => (key(x) < key(y) ? -1 : 1)));

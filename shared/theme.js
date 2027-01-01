@@ -9,6 +9,24 @@
   try { t = localStorage.getItem('theme'); } catch (e) {}
   var dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  // Paper is white: a page on a dark screen prints in the light colors, with the logo for white, and is dark again after.
+  var turned = null;
+  function swapLogo(from, to) {
+    document.querySelectorAll('img.brand-logo[src$="' + from + '"]').forEach(function (i) { i.src = i.src.slice(0, -from.length) + to; });
+  }
+  addEventListener('beforeprint', function () {
+    var r = document.documentElement;
+    if (r.getAttribute('data-theme') !== 'dark') return;
+    turned = r;
+    r.setAttribute('data-theme', 'light');
+    swapLogo('-logo-dark.png', '-logo.png');
+  });
+  addEventListener('afterprint', function () {
+    if (!turned) return;
+    turned.setAttribute('data-theme', 'dark');
+    swapLogo('-logo.png', '-logo-dark.png');
+    turned = null;
+  });
   // The team's accent color, if an admin set one (Admin → Logo & accent; see getBrand in onesolar.js).
   try {
     var a = (JSON.parse(localStorage.getItem('onesolar:brand')) || {}).accent;
