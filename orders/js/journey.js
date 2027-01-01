@@ -9,6 +9,7 @@ import { STATUS, esc, isPaidAlready, stepTag } from './ui.js';
 import { approvalState, waitingOnMe, workflowSettings } from './workflow.js';
 import { isVisible } from './formFields.js';
 import { dateWords, daysTo, face } from '../../shared/look.js';
+import { limit } from '../../shared/limits.js';
 import { icon } from '../../shared/icons.js';
 
 // ---- Who --------------------------------------------------------------------------------------------------------

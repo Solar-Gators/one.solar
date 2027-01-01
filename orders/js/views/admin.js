@@ -262,7 +262,7 @@ export const renderSeason = (el, ctx) => renderSettings(el, ctx, 'season');
 /** Orders → Import old orders: old Excel order sheets into the app. */
 export const renderImportOrders = (el, ctx) => renderImport(el, { ...ctx, embedded: false });
 
-async function renderSettings(el, { rerender, reloadConfig }, part) {
+async function renderSettings(el, { config, rerender, reloadConfig }, part) {
   const settings = await api.getSettings();
   const general = settings.general || {};
   const form = settings.form || {};

@@ -5,7 +5,6 @@
  * the budget in view.
  */
 import { api } from '../api.js';
-import { auth } from '../auth.js';
 import { STATUS, esc, fmtMoney, neededChip, sortRows, bindRowLinks, bindSorting, takeFlash, introText, pageTabs } from '../ui.js';
 import { listColumns, listSort } from '../listColumns.js';
 import { rememberedSort } from './listSortState.js';

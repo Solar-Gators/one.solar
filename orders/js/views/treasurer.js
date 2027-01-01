@@ -8,7 +8,7 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtMoney, todayISO, COLUMNS, sortRows, bindRowLinks, bindSorting, errorBox, softReads, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
-import { dateChip, vendorTile } from '../../../shared/look.js';
+import { vendorTile } from '../../../shared/look.js';
 import { limit } from '../../../shared/limits.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { fromEarlier, sentSteps } from '../../../shared/open-requests.js';
