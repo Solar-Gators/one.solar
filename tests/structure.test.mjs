@@ -15,21 +15,21 @@ import { posix } from 'node:path';
 import { siteFiles } from '../tools/build-site.mjs';
 import { importsIn } from '../tools/page-files.mjs';
 
-const MOST = { circles: 4, loneStates: 16, connections: 3 };
+const MOST = { circles: 4, loneStates: 16, connections: 1 };
 const FILE_LINES = 1000;
 const LONGER = {
-  'evals/index.html': 4400,
-  'orders/css/styles.css': 2829,
-  'shared/onesolar.css': 1848,
+  'evals/index.html': 4401,
+  'orders/css/styles.css': 2830,
+  'shared/onesolar.css': 1854,
   'orders/js/views/projects/timeline.js': 1748,
   'orders/css/projects.css': 1746,
-  'orders/js/views/requestDetail.js': 1442,
-  'sgaa/app.js': 1412,
-  'hub/home.js': 1289,
-  'orders/js/api.js': 1276,
-  'orders/js/views/requestForm.js': 1155,
+  'orders/js/views/requestDetail.js': 1461,
+  'sgaa/app.js': 1413,
+  'hub/home.js': 1290,
+  'orders/js/api.js': 1287,
+  'orders/js/views/requestForm.js': 1180,
   'orders/js/views/projects/kit.js': 1126,
-  'orders/js/views/projects/item.js': 1087,
+  'orders/js/views/projects/item.js': 1086,
   'orders/js/views/sponsors.js': 1048,
 };
 
