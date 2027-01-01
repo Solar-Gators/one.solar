@@ -201,12 +201,12 @@ export function ring(done, of, { size = 18, inside = false, what = 'done' } = {}
 /**
  * One thin bar of several parts. parts: { n, name, look }, look: main, soft, wait (striped), rest; used and over in a budget;
  * says: its words, when "4 done" isn't right ("$40 left"). Say the
- * numbers beside it, or, where there's no room, point: true opens them in the small card (point-card.js). said: the words for a
+ * numbers beside it, or, where there's no room, point: true opens them in the small card (point-card.js), or the lines given as point. said: the words for a
  * screen reader, when they aren't "4 done, 2 to do".
  */
 export function bar(parts, { name = '', said = '', point = false } = {}) {
   const shown = parts.filter((p) => p.n > 0), each = shown.map((p) => p.says || `${p.n} ${p.name}`);
-  return `<span class="os-bar" role="img"${point && each.length ? ` tabindex="0"${pointAt([name, ...each])}` : ''} aria-label="${esc(said || `${name ? `${name}: ` : ''}${each.join(', ') || 'nothing yet'}`)}">${
+  return `<span class="os-bar" role="img"${point && each.length ? ` tabindex="0"${pointAt(Array.isArray(point) ? point : [name, ...each])}` : ''} aria-label="${esc(said || `${name ? `${name}: ` : ''}${each.join(', ') || 'nothing yet'}`)}">${
     shown.map((p) => `<i class="is-${esc(p.look || 'main')}" style="flex-grow:${Number(p.n)}"></i>`).join('')}</span>`;
 }
 /**

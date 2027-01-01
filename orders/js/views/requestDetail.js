@@ -21,6 +21,7 @@ import { nextWaiting } from '../nextWaiting.js';
 import { team, steps, nextWords } from '../journey.js';
 import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js';
 import { budgetBar } from '../budgetBar.js';
+import { orderRecord } from '../recordPage.js';
 import { pressToChange } from '../logoPages.js';
 import { approvalState, canReview, workflowSettings, budgetFor, hasBudgets, seesBudgets, NEAR } from '../workflow.js';
 import { COMMITTED, stepChoices, stepOf } from '../ledger.js';
@@ -304,7 +305,7 @@ function longFields(r, config) {
     return `<section class="os-record-text"><h2 class="os-label">${esc(f.label)}${leadOnly}</h2><div class="copy-wrap rt-text">${value ? renderRichText(value, { pictures: 'text' }) : '<span class="muted">—</span>'}${value ? copyFor(f, value) : ''}</div></section>`;
   }).join('');
 }
-function propsList(r, config) {
+function propsList(r, config, deciders = '') {
   const fields = detailFieldList(config, layout).filter((f) => isVisible(f, r) && !isLong(f) && !(r.already_paid && ['needed_by', 'priority'].includes(f.key)) && !(r.trip_id && f.type !== 'budget' && !getValue(r, f)));
   const row = (label, html, cls = '') => `<div class="os-prop"><dt>${label}</dt><dd class="${cls}">${html}</dd></div>`;
   const o = r.order || {};
@@ -328,6 +329,7 @@ function propsList(r, config) {
     o.received_date && row('Received', fmtDate(o.received_date)),
     o.received_notes && row('Where', esc(o.received_notes)),
     imported && row('Imported', `By ${esc(imported.actor_name || 'unknown')}, ${fmtDate(imported.created_at)}${imported.note ? `<div class="muted small">${esc(imported.note)}</div>` : ''}`),
+    deciders && row('Can approve', deciders),
     imported?.changes?.length && row('In the sheet', imported.changes.map((c) => `<div>${esc(c)}</div>`).join('')),
   ].filter(Boolean).join('')}</dl>`;
 }
@@ -511,7 +513,7 @@ const answerBox = (r) => `<form id="answer-form" class="oj-answer" novalidate>
 /** CE or Treasurer: sees every queue, so explain which role can act. */
 const isLead = () => auth.can('request.review') || auth.can('request.order');
 
-const waitingCard = (title, text, more = '') => `<section class="card action-card"><h2>${title}</h2><p class="muted">${text}</p>${more}</section>`;
+const waitingCard = (title, text, more = '') => `<section class="card action-card" data-record-next><h2>${title}</h2><p class="muted">${text}</p>${more}</section>`;
 
 /** Who has to approve (from Admin → Workflow rules). */
 function approvalNote(r, names) {
@@ -530,16 +532,28 @@ function approvalNote(r, names) {
   return `<p class="small">Needs approval from${s.left.length && s.people.length === 1 ? '' : ` <strong>${s.needAll ? 'all' : 'any one'}</strong> of`}${rule}:</p><ul class="approver-list">${people}</ul>${left}${s.finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}`;
 }
 
+/** The same in Properties, for whoever decides: names, with "you" at their own. A rule that names people says who did already. */
+function decidersFact(r, names) {
+  const s = approvalState(r), me = auth.user.id;
+  const say = (id) => `${esc(names[id] || (id === me ? auth.displayName : 'Someone who left'))}${id === me ? ' (you)' : ''}${s.approvedBy.includes(id) ? ' <span class="approval-done">✓ approved</span>' : ''}`;
+  const listed = (ids) => [...ids].sort((a, b) => String(names[a]).localeCompare(String(names[b]))).map(say).join(', ');
+  const ids = s.type === 'people' ? s.people : s.can.length <= 4 ? s.can : [];
+  const all = s.type === 'people' ? s.people.length === 1 ? '' : s.needAll ? 'All of: ' : 'Any one of: ' : ids.length ? '' : 'Any Chief Engineer or Admin';
+  const gone = s.left.map((id) => esc(names[id] || 'Someone')).join(' and ');
+  return `<div data-can>${all}${listed(ids)}${ids.includes(me) ? '' : `. You sign as ${esc(auth.displayName)}`}${s.rule ? ` <span class="muted">(rule "${esc(s.rule)}")</span>` : ''}</div>${
+    gone ? `<div class="muted small" data-left>${gone} ${s.left.length > 1 ? 'are' : 'is'} no longer on the team${s.type === 'people' ? ', so this doesn\'t wait for them' : ''}.</div>` : ''}`;
+}
+
 /** Would approving it go over its budget? (Submitted; an approved one counts already.) */
 const goesOver = (r, budget) => !!budget && budget.used + (r.status === STATUS.SUBMITTED ? r.total : 0) > budget.amount;
 
 /** Budget for this request's cost center / subsystem (only for people who see Finances, 125). */
-function budgetNote(r, config, budget) {
+function budgetNote(r, config, budget, { short = false } = {}) {
   if (!budget) return '';
   if (budget.unknown) return `<div class="budget-note is-near" role="alert" data-missed>Couldn't check the budget. Try again before you decide. ${TRY_AGAIN}</div>`;
   const over = goesOver(r, budget);
   const blocks = over && r.status === STATUS.SUBMITTED && workflowSettings(config).budgets.block;
-  return budgetBar(budget, r.status === STATUS.SUBMITTED ? r.total : 0, { near: NEAR, moreHtml: blocks ? '<p>To approve it anyway, add a note below saying why.</p>' : '' });
+  return budgetBar(budget, r.status === STATUS.SUBMITTED ? r.total : 0, { near: NEAR, short, moreHtml: blocks && !short ? '<p>To approve it anyway, add a note below saying why.</p>' : '' });
 }
 
 /** Whoever asked for it can stop it themself (179), unless cancelFacts() says why it's too late. The Treasurer has the fuller box anyway. */
@@ -599,20 +613,70 @@ function changedNotice(err) {
     <ul>${err.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>`;
 }
 
+const SHOWN_HERE = 3;
+/** The first items in a line each, above the decision; the whole table stands below. Only what this person sees in the table. */
+function firstItems(r, config) {
+  const fields = itemFieldsShown(config, r), has = (key, i) => { const f = fields.find((x) => x.key === key); return f && isVisible(f, r, i) && ![null, undefined, ''].includes(getValue(i, f)) ? displayValue(f, getValue(i, f)) : ''; };
+  return r.items.length ? `<ul class="decide-items">${r.items.slice(0, SHOWN_HERE).map((i) => `<li>${has('quantity', i) ? `<span class="n">${has('quantity', i)} ×</span>` : ''}<span>${esc(i.item_name || '—')}</span>${has('product_link', i)}<span class="m">${fmtMoney(i.item_total)}</span></li>`).join('')}${
+    r.items.length > SHOWN_HERE ? `<li><button type="button" class="link-btn" data-all-items>All ${r.items.length} items</button></li>` : ''}</ul>` : '';
+}
+/** It waits for this person: why, what, what it does to the budget, and the decision, in one box at the top (details: the reason's own card). */
+const decides = (r) => r.status === STATUS.SUBMITTED && canReview(r) && !alreadySaid(r);
+function decisionBox(r, config, { names, budget, details }) {
+  const needsWhy = workflowSettings(config).budgets.block && goesOver(r, budget);
+  return `<section class="os-decide" aria-label="Your decision">
+      ${spentAlready(r)}
+      ${layout.itemsFirst ? firstItems(r, config) + details : details + firstItems(r, config)}
+      ${budgetNote(r, config, budget, { short: true })}
+      ${approvalState(r).finish ? '<p class="small">Everyone still on the team has approved. One of them has to approve again to finish it.</p>' : ''}
+      ${steppingIn(r, names)}
+      <form id="review-form" novalidate>
+        <div id="action-errors"></div>
+        <div class="decide-do">
+          <textarea id="r-comment" data-typing="request:${esc(r.id)}:review" name="comment" rows="1" aria-label="Comment, needed ${needsWhy ? 'here, since it goes over budget' : 'unless you approve'}" placeholder="${needsWhy ? 'Say why it may go over budget' : 'Say why, unless you approve'}"></textarea>
+          <button type="submit" class="btn btn-warning" data-decision="request_changes">Request changes</button>
+          <button type="submit" class="btn btn-danger" data-decision="reject">Reject</button>
+          <button type="submit" class="btn btn-success" data-decision="approve">Approve</button>
+        </div>
+      </form>${withdrawBox(r)}
+    </section>`;
+}
+/** The "All of" rule: I said yes already, and it waits for the others. */
+function alreadySaid(r) {
+  const s = approvalState(r);
+  return s.needAll && !s.finish && s.approvedBy.includes(auth.user.id);
+}
+const spentAlready = (r) => (r.already_paid ? `<p class="small" data-paid-already><strong>${esc(r.paid_by_name || r.requester || 'The requester')}</strong> already paid for this${r.paid_on ? ` on ${fmtDate(r.paid_on)}` : ''}. ${r.team_card ? 'The team card paid for it.' : 'Once it\'s approved, the department pays them back.'}</p>` : '');
+/** Only for people the database lets decide anyway (workflow.edit, normally Admins). */
+function steppingIn(r, names) {
+  const state = approvalState(r);
+  return state.type === 'people' && !state.people.includes(auth.user.id) && auth.can('workflow.edit')
+    ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
+      ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
+    : '';
+}
+/** 172: something bought at a competition is changed on its own short page. */
+const changeLink = (r) => (r.trip_id && r.created_by === auth.user.id && !r.paid_back_on ? `<a class="btn" href="#/bought/${esc(r.request_number)}">Change it</a>` : '');
+/** The requester can pull it back (no longer needed, or to change it before review). */
+const withdrawBox = (r, own = false) => (r.trip_id ? changeLink(r) : r.created_by === auth.user.id
+  ? `${own ? '<div id="action-errors"></div>' : ''}
+         <p class="muted small withdraw-why">Don't need it any more, or want to change it? Take it back: it's a draft again that you can edit or delete.</p>
+         <button type="button" class="btn btn-sm" id="withdraw-request">Withdraw request</button>`
+  : '');
+
 function actionPanel(r, config, { names = {}, budget = null, purchase = null, facts = null, owed = null } = {}) {
   const isOwner = r.created_by === auth.user.id;
-  // 172: something bought at a competition is changed on its own short page
-  const changeIt = r.trip_id && isOwner && !r.paid_back_on ? `<a class="btn" href="#/bought/${esc(r.request_number)}">Change it</a>` : '';
+  const changeIt = changeLink(r);
   if (r.trip_id && config.editableStatuses.includes(r.status)) {
     const draft = r.status === STATUS.DRAFT;
-    return `<section class="card action-card"><h2>${draft ? 'No amount yet' : 'Sent back'}</h2>
+    return `<section class="card action-card" data-record-next><h2>${draft ? 'No amount yet' : 'Sent back'}</h2>
       <p class="muted">${draft ? 'It isn\'t counted until it says how much it was.' : 'It waits for approval again once it\'s changed.'}</p>${changeIt.replace('class="btn"', 'class="btn btn-primary"')}</section>`;
   }
 
   if (config.editableStatuses.includes(r.status)) {
     const heading = r.status === STATUS.DRAFT ? 'Draft' : 'Changes requested';
-    if (!isOwner) return `<section class="card action-card"><h2>${heading}</h2><p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
-    return `<section class="card action-card">
+    if (!isOwner) return `<section class="card action-card" data-record-next><h2>${heading}</h2><p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
+    return `<section class="card action-card" data-record-next>
       <h2>${heading}</h2>
       <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : canAnswer(r, config) ? 'Answer the question, or change the request and send it again.' : 'Update the request and resubmit it for approval.'}</p>
       <a class="btn${canAnswer(r, config) ? '' : ' btn-primary'}" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
@@ -623,55 +687,28 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
 
   if (r.status === STATUS.SUBMITTED) {
     const state = approvalState(r);
-    // Only for people the database lets decide anyway (workflow.edit, normally Admins).
-    const steppingIn = state.type === 'people' && !state.people.includes(auth.user.id) && auth.can('workflow.edit')
-      ? `<p class="muted small" data-step-in>You aren't one of the listed approvers, but your role can step in${state.needAll && !state.finish
-        ? `: you can request changes or reject it. If you approve, that is recorded, but it still waits for ${state.waitingOn.map((id) => esc(names[id] || 'someone')).join(' and ')}` : ' and decide anyway'}.</p>`
-      : '';
-    const spentAlready = r.already_paid ? `<p class="small" data-paid-already><strong>${esc(r.paid_by_name || r.requester || 'The requester')}</strong> already paid for this${r.paid_on ? ` on ${fmtDate(r.paid_on)}` : ''}. ${r.team_card ? 'The team card paid for it.' : 'Once it\'s approved, the department pays them back.'}</p>` : '';
-    const who = spentAlready + approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn;
-    // The requester can pull it back (no longer needed, or to change it before review).
-    const withdraw = r.trip_id ? changeIt : isOwner
-      ? `<div id="action-errors"></div>
-         <p class="muted small withdraw-why">Don't need it any more, or want to change it? Take it back: it's a draft again that you can edit or delete.</p>
-         <button type="button" class="btn btn-sm" id="withdraw-request">Withdraw request</button>`
-      : '';
+    const who = spentAlready(r) + approvalNote(r, names) + budgetNote(r, config, budget) + steppingIn(r, names);
+    const withdraw = withdrawBox(r, true);
     // "All of" rule: you already approved; it's waiting on the others.
-    const waitingOthers = state.needAll && !state.finish && state.approvedBy.includes(auth.user.id)
+    const waitingOthers = alreadySaid(r)
       ? state.waitingOn.map((id) => esc(names[id] || 'someone')).join(', ')
       : '';
     if (waitingOthers) {
-      return `<section class="card action-card"><h2>You approved this</h2>${who}
+      return `<section class="card action-card" data-record-next><h2>You approved this</h2>${who}
         <p class="muted small">Still waiting on ${waitingOthers}.</p>${withdraw}</section>`;
     }
     if (!canReview(r)) {
-      return `<section class="card action-card"><h2>Awaiting approval</h2>${who}
+      return `<section class="card action-card" data-record-next><h2>Awaiting approval</h2>${who}
         ${isLead() ? '<p class="muted small">View only — you are not one of the approvers for this request.</p>' : ''}${withdraw}</section>`;
     }
-    return `<section class="card action-card">
-      <h2>Review</h2>
-      ${who}
-      <form id="review-form" novalidate>
-        <p class="muted small">Signing as <strong>${esc(auth.displayName)}</strong></p>
-        <div class="field">
-          <label for="r-comment">Comment <span class="muted">(required to request changes or reject${workflowSettings(config).budgets.block && goesOver(r, budget) ? '; also to approve this one, since it goes over budget' : ''})</span></label>
-          <textarea id="r-comment" data-typing="request:${esc(r.id)}:review" name="comment" rows="3"></textarea>
-        </div>
-        <div id="action-errors"></div>
-        <div class="stack-buttons">
-          <button type="submit" class="btn btn-success" data-decision="approve">Approve</button>
-          <button type="submit" class="btn btn-warning" data-decision="request_changes">Request Changes</button>
-          <button type="submit" class="btn btn-danger" data-decision="reject">Reject</button>
-        </div>
-      </form>
-    </section>`;
+    return '';   // it's theirs to decide: decisionBox
   }
 
   if (r.status === STATUS.APPROVED) {
     if (canCancelOwn(r, config) && facts?.too_late) return waitingCard('Ready to order', esc(facts.too_late));
     if (!auth.can('request.order')) return waitingCard('Ready to order', isLead() ? 'View only — only the <strong>Treasurer</strong> can mark this as Ordered.' : 'The Treasurer will place this order.',
       canCancelOwn(r, config) ? `<div id="action-errors"></div>${cancelBox(r, config, facts)}` : '');
-    return `<section class="card action-card">
+    return `<section class="card action-card" data-record-next>
       <h2>Place order</h2>
       ${stepPicker(purchase, config)}
       <form id="order-form" novalidate>
@@ -695,22 +732,22 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
     </section>`;
   }
 
-  if (isPaidAlready(r) && r.team_card) return `<section class="card action-card"><h2>Paid with the team card</h2><p class="muted small">It counts in the budget. Nobody is owed anything.</p>${changeIt}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+  if (isPaidAlready(r) && r.team_card) return `<section class="card action-card" data-record-next><h2>Paid with the team card</h2><p class="muted small">It counts in the budget. Nobody is owed anything.</p>${changeIt}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
   // 172: a receipt first, then the money
-  if (isPaidAlready(r) && r.trip_id && !r.paid_back_on && r.trip?.receipt === false) return `<section class="card action-card"><h2>No receipt yet</h2><p class="muted">${r.paid_by === auth.user.id ? 'Add a photo of it and the Treasurer can pay you back.' : `${esc(r.paid_by_name || 'The person who bought it')} can be paid back once the receipt is here.`}</p>${changeIt.replace('Change it', 'Add the receipt')}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+  if (isPaidAlready(r) && r.trip_id && !r.paid_back_on && r.trip?.receipt === false) return `<section class="card action-card" data-record-next><h2>No receipt yet</h2><p class="muted">${r.paid_by === auth.user.id ? 'Add a photo of it and the Treasurer can pay you back.' : `${esc(r.paid_by_name || 'The person who bought it')} can be paid back once the receipt is here.`}</p>${changeIt.replace('Change it', 'Add the receipt')}<div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
   if (isPaidAlready(r)) {
     const mine = r.paid_by === auth.user.id;
     const name = esc(r.paid_by_name || 'the person who paid');
     const marks = auth.can('finances.edit');
     if (r.paid_back_on) {
-      return `<section class="card action-card" id="pay-card"><h2>${mine ? 'You were paid back' : 'Paid back'}</h2>
+      return `<section class="card action-card" data-record-next id="pay-card"><h2>${mine ? 'You were paid back' : 'Paid back'}</h2>
         <p><strong>${fmtMoney(r.paid_back_amount)}</strong>${mine ? '' : ` to ${name}`} on ${fmtDate(r.paid_back_on)}</p>
         ${mine ? '<p class="muted small">Didn’t get it? Tell the Treasurer in a comment.</p>' : ''}
         <div id="action-errors"></div>
         ${marks ? '<button type="button" class="btn btn-block" id="undo-paid-back">Undo</button>' : ''}</section>`;
     }
-    if (owed === 0) return `<section class="card action-card" id="pay-card"><h2>Nothing to pay back</h2><p class="muted small">The shop refunded all of it.</p><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
-    return `<section class="card action-card" id="pay-card"><h2>Waiting to be paid back</h2>
+    if (owed === 0) return `<section class="card action-card" data-record-next id="pay-card"><h2>Nothing to pay back</h2><p class="muted small">The shop refunded all of it.</p><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
+    return `<section class="card action-card" data-record-next id="pay-card"><h2>Waiting to be paid back</h2>
       <p>${owed === null ? `To ${name}` : `<strong>${fmtMoney(owed)}</strong> to ${name}`}</p>
       ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">The department paid them on</label>
           <input id="pay-on" name="on" type="date" value="${todayISO()}" min="${esc(r.paid_on || '')}" max="${todayISO()}"></div>
@@ -722,7 +759,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   if (r.status === STATUS.CANCELLED) {
     const wasOrdered = r.order && !r.already_paid;
     const ev = [...(r.events || [])].reverse().find((e) => e.kind === 'cancelled');
-    return `<section class="card action-card">
+    return `<section class="card action-card" data-record-next>
       <h2>Cancelled</h2>
       <p class="muted">${wasOrdered ? 'Ordered' : 'Approved'}, then cancelled${ev ? ` by ${esc(ev.actor_name || 'the Treasurer')} on ${fmtDate(ev.created_at)}` : ''}${wasOrdered || r.already_paid ? '' : ' before it was ordered'}.</p>
       ${auth.can('request.order') ? `<div id="action-errors"></div>
@@ -740,7 +777,7 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   if (r.status === STATUS.RECEIVED && canUndoReceived(r, config)) {
     const auto = r.items.filter((i) => i.arrived_with_request).length;
     const own = r.items.filter((i) => i.arrived_on && !i.arrived_with_request).length;
-    return `<section class="card action-card">
+    return `<section class="card action-card" data-record-next>
       <h2>Received</h2>
       <p class="muted small">Marked received by mistake, or not everything is here? Undo puts it back to <strong>Ordered</strong>.
         ${arrivals(r) ? `${own ? `${own === 1 ? 'The item' : `The ${own} items`} marked one by one ${own === 1 ? 'stays' : 'stay'} arrived` : 'Nothing was marked one by one'}${auto ? `; ${auto === 1 ? 'the one' : `the ${auto}`} marked with "All of it is here" ${auto === 1 ? 'goes' : 'go'} back to not here` : ''}.` : ''}
@@ -851,19 +888,21 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
   const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
 
+  const deciding = decides(r);
+
   el.innerHTML = `
     ${takeFlash()}
     ${load.note()}
     ${refused ? changedNotice(refused.err) : ''}
-    <div class="os-record">
+    <div class="os-record" data-record="900" data-record-panel>
       <header class="os-record-head">
         <div class="os-record-meta"><span class="os-record-id muted small copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span>${
           r.already_paid || !showPriorityInLists(r.priority) ? '' : priorityTag(r.priority)}${selfApprovedTag(r)}${seasonTag(r)}</div>
         <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
         ${journeyHead(r, who, owed, config)}
       </header>
-      <div class="os-record-main">
-        ${layout.itemsFirst ? '' : detailsCard}
+      <div class="os-record-main" data-record-main>
+        ${deciding ? decisionBox(r, config, { names, budget, details: detailsCard }) : layout.itemsFirst ? '' : detailsCard}
         ${hereCard(r, config)}
         <section class="os-record-block" id="items-card">
           <div class="os-record-block-head">
@@ -879,12 +918,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
           </div>
           <div id="items-body">${itemsTable(r, config)}</div>
         </section>
-        ${layout.itemsFirst ? detailsCard : ''}
-        <div id="activity"></div>
+        ${layout.itemsFirst && !deciding ? detailsCard : ''}
+        <div id="activity" data-record-activity></div>
       </div>
-      <aside class="os-record-side" aria-label="Details">
+      <aside class="os-record-side" aria-label="Details" data-record-side>
         ${actionPanel(r, config, { names, budget, purchase, facts, owed })}
-        <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config)}</section>
+        <section class="os-record-props" aria-label="Properties"><h2 class="os-label">Properties</h2>${propsList(r, config, deciding ? decidersFact(r, names) : '')}</section>
         ${showWatchers ? '<div id="watch-panel"></div>' : ''}
         <div class="os-related" id="related">
           <div id="inventory-panel"></div>
@@ -897,7 +936,15 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       </aside>
     </div>`;
 
+  orderRecord(el);
   bindCopyButtons(el);
+  el.querySelector('[data-all-items]')?.addEventListener('click', () => {
+    el.querySelector('[data-show-items]')?.click();
+    const list = el.querySelector('#items-card');
+    list.tabIndex = -1;
+    list.focus({ preventScroll: true });
+    list.scrollIntoView({ block: 'start' });
+  });
   pressToChange(el.querySelector('.oj-what'), r.vendors[0], 'vendor');
   inventoryPanel(el.querySelector('#inventory-panel'), r, config);
   // Related (approved record layout): Workbench items it's for, Inventory parts it restocks, earlier orders of the same parts
