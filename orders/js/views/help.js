@@ -25,7 +25,7 @@ const WHERE = [
   ['A Teams or SharePoint file', 'Paste its link under Files & links, or put the item\'s key (like BAT-12) in the file\'s name and it shows up on its own.'],
   ['A part, an order or a web shop', 'Paste its link under Files & links. Orders and Inventory parts show how they are right now.'],
   ['"I\'m waiting for someone"', 'Press "Waiting on…" at the top of the item and say who and until when. It shows on the card too.'],
-  ['Meeting notes', 'Write them as a comment, and make an item for each thing someone has to do. Type @ to tell them.'],
+  ['Meeting notes', 'Open the event and type each thing under "What we agreed": who, by when, Enter. It is an item at once; a decision stays on the event.'],
 ];
 
 export async function renderHelp(el, { config }) {

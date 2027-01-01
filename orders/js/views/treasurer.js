@@ -13,8 +13,8 @@ import { limit } from '../../../shared/limits.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { toast } from '../../../shared/toast.js';
 import { fromEarlier } from '../../../shared/open-requests.js';
-import { GROUPS, nextStep, stepForAll, stepOf } from '../ledger.js';
-import { BUYING, queueOf, rights } from '../queue.js';
+import { GROUPS, atDeptSince, nextStep, stepForAll, stepOf } from '../ledger.js';
+import { BUYING, lateThere, queueOf, reminderText, rights } from '../queue.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { budgetLeft, plainMoney } from '../budgetBar.js';
 import { listColumns, listSort } from '../listColumns.js';
@@ -22,9 +22,9 @@ import { rememberedSort } from './listSortState.js';
 import { quickButton } from '../viewBar.js';
 import { bindPeek, bindPeekLinks } from '../peek.js';
 import { bindReceive, canMark, receivedButton } from './receiveButtons.js';
-import { ago, daysOnTheWay, isSlow } from '../journey.js';
+import { ago, day, daysOnTheWay, isSlow } from '../journey.js';
 import { row, rows as rowList, requestCard, mostUrgent, money, date, person, act, openButton, neededStill, whatFrom, sortBar } from '../requestRows.js';
-import { lineName, payBack } from './financePurchases.js';
+import { handIn, lineName, payBack } from './financePurchases.js';
 import { stepChip } from './financeState.js';
 import { runSeveral } from './financeSeveral.js';
 
@@ -33,7 +33,7 @@ let only = '';
 
 const NAMES = Object.fromEntries(GROUPS);
 /** To submit is the Treasurer's own step: it shouldn't take longer than 7 days (the owner, 2026-12-29). */
-const tooLong = (x) => x.group === 'to_submit' && x.days > 7;
+const tooLong = (x) => (x.group === 'to_submit' ? x.days > 7 : lateThere(x.l, todayISO()));
 
 export async function renderTreasurer(el, { config, rerender, params }) {
   const schema = Number(config.schemaVersion);
@@ -110,7 +110,9 @@ export async function renderTreasurer(el, { config, rerender, params }) {
       const list = sorted(shown(key), buys);
       const together = key === 'to_submit' && may.steps && schema >= 137 && list.length > 1 ? stepForAll(list.map((x) => x.l)) : null;
       const allOf = together && !together.out.length && list.every((x) => x.l.kind === 'request' || may.own) ? `<button type="button" class="btn btn-sm" data-all-next>${esc(together.label.replace(/^Mark /, `Mark ${list.length === 2 ? 'both' : `all ${list.length}`} `))}</button>` : '';
-      return heading(key, list, { ico: key === 'ready' ? 'cart' : '', end: (i ? '' : tools) + allOf }) + (key === 'ready' ? readyList : stepList)(list, ctx);
+      const late = key === 'dept' ? list.filter(tooLong).map((x) => x.l) : [];
+      const remind = late.length ? `<button type="button" class="btn btn-sm" data-copy="${esc(reminderText(late, config.ledger?.reminder))}" data-copied-label="Copied ✓" title="${late.length === 1 ? 'A message about the one' : `A message about the ${late.length}`} there longer than ${limit('dept_late')} days">Copy a reminder</button>` : '';
+      return heading(key, list, { ico: key === 'ready' ? 'cart' : '', end: (i ? '' : tools) + allOf + remind }) + (key === 'ready' ? readyList : stepList)(list, ctx);
     }).join('') || (only ? '' : `${heading('ready', [], { ico: 'cart' })}<div class="empty">No approved requests are waiting to be ordered.</div>`);
     if (batch && keys.length) box.querySelector('.oj-head').after(batch);
   };
@@ -157,16 +159,16 @@ const needed = (r) => date(neededStill(r));
 /** A purchase added in Finances opens there, in its panel. */
 const placeOf = (x) => (x.l?.kind === 'own' ? { href: `#/finances/purchases?open=${encodeURIComponent(x.l.purchaseId)}` } : {});
 /** How long it has waited; who may not see Finances gets its step, where the team shares those. */
-const since = (x) => `<span class="oj-step">${!x.l ? stepTag(x.r) : x.days === null || x.days < 0 ? '' : `<span class="oj-since${tooLong(x) ? ' is-late' : ''}" title="Since ${esc(fmtDate(x.l.date))}">${icon('clock', 13)} ${x.days ? `${x.days} day${x.days === 1 ? '' : 's'}` : 'Today'}</span>`}</span>`;
+const since = (x) => `<span class="oj-step">${!x.l ? stepTag(x.r) : x.days === null || x.days < 0 ? '' : `<span class="oj-since${tooLong(x) ? ' is-late' : ''}" title="Since ${esc(fmtDate(x.since))}">${icon('clock', 13)} ${x.days ? `${x.days} day${x.days === 1 ? '' : 's'}` : 'Today'}</span>`}</span>`;
 /** The one button: the next step, or for who can't take it, the request. */
 const nextButton = (x, { may }) => {
   const step = x.l && nextStep(x.l);
-  const allowed = step && !step.onRequest && (step.key === 'paid_back' ? may.pays : x.l.kind === 'own' ? may.own : may.steps);
+  const allowed = step && !step.onRequest && (['paid_back', 'handed_in'].includes(step.key) ? may.pays : x.l.kind === 'own' ? may.own : may.steps);
   if (allowed) return `<button type="button" class="btn btn-sm" data-step="${esc(step.key)}" data-key="${esc(x.l.key)}" aria-label="${esc(`${step.label}: ${lineName(x.l)}`)}">${esc(step.label)}</button>`;
   if (x.l?.kind === 'own') return '';
   return openButton(x.r, x.group === 'ready' && may.orders ? 'Open to order' : 'Open');
 };
-const buyRow = (x, ctx) => row(x.r, { ...placeOf(x), more: noteMark(x.r), cells: [person(x.r, { name: false }), since(x), needed(x.r), money(x.r), act(nextButton(x, ctx))] });
+const buyRow = (x, ctx) => row(x.r, { ...placeOf(x), line: [whatFrom(x.r), x.group === 'dept' && atDeptSince(x.l) && `sent ${esc(day(atDeptSince(x.l)))}`].filter(Boolean).join(' · '), more: noteMark(x.r), cells: [person(x.r, { name: false }), since(x), needed(x.r), money(x.r), act(nextButton(x, ctx))] });
 
 /** Ready to order: the one needed soonest is the highlighted card, for who orders. */
 function readyList(list, ctx) {
@@ -192,7 +194,7 @@ function onTheWayList(list, ctx) {
 
 /** Bought with somebody's own money and not paid back yet: who, since when, and what they get (less what the shop refunded). */
 const owedList = (list, ctx) => rowList(list.map((x) => row(x.r, {
-  line: esc([`${x.r.paid_by_name || 'Someone'} paid`, x.r.vendors.join(', ')].filter(Boolean).join(' · ')),
+  line: esc([`${x.r.paid_by_name || 'Someone'} paid`, x.r.vendors.join(', '), atDeptSince(x.l) && `handed in ${day(atDeptSince(x.l))}`].filter(Boolean).join(' · ')),
   cells: [person({ ...x.r, requester: x.r.paid_by_name }, { name: false }), since(x), date(''), money({ total: x.l.owed }), act(nextButton(x, ctx))],
 })), 'buy', NAMES.owed);
 
@@ -213,6 +215,7 @@ function bindSteps(el, queue, rerender) {
     try {
       if (b.hasAttribute('data-all-next')) await runSeveral('step', queue.filter((x) => x.group === 'to_submit' && (only !== 'soon' || neededSoon(x.r))).map((x) => x.l), { rerender, showError: fail });
       else if (b.dataset.step === 'paid_back') await payBack(l, { rerender });
+      else if (b.dataset.step === 'handed_in') await handIn([l], { rerender });
       else await move(l, b.dataset.step);
     } catch (err) {
       fail(err);

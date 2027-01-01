@@ -11,7 +11,8 @@ import { supabase } from '../supabase.js';
 import { esc, fmtDate, fmtMoney, plainText, errorBox, askText } from '../ui.js';
 import { updateRows } from '../updateRows.js';
 import { quickButton } from '../viewBar.js';
-import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../easyMoves.js';
+import { easyMoves, goOn, press, stuck, unstick, undoMove, notSaved } from '../easyMoves.js';
+import { answerBox, keepAnswer, sendAnswer } from '../inboxAnswer.js';
 import { ev } from '../events/api.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { safeHref } from '../../../shared/app-switcher.js';
@@ -23,8 +24,8 @@ import { freeKey } from '../shortcuts.js';
 import { loadError } from '../tryAgain.js';
 
 const APP_NAMES = { sgaa: 'Alumni', orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
-const KIND_ACTION = { offer: 'Read the offers', offer_end: 'Say how it ended', offer_card: 'Open the offers', alumni: 'Open it on the Alumni page', join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events', moved: 'Open in Events', asked: 'Answer the invitation',
-  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', wiring_access: 'See who can edit', wiring: 'Open GatorWire', space_access: 'Open the Space' };
+const KIND_ACTION = { offer: 'Read the offers', offer_end: 'Say how it ended', offer_card: 'Open the offers', alumni: 'Open it on the Alumni page', join: 'See who', request: 'Open the request', item: 'Open in Workbench', rsvp: 'Answer the invitation', eval: 'Open the evaluation', thank: 'Open the sponsor', alum_join: 'See who', follow_up: 'Open the sponsor', approval: 'Open in Workbench', mentioned: 'Open the comment', comment: 'Open the comment', cancelled: 'Open in Events', moved: 'Open in Events', asked: 'Answer the invitation',
+  season_question: 'Answer', season_work: 'Choose', season_orders: 'See which', season_plan: 'Open New season', season_money: 'Set up the money', role: 'Open "Your first week"', site: 'See what went wrong', joined: 'Give them a first item', person: 'Open their page', ai_request: 'Approve or refuse', self_evals: 'See them', wiring_access: 'See who can edit', wiring: 'Open GatorWire', space_access: 'Open the Space' };
 const actionOf = (r) => (r.notes ? 'Read the notes for this role' : (r.list && r.kind === 'assigned' && 'Open My work') || KIND_ACTION[r.kind] || (r.app === 'projects' ? 'Open in Workbench' : 'Open'));
 
 /** "Are you coming?" can be answered here (158): the event's id, from the line's link. */
@@ -67,6 +68,14 @@ function requestPanel(r) {
     ${!r.back && one ? `<p class="os-inbox-what">${esc(`${Number(one.quantity) > 1 ? `${Number(one.quantity)} × ` : ''}${one.item_name}${more.length ? ` and ${more.length} more item${more.length === 1 ? '' : 's'}` : ''}${one.vendor ? `, from ${one.vendor}` : ''}`)}</p>` : ''}
     <div class="form-actions">${r.toMe ? link(r.href, 'Open and decide', 'btn btn-primary', true) : `${link(`${r.href}/edit`, r.back ? 'Fix and send again' : 'Finish it', 'btn btn-primary')} ${link(r.href, 'Open', 'btn', true)}`}</div>`;
 }
+/** Someone is stuck and asks me, or answered me (195): what they said, and the answer box or "I can go on". */
+function helpPanel(r) {
+  const h = r.help, asked = r.kind === 'stuck';
+  return `${head(tileOf(r, 'lg'), [h.key, h.status].filter(Boolean).map(esc).join(' · '), h.title, h.due ? dateChip(h.due, { what: 'Due' }) : '')}
+    <ul class="os-inbox-news"><li>${byHtml({ app: 'projects', kind: 'item', who: h.who }, 'md')}<span><b>${esc(h.who.split(' ')[0])}${asked ? ' is stuck' : ' answered'}:</b> "${esc(h.said.replace(`@${auth.displayName} `, ''))}"</span><time>${esc(timeOf(h.at))}</time></li></ul>
+    ${asked ? answerBox(r) : ''}
+    <div class="form-actions">${asked ? '' : '<button type="button" class="btn btn-primary" data-go-on>I can go on</button> '}${link(r.href, 'Open', 'btn', true)}</div>`;
+}
 /** A work item: whose work waits for it, what it waits for, its next step, and Start, Done or Stuck. */
 function itemPanel(r) {
   const m = r.move, left = r.steps.filter((s) => !s.done), done = r.steps.length - left.length;
@@ -90,6 +99,7 @@ const byHtml = (r, size) => {
   const kind = r.mark || tileKind(r);
   return r.who ? `<span class="os-inbox-by${size === 'lg' ? ' is-lg' : ''}">${face(r.who, { size: 'lg', alone: false })}${kindTile(kind, { size: 'sm', name: '' })}</span>` : kindTile(kind, { size, name: '' });
 };
+const waitWords = (why) => (/^(waiting|blocked)/i.test(why) ? why : `Waiting on: ${why}`);
 const happened = (r) => `${r.strong ? `<b>${esc(r.strong)}</b>` : ''}${r.strong && r.soft ? ' ' : ''}${esc(r.soft)}`;
 
 /** Beside an update: the thing itself, how far it is, and what was said about it. r.about: the thing, once it was read (waitingRows). */
@@ -101,13 +111,17 @@ function updatePanel(r) {
   const way = q?.way && (here ? { ...q.way, text: `Here since ${fmtDate(here).replace(`, ${new Date().getFullYear()}`, '')}` } : q.way);
   const done = i ? i.steps.filter((s) => s.done).length : 0;
   const news = r.single && (r.all.length > 1 || ['comment', 'mentioned'].includes(r.kind) || !q) ? r.all.filter((x) => x.kind !== 'due').slice(0, 6) : [];   // (a reminder is the date at the top)
+  const answer = r.single && ['comment', 'mentioned'].includes(r.kind) ? answerBox(r) : '';
+  const stopped = r.all.some((x) => x.kind === 'part_here') && i?.move?.blocked && i.move;   // what it waited for is here (195)
   return `${head(t.vendor && q ? vendorTile(t.vendor, { size: 'lg' }) : i ? tileOf(i, 'lg') : kindTile(r.mark || tileKind(r), { size: 'lg', name: '' }), [t.id, i && t.status].filter(Boolean).map(esc).join(' · '), r.title, total ? `<strong class="os-inbox-total">${fmtMoney(total)}</strong>` : nearDue(r))}
     ${way ? `<div class="os-inbox-way">${wayHtml(way, auth.displayName)}</div>` : ''}
     ${items.length ? `<ul class="os-inbox-items">${items.slice(0, 6).map((x) => `<li><b>${esc(Number(x.quantity) || '')}</b><span>${esc(x.item_name)}</span></li>`).join('')}${items.length > 6 ? `<li><b></b><span class="muted">and ${items.length - 6} more</span></li>` : ''}</ul>` : ''}
     ${i ? `<ul class="os-inbox-facts">${[i.holding.length ? fact('people', heldWords(i)) : t.waits && fact('people', `${t.waits} ${t.waits === 1 ? 'other waits' : 'others wait'} on it`), i.steps.length && `<li>${ring(done, i.steps.length, { size: 16, what: 'steps done' })}<span>${done} of ${i.steps.length} steps done</span></li>`].filter(Boolean).join('')}</ul>` : ''}
+    ${stopped?.blocked_reason ? `<ul class="os-inbox-facts">${fact('clock', waitWords(stopped.blocked_reason))}</ul>` : ''}
     ${news.length ? `<ul class="os-inbox-news">${news.map((x) => `<li>${byHtml(x, 'md')}<span>${happened(x)}</span><time>${esc(timeOf(x.at))}</time></li>`).join('')}</ul>` : ''}
     ${r.list ? `<ul class="os-inbox-many">${r.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : !r.single && r.note ? `<p>${esc(r.note)}</p>` : ''}
-    <div class="form-actions">${link(r.notes || safeHref(r.href), actionOf(r), 'btn btn-primary', true)}${r.notes ? ` ${link(safeHref(r.href), KIND_ACTION[r.kind])}` : ''}${r.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>`;
+    ${answer}
+    <div class="form-actions">${stopped?.edit ? '<button type="button" class="btn btn-primary" data-go-on>I can go on</button> ' : ''}${link(r.notes || safeHref(r.href), stopped?.edit ? 'Open' : actionOf(r), answer || stopped?.edit ? 'btn' : 'btn btn-primary', true)}${r.notes ? ` ${link(safeHref(r.href), KIND_ACTION[r.kind])}` : ''}${r.urgent ? ' <button type="button" class="btn" data-read-one>Mark as read</button>' : ''}</div>`;
 }
 
 let filter = 'all';
@@ -145,8 +159,8 @@ export async function renderOsInbox(el, { params }) {
               </span>
               ${chipOf(r)}`);
   /** The right side for the kinds without their own. */
-  const plainPanel = (sel) => `${head(tileFor(sel, 'lg'), '', sel.title, chipOf(sel))}
-          ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : sel.line ? `<p>${esc(sel.line)}</p>` : ''}
+  const plainPanel = (sel) => `${head(tileFor(sel, 'lg'), sel.kind === 'self_evals' ? esc(sel.line) : '', sel.title, chipOf(sel))}
+          ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : sel.line && sel.kind !== 'self_evals' ? `<p>${esc(sel.line)}</p>` : ''}
           ${sel.since ? `<p class="muted small">${sel.kind === 'eval' ? 'Last changed' : 'Since'} ${esc(fmtDate(sel.since))}</p>` : ''}
           ${rsvpHtml(sel)}
           <div class="form-actions">${sel.ask ? '<button type="button" class="btn btn-primary" data-answer="yes">Allow</button> <button type="button" class="btn" data-answer="no">Not now</button> ' : ''}<a class="${sel.ask || eventOf(sel) ? 'btn' : 'btn btn-primary'}" data-open-sel href="${esc(appUrl(sel.notes || safeHref(sel.href)))}">${esc(eventOf(sel) ? 'Open the event' : actionOf(sel))}</a>${sel.notes ? ` <a class="btn" href="${esc(appUrl(safeHref(sel.href)))}">${esc(KIND_ACTION[sel.kind])}</a>` : ''}</div>`;
@@ -171,7 +185,7 @@ export async function renderOsInbox(el, { params }) {
               : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite"${!sel && (updates ? failed : failedWait) ? ' hidden' : ''}>${sel ? `
-          ${updates ? updatePanel(sel) : sel.request?.way ? requestPanel(sel) : sel.kind === 'item' ? itemPanel(sel) : plainPanel(sel)}
+          ${updates ? updatePanel(sel) : sel.help ? helpPanel(sel) : sel.request?.way ? requestPanel(sel) : sel.kind === 'item' ? itemPanel(sel) : plainPanel(sel)}
           ${tip || updates ? `<p class="muted small os-inbox-tip">${tip ? 'Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens. ' : ''}${updates ? '<a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : ''}` : (updates ? failed : failedWait) ? '' : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
@@ -267,8 +281,61 @@ export async function renderOsInbox(el, { params }) {
       toast(notSaved(err), 'bad');
     }
   };
+  /** Send what was typed: the question is answered and its line goes; an update stays, read, with the answer on top. */
+  const answer = async (r, form) => {
+    const box = form.elements.answer, text = box.value.trim();
+    if (!text) return void box.focus();
+    const all = form.querySelectorAll('input, button');
+    all.forEach((x) => (x.disabled = true));
+    try {
+      await sendAnswer(r, text);
+    } catch (err) {
+      all.forEach((x) => (x.disabled = false));
+      toast(notSaved(err), 'bad');
+      return void box.focus();
+    }
+    if (updates) {
+      r.all = [{ ...r, kind: 'mine', who: auth.displayName, strong: 'You:', soft: `"${text}"`, at: new Date().toISOString() }, ...r.all];
+      await read([r]).catch(() => {});
+    } else {
+      for (const list of [rows, todo]) if (list.includes(r)) list.splice(list.indexOf(r), 1);
+      setInboxCount(todo.length);
+    }
+    toast('Answered.');
+    if (el.contains(form) || el.querySelector('.os-inbox')) draw();
+  };
+  /** It isn't stuck any more: what it waited for is here, or the question was answered. */
+  const carryOn = async (r, btn) => {
+    const m = r.help ? { id: r.help.item, blocked: true } : r.about.move;
+    btn.disabled = true;
+    try {
+      const was = r.help ? (await easyMoves(rpc, { ids: [m.id] })).get(r.help.key) : { ...m };
+      await goOn(rpc, m.id);
+      const at = r.help ? [rows, todo].map((list) => [list, list.indexOf(r)]) : [];
+      at.forEach(([list, i]) => i >= 0 && list.splice(i, 1));
+      if (r.help) setInboxCount(todo.length);
+      else (m.blocked = false), await read([r]).catch(() => {});
+      toast(`"${r.help?.title || r.title}" can go on.`, 'ok', { undo: async () => {
+        try { await unstick(rpc, was); } catch (err) { return void toast(notSaved(err), 'bad'); }
+        m.blocked = true;
+        if (el.querySelector('.os-inbox')) draw();
+      } });
+      if (el.querySelector('.os-inbox')) draw();
+    } catch (err) {
+      btn.disabled = false;
+      toast(notSaved(err), 'bad');
+    }
+  };
+  el.addEventListener('submit', (e) => {
+    if (!e.target.matches('[data-answer-form]')) return;
+    e.preventDefault();
+    answer(visible()[picked], e.target);
+  });
+  el.addEventListener('input', (e) => { if (e.target.closest('[data-answer-form]')) keepAnswer(visible()[picked], e.target.value); });
   el.addEventListener('click', async (e) => {
     const sel = () => visible()[picked];
+    const on = e.target.closest('[data-go-on]');
+    if (on) return void carryOn(sel(), on);
     const go = e.target.closest('[data-press]');
     if (go) return void doItem(sel(), go);
     if (updates && e.target.closest('[data-open-sel]')) return void read([sel()]).catch(() => {});   // it opens; reading it is marked on the way

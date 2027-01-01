@@ -18,6 +18,7 @@ export function stateOf(p) {
   }
   if (p.paid_back_on) return { text: `Paid back ${fmtDate(p.paid_back_on).replace(/, \d{4}$/, '')}`, tone: 'teal' };
   if (!p.receipt) return { text: 'No receipt yet', tone: 'amber', needs: true };
+  if (p.handed_in_on && !p.team_card) return { text: `With the department since ${fmtDate(p.handed_in_on).replace(/, \d{4}$/, '')}`, tone: 'blue' };   // 197
   return p.team_card ? { text: 'Team card', tone: 'gray' } : null;
 }
 export const stateChips = (p) => {
@@ -54,19 +55,19 @@ export function amountOf(text) {
 export const purchaseOf = (r, owed = null) => ({
   id: r.id, number: r.request_number, status: r.status, team_card: !!r.team_card, receipt: r.receipts.length > 0, receipts: r.receipts,
   person: r.paid_by, name: r.paid_by_name || r.requester, what: r.items[0]?.item_name || '', shop: r.items[0]?.vendor || '', kind: r.trip_kind,
-  amount: r.status === STATUS.DRAFT && !r.total ? null : r.total, paid_on: r.paid_on, paid_back_on: r.paid_back_on, paid_back_amount: r.paid_back_amount, created_at: r.created_at,
+  amount: r.status === STATUS.DRAFT && !r.total ? null : r.total, paid_on: r.paid_on, handed_in_on: r.handed_in_on, paid_back_on: r.paid_back_on, paid_back_amount: r.paid_back_amount, created_at: r.created_at,
   owed: r.team_card || r.paid_back_on || r.status !== STATUS.RECEIVED ? 0 : owed ?? r.total,
 });
 
-/** Who is owed what: [{ person, name, ready: [purchases], amount, missing: [without a receipt], missingAmount }], the most first. */
+/** Who is owed what: [{ person, name, ready: [purchases], amount, toHandIn: [those of them the department doesn't have yet (197)], missing: [without a receipt], missingAmount }], the most first. */
 export function owedTo(purchases) {
   const by = new Map();
   for (const p of purchases) {
     if (!(p.owed > 0)) continue;
     const key = p.person || p.name;
-    if (!by.has(key)) by.set(key, { person: p.person, name: p.name, ready: [], amount: 0, missing: [], missingAmount: 0 });
+    if (!by.has(key)) by.set(key, { person: p.person, name: p.name, ready: [], amount: 0, toHandIn: [], missing: [], missingAmount: 0 });
     const row = by.get(key);
-    if (p.receipt) (row.ready.push(p), row.amount = cents(row.amount + p.owed));
+    if (p.receipt) (row.ready.push(p), row.amount = cents(row.amount + p.owed), p.handed_in_on === null && row.toHandIn.push(p));
     else (row.missing.push(p), row.missingAmount = cents(row.missingAmount + p.owed));
   }
   return [...by.values()].sort((a, b) => b.amount + b.missingAmount - a.amount - a.missingAmount || a.name.localeCompare(b.name));

@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail, ownLogoUrl } from '../supabase/functions/send-notifications/index.ts';
+import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail, ownLogoUrl, noteSchedule } from '../supabase/functions/send-notifications/index.ts';
 
 let passed = 0;
 function test(name, fn) {
@@ -176,6 +176,12 @@ test('163: emails to someone who offered help: their own words and button, no li
   const b = render({ event: 'sgaa_became', payload: { recipient_name: 'Alex Alum', from_name: 'Robin Lead', reply_to: 'robin@example.org', what: 'Folding hinge', details: 'It folds.', app_path: 'sgaa/#/' } }, at);
   assert.equal(b.subject, 'What your help became: Folding hinge');
   assert.ok(b.lines.includes('It folds.'));
+  // let in as an alum (198): once, so there is nothing to turn off
+  const j = render({ event: 'sgaa_joined', payload: { recipient_name: 'Alex Alum', app_path: 'sgaa/#/' } }, at);
+  assert.deepEqual([j.subject, j.lines, j.link, j.linkLabel, j.facts, j.replyTo], ['You\'re in: the Solar Gators Alumni page', ['Hi Alex, you can now message the team, sign up for events and find other alumni.'],
+    'https://one.ufsolargators.org/sgaa/#/', 'Open the Alumni page', [], undefined]);
+  assert.match(emailHtml(j), /You get this once, because you asked to join/);
+  assert.doesNotMatch(emailHtml(j), /My account|I can help/);
 });
 
 test('alumni hub messages: replies go to the alum, the sender name says who, the link opens Messages', () => {
@@ -265,6 +271,11 @@ test('the team logo sits under the email and the Teams card (when the website ad
   // Without CRON_SECRET set, no header value works (an empty secret never matches).
   const noCron = (k) => (k === 'CRON_SECRET' ? undefined : env(k));
   assert.equal(await caller(req({ 'x-cron-secret': '' }), noCron, fakeFetch({}, [])), '');
+  passed++;
+  // Only the schedule's own run counts as "the schedule came by", and a database that doesn't know it yet stops nothing.
+  const said = [];
+  for (const who of ['cron', 'member', '']) await noteSchedule(async (path) => { said.push([who, path]); throw new Error('404'); }, who);
+  assert.deepEqual(said, [['cron', 'rpc/os_schedule_ran']]);
   passed++;
 }
 

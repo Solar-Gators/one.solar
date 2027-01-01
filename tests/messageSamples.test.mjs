@@ -40,7 +40,7 @@ await test('a kind without words in the settings shows the ones that go out', ()
 });
 await test('a push preview has an example for every word its kind may use', () => {
   const kinds = [...source.split('export const PUSH_TEXTS = {')[1].split('\n};')[0].matchAll(/^  (\w+): .*words: (.*) \},$/gm)];
-  assert.equal(kinds.length, keys.length);
+  assert.deepEqual(keys.filter((k) => !kinds.some(([, x]) => x === k)), ['sgaa_joined'], 'an alum gets no push');
   for (const [, key, words] of kinds) for (const w of [...words.matchAll(/'(\w+)'/g)].map((m) => m[1]).concat(words.includes('ORDER_WORDS') ? ['title', 'requester'] : [])) assert.ok(pushSampleOf(key)[w], `${key}: {${w}}`);
 });
 await done();

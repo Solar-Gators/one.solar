@@ -269,9 +269,9 @@ await test('My account: each one can be turned off on its own, and every choice 
   assert.deepEqual([await said(mia), await said(wes), await said(sam)], [[], [], []]);
   assert.deepEqual((await one('select notify_events e from profiles where id = $1', [wes])).e, { request_update: { inbox: false, email: false } });
   const src = readFileSync(new URL('../orders/js/workflow.js', import.meta.url), 'utf8').split('export const EVENTS')[1].split('];')[0];
-  const all = Object.fromEntries([...src.matchAll(/key: '(\w+)'/g)].map((m) => [m[1], { email: false }]));
+  const all = Object.fromEntries([...src.matchAll(/key: '(\w+)'/g)].filter((m) => m[1] !== 'sgaa_joined').map((m) => [m[1], { email: false }]));
   await by(mia, 'update_my_notification_events', all);
-  assert.deepEqual((await one('select notify_events e from profiles where id = $1', [mia])).e, all, 'every message in the list');
+  assert.deepEqual((await one('select notify_events e from profiles where id = $1', [mia])).e, all, 'every message in the list (an alum\'s only one isn\'t theirs to choose)');
   for (const p of [mia, wes]) await by(p, 'update_my_notification_events', {});
   await by(sam, 'pm_save_prefs', { notify: {} });
   // an email turned off doesn't turn off the Inbox

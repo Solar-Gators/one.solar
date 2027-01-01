@@ -27,7 +27,7 @@ Each app's `index.html` sets `data-app`; `orders/js/appMode.js` and `router.js` 
 document: [docs/README.md](docs/README.md).
 
 **Read less.** For a table or database function, open its page in `docs/reference/schema/`: it names the migration and
-line with the current version, so don't search the migrations. Every view file starts with a comment saying what it does.
+line with the current version (`npm run function <name>` prints it), so don't search the migrations. Every view file starts with a comment saying what it does.
 Search the big files (`timeline.js`, `kit.js`, `finances.js`, `admin.js`, `evals/index.html`) instead of reading them whole.
 
 ## How to work

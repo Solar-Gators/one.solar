@@ -79,7 +79,7 @@ Read: `(( SELECT is_member() AS is_member) AND (EXISTS ( SELECT 1 FROM requests 
 Triggers: deleted_person_stays, require_member_write
 
 ### requests
-id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!, already_paid bool!, paid_on date, paid_by uuid → profiles, paid_by_name text!, paid_back_on date, paid_back_amount numeric, paid_back_by uuid → profiles, trip_id uuid → finance_trips, trip_kind text!, team_card bool!
+id uuid pk, request_number text!, created_by uuid → profiles, title text!, requester text!, subsystem text!, priority text!, needed_by date, justification text!, status text!, data jsonb!, created_at timestamptz!, updated_at timestamptz!, season text!, approval_plan jsonb, owner_set_by_hand bool!, updated_by uuid, client_token uuid, subsystem_id uuid → org_subsystems, former_numbers text[]!, already_paid bool!, paid_on date, paid_by uuid → profiles, paid_by_name text!, paid_back_on date, paid_back_amount numeric, paid_back_by uuid → profiles, trip_id uuid → finance_trips, trip_kind text!, team_card bool!, handed_in_on date
 
 Read: `(( SELECT is_member() AS is_member) AND CASE WHEN (trip_id IS NULL) THEN ((status <> 'Draft'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR ( SELECT h…`
 Triggers: already_paid_is_here, link_new_request, notify_request_watchers, notify_status_change, os_comments_cleanup, os_notice_request, os_request_saved, requests_fill_budget_line, requests_fill_subsystem, require_member_write, touch_updated_at
@@ -146,8 +146,8 @@ Triggers: season_plan_money
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
 - `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
 - `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 142:565 · needs `seasons.manage` · Same as 048, plus: the file's name for the history.
-- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 013:241 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
-- `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
+- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 013:241, changed later · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
+- `mark_received(id uuid, received_date date, notes text)` → void · 033:84, changed later · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
 - `order_line_total(quantity numeric, price numeric)` → numeric · 143:19 · One line's cost, exactly as the pages work it out (itemTotal in orders/js/ui.js): double precision, half a ce…
 - `order_waits_for(step text, ledger jsonb)` → text · 194:8
 - `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:502 · needs `settings.edit`
@@ -173,7 +173,7 @@ Triggers: season_plan_money
 - `season_questions()` → jsonb · 107:630
 - `season_undo_problem()` → text · 115:820
 - `season_welcome()` → jsonb · 115:106
-- `set_items_arrived(request uuid, items uuid[], arrived bool, date date, note text)` → int · 033:43 · needs `request.order` · Ticking items: same as 025, and a ticked item is its own arrival.
+- `set_items_arrived(request uuid, items uuid[], arrived bool, date date, note text)` → int · 033:43, changed later · needs `request.order` · Ticking items: same as 025, and a ticked item is its own arrival.
 - `set_request_owner(id uuid, user_id uuid)` → void · 172:1108 · needs `request.review` / `request.order` / `settings.edit` · A request's page (leads): choose whose account a request belongs to, or none. Fixes a wrong or missing automa…
 - `set_request_watch(request uuid, user uuid, on bool)` → void · 099:113 · needs `request.review` / `request.order`
 - `start_new_season(season text)` → text · 106:39 · needs `seasons.manage` · Start a new season, e.g. '2027-2028'. Returns the new ID prefix (e.g. 'SG27').
@@ -207,7 +207,7 @@ Triggers: season_plan_money
 - `orders_link_search(q text, limit int)` → SETOF os_link_row · 099:190
 - `os_request_text(r requests, leave_out jsonb)` → text · 164:50
 - `plan_approvers(plan jsonb)` → uuid[] · 172:73
-- `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43 · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
+- `refuse_repeat_import(kind text, fingerprint text, allow_repeat bool)` → void · 048:43, changed later · Refuse rows that were imported before (SQLSTATE OS410, so the page can ask "Import again anyway?").
 - `request_cancel_told(id uuid)` → uuid[] · 179:12
 - `request_cancel_too_late(r requests)` → text · 179:25
 - `request_category(request_id uuid, field text)` → text · 020:85 · The budget category a request counts toward: the Treasurer's choice, else its answer.
@@ -257,7 +257,7 @@ Triggers: season_plan_money
 - `delay_approval_messages` · 124:90 · Same as 013, plus due_at.
 - `link_new_request` · 012:109 · New request without an account (i.e. imported): link it right away.
 - `notify_request_watchers` · 033:179
-- `os_notice_request` · 179:194
+- `os_notice_request` · 179:194, changed later
 - `os_request_saved` · 164:267
 - `request_item_link` · 142:663
 - `requests_fill_subsystem` · 146:459

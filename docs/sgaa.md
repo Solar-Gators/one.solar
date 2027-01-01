@@ -104,6 +104,8 @@ Also:
   everything to you.
 - The emails about an offer (`sgaa_confirm`, `sgaa_answer`, `sgaa_became`) go through the same outbox. They belong to what somebody just
   did, so they aren't in Admin → Notifications; their wording is in `send-notifications`.
+- **Somebody asked to join** (198): one line in the Inbox of everybody with *Approve alumni*, for all who wait and confirmed their address. Once
+  approved they get one email, `sgaa_joined` (its wording and switch are in Admin → Notifications). A declined person gets none.
 - **Messages** go through the existing notifications outbox as the event `sgaa_message` (email only; its wording is
   in Admin → Notifications → *Alumni hub (SGAA)*). `send-notifications` sets the alum's address as Reply-To and sends
   as "Name via one.solar". Alumni can't start the sender themselves, so their messages go out on the **schedule**

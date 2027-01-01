@@ -90,6 +90,31 @@ filled in. If nobody wrote anything, nothing shows.
 Whoever can see an event can read its answer, and nobody else: the form only shows answers from events the person may
 see. Cancelled events and shifts aren't asked. Writing one is in the event's log.
 
+### What we agreed
+
+The card **What we agreed** is on an event's page for its hosts from two hours before the start, and stays there afterwards. Pick **Work**
+or **Decision**, type, pick who and by when, press Enter; the next line is ready.
+
+- **Work** is a Workbench item at once, in the Space of the group that is invited, and its owner is told as always. If the group has no
+  Space of its own where the host may add items, or more than one, the line has a box to pick it. Workbench's own rules decide who may add
+  items and give them to others. Undo puts the item in the archive. What is listed here isn't repeated under Related.
+- **A decision** stays on the event. Hosts press it to change or remove it. Search finds it under **Decisions**.
+- **Still open from November 2:** the agreed work that isn't done, from the newest earlier meeting that has some. It is the same meeting
+  if it has the same title (numbers and dates don't count) and the same divisions and subsystems are invited.
+
+Whoever can see the event reads the card, and sees the work of the Spaces they can open. With nothing in it, only hosts see it.
+Events → Settings → a category → **On its events** says whether its events have it. Shifts don't.
+
+### Jobs for this day
+
+On a **Workday**, until it's over, the host presses **Add a job**, types to find open work, ticks it and presses Save: what nobody has is
+first, the invited group's before the rest. Only items the host may change are listed. The × takes one off again. Everyone invited sees
+the jobs of Spaces they can open, with who has each. Which categories have them is in Events → Settings, like What we agreed.
+
+After checking in, somebody with no work of their own sees **Jobs for today** under the green tick: up to five of these that nobody has,
+with **I'll take it** (with Undo). If nothing was picked, or all of it is taken, up to three free jobs of their own subsystem, by the
+same rule as My work. Only where they may take work on; with nothing to offer, it's just the tick.
+
 ### Checking in
 
 1. The host presses **Open check-in and show the code**, and puts it on a screen. (More than two hours before the start it asks
@@ -101,7 +126,7 @@ see. Cancelled events and shifts aren't asked. Writing one is in the event's log
    on the screen.
 4. Under the green tick, people with open Workbench items see **What are you working on today?** Tapping an item starts it
    (with Undo). They are already checked in by then, the answer isn't kept, and **Not now** closes it
-   (`orders/js/workingOn.js`).
+   (`orders/js/workingOn.js`). People without any see [Jobs for today](#jobs-for-this-day).
 
 The code changes every 30 seconds and an old one stops working after about a minute, so a photo of the screen sent
 to someone who isn't there won't check them in later. Check-in only works while it's open. A late scan just asks for
@@ -318,6 +343,11 @@ minutes there; the emails all go at once. One that stopped being true while it w
   `event_invite` messages and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
 - **Who else is going** (`166_whos_going.sql`): `ev_going(event)` gives the names of the others whose answer is `yes`, to someone in
   `ev_invitees`. Who may read `ev_rsvps` didn't change.
+- **What we agreed and Jobs for this day** (`meeting_work.sql`): `ev_decisions`, and `pm_refs.what` = `agreed` or `job` on the link between an item and the event.
+  `ev_work(event)` gives the page everything at once; `ev_agree_work` makes the item with `pm_create_item` and links it, both or neither;
+  `ev_event_work` puts an item on a list or takes it off; `ev_save_decision`, `ev_delete_decision`. `ev_free_jobs` is what is offered after
+  check-in. `ev_categories.agreed` and `.jobs` are the settings.
+  Which meeting is "last time" is `evx_series_key`, the same rule as `seriesKey` in `lessons.js`: change one, change the other.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
   poll; `marks` is `{ "YYYY-MM-DD": "0120…" }`, one character per slot: 0 not free, 1 free, 2 maybe; a shift poll is
   `{ shiftId: "1" }`); `ev_schedules`, `ev_schedule_invitees`, `ev_series` (the repeat rule as JSON, plus skipped
@@ -355,6 +385,8 @@ minutes there; the emails all go at once. One that stopped being true while it w
   what a member and someone who isn't invited see of the answers.
 - [`tests/eventLessons.test.mjs`](../tests/eventLessons.test.mjs) and [`tests/e2e/eventLessons.spec.mjs`](../tests/e2e/eventLessons.spec.mjs):
   what to do differently next time (who writes and reads it, which answers a new event shows).
+- [`tests/meetingWork.test.mjs`](../tests/meetingWork.test.mjs) and [`tests/e2e/meetingWork.spec.mjs`](../tests/e2e/meetingWork.spec.mjs):
+  what we agreed: who writes and reads it, that hosting gives nobody more in a Space, last time's open work, the jobs of a workday, Search and a person's AI.
 - [`tests/eventCalendar.test.mjs`](../tests/eventCalendar.test.mjs): the calendar file (clock changes, whole days, ids,
   escaping, long lines) and the Google link.
 - [`tests/teamsMeetings.test.mjs`](../tests/teamsMeetings.test.mjs) and

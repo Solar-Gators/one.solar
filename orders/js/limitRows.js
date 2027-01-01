@@ -23,7 +23,7 @@ const control = (config, key) => {
 export const limitRows = (config, keys) => (limitsReady(config) ? keys.map((key) => setRow({ id: `l-${key}`, name: LIMITS[key].name, line: LIMITS[key].line, control: control(config, key) })) : []);
 
 /** value: a number, or null for the standard one. */
-async function save({ config, reloadConfig }, key, value) {
+export async function save({ config, reloadConfig }, key, value) {
   const next = { ...(config.limits || {}) };
   if (value === null || value === LIMITS[key].standard) delete next[key]; else next[key] = value;
   await api.updateSettings('limits', next);

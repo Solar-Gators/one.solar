@@ -85,4 +85,20 @@ await test('ticking a type as parts is about sponsors: a funding source of that 
   assert.deepEqual(then, [9000, 4000]);
   assert.deepEqual(['Grant', 'In-kind', 'Discount', ''].map(isFundInKind), [false, true, true, false]);
 });
+await test("what an AI adds up for last season counts a type as the board's settings say, not by its name (199)", async () => {
+  const b = await board();
+  const kinds = ['Grant', 'Discount', 'In-kind', 'Sponsorship', ''];
+  const cards = b.stages.flatMap((s, i) => kinds.map((kind, j) => ({ id: `${i}-${j}`, stage: s.key, kind, amount: 100 + i * 10 + j, fund_id: null })));
+  for (const gifts of [{}, { Grant: true, Discount: false }]) {
+    await save({ kinds: [...new Set([...b.kinds, 'Grant', 'Discount'])], gifts });
+    setGiftTypes(gifts);
+    const page = countedCards(cards, b.stages).map((c) => [c.id, c.paid, c.inKind]);
+    const ai = await all('select id, paid, gift from aix_counted_cards($1, $2)', [JSON.stringify(cards), JSON.stringify(b.stages)]);
+    assert.ok(page.length);
+    assert.deepEqual(ai.map((c) => [c.id, c.paid, c.gift]).sort(), page.sort(), JSON.stringify(gifts));
+  }
+  setGiftTypes({});
+  await save({ kinds: b.kinds, gifts: b.gifts || {} });
+});
+
 done();

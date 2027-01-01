@@ -108,21 +108,21 @@ Read: `(( SELECT inv_can_view() AS inv_can_view) AND (EXISTS ( SELECT 1 FROM pm_
 - `inventory_count_reconcile(op uuid, count uuid)` → jsonb · 050:2223 · needs `inventory.manage` / `inventory.count`
 - `inventory_count_record(line uuid, qty numeric, note text)` → jsonb · 050:2131 · needs `inventory.count` / `inventory.manage`
 - `inventory_count_recount(line uuid)` → void · 050:2165 · needs `inventory.count` / `inventory.manage`
-- `inventory_count_start(p jsonb)` → uuid · 050:2042 · needs `inventory.count` / `inventory.manage`
+- `inventory_count_start(p jsonb)` → uuid · 050:2042, changed later · needs `inventory.count` / `inventory.manage`
 - `inventory_count_submit(count uuid)` → jsonb · 050:2185 · needs `inventory.count` / `inventory.manage`
 - `inventory_delete_supplier_part(id uuid)` → void · 050:1367 · needs `inventory.manage`
 - `inventory_find_matches(p jsonb)` → jsonb · 050:1148 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
-- `inventory_finish_order(request uuid)` → text · 096:49 · needs `inventory.receive` / `inventory.manage`
-- `inventory_import(op uuid, p jsonb)` → jsonb · 050:2290 · needs `inventory.manage`
+- `inventory_finish_order(request uuid)` → text · 096:49, changed later · needs `inventory.receive` / `inventory.manage`
+- `inventory_import(op uuid, p jsonb)` → jsonb · 050:2290, changed later · needs `inventory.manage`
 - `inventory_link_order_line(line uuid, item uuid, units_per numeric)` → void · 050:1754 · needs `inventory.receive` / `inventory.manage`
 - `inventory_order_lines(request uuid, open_only bool)` → jsonb · 099:139 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage`
 - `inventory_overview()` → jsonb · 143:596 · needs `inventory.view` / `inventory.use` / `inventory.receive` / `inventory.count` / `inventory.manage` · waitingLines counts exactly the lines on the Receive page (inventory_order_lines): ordered ones not put away…
 - `inventory_quarantine(op uuid, p jsonb)` → jsonb · 050:1650 · needs `inventory.manage` / `inventory.receive` / `inventory.count`
-- `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432 · needs `inventory.receive` / `inventory.manage`
-- `inventory_receive_order(op uuid, p jsonb)` → jsonb · 050:1791 · needs `inventory.manage` / `inventory.receive`
+- `inventory_receive(op uuid, p jsonb)` → jsonb · 050:1432, changed later · needs `inventory.receive` / `inventory.manage`
+- `inventory_receive_order(op uuid, p jsonb)` → jsonb · 050:1791, changed later · needs `inventory.manage` / `inventory.receive`
 - `inventory_reserved(items uuid[])` → jsonb · 178:98 · 122's; a Space somebody can't see is called a Space
 - `inventory_return(op uuid, p jsonb)` → jsonb · 050:1513 · needs `inventory.use` / `inventory.manage`
-- `inventory_reverse(op uuid, target uuid, reason text)` → jsonb · 050:1978 · needs `inventory.manage` / `inventory.use` / `inventory.receive` / `inventory.count`
+- `inventory_reverse(op uuid, target uuid, reason text)` → jsonb · 050:1978, changed later · needs `inventory.manage` / `inventory.use` / `inventory.receive` / `inventory.count`
 - `inventory_save_category(id uuid, name text, parent uuid)` → uuid · 050:1036 · needs `inventory.manage`
 - `inventory_save_item(id uuid, p jsonb)` → uuid · 050:1192 · needs `inventory.receive` / `inventory.manage`
 - `inventory_save_location(id uuid, p jsonb)` → uuid · 050:1074 · needs `inventory.manage`
@@ -140,11 +140,11 @@ Read: `(( SELECT inv_can_view() AS inv_can_view) AND (EXISTS ( SELECT 1 FROM pm_
 - `inv_count_due(item inventory_items)` → bool · 050:854
 - `inv_fmt(p numeric)` → text · 050:95
 - `inv_last_counted(item uuid)` → timestamptz · 050:845
-- `inv_line(op uuid, kind text, item uuid, loc uuid, lot uuid, status text, qty numeric, p jsonb)` → bigint · 050:756
+- `inv_line(op uuid, kind text, item uuid, loc uuid, lot uuid, status text, qty numeric, p jsonb)` → bigint · 050:756, changed later
 - `inv_location(id uuid, active bool)` → inventory_locations · 050:578
 - `inv_lock_item(id uuid)` → inventory_items · 050:565
 - `inv_lot_label(lot inventory_lots)` → text · 050:635
-- `inv_lot_problem(lot inventory_lots)` → text · 050:623
+- `inv_lot_problem(lot inventory_lots)` → text · 050:623, changed later
 - `inv_norm(p text)` → text · 050:103
 - `inv_num(p jsonb, key text)` → numeric · 050:111
 - `inv_op_begin(op uuid, kind text, item uuid, note text)` → jsonb · 050:785
