@@ -3695,7 +3695,7 @@ function renderSetup(){
       ${srow("Self-eval", chk("settings.questionnaire.on", s.questionnaire.on, `The ${lc(L(s, "subject"))} answers questions first`), s.questionnaire.on ? "" : `The ${lc(L(s, "evaluator"))} starts the eval directly.`)}
       ${s.questionnaire.on ? srow("Questions", `${pick("settings.questionnaire.source", [["evaluator", `Each ${lc(L(s, "evaluator"))}'s own questions`], ["questionnaire", "A shared questionnaire"]], s.questionnaire.source, "Questions")}
         ${s.questionnaire.source === "questionnaire" ? `<div style="margin-top:8px">${pick("settings.questionnaire.id", [["", qnaires.length ? "Pick one" : "None yet: make one in Questionnaires"], ...qnaires.map(q => [q.id, q.name])], s.questionnaire.id || "", "Questionnaire")}</div>` : ""}`,
-        s.questionnaire.source === "evaluator" ? "Evaluators set theirs in Questionnaires → Your own questions; until then the defaults are used." : `Edit them in <a href="#/questions">Questionnaires</a>.`) : ""}</div>
+        s.questionnaire.source === "evaluator" ? "Evaluators set theirs in Questionnaires → Your own questions; until then the standard questions are used." : `Edit them in <a href="#/questions">Questionnaires</a>.`) : ""}</div>
     <div class="card scard"><h3>Steps</h3>
       ${srow("Meeting", chk("settings.meeting", s.meeting, `The ${lc(L(s, "evaluator"))} schedules a meeting once the eval is finished`))}
       ${srow("Comments", chk("settings.comments", s.comments, `The ${lc(L(s, "subject"))} can add comments once they can read it`, v.eval.subject === "never" && !s.comments))}</div>

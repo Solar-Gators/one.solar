@@ -281,7 +281,7 @@ test('day-09: the first visit says what the page is for, and is gone after the f
 
 const titles = (page, box) => page.locator(`${box} .oj-link`).allTextContents();
 
-test('day-04: To approve starts with the late one; Review opens it beside the list; the table is one press away', async ({ page }) => {
+test('day-04: To approve starts with the late one; Review opens it beside the list', async ({ page }) => {
   test.setTimeout(240000);
   const problems = await watch(page);
   await signUp(page, LEE, ['ce']);
@@ -373,11 +373,11 @@ test('day-05: To order and On the way read like a shopping list; the step is cha
   // the step, in the card and in a row
   for (const box of [card(page), line(page, 'Bearings')]) await box.locator('[data-step-for]').selectOption({ index: 1 });
   await expect.poll(async () => (await sql(page, `select count(*)::int n from finance_purchases where dept_status <> 'to_submit' and request_id in (select id from requests where status = 'Approved')`))[0].n).toBe(2);
-  // a note is a small mark here, and is written on the request
+  // a note is a small mark here, blue once there is one, and can be written right there
   await sql(page, `update finance_purchases set notes = 'Quote 8812' where request_id = (select id from requests where request_number = 'SG27-813')`);
   await page.reload();
-  await expect(line(page, 'Bearings').getByRole('img', { name: 'Note: Quote 8812' })).toBeVisible();
-  await expect(line(page, 'Telemetry').locator('.oj-note')).toHaveCount(0);
+  await expect(line(page, 'Bearings').getByRole('button', { name: 'Note: Quote 8812' })).toHaveClass(/has-note/);
+  await expect(line(page, 'Telemetry').locator('.oj-note')).not.toHaveClass(/has-note/);
 
   const several = page.getByRole('button', { name: 'Bought several in one checkout?' });
   await expect(page.locator('#batch')).toBeHidden();

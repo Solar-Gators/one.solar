@@ -298,7 +298,7 @@ test('Orders: every list, a request, a new one, several at once and the settings
     ['to-approve', '/orders/#/approvals', '.oj-row, .os-next'],
     ['to-order', '/orders/#/treasurer', '.oj-row, .os-next'],
     ['archive', '/orders/#/archive', 'h1', null, EDGES],
-    ['excel', '/orders/#/export', '.export-summary'],
+    ['excel', '/orders/#/export', '.export-card'],
     ['set-form', '/orders/#/settings/fields', '.ff-open'],
     ['set-dropdowns', '/orders/#/settings/dropdowns', 'h1'],
     ['set-approval', '/orders/#/settings/workflow', 'h1'],
