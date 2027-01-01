@@ -109,9 +109,9 @@ test('Orders home: approvals first with the budget after, deliveries five at a t
   expect((await way.first().locator('.btn-received').boundingBox()).height).toBeGreaterThanOrEqual(44);
   await shot(page, 'm3-orders-phone');
   await laptop(page);
-  await open(page, '/orders/#/requests', '.page-tabs');
+  await open(page, '/orders/#/treasurer', '.page-tabs');
   expect(await top('h1')).toBeLessThan(await top('.page-tabs'));
-  await shot(page, 'm4-requests');
+  await shot(page, 'm4-queue');
   await first.waitFor({ state: 'detached' });
   await open(page, '/orders/#/home', '.home-approve');
   await first.getByRole('link', { name: 'Review SG27-811' }).click();
