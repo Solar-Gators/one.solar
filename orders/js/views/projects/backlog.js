@@ -11,6 +11,7 @@ import { bindKanbanDnd } from '../../kanbanDnd.js';
 import { workBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, ie, loadConfig, invalidate, sprintsOn as hasSprints } from './kit.js';
 import { viewField } from '../../viewBar.js';
 import { icon } from '../../../../shared/icons.js';
+import { figures } from '../../../../shared/look.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox } from './select.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
@@ -31,6 +32,11 @@ export async function renderBacklog(el, scope) {
   const closed = cfg.sprints.filter((s) => s.status === 'closed').sort((a, c) => (a.closed_at < c.closed_at ? 1 : -1));
   const inList = (sprintId) => items.filter((i) => (i.sprint_id || '') === sprintId && (sprintId || !open.some((s) => s.id === i.sprint_id)));
   const hours = (list) => list.reduce((s, i) => s + (Number(i.estimate_hours) || 0), 0);
+  // the hours only say something where people estimate
+  const sums = (list) => {
+    const h = hours(list), without = list.filter((i) => i.estimate_hours === null).length;
+    return figures([{ label: 'Items', value: list.length }, h && { label: 'Estimated', value: `${h} h`, note: without ? `${without} without` : '' }], { small: true });
+  };
   const titleOf = new Map(items.map((i) => [i.id, i]));
 
   const row = (i, n, list) => `<li class="pm-bl-row" data-card="${esc(i.id)}" ${plan || edit ? 'draggable="true"' : ''} tabindex="-1">
@@ -54,7 +60,7 @@ export async function renderBacklog(el, scope) {
     const list = inList(s.id);
     return `<section class="card pm-sprint ${s.status === 'active' ? 'is-active' : ''}" data-sprint="${esc(s.id)}">
       <div class="pm-sprint-head"><h2>${esc(s.name)} ${s.status === 'active' ? '<span class="chip-tone tone-green">Running</span>' : '<span class="chip-tone tone-gray">Planned</span>'}</h2>
-        <span class="muted small">${s.start_date ? `${esc(fmtDate(s.start_date))} – ${esc(fmtDate(s.end_date || s.start_date))} · ` : ''}${list.length} item${list.length === 1 ? '' : 's'} · ${hours(list)} h estimated</span>
+        ${s.start_date ? `<span class="muted small">${esc(fmtDate(s.start_date))} – ${esc(fmtDate(s.end_date || s.start_date))}</span>` : ''}${sums(list)}
         ${plan ? `<span class="card-actions"><button type="button" class="btn btn-sm btn-ghost" data-edit-sprint>Edit</button>${s.status === 'planned' ? '<button type="button" class="btn btn-sm" data-start-sprint>Start</button>' : '<button type="button" class="btn btn-sm btn-primary" data-close-sprint>Close sprint</button>'}</span>` : ''}</div>
       ${s.goal ? `<p class="muted">Goal: ${esc(s.goal)}</p>` : ''}
       <ul class="pm-bl" data-drop="${esc(s.id)}">${listHtml(s.id, list)}</ul>${adder({ sprint_id: s.id }, `+ Add to ${s.name}`)}</section>`;
@@ -66,7 +72,7 @@ export async function renderBacklog(el, scope) {
       afterHtml: plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : '' })}
     ${total > items.length ? `<p class="alert alert-info">Showing the first ${items.length} of ${total} open items. Narrow the filter to see the rest.</p>` : ''}
     ${sprintsOn ? open.map(sprintBox).join('') : ''}
-    <section class="card"><div class="pm-sprint-head"><h2>${sprintsOn ? 'Backlog' : 'What to do next'}</h2><span class="muted small">${backlog.length} item${backlog.length === 1 ? '' : 's'} · ${hours(backlog)} h estimated${backlog.some((i) => i.estimate_hours === null) ? ` · ${backlog.filter((i) => i.estimate_hours === null).length} without an estimate` : ''}</span></div>
+    <section class="card"><div class="pm-sprint-head"><h2>${sprintsOn ? 'Backlog' : 'What to do next'}</h2>${sums(backlog)}</div>
       ${adder({}, `+ Add ${sprintsOn ? 'to the backlog' : 'an item'} (Enter to add, Shift+Enter for the full form)`)}
       <ul class="pm-bl" data-drop="">${listHtml('', backlog)}</ul></section>
     ${closed.length ? `<details class="card"><summary>Finished sprints (${closed.length})</summary>${closed.map((s) => `<div class="pm-sprint-done"><strong>${esc(s.name)}</strong> <span class="muted small">closed ${esc(fmtDate(s.closed_at))}</span>

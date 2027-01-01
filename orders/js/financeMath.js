@@ -2,7 +2,7 @@
  * The sums behind Finances → Funding and its months, as plain functions (tests/financeFlow.test.mjs).
  * A season is one school year, August to July.
  */
-import { SPENT, NO_CATEGORY, isInKind, fundAmounts } from './ledger.js';
+import { SPENT, NO_CATEGORY, isInKind, fundAmounts, countsIn, findCategory, linesIn } from './ledger.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -184,4 +184,29 @@ export function moneyFlow({ funds, table, board = {}, due = [], over = false, pl
   const net = round(came - went);
   return { ins, outs, never, came, coming, went, left: Math.max(0, net), gap: Math.max(0, -net), leftDue: net >= 0 ? coming : Math.max(0, round(net + coming)),
     total: Math.max(round(came + coming), went), hasSubs: outs.some((x) => x.kids.length) };
+}
+
+const dollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+const percentOf = (part, all) => { const p = (part / all) * 100; return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`; };
+/**
+ * What pointing at a band of the picture adds to the amounts that stand beside it, a line each, the answer first. kind and x: 'in' or
+ * 'out' and an entry of moneyFlow(). lines: the season's (ledger.js); all: all the money of the season; day: how a date is written.
+ */
+export function flowSays(kind, x, { table, lines = [], over = false, all = 0, subs = false, day = String }) {
+  if (kind === 'in') {
+    if (x.refund) return ['More came back here than was spent'];
+    const whole = x.got + x.due;
+    return [!x.due ? (over ? '' : 'All of it is in') : x.got ? `${percentOf(x.got, whole)} is in` : 'Nothing is in yet',
+      !x.due ? '' : !x.date ? 'No date for the rest' : x.late ? `Late since ${day(x.date)}` : `Expected by ${day(x.date)}`,
+      all > 0 ? `${percentOf(whole, all)} of the season's money` : ''].filter(Boolean);
+  }
+  if (x.owed) return ['Paid from this season\'s money'];
+  const r = findCategory(table.rows, x.key);
+  const next = over || !r ? 0 : r.pipeline;
+  const left = x.budget ? round(x.budget - x.amount - next) : 0;
+  const n = next ? linesIn(lines, table.rows, x.key).filter((l) => countsIn(l) === 'pipeline').length : 0;
+  return [...(!x.budget ? ['No budget'] : left < 0 ? [`${dollars(-left)} over`, `${percentOf(x.amount, x.budget)} of the budget is spent`]
+    : [`${percentOf(x.amount, x.budget)} spent`, `${dollars(left)} ${over ? 'not used' : 'free to spend'}`]),
+  n ? `${dollars(next)} in ${n} ${n === 1 ? 'order' : 'orders'} waiting to be bought` : '',
+  subs && x.kids?.length && x.rest > 0 ? `${dollars(x.rest)} not in a subcategory` : ''].filter(Boolean);
 }

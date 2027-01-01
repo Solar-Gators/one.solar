@@ -82,11 +82,10 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
 
   // Money and donated parts are kept apart: 2,000 + 1,000 in, 850 spent
   await open(page, '/finances/#/finances/overview', '.fin-flow');
-  const say = page.locator('.fin-flow .fin-say');
-  await expect(page.locator('.fin-flow .fin-big')).toHaveText('$3,000 still to come');
-  await expect(page.locator('.fin-flow')).toContainText('of $6,000. $3,000 is in.');
-  await expect(page.locator('.fin-flow')).toContainText('Plus $3,000 in donated parts');
-  await expect(say).toContainText('$2,150 is still on hand.');
+  const top = (label) => page.locator(`.fin-flow [data-stat="${label}"]`);
+  await expect(top('Still to come')).toContainText(/\$3,000.*\$3,000 is in/s);
+  await expect(page.locator('.fin-flow')).toContainText('Also $3,000 in donated parts');
+  await expect(top('On hand now').locator('strong')).toHaveText('$2,150');
   await page.locator('[data-tab="purchases"]').click();
 
   // What was bought (not the cancelled one). A refund gives the money back.
@@ -105,9 +104,9 @@ test('097: a new season starts without amounts, copies last year\'s, and last ye
   await page.locator('dialog[open] [type="submit"]').click();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await page.locator('[data-tab="funding"]').click();
-  await expect(say).toContainText('$2,200 is still on hand.');
+  await expect(top('On hand now').locator('strong')).toHaveText('$2,200');
   await page.locator('[data-tab="budget"]').click();
-  await expect(page.locator('.fin-pie')).toContainText('$800 spent');
+  await expect(page.locator('.fin-pie')).toContainText(/Spent\s*\$800/);
   await page.locator('[data-tab="purchases"]').click();
   await page.fill('#ledger-q', '');
 
@@ -183,11 +182,11 @@ test('A category page, the months, and Funding: numbers open what is behind them
 
   // A category's page: the purchases under it, subcategories too, adding up to the same number
   await open(page, '/finances/#/finances/budget', '.fin-pie');
-  await expect(page.locator('.fin-pie')).toContainText('$540 spent, $50 approved and not ordered.');
+  await expect(page.locator('.fin-pie')).toContainText(/Spent\s*\$540.*Approved, not ordered\s*\$50/s);
   await expect(page.locator('[data-item="Electrical"] .fb-spent')).toHaveText('$500');
   await page.locator('[data-item="Electrical"] a').click();
   await expect(page.locator('.fin-cat .fin-big')).toHaveText('$450 left');
-  await expect(page.locator('[data-purchases-sum]')).toHaveText('3 · $550.00');
+  await expect(page.locator('[data-purchases-n]')).toHaveText('3');
   await expect(page.locator('[data-part="Motor"]')).toContainText('$150 left');
   await page.locator('.fp-table [data-open]', { hasText: 'Magnets' }).click();   // on Purchases, already picked
   await expect(page.locator('#ledger-panel [data-f="description"]')).toHaveValue('Magnets');
@@ -271,14 +270,21 @@ test('Funding, the picture of the money: every part opens its page, by keyboard 
   await page.keyboard.press('Enter');
   await expect(page.locator('#flow-left')).toContainText(/Expected in all\$7,000\.00Budgeted.\$1,000\.00.*Left over\$5,960\.00/s);
   // what's on top says the same as the picture's end
-  await expect(page.locator('.fin-say')).toContainText('With all of it in and every budget spent, $5,960 is left over.');
+  await expect(page.locator('[data-stat="Left over at the end"]')).toHaveText(/^Left over at the end\s*\$5,960$/);
   await page.locator('[data-plan="0"]').click();
   await expect(page.locator('[data-plan="0"]')).toBeFocused();
   expect(await names()).toEqual(['University: $1,500.00 in, $3,500.00 still to come', 'Sponsors: $2,000.00 still to come', 'Electrical: $500.00 spent of $1,000.00', 'No category: $40.00 spent', '$960.00 left, $6,460.00 once the rest is in']);
   await page.locator('[data-subs]').check();
   expect(await names()).toContain('Motor: $200.00 spent of $400.00');
-  await art.locator('a').first().focus();
-  await expect(page.locator('.flow-says')).toHaveText('University: $1,500.00 in, $3,500.00 still to come');
+  await page.keyboard.press('Tab');
+  await expect(art.locator('a').first()).toBeFocused();
+  // the small card says what isn't beside it, to the keyboard too; Escape closes it
+  const card = page.getByRole('tooltip');
+  await expect(card).toHaveText(/30% is in\s*No date for the rest\s*71% of the season's money/);
+  await expect(art.locator('a').first()).toHaveAttribute('aria-describedby', 'os-point');
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await art.locator('a').first().focus();   // (Escape also closed the box about what's left over)
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/finances\/funding\/University$/);
   await expect(page.locator('.fin-source .fin-big')).toHaveText('$1,500 in');
@@ -489,7 +495,7 @@ test('A member is told nothing about budgets; the Treasurer sees the amounts (12
   await q(`insert into request_items (request_id, position, item_name, vendor, quantity, unit_price) select id, 1, 'Cell', 'Shop', 1, 190 from requests where request_number = 'SG27-952'`);
   await page.reload();
   await open(page, '/orders/#/requests/SG27-952', '#r-comment');
-  await expect(page.locator('.budget-note')).toHaveCount(0);
+  await expect(page.locator('.budget-note, .budget-after')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/\$450|\$500|over budget/);
   await open(page, '/orders/#/home', '.home-approve');
   await expect(page.locator('.home-approve')).toContainText('Cells');
@@ -498,8 +504,8 @@ test('A member is told nothing about budgets; the Treasurer sees the amounts (12
   // the same person once they see Finances
   await q(`insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'mia-budget@ufl.edu'`);
   await page.reload();
-  await open(page, '/orders/#/requests/SG27-952', '.budget-note');
-  await expect(page.locator('.budget-note')).toContainText('$500.00');
+  await open(page, '/orders/#/requests/SG27-952', '.budget-after');
+  await expect(page.locator('.budget-after')).toContainText('Budget $500');
   expect(problems).toEqual([]);
 });
 

@@ -178,7 +178,7 @@ test('Looking at last season: it says so, nothing there is asked for, and nothin
   await expect(page.locator('#ledger-panel .season-band')).toContainText(last);
   await expect(page.locator('#ledger-panel :is(input, select, textarea, [data-delete], [data-refund], [data-drop])')).toHaveCount(0);
   await page.locator('[data-tab="funding"]').click();
-  await expect(page.locator('.fin-flow')).toContainText('$500 never came in');
+  await expect(page.locator('.fin-flow [data-stat="Never came in"] strong')).toHaveText('$500');
   await expect(page.locator('.fin-late, #fin-notes')).toHaveCount(0);
   await page.click('[data-this-season]');
   await expect(page.locator('.season-band')).toHaveCount(0);

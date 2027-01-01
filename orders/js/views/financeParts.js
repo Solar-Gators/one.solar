@@ -17,12 +17,12 @@ export const subsSwitch = () => `<label class="fin-subs"><input type="checkbox" 
 /** "$1,532", or "-$1,532": whole dollars, for numbers read at a glance (the exact amount is in the title). */
 export const whole = (n) => `${Math.round(n) < 0 ? '-' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-/** A bar: spent, then approved (lighter), with a mark for today. gone: how much of the season has passed (0 to 1), or null. */
+/** A bar: spent, then approved (lighter), with a mark for today. Its numbers stand beside it. gone: how much of the season has passed (0 to 1), or null. */
 export function useBar({ budget, spent, pipeline = 0 }, gone = null) {
   if (!(budget > 0)) return '';
   const a = Math.max(0, Math.min(100, (spent / budget) * 100));
   const b = Math.max(0, Math.min(100 - a, (pipeline / budget) * 100));
-  return `<span class="fin-bar${spent + pipeline > budget ? ' is-over' : ''}" title="${esc(`${fmtMoney(spent)} spent, ${fmtMoney(pipeline)} approved, of ${fmtMoney(budget)}`)}"><i style="width:${a}%"></i><i class="is-next" style="width:${b}%"></i>${
+  return `<span class="fin-bar${spent + pipeline > budget ? ' is-over' : ''}"><i style="width:${a}%"></i><i class="is-next" style="width:${b}%"></i>${
     gone > 0 && gone < 1 ? `<b style="left:${gone * 100}%"></b>` : ''}</span>`;
 }
 

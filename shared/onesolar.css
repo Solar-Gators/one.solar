@@ -1726,6 +1726,27 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 .os-bar .is-soft { background: color-mix(in srgb, var(--blue) 50%, var(--surface)); }
 .os-bar .is-wait { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--blue) 55%, var(--surface)) 0 3px, var(--surface) 3px 6px); }
 .os-bar .is-rest { background: var(--border); }
+.os-bar .is-used { background: var(--tone-0); }
+.os-bar .is-over { background: var(--red); }
+
+/* Numbers with a label each, side by side (figures() in look.js). The line before the first one of a row is cut off. */
+.os-figs { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 0 -18px; overflow: hidden; }
+.os-fig { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; margin-left: -1px; padding: 0 18px; border-left: 1px solid var(--border-soft, var(--border)); }
+.os-fig > strong { color: var(--text); font-size: var(--fs-xl); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.os-fig > .is-bad { color: var(--red); }
+.os-fig.is-lead { flex: 1 1 260px; max-width: 440px; box-sizing: border-box; justify-items: stretch; }
+.os-fig.is-lead > strong { font-size: 30px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
+.os-fig.is-lead > :is(.fin-bar, .money-bar, .os-bar) { margin: 6px 0 4px; }
+.os-figs.is-small .os-fig > strong { font-size: var(--fs-lg); }
+.os-figs.is-small .is-lead > strong { font-size: 24px; }
+.os-figs.is-small + :is(p, .alert) { margin-top: 10px; }
+
+/* The small card where you point (point-card.js) */
+.os-point { position: fixed; z-index: 1200; inset: auto; margin: 0; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 8px 12px 9px; box-sizing: border-box; pointer-events: none;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--border); border-top: 4px solid var(--point, var(--blue)); border-radius: var(--r-lg); box-shadow: var(--shadow-pop); font: 13px/1.45 var(--font); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.os-point:not([hidden]) { display: grid; }
+.os-point strong { color: var(--text); }
+.os-point-first.is-number { font-size: var(--fs-lg); line-height: 1.3; }
 .os-level { display: inline-grid; gap: 3px; min-width: 84px; }
 .os-level-bar { position: relative; display: block; height: 6px; border-radius: 3px; background: var(--border); }
 .os-level-bar i { display: block; height: 100%; border-radius: 3px; background: var(--navy); }

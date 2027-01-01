@@ -72,7 +72,7 @@ test.describe('checklist', () => {
     await page.waitForTimeout(1000);
     await expect(page.locator('.pm-checklist input:checked')).toHaveCount(4);
     await expect.poll(saved).toBe('A✓ B✓ C✓ D✓');
-    await expect(page.locator('.card', { hasText: 'Checklist' }).locator('h2').first()).toContainText('4 of 4');
+    await expect(page.locator('[data-top-steps]')).toContainText('4 of 4');
     await page.reload();
     await expect(page.locator('.pm-checklist input:checked')).toHaveCount(4);
   });

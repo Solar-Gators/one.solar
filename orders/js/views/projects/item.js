@@ -249,7 +249,8 @@ export async function renderItem(el, { config, params, rerender }) {
   try { activityTab = localStorage.getItem('onesolar:pm-activity') || 'comments'; } catch { /* private window */ }
   const checkRow = (c) => `<li data-step="${esc(c.id)}"><label class="pm-check"><input type="checkbox" data-check="${esc(c.id)}" ${c.done ? 'checked' : ''} ${mayEdit ? '' : 'disabled'}> <span>${esc(c.text)}</span></label><span class="pm-next-mark" data-next-mark hidden>Next</span>
             ${mayEdit ? `<button type="button" class="btn btn-sm btn-ghost pm-check-del" data-check-del="${esc(c.id)}" aria-label="${esc(`Remove "${c.text}"`)}">✕</button>` : ''}</li>`;
-  const checkHead = (list) => (list.length ? `${ring(list.filter((c) => c.done).length, list.length, { size: 24, what: 'steps done' })}Checklist <span class="muted" aria-hidden="true">${list.filter((c) => c.done).length} of ${list.length}</span>` : 'Checklist');
+  // an item's card at the top counts the steps already; a request's card doesn't
+  const checkHead = (list) => (process && list.length ? `${ring(list.filter((c) => c.done).length, list.length, { size: 24, what: 'steps done' })}Checklist <span class="muted" aria-hidden="true">${list.filter((c) => c.done).length} of ${list.length}</span>` : 'Checklist');
   // 163: for the Space's leads, Chief Engineers, Admins and the Alumni page's editors: "Share with alumni…" in the ⋯ menu, and a small card once it is
   const alumni = await askAlumni;
   const iWatch = watchers.includes(b.me);

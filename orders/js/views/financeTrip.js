@@ -11,7 +11,7 @@ import { esc, fmtMoney, fmtDate, todayISO, moreMenu, setFlash, STATUS } from '..
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { icon } from '../../../shared/icons.js';
-import { bar, emptyPage, face, kindTile } from '../../../shared/look.js';
+import { bar, emptyPage, face, figures, kindTile } from '../../../shared/look.js';
 import { forgetTrips } from '../../../shared/trip-open.js';
 import { pickDialog } from '../pickDialog.js';
 import { touched } from '../../../shared/half-filled.js';
@@ -36,16 +36,18 @@ function headline(t, s, list) {
   const free = Number(t.free_limit);
   const kinds = [...new Set(counted.map((p) => p.kind || 'Other'))].map((k) => [k, sumOf(counted.filter((p) => (p.kind || 'Other') === k))]).sort((x, y) => y[1] - x[1]);
   const over = b.left !== null && b.left < 0;
-  const drawn = b.budget === null ? bar([{ n: b.spent, name: 'spent on this trip' }, { n: Math.max(0, free - b.spent), name: 'left before purchases need approval', look: 'rest' }], { name: 'This trip' })
-    : bar([{ n: b.inside, name: 'spent on this trip' }, { n: b.other, name: `other purchases in ${t.category}`, look: 'soft' }, { n: Math.max(0, b.left), name: 'left', look: 'rest' }], { name: t.category });
-  return `<section class="card ft-head"><div class="ft-spent"><p class="ft-big"><strong class="num">${fmtMoney(b.spent)}</strong> <span class="muted">${b.budget === null ? 'spent' : `spent of ${fmtMoney(b.budget)} set aside`}</span></p>
-      ${b.budget === null ? '' : `<p class="ft-left${over ? ' is-bad' : ''}"><strong class="num">${fmtMoney(Math.abs(b.left))}</strong> ${over ? 'over' : 'left'}</p>`}</div>
-    ${drawn}
-    <p class="ft-key muted small">${[b.budget === null ? `${esc(t.category)} has no budget yet` : `Counts toward <a href="${at(`budget/${encodeURIComponent(t.category)}`)}" data-go-category="${esc(t.category)}">${esc(t.category)}</a>`,
-      b.budget !== null && b.other > 0 ? `<span class="ft-dot is-soft"></span>${fmtMoney(b.other)} other purchases there` : ''].filter(Boolean).join(' · ')}</p>
+  const part = (n, name, look = 'main') => ({ n, name, look, says: `${fmtMoney(n)} ${name}` });
+  const drawn = b.budget === null ? bar([part(b.spent, 'spent on this trip'), part(Math.max(0, free - b.spent), 'left before purchases need approval', 'rest')], { name: 'This trip', point: true })
+    : bar([part(b.inside, 'spent on this trip'), part(b.other, 'other purchases', 'soft'), part(Math.max(0, b.left), 'left', 'rest')], { name: t.category, point: true });
+  const usedUp = free > 0 && b.spent >= free;
+  return `<section class="card ft-head">${figures([
+    { lead: true, label: 'Spent here', value: fmtMoney(b.spent), barHtml: drawn, noteHtml: b.budget === null ? `${esc(t.category)} has no budget yet`
+      : `of ${fmtMoney(b.budget)} set aside in <a href="${at(`budget/${encodeURIComponent(t.category)}`)}" data-go-category="${esc(t.category)}">${esc(t.category)}</a>` },
+    b.budget !== null && { label: over ? 'Over the budget' : 'Left in the category', value: fmtMoney(Math.abs(b.left)), bad: over, note: b.other > 0 ? `after ${fmtMoney(b.other)} of other purchases` : '' },
+    free > 0 && { label: 'Still free without approval', value: fmtMoney(Math.max(0, free - b.spent)), note: `of ${fmtMoney(free)}` }])}
     ${kinds.length > 1 ? `<p class="ft-kinds small">${kinds.map(([k, n]) => `<span>${esc(k)} <strong class="num">${fmtMoney(n)}</strong></span>`).join('')}</p>` : ''}
-    <p class="ft-free small">${free > 0 ? (b.spent >= free ? `The ${fmtMoney(free)} without approval is used up. New purchases wait for a Chief Engineer or the Treasurer.` : `No approval needed for ${fmtMoney(free - b.spent)} more, of ${fmtMoney(free)}.`) : 'Every purchase waits for a Chief Engineer or the Treasurer.'}
-      ${waiting.length ? ` <a href="${esc(s.approvals)}">${plural(waiting.length, 'purchase')} (${fmtMoney(sumOf(waiting))}) ${waiting.length === 1 ? 'is' : 'are'} waiting</a>` : ''}</p></section>`;
+    ${usedUp || !(free > 0) || waiting.length ? `<p class="ft-free small">${usedUp ? 'New purchases wait for a Chief Engineer or the Treasurer.' : free > 0 ? '' : 'Every purchase waits for a Chief Engineer or the Treasurer.'}
+      ${waiting.length ? ` <a href="${esc(s.approvals)}">${plural(waiting.length, 'purchase')} (${fmtMoney(sumOf(waiting))}) ${waiting.length === 1 ? 'is' : 'are'} waiting</a>` : ''}</p>` : ''}</section>`;
 }
 
 const row = (p) => {

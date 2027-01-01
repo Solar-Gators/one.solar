@@ -10,6 +10,7 @@ import { NO_CATEGORY } from '../ledger.js';
 import { at } from './financeState.js';
 import { ring, share, percent } from './pie.js';
 import { whole, useBar, showSubs, subsSwitch } from './financeParts.js';
+import { figures } from '../../../shared/look.js';
 import { movesBox, bindMoves } from './financeMoney.js';
 
 const KEY = 'onesolar.finances.pie';
@@ -40,9 +41,15 @@ export function drawBudget(box, s) {
   const GRAYS = [0, '0b', '0c'];   // inside "Everything else": still no color, as everywhere else, only told apart
   const none = !Object.keys(s.budgets.amounts || {}).length;
 
-  const head = () => `<div class="fin-row fin-top"><div>${total.budget
-    ? `<span class="fin-big${total.left < 0 ? ' is-bad' : ''}" title="${esc(fmtMoney(total.left))}">${total.left < 0 ? `${whole(-total.left)} over` : `${whole(total.left)} ${s.over ? 'not used' : 'left'}`}</span> <span class="muted">of ${whole(total.budget)}. ${whole(total.spent)} spent${total.pipeline ? `, ${whole(total.pipeline)} approved and not ordered` : ''}.</span>`
-    : `<span class="fin-big">${whole(total.spent)} spent</span> <span class="muted">${total.pipeline ? `${whole(total.pipeline)} approved and not ordered. ` : ''}${s.thisSeason ? 'No budgets are set for this season yet.' : `No budgets were kept for ${esc(s.season)}.`}</span>`}</div>
+  // the whole budget is in the middle of the ring; when that shows something else, it's said here
+  const head = (ringSaysBudget) => `<div class="fin-row fin-top"><div>${figures(total.budget ? [
+    { lead: true, label: total.left < 0 ? 'Over the budget' : s.over ? 'Not used' : 'Left to spend', value: whole(Math.abs(total.left)), title: fmtMoney(total.left), bad: total.left < 0, barHtml: useBar(total, gone), note: ringSaysBudget ? '' : `of ${whole(total.budget)}` },
+    { label: 'Spent', value: whole(total.spent), title: fmtMoney(total.spent), note: `${percent(share(total.spent, total.budget))} of the budget` },
+    total.pipeline && { label: 'Approved, not ordered', value: whole(total.pipeline), title: fmtMoney(total.pipeline) },
+  ] : [
+    { lead: true, label: 'Spent', value: whole(total.spent), title: fmtMoney(total.spent), note: s.thisSeason ? 'No budgets are set for this season yet' : `No budgets were kept for ${s.season}` },
+    total.pipeline && { label: 'Approved, not ordered', value: whole(total.pipeline), title: fmtMoney(total.pipeline) },
+  ])}</div>
     <div class="card-actions">${s.years ? `<button type="button" class="btn" data-compare>Compare with ${esc(s.seasons.find((x) => x < s.season) || s.lastSeason)}</button>` : ''}${s.canBudget ? `<button type="button" class="btn" data-edit-budgets>${none ? 'Set budgets' : 'Edit budgets'}</button>` : ''}</div></div>`;
 
   /** A category's part of the outer ring, split into its sub-categories. What isn't in any of them stays empty. */
@@ -80,7 +87,7 @@ export function drawBudget(box, s) {
     const items = parts.flatMap((p, i) => [{ ...p, r: shown[i], depth: 0 }, ...(subs ? under(shown[i]).map(({ r, depth }) => ({ key: r.category, name: r.category, value: value(r), tone: r.tone || p.tone, r, depth })) : [])]);
     const link = (p) => `<a href="${at(`budget/${encodeURIComponent(p.key)}`)}" data-go-category="${esc(p.key)}">${esc(p.name)}</a>`;
     const num = (v, cls = '') => `<td class="num ${cls}" title="${esc(fmtMoney(v || 0))}">${v ? whole(v) : ''}</td>`;
-    box.innerHTML = `<section class="card fin-pie">${head()}
+    box.innerHTML = `<section class="card fin-pie">${head(sum > 0 && by === 'budget' && !rest)}
       ${items.length ? `<div class="fin-row fin-pie-bar"><div class="segmented" role="group" aria-label="Pie of">${[['budget', 'Budget'], ['spent', 'Spent']].map(([k, l]) => `<button type="button" data-pie-by="${k}" aria-pressed="${by === k}">${l}</button>`).join('')}</div>
         ${hasSubs ? subsSwitch() : ''}
         ${rest ? '<button type="button" class="link-btn" data-pie-rest="">← All categories</button>' : '<span class="muted small fin-pie-hint">Click one for its budget and purchases</span>'}</div>
@@ -97,8 +104,8 @@ export function drawBudget(box, s) {
     if (!(sum > 0)) return;
     const mid = (p) => {
       box.querySelector('[data-mid-name]').textContent = p ? p.name : rest ? 'Everything else' : by === 'spent' ? 'Spent' : 'Budget';
-      box.querySelector('[data-mid-sum]').textContent = whole(p ? p.value : sum);
-      box.querySelector('[data-mid-note]').textContent = p ? `${percent(share(p.value, all))} of what's ${by === 'spent' ? 'spent' : 'budgeted'}` : '';
+      box.querySelector('[data-mid-sum]').textContent = p ? percent(share(p.value, all)) : whole(sum);   // (its amount is in its row)
+      box.querySelector('[data-mid-note]').textContent = p ? `of what's ${by === 'spent' ? 'spent' : 'budgeted'}` : '';
       box.querySelector('.fin-pie').classList.toggle('is-hover', !!p);
       box.querySelectorAll('[data-slice]').forEach((x) => x.classList.toggle('is-on', !!p && x.dataset.slice === (box.querySelector(`[data-slice="${CSS.escape(p.key)}"]`) ? p.key : '')));
       box.querySelectorAll('[data-item]').forEach((x) => x.classList.toggle('is-on', !!p && x.dataset.item === p.key));

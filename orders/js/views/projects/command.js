@@ -49,8 +49,14 @@ export function installCommands() {
   if (installed) return;
   installed = true;
   putFirst(workbenchFirst());
-  document.addEventListener('mouseover',
- (e) => (hovered = e.target.closest?.('[data-item], [data-card], .pm-g-label[data-row]') || hovered));
+  const ROW = '[data-item], [data-card], .pm-g-label[data-row]';
+  let mouse = null;
+  document.addEventListener('mouseover', (e) => {
+    mouse = [e.clientX, e.clientY];
+    hovered = e.target.closest?.(ROW) || hovered;
+  });
+  // (a list that was just drawn again has new rows: the one under the mouse counts, before the mouse moves)
+  const underMouse = () => (!hovered || hovered.isConnected ? hovered : mouse && document.elementFromPoint(...mouse)?.closest(ROW)) || null;
   let g = 0;
   document.addEventListener('keydown', (e) => {
     if (!inProjects()) return;
@@ -81,7 +87,7 @@ export function installCommands() {
       hovered = next;
       return;
     }
-    const target = (document.activeElement?.closest?.('[data-item], [data-card], .pm-g-label[data-row]')) || (hovered?.isConnected ? hovered : null);
+    const target = (document.activeElement?.closest?.(ROW)) || underMouse();
     if (!target) return;
     const field = { s: 'status', a: 'owner', d: 'due', p: 'priority', e: 'estimate' }[k.toLowerCase()];
     if (field) {

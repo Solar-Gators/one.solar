@@ -86,7 +86,7 @@ export function itemLines(r, config, { fields, copyFor, shown, total }) {
       <strong class="here-price mono"${has('unit_price', i) ? ` title="${fmtMoney(i.unit_price)} each"` : ''}>${fmtMoney(i.item_total)}</strong></li>`;
   };
   return `<ul class="here-lines" aria-label="Items">${r.items.map(line).join('')}${folded ? `<li class="here-rest items-more-row"><button type="button" class="btn btn-sm" data-show-items>Show all ${r.items.length} items</button></li>` : ''}</ul>
-    <p class="here-total">${r.shipping ? `<span class="muted">Shipping ${fmtMoney(r.shipping)}</span> ` : ''}<strong class="mono"><span class="sr-only">Request total </span>${total}</strong></p>`;
+    ${r.items.length === 1 && !r.shipping ? '' : `<p class="here-total">${r.shipping ? `<span class="muted">Shipping ${fmtMoney(r.shipping)}</span> ` : ''}<strong class="mono"><span class="sr-only">Request total </span>${total}</strong></p>`}`;
 }
 
 /** Make the circles and their dates work. Each press is saved at once; pressing it again takes it back. */

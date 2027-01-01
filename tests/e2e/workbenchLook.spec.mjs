@@ -182,14 +182,14 @@ test('an item\'s page: what done means in a frame, the next step, what comes fir
   await expect(page.locator('.pm-target h3')).toHaveText('Done means');
   await expect(page.locator('.pm-target')).toContainText('Sam can cut the bars');
   const steps = page.locator('.pm-checklist li'), next = page.locator('.pm-checklist li.is-next');
-  await expect(page.locator('.pm-check-head')).toContainText('2 of 4');
+  await expect(page.locator('[data-top-steps]')).toContainText('2 of 4');
   await expect(next).toHaveCount(1);
   await expect(next).toContainText('Add the bolt sizes');
   await page.locator('[data-card="checklist"]').scrollIntoViewIfNeeded();
   await shots(page, 'wb-06', { full: true });
   await steps.nth(2).locator('[data-check]').press('Space');   // with the keyboard
   await expect(next).toContainText('Ask Sam to check it');
-  await expect(page.locator('.pm-check-head')).toContainText('3 of 4');
+  await expect(page.locator('[data-top-steps]')).toContainText('3 of 4');
   await steps.nth(3).locator('[data-check]').check();
   await expect(next).toHaveCount(0);
   await steps.nth(3).hover();

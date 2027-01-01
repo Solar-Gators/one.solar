@@ -347,7 +347,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
   box.innerHTML = `${early ? '' : `<section class="ev-tiles" data-tiles>
       ${tile(s.invited, 'invited')}
-      ${e.ask_rsvp ? tile(`${s.yes}<small> / ${s.maybe} / ${s.no}</small>`, 'going / maybe / can\'t') : ''}
+      ${e.ask_rsvp ? tile(s.yes, 'said going') + (s.maybe ? tile(s.maybe, 'said maybe') : '') + (s.no ? tile(s.no, 'said can\'t') : '') : ''}
       ${tile(s.came, 'came', ' is-good')}${s.walkIns ? tile(s.walkIns, 'walk-ins') : ''}${s.late ? tile(s.late, 'late') : ''}
       ${tile(s.excused, 'excused')}${phase(e) === 'over' ? tile(s.missed, 'missed', s.missed ? ' is-bad' : '') : ''}
       ${tile(pct(s.turnout), 'turnout')}</section>`}

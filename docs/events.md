@@ -156,7 +156,7 @@ remembered in this browser. The files always have every column.
 - **People:** invited, came (walk-ins included), late, walk-ins, excused, missed, **rate**, last time they came, and
   how many of each category they came to. Click a name for every event they were invited to.
 - **Events:** invited, said going, came, walk-ins, late, excused, **turnout**, and came / invited by division. The
-  note above the table gives the average turnout of what's shown: filter to one category to compare its events.
+  numbers above the table give the average turnout of what's shown: filter to one category to compare its events.
 - **Divisions & subsystems:** people, average rate, and how many are at or above / below a **threshold** you set
   (only a filter: nothing happens to anyone below it). Someone in two divisions counts in both. Each division has its
   subsystems under it (**Filter → By** shows only one of the two). Click a name or a count for its people. Above

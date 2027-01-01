@@ -4,6 +4,7 @@
  * shared/onesolar.css. Every function gives back HTML, with what is passed in made safe; parts named "…Html" go in as they are.
  */
 import { ICONS, icon } from './icons.js';
+import { pointAt } from './point-card.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -197,12 +198,25 @@ export function ring(done, of, { size = 18, inside = false, what = 'done' } = {}
   return `<span class="os-ring${part >= 1 ? ' is-done' : ''}" style="--size:${Number(size)}px" role="img" aria-label="${esc(`${done} of ${of} ${what}`)}"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="rest" cx="8" cy="8" r="6.5"/>${
     part ? `<circle class="part" cx="8" cy="8" r="6.5" stroke-dasharray="${(c * part).toFixed(2)} ${c.toFixed(2)}" transform="rotate(-90 8 8)"/>` : ''}</svg>${inside ? `<b>${esc(done)}/${esc(of)}</b>` : ''}</span>`;
 }
-/** One thin bar of several parts. parts: { n, name, look }, look: main, soft, wait (striped), rest. Say the numbers beside it too. */
-export function bar(parts, { name = '' } = {}) {
-  const shown = parts.filter((p) => p.n > 0);
-  return `<span class="os-bar" role="img" aria-label="${esc(`${name ? `${name}: ` : ''}${shown.map((p) => `${p.n} ${p.name}`).join(', ') || 'nothing yet'}`)}">${
-    shown.map((p) => `<i class="is-${esc(p.look || 'main')}" style="flex-grow:${Number(p.n)}" title="${esc(`${p.n} ${p.name}`)}"></i>`).join('')}</span>`;
+/**
+ * One thin bar of several parts. parts: { n, name, look }, look: main, soft, wait (striped), rest; used and over in a budget;
+ * says: its words, when "4 done" isn't right ("$40 left"). Say the
+ * numbers beside it, or, where there's no room, point: true opens them in the small card (point-card.js). said: the words for a
+ * screen reader, when they aren't "4 done, 2 to do".
+ */
+export function bar(parts, { name = '', said = '', point = false } = {}) {
+  const shown = parts.filter((p) => p.n > 0), each = shown.map((p) => p.says || `${p.n} ${p.name}`);
+  return `<span class="os-bar" role="img"${point && each.length ? ` tabindex="0"${pointAt([name, ...each])}` : ''} aria-label="${esc(said || `${name ? `${name}: ` : ''}${each.join(', ') || 'nothing yet'}`)}">${
+    shown.map((p) => `<i class="is-${esc(p.look || 'main')}" style="flex-grow:${Number(p.n)}"></i>`).join('')}</span>`;
 }
+/**
+ * Numbers with a label each, side by side, instead of in a sentence. list: { label, value, note, noteHtml, barHtml, lead, bad, title,
+ * press }; empty entries are left out. lead: the one that matters most, the largest, first, with its bar. title: the exact amount.
+ * press: attributes that make the number a button.
+ */
+export const figures = (list, { small = false } = {}) => `<div class="os-figs${small ? ' is-small' : ''}">${list.filter(Boolean).map(({ label, value, valueHtml = esc(value), note = '', noteHtml = esc(note), barHtml = '', lead = false, bad = false, title = '', press = '' }) =>
+  `<div class="os-fig${lead ? ' is-lead' : ''}" data-stat="${esc(label)}"><span class="muted small">${esc(label)}</span><strong${bad ? ' class="is-bad"' : ''}${title ? ` title="${esc(title)}"` : ''}>${
+    press ? `<button type="button" class="fin-num" ${press}>${valueHtml}</button>` : valueHtml}</strong>${barHtml}${noteHtml ? `<span class="muted small">${noteHtml}</span>` : ''}</div>`).join('')}</div>`;
 /**
  * How much is left, with a mark at how much to keep. Says "Low" or "Out"; says nothing when there is enough. '' without a `keep`.
  * state, word: where the page has its own rule for low ("Low soon"; Inventory counts the level itself as low).

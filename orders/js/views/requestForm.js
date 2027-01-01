@@ -21,6 +21,7 @@ import { logosReady, shopOf } from '../../../shared/logos.js';
 import { suggestNames } from '../suggestNames.js';
 import { icon } from '../../../shared/icons.js';
 import { workflowSettings, budgetFor, hasBudgets, seesBudgets } from '../workflow.js';
+import { budgetBar } from '../budgetBar.js';
 import '../textPictures.js';   // pictures in its texts
 
 // Example placeholders for built-in item columns (custom fields use their help text).
@@ -507,7 +508,7 @@ export async function renderRequestForm(el, ctx) {
   form.addEventListener('input', drawTwoVendors);
   form.addEventListener('change', drawSide);
 
-  // ---- Heads-up when this request would go over its budget (Finances → Budget) ----
+  // ---- When this request goes over its budget (Finances → Budget), for people who may see Finances ----
   const budgetBox = el.querySelector('#budget-heads');
   let budgets = null; // loaded the first time it matters
   const loadBudgets = () =>
@@ -526,13 +527,10 @@ export async function renderRequestForm(el, ctx) {
       const b = budgetFor(config, currentRequest(), summary);
       const total = requestTotal();
       const after = b ? b.used + b.pending + total : 0;
-      const over = b && total > 0 && after > b.amount;
-      budgetBox.hidden = !over;
-      if (!over) return;
-      budgetBox.className = 'budget-note is-over';
-      budgetBox.innerHTML = `<strong>${esc(b.value)} budget:</strong> ${fmtMoney(b.used)} of ${fmtMoney(b.amount)} used${b.pending ? `, ${fmtMoney(b.pending)} more waiting for approval` : ''}.
-        This request would make it ${fmtMoney(after)}, <strong>${fmtMoney(after - b.amount)} over</strong>.
-        ${andNow}`;
+      budgetBox.hidden = !b || !(total > 0) || after <= b.amount;
+      if (budgetBox.hidden) return;
+      budgetBox.className = 'budget-box';
+      budgetBox.innerHTML = budgetBar(b, total, { waiting: b.pending, moreHtml: `<p>${andNow}</p>` });
     });
   }
   form.addEventListener('change', (e) => e.target.matches?.('[data-rfield]') && updateBudget());

@@ -5,7 +5,7 @@
  * out during the count aren't lost. Big differences, or class A items, need an inventory manager to apply.
  */
 import { esc, fmtDate, fmtDateTime, takeFlash, setFlash } from '../../ui.js';
-import { face } from '../../../../shared/look.js';
+import { face, figures } from '../../../../shared/look.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
 import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locHref, locCode, locationOptions, formDialog, lotLabel, shortList, shortListClicks } from './kit.js';
@@ -82,12 +82,14 @@ export async function renderInvCount(el, ctx) {
   }
   const locs = [...byLoc.keys()].sort((a, c) => locCode(b, a).localeCompare(locCode(b, c)));
 
-  el.innerHTML = `${takeFlash()}<div data-msg></div>${header(esc(count.name), `${statusChip(count.status)} · started by ${esc(count.started_by_name)} ${esc(fmtDateTime(count.started_at))} · ${counted.length} of ${lines.length} counted`,
+  el.innerHTML = `${takeFlash()}<div data-msg></div>${header(esc(count.name), `${statusChip(count.status)} · started by ${esc(count.started_by_name)} ${esc(fmtDateTime(count.started_at))}${review ? '' : ` · ${counted.length} of ${lines.length} counted`}`,
     `<button type="button" class="btn" data-download>Download Excel</button>
      ${open && can.count() ? '<button type="button" class="btn" data-add>Add something found</button><button type="button" class="btn btn-primary" data-submit>Submit</button>' : ''}
      ${review && (can.manage() || (can.count() && !count.needs_approval)) ? '<button type="button" class="btn btn-primary" data-apply>Apply the corrections</button>' : ''}
      ${(open || review) && can.count() ? '<button type="button" class="btn btn-ghost" data-cancel>Cancel the count</button>' : ''}`)}
-    ${review ? `<div class="alert ${count.needs_approval ? 'alert-warning' : 'alert-info'}">${diffs.length} difference${diffs.length === 1 ? '' : 's'}${value ? `, about ${esc(value < 0 ? '−' : '+')}$${esc(Math.abs(value).toFixed(2))}` : ''}.
+    ${review ? `${figures([{ label: 'Lines counted', value: `${counted.length} of ${lines.length}` }, { label: 'Differences', value: diffs.length },
+      value && { label: 'Their cost, about', value: `${value < 0 ? '−' : '+'}$${Math.abs(value).toFixed(2)}`, bad: value < 0 }], { small: true })}
+      <div class="alert ${count.needs_approval ? 'alert-warning' : 'alert-info'}">
       ${count.needs_approval ? 'Some are large or on class A items, so an inventory manager has to apply it.' : 'Applying corrects stock to what was counted.'} A line can still be recounted.</div>` : ''}
     ${blind ? '<p class="hint">Blind count: type what you find; the expected quantity is hidden.</p>' : ''}
     ${locs.map((loc) => `<section class="card inv-count-loc"><div class="card-head"><h2><a href="${locHref(loc)}">${esc(locCode(b, loc))}</a> <span class="muted">${esc(b.locById.get(loc)?.name || '')}</span></h2></div>

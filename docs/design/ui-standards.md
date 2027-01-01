@@ -53,6 +53,12 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   [`filter-sheet.js`](../../shared/filter-sheet.js), which uses the page's own toolbar, so there's nothing to keep in step.
 - Other tables become one card per row on a phone: `.stack-mobile`, with `data-label` on each cell.
 
+## Numbers
+- **Say it once.** A number stands in one place on a page; a heading above a list has its count, not its total again.
+- **Details where you point.** Pointing opens the small card at the thing itself, only with what isn't beside it: `pointAt()`.
+- **Figures, not sentences.** Two or more numbers each get their label, side by side: `figures()`. No codes like "0 / 0 / 0".
+- **The answer is the biggest.** What people came to find out (what's left, what's still to come) comes first and largest.
+
 ## Picking and typing
 - **People: always a box you can type into.** Never a list of tick boxes, and never a plain `<select>` of the whole team.
   `openPicker` in [`pick.js`](../../orders/js/views/projects/pick.js); in a form `peoplePicker` (several) or `personSelect`

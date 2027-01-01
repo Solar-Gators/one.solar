@@ -24,6 +24,7 @@ import { questionsEditor, bindQuestions, readQuestions } from './form.js';
 import { peoplePicker, bindPeoplePicker, personSelect, bindPersonSelects } from './people.js';
 import { askAvailability, pollOpen } from './poll.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { figures } from '../../../../shared/look.js';
 import { teamsField, bindTeamsField } from './join.js';
 import { TEAMS_SINCE } from '../../events/teams.js';
 import { addToCalendar, calendarItem } from './calendar.js';
@@ -463,6 +464,8 @@ function grouped(shifts, keep) {
   }
   return [...days.entries()];
 }
+/** How full a role is: "0 of 2, at least 1"; "0 of 2" when it needs both, "3, at least 1" without a most. */
+const filledWords = (held, min, max) => `${held}${max ? ` of ${max}` : ''}${min && min !== max ? `, at least ${min}` : ''}`;
 const nameChip = (b, c, extra = '') => `<span class="ev-person is-${esc(c.status)}" data-c="${esc(c.id)}" title="${esc(STATUS_WORDS[c.status])}"${extra}>${esc(personName(b, c.user_id))}${c.status === 'pending' ? ' <span class="muted">(not confirmed)</span>' : c.status === 'requested' ? ' <span class="muted">(asks)</span>' : c.status === 'proposed' ? ' <span class="muted">(suggested)</span>' : ''}</span>`;
 
 function coverageTab(box, data, ctx) {
@@ -516,8 +519,8 @@ function coverageTab(box, data, ctx) {
             const cs = commitments.filter((c) => c.role_id === r.id && ACTIVE.includes(c.status));
             const pct = rf.max ? Math.min(100, (rf.held / rf.max) * 100) : rf.min ? Math.min(100, (rf.held / rf.min) * 100) : 100;
             return `<div class="ev-role-line" data-role="${esc(r.id)}"><span class="ev-role-label">${esc(r.name)}</span>
-              <span class="ev-bar is-${rf.state}" title="${rf.held} of ${rf.min}${rf.max ? `–${rf.max}` : '+'}"><i style="width:${pct}%"></i></span>
-              <span class="muted small">${rf.held}/${rf.min}${rf.max ? `–${rf.max}` : '+'}</span>
+              <span class="ev-bar is-${rf.state}" aria-hidden="true"><i style="width:${pct}%"></i></span>
+              <span class="muted small">${filledWords(rf.held, rf.min, rf.max)}</span>
               <span class="ev-people">${cs.filter((c) => c.status !== 'waitlisted').map((c) => nameChip(b, c)).join('')}
                 ${!x.cancelled_at && new Date(x.starts_at) > now ? `<button type="button" class="ev-person is-add" data-assign>+ ${s.mode === 'poll_suggest' && s.status === 'draft' ? 'suggest' : 'assign'}</button>` : ''}</span>
               ${cs.some((c) => c.status === 'waitlisted') ? `<span class="muted small">waitlist: ${cs.filter((c) => c.status === 'waitlisted').sort((a, z) => a.waitlist_pos - z.waitlist_pos).map((c) => esc(personName(b, c.user_id))).join(', ')}</span>` : ''}
@@ -706,7 +709,7 @@ function sheetTab(box, data, ctx) {
             const wl = commitments.filter((c) => c.role_id === r.id && c.status === 'waitlisted').length;
             const full = r.max_people !== null && held.length >= r.max_people;
             const who = held.map((c) => personName(b, c.user_id).split(' ')[0]);
-            return `<div class="ev-sheet-role" data-role="${esc(r.id)}"><span><strong>${esc(r.name)}</strong> <span class="muted small">${held.length} of ${r.min_people}${r.max_people ? `–${r.max_people}` : '+'}${wl ? ` · ${wl} waiting` : ''}</span>
+            return `<div class="ev-sheet-role" data-role="${esc(r.id)}"><span><strong>${esc(r.name)}</strong> <span class="muted small">${filledWords(held.length, r.min_people, r.max_people)}${wl ? ` · ${wl} waiting` : ''}</span>
               ${who.length ? `<span class="muted small">· ${esc(who.join(', '))}</span>` : ''}</span>
               ${!mineHere && canSign && !x.cancelled_at ? `<button type="button" class="btn btn-sm" data-sign-up>${full ? (s.waitlist ? 'Join waitlist' : 'Full') : 'Sign up'}</button>` : ''}</div>`;
           }).join('')}
@@ -775,7 +778,8 @@ function peopleTab(box, data) {
   const answered = new Set((results?.rows || []).map((r) => r.user_id));
   load.sort((a, z) => a.shifts - z.shifts || personName(b, a.user_id).localeCompare(personName(b, z.user_id)));
   const totalH = load.reduce((t, x) => t + x.hours, 0);
-  box.innerHTML = `<section class="card"><p class="hint">${asked.length} people asked · ${Math.round(totalH * 10) / 10} hours given out${s.per_member_min ? ` · asked for at least ${s.per_member_min} shift${s.per_member_min === 1 ? '' : 's'} each` : ''}. Fewest shifts first.</p>
+  box.innerHTML = `<section class="card">${figures([{ label: 'People asked', value: asked.length }, { label: 'Hours given out', value: Math.round(totalH * 10) / 10 }, s.per_member_min && { label: 'Shifts each, at least', value: s.per_member_min }], { small: true })}
+    <p class="hint">Fewest shifts first.</p>
     <div class="table-wrap"><table class="table stack-mobile request-cards" data-fit><thead><tr><th>Name</th><th>Division / subsystem</th><th class="num">Shifts</th><th class="num">Hours</th><th class="num">To confirm</th>${data.poll ? '<th>Availability</th>' : ''}<th></th></tr></thead>
     <tbody>${load.map((x) => `<tr><td data-label="Name" class="cell-primary">${esc(personName(b, x.user_id))}</td><td data-label="Division / subsystem">${esc(placeOf(b, x.user_id))}</td>
       <td data-label="Shifts" class="num">${x.shifts}</td><td data-label="Hours" class="num">${x.hours}</td><td data-label="To confirm" class="num">${x.pending || ''}</td>

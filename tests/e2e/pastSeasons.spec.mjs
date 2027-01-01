@@ -38,7 +38,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
 
   // the button beside the title: both seasons with their numbers
   await page.click('[data-season-menu]');
-  await expect(page.locator(`[data-season="${last}"]`)).toContainText('$1,170 spent of $1,700');
+  await expect(page.locator(`[data-season="${last}"]`)).toContainText('Ended');
   await expect(page.locator(`[data-season="${last}"]`)).toContainText('$330 left over');
   await expect(page.locator(`[data-season="${now}"]`)).toContainText('This season, since');
   await page.keyboard.press('Escape');
@@ -154,8 +154,10 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
   await q(page, `insert into finance_purchases (season, description, amount, category, dept_status, purchased_on) values ($1, 'New foam', 200, 'Aero', 'received', $2)`, [now, `${y + 1}-10-02`]);
   await page.reload();
   await expect(page.locator('.fc-table')).toBeVisible();
-  await expect(page.locator('.fin-compare .fin-top')).toContainText('$200 spent by Nov 15');
-  await expect(page.locator('.fin-compare .fin-top')).toContainText(`In ${last} it was $600 by the same day, and $1,170 in all.`);
+  await expect(page.locator('.fc-sums [data-sum="Spent"] td').first()).toHaveText('$200');
+  await expect(page.locator('.fc-sums thead')).toContainText('by Nov 15');
+  await expect(page.locator('.fc-sums [data-sum="Spent"] td').nth(1)).toHaveText('$600');   // by the same day
+  await expect(page.locator('.fc-sums [data-sum="Spent"] td').nth(2)).toHaveText('$1,170');   // in all
   const cells = (name) => page.locator(`.fc-table [data-item="${name}"] .num`).allTextContents();
   expect(await cells('Aero')).toEqual(['$200', '$600', '$600', '$1,200', '$1,000']);
   await expect(page.locator('[data-item="Aero"]')).toContainText(`called Shell in ${last}`);

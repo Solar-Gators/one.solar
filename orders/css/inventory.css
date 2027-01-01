@@ -26,10 +26,10 @@ a.inv-tile:hover { background: var(--surface-2); }
 .part-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; }
 .part-top p { margin: 0; }
 .inv-big > p:first-child { color: var(--muted); font-size: 18px; font-weight: 500; }
-.inv-big strong { margin-right: 4px; color: var(--text); font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.inv-big > p strong { margin-right: 4px; color: var(--text); font-size: 40px; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .inv-big .chip { margin-left: 8px; vertical-align: 4px; }
-.part-pace, .part-facts { color: var(--muted); }
-.part-facts { margin-top: 4px !important; font-size: 13.5px; }
+.part-pace { color: var(--muted); }
+.inv-big .os-figs { margin-top: 10px; }
 .part-top .inv-actions { margin: 0; }
 /* the last 30 days: a line that steps down, and who used it */
 .part-month { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px 44px; margin-top: 26px; align-items: start; }

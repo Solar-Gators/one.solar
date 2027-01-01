@@ -10,6 +10,7 @@ import { esc, fmtDate, askText, takeFlash, softReads } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 import { kindTile, ring } from '../../../../shared/look.js';
+import { pointAt } from '../../../../shared/point-card.js';
 import { phase, standing, semesterOf } from '../../events/core.js';
 import { HOLDING, STATUS_WORDS, STATUS_TONES } from '../../events/shifts.js';
 import { loadBase, needsDatabase, header, eventHref, pollHref, scheduleHref, categoryChip, standingChip, inviteWords, attempt,
@@ -71,7 +72,7 @@ const seasonHtml = ({ sem, list, came, late, excused, shifts, shiftsCame }) => {
   const kinds = Object.keys(SQUARES).filter((k) => list.some((x) => x.s === k));
   const words = `You came to ${came} of ${list.length} events${late ? `, ${late} of them late` : ''}`;
   return `${list.length ? ring(came, list.length, { size: 68, inside: true, what: 'events' }) : ''}<div class="ev-season-main"><h2>Your ${esc(sem.split(' ')[0].toLowerCase())} events</h2>
-    ${list.length ? `<div class="ev-squares" role="img" aria-label="${esc(words)}">${list.map(({ e, s }) => `<span title="${esc(`${e.title}, ${dayText(e.starts_at)}: ${SQUARES[s][1]}`)}">${square(s)}</span>`).join('')}</div>` : ''}
+    ${list.length ? `<div class="ev-squares" role="group" aria-label="${esc(words)}">${list.map(({ e, s }) => `<span role="img" tabindex="0" aria-label="${esc(e.title)}, ${SQUARES[s][1]}"${pointAt([e.title, dayText(e.starts_at)])}>${square(s)}</span>`).join('')}</div>` : ''}
     <p class="ev-legend">${kinds.map((k) => `<span>${square(k)}${SQUARES[k][1]}</span>`).join('')}${excused ? `<span>excused from ${excused}</span>` : ''}${
     shifts ? `<span>shifts: checked in to ${shiftsCame} of ${shifts}</span>` : ''}</p></div>`;
 };

@@ -41,7 +41,7 @@ export function needsHelpHtml(b, { spaces, groups, items, late, free, org, to })
   const row = (r) => {
     const lead = leadOf(b, r.p, org);
     return `<tr><td><a class="pm-help-name" href="${projectHref(r.p.key)}">${spaceTile(b, r.p)}${esc(r.p.name)}</a></td>
-      <td class="pm-help-done"${r.pr.total ? ` title="${esc(`${r.pr.byCount.how}: ${r.pr.done} of ${r.pr.total}`)}"` : ''}>${r.pr.total ? `${bar([{ n: r.pr.done, name: 'done' }, { n: r.pr.doing, name: 'in progress', look: 'soft' }, { n: r.pr.todo, name: 'to do', look: 'rest' }])}<b>${r.pr.byCount.value}%</b>` : '<span class="muted">No items yet</span>'}</td>
+      <td class="pm-help-done">${r.pr.total ? `${bar([{ n: r.pr.done, name: 'done' }, { n: r.pr.doing, name: 'in progress', look: 'soft' }, { n: r.pr.todo, name: 'to do', look: 'rest' }], { point: true })}<b>${r.pr.byCount.value}%</b>` : '<span class="muted">No items yet</span>'}</td>
       ${cell(r, 'overdue', 'late', ' is-late')}${cell(r, 'blocked', 'blocked', ' is-blocked')}${cell(r, 'noowner', 'free')}<td class="pm-help-lead">${lead ? face(personName(b, lead)) : ''}</td></tr>`;
   };
   return `<table class="pm-help"><thead><tr><th scope="col">Space</th><th scope="col">Done</th><th scope="col">${icon('clock', 13)} Late</th><th scope="col">${icon('hourglass', 13)} Blocked</th><th scope="col">${icon('hand', 13)} Free to take</th><th scope="col">Lead</th></tr></thead>${

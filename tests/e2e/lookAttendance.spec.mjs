@@ -42,8 +42,7 @@ test('the stats open with attendance over time, and each person is one bar', asy
   await expect(chart.locator('li')).toHaveCount(12);
   await expect(chart.locator('header')).toContainText(/^\s*\d+% of the people invited came\s*to the 12 events for 20 people or more/);
   await expect(chart.locator('li').first().locator('a')).toHaveAttribute('aria-label', /^Workday, .+: 15 of 21 came, 71%$/);
-  await expect(chart.locator('li > b')).toHaveText(['83%', '21%']);
-  await expect(chart.locator('p').last()).toHaveText(/^Best: Workday, .+ \(83%\)\. Lowest: General body meeting, .+ \(21%\)\.$/);
+  await expect(chart.locator('li > b')).toHaveText(['Best83%', 'Lowest21%']);
   // a column is as tall as its people: 21 of 24, and 15 of those 21
   const [first, fourth] = await chart.locator('li > a').evaluateAll((l) => [l[0], l[1]].map((a) => [a.offsetHeight, a.firstElementChild.offsetHeight]));
   expect(first[0] / fourth[0]).toBeCloseTo(21 / 24, 1);
@@ -51,7 +50,7 @@ test('the stats open with attendance over time, and each person is one bar', asy
   // one bar per person; the numbers are the ones the files have
   await expect(page.locator('[data-out] thead th')).toHaveText([/Name/, 'Subsystem', 'On time, late, excused, missed', 'Last came']);
   const row = (name) => page.locator('[data-out] tbody tr').filter({ hasText: name });
-  await expect(row('Ada Arden').locator('.ev-each')).toHaveText(/^13\s*100%$/);
+  await expect(row('Ada Arden').locator('.ev-each')).toHaveText(/^100%\s*13$/);
   await expect(row('Edda Arden').locator('.ev-each-bar')).toHaveAttribute('aria-label', '12 late');
   await expect(row('Xena Dahl').locator('.ev-each-bar')).toHaveAttribute('aria-label', '6 excused, 3 missed');
   await expect(row('Xena Dahl').locator('.ev-each b')).toHaveText('0%');

@@ -91,8 +91,8 @@ test('Orders home: approvals first with the budget after, deliveries five at a t
   await page.reload();   // the budget was changed in the database: a page that's open has read the settings already
   await open(page, '/orders/#/home', '.home-approve');
   const first = page.locator('.home-approve :is(.os-next, .oj-row)', { hasText: 'Motor controller spare' });
-  await expect(first).toContainText('$180.00 left');
-  await expect(page.locator('.home-approve :is(.os-next, .oj-row)', { hasText: 'Thermal pads' })).toContainText('$40.00 over');
+  await expect(first).toContainText('$180 left after it');
+  await expect(page.locator('.home-approve :is(.os-next, .oj-row)', { hasText: 'Thermal pads' })).toContainText('$40 over after it');
   const way = page.locator('.on-the-way .oj-row');
   await expect(way.filter({ visible: true })).toHaveCount(5);
   await expect(way.first()).toContainText('16 days so far');

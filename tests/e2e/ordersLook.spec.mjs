@@ -240,8 +240,8 @@ test('day-03: who approves and buys sees that first, with what it leaves in the 
   await expect(card(page)).toContainText('Current sensors for the balance board');   // it is late
   await expect(card(page)).toContainText('4 × Hall current sensor and 1 more item');
   await expect(card(page)).toContainText('waiting 5 days');
-  await expect(card(page)).toContainText('$1,863.00 left in Electronics after it');
-  await expect(line(page, 'Isolation tester leads')).toContainText(/over in Battery/);
+  await expect(card(page)).toContainText(/\$1,863 left after it\s*Electronics/);
+  await expect(line(page, 'Isolation tester leads')).toContainText(/over after it\s*Battery/);
   await expect(page.locator('.home-also')).toContainText('2 requests to buy');
   await expect(line(page, 'Aluminum tube')).toContainText('Sam Beam');   // the Treasurer receives everybody's
   await shot(page, 'day-03-lead');

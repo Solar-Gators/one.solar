@@ -215,7 +215,6 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0 0 14px; }
 .ev-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .ev-tile strong { font-size: 24px; color: var(--navy); }
-.ev-tile strong small { font-size: 14px; color: var(--muted); font-weight: 500; }
 .ev-tile span { font-size: 13px; color: var(--muted); }
 .ev-tile.is-good strong { color: var(--green); }
 .ev-tile.is-bad strong { color: var(--red); }
@@ -329,7 +328,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-who { display: flex; align-items: center; gap: 9px; }
 .ev-who > .os-avatar { flex: none; }
 .ev-each { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-.ev-each > b { min-width: 44px; font-size: 13.5px; }
+.ev-each > b { min-width: 48px; font-size: 16px; }
 .ev-each-bar { flex: 1; display: flex; gap: 2px; min-width: 0; }
 .ev-each-bar i { flex: 1 1 0; display: grid; place-items: center; min-width: 17px; height: 20px; border-radius: 3px; font-size: 12px; font-style: normal; font-weight: 600; }
 .ev-time > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 14px; }
@@ -338,7 +337,8 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-time .ev-parts-key { margin: 0 0 0 auto; }
 .ev-time-bars { display: flex; align-items: stretch; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ev-time-bars li { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 190px; }
-.ev-time-bars b { color: var(--blue); font-size: 13px; line-height: 20px; }
+.ev-time-bars b { display: grid; justify-items: center; color: var(--blue); font-size: 13px; line-height: 18px; white-space: nowrap; }
+.ev-time-bars small { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
 .ev-time-bars li > span { height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 18px; white-space: nowrap; }
 .ev-time-bars a { position: relative; flex: none; display: flex; align-items: flex-end; width: min(30px, 84%); height: calc(var(--h) * 1.46px); border-radius: 4px 4px 0 0; background: var(--border); overflow: hidden; }
 .ev-time-bars a > i { width: 100%; background: var(--blue); border-radius: 3px 3px 0 0; }
@@ -493,11 +493,8 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
 .ev-poll-mine-foot { margin-top: 8px; }
 .ev-poll-mine-foot input { width: 100%; }
 .ev-saved { display: inline-block; min-width: 4.5em; }   /* its place is kept, so "Saving…" never moves the grid under a finger */
-.ev-free { color: var(--green); font-weight: 600; }
-.ev-maybe { color: var(--amber); font-weight: 600; }
 .ev-best { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
 .ev-best-row > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
-.ev-slot-detail p { margin: 4px 0; }
 .ev-shiftpoll { display: grid; gap: 6px; }
 .ev-shiftpoll-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border-soft); }
 
@@ -614,7 +611,6 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
   .ev-tiles { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); gap: 6px; margin-bottom: 10px; }
   .ev-tile { padding: 6px 8px; gap: 0; }
   .ev-tile strong { font-size: 17px; line-height: 1.2; }
-  .ev-tile strong small { font-size: 12px; }
   .ev-tile span { font-size: 12px; line-height: 1.25; }
 
   /* Add shifts: each role on two tidy lines (name, who can take it, remove / at least, at most) */

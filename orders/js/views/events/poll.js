@@ -18,6 +18,7 @@ import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, schedu
   toast, formDialog, tone, dayText, spanText } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, startInvite, reachText } from './pickers.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
+import { pointAt } from '../../../../shared/point-card.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 import '../../textPictures.js';   // pictures in its texts
 
@@ -258,7 +259,7 @@ export async function renderPollForm(el, ctx) {
 }
 
 // ---- the poll ------------------------------------------------------------------------------------------
-/** The grid (mine or everyone's). cell(d, i) returns [class, title, text, style]. */
+/** The grid (mine or everyone's). cell(d, i) returns [class, text, style, more attributes]. */
 function gridHtml(p, id, cell, { label }) {
   const n = slotCount(p);
   const long = p.dates.length > 7;   // a week fits on a phone; more days slide, with their names
@@ -271,8 +272,8 @@ function gridHtml(p, id, cell, { label }) {
     const m = slotMinute(p, i);
     h += `<span class="ev-grid-time">${m % 60 === 0 ? minuteLabel(m, { short: true }) : ''}</span>`;
     p.dates.forEach((d, j) => {
-      const [cls, title, text, style] = cell(d, i);
-      h += `<span class="ev-slot ${cls}${m % 60 === 0 ? ' is-hour' : ''}"${style ? ` style="${style}"` : ''} role="gridcell" data-d="${j}" data-i="${i}" title="${esc(title)}" tabindex="-1">${text || ''}</span>`;
+      const [cls, text, style, more] = cell(d, i);
+      h += `<span class="ev-slot ${cls}${m % 60 === 0 ? ' is-hour' : ''}"${style ? ` style="${style}"` : ''} role="gridcell" data-d="${j}" data-i="${i}" tabindex="-1"${more || ''}>${text || ''}</span>`;
     });
   }
   return `${h}</div></div>`;
@@ -317,16 +318,16 @@ export async function renderPoll(el, ctx) {
         <div class="card-head"><h2>Your times</h2>
           ${asked && open && p.allow_maybe ? `<div class="pm-seg" role="group" aria-label="Brush"><button type="button" class="is-on" data-brush="${FREE}" aria-pressed="true">Free</button><button type="button" data-brush="${MAYBE}" aria-pressed="false">Maybe</button></div>` : ''}</div>
         ${!asked ? '<p class="muted">You aren\'t asked in this poll.</p>'
-          : !open ? `<p class="muted">${p.event_id ? 'It\'s decided.' : 'This poll is closed.'} Your answers are shown below.</p>${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : '', '', ''], { label: 'Your times' })}`
+          : !open ? `<p class="muted">${p.event_id ? 'It\'s decided.' : 'This poll is closed.'} Your answers are shown below.</p>${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : ''], { label: 'Your times' })}`
           : `<p class="hint">Drag to paint the times you're free${p.allow_maybe ? ' (Maybe: if it has to be)' : ''}. Start on a painted slot to clear. Saved as you go. <span class="ev-saved" data-saved aria-live="polite"></span></p>
-            ${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : '', '', ''], { label: 'Your times' })}
+            ${gridHtml(p, 'ev-mine', (d, i) => [mine[d][i] === FREE ? 'is-free' : mine[d][i] === MAYBE ? 'is-maybe' : ''], { label: 'Your times' })}
             <div class="ev-poll-mine-foot"><input type="text" name="note" maxlength="300" value="${esc(note)}" placeholder="A note for the organizer (optional)" aria-label="Note"></div>`}
         <div class="ev-legend"><span><i class="is-free"></i> Free</span>${p.allow_maybe ? '<span><i class="is-maybe"></i> Maybe</span>' : ''}</div>
       </section>
       <section class="card ev-poll-all">
         <div class="card-head"><h2>Everyone <span class="muted small" data-answered>${res.answered} of ${res.invited} answered</span></h2>
           ${names ? `<div class="ev-chips" data-filters></div>` : ''}</div>
-        <p class="hint">Darker = more people free. ${names ? 'Hover or tap a slot to see who.' : 'Hover or tap a slot to see how many.'}</p>
+        <p class="hint">Darker = more people free. Point at a slot to see ${names ? 'who' : 'how many'}.</p>
         <div data-heat></div>
         <div class="ev-legend" data-ramp></div>
       </section>
@@ -334,7 +335,6 @@ export async function renderPoll(el, ctx) {
     <div class="ev-poll-side">
       <section class="card"><h2>Best times for ${esc(lengthWords(p.length_min))}</h2><div data-best></div>
         <p class="hint">${p.required.length && names ? 'Ranked by: everyone who must attend, then how many are free, then maybe.' : 'Ranked by how many are free, then maybe.'}</p></section>
-      <section class="card"><h2>Slot</h2><div class="ev-slot-detail" data-detail><p class="muted">Hover or tap a slot in "Everyone".</p></div></section>
       ${runs && res.waiting?.length ? `<section class="card"><h2>Not answered yet (${res.waiting.length})</h2><p>${res.waiting.map((u) => esc(personName(b, u))).join(', ')}</p>
         <p class="hint">They get a reminder a day before the deadline (if there is one), and it's in their "Waiting on you".</p></section>` : ''}
       ${runs && names ? `<section class="card"><h2>Notes</h2>${res.rows.filter((r) => r.note).map((r) => `<p><strong>${esc(personName(b, r.user_id))}:</strong> ${esc(r.note)}</p>`).join('') || '<p class="muted">None.</p>'}</section>` : ''}
@@ -357,6 +357,12 @@ export async function renderPoll(el, ctx) {
       ...divs.map((d) => [`division:${d}`, b.names.division.get(d)]), ...subs.map((s) => [`subsystem:${s}`, b.names.subsystem.get(s)])]
       .map(([k, l]) => `<button type="button" class="ev-chip${k === 'all' ? ' is-on' : ''}" data-filter="${esc(k)}" aria-pressed="${k === 'all'}">${esc(l)}</button>`).join('');
   }
+  /** Who can at a slot, a line each: "3 free: Ada, Ben (must attend), You"; only how many when names aren't shown. */
+  const whoAt = (rows, d, i) => {
+    const line = (list, word) => list.length && `${list.length} ${word}${names ? `: ${list.map((r) => (r.mine ? 'You' : personName(b, r.user_id)) + (p.required.includes(r.user_id) ? ' (must attend)' : '')).join(', ')}` : ''}`;
+    const mark = (r) => r.marks?.[d]?.[i];
+    return [line(rows.filter((r) => mark(r) === FREE), 'free'), line(rows.filter((r) => mark(r) === MAYBE), 'maybe'), line(rows.filter((r) => ![FREE, MAYBE].includes(mark(r))), 'not free')];
+  };
   const drawHeat = () => {
     const rows = rowsFor();
     const h = heat(p, rows);
@@ -364,8 +370,10 @@ export async function renderPoll(el, ctx) {
     el.querySelector('[data-heat]').innerHTML = gridHtml(p, 'ev-heat', (d, i) => {
       const c = h[d][i];
       const pct = Math.round((c.free / max) * 85 + (c.maybe / max) * 25);
-      return ['is-heat', `${c.free} free${c.maybe ? `, ${c.maybe} maybe` : ''}`, c.free ? String(c.free) : '', `--heat:${Math.min(90, pct)}%`];
+      const at = `${dayText(`${d}T12:00:00`)}, ${minuteLabel(slotMinute(p, i))}`;
+      return ['is-heat', c.free ? String(c.free) : '', `--heat:${Math.min(90, pct)}%`, ` aria-label="${esc(at)}"${pointAt([at, ...whoAt(rows, d, i)], { side: 'right' })}`];
     }, { label: 'Everyone\'s times' });
+    el.querySelector('#ev-heat .ev-slot')?.setAttribute('tabindex', '0');   // Tab goes to the grid, the arrows through it
     el.querySelector('[data-ramp]').innerHTML = `<span>0</span><span class="ev-ramp">${[0, 25, 50, 75, 90].map((x) => `<i style="--heat:${x}%"></i>`).join('')}</span><span>${rows.length} free</span>`;
     const best = bestTimes(p, rows, { required: names ? p.required : [], limit: 5 });
     el.querySelector('[data-best]').innerHTML = best.length ? `<ol class="ev-best">${best.map((w, k) => {
@@ -382,25 +390,16 @@ export async function renderPoll(el, ctx) {
     }
   };
   drawHeat();
-  const detail = (cellEl) => {
-    el.querySelectorAll('#ev-heat .is-hot').forEach((c) => c.classList.remove('is-hot'));
-    cellEl.classList.add('is-hot');
-    const d = p.dates[Number(cellEl.dataset.d)];
-    const i = Number(cellEl.dataset.i);
-    const rows = rowsFor();
-    const yes = rows.filter((r) => r.marks?.[d]?.[i] === FREE);
-    const may = rows.filter((r) => r.marks?.[d]?.[i] === MAYBE);
-    const no = rows.filter((r) => ![FREE, MAYBE].includes(r.marks?.[d]?.[i]));
-    const who = (list) => (names ? list.map((r) => esc(r.mine ? 'You' : personName(b, r.user_id)) + (p.required.includes(r.user_id) ? ' <span class="muted">(must attend)</span>' : '')).join(', ') : '') || '—';
-    el.querySelector('[data-detail]').innerHTML = `<p><strong>${esc(dayText(`${d}T12:00:00`))}, ${esc(minuteLabel(slotMinute(p, i)))}</strong></p>
-      <p><span class="ev-free">Free (${yes.length})</span> ${names ? who(yes) : ''}</p>
-      ${p.allow_maybe ? `<p><span class="ev-maybe">Maybe (${may.length})</span> ${names ? who(may) : ''}</p>` : ''}
-      <p><span class="muted">Not free (${no.length})</span> ${names ? who(no) : ''}</p>`;
-  };
-  el.addEventListener('pointerover', (e) => { const c = e.target.closest('#ev-heat .ev-slot'); if (c) detail(c); });
+  el.addEventListener('keydown', (e) => {
+    const c = e.target.closest('#ev-heat .ev-slot'), [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] || [0, 0];
+    const to = c && (dx || dy) && el.querySelector(`#ev-heat [data-d="${Number(c.dataset.d) + dx}"][data-i="${Number(c.dataset.i) + dy}"]`);
+    if (!to) return;
+    e.preventDefault();
+    c.tabIndex = -1;
+    to.tabIndex = 0;
+    to.focus();
+  });
   el.addEventListener('click', (e) => {
-    const c = e.target.closest('#ev-heat .ev-slot');
-    if (c) detail(c);
     const f = e.target.closest('[data-filter]');
     if (f) {
       filter = f.dataset.filter;

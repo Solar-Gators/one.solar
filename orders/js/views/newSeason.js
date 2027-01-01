@@ -20,7 +20,7 @@ import { seesBudgets } from '../workflow.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { adminHeader } from './admin.js';
 import { notesHref } from './roleNotes.js';
-import { companyName } from '../../../shared/look.js';
+import { companyName, dateChip, figures } from '../../../shared/look.js';
 
 const STEPS = ['Who is coming back?', "Last season's orders and money", "This year's leads", 'Work not finished', 'Start the season', 'Money', 'Outside one.solar'];
 export const ANSWERS = [['back', 'Coming back'], ['graduating', 'Graduating'], ['leaving', 'Leaving']];
@@ -256,7 +256,7 @@ export async function renderNewSeason(el, ctx) {
       ${money ? `<h4 class="ns-part">Purchases added in Finances</h4>
         ${open.purchases.map((l) => row(esc(l.description || 'No name'), `${l.amount === null ? 'No cost yet' : fmtMoney(l.amount)} · ${esc(stepOf(l.status).label)}, never ordered`, choice('buy', l.purchaseId, BUY, buying(l), `${l.description || 'No name'}: what happens to it`))).join('') || '<p>Every purchase is ordered or cancelled.</p>'}
         <h4 class="ns-part">Money that hasn't come in</h4>
-        ${open.funds.map((f) => row(companyName(f.name), `${fmtMoney(f.toCome)} of ${fmtMoney(f.expected)} still to come${f.expected_on ? ` · expected ${fmtDate(f.expected_on)}` : ''}`, choice('come', f.id, COME, coming(f), `${f.name}: is it still coming`))).join('') || '<p>Everything expected is in.</p>'}
+        ${open.funds.map((f) => row(companyName(f.name), f.expected_on ? dateChip(f.expected_on) : 'No date', `<p class="ns-come"><strong>${fmtMoney(f.toCome)}</strong> of ${fmtMoney(f.expected)} still to come${Number(f.sponsorDue) ? ', without what sponsors promised' : ''}</p>${choice('come', f.id, COME, coming(f), `${f.name}: is it still coming`)}`)).join('') || '<p>Everything expected is in.</p>'}
         ${mayMoney || !(open.purchases.length + open.funds.length) ? '' : '<p class="muted small">The Treasurer picks these.</p>'}` : ''}
       ${go('ns-save', groups.length + open.purchases.length + open.funds.length ? 'Save these choices' : 'Done')}`;
     box.addEventListener('change', () => (dirty = true));
@@ -460,7 +460,7 @@ export async function renderNewSeason(el, ctx) {
     const short = left.onHand < 0;
     box.innerHTML = `<p class="muted">For the new Treasurer. It also shows in their Inbox until it's done.</p>
       ${amounts.length ? row('Budgets', `${esc(last.season)} had ${fmtMoney(total)} in ${many(amounts.length, 'category', 'categories')}`, select('id="m-budgets"', [['copy', "Copy last year's amounts"], ['empty', 'Start empty']], 'copy', 'Budgets')) : ''}
-      ${row('What was left over', `Took in ${fmtMoney(left.received)}, spent ${fmtMoney(left.spent)}: ${short ? `${fmtMoney(-left.onHand)} short` : `${fmtMoney(left.onHand)} left`}`,
+      ${row('What was left over', figures([{ lead: true, label: short ? 'Short' : 'Left', value: fmtMoney(Math.abs(left.onHand)), bad: short }, { label: 'Took in', value: fmtMoney(left.received) }, { label: 'Spent', value: fmtMoney(left.spent) }], { small: true }),
         already ? '<span class="muted small">Already in Finances</span>' : left.onHand ? select('id="m-left"', [['out', 'Leave it out'], ['in', `Bring it into ${season}`]], 'out', 'What was left over') : '<span class="muted small">Nothing to bring in</span>')}
       ${cards ? again.length ? `${row('Sponsors to ask again', `${many(again.length, 'sponsor')} gave last time`, select('id="m-sponsors"', [['all', `Add all ${again.length} to the board`], ['some', 'Pick some'], ['none', 'Not now']], 'all', 'Sponsors to ask again'))}
         <div id="m-some" class="ns-ticks" hidden>${again.map((c) => `<label><input type="checkbox" value="${c.id}" checked> ${companyName(c.name)}</label>`).join('')}</div>` : row('Sponsors to ask again', 'Everyone who gave last time is on the board', '')
