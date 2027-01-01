@@ -28,6 +28,7 @@ import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitE
 import { ideaHtml, helpAction, flagsIn, nameRule } from './idea.js';
 import { heroHtml, countsHtml, needCard, thanksRow } from './home.js';
 import { cleanPicture } from './picture.js';
+import { signInLook, standIn, PICTURES } from '../shared/sign-in-page.js';
 import { showPage } from './show.js';
 import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
 import { appTitle } from '../shared/icons.js';
@@ -47,6 +48,7 @@ const main = $('#main');
 let user = null;      // the signed-in Supabase user, or null
 let myName = '';
 let hub = null;       // sgaa_hub(): { viewer, canEdit, settings, needs, contacts, updates, events }
+let look = signInLook();   // the sign-in page's picture, which is the one on top here too
 let flash = null;     // { kind, text } shown once at the top of the next page
 let sentOffer = [];      // the "I can help" page that was just sent
 let swept = false;       // files left behind were looked for once
@@ -80,6 +82,13 @@ const canManage = () => !!(hub?.canEdit || hub?.canAlumni);
 const couldJoin = () => !hub || ['anon', 'guest'].includes(hub.viewer);
 /** Where Orders keeps "My account" (name, password, email). */
 const accountUrl = () => appUrl('account/');
+
+/** The picture an Admin chose for the sign-in page. Without an answer soon, the standard one: the page never waits for it. */
+async function loadLook() {
+  const asked = Promise.resolve(sb.from('app_settings').select('kept:value->signIn').eq('key', 'appearance').maybeSingle()).then(({ data }) => data?.kept, () => null);
+  const late = new Promise((done) => setTimeout(done, 1500, null));
+  look = signInLook({ signIn: await Promise.race([asked, late]) }, (name) => sb.storage.from(PICTURES).getPublicUrl(name)?.data?.publicUrl);
+}
 
 async function loadHub() {
   hub = await rpc('sgaa_hub');
@@ -305,7 +314,7 @@ async function renderHome() {
     hub.contacts.length ? block('Talk to the team', '<a href="#/help">How to help</a>', `<div class="card contacts">${hub.contacts.slice(0, 4).map((c) => contactCard(c)).join('')}</div>`) : '',
   ].join('');
   return `${viewerNote()}
-  ${heroHtml(s, { needs: open.length, join: couldJoin() })}
+  ${heroHtml(s, { needs: open.length, join: couldJoin(), look })}
   ${countsHtml({ needs: open.length, helped: helped.length, updates: hub.updates })}
   ${open.length ? block('What we need now', '<a href="#/needs">All of them</a>', `<div class="need-grid">${open.slice(0, 6).map(card).join('')}</div>`) : '<p class="lead block">There is nothing we need right now.</p>'}
   ${helped.length ? block('Thanks to you', '', helped.slice(0, 3).map(thanks).join('')) : ''}
@@ -1383,8 +1392,11 @@ signedOutElsewhere(() => location.reload());
   user = data?.session?.user || null;
   pageFor(user?.id);
   startPush(sb, user?.id);
+  standIn(document);
+  const picture = loadLook().catch(() => {});
   try {
     await loadHub();
+    await picture;
   } catch (err) {
     main.innerHTML = `<div class="alert alert-error">The Alumni page couldn't load: ${esc(err.message)}</div>`;
     throw err;

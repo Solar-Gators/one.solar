@@ -45,6 +45,8 @@ import { appIcon } from '../shared/icons.js';
 import { dateChip, kindTile, nextCard } from '../shared/look.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
+import { leadWork, leadNumbers, leadHtml } from './leadGroups.js';
+import { groupsSoon } from '../shared/my-groups.js';
 import { moreMenu } from '../shared/more-menu.js';
 import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
@@ -125,10 +127,13 @@ async function loadMe() {
   me.guest = false;
   waiting = [];
   inbox = today = firstWeek = null;
-  inboxFailed = todayFailed = false;
+  inboxFailed = todayFailed = ledFailed = false;
+  led = [];
+  ledWork = null;
   if (!me.failed) startPush(sb, me.user?.id);
   if (!me.user) return;
   pageFor(me.user.id);
+  const leading = loadLed();   // beside the questions below: no step more
   const [{ data: profile }, { data: roles, error: noRoles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),
@@ -153,7 +158,7 @@ async function loadMe() {
   if (noPerms) return void (me.failed = true);
   me.perms = new Set((perms || []).map((p) => p.permission));
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
-  await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek()]);
+  await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek(), leading]);
   if (!me.guest) keepTrips(openTrips).then(drawTrip);
   await countOnTheWay();
 }
@@ -173,6 +178,19 @@ let inboxFailed = false;
 const didNotLoad = (error) => !!error && !/schema cache|does not exist/i.test(error.message || '');
 const INBOX_ALL = 'onesolar:inbox-all';
 const INBOX_SHOWN = 6;
+// What the groups I lead need (leadGroups.js). Nobody else has any of it.
+let led = [], ledWork = null, ledFailed = false;
+async function loadLed() {
+  try {
+    ledWork ??= await leadWork(sb, await groupsSoon(sb, me.user.id));
+    led = await leadNumbers(sb, ledWork);
+    ledFailed = false;
+  } catch (error) {
+    led = [];
+    ledFailed = didNotLoad(error);
+  }
+}
+const ledHTML = () => (me.guest || me.failed ? '' : ledFailed ? `<div class="today-card ld">${againHTML("Couldn't load what your group needs.")}</div>` : leadHtml(led));
 let mineOpen = null;   // my unfinished requests with their items, for "Your open requests"; null: only what my_today() says is known
 async function loadInbox() {
   inbox = null;
@@ -225,7 +243,7 @@ async function act(btn) {
       if (done?.open) return void (location.href = appUrl(r.href));
       if (done) r.did = done.pending ? 'pending' : what;
     }
-    await loadMove(r);
+    await Promise.all([loadMove(r), ledWork?.length && loadLed()]);
   } catch (err) {
     toast(notSaved(err), 'bad');
   }
@@ -349,7 +367,7 @@ function bindAgain(box) {
     btn.disabled = true;
     btn.textContent = 'Trying…';
     if (me.failed) return location.reload();   // the side menu was drawn without knowing what they may see: start over
-    await Promise.all([inboxFailed && loadInbox(), todayFailed && loadToday()]).then(countOnTheWay).catch(() => {});
+    await Promise.all([inboxFailed && loadInbox(), todayFailed && loadToday(), ledFailed && loadLed()]).then(countOnTheWay).catch(() => {});
     draw();
   };
 }
@@ -390,7 +408,7 @@ function drawInbox() {
   const asked = inbox ? inbox.length - lines.length : 0, events = `${asked} event${asked === 1 ? '' : 's'}`;   // answered in the week beside it
   const head = `<h2 class="today-card-head">Waiting on you${inbox?.length ? ` <span class="inbox-n">${[lines.length ? String(waitingCount(lines)) : '', asked ? events : ''].filter(Boolean).join(', and ')}</span>` : ''}<a class="today-head-link" href="${esc(appUrl('inbox/'))}">Open Inbox</a></h2>`;
   if (!inbox) {
-    box.innerHTML = `${head}<div class="today-card">${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}</div>`;
+    box.innerHTML = `${ledFailed ? '' : ledHTML()}${head}<div class="today-card">${againHTML(me.failed ? "Couldn't load your account, so some apps and what's waiting on you are missing." : "Couldn't load what's waiting on you.")}</div>`;
     return bindAgain(box);
   }
   let all = false;
@@ -399,7 +417,7 @@ function drawInbox() {
   // someone else can't go on without some of them: those are never folded behind "Show all"
   const rows = lines.filter((r, i) => r !== first && (all || i < INBOX_SHOWN || (r.holds && r.kind !== 'item')));
   const folded = lines.length - rows.length - (first ? 1 : 0);
-  box.innerHTML = `${head}
+  box.innerHTML = `${ledHTML()}${head}
     ${lines.length
       ? `${first ? firstCard(first) : ''}${rows.length ? `<ul class="inbox-list today-card">${rows.map(rowHTML).join('')}</ul>` : ''}
         ${folded || (all && lines.length > INBOX_SHOWN) ? `<button type="button" class="link-btn small" id="inbox-more">${all ? 'Show fewer' : `Show all ${lines.length}`}</button>` : ''}`
@@ -407,6 +425,7 @@ function drawInbox() {
       : asked ? `<p class="today-card today-empty">Only ${events}: say if you're coming, in your week.</p>`
       : '<p class="today-card today-empty inbox-clear">✓ You\'re all caught up. Nothing is waiting on you in any app.</p>'}`;
   box.querySelectorAll('[data-act]').forEach((x) => (x.onclick = () => act(x)));
+  bindAgain(box);
   $('#inbox-more')?.addEventListener('click', () => {
     try { localStorage.setItem(INBOX_ALL, all ? '0' : '1'); } catch {}
     drawInbox();

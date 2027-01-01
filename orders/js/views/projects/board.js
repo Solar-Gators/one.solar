@@ -49,7 +49,7 @@ export async function renderBoard(el, scope) {
   const user = filterOf(st.f);
   const quick = quickOf(scope);
   const counting = quickCounts(scope);
-  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(quick ? [quickFilter(quick, scope.types)] : []), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
+  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(quick ? [quickFilter(quick, scope)] : []), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
   if (!found.length && (await emptySpace(el, scope, { setUp: () => renderBoard(el, scope) }))) return;
   const byId = new Map(found.map((i) => [i.id, i]));
   const topLevel = (i) => scope.cfgOf(i)?.typeById.get(i.type_id)?.level === 0;
@@ -117,7 +117,7 @@ export async function renderBoard(el, scope) {
   const stray = items.filter((i) => colOf(i) < 0);
   const laneKinds = [...LANES.filter(([k]) => k !== 'project' || !project), ...(cfg?.fields || []).filter((f) => !f.archived_at && ['select', 'user', 'checkbox'].includes(f.type)).map((f) => [`cf.${f.key}`, f.name])];
 
-  el.innerHTML = `${workBar(b, st.f, { key: 'board', types: scope.types, quickHtml: quickBar(quick, counts),
+  el.innerHTML = `${workBar(b, st.f, { key: 'board', types: scope.types, quickHtml: quickBar(scope, quick, counts),
       saved: { name: 'Saved boards', html: viewPicker(b, views, current, { noun: 'board', dirty: st.dirty, inView: true }), current, dirty: st.dirty },
       first: [su && 'Stand-up'], last: [lane && `by ${(laneKinds.find(([k]) => k === lane)?.[1] || lane).toLowerCase()}`],
       look: `${viewField('Group by', `<select data-lane aria-label="Group by">${laneKinds.map(([k, l]) => `<option value="${esc(k)}" ${lane === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}

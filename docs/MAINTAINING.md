@@ -126,6 +126,7 @@ orders/                  Orders; its js/ and css/ also run Finances, Sponsors an
     formFields.js        Form field definitions, inputs, and display (used by form, detail, export)
     sheetImport.js       Reads old Excel order sheets (archive + this-season import)
     workflow.js          Approval rules + budgets (who approves, what's left)
+    recordPage.js        One order for a record's page; in one column the facts come before the activity
     budgetBar.js         What a request leaves in its budget, as a bar
     views/               One file per page (login, account, admin, requests, …)
 finances/, sponsors/, admin/, inventory/, projects/, events/   index.html only: the same code as Orders, as its own app

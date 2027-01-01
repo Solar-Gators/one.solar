@@ -42,7 +42,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   // ---- the List: counts; the choice holds on the Space's pages and starts fresh each time
   await open(page, '/projects/#/projects/p/VDR/list', '.pm-table');
   const quick = page.locator('.pm-quick [data-quick]');
-  await expect(quick).toHaveText([/Mine\s*2/, /Due this week\s*1/, /Late\s*1/, /Blocked\s*1/, /No owner\s*1/]);
+  await expect(quick).toHaveText([/Mine\s*2/, /Due this week\s*1/, /Late\s*1/, /Blocked\s*1/, /No owner\s*1/, /In review\s*0/]);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(0);
   const pack = page.locator('.pm-table tbody tr', { hasText: 'Pack drawing' });
   await expect(pack.locator('.pm-t-under')).toHaveText(/SG27-950 Ordered.*1 file/s);

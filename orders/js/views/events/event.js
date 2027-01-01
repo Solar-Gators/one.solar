@@ -84,15 +84,16 @@ function hostLine(b, ids, more = ['', '']) {
 const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
 /**
  * The one thing someone invited does here: say if they're coming; once check-in is open, check in. Highlighted while it waits for
- * them, and a plain card with their answer after that. hosts: said here for whoever doesn't see them at the top.
+ * them, and a plain card with their answer after that. notes: what the host wrote, to read before answering. hosts: said here for whoever doesn't see them at the top.
  */
-function comingCard(b, e, { myInvite, myRsvp, hosts, light }) {
+function comingCard(b, e, { myInvite, myRsvp, hosts, light, notes }) {
   const said = e.ask_rsvp && myRsvp?.answer, asks = e.ask_rsvp && !said && !myInvite.excused;
   const title = e.checkin_open ? 'Check-in is open' : myInvite.excused ? 'You\'re excused' : said ? SAID[said] : 'Are you coming?';
   const waits = light && (e.checkin_open || asks);
   return `<section class="card ev-coming ev-info${waits ? ' os-next" data-next' : '"'} data-coming-card>
     <div class="ev-coming-main"><h2>${title}</h2>
       ${myInvite.excused ? `<p class="muted">${e.checkin_open ? 'You\'re excused. ' : ''}${esc(myInvite.excused_note || 'You don\'t have to come.')}</p>` : ''}
+      ${notes}
       ${hostLine(b, hosts, asks ? [' and plans with your answer', ' and plan with your answer'] : undefined)}</div>
     <div class="ev-coming-do">${e.checkin_open ? `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here: check in</a>` : ''}
       ${e.ask_rsvp ? rsvpButtons(e, myRsvp, { tick: icon('check', 16) }) : ''}</div></section>`;
@@ -168,8 +169,9 @@ export async function renderEvent(el, ctx) {
        <p>${standingChip(standing(e, { invited: true, excused: myInvite.excused, rsvp: myRsvp }))}</p>`;
 
   const hosts = [e.host_id, ...(e.cohosts || [])].filter(Boolean);
+  const notes = e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : '';
   const coming = !answers && myInvite && !myAtt && ['upcoming', 'now'].includes(p) && (e.ask_rsvp || e.checkin_open || myInvite.excused)
-    ? comingCard(b, e, { myInvite, myRsvp, hosts: lead ? [] : hosts, light: !lead }) : '';
+    ? comingCard(b, e, { myInvite, myRsvp, hosts: lead ? [] : hosts, light: !lead, notes }) : '';
   const whoGoes = going && myInvite ? goingCard(b, e, going, { answer: myRsvp?.answer, excused: myInvite.excused || (!!myAtt && myRsvp?.answer !== 'yes') }) : '';
   const others = hosts.filter((x) => x !== me).map((x) => esc(personName(b, x))).join(', ');
   const hosting = hosts.includes(me) ? `You're hosting${others ? ` with ${others}` : ''}` : others && `Hosted by ${others}`;
@@ -191,8 +193,8 @@ export async function renderEvent(el, ctx) {
     <div data-join-panel></div>
     ${answers ? answersCard(b, e, { answers, myInvite, myRsvp, host, ctx }) : ''}
     ${coming}${whoGoes}
-    ${e.notes || myBlock.trim() ? `<section class="card ev-info">
-      ${e.notes ? `<div class="ev-notes rt-text">${renderRichText(e.notes, { pictures: 'text' })}</div>` : ''}
+    ${(notes && !coming) || myBlock.trim() ? `<section class="card ev-info">
+      ${coming ? '' : notes}
       ${myBlock}
     </section>` : ''}
     <div data-event-lesson></div>
@@ -200,8 +202,8 @@ export async function renderEvent(el, ctx) {
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
       <div data-lead></div>` : ''}
     <div data-event-files></div>
-    <div class="card" data-event-comments${coming.includes(' data-next') ? ' data-white' : ''}></div>
-    <div data-projects-card></div>`;
+    <div class="ev-related" data-projects-card></div>
+    <div class="card" data-event-comments${coming.includes(' data-next') ? ' data-white' : ''}></div>`;
 
   bindRsvp(el, () => myRsvp, async (answer) => {
     await ctx.rerender();

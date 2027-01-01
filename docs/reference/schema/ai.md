@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (952)
+## Functions the website calls (957)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -130,7 +130,7 @@ Read: only through functions
 - `ai_lot_problem(lot uuid)` → text · 176:2448
 - `ai_made_note(tool text, a jsonb, about text[])` → void · 185:174
 - `ai_many_begin(batch bigint, entry jsonb, again bool)` → jsonb · 185:274
-- `ai_many_tell()` → void · 188:550
+- `ai_many_tell()` → void · 189:550
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
 - `ai_moment(p text)` → timestamptz · 177:16
@@ -305,9 +305,9 @@ Read: only through functions
 - `ai_work_type(project uuid, name text)` → uuid · 178:123 · 175's two: an AI that was told "epic" (an old chat, somebody's old habit) finds Project
 - `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
 - `ai_work_waits(item uuid)` → jsonb · 175:307
-- `aix_account_messages(a jsonb)` → jsonb · 188:734
+- `aix_account_messages(a jsonb)` → jsonb · 189:734
 - `aix_account_save(a jsonb)` → jsonb · 177:1991
-- `aix_account_settings(a jsonb)` → jsonb · 188:717
+- `aix_account_settings(a jsonb)` → jsonb · 189:717
 - `aix_admin_home_card(a jsonb)` → jsonb · 177:4444
 - `aix_admin_home_card_shows(a jsonb)` → jsonb · 177:4447
 - `aix_admin_home_link(a jsonb)` → jsonb · 177:4503
@@ -315,7 +315,7 @@ Read: only through functions
 - `aix_admin_list_line(a jsonb)` → jsonb · 177:4375
 - `aix_admin_list_line_shows(a jsonb)` → jsonb · 177:4387
 - `aix_admin_message(a jsonb)` → jsonb · 177:4545
-- `aix_admin_message_shows(a jsonb)` → jsonb · 188:769
+- `aix_admin_message_shows(a jsonb)` → jsonb · 189:769
 - `aix_admin_only(perm text, what text)` → void · 177:4271
 - `aix_admin_position(a jsonb)` → jsonb · 177:4659
 - `aix_admin_position_shows(a jsonb)` → jsonb · 177:4670
@@ -330,6 +330,8 @@ Read: only through functions
 - `aix_admin_settings(a jsonb)` → jsonb · 177:4277
 - `aix_admin_settings_history(a jsonb)` → jsonb · 177:4321
 - `aix_admin_sharepoint(a jsonb)` → jsonb · 177:4696 · SharePoint folders
+- `aix_admin_sign_in_page(a jsonb)` → jsonb · 188:75
+- `aix_admin_sign_in_page_shows(a jsonb)` → jsonb · 188:78
 - `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
 - `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
 - `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
@@ -697,9 +699,9 @@ Read: only through functions
 - `aix_lead_role()` → text · 177:1373
 - `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
 - `aix_lead_warning(rows jsonb)` → text · 177:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 188:674 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
+- `aix_message_team(key text, channel text, default bool)` → bool · 189:674 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
 - `aix_message_words()` → text[] · 177:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 188:678 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 189:678 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
 - `aix_minutes(p text)` → int · 177:68
 - `aix_my_ai_changes(a jsonb)` → jsonb · 185:398
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
@@ -756,7 +758,7 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
 - `aix_orders_watcher(a jsonb)` → jsonb · 176:611
 - `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
-- `aix_outbox_ok(m notification_outbox)` → bool · 188:713
+- `aix_outbox_ok(m notification_outbox)` → bool · 189:713
 - `aix_people_accept(a jsonb)` → jsonb · 177:1539
 - `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
 - `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582
@@ -856,6 +858,9 @@ Read: only through functions
 - `aix_settings_app(key text)` → text · 177:4274
 - `aix_settings_diff(key text, then jsonb)` → TABLE(k text, v_then text, v_now text) · 177:4314
 - `aix_settings_now(key text)` → jsonb · 177:4293
+- `aix_sign_in_links(look jsonb)` → text · 188:71
+- `aix_sign_in_now(look jsonb)` → jsonb · 188:68
+- `aix_sign_in_standard()` → jsonb · 188:62
 - `aix_spent_steps(ledger jsonb)` → SETOF text · 177:2105
 - `aix_sponsors_add_link(a jsonb)` → jsonb · 176:2263
 - `aix_sponsors_again(a jsonb)` → jsonb · 176:2281

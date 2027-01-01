@@ -295,6 +295,8 @@ test('on a touch screen: what a mouse finds by pointing is there to press, and n
   await expect(page.locator('[data-check-del]').first()).toHaveCSS('opacity', '1');
   await expect(page.locator('.pm-feed-comment .os-line-tools')).toHaveCSS('opacity', '1');
   await fits();
+  // one column: the facts come before what happened, for Tab too (recordPage.js)
+  expect(await page.evaluate(() => { const [side, last] = ['side', 'activity'].map((k) => document.querySelector(`[data-record-${k}]`)); return !!(side.compareDocumentPosition(last) & 4) && side.getBoundingClientRect().top < last.getBoundingClientRect().top; })).toBe(true);
   await page.locator('.pm-top [data-move-to]').tap();
   await expect(page.locator('.pm-top .os-step.is-now')).toContainText('In Review');
   await page.goto('about:blank');

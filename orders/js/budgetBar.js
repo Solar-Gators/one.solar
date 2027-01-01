@@ -19,14 +19,15 @@ const parts = (b, now, waiting, { left, over }) => [
   { n: now, name: 'this one', look: over ? 'over' : 'main' }, { n: Math.max(0, left), name: 'left', look: 'rest' }];
 const said = (b, now, waiting) => `${b.value} budget: ${plainMoney(b.used)} used${waiting ? `, ${plainMoney(waiting)} waiting for approval` : ''}${now ? `, this one ${plainMoney(now)}` : ''}, of ${plainMoney(b.amount)}`;
 
-/** The whole of it, on a request. near: from which share it says how much is used. moreHtml: a line under it. */
-export function budgetBar(b, now, { waiting = 0, near = 1, moreHtml = '' } = {}) {
+/** The whole of it, on a request. near: from which share it says how much is used. moreHtml: a line under it. short: one line over the bar, and the rest where you point at it. */
+export function budgetBar(b, now, { waiting = 0, near = 1, moreHtml = '', short = false } = {}) {
   const a = budgetAfter(b, now, { waiting });
+  const more = [[b.used, 'used'], [waiting, 'waiting for approval'], [now, 'this one'], [b.amount, 'budget']].filter(([n, name]) => n || name === 'used').map(([n, name]) => `${plainMoney(n)} ${name}`);
   const key = (look, label, n) => `<span>${look ? `<i class="is-${look}" aria-hidden="true"></i>` : ''}${label} <b>${plainMoney(n)}</b></span>`;
-  return `<div class="budget-after${a.over ? ' is-over' : ''}"><p><span class="muted">${a.over ? 'Over' : 'Left'} in ${esc(b.value)}${now ? ' after this' : ''}</span>
+  return `<div class="budget-after${a.over ? ' is-over' : ''}${short ? ' is-short' : ''}"><p><span class="muted">${a.over ? 'Over' : 'Left'} in ${esc(b.value)}${now ? ' after this' : ''}</span>
     <strong>${plainMoney(Math.abs(a.left))}</strong>${!a.over && a.share >= near ? ` <span class="muted">${Math.round(a.share * 100)}% used</span>` : ''}</p>
-    ${bar(parts(b, now, waiting, a), { said: said(b, now, waiting) })}
-    <p class="budget-key muted">${key(a.over && !now ? 'over' : 'used', 'Used', b.used)}${waiting ? key('wait', 'Waiting for approval', waiting) : ''}${now ? key(a.over ? 'over' : 'main', 'This one', now) : ''}${key('', 'Budget', b.amount)}</p>${moreHtml}</div>`;
+    ${bar(parts(b, now, waiting, a), { said: said(b, now, waiting), point: short && more })}${short ? '' : `
+    <p class="budget-key muted">${key(a.over && !now ? 'over' : 'used', 'Used', b.used)}${waiting ? key('wait', 'Waiting for approval', waiting) : ''}${now ? key(a.over ? 'over' : 'main', 'This one', now) : ''}${key('', 'Budget', b.amount)}</p>`}${moreHtml}</div>`;
 }
 /** The same in a row or on a card: the amount left and a thin bar. */
 export function budgetLeft(b, now) {

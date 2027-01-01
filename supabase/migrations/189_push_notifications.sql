@@ -1,4 +1,4 @@
-select public.migration_begin(188);
+select public.migration_begin(189);
 
 -- =============================================================================
 -- 189: push notifications, on phones and computers
@@ -1052,4 +1052,4 @@ do $$ begin if exists (select 1 from pg_roles where rolname = 'service_role') th
   grant execute on function public.push_sender_keys(text, jsonb), public.claim_push(), public.finish_push(bigint, boolean, text, boolean, boolean) to service_role;
 end if; end $$;
 
-select public.migration_done(188, '188_push_notifications.sql');
+select public.migration_done(189, '189_push_notifications.sql');

@@ -81,6 +81,14 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 - Everyone accepted on the team can read that one file and which subsystem its parts belong to (`pm_car_model`). The rest of the Vault stays
   as it was. **The file holds the names of its own parts and assemblies**, so don't add one with a name the team shouldn't see.
 
+### A line on Home for each group you lead
+
+Above **Waiting on you**: "Battery Pack: 1 to review, 2 late, 3 free to take". Each number opens the Space's List with that button on, and both
+count with the same conditions (`orders/js/projects/quickWork.js`) for the car the Space opens on. Zero isn't shown, and a group with nothing has
+no line. It is there for whoever was given the subsystem to lead (`person_org.leads`) or is named as its Space's lead, for the groups in
+their own side menu; being Chief Engineer of its division or an Admin isn't enough. Nobody else's Home asks anything (`hub/leadGroups.js`). Someone who
+starts or stops leading sees it within half an hour, like the side menu.
+
 ### Keeping an item up to date in one press (migration 151)
 
 - **An item starts by itself** when its owner ticks a step or adds a file while it is still To Do. A notice says so, with **Undo**, and the
@@ -101,10 +109,14 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
 
 ### Lists, numbers and Space updates (migration 101)
 
-- **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked and No owner,
+- **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked, No owner and In review,
   each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. The choice
   is the same on all three, and starts fresh each time: leaving the Space or reloading turns it off. `…/list?quick=late` opens with one on, so it can be sent.
-  "No owner" also counts items whose owner has left the team, and leaves out Projects.
+  "No owner" also counts items whose owner has left the team, and leaves out Projects. An address with one on shows all it finds, whatever
+  saved view the List opens with.
+- **In review** follows the Space's workflow, never a status's name (`reviewSteps` in `orders/js/projects/quickWork.js`): the last step before
+  done when more than one step is under way; where a workflow asks for approval, the step that approval leads out of; and always whatever had
+  its approval asked. A process (3D prints) has none, and a Space without such a step has no button.
   The older `…/list?show=overdue` addresses still work.
 - **Under each title:** its Orders requests with where they are now, and how many files are linked. Orders you can't open
   aren't shown.
@@ -120,9 +132,9 @@ linked documents, links to Orders requests and Inventory items, comments with `@
 history. Every item has a readable name (`BAT-24`) that never changes unless it moves to another Space (then its
 old name still opens it).
 
-**The top card** (`itemTop.js`) says where the item stands: the workflow as a path (steps you may move it to can be pressed), the
-usual next move as the page's one orange button, the owner, when it's due, how far the checklist is, a priority that isn't Medium,
-and what holds it up or waits for it. The arrow beside the button lists every move. All of them go through the same moves as before
+**The top card** (`itemTop.js`) says who has the item, when it's due, how far the checklist is and a priority that isn't Medium; then
+where it stands: the workflow as a path (steps you may move it to can be pressed), with the usual next move as the page's one orange
+button, and what holds it up or waits for it. The arrow beside the button lists every move. All of them go through the same moves as before
 (`runMove`), so fields a move asks for, comments and approvals work the same. An item that waits for another one has no orange button.
 
 **What it depends on** is a picture: what comes first, this item, what comes after. With more than two on a side, the one that
