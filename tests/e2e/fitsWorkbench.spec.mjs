@@ -98,6 +98,15 @@ test('menus stay on the screen, and a List keeps its columns beside a long reaso
   await inside(page.locator('.view-panel'));
   const wrap = page.locator('.table-wrap:has(.pm-rows)');
   expect(await wrap.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThan(2);
+  // closing the side bar gives the page its room: the list still ends at the page's edge
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const edges = () => wrap.evaluate((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; });
+  const [left, gap] = await edges();
+  expect(gap).toBeLessThanOrEqual(20);
+  await page.locator('[data-os-collapse]').click();
+  await expect.poll(edges).toEqual([left - 192, gap]);
+  await page.locator('[data-os-collapse]').click();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/projects/#/projects/timeline', '.pm-g-label');
   for (const pop of ['rows', 'show', 'more']) {
     await page.locator(`details[data-pop="${pop}"] > summary`).click();

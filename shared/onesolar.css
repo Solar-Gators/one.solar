@@ -859,7 +859,16 @@ details.os-more[open] > summary::after { content: " \25BE"; }
 body.os-framed { padding-left: var(--side-w); }
 body.os-framed .topbar { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid var(--border); box-shadow: none; }
 body.os-framed .topbar-inner { max-width: none; min-height: 52px; padding: 6px 20px; flex-wrap: nowrap; }
-body.os-framed .container { margin-inline: 0; }   /* every page starts where the breadcrumb does, however wide its text runs */
+/* How wide a page is: as wide as the window beside the side bar, open or closed, up to --page-max. Every page starts where the
+   breadcrumb does and ends under the buttons at the right of the top bar. A page of forms or reading keeps 1280 and says so itself:
+   .is-form on its container (router.js FORM_PAGE). Text has a length you can read on every page. */
+body { --page-max: 2000px; }
+:is(body.os-framed, html.os-boot) .container { margin-inline: 0; max-width: var(--page-max); }
+:is(body.os-framed, html.os-boot) .container.is-form { max-width: 1280px; }
+:where(body.os-framed main) :where(p:not(.empty, .alert, .banner, .card, .today-card, .sm-prelim, .sm-note), .subtitle, .hint) { max-width: 56em; }
+:where(body.os-framed main) .empty p { margin-inline: auto; }
+:where(body.os-framed main) :where(.prewrap:not(.card), .rt-text:not(.card)) { max-width: 60em; }
+:where(body.os-framed main:not(.is-form)) :where(input, .os-comment-form, .comment-form, .pm-comment-form, .ev-lesson > form, .fin-notes > div) { max-width: 880px; }
 body.os-framed .topbar .brand-logo, body.os-framed .topbar .brand-divider, body.os-framed .topbar .brand > span:not(.brand-app),
 body.os-framed .topbar .menu-btn, body.os-framed .topbar .os-switch, body.os-framed .topbar .new-cta { display: none !important; }
 body.os-framed .topbar .brand { pointer-events: none; }
@@ -1051,7 +1060,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 }
 
 /* ==== Inbox (inbox/, orders/js/views/osInbox.js): the list beside the selected item ==== */
-.os-inbox { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.os-inbox { display: grid; grid-template-columns: minmax(300px, max(420px, 32%)) minmax(0, 1fr); gap: 16px; align-items: start; }
 .os-inbox-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .os-inbox-list ul { list-style: none; margin: 0; padding: 0; }
 .os-inbox-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
@@ -1213,7 +1222,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 @media (min-width: 1024px) { body.os-framed .topbar .brand:has(+ a.brand-app) { display: none; } }   /* only its name shows here, and that's a link of its own */
 
 /* ---- Record pages (approved record layout): the record down the middle, Properties and the rest on the side ---- */
-.os-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;
+.os-record { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 24%, 440px); grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr; gap: 0; align-items: start;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg, 10px); }
 .os-record-main { grid-area: main; min-width: 0; padding: 22px 28px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; }
 .os-record-side { grid-area: side; min-width: 0; grid-template-columns: minmax(0, 1fr); align-self: stretch; padding: 20px; border-left: 1px solid var(--border); background: var(--surface-2);
@@ -1334,7 +1343,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .sk-thead .sk { height: 9px; }
 .sk-code { width: 56px; }
 .sk-meta { width: 80px; }
-.sk-record { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr;
+.sk-record { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 24%, 440px); grid-template-areas: "head side" "main side"; grid-template-rows: auto 1fr;
   min-height: 420px; border: 1px solid var(--border); border-radius: var(--r-lg, 8px); background: var(--surface); overflow: hidden; }
 .sk-record-head { grid-area: head; display: grid; gap: 12px; padding: 24px 24px 16px; }
 .sk-chips { display: flex; gap: 8px; align-items: center; }
@@ -1376,7 +1385,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-people-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-people-org { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-people-roles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-.os-person-page { display: grid; gap: 20px; max-width: 1080px; }
+.os-person-page { display: grid; gap: 20px; }
 .os-phead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .os-phead-text { display: grid; gap: 6px; flex: 1 1 280px; min-width: 0; }
 .os-phead h1 { margin: 0; font-size: 24px; }

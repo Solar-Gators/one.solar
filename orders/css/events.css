@@ -662,7 +662,7 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
 
 /* Stats → attendance by month. The dots in the table have the colors of the lines, also for a division without a chosen one. */
 .ev-stats-table .os-division-dot { --ink: var(--c); }
-.ev-trend svg { display: block; width: 100%; height: auto; }
+.ev-trend svg { display: block; width: 100%; max-width: 1240px; height: auto; }
 .ev-trend line { stroke: var(--border-soft, var(--border)); }
 .ev-trend text { font-size: 12px; fill: var(--muted); }
 .ev-trend text.is-name { fill: var(--text); font-weight: 600; }
