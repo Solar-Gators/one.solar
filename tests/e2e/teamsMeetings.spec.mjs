@@ -116,6 +116,33 @@ test.describe('Teams meetings', () => {
     await box.uncheck();
     await expect(page.locator('#notify-saved')).toBeVisible();
     expect((await sql(page, `select notify_events from profiles where email = $1`, [MAX.email]))[0].notify_events).toEqual({ event_reminder: { teams: false } });
+  });
+
+  test('invitations and shifts (187): Teams is off, an Admin ticks it, then it is in My account', async () => {
+    const mine = (key, ch) => page.locator(`#notify-table [data-ev="${key}"][data-ch="${ch}"]`);
+    for (const key of ['event_invite', 'event_schedule']) {
+      await expect(mine(key, 'email')).toBeChecked();
+      await expect(mine(key, 'teams')).toHaveCount(0);
+    }
+    await signOut(page);
+    await signUp(page, { name: 'Ada Admin', email: 'tm-ada@ufl.edu', password: TEST_PASS }, ['admin']);
+    await open(page, '/admin/#/admin/notifications', '[data-ev="event_invite"]');
+    for (const key of ['event_invite', 'event_schedule']) {
+      const row = page.locator(`tr[data-ev="${key}"]`);
+      await expect(row.locator('[data-ch="email"]')).toBeChecked();
+      await expect(row.locator('[data-ch="teams"]')).not.toBeChecked();
+      await row.locator('[data-ch="teams"]').check();
+    }
+    await expect(page.locator('tr[data-ev="sgaa_message"] [data-ch="teams"]')).toHaveCount(0);
+    await page.locator('#n-save').click();
+    await expect.poll(async () => (await sql(page, `select value -> 'events' as e from app_settings where key = 'notifications'`))[0].e)
+      .toEqual({ event_reminder: { email: true, teams: true }, event_invite: { teams: true }, event_schedule: { teams: true } });
+    await open(page, '/orders/#/account', '#notify-table');
+    await expect(mine('event_schedule', 'teams')).toBeChecked();
+    await expect(mine('event_invite', 'email')).toBeChecked();
+    await mine('event_invite', 'teams').uncheck();
+    await expect(page.locator('#notify-saved')).toBeVisible();
+    expect((await sql(page, `select notify_events from profiles where email = 'tm-ada@ufl.edu'`))[0].notify_events).toEqual({ event_invite: { teams: false } });
     expect(problems).toEqual([]);
   });
 });

@@ -109,7 +109,8 @@ await test('"search" looks again with the beginnings of the words, and says so; 
   const mine = await t.good(mel, 'search', { q: 'the task for welding the quarzbox' });
   assert.deepEqual([mine.results.map((x) => x.title.split(' · ')[1]), mine.looked_for], [['Quarzbox mounts, final welds'], 'weld quarzbox']);
   assert.equal((await t.good(admin, 'search', { q: 'the task for welding the quarzbox' })).total, 2);
-  assert.equal((await t.good(mel, 'search', { q: 'secret welding' })).total, 0);
+  const other = await t.good(mel, 'search', { q: 'secret welding' });   // 186: the closest they may see, and no word of the hidden one
+  assert.deepEqual(other.results.map((x) => [x.title.split(' · ')[1], x.missing]), [['Quarzbox mounts, final welds', 'secret']]);
   assert.equal((await t.good(mel, 'search', { q: 'welds quarzbox' })).looked_for, undefined, 'the words as typed come first');
 });
 

@@ -319,6 +319,12 @@ If both are set, email goes through Gmail and Teams through the flow. If only `F
 
 **Never choose "Post in: Channel".** The flow receives messages meant for one person, including evaluations and rejected orders, and a channel would show them to everyone in it. If UF's tenant doesn't offer the trigger, or says it needs a premium license, use email only.
 
+**How many at once.** Microsoft lets the bot post 25 messages in 5 minutes ("Post as: Flow bot" on
+[its page](https://learn.microsoft.com/en-us/connectors/teams/)), and the flow says yes before it posts, so a message too many could
+be lost unseen. Messages about events (invitations, shifts, polls, reminders) therefore go to Teams only while fewer than 20 Teams
+messages of any kind went out in the last 5 minutes; the others wait for the sender's next run (`claim_notifications`, 187). That
+needs the schedule in step 3. Every other message goes out at once, as before.
+
 ### 3. Turn it on
 1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams per event, and **Save**.
 2. Click **Send me a test email** and **Send me a test Teams message**. Setup problems (missing secret, wrong password, flow error) show right there and in **Recent messages**.

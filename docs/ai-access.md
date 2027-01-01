@@ -69,6 +69,8 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
   The two best come whole, eight more in a line each. It also names the everyday tools, but none that would refuse this person. It knows other forms of a word, and other words for a thing
   (`ai_other_words`, and `ai_tool_words` for the everyday tools). Something isn't found by what people call it? Add the word to the ability's own `words` first, and a phrase to `tools/ai-bench/phrases.mjs`.
 - **`search`** and **`team_files_find`** look a second time when nothing has all the words as typed: with their beginnings, without words like "order" or "file", and a file also by its folder. `looked_for` says so.
+  Still nothing? Then `search` gives the closest (`ai_closest`, 186): at most five records that hold at least half of the words, the rare ones counting more, each with what wasn't found in it (`missing`), and the answer says it is no full match.
+  It knows common endings (`ai_word_forms`) and the team's short words (`ai_short_words`: "sim" is simulation). A short word is missing there? Add a line. It reads the same tables as the person, with the conditions `search` has: a new kind of record in `search` belongs in both.
 - **`look_up`** uses one that reads. **`do`** uses one that changes something, or that *prepares* it: then nothing happens until the person confirms on the website.
 - `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI** names the ability, and the record it changed.
 - What can't be done is answered with what is possible instead: another ability, another level, or the page on the website.

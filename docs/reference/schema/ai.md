@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (950)
+## Functions the website calls (952)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -64,6 +64,7 @@ Read: only through functions
 - `ai_changed(now jsonb, said text, changes jsonb, name text, at text[])` → jsonb · 173:339
 - `ai_check_request()` → void · 130:65 · signed-out too
 - `ai_client()` → text · 130:60 · signed-out too
+- `ai_closest(q text, off jsonb, app text)` → jsonb · 186:57
 - `ai_confirm_begin(id uuid)` → jsonb · 173:459
 - `ai_confirm_end(id uuid, said text)` → jsonb · 173:482
 - `ai_confirm_own(id uuid, seen text)` → jsonb · 173:433 · 168's ai_request_confirm, for the three kinds it knows
@@ -233,6 +234,7 @@ Read: only through functions
 - `ai_take_from(part uuid)` → TABLE(location_id uuid, lot_id uuid, qty numeric, place tex… · 176:2629
 - `ai_takes(p jsonb)` → jsonb · 173:192
 - `ai_team_only()` → bool · 177:7
+- `ai_telling_words(p text)` → TABLE(n int, word text, look text) · 186:44
 - `ai_to_buy()` → jsonb · 184:251
 - `ai_tool_may(t jsonb)` → bool · 184:138 · needs `request.order` / `request.review`
 - `ai_tools()` → jsonb · 183:86 · 133's, without the tools that would refuse this person whatever they ask ("permissions" and "may" in ai_catal…
@@ -481,7 +483,7 @@ Read: only through functions
 - `aix_events_delete(a jsonb)` → jsonb · 177:842
 - `aix_events_delete_shows(a jsonb)` → jsonb · 177:852
 - `aix_events_email_poll(a jsonb)` → jsonb · 177:681
-- `aix_events_email_poll_shows(a jsonb)` → jsonb · 177:696
+- `aix_events_email_poll_shows(a jsonb)` → jsonb · 187:496 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_excuse_rest(a jsonb)` → jsonb · 177:947
 - `aix_events_excuse_rest_shows(a jsonb)` → jsonb · 177:950
 - `aix_events_find(a jsonb)` → jsonb · 177:323
@@ -495,15 +497,15 @@ Read: only through functions
 - `aix_events_pick_time_shows(a jsonb)` → jsonb · 177:1261
 - `aix_events_polls(a jsonb)` → jsonb · 177:547
 - `aix_events_publish(a jsonb)` → jsonb · 177:1217
-- `aix_events_publish_shows(a jsonb)` → jsonb · 177:1227
+- `aix_events_publish_shows(a jsonb)` → jsonb · 187:567 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_rates(a jsonb)` → jsonb · 177:394
 - `aix_events_remind(a jsonb)` → jsonb · 177:793
-- `aix_events_remind_shows(a jsonb)` → jsonb · 177:796
+- `aix_events_remind_shows(a jsonb)` → jsonb · 187:537 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_repeat(a jsonb)` → jsonb · 177:818
-- `aix_events_repeat_shows(a jsonb)` → jsonb · 177:828
+- `aix_events_repeat_shows(a jsonb)` → jsonb · 187:552 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_save(a jsonb)` → jsonb · 177:722
 - `aix_events_save_and_tell(a jsonb)` → jsonb · 177:742
-- `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 177:753
+- `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 187:514 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_save_poll(a jsonb)` → jsonb · 177:658
 - `aix_events_save_schedule(a jsonb)` → jsonb · 177:996
 - `aix_events_save_setup(a jsonb)` → jsonb · 177:1287
@@ -695,9 +697,9 @@ Read: only through functions
 - `aix_lead_role()` → text · 177:1373
 - `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
 - `aix_lead_warning(rows jsonb)` → text · 177:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 177:1939
+- `aix_message_team(key text, channel text, default bool)` → bool · 187:491 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
 - `aix_message_words()` → text[] · 177:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 177:1906 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit`
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 187:456 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
 - `aix_minutes(p text)` → int · 177:68
 - `aix_my_ai_changes(a jsonb)` → jsonb · 185:398
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
@@ -982,7 +984,7 @@ Read: only through functions
 - `aix_workbench_workload(a jsonb)` → jsonb · 175:688
 - `aix_yes(p bool)` → text · 177:101
 
-## Helpers, only used inside the database (29)
+## Helpers, only used inside the database (32)
 
 - `ai_abilities_add(p jsonb)` → void · 185:21 · 173's, with many, makes and about. Left out, they stay as they are.
 - `ai_about_shown(p text)` → jsonb · 185:435
@@ -1006,12 +1008,15 @@ Read: only through functions
 - `ai_role_names(roles text[])` → text · 130:625
 - `ai_roles_allow(roles text[])` → jsonb · 130:630
 - `ai_schema(p jsonb)` → jsonb · 173:61 · 168's, and: "any" is an object this list doesn't describe (it is checked against the ability's own fields)
+- `ai_short_words()` → TABLE(words text) · 186:16
 - `ai_shown(p jsonb)` → text · 130:635
 - `ai_team()` → jsonb · 133:17 · 130, with the ceiling never over ai_highest, and that level for the pages
 - `ai_tool_words()` → TABLE(tool text, words text) · 184:87
 - `ai_website()` → void · 130:790
 - `ai_website_open()` → void · 130:801
 - `ai_who_may(user uuid)` → bool · 133:6 · 130 said Admins. Guests and former members still can't: is_member is false for them.
+- `ai_word_base(p text)` → text · 186:22
+- `ai_word_forms(p text)` → text · 186:34
 - `ai_word_like(p text)` → text · 184:26
 
 ## Trigger functions (1)

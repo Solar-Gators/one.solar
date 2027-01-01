@@ -196,7 +196,9 @@ const REQUEST_EVENTS = ['submitted', 'approved', 'ready_to_order', 'changes_requ
 const TO_REQUESTER = ['approved', 'changes_requested', 'rejected', 'cancelled', 'ordered', 'received', 'items_changed'];
 
 export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<string, any>): Message {
-  const values = placeholders(row.payload || {}, settings?.siteUrl || '');
+  // An event on Teams (187): a short sentence, with the day, time and place under it. An email has them in its sentence.
+  const card = row.event.startsWith('event_') && row.payload?.card ? row.payload.card as Record<string, string> : null;
+  const values = placeholders(card ? { ...row.payload, details: card.said } : row.payload || {}, settings?.siteUrl || '');
   const request = REQUEST_EVENTS.includes(row.event);
   if (request) values.title ||= values.request_number;
   // cancelled by whoever asked for it (179): then this goes to who approved it and the Treasurer. The database says whose it is.
@@ -212,6 +214,8 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
     ? []
     : sgaa
     ? [['From', values.from_name], ['Reply to', values.reply_to]]
+    : card
+    ? [['Day', card.day || ''], ['Time', card.time || ''], ['Place', card.place || '']]
     : projects || events
     ? []
     : evals

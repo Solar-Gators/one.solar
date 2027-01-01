@@ -34,8 +34,8 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
   when you save, and it keeps following the team until the event starts (a new member of Battery is invited to
   Battery's upcoming events). After the event it's frozen, so past stats don't change when people move.
   People who RSVP'd, checked in or were excused stay on it even if the invite changes.
-- **Email the people invited:** sends an invitation email to the people newly invited by this save (when
-  notifications are on; Admin → Notifications → *Event invitations* can turn just these off). Invitations always
+- **Message the people invited:** sends an invitation to the people newly invited by this save, by email, and on Teams if an
+  Admin ticked it (when notifications are on; Admin → Notifications → *Event invitations* has a tick for each). Invitations always
   show in My schedule.
 - **Teams meeting link** (optional): paste the link of a meeting made in Teams (**Copy link** there). Only Microsoft's own
   meeting addresses are accepted. See [Joining on Teams](#joining-on-teams).
@@ -52,11 +52,11 @@ changed or cleared.
 
 **Moving an event:** when you change the day, time or place of an event that isn't over, the form offers **Tell the 24 people
 invited**, already ticked. Everyone still expected (not the excused, nor who said they can't come) gets one line in Inbox →
-Updates and, if they take invitation emails, one email, with the old and the new time. Untick it and nobody is told. Answers
+Updates and, if they take invitations by email or Teams, a message, with the old and the new time. Untick it and nobody is told. Answers
 stay as they are.
 
 **Repeat → Every week** (a new event or a duplicate): pick the last day and untick the dates to skip; at most 26. Each date
-becomes an ordinary event, all of them or none. **Email the people invited** sends each person one email with all the dates.
+becomes an ordinary event, all of them or none. **Message the people invited** sends each person one message with all the dates.
 Changing one later doesn't change the others.
 
 **Copy link** (⋯ menu; on a phone, the phone's own share window) gives the event's address. Only people who can already see the
@@ -125,7 +125,7 @@ remembered in this browser.
 
 While people can still answer, **No answer yet** lists the people invited who haven't. **Copy names** and **Copy emails** copy
 whoever the list shows. Whoever runs the event also has **Remind 9 people** until it starts, at the top of the page: each gets a line in their
-Inbox and, if they take invitation emails, an email. Once a day for each event.
+Inbox and, if they take invitations by email or Teams, a message. Once a day for each event.
 
 ### Answering in the Inbox
 
@@ -246,7 +246,7 @@ Shifts or both.
 ### Anyone with the link (076)
 
 Who's invited (an event) or asked (a poll or schedule) can be **Anyone on the team with the link** instead of naming
-divisions, subsystems, positions or people. Nobody is emailed. After saving, the organizers see an **Invite link**
+divisions, subsystems, positions or people. Nobody gets a message. After saving, the organizers see an **Invite link**
 box on the page: **Copy link**, and **New link** (the old link stops working; people who already joined stay).
 Whoever on the team opens it (signing in first if needed) is added, and from then on it's as if they'd been invited:
 RSVP and check-in, answering the poll, the sign-up sheet. Guests (accounts not accepted yet) can't join. The link
@@ -286,6 +286,13 @@ approve and "can't make it". Admin → Notifications turns it off or changes the
 someone opens Events (at most every 15 minutes); [`supabase/ops/cron_events.sql`](../supabase/ops/cron_events.sql)
 optionally runs them every 15 minutes from the database.
 
+**On Teams** (`187_events_on_teams.sql`): event invitations (also moved, cancelled, back on, *Are you coming?*) and shifts and
+polls can go out on Teams as well as by email. It's off until an Admin ticks **Teams** for *Event invitations* or *Shifts and
+availability polls* in Admin → Notifications; then each person can turn it off for themselves in My account. The card has the
+day, time and place under each other and a button that opens it. Messages about events go to Teams twenty in five minutes
+([why](MAINTAINING.md#2b-teams-and-optionally-email-with-power-automate)), so an invitation to 60 people takes about ten
+minutes there; the emails all go at once. One that stopped being true while it waited isn't sent.
+
 ## How it's built
 
 - **Database** (`064_events.sql`): `ev_categories`, `ev_events` (the invite and sign-in questions are JSON on the
@@ -303,12 +310,12 @@ optionally runs them every 15 minutes from the database.
   [`orders/js/events/api.js`](../orders/js/events/api.js), and the pure logic (standing, wording, CSV, stats) in
   [`core.js`](../orders/js/events/core.js) and [`stats.js`](../orders/js/events/stats.js). The stats are worked out
   in the browser from what the person may read. Styles: [`orders/css/events.css`](../orders/css/events.css).
-- **Invitation emails:** `event_invite` rows in the notification outbox, sent by `send-notifications` like the other
-  apps' messages (the template is editable in Admin → Notifications). Cancelling an event, or putting it back on, emails
+- **Invitations:** `event_invite` rows in the notification outbox, sent by `send-notifications` like the other
+  apps' messages (the template is editable in Admin → Notifications). Cancelling an event, or putting it back on, tells
   everyone invited the same way (103), unless it's already over; the reason given is included.
 - **Easier events** (`157_easier_events.sql`): `ev_save_event` takes `tell_moved` and says how many were `told`; `ev_ask_again`
   reminds (`ev_events.rsvp_asked_at` keeps it to once a day); `ev_save_repeat` saves the same event at several times. All send
-  `event_invite` emails and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
+  `event_invite` messages and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
 - **Who else is going** (`166_whos_going.sql`): `ev_going(event)` gives the names of the others whose answer is `yes`, to someone in
   `ev_invitees`. Who may read `ev_rsvps` didn't change.
 - **Scheduling** (`075_scheduling.sql`): `ev_polls`, `ev_poll_invitees`, `ev_availability` (one row per person and
@@ -375,7 +382,7 @@ optionally runs them every 15 minutes from the database.
    redeploy the function. It's one transaction: all or nothing.
 3. Check: the "database needs an update" banner is gone for Admins; `/events/` opens; the home screen shows the
    Events card.
-4. Invitation emails go out only when a host ticks "Email the people invited" and notifications are on. Admin →
+4. Invitations go out only when a host ticks "Message the people invited" and notifications are on. Admin →
    Notifications → *Event invitations* turns them off, or changes their wording.
 
 No new secrets, buckets or GitHub settings. Scheduling (075) deploys the same way: the migration applies on merge
