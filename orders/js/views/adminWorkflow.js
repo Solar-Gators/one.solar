@@ -17,6 +17,7 @@ import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { againIn, loadError } from '../tryAgain.js';
+import { bindLimits, limitRows } from '../limitRows.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -438,6 +439,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
         '<div id="test-result"></div>',
       ], { spot: 'n-test' })}
     </div>
+    ${Number(config.schemaVersion) >= 199 ? `<div class="card set-card" data-limits>${setGroup('Tell an Admin in the Inbox', limitRows(config, ['messages_stopped', 'files_stopped']), { spot: 'n-stopped' })}</div>` : ''}
 
     <section class="card">
       <h2>Who gets what</h2>
@@ -460,6 +462,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       <span class="muted small" id="n-dirty" hidden>Unsaved changes</span>
       <button type="button" class="btn btn-primary" id="n-save" disabled>Save notifications</button>
     </div>`;
+
+  const stopped = el.querySelector('[data-limits]');
+  if (stopped) bindLimits(stopped, { config, reloadConfig });
 
   const markDirty = () => {
     dirty = true;

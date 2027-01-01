@@ -572,6 +572,11 @@ export async function caller(
   return Array.isArray(rows) && rows.length ? 'member' : '';
 }
 
+/** The schedule came by and everything it could send is sent: when it stops, an Admin hears of it (199). Without the database's answer, the messages are out all the same. */
+export async function noteSchedule(rest: (path: string, init?: RequestInit) => Promise<any>, who: string) {
+  if (who === 'cron') await rest('rpc/os_schedule_ran', { method: 'POST', body: '{}' }).catch(() => {});
+}
+
 async function handle(req: Request): Promise<Response> {
   const cors = {
     'Access-Control-Allow-Origin': '*',
@@ -581,7 +586,8 @@ async function handle(req: Request): Promise<Response> {
 
   // @ts-ignore Deno global
   const env = (k: string): string | undefined => Deno.env.get(k);
-  if (!(await caller(req, env))) {
+  const who = await caller(req, env);
+  if (!who) {
     return new Response(JSON.stringify({ error: 'Only someone signed in on the team (or the scheduled job) can send notifications.' }), {
       status: 401,
       headers: { ...cors, 'Content-Type': 'application/json' },
@@ -640,6 +646,7 @@ async function handle(req: Request): Promise<Response> {
     }
   }
   await pushes;
+  await noteSchedule(rest, who);
   return new Response(JSON.stringify(results), { headers: { ...cors, 'Content-Type': 'application/json' } });
 }
 

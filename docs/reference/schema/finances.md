@@ -60,10 +60,10 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
 - `add_receipt_to_several(owners jsonb, path text, file_name text, size bigint, mime text)` → uuid[] · 137:420 · The file is uploaded once, to the first one's folder (add_attachment checks that); the others list the same f…
-- `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348 · needs `request.order` / `workflow.edit`
+- `budget_rename_parents(from text, to text, deleting bool)` → void · 079:348, changed later · needs `request.order` / `workflow.edit`
 - `budget_use(except uuid)` → jsonb · 125:138
 - `close_trip(id uuid, closed bool)` → void · 172:670 · needs `finances.edit`
-- `copy_season_budgets(from text)` → int · 097:59 · needs `request.order` / `workflow.edit`
+- `copy_season_budgets(from text)` → int · 097:59, changed later · needs `request.order` / `workflow.edit`
 - `delete_finance_rows(ids uuid[])` → void · 047:106 · needs `finances.edit`
 - `delete_finance_sheet(id uuid)` → void · 047:88 · needs `finances.edit`
 - `delete_fund(id uuid)` → void · 104:106 · needs `finances.edit`
@@ -82,12 +82,12 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `save_finance_sheet(id uuid, name text, columns jsonb, position int)` → uuid · 014:74 · needs `finances.edit`
 - `save_fund(id uuid, fields jsonb)` → uuid · 104:86
 - `save_fund_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:184
-- `save_purchase(id uuid, fields jsonb)` → uuid · 144:75 · needs `finances.edit` / `request.order` · A line of its own can say which order it's a refund of (refund_of); the rest is as in 137.
+- `save_purchase(id uuid, fields jsonb)` → uuid · 144:75, changed later · needs `finances.edit` / `request.order` · A line of its own can say which order it's a refund of (refund_of); the rest is as in 137.
 - `save_purchase_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:169
 - `save_purchases(changes jsonb)` → jsonb · 137:367 · needs `finances.edit` / `request.order` · p_changes: [{ id | request_id, fields, expected }] as save_purchase_checked takes them, or for a request whos…
 - `save_trip(id uuid, p jsonb)` → uuid · 172:624 · needs `finances.edit`
 - `sees_finances()` → bool · 125:25 · needs `finances.view` / `finances.edit`
-- `set_budgets(budgets jsonb)` → void · 095:41 · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.
+- `set_budgets(budgets jsonb)` → void · 095:41, changed later · needs `request.order` / `workflow.edit` · Same as 058, plus: it passes the page's `rev` on to the check above.
 - `set_finance_cell(row uuid, key text, value text)` → void · 014:146 · needs `finances.edit`
 - `set_finance_cell_checked(row uuid, key text, value text, expected text)` → void · 045:72 · needs `finances.edit`
 - `set_request_budget_line(request_id uuid, line text, note text)` → text · 138:380 · needs `request.order` / `finances.edit`
@@ -124,7 +124,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:21 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines…
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
-- `season_budgets_rename(from text, to text)` → void · 097:99
+- `season_budgets_rename(from text, to text)` → void · 097:99, changed later
 - `season_finances(season text, budgets jsonb)` → jsonb · 172:333
 - `set_request_budget_line_079(request_id uuid, line text, note text)` → text · 079:232 · needs `request.order` / `finances.edit`
 - `trip_approvers()` → uuid[] · 172:65

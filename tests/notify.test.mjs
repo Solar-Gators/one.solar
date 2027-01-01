@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail, ownLogoUrl } from '../supabase/functions/send-notifications/index.ts';
+import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail, ownLogoUrl, noteSchedule } from '../supabase/functions/send-notifications/index.ts';
 
 let passed = 0;
 function test(name, fn) {
@@ -271,6 +271,11 @@ test('the team logo sits under the email and the Teams card (when the website ad
   // Without CRON_SECRET set, no header value works (an empty secret never matches).
   const noCron = (k) => (k === 'CRON_SECRET' ? undefined : env(k));
   assert.equal(await caller(req({ 'x-cron-secret': '' }), noCron, fakeFetch({}, [])), '');
+  passed++;
+  // Only the schedule's own run counts as "the schedule came by", and a database that doesn't know it yet stops nothing.
+  const said = [];
+  for (const who of ['cron', 'member', '']) await noteSchedule(async (path) => { said.push([who, path]); throw new Error('404'); }, who);
+  assert.deepEqual(said, [['cron', 'rpc/os_schedule_ran']]);
   passed++;
 }
 

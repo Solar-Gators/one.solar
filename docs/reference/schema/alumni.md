@@ -70,7 +70,7 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 - `sgaa_my_profile()` → jsonb · 052:690
 - `sgaa_offer(p jsonb)` → jsonb · 163:500 · signed-out too
 - `sgaa_offer_arrived(id uuid, on bool)` → void · 163:715
-- `sgaa_offer_card(id uuid)` → uuid · 163:731 · needs `sponsors.edit`
+- `sgaa_offer_card(id uuid)` → uuid · 163:731, changed later · needs `sponsors.edit`
 - `sgaa_offer_link(token text, do text)` → jsonb · 163:576 · signed-out too
 - `sgaa_offers_of(need uuid)` → jsonb · 163:657 · needs `sgaa.edit` / `sponsors.edit`
 - `sgaa_photo_used(path text)` → bool · 163:411

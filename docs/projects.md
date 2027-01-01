@@ -583,7 +583,7 @@ folders and links, never the files. With it:
 - **Admin → SharePoint channels** (site.admin): which subsystem or division each channel folder belongs to (new ones
   are guessed from their name and marked *Guessed*), and *Hidden* to keep a channel out of one.solar.
 - Nothing is created, moved or edited in SharePoint from one.solar. Deleted files, and files a weekly re-scan no
-  longer finds, drop out of the lists.
+  longer finds, drop out of the lists. When nothing came for two weeks, Admins get a line in the Inbox (199).
 
 ### A tidier layout (C1–C10)
 
