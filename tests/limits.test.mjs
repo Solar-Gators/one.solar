@@ -63,16 +63,6 @@ await test('an earlier version is put back like any other settings', async () =>
   await set(ada, {});
 });
 
-await test('an AI prepares a change, its person confirms; not for somebody who may not', async () => {
-  await t.does(ada, 'admin_warnings', { warning: 'delivery_late', value: 21 });
-  await t.confirm(ada);
-  assert.deepEqual(await saved(), { delivery_late: 21 });
-  await t.does(ada, 'admin_warnings', { warning: 'delivery_late', standard: true });
-  await t.confirm(ada);
-  assert.deepEqual(await saved(), {});
-  await t.refused(/./, mel, 'admin_warnings', { warning: 'delivery_late', value: 21 });
-});
-
 await test('the standard questions: changed by who edits questionnaires, used by who has none of their own, and back', async () => {
   const builtIn = await t.by(ada, 'eval_default_questions');
   assert.equal(builtIn.length, 5);
@@ -83,11 +73,5 @@ await test('the standard questions: changed by who edits questionnaires, used by
   assert.deepEqual(await t.by(ada, 'eval_questions_for', ada), mine);
   await t.by(ada, 'update_settings', 'evals', {});
   assert.deepEqual(await t.by(ada, 'eval_questions_for', ada), builtIn);
-  await t.does(ada, 'evals_standard_questions', { questions: [{ question: 'What went well?', hint: 'One thing' }] });
-  await t.confirm(ada);
-  assert.deepEqual((await t.by(ada, 'eval_default_questions')).map((q) => q.text), ['What went well?']);
-  await t.does(ada, 'evals_standard_questions', { built_in: true });
-  await t.confirm(ada);
-  assert.deepEqual(await t.by(ada, 'eval_default_questions'), builtIn);
 });
 done();

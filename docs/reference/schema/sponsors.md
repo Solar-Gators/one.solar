@@ -46,7 +46,7 @@ Triggers: deleted_person_stays, require_member_write
 - `save_sponsor_settings(value jsonb)` → void · 015:65 · needs `sponsors.edit`
 - `set_sponsor_key(ids uuid[], key text)` → void · 027:213 · needs `sponsors.edit`
 - `set_sponsor_watch(id uuid, user uuid, on bool)` → void · 015:377 · needs `sponsors.edit` / `sponsors.view`
-- `sponsor_gift(kind text)` → bool · 188:169
+- `sponsor_gift(kind text)` → bool · 188:170
 - `sponsor_means(stage jsonb)` → text · 188:160
 - `sponsor_promises_inbox()` → jsonb · 111:228 · needs `sponsors.view` / `sponsors.edit`
 

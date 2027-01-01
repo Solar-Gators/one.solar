@@ -46,7 +46,7 @@ Read: only through functions
 - `ai_arrival(request uuid)` → TABLE(n int, line jsonb, part uuid, per numeric, place… · 176:2779
 - `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 185:217 · 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and en…
-- `ai_board_changed(a jsonb)` → jsonb · 188:250
+- `ai_board_changed(a jsonb)` → jsonb · 188:251
 - `ai_bought(p text)` → jsonb · 176:629
 - `ai_budget_amount(p text)` → numeric · 176:1665
 - `ai_budget_card(name text, a jsonb)` → jsonb · 176:1662
@@ -133,7 +133,7 @@ Read: only through functions
 - `ai_many_tell()` → void · 185:315
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
-- `ai_means(p text)` → text · 188:285
+- `ai_means(p text)` → text · 188:286
 - `ai_moment(p text)` → timestamptz · 177:16
 - `ai_money(p numeric)` → text · 168:1128
 - `ai_money_in(season text)` → jsonb · 176:1123
@@ -333,8 +333,8 @@ Read: only through functions
 - `aix_admin_sharepoint(a jsonb)` → jsonb · 177:4696 · SharePoint folders
 - `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
 - `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
-- `aix_admin_warnings(a jsonb)` → jsonb · 188:305
-- `aix_admin_warnings_shows(a jsonb)` → jsonb · 188:290
+- `aix_admin_warnings(a jsonb)` → jsonb · 188:306
+- `aix_admin_warnings_shows(a jsonb)` → jsonb · 188:291
 - `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
 - `aix_alumni_answer_offer_shows(a jsonb)` → jsonb · 177:3929
 - `aix_alumni_ask(a jsonb)` → jsonb · 177:3836
@@ -467,8 +467,8 @@ Read: only through functions
 - `aix_evals_set_stage(a jsonb)` → jsonb · 177:2681
 - `aix_evals_set_stage_shows(a jsonb)` → jsonb · 177:2684
 - `aix_evals_setup(a jsonb)` → jsonb · 177:2992
-- `aix_evals_standard_questions(a jsonb)` → jsonb · 188:332
-- `aix_evals_standard_questions_shows(a jsonb)` → jsonb · 188:317
+- `aix_evals_standard_questions(a jsonb)` → jsonb · 188:333
+- `aix_evals_standard_questions_shows(a jsonb)` → jsonb · 188:318
 - `aix_evals_start(a jsonb)` → jsonb · 177:2602
 - `aix_evals_submit_self(a jsonb)` → jsonb · 177:2544
 - `aix_evals_submit_self_shows(a jsonb)` → jsonb · 177:2547

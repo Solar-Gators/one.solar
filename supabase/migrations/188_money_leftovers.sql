@@ -158,9 +158,10 @@ end $move$;
 
 /** received, done, lost, or for one still worked on: asking, talks or promised. Said in the board's settings; where nobody said it, its words do (stageMeans() in orders/js/sponsorMeans.js). */
 create or replace function public.sponsor_means(p_stage jsonb)
-returns text language sql immutable set search_path = public, pg_temp
+returns text language sql immutable strict set search_path = public, pg_temp
 as $$
-  select case when coalesce(nullif(p_stage ->> 'kind', ''), 'open') <> 'open' then p_stage ->> 'kind'
+  select case when p_stage = '{}' then null
+    when coalesce(nullif(p_stage ->> 'kind', ''), 'open') <> 'open' then p_stage ->> 'kind'
     when p_stage ->> 'means' in ('asking', 'talks', 'promised') then p_stage ->> 'means'
     when concat_ws(' ', p_stage ->> 'key', p_stage ->> 'label') ~* 'commit|pledg|promis' then 'promised'
     when concat_ws(' ', p_stage ->> 'key', p_stage ->> 'label') ~* 'talk|negotiat|meeting' then 'talks' else 'asking' end
@@ -177,10 +178,10 @@ grant execute on function public.sponsor_means(jsonb), public.sponsor_gift(text)
 
 -- ---- 3. and 4. Settings ---------------------------------------------------------------------------------------------------------
 
-/** When a warning shows: the standard, and the least and most somebody can set. The same list as shared/limits.js (tests/limits.test.mjs compares them). */
+/** When a warning shows: the standard, and the least and most somebody can set. The same list as shared/limits.js (tests/limits.test.mjs compares them). Nothing for people outside the team. */
 create or replace function public.limit_rules()
-returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select '{"needed_soon": [3, 0, 30], "delivery_late": [14, 1, 180], "stock_low": [21, 1, 365], "budget_near": [80, 1, 100], "update_missing": [14, 1, 180], "no_subsystem": [14, 0, 180]}'::jsonb $$;
+returns jsonb language sql stable set search_path = public, pg_temp
+as $$ select case when auth.uid() is null or is_member() then '{"needed_soon": [3, 0, 30], "delivery_late": [14, 1, 180], "stock_low": [21, 1, 365], "budget_near": [80, 1, 100], "update_missing": [14, 1, 180], "no_subsystem": [14, 0, 180]}'::jsonb end $$;
 
 create or replace function public.team_limit(p text)
 returns int language sql stable security definer set search_path = public, pg_temp

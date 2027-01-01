@@ -67,6 +67,26 @@ await test('one line of a list on the order form', async () => {
   await t.refused(/people_save_place/, admin, 'admin_list_line', { list: 'Subsystem', action: 'add', line: 'x' });
 });
 
+await test('an AI prepares a change, its person confirms; not for somebody who may not', async () => {
+  await t.does(admin, 'admin_warnings', { warning: 'delivery_late', value: 21 });
+  await t.confirm(admin);
+  assert.deepEqual(await value('limits'), { delivery_late: 21 });
+  await t.does(admin, 'admin_warnings', { warning: 'delivery_late', standard: true });
+  await t.confirm(admin);
+  assert.deepEqual(await value('limits'), {});
+  await t.refused(/./, mel, 'admin_warnings', { warning: 'delivery_late', value: 21 });
+});
+
+await test('the standard self-eval questions, and back to the built-in ones', async () => {
+  const builtIn = await t.by(admin, 'eval_default_questions');
+  await t.does(admin, 'evals_standard_questions', { questions: [{ question: 'What went well?', hint: 'One thing' }] });
+  await t.confirm(admin);
+  assert.deepEqual((await t.by(admin, 'eval_default_questions')).map((q) => q.text), ['What went well?']);
+  await t.does(admin, 'evals_standard_questions', { built_in: true });
+  await t.confirm(admin);
+  assert.deepEqual(await t.by(admin, 'eval_default_questions'), builtIn);
+});
+
 await test('messages: the words, what failed, never one about an evaluation', async () => {
   assert.ok(words.length > 20);
   assert.deepEqual((await one('select aix_message_words() as w')).w, words);
