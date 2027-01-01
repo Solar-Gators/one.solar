@@ -100,7 +100,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trip_pay_back(trip uuid, person uuid, on date, amount numeric)` → jsonb · 172:978 · needs `finances.edit`
 - `trip_pay_back_undo(ids uuid[])` → void · 172:1011 · needs `finances.edit`
 - `trip_put_back(id uuid)` → jsonb · 172:921
-- `trip_remove(id uuid)` → void · 172:903
+- `trip_remove(id uuid)` → void · 172:903, changed later
 - `trips_open()` → jsonb · 172:712
 - `undo_handed_in(ids uuid[])` → void · 197:76 · needs `finances.edit`
 - `undo_paid_back(id uuid)` → void · 172:1084 · needs `finances.edit`
@@ -132,7 +132,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trip_let_through(request uuid)` → void · 172:590
 - `trip_seen_by_person(request uuid)` → bool · 172:603
 - `trip_used(trip uuid, except uuid)` → numeric · 172:583
-- `trip_write(id uuid, p jsonb, new bool)` → jsonb · 172:742
+- `trip_write(id uuid, p jsonb, new bool)` → jsonb · 172:742, changed later
 - `workflow_without_amounts(value jsonb)` → jsonb · 125:46
 
 ## Trigger functions (9)

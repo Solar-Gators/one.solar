@@ -147,6 +147,10 @@ begin
     -- "What you bought" says since when the department has it
     ('public.trip_mine()', $x$'paid_back_on', r.paid_back_on,$x$, $x$'handed_in_on', r.handed_in_on, 'paid_back_on', r.paid_back_on,$x$),
     ('public.aix_admin_warnings_shows(jsonb)', $x$when 'delivery_late' then 'A delivery is late'$x$, $x$when 'delivery_late' then 'A delivery is late' when 'dept_late' then 'Too long with the department'$x$),
+    -- the department has the receipt of what it was: another amount, another card or a deleted one has to be handed in again
+    ('public.trip_write(uuid, jsonb, boolean)', $x$team_card = v_card, paid_on = v_on,$x$,
+      $x$team_card = v_card, handed_in_on = case when v_was is distinct from v_amount or r.team_card <> v_card then null else handed_in_on end, paid_on = v_on,$x$),
+    ('public.trip_remove(uuid)', $x$set status = 'Cancelled', updated_at = now()$x$, $x$set status = 'Cancelled', handed_in_on = null, updated_at = now()$x$),
     -- one order
     ('public.ai_order_more(requests, boolean, jsonb)', $x$    'treasurer_note', case$x$, $x$    'sent_to_department', case when o.status = 'Approved' and v_fin then (select p.sent_on from finance_purchases p where p.request_id = o.id and order_waits_for(p.dept_status, (select value from app_settings where key = 'ledger')) = 'dept') end,
     'receipt_handed_in', case when o.already_paid and not o.team_card then o.handed_in_on end,

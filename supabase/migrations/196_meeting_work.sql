@@ -38,6 +38,13 @@ do $$ begin
   end if;
 end $$;
 comment on column public.pm_refs.what is 'Why an item is linked to an event: "agreed" (what we agreed), "job" (a job for the day), "" (just linked).';
+-- Copies in Recently deleted from before this have no "what", and putting back writes what the copy has: nothing.
+create or replace function public.pmx_ref_what()
+returns trigger language plpgsql set search_path = public, pg_temp
+as $$ begin new.what := coalesce(new.what, ''); return new; end $$;
+revoke execute on function public.pmx_ref_what() from public, anon, authenticated;
+drop trigger if exists pm_refs_what on public.pm_refs;
+create trigger pm_refs_what before insert on public.pm_refs for each row execute function public.pmx_ref_what();
 create index if not exists pm_refs_event_work on public.pm_refs (ref_id, what) where what <> '';
 
 -- ---- Writing -----------------------------------------------------------------------------------------------
@@ -342,9 +349,34 @@ begin
   perform ai_team_only();
   select * into d from ev_decisions where id = aix_id(a ->> 'decision');
   if d.id is null then raise exception 'There is no such decision that this person can see. events_open has the ids.'; end if;
-  if coalesce((a ->> 'remove')::boolean, false) then perform ev_delete_decision(d.id);
-  else perform ev_save_decision(d.id, null, a ->> 'text'); end if;
+  perform ev_save_decision(d.id, null, a ->> 'text');
   return jsonb_build_object('done', 'Saved.', 'was', d.text, 'link', ai_url('events/#/events/e/' || d.event_id));
+end;
+$$;
+
+create or replace function public.aix_events_delete_decision(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+begin
+  perform ai_team_only();
+  perform ev_delete_decision(aix_id(a ->> 'decision'));
+  return '{}';
+end;
+$$;
+create or replace function public.aix_events_delete_decision_shows(a jsonb)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare d ev_decisions; e ev_events;
+begin
+  perform ai_team_only();
+  select * into d from ev_decisions where id = aix_id(a ->> 'decision');
+  if d.id is null then raise exception 'There is no such decision that this person can see. events_open has the ids.'; end if;
+  select * into e from ev_events where id = d.event_id;
+  if not ev_runs(e.id) then raise exception 'Only the people who run this event can do that.' using errcode = '42501'; end if;
+  if e.cancelled_at is not null then raise exception 'This event was cancelled.'; end if;
+  return jsonb_build_object('title', 'Remove this decision?', 'name', d.text, 'link', 'events/#/events/e/' || e.id, 'yes', 'Remove it',
+    'rows', aix_rows('Event', e.title, 'When', ai_when(e.starts_at), 'Written by', d.by_name), 'record', jsonb_build_object('table', 'ev_decisions', 'id', d.id),
+    'warning', 'This can''t be undone.', 'fields', jsonb_build_object('decision', d.id));
 end;
 $$;
 
@@ -404,7 +436,8 @@ update public.ai_abilities set takes = jsonb_set(jsonb_set(takes, '{props,what_w
 
 select public.ai_abilities_add($j$[
  {"name":"events_agree","app":"events","kind":"do","title":"Add what we agreed in a meeting","description":"Adds decisions to an event and makes its work in Workbench at once, linked to the event. For the event's hosts. All or nothing. Work goes to the Space of the invited group, else say which.","words":"meeting notes minutes agreed decided decision action items follow up","props":{"event":{"type":"string","maxLength":120,"description":"Its id or whole title"},"decisions":{"type":"array","maxItems":25,"description":"Each a text"},"work":{"type":"array","maxItems":25,"items":{"props":{"title":{"type":"string","maxLength":200},"assignee":{"type":"string","maxLength":120},"due":{"type":"string","format":"date"},"description":{"type":"string","maxLength":5000},"space":{"type":"string","maxLength":200}},"required":["title"]}},"space":{"type":"string","maxLength":200,"description":"Of all the work"}},"required":["event"],"makes":"","about":"event event"},
- {"name":"events_decision","app":"events","kind":"do","title":"Change or remove a decision","description":"Other words for a decision on an event, or take it off. For the event's hosts.","words":"decided agreed correct delete","props":{"decision":{"type":"string","maxLength":60,"description":"Its id, from events_open"},"text":{"type":"string","maxLength":300},"remove":{"type":"boolean"}},"required":["decision"],"about":"event - $.link"},
+ {"name":"events_decision","app":"events","kind":"do","title":"Change a decision","description":"Other words for a decision on an event. For the event's hosts.","words":"decided agreed correct","props":{"decision":{"type":"string","maxLength":60,"description":"Its id, from events_open"},"text":{"type":"string","maxLength":300}},"required":["decision","text"],"about":"event - $.link"},
+ {"name":"events_delete_decision","app":"events","kind":"prepare","title":"Remove a decision","description":"Prepare taking a decision off an event. For the event's hosts.","words":"delete decided agreed","props":{"decision":{"type":"string","maxLength":60,"description":"Its id, from events_open"}},"required":["decision"]},
  {"name":"events_jobs","app":"events","kind":"do","title":"Pick the jobs for a workday","description":"Puts Workbench items on an event as jobs for the day, or takes them off. For the event's hosts.","words":"workday tasks pick list saturday","props":{"event":{"type":"string","maxLength":120,"description":"Its id or whole title"},"add":{"type":"array","maxItems":25,"description":"Item ids"},"remove":{"type":"array","maxItems":25,"description":"Item ids"}},"required":["event"],"about":"event event"},
  {"name":"workbench_free_jobs","app":"projects","kind":"read","title":"Jobs this person could take","description":"Jobs nobody has: those picked for today's workday, or a few of their own subsystem. To take one, update_item with them as assignee.","words":"job for today nothing to do free take workday help","props":{"event":{"type":"string","maxLength":120,"description":"A workday: its id or whole title"}}}
 ]$j$);

@@ -3,6 +3,8 @@
  * open from last time, the jobs offered after check-in, Search, Recently deleted and a person's AI.   node tests/meetingWork.test.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MIGRATIONS_DIR, migrationFiles, migrationNumber } from './support/supabase-stub.mjs';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { seriesKey } from '../orders/js/events/lessons.js';
 
@@ -196,7 +198,8 @@ await test('their AI: adds what was agreed, all or nothing, picks jobs, and find
   const open = (await ask(mel, 'look_up', 'events_open', { event: second })).data;
   assert.ok(JSON.stringify(open.decisions).includes('Lid first') && open.still_open_from_last_time, JSON.stringify(open));
   const d = w.decisions.find((x) => x.text === 'Lid first');
-  assert.ok((await ask(mel, 'do', 'events_decision', { decision: d.id, remove: true })).error);
+  assert.ok((await ask(mel, 'do', 'events_decision', { decision: d.id, text: 'Mine' })).error);
+  assert.ok((await ask(host, 'do', 'events_decision', { decision: d.id, text: 'x', remove: true })).error, 'removing is its own ability');
   assert.equal((await ask(host, 'do', 'events_decision', { decision: d.id, text: 'Lid last' })).data.was, 'Lid first');
   const job = await item('Sort the screws', { due_date: '2030-01-02' });
   assert.ok((await ask(host, 'do', 'events_jobs', { event: day, add: [job.key] })).data);
@@ -208,6 +211,26 @@ await test('their AI: adds what was agreed, all or nothing, picks jobs, and find
   assert.ok(less.decisions && !less.agreed_work && !less.still_open_from_last_time, 'Workbench left out for AIs: no work here either');
   assert.ok((await ask(host, 'do', 'events_agree', { event: second, work: [{ title: 'x' }] })).error);
   await t.team();
+});
+
+await test('what was deleted before these updates can be put back after them', async () => {
+  const old = await aiTeam({ upTo: 194 });
+  const boss = old.admin;
+  const space = await old.by(boss, 'pm_save_project', null, { key: 'OLD', name: 'Old space' });
+  const kind = (await old.one('select id from pm_types where project_id = $1 and level = 1 order by sort limit 1', [space.id])).id;
+  const i = await old.by(boss, 'pm_create_item', null, { project_id: space.id, type_id: kind, title: 'Linked' });
+  const e = await old.by(boss, 'ev_save_event', null, { title: 'Weekly', starts_at: at(-1), ends_at: at(-0.9), invite: { all: true } });
+  await old.by(boss, 'pm_add_ref', i.id, 'event', e.id, '');
+  await old.by(boss, 'pm_delete_item', i.id, false);
+  const columns = () => old.all(`select c.relname || '.' || a.attname as name from pg_attribute a join pg_class c on c.oid = a.attrelid
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attnotnull order by 1`);
+  const tables = new Set((await columns()).map((c) => c.name.split('.')[0])), before = new Set((await columns()).map((c) => c.name));
+  for (const f of migrationFiles().filter((x) => migrationNumber(x) > 194)) await old.db.exec(readFileSync(new URL(f, MIGRATIONS_DIR), 'utf8'));
+  await old.by(boss, 'restore_deleted_record', (await old.one(`select id from deleted_records where kind = 'work_item' order by id desc limit 1`)).id);
+  assert.deepEqual(await old.all('select kind, what from pm_refs where item_id = $1', [i.id]), [{ kind: 'event', what: '' }]);
+  // a column that must have a value and is new in a table that was there: old copies don't have it. Categories are never deleted, so they have no copies.
+  const added = (await columns()).map((c) => c.name).filter((c) => !before.has(c) && tables.has(c.split('.')[0]));
+  assert.deepEqual(added.filter((c) => !/^ev_categories\.(agreed|jobs)$/.test(c)), ['pm_refs.what']);
 });
 
 done();

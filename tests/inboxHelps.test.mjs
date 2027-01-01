@@ -73,6 +73,16 @@ await test('the owner of the work is told once, with the amount, and nobody else
   assert.equal((await told(nadia))[0].note, 'Nickel strip is here: 4 rolls, in Cabinet B');
   assert.match(JSON.stringify(await t.look(nadia, 'inbox_updates')), /Nickel strip is here: 4 rolls, in Cabinet B/);
 
+  // an AI kept out of Orders hears nothing of it, and one kept out of Inventory not where it is; the website says it all
+  const heard = async () => JSON.stringify(await t.look(nadia, 'inbox_updates'));
+  await t.team(['orders']);
+  assert.doesNotMatch(await heard(), /Nickel|Cabinet|part is here/);
+  assert.equal((await told(nadia))[0].note, 'Nickel strip is here: 4 rolls, in Cabinet B');
+  await t.team(['inventory']);
+  assert.match(await heard(), /Nickel strip is here: 4 rolls"/);
+  assert.doesNotMatch(await heard(), /Cabinet/);
+  await t.team();
+
   await status(tess, strip, 'Ordered');
   assert.deepEqual(await told(nadia), [], 'marked as arrived by mistake');
 });
@@ -181,6 +191,21 @@ await test('an AI asks for its person, and the asked person\'s AI answers with a
   assert.deepEqual(await lines(hassan, 'stuck'), []);
   assert.equal((await lines(nadia, 'unstuck'))[0].help.said, 'M6');
   await t.refused(/./, nadia, 'workbench_ask_help', { item: i.key, who: 'Gus Guest', question: 'You?' });
+});
+
+await test('who leaves the team reads none of their questions any more, asked or answered', async () => {
+  const read = async (uid) => (await t.as(uid, () => db.query('select question from pm_help_asks'))).rows.length;
+  const i = await add('Before leaving', nadia);
+  await ask(nadia, mel, 'Which one?', i);
+  for (const roles of [['guest'], ['alumni'], []]) {
+    for (const uid of [nadia, mel]) {
+      await t.setRoles(uid, ['member']);
+      assert.ok(await read(uid) > 0);
+      await t.setRoles(uid, roles);
+      assert.equal(await read(uid), 0, roles.join());
+      await t.setRoles(uid, ['member']);
+    }
+  }
 });
 
 // ---- self-evals

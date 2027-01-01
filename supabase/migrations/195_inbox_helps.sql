@@ -67,7 +67,8 @@ $x$)) x(was, becomes)
   end if;
 end $patch$;
 
--- The line in Updates is about the work: one for each item that waits for the order.
+-- The line in Updates is about the work: one for each item that waits for the order. What came is from Orders and where it is from Inventory: an AI that is kept
+-- out of Orders (ai_work_off, always empty on the website) doesn't get the line, and one kept out of Inventory gets it without the place.
 do $$ begin
   if to_regprocedure('public.my_notice_updates_194()') is null then alter function public.my_notice_updates() rename to my_notice_updates_194; end if;
 end $$;
@@ -79,7 +80,8 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
       'href', 'projects/#/projects/item/' || i.key, 'part', h || jsonb_build_object('item', i.id), 'at', s.created_at, 'unread', s.read_at is null))
       from (select * from os_notices where user_id = auth.uid() and kind = 'part_here' order by read_at is null desc, created_at desc limit 30) s
       join pm_refs f on f.id = s.ref_id join pm_items i on i.id = f.item_id join requests r on r.id = f.ref_id and r.status = 'Received'
-      cross join lateral os_part_here(r.id) h where i.archived_at is null and h ? 'what'), '[]');
+      cross join lateral (select case when (select ai_work_off()) ? 'inventory' then x - 'place' else x end as h from os_part_here(r.id) x) k
+      where i.archived_at is null and h ? 'what' and not (select ai_work_off()) ? 'orders'), '[]');
 $$;
 -- my_updates() says for each line which record it is about (167): for this one, the item.
 do $patch$
@@ -115,7 +117,7 @@ create index if not exists pm_help_asks_to_idx on public.pm_help_asks (asked_to)
 create index if not exists pm_help_asks_by_idx on public.pm_help_asks (asked_by) where closed_at is null;
 alter table public.pm_help_asks enable row level security;
 drop policy if exists "the two people" on public.pm_help_asks;
-create policy "the two people" on public.pm_help_asks for select to authenticated using ((select auth.uid()) in (asked_by, asked_to));
+create policy "the two people" on public.pm_help_asks for select to authenticated using ((select is_member()) and (select auth.uid()) in (asked_by, asked_to));
 revoke all on public.pm_help_asks from anon, authenticated;
 grant select on public.pm_help_asks to authenticated;
 

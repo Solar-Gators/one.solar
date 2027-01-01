@@ -69,7 +69,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 ### pm_help_asks
 id uuid pk, item_id uuid! → pm_items, asked_by uuid! → profiles, asked_to uuid! → profiles, question text!, asked_at timestamptz!, answered_at timestamptz, comment_id uuid → pm_comments, closed_at timestamptz
 
-Read: `((( SELECT auth.uid() AS uid) = asked_by) OR (( SELECT auth.uid() AS uid) = asked_to))`
+Read: `(( SELECT is_member() AS is_member) AND ((( SELECT auth.uid() AS uid) = asked_by) OR (( SELECT auth.uid() AS uid) = asked_to)))`
 
 ### pm_item_aliases
 key text pk, item_id uuid! → pm_items, project_id uuid! → pm_projects
@@ -143,6 +143,7 @@ Triggers: pmx_project_kinds, pmx_text_pictures, sgaa_space_hidden
 id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric, what text!
 
 Read: `((project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[])) AND os_ref_visible(kind, ref_id))`
+Triggers: pmx_ref_what
 
 ### pm_resource_links
 id uuid pk, resource_id uuid! → pm_resources, project_id uuid! → pm_projects, item_id uuid → pm_items, subsystem_id uuid → org_subsystems, added_by uuid → profiles, added_at timestamptz!
@@ -232,7 +233,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_archive_item(id uuid, archived bool)` → void · 091:95 · needs `Space role: archive`
 - `pm_archived(p jsonb)` → jsonb · 092:13
 - `pm_ask_access(space text, level text, note text)` → jsonb · 159:417 · needs `projects.view` / `projects.create` / `projects.manage`
-- `pm_ask_help(item uuid, who uuid, question text)` → jsonb · 195:140 · needs `Space role: view`
+- `pm_ask_help(item uuid, who uuid, question text)` → jsonb · 195:142 · needs `Space role: view`
 - `pm_bulk_update(ids uuid[], p jsonb)` → jsonb · 051:2499
 - `pm_can_open()` → bool · 051:550 · needs `projects.view` / `projects.create` / `projects.manage`
 - `pm_car_model()` → jsonb · 140:10
@@ -306,7 +307,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pm_update_item(id uuid, version int, p jsonb)` → jsonb · 051:2494
 - `pm_visible()` → uuid[] · 072:103 · needs `projects.manage` / `projects.view` / `projects.create`
 - `pm_watch(item uuid, on bool)` → void · 051:2870 · needs `Space role: view`
-- `pm_who_can_help(item uuid)` → jsonb · 195:123 · needs `Space role: view`
+- `pm_who_can_help(item uuid)` → jsonb · 195:125 · needs `Space role: view`
 - `pmx_linked_request_total(request uuid, project uuid)` → numeric · 060:15
 
 ## Helpers, only used inside the database (90)
@@ -402,17 +403,18 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `projects_link_describe(ids uuid[])` → SETOF os_link_row · 069:241
 - `projects_link_search(q text, limit int)` → SETOF os_link_row · 069:251
 
-## Trigger functions (14)
+## Trigger functions (15)
 
 - `pm_access_person_left` · 159:545
 - `pmx_comment_mentions` · 093:84
-- `pmx_help_answered` · 195:176
-- `pmx_help_over` · 195:163
+- `pmx_help_answered` · 195:178
+- `pmx_help_over` · 195:165
 - `pmx_item_car` · 074:22
 - `pmx_item_mentions` · 093:48
 - `pmx_part_use_undone` · 122:181
 - `pmx_permanent` · 051:668
 - `pmx_project_kinds` · 063:135
+- `pmx_ref_what` · 196:42 · Copies in Recently deleted from before this have no "what", and putting back writes what the copy has: nothin…
 - `pmx_space_for_subsystem` · 072:64
 - `pmx_space_renamed` · 154:76
 - `pmx_tell_builders` · 150:582 · 148's; somebody who left the team doesn't count, so a list with only them on it tells the Space's lead

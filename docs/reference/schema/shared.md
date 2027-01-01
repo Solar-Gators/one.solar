@@ -112,9 +112,9 @@ Read: only through functions
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_inbox_197()` → jsonb · 195:222 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox_197()` → jsonb · 195:224 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_before_helps()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 195:74
+- `my_notice_updates()` → jsonb · 195:75
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
@@ -135,7 +135,7 @@ Read: only through functions
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 179:312
-- `os_helps_inbox()` → jsonb · 195:197
+- `os_helps_inbox()` → jsonb · 195:199
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 180:37 · 068's, and: under what has the typed words themselves, what has another form of them. Each app's own search s…
 - `os_logo_all()` → jsonb · 170:184

@@ -165,4 +165,31 @@ await test('the person who paid reads that the department has it', async () => {
   assert.equal((await t.good(mel, 'get_order', { id: a.n })).receipt_handed_in, TODAY);
 });
 
+await test('a competition purchase: another amount, another card or deleting it takes the day away; other words keep it', async () => {
+  const trip = await by(tia, 'save_trip', null, J({ name: 'Race', starts_on: TODAY, ends_on: await day(5), category: 'Competition', free_limit: '500', kinds: [{ name: 'Parts' }] }));
+  const p = { amount: '50', what: 'Bolts', kind: 'Parts', shop: 'Shop', team_card: false };
+  const bought = async () => {
+    const { id } = await by(mel, 'trip_add', crypto.randomUUID(), trip, J(p));
+    await by(mel, 'trip_add_receipt', id, `request/${id}/slip.jpg`, 'slip.jpg', 9, 'image/jpeg');
+    await by(tia, 'mark_handed_in', [id], null);
+    return id;
+  };
+  const change = (id, more) => by(mel, 'trip_change', id, J({ ...p, ...more }), null);
+  const a = await bought();
+  await change(a, { what: 'Longer bolts', shop: 'Another shop' });
+  assert.equal(await handed(a), TODAY);
+  await change(a, { what: 'Longer bolts', amount: '40' });
+  assert.equal(await handed(a), null, 'the department has a receipt of another amount');
+  const b = await bought();
+  await change(b, { team_card: true });
+  assert.equal(await handed(b), null);
+  await change(b, { team_card: false });
+  assert.equal(await handed(b), null, 'nor does it come back');
+  const c = await bought();
+  await by(mel, 'trip_remove', c);
+  assert.equal(await handed(c), null);
+  await by(mel, 'trip_put_back', c);
+  assert.equal(await handed(c), null);
+});
+
 done();

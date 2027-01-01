@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (978)
+## Functions the website calls (980)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237, changed later
 - `ai_abilities_open()` → jsonb · 173:206
@@ -398,7 +398,7 @@ Read: only through functions
 - `aix_ev_invite(p jsonb)` → jsonb · 177:207
 - `aix_ev_invite_ids(p jsonb)` → jsonb · 177:267
 - `aix_ev_invited(p jsonb, names bool)` → text · 177:215
-- `aix_ev_items(p jsonb)` → jsonb · 196:307
+- `aix_ev_items(p jsonb)` → jsonb · 196:314
 - `aix_ev_marks(p ev_polls, marks jsonb)` → jsonb · 177:513
 - `aix_ev_not_there(event uuid)` → uuid[] · 177:944
 - `aix_ev_on_it(event uuid)` → jsonb · 177:1052
@@ -416,7 +416,7 @@ Read: only through functions
 - `aix_ev_standing(e ev_events, invited bool, excused bool, answer text, came bool, late bool)` → text · 177:366
 - `aix_ev_suggest(schedule uuid)` → jsonb · 177:1152
 - `aix_ev_weekly(start timestamptz, end timestamptz, until date, skip jsonb)` → jsonb · 177:811
-- `aix_ev_work(event uuid)` → jsonb · 196:297
+- `aix_ev_work(event uuid)` → jsonb · 196:304
 - `aix_eval(p text)` → evals · 177:2359
 - `aix_eval_about_me(e evals)` → bool · 177:2369
 - `aix_eval_arr(p jsonb)` → jsonb · 177:2372
@@ -484,7 +484,7 @@ Read: only through functions
 - `aix_evals_to_do(a jsonb)` → jsonb · 177:2771, changed later
 - `aix_evals_who(a jsonb)` → jsonb · 177:2841 · needs `evals.assign`
 - `aix_evals_write(a jsonb)` → jsonb · 177:2644
-- `aix_events_agree(a jsonb)` → jsonb · 196:311
+- `aix_events_agree(a jsonb)` → jsonb · 196:318
 - `aix_events_answer_poll(a jsonb)` → jsonb · 177:581
 - `aix_events_assign(a jsonb)` → jsonb · 177:1125
 - `aix_events_attendance(a jsonb)` → jsonb · 177:373
@@ -494,15 +494,17 @@ Read: only through functions
 - `aix_events_change_shift_shows(a jsonb)` → jsonb · 177:1100
 - `aix_events_check_in(a jsonb)` → jsonb · 177:916
 - `aix_events_copy_schedule(a jsonb)` → jsonb · 177:1118
-- `aix_events_decision(a jsonb)` → jsonb · 196:337
+- `aix_events_decision(a jsonb)` → jsonb · 196:344
 - `aix_events_delete(a jsonb)` → jsonb · 177:842
+- `aix_events_delete_decision(a jsonb)` → jsonb · 196:357
+- `aix_events_delete_decision_shows(a jsonb)` → jsonb · 196:366
 - `aix_events_delete_shows(a jsonb)` → jsonb · 177:852
 - `aix_events_email_poll(a jsonb)` → jsonb · 177:681
 - `aix_events_email_poll_shows(a jsonb)` → jsonb · 187:496 · 177's; new: "message", since it may be email, Teams or both.
 - `aix_events_excuse_rest(a jsonb)` → jsonb · 177:947
 - `aix_events_excuse_rest_shows(a jsonb)` → jsonb · 177:950
 - `aix_events_find(a jsonb)` → jsonb · 177:323, changed later
-- `aix_events_jobs(a jsonb)` → jsonb · 196:351
+- `aix_events_jobs(a jsonb)` → jsonb · 196:383
 - `aix_events_join(a jsonb)` → jsonb · 177:904
 - `aix_events_link(a jsonb)` → jsonb · 177:874
 - `aix_events_link_shows(a jsonb)` → jsonb · 177:889
@@ -930,7 +932,7 @@ Read: only through functions
 - `aix_workbench_archive_space(a jsonb)` → jsonb · 175:1999
 - `aix_workbench_archive_space_shows(a jsonb)` → jsonb · 175:1987
 - `aix_workbench_ask_access(a jsonb)` → jsonb · 175:1382
-- `aix_workbench_ask_help(a jsonb)` → jsonb · 195:231
+- `aix_workbench_ask_help(a jsonb)` → jsonb · 195:233
 - `aix_workbench_board(a jsonb)` → jsonb · 175:749, changed later
 - `aix_workbench_calendar(a jsonb)` → jsonb · 175:728, changed later
 - `aix_workbench_car_cycle(a jsonb)` → jsonb · 175:2036
@@ -956,7 +958,7 @@ Read: only through functions
 - `aix_workbench_delete_item_shows(a jsonb)` → jsonb · 175:1771
 - `aix_workbench_delete_sprint(a jsonb)` → jsonb · 175:1896
 - `aix_workbench_delete_sprint_shows(a jsonb)` → jsonb · 175:1882
-- `aix_workbench_free_jobs(a jsonb)` → jsonb · 196:366
+- `aix_workbench_free_jobs(a jsonb)` → jsonb · 196:398
 - `aix_workbench_history(a jsonb)` → jsonb · 175:789, changed later
 - `aix_workbench_item(a jsonb)` → jsonb · 175:179
 - `aix_workbench_items(a jsonb)` → jsonb · 175:195, changed later · 168's part of ai_read, with more filters: archived, label, sprint, parent, finished between two days. A state…
