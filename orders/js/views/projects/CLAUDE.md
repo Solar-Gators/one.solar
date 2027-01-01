@@ -16,7 +16,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `list.js`, `board.js`, `backlog.js`, `calendar.js` | The same items, four ways (`backlog.js` is List → Backlog) |
 | `request.js` | A request to a builder (Build): the card at the top of its page, with its picture, its steps, where it is and what to press |
 | `card.js` | One card on a board, also a request to a builder's; what a board reads once for all its cards (names of what they wait on, pictures) |
-| `itemTop.js` | The top of an item's page: the workflow as a path with one orange next move, who, when, steps, what's in the way; also "What it depends on" as a picture |
+| `itemTop.js` | The top of an item's page: who, when, steps, then the workflow as a path with one orange next move, and what's in the way; also "What it depends on" as a picture |
 | `emptySpace.js` | What a Space's Board and List show before it has its first item |
 | `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner, In review: the buttons above Board, Calendar and List (what each counts: `orders/js/projects/quickWork.js`) |
 | `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |

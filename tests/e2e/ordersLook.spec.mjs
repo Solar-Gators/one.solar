@@ -325,6 +325,17 @@ test('day-04: To approve starts with the late one; Review opens it beside the li
   await expect(peek.locator('[data-peek-full]')).toHaveAttribute('href', '#/requests/SG27-812');
   await expect(peek.locator('#review-form')).toBeVisible();
   await shot(page, 'day-04-beside', { phone: false, dark: false });
+  // the same order everywhere: the decision with the reason and the items, the items, the facts, what happened. Tab goes that way too
+  const parts = ['.os-record-head h1', '.os-decide #details-card', '.os-decide .decide-items', '#r-comment', '[data-decision="request_changes"]', '[data-decision="reject"]', '[data-decision="approve"]', '#items-card', '.os-record-props', '#watch-panel', '#activity'];
+  const inOrder = (root) => root.evaluate((el, parts) => {
+    const at = parts.map((p) => el.querySelector(p));
+    return at.slice(1).every((n, i) => at[i].compareDocumentPosition(n) & 4 && at[i].getBoundingClientRect().top <= n.getBoundingClientRect().top + 1);
+  }, parts);
+  await expect.poll(() => inOrder(peek)).toBe(true);
+  await expect(peek.locator('.os-record-props')).toContainText('(you)');
+  await peek.locator('#r-comment').fill('Two lines\nof words');
+  expect((await peek.locator('#r-comment').boundingBox()).height).toBeGreaterThan(45);   // it grows with what's typed
+  await peek.locator('#r-comment').fill('');
   await peek.locator('[data-decision="approve"]').click();
   await expect(line(page, 'Brake pads')).toHaveCount(0);   // gone from the list behind it
   await expect(page.locator('.subtitle')).toHaveText('2 waiting on you, $222.50 together');
