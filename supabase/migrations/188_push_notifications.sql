@@ -25,7 +25,8 @@ create table if not exists public.push_devices (
   p256dh     text not null,
   auth       text not null,
   name       text not null default '',
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  seen_at    timestamptz not null default now()   -- the person last had one.solar open on it, to the day (shared/push.js); 60 days of silence and it goes (claim_push)
 );
 create index if not exists push_devices_user on public.push_devices (user_id);
 alter table public.push_devices enable row level security;
@@ -845,7 +846,7 @@ begin
   if not push_address_ok(p_endpoint) then raise exception 'This browser uses a push service one.solar doesn''t know. Try Chrome, Edge, Firefox or Safari.'; end if;
   if coalesce(p_p256dh, '') !~ '^[A-Za-z0-9_-]{87}$' or coalesce(p_auth, '') !~ '^[A-Za-z0-9_-]{22}$' then raise exception 'This browser sent something incomplete. Load the page again and try once more.'; end if;
   perform 1 from profiles where id = auth.uid() for update;   -- two at once can't both be the tenth
-  update push_devices set p256dh = p_p256dh, auth = p_auth where endpoint = p_endpoint and user_id = auth.uid() returning id into v_id;
+  update push_devices set p256dh = p_p256dh, auth = p_auth, seen_at = now() where endpoint = p_endpoint and user_id = auth.uid() returning id into v_id;
   if v_id is null then
     if (select count(*) from push_devices where user_id = auth.uid()) >= 10 then raise exception 'You have ten devices already. Remove one you don''t use in My account first.'; end if;
     delete from push_devices where endpoint = p_endpoint;
@@ -955,6 +956,8 @@ as $$
 declare
   o notification_outbox; x notification_outbox; d push_devices; v_kind record; v_why text; v_ids bigint[]; v_titles text[]; v_set jsonb; v_many boolean;
 begin
+  -- nobody opened one.solar there for 60 days (a session that ran out, a computer given away): nothing more goes to it
+  delete from push_devices where seen_at < now() - interval '60 days';
   loop
     select * into o from notification_outbox where channel = 'push' and status = 'pending' and send_after <= now()
     order by case when event = 'event_reminder' then 0 else 1 end, id limit 1 for update skip locked;

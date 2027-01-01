@@ -340,7 +340,7 @@ They need no account, no key to copy and no secret: the sender makes its signing
 To stop all of them, turn the switch off. People keep their devices for when it's turned on again.
 
 - **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added.
-- **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself.
+- **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself, and so is one where its person hasn't opened one.solar for 60 days; My account offers it again there.
 - **In the log** each device is a line: "Push", with the device's name. "sent" means the push service took it.
 - **Replacing the key** (only if the database was seen by someone who shouldn't have): empty `push_keys` in the SQL Editor (`delete from push_keys;`) and leave `push_devices`. The sender makes a new key, and each device takes it by itself within a day of one.solar being opened there.
 

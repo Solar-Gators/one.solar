@@ -55,12 +55,13 @@ export function startPush(client, person) {
   const k = kept();
   if (!uid || !k || !supported()) return;
   if (k.who !== uid) { dropHere(); return; }   // a shared computer: the last person's messages stop here
-  // once a day: browsers change the address now and then, without telling the site
+  // once a day: browsers change the address now and then, without telling the site; and the database hears the device is still used
+  // (after 60 days of silence it's removed, and My account offers it again)
   if (Notification.permission === 'granted' && Date.now() - k.looked > 86_400_000) (async () => {
     const s = await call('push_state', { p_endpoint: k.at });
     if (!s.may || !s.key) return;
     key = s.key;
-    if (!s.devices.some((d) => d.here)) { await dropHere(); return; }   // removed in My account on another device
+    if (!s.devices.some((d) => d.here)) { await dropHere(); return; }   // removed in My account on another device, or after 60 days
     const sub = await subscribe();
     if (sub.endpoint !== k.at) await call('push_remove_device', { p_endpoint: k.at });
     await save(sub);

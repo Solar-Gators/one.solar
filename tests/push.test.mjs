@@ -133,6 +133,27 @@ await test('devices: only your own, ten at most, only push services we know, and
   await clean();
 });
 
+await test('a device where nobody opened one.solar for 60 days gets nothing more, and can be turned on again', async () => {
+  await team();
+  await device(mia, 'quiet');
+  const other = await device(mia, 'used');
+  const silent = (x, days) => db.query(`update push_devices set seen_at = now() - make_interval(days => $2) where endpoint = $1`, [at(x), days]);
+  await silent('quiet', 59);
+  await device(mia, 'quiet');   // what the site does once a day when it's opened there (shared/push.js)
+  await silent('used', 59);
+  await db.query(`select push_to($1, 'eval_update', '{}')`, [[mia]]);
+  assert.equal((await shown()).length, 2, '59 days is still fine');
+  await silent('quiet', 61);
+  await db.query(`select push_to($1, 'eval_update', '{}')`, [[mia]]);
+  assert.equal((await shown()).length, 1);
+  assert.match((await one(`select error from notification_outbox where status = 'cancelled'`)).error, /turned off on that device/);
+  const s = await by(mia, 'push_state', at('quiet'));
+  assert.deepEqual(s.devices.map((d) => [d.id, d.here]), [[other, false]]);
+  await device(mia, 'quiet');   // "Turn on" in My account
+  assert.equal((await by(mia, 'push_state', at('quiet'))).devices.length, 2);
+  await clean();
+});
+
 await test('a shared computer: what waited for the person before isn\'t shown to the next one', async () => {
   await device(mia, 'pc');
   await db.query(`select push_to($1, 'eval_update', '{}')`, [[mia]]);
