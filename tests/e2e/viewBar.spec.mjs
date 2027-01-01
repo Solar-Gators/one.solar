@@ -65,6 +65,17 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
   await panel.evaluate((p) => { p.dataset.before = ''; dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href })); });
   await expect(page.locator('.view-panel[data-before]')).toHaveCount(0);
   await expect(panel).toBeVisible();
+  // the longest case, on two laptops: a quick button on and a long "View: …" still share one row, and the panel stays at the right
+  await page.keyboard.press('Escape');
+  await page.locator('[data-quick=late]').click();
+  for (const width of [1366, 1280]) {
+    await page.setViewportSize({ width, height: 620 });
+    await expect(page.locator('[data-quick-clear]')).toBeVisible();
+    expect(await page.locator('.view-bar').evaluate((bar) => [bar.offsetHeight <= 34, bar.scrollWidth <= bar.clientWidth]), String(width)).toEqual([true, true]);
+  }
+  await page.locator('[data-quick-clear]').click();
+  await page.setViewportSize({ width: 1366, height: 620 });
+  await button.click();
   await panel.locator('[data-view-new]').click();
   await page.locator('dialog [name=name]').fill('Monday check-in');
   await page.locator('dialog [type=submit]').click();
