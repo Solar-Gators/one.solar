@@ -64,7 +64,8 @@ export const SCHOOL_EMAIL = /@([\w-]+\.)*ufl\.edu$/i;
 
 /**
  * The messages this person can get, worded for them, grouped by the app they come from.
- * Events' messages are on unless the team turned them off (`onByDefault`), and email only (064, 075), except the reminder an hour before (153).
+ * Events' messages go by email unless the team turned that off (`onByDefault`), the reminder an hour before (153) on Teams too. Invitations,
+ * shifts and polls go to Teams once an Admin ticks it (187).
  */
 export function myEvents(config) {
   const me = auth.user.id;
@@ -85,9 +86,9 @@ export function myEvents(config) {
     orders({ key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' }),
     orders({ key: 'request_update', mine: 'A request you watch changes status' }),
     (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
-    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: true, channels: ['email'] },
-    Number(config.schemaVersion) >= 153 && { app: 'Events', key: 'event_reminder', mine: 'An event you\'re invited to starts in an hour (when its host asked for reminders)', onByDefault: true },
-    { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: true, channels: ['email'] },
+    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: ['email'] },
+    Number(config.schemaVersion) >= 153 && { app: 'Events', key: 'event_reminder', mine: 'An event you\'re invited to starts in an hour (when its host asked for reminders)', onByDefault: ['email', 'teams'] },
+    { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: ['email'] },
     (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: "You're made the lead for a sponsor, or a card you watch moves or gets a note" },
     { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },
   ].filter(Boolean);
@@ -276,8 +277,7 @@ export async function renderAccount(el, { config, params, rerender }) {
   const events = myEvents(config);
   const teamOn = (ev, ch) => {
     const e = events.find((x) => x.key === ev);
-    if (e?.channels && !e.channels.includes(ch)) return false;
-    return e?.onByDefault ? notify.events?.[ev]?.[ch] !== false : notify.events?.[ev]?.[ch] === true;
+    return e?.onByDefault?.includes(ch) ? notify.events?.[ev]?.[ch] !== false : notify.events?.[ev]?.[ch] === true;
   };
   const mineOn = (ev, ch) => choices[ev]?.[ch] !== false;
   const wb = structuredClone(pmPrefs?.notify || {});
@@ -315,7 +315,7 @@ export async function renderAccount(el, { config, params, rerender }) {
             .join('')}
         </tbody>
       </table></div>
-      <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications; Events only sends its reminders on Teams). You're never told about your own changes, and bulk edits don't send email.</p>`;
+      <p class="muted small">"Always": it's in your Inbox until it's done. — means that message isn't sent that way (your leads choose in Admin → Notifications). You're never told about your own changes, and bulk edits don't send email.</p>`;
   };
 
   const saveNow = async (fn) => {
