@@ -19,12 +19,10 @@ import { join, posix } from 'node:path';
 
 const CDN = 'https://cdn.jsdelivr.net';
 const lib = (name) => `${CDN}/npm/${name}/+esm`;
-/** What jsDelivr's copy of each supabase-js loads in its turn, at the versions that copy names. After changing the version: `node tools/page-files.mjs --libraries`. */
+/** What jsDelivr's copy of supabase-js loads in its turn, at the versions that copy names. After changing the version: `node tools/page-files.mjs --libraries`. */
 export const LIBRARIES = {
   [lib('@supabase/supabase-js@2.119.0')]: ['@supabase/auth-js@2.119.0', '@supabase/functions-js@2.119.0', '@supabase/postgrest-js@2.119.0', '@supabase/realtime-js@2.119.0',
     '@supabase/storage-js@2.119.0', 'tslib@2.8.1', '@supabase/phoenix@0.4.5', 'iceberg-js@0.8.1'].map(lib),
-  [lib('@supabase/supabase-js@2.45.4')]: ['@supabase/auth-js@2.65.0', '@supabase/functions-js@2.4.1', '@supabase/node-fetch@2.6.15', '@supabase/postgrest-js@1.16.1',
-    '@supabase/realtime-js@2.10.2', '@supabase/storage-js@2.7.0'].map(lib),
 };
 
 /** Fetched by themselves a moment after the page starts, on every visit. [app, address of the page or null for all of them, file] */
@@ -37,7 +35,7 @@ export const SOON = [
   ['projects', /^\/projects\/p\/[^/]+\/overview(?:\/|$)/, 'orders/js/views/projects/overview.js'],
 ];
 const OTHER_APP = { deleted: 'inbox' };   // a first word of an address that isn't its app's own (appMode.js, appOf)
-const ALSO = { 'index.html': ['orders/js/supabase.js'], 'sgaa/index.html': ['orders/js/supabase.js'] };   // asked for by import(…) before anything else can happen
+const ALSO = { 'index.html': ['orders/js/supabase.js'], 'evals/index.html': ['orders/js/supabase.js'], 'sgaa/index.html': ['orders/js/supabase.js'] };   // asked for by import(…) before anything else can happen
 const NO_LIST = ['gatorwire/index.html'];
 
 /** The files and libraries a module's own import lines name (not import(…): those wait until they're needed). */
