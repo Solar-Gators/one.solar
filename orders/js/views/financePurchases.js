@@ -8,12 +8,15 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, setFlash, askText, cancelNotes, todayISO } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, NO_CATEGORY, groupOf, moneyOf, linesIn, nextStep, stepOf } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, NO_CATEGORY, atDeptSince, groupOf, moneyOf, linesIn, nextStep, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
 import { quickButton, viewField } from '../viewBar.js';
 import { kindTile, vendorTile } from '../../../shared/look.js';
 import { icon } from '../../../shared/icons.js';
+import { day } from '../journey.js';
+import { lateThere } from '../queue.js';
+import { pickDialog } from '../pickDialog.js';
 import { view, at, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
 import { monthName, plural, whole } from './financeParts.js';
 import { tooBig } from './financeAdd.js';
@@ -66,6 +69,26 @@ export async function payBack(l, s, on = todayISO()) {
     if (err.conflict) await s.rerender();   // somebody else marked it, or its cost changed: show how it is now
     toast(err.message, 'bad');
   }
+}
+/** 197: what people paid for themselves was handed in to the department. list: lines; or requests as { id }. */
+export async function handIn(list, s, on = todayISO(), clear = () => {}) {
+  const ids = list.map((l) => l.request?.id || l.id);
+  try {
+    await track(api.markHandedIn(ids, on));
+    clear();
+    await s.rerender();
+    toast(`${list.length === 1 ? lineName(list[0]) : plural(list.length, 'purchase')}: handed in.`, 'ok', { undo: () => undoHandIn(ids, s) });
+  } catch (err) {
+    if (err.conflict) await s.rerender();
+    toast(err.message, 'bad');
+  }
+}
+export const undoHandIn = (ids, s) => track(api.undoHandedIn(ids)).then(s.rerender).catch((err) => toast(err.message, 'bad'));
+/** Several at once: which day. paid: the days they were bought. clear(): once it's done. */
+export async function askHandIn(list, s, { title = `Mark ${plural(list.length, 'purchase')} handed in?`, paid = [], clear } = {}) {
+  const on = await pickDialog({ title, ok: 'Mark handed in', read: (f) => f.elements.on.value || todayISO(),
+    body: `<div class="field"><label for="hi-on">The day they went to the department</label><input id="hi-on" type="date" name="on" value="${todayISO()}" min="${esc(paid.filter(Boolean).sort().at(-1) || '')}" max="${todayISO()}"></div>` });
+  if (on) await handIn(list, s, on, clear);
 }
 export const undoPayBack = (l, s) => track(api.undoPaidBack(l.request.id)).then(s.rerender).catch((err) => toast(err.message, 'bad'));
 
@@ -126,10 +149,12 @@ export const payChip = (l) => `<span class="step-chip step-${l.pay === 'owed' ? 
  * cols: which columns, in order: pick, name, category, status, date, cost, next. tile: with the vendor's letters in front.
  */
 export function purchaseRow(l, s, { cols, on = false, tile = false }) {
-  const about = [l.number, l.pay ? `${l.request.paid_by_name || 'Someone'} paid` : vendorOf(l), forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
+  const there = atDeptSince(l);   // 197: since when the department has it
+  const since = there && `${l.pay ? 'handed in' : 'sent'} ${day(there)}`;
+  const about = [l.number, l.pay ? `${l.request.paid_by_name || 'Someone'} paid` : vendorOf(l), since, forWhom(l) && `for ${forWhom(l)}`].filter(Boolean).join(' · ');
   const cell = {
     pick: () => `<td class="fp-pick"><input type="checkbox" data-tick ${picked.has(l.key) ? 'checked' : ''} aria-label="Pick ${esc(lineName(l))}"></td>`,
-    name: () => `<td class="fp-name${tile ? ' has-tile' : ''}">${tile ? `<span class="fp-tile" aria-hidden="true">${vendorTile(vendorOf(l))}</span>` : ''}<button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span title="${esc(about)}">${esc(about) || '&nbsp;'}</span></td>`,
+    name: () => `<td class="fp-name${tile ? ' has-tile' : ''}">${tile ? `<span class="fp-tile" aria-hidden="true">${vendorTile(vendorOf(l))}</span>` : ''}<button type="button" data-open title="${esc(lineName(l))}">${esc(lineName(l))}</button><span title="${esc(about)}">${since && lateThere(l, s.today) ? esc(about).replace(esc(since), `<span class="is-late">${esc(since)}</span>`) : esc(about) || '&nbsp;'}</span></td>`,
     category: () => `<td class="fp-cat"><a href="${at(`budget/${encodeURIComponent(l.category || NO_CATEGORY)}`)}" data-go-category="${esc(l.category)}" title="${esc(l.category || 'No category')}">${esc(l.category || 'No category')}</a></td>`,
     status: () => `<td class="fp-status">${s.over && l.amount < 0 ? '<span class="step-chip step-lightgreen">Refund</span>' : l.pay ? payChip(l) : stepChip(l.status)}</td>`,
     date: () => `<td class="fp-date muted">${l.date ? fmtDate(l.date) : 'No date'}</td>`,
@@ -147,7 +172,7 @@ export function rowClick(e, l, s) {
   const b = e.target.closest('[data-next]');
   if (!b || !l) return false;
   b.disabled = true;   // a second click waits for the first
-  (b.dataset.next === 'paid_back' ? payBack(l, s) : moveTo(l, b.dataset.next, s)).finally(() => { b.disabled = false; });
+  (b.dataset.next === 'paid_back' ? payBack(l, s) : b.dataset.next === 'handed_in' ? handIn([l], s) : moveTo(l, b.dataset.next, s)).finally(() => { b.disabled = false; });
   return true;
 }
 

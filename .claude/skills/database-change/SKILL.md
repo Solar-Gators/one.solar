@@ -10,8 +10,8 @@ Follow [supabase/CLAUDE.md](../../../supabase/CLAUDE.md): it has the rules. This
 1. **Do you need it?** Look in `docs/reference/schema/`. A column, a setting or a function may already do it.
 2. **Don't pick a number.** Name the file `draft_short_name.sql`; `npm run migration` gives it the next free number, and
    again just before the release, after merging main.
-3. **Start from the current version** of any function you replace: the reference gives its file and line. Compare your new
-   version with that one, line by line, before going on.
+3. **Start from the current version** of any function you replace: `npm run function <name>` prints it. Write yours out whole, and
+   compare it with that one, line by line, before going on.
 4. **Keep the live pages working.** The migration runs when the pull request merges, about 15 minutes before the new pages
    are live. So: add the new thing now; move the pages over; remove the old thing in a later pull request, once nothing uses it.
 5. **Write who may do what, first,** as a table: guest, member, lead, the role it's for, Admin, a former member, and signed

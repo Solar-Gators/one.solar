@@ -101,6 +101,7 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await expect(owed.locator('h2')).toHaveText(/Owed to people\s+\$42\.50/);
   await expect(owed.locator('.oj-row')).toContainText('Pat Payer paid');
   await expect(page.locator('[data-tab-count="treasurer"]')).toBeHidden();
+  await owed.getByRole('button', { name: 'Mark handed in: Shop rags' }).click();   // 197
   await owed.getByRole('button', { name: 'Mark paid back: Shop rags' }).click();
   await expect(page.locator('.os-toast')).toContainText('Pat Payer was paid back $42.50');
   await expect(owed).toBeEmpty();
@@ -113,7 +114,7 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   await expect(row).toContainText('Pat Payer paid');
   await expect(row.locator('.fp-status')).toHaveText('To be paid back');
   await row.locator('[data-open]').click();
-  await expect(page.locator('#ledger-panel .is-now')).toHaveText('Owed');
+  await expect(page.locator('#ledger-panel .is-now')).toHaveText('Handed in');
   await page.click('[data-pay-back]');
   await expect(page.locator('#ledger-panel')).toContainText('The department paid Pat Payer back on');
 
@@ -154,6 +155,8 @@ test('on a phone the form, the request and Finances fit', async ({ page }) => {
   await fits();
   await open(page, '/orders/#/treasurer', '#owed .oj-row');
   await fits();
+  await page.locator('#owed [data-step="handed_in"]').click();
+  await expect(page.locator('#owed .oj-row')).toContainText('handed in');
   await page.locator('#owed [data-step="paid_back"]').click();
   const toast = page.locator('.os-toast');
   await expect(toast).toContainText('paid back $42.50');

@@ -69,6 +69,7 @@ await test('every "do" on something that counts already leaves the totals alone,
     finances_add_link: async () => [{ purchase: motor, link: 'https://example.org/a' }], finances_category_note: async () => [{ category: 'Battery', note: 'x', version: (await t.look(tia, 'finances_settings')).version }],
     finances_season_note: async () => [{ add: 'x' }], finances_competition_close: async () => [{ competition: 'FSGP', closed: true }, { competition: 'FSGP', closed: false }],
     sponsors_contact: async () => [{ sponsor: ford, note: 'Called' }], sponsors_note: async () => [{ sponsor: ford, text: 'x' }], sponsors_claim: async () => [{ sponsor: ford, on: true }, { sponsor: ford, on: false }],
+    sponsors_thanked: async () => [{ sponsor: ford }, { sponsor: ford, undo: true }],
     sponsors_save: async () => [await s(ford, { amount: 50000 }), await s(ford, { stage: 'Prospect' }), await s(ford, { season: next }), await s(ford, { season: `${y - 1}-${y}` }), await s(ford, { kind: 'In-kind (parts or services)' }), await s(ford, { stage: 'Thanked' }), await s(ford, { priority: 1, category: 'Cars', contact_name: 'Hank' }), { name: 'New Co', amount: 5 }],
     sponsors_promise: async () => [{ sponsor: ford, what: 'Logo' }], sponsors_add_link: async () => [{ sponsor: ford, link: 'https://example.org/a' }], sponsors_watcher: async () => [{ sponsor: ford, person: 'Cam Chief', on: true }],
   };

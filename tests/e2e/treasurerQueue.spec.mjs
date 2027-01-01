@@ -63,6 +63,23 @@ test('one order from approved to arrived: seven clicks, all on one page', async 
   expect(problems).toEqual([]);
 });
 
+test('197: what the department has had too long is amber, with a reminder to copy; nothing is said without a day', async ({ page }) => {
+  await team(page);
+  await sql(page, `update finance_purchases set sent_on = os_today() - 3 where dept_status = 'sent'`);
+  await open(page, '/orders/#/treasurer', '#to-order .oj-row');
+  await expect(row(page, 'Sent cable')).toContainText('3 days');
+  await expect(row(page, 'Sent cable').locator('.is-late')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copy a reminder' })).toHaveCount(0);
+  await sql(page, `update finance_purchases set sent_on = os_today() - 12 where dept_status = 'sent'`);
+  await page.reload();
+  await expect(row(page, 'Sent cable').locator('.is-late')).toContainText('12 days');
+  await expect(page.getByRole('button', { name: 'Copy a reminder' })).toHaveAttribute('data-copy', /more than 7 days[\s\S]*- SG27-902, McMaster-Carr, \$10\.00, sent/);
+  await sql(page, `update finance_purchases set sent_on = null where dept_status = 'sent'`);
+  await page.reload();
+  await expect(row(page, 'Sent cable')).toBeVisible();
+  await expect(row(page, 'Sent cable').locator('.oj-since')).toHaveCount(0);
+});
+
 test('purchases added in Finances go their whole way here, Undo takes a step back, the quick buttons leave one list, and people are paid back', async ({ page }) => {
   const problems = await watch(page);
   await team(page);
@@ -93,6 +110,8 @@ test('purchases added in Finances go their whole way here, Undo takes a step bac
   await expect(row(page, 'Glue run')).toBeVisible();
 
   await expect(page.locator('#owed h2')).toContainText('1 from an earlier season');
+  await page.getByRole('button', { name: 'Mark handed in: Old gas' }).click();   // 197
+  await expect(row(page, 'Old gas')).toContainText('handed in');
   await page.getByRole('button', { name: 'Mark paid back: Old gas' }).click();
   await expect(page.locator('#owed .oj-row')).toHaveCount(1);
   expect((await sql(page, `select paid_back_amount::float a from requests where request_number = 'SG27-905'`))[0].a).toBe(10);
@@ -152,7 +171,7 @@ test('who may not: orders without Finances, orders and only looks at Finances, a
   for (const gone of ['#batch-open', '[data-all-next]', '.os-next', 'button.oj-note']) await expect(page.locator(gone)).toHaveCount(0);
 
   // approves and changes Finances: what Finances lets them change, and no order form
-  expect((await as(['request.review', 'finances.edit'])).steps).toEqual(['Mark approved: Sent cable', 'Mark paid back: Gas', 'Mark paid back: Old gas', 'Mark sent: Glue run', 'Mark sent: New bolts']);
+  expect((await as(['request.review', 'finances.edit'])).steps).toEqual(['Mark approved: Sent cable', 'Mark handed in: Gas', 'Mark handed in: Old gas', 'Mark sent: Glue run', 'Mark sent: New bolts']);
   await expect(page.locator('#batch-open, .os-next')).toHaveCount(0);
 
   // changes Finances and can't open the Queue: who is owed from before is still said there, no link that leads nowhere, and the next step is in the panel

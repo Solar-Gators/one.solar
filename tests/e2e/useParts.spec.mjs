@@ -114,3 +114,65 @@ test('use a part from its work item, undo it, and use it for the item from Inven
   await expect(page.locator('.os-rel-list')).toContainText('Order gas for the welder');
   expect(problems).toEqual([]);
 });
+
+test('order a part from its work item (2027): what is short is filled in, no part is a blank line, and the order is linked to the item', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { ...LEAD, email: 'order-lead@ufl.edu' }, ['admin']);
+  const keys = await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const call = async (fn, args) => {
+      const { data, error } = await supabase.rpc(fn, args);
+      if (error) throw new Error(`${fn}: ${error.message}`);
+      return data;
+    };
+    const op = () => crypto.randomUUID();
+    const [{ name: subsystem }] = await window.fakeSql(`select value -> 'subsystems' ->> 0 as name from app_settings where key = 'form'`);
+    const [{ id: sub }] = await window.fakeSql(`with d as (insert into org_divisions (name) values ('Order div') returning id) insert into org_subsystems (division_id, name) select id, $1 from d returning id`, [subsystem]);
+    const space = await call('pm_save_project', { p_id: null, p: { key: 'ORD', name: 'Pack', subsystem_id: sub } });
+    const [{ id: type }] = await window.fakeSql(`select id from pm_types where project_id = $1 and level = 1 order by sort limit 1`, [space.id]);
+    const make = (title, more) => call('pm_create_item', { p_op: op(), p: { project_id: space.id, type_id: type, title, ...more } });
+    const item = await make('Weld the strips', { due_date: '2099-11-28' }), bare = await make('Clean the bench');
+    const part = await call('inventory_save_item', { p_id: null, p: { name: 'Nickel strip', unit: 'ea', unit_cost: '27.95' } });
+    const loc = await call('inventory_save_location', { p_id: null, p: { code: 'CAB-Z', name: 'CAB-Z', kind: 'cabinet' } });
+    await call('inventory_receive', { p_op: op(), p: { item_id: part, location_id: loc, qty: 2 } });
+    await call('inventory_save_supplier_part', { p_id: null, p_item: part, p: { supplier: 'Shop A' } });
+    const ref = await call('pm_add_ref', { p_item: item.id, p_kind: 'inventory', p_ref: part, p_note: '' });
+    await call('pm_set_ref_qty', { p_ref: ref.id, p_qty: 6 });
+    return { item: item.key, bare: bare.key, subsystem };
+  });
+  const box = (key) => page.locator(`#request-form [data-rfield="${key}"]`);
+  const cell = (key) => page.locator(`#items-body [data-ifield="${key}"]`).first();
+  const linked = (key) => sql(page, `select r.title, r.status, r.subsystem from pm_refs f join pm_items i on i.id = f.item_id join requests r on r.id::text = f.ref_id::text where f.kind = 'order' and i.key = $1`, [key]);
+
+  await open(page, `/projects/#/projects/item/${keys.item}`, '[data-use-part]');
+  await page.getByRole('link', { name: 'Order 4 Nickel strip' }).click();
+  await expect(page.locator('[data-for-item]')).toHaveText(/For\s+Weld the strips/);
+  await expect(box('title')).toHaveValue('Nickel strip');
+  await expect(box('subsystem')).toHaveValue(keys.subsystem);
+  await expect(box('needed_by')).toHaveValue('2099-11-28');
+  await expect(box('justification')).toHaveValue('For Weld the strips. It needs 6, and 2 are on the shelf.');
+  await expect(page.locator('#f-vendor')).toHaveValue('Shop A');
+  await expect(cell('quantity')).toHaveValue('4');
+  await expect(cell('unit_price')).toHaveValue('27.95');
+  await page.locator('[data-submit="draft"]').click();
+  await expect(page).toHaveURL(/#\/requests\//);
+  expect(await linked(keys.item)).toEqual([{ title: 'Nickel strip', status: 'Draft', subsystem: keys.subsystem }]);
+
+  // no part linked: as easy, with a blank line
+  await open(page, `/projects/#/projects/item/${keys.bare}`, '[data-order-part]');
+  await page.locator('[data-order-part]').click();
+  await expect(page.locator('[data-for-item]')).toContainText('Clean the bench');
+  await expect(box('justification')).toHaveValue('For Clean the bench.');
+  await expect(box('subsystem')).toHaveValue(keys.subsystem);
+  await expect(cell('item_name')).toHaveValue('');
+  await box('title').fill('Wipes');
+  await cell('item_name').fill('Wipes');
+  await page.locator('[data-submit="draft"]').click();
+  await expect(page).toHaveURL(/#\/requests\//);
+  expect((await linked(keys.bare)).map((r) => r.title)).toEqual(['Wipes']);
+  // an ordinary new request knows nothing of it
+  await open(page, '/orders/#/new', '#request-form');
+  await expect(page.locator('[data-for-item]')).toHaveCount(0);
+  await expect(box('title')).toHaveValue('');
+  expect(problems).toEqual([]);
+});

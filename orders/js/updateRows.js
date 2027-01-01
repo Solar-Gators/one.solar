@@ -45,13 +45,14 @@ function wordsOf(r) {
     case 'cancelled': return [f ? `${f} cancelled it` : "It's cancelled", r.note];
     case 'moved': return [f ? `${f} moved it` : 'It moved', r.note];
     case 'asked': return [`${some} asks if you're coming`, ''];
+    case 'part_here': return [`${r.part.what} ${r.part.several ? 'are' : 'is'} here${r.part.amount || r.part.place ? ':' : ''}`, [r.part.amount, r.part.place && `in ${r.part.place}`].filter(Boolean).join(', ')];
     case 'paid_back': return [r.title, ''];
     case 'follow_up': return ["You're the lead now", String(r.note || '').replace(t.who || '\0', f)];
     default: return [aboutIt(r).replace(/holding up it\b/, 'holding it up'), ''];
   }
 }
 /** The small icon on a face, or the one alone when nobody did it (look.js kindTile). */
-const markOf = (r) => (r.thing?.did === 'Ordered' ? 'purchase' : null);
+const markOf = (r) => (r.thing?.did === 'Ordered' ? 'purchase' : r.kind === 'part_here' ? 'part' : null);
 
 function plain(r) {
   const t = r.thing || {};

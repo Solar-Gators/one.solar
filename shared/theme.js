@@ -36,18 +36,29 @@
       s.setProperty('--orange', a); s.setProperty('--orange-dark', d); s.setProperty('--focus', a + '55'); s.setProperty('--uf-orange', a);
     }
   } catch (e) {}
-  // An app's page says "Loading…" until its code is here (<p class="first-load">). On a slow connection say so, and
-  // offer Reload; straight away if the code can't be fetched at all.
-  var failed = false;
+  // An app's page says "Loading…" until its code is here (<p class="first-load">). If that takes long, or can't work, say
+  // so and offer Reload, which asks for the page's files again: right after a release the browser can still have old ones.
+  var says = '';
   function slow() {
     var p = document.querySelector('.first-load');
     if (!p) return;
-    p.innerHTML = (failed ? 'one.solar didn’t finish loading. Check your connection, then reload.' : 'Still loading. Your connection looks slow.')
-      + ' <button type="button" class="btn btn-sm">Reload</button>';
-    p.querySelector('button').onclick = function () { location.reload(); };
+    p.innerHTML = (says || 'Still loading. Reload to try again.') + ' <button type="button" class="btn btn-sm">Reload</button>';
+    p.querySelector('button').onclick = function () {
+      this.disabled = true;
+      var go = function () { location.reload(); };
+      setTimeout(go, 8000);
+      Promise.all(performance.getEntriesByType('resource').map(function (r) {
+        return r.name.indexOf(location.origin + '/') === 0 && /\.(js|css)$/.test(r.name.split('?')[0]) ? fetch(r.name, { cache: 'reload' }).catch(function () {}) : 0;
+      })).then(go);
+    };
   }
   setTimeout(slow, 8000);
-  addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') { failed = true; slow(); } }, true);
+  addEventListener('error', function (e) {
+    if (e.error instanceof SyntaxError) says = 'one.solar was just updated. Reload to open the new version.';   // old and new files don't fit
+    else if (e.target && e.target.tagName === 'SCRIPT') says = 'one.solar didn’t finish loading. Check your connection, then reload.';
+    else return;
+    slow();
+  }, true);
   // The sidebar frame (shared/frame.js) only mounts once sign-in is checked. If this device was signed in last time
   // (localStorage "onesolar:framed", set by mountFrame), draw its outline now so pages don't flash the old top bar.
   // osBootDone() takes it away: frame.js calls it when the real sidebar is up, the router when you turn out signed out.

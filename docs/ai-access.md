@@ -129,6 +129,7 @@ The first app behind them. Every rule about who may look, change, give access or
 - **Names:** `workbench_…` for Spaces and items, `inbox_…`, `my_week`, `first_week`, and `record_…`, `watching`, `recently_deleted` for what every app has. `workbench_item`, `workbench_items`,
   `workbench_create_items` and `workbench_change_item` are the fuller versions of `get_item`, `list_items`, `create_item` and `update_item`.
 - **The everyday tools**: `update_item` also takes priority, stuck, steps and labels, `get_item` says what an item waits on, and `list_items` says which states there are when one is asked for that nobody has.
+- **Stuck, and asking somebody:** `workbench_ask_help` (195) is the page's "Who can help?". The question is in the other person's `inbox_waiting`, and a `comment` of theirs on the item answers it.
 - **Asked for, or decided:** an AI may ask for an approval (`ask_approval`), never when its person could give it themselves. Approving, access, settings, deleting and more than 25 items at once wait for the person.
 - **On the confirm page**: every field the AI passes is there in full, with what is there now, or it is refused. `tests/aiWorkbench.test.mjs` tries each field of each prepared ability; a new ability or field needs a line there.
 - **Many at once**: the page lists which items stay as they are and why (`ai_work_cannot`). If the change itself refuses any other, nothing is changed.

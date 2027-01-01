@@ -13,6 +13,7 @@
     "test": "node tests/run-all.mjs",
     "workbench:practice": "node tools/workbench-practice.mjs",
     "schema": "node tools/schema-docs.mjs",
+    "function": "node tools/function.mjs",
     "migration": "node tools/number-migrations.mjs",
     "test:db": "node tests/run-all.mjs --db",
     "test:import": "node tests/sheetImport.test.mjs",

@@ -12,9 +12,9 @@ import { easyMoves, press, undoMove, notSaved } from './easyMoves.js';
 const FIRST = 3;
 const FOUND = 8;
 
-export async function askWorkingOn(tick) {
+export async function askWorkingOn(tick, eventId) {
   const { items } = await pm.search({ filter: { all: [{ f: 'owner', v: 'me' }, { f: 'category', op: 'ne', v: 'done' }] }, sort: 'due', limit: 100 });
-  if (!items.length) return;
+  if (!items.length) return import('./views/events/jobs.js').then((m) => m.offerJobs(tick, eventId));   // nothing of their own: a job for today
   const can = await easyMoves(pm.rpc, { ids: items.map((i) => i.id) });
   const list = items.map((i) => can.get(i.key)).filter((m) => m && !m.process && (m.start || m.category === 'doing'));
   if (!list.length || !tick.isConnected) return;
