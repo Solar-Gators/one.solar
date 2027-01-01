@@ -5,7 +5,7 @@
  *   node tests/inventorySimple.test.mjs
  */
 import assert from 'node:assert/strict';
-import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, placeCode, orderedThatFit } from '../orders/js/inventory/simple.js';
+import { isChemical, soundsLikeChemical, guessUnit, plainQty, takeFrom, putInto, oneLess, forecast, roughly, level, matchLine, unitsPer, datedLot, typedAddress, typedBefore, placeCode, orderedThatFit } from '../orders/js/inventory/simple.js';
 import { PRESETS, presetsLeft, presetNamed } from '../orders/js/inventory/presets.js';
 
 let passed = 0;
@@ -104,6 +104,14 @@ test('packs: the line\'s own link, else the pack size saved with the part number
   assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'a'), 50);
   assert.equal(unitsPer({ link: { item_id: 'a', units_per: 50 } }, 'c'), 1);
   assert.equal(unitsPer({}, 'a'), 1);
+});
+
+test('More details: what was typed in the short form goes along, and nothing that is empty', () => {
+  const typed = { name: 'Brake fluid & more', qty: '3', unit: 'can', place: '', expires: '2028-01-01', chem: true, other: 'x' };
+  const to = typedAddress(typed);
+  assert.match(to, /^#\/inventory\/items\/new\/details\?/);
+  assert.deepEqual(typedBefore(new URLSearchParams(to.split('?')[1])), { name: 'Brake fluid & more', qty: '3', unit: 'can', expires: '2028-01-01', chem: '1' });
+  assert.equal(typedAddress({ name: ' ' }), '#/inventory/items/new/details');
 });
 
 test('words, units, lots and place codes', () => {

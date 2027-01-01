@@ -6,10 +6,10 @@ Usage: [docs/inventory.md](../../../../docs/inventory.md). Database:
 | File | What it is |
 | --- | --- |
 | `shelf.js` | The first page: what we have, − and +. For someone in the shop with a phone; keep it simple |
-| `arrive.js`, `place.js`, `itemDialog.js` | "It arrived"; "Where does it go?"; the short Add / Edit item form |
+| `arrive.js`, `place.js`, `itemDialog.js` | "It arrived"; "Where does it go?"; the short Add / Edit item form, opened from every page (`new.js` for `#/inventory/items/new`) |
 | `firstCount.js`, `presetList.js` | Count a shelf; making one of last time's items |
 | `tools.js` | The list of detailed pages below |
-| `dashboard.js`, `items.js`, `item.js`, `itemForm.js`, `location.js` | Overview; the catalog; one item; its full form; one place |
+| `items.js`, `item.js`, `itemForm.js`, `location.js` | The catalog; one item; its full form ("More details" when adding); one place |
 | `receive.js`, `restock.js` | Receiving orders line by line; low stock → a draft request in Orders |
 | `counts.js`, `activity.js`, `history.js`, `reports.js`, `seasonDates.js`, `exporting.js` | Cycle counts; every change with Undo; usage; downloads |
 | `labels.js`, `scan.js` | QR labels |

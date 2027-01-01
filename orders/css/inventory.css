@@ -14,11 +14,6 @@
 .inv-filters input[type="search"] { flex: 1 1 220px; min-width: 0; }
 .inv-filters select { flex: 0 1 auto; max-width: 100%; }
 
-/* Tiles are links */
-a.inv-tile { text-decoration: none; color: inherit; }
-a.inv-tile:hover { background: var(--surface-2); }
-.inv-tile.is-bad strong { color: var(--red); }
-
 /* Item summary and big buttons (a scanned label lands here, often on a phone) */
 .inv-head h1 .os-tile { margin-right: 12px; }
 .part-place { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: inherit; }
@@ -355,30 +350,14 @@ span.count-still { color: var(--muted); font-size: 13px; text-align: center; }
 }
 /* Inventory's tables: the item keeps a readable width; when the rest doesn't fit beside it, or on a phone, each row is a card (ui.js fitTables) */
 @media (min-width: 641px) { .table.request-cards:not(.is-stacked) td.cell-primary:is(:has(> a[href*="/inventory/"]), [data-label="Line"]) { min-width: 190px; } }
-.inv-all { display: flex; align-items: center; gap: 8px; margin: 0; }
-.inv-all span { display: none; }
 @media (max-width: 640px) {
   .table.stack-mobile.request-cards td.row-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
   .table.stack-mobile.request-cards td.row-acts:not(:has(button)) { display: none; }
   .table.stack-mobile.request-cards td[data-label="Item in Inventory"] { grid-column: 1 / -1; }
-  .table.stack-mobile.request-cards.inv-low thead, .table.stack-mobile.request-cards.inv-low thead tr, .table.stack-mobile.request-cards.inv-low thead th:first-child { display: block; }
-  .table.stack-mobile.request-cards.inv-low thead th:not(:first-child) { display: none; }
-  .table.stack-mobile.request-cards.inv-low tbody tr { position: relative; }
-  .table.stack-mobile.request-cards.inv-low td.inv-pick { position: absolute; top: 12px; right: 14px; width: auto; }
-  .table.stack-mobile.request-cards.inv-low td.cell-primary { padding-right: 36px; }
-  .table.stack-mobile.request-cards .inv-all span { display: inline; }
 }
 .table.stack-mobile.request-cards.is-stacked td.row-acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .table.stack-mobile.request-cards.is-stacked td.row-acts:not(:has(button)) { display: none; }
-.table.stack-mobile.request-cards.is-stacked.inv-low thead, .table.stack-mobile.request-cards.is-stacked.inv-low thead tr, .table.stack-mobile.request-cards.is-stacked.inv-low thead th:first-child { display: block; }
-.table.stack-mobile.request-cards.is-stacked.inv-low thead th:not(:first-child) { display: none; }
-.table.stack-mobile.request-cards.is-stacked.inv-low tbody tr { position: relative; }
-.table.stack-mobile.request-cards.is-stacked.inv-low td.inv-pick { position: absolute; top: 12px; right: 14px; width: auto; }
-.table.stack-mobile.request-cards.is-stacked.inv-low td.cell-primary { padding-right: 36px; }
-.table.stack-mobile.request-cards.is-stacked .inv-all span { display: inline; }
 .table.stack-mobile.request-cards.is-stacked.inv-items tbody tr[data-href] { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); }
-.inv-low td .muted.small, .inv-low .chip { white-space: nowrap; }
-.inv-low:not(.is-stacked) td.cell-primary:has(> a) { min-width: 150px; }
 .table.stack-mobile.request-cards.is-stacked td[data-label="Item in Inventory"] { grid-column: 1 / -1; }
 /* Receive: a long part name goes on more lines */
 

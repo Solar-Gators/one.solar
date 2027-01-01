@@ -1,5 +1,5 @@
 /**
- * Activity: every stock change, newest first, filtered by item, location, kind and dates, with Undo where
+ * History: every stock change, newest first, filtered by item, location, kind and dates, with Undo where
  * allowed and an Excel download of the whole range. History is permanent: an undo is a new entry.
  */
 import { esc, takeFlash } from '../../ui.js';
@@ -20,7 +20,7 @@ export async function renderInvActivity(el, ctx) {
   const history = await loadHistory(Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit);
   const items = b.items.filter((i) => i.status !== 'archived' || i.id === f.itemId);
 
-  el.innerHTML = `${takeFlash()}${header('Activity', 'Every change to stock. Nothing is ever deleted: an undo is a new entry that puts it back.',
+  el.innerHTML = `${takeFlash()}${header('History', 'Every change to stock. Nothing is ever deleted: an undo is a new entry that puts it back.',
     '<button type="button" class="btn" data-download>Download Excel</button>')}
     <form class="toolbar inv-filters" data-filters>
       <select name="item" aria-label="Item"><option value="">All items</option>${items.map((i) => `<option value="${esc(i.id)}" ${i.id === f.itemId ? 'selected' : ''}>${esc(i.name)} (${esc(i.sku)})</option>`).join('')}</select>

@@ -1,7 +1,7 @@
 /**
  * Inventory pages: what they share. The base data (items with totals, locations, units, categories, CE divisions
  * and subsystems) is loaded once and kept until something changes; the quick-action dialogs (Use, Put back,
- * Receive, Move, Set aside, Release, Correct) are the same everywhere: item page, location page, scan, dashboard.
+ * Receive, Move, Set aside, Release, Correct) are the same everywhere: item page, location page, scan.
  */
 import { auth } from '../../auth.js';
 import { esc, errorBox } from '../../ui.js';
@@ -116,7 +116,7 @@ export function attributionFields(b, pick = {}, { prefix = 'att' } = {}) {
       </select></div>
     <div class="field"><label for="${prefix}-subsystem">Subsystem</label>
       <select id="${prefix}-subsystem" data-att-subsystem></select>
-      <div class="hint">${divisions.length ? '' : 'No CE divisions yet: an inventory manager adds them in Setup. Until then pick General shop.'}</div></div>
+      <div class="hint">${divisions.length ? '' : 'No CE divisions yet: an Admin adds them in Admin → Divisions &amp; subsystems. Until then pick General shop.'}</div></div>
   </div>`;
 }
 
@@ -205,7 +205,7 @@ export function formDialog({ title, body, submit = 'Save', cancel = 'Cancel', on
       }
     };
     dialog.showModal();
-    onOpen?.(form);
+    onOpen?.(form, (value) => ((result = value), dialog.close()));   // (the form, how to close it early with an answer)
     form.querySelector('input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea')?.focus();
   });
 }
@@ -389,7 +389,7 @@ export async function stockDialog(kind, b, ctx) {
       body: () => `${pickFrom('available', 'From')}${amountField(b, item, { label: 'How many are you taking?' })}
         ${WORK_PERMS.some((p) => auth.can(p)) ? workField : ''}
         <div data-for><p class="sub-label">What's it for?</p>${attributionFields(b, ctx.prefs || {})}</div>
-        <div class="field"><label for="a-project">What it's for <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
+        <div class="field"><label for="a-project">In a few words <span class="muted">(optional)</span></label><input id="a-project" name="project" maxlength="120" value="${esc(ctx.prefs?.project || '')}"></div>${note}`,
       open: (f) => {
         readAttr = bindAttribution(f, b, ctx.prefs || {});
         f.from?.addEventListener('change', () => suggest(f, work?.still));

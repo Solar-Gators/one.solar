@@ -1,7 +1,7 @@
 /**
  * Inventory's first page: what we have, with big − and + buttons. Made for someone in the shop with a phone and no
  * time: one tap takes one out, one tap puts one in, Undo fixes a slip. What's low or out comes first, and orders on
- * their way are above it: what arrived first, the rest folded to one line. The detailed tools (lots, moves, counts, reports) are on the other tabs.
+ * their way are above it: what arrived first, the rest folded to one line, then batches that expire or aren't good. The detailed tools (lots, moves, counts, reports) are on the other tabs.
  */
 import { esc, fmtDate, listDate, takeFlash, moreMenu, softReads } from '../../ui.js';
 import { toast } from '../../../../shared/toast.js';
@@ -16,7 +16,7 @@ import { placesOf, drawingSvg } from '../../inventory/places.js';
 import { loadBase, invalidate, header, needsDatabase, itemHref, can, formDialog, newOpId, shortList, shortListClicks, attributionFields, bindAttribution, myStart } from './kit.js';
 import { matches } from './items.js';
 import { askPlace } from './place.js';
-import { addItemDialog, editItemDialog } from './itemDialog.js';
+import { addHere, editItemDialog } from './itemDialog.js';
 import { arriveDialog, arrivedMessage } from './arrive.js';
 import { confirmRestock } from './restock.js';
 import { presetsLeft } from '../../inventory/presets.js';
@@ -100,6 +100,19 @@ export async function renderInvShelf(el, ctx) {
     return `<details class="shelf-wait"><summary><h2>On the way <span>${rows.length} orders${rows[0].ordered_on ? `, the oldest from ${listDate(rows[0].ordered_on)}` : ''}</span></h2></summary>${list}</details>`;
   };
 
+  /** Batches that expired, expire soon or aren't good: up to three in view, like the orders. */
+  const batches = b.overview.lots || [];
+  const batchesBox = () => {
+    if (!batches.length) return '';
+    const row = (l) => {
+      const i = b.itemById.get(l.item_id);
+      return `<li><div><strong><a href="${itemHref(l.item_id)}">${esc(i?.name || 'Item')}</a></strong><div class="muted small">${esc(plainQty(l.qty, i?.unit))}</div></div>
+        <span class="chip chip-tone tone-${l.problem ? 'red' : 'amber'}">${esc(l.problem ? l.problem.replace(/\d{4}-\d\d-\d\d/, fmtDate) : `${l.expires_on ? 'expires' : 'test again by'} ${fmtDate(l.expires_on || l.retest_on)}`)}</span></li>`;
+    };
+    const head = `<h2>Batches to check <span>${batches.length}</span></h2>`, list = `<ul>${batches.map(row).join('')}</ul>`;
+    return batches.length <= 3 ? `<section class="shelf-wait" data-batches>${head}${list}</section>` : `<details class="shelf-wait" data-batches><summary>${head}</summary>${list}</details>`;
+  };
+
   let view = ctx.params.query?.get('show') || '';
   if (!['chem', 'low', 'all'].includes(view)) { try { view = localStorage.getItem(VIEW) || ''; } catch { view = ''; } }
   if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
@@ -110,7 +123,7 @@ export async function renderInvShelf(el, ctx) {
   el.innerHTML = `${takeFlash()}<div data-made></div>${header(appTitle('inventory', 'Inventory'), '',
     `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
-    ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}
+    ${orders.size || batches.length ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}${batchesBox()}</div>` : ''}
     ${!items.length && can.receive() ? `<section class="card shelf-start"><h2>Set up the inventory</h2>
       <p>The ${presetsLeft([]).length} things from last time are ready to go. Walk around with your phone and type how many there are of each.</p>
       <a class="btn btn-lg" href="#/inventory/first-count">Start with last time's list</a></section>` : ''}
@@ -416,12 +429,13 @@ export async function renderInvShelf(el, ctx) {
   };
 
   draw();
-  el.querySelector('[data-new]')?.addEventListener('click', async () => {
-    const r = await addItemDialog(b);
-    if (!r) return;
-    await refresh(ctx);
-    toast(`${r.name} added to inventory.`);
-  });
+  el.querySelector('[data-new]')?.addEventListener('click', () => addHere(b, {}, () => refresh(ctx)));
+  if (ctx.params.adding) {   // #/inventory/items/new, from any page: the form over the first page, which is where closing it leaves them
+    const start = ctx.params.query;
+    ctx.params = { ...ctx.params, adding: false, query: new URLSearchParams() };
+    history.replaceState(history.state, '', '#/inventory');
+    addHere(b, { name: start?.get('name') || '', mpn: start?.get('mpn') || '', qty: start?.get('qty') || 1 }, () => refresh(ctx));
+  }
   /** The search is in the address, so it's still there after an item is changed, or on the way back. */
   const keepAddress = (back = false) => {
     const p = new URLSearchParams(ctx.params.query);

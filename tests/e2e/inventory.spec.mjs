@@ -67,7 +67,7 @@ test.describe('inventory', () => {
   });
 
   test('make an item; receive 100 into Cabinet A; use 20 for Battery; move 30 to Cabinet B', async () => {
-    await open(page, '/inventory/#/inventory/items/new', '#i-name');
+    await open(page, '/inventory/#/inventory/items/new/details', '#i-name');
     await page.fill('#i-name', ITEM);
     await page.fill('#i-mpn', '91292A112');
     await page.fill('#i-rp', '40');
@@ -316,6 +316,29 @@ test.describe('inventory', () => {
     const [req] = await sql(page, 'select status from requests where id = $1', [id]);
     expect(req.status).toBe('Received');
     await expect(page.locator('[data-arrived]')).toHaveCount(0);
+  });
+
+  test('the same short form from every way in; More details takes along what was typed; old addresses still open', async () => {
+    await open(page, '/inventory/#/inventory/items', '.inv-items');
+    await createFromMenu(page, '#/inventory/items/new');
+    await dialog(page).locator('#x-name').fill('Brake fluid');
+    await dialog(page).locator('#x-qty').fill('3');
+    await dialog(page).getByRole('button', { name: 'Cabinet B', exact: true }).click();
+    await dialog(page).getByRole('button', { name: 'More details' }).click();
+    await expect(page.locator('#i-name')).toHaveValue('Brake fluid');
+    await page.fill('#i-mpn', 'DOT-4');
+    await page.getByRole('button', { name: 'Add item' }).click();
+    await expect(page.locator('h1')).toContainText('Brake fluid');
+    const now = () => sql(page, `select i.mpn, l.code, sum(s.qty)::float8 q from inventory_items i join inventory_stock s on s.item_id = i.id join inventory_locations l on l.id = s.location_id where i.name = 'Brake fluid' group by 1, 2`);
+    expect(await now()).toEqual([{ mpn: 'DOT-4', code: 'CAB-B', q: 3 }]);
+
+    await open(page, '/inventory/#/inventory/items/new?name=Shim&qty=0', '.inv-dialog');
+    await expect(dialog(page).locator('#x-name')).toHaveValue('Shim');
+    await expect(dialog(page).locator('#x-qty')).toHaveValue('0');
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(/#\/inventory$/);
+    await open(page, '/inventory/#/inventory/overview', '.shelf');
+    await expect(page).toHaveURL(/#\/inventory$/);
   });
 
   test('+ Add item and Edit on the main page; "Mark as received" from the list of requests', async () => {

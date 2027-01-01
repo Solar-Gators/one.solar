@@ -10,6 +10,7 @@ import { listBar, bindListBar, setListCount } from '../../listBar.js';
 import { bindPeek } from '../../peek.js';
 import { downloadWorkbook, catalogSheet, stockSheet, lowStockSheet, fileDate } from './exporting.js';
 import { setLabelSelection } from './labels.js';
+import { addHere } from './itemDialog.js';
 
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -41,7 +42,7 @@ export async function renderInvItems(el, ctx) {
   ];
   const values = { category: state.category, location: state.location, show: state.show === 'active' ? '' : state.show };
   el.innerHTML = `${takeFlash()}${header('Items', 'Everything the shop keeps, and how much of it there is.',
-    `${can.receive() ? '<a class="btn" href="#/inventory/items/new" data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">Add an item</a>' : ''}
+    `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}
      ${moreMenu(['<button type="button" data-download>Download Excel</button>', '<button type="button" data-labels>Print labels</button>'])}`)}
     ${listBar({ q: state.q, placeholder: 'Search name, code, part number…', filters, values })}
     <div data-list></div>`;
@@ -76,7 +77,7 @@ export async function renderInvItems(el, ctx) {
           <td class="num" data-label="On hand">${esc(qty(i.on_hand, i))}${Number(i.quarantined) ? `<div class="muted small">${esc(qty(i.quarantined, i))} set aside</div>` : ''}</td>
           <td class="num" data-label="Places">${i.locations}</td>
           <td data-label="State">${stateChip(i)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<p class="empty">${b.items.length ? 'No items match.' : `No items yet.${can.receive() ? ' <a href="#/inventory/items/new">Add the first one</a>' : ''}${can.manage() ? ', or <a href="#/inventory/setup/import">import a spreadsheet</a>' : ''}.`}</p>`;
+      : `<p class="empty">${b.items.length ? 'No items match.' : `No items yet.${can.receive() ? ' <button type="button" class="link-btn" data-new>Add the first one</button>' : ''}${can.manage() ? ', or <a href="#/inventory/setup/import">import a spreadsheet</a>' : ''}.`}</p>`;
   };
   draw();
 
@@ -95,6 +96,7 @@ export async function renderInvItems(el, ctx) {
   } });
   bindPeek(el.querySelector('[data-list]'), { ctx });   // a click opens the item beside the list
   el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-new]')) return addHere(b, {}, ctx.rerender);
     const row = e.target.closest('tr[data-href]');
     if (row && !e.target.closest('a, button, input')) location.hash = row.dataset.href;
   });

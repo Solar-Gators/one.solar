@@ -63,8 +63,8 @@ export function suggestedOrder(item) {
   return Math.max(Math.ceil(need), 1);
 }
 
-/** Needs attention on the dashboard: low or out, and not already covered by what's ordered. */
-export const needsReorder = (item) => ['low', 'out'].includes(stockState(item).key) && item.reorder_point !== null && item.reorder_point !== undefined;
+/** What everything on the shelves is worth: an estimate, from each item's unit cost. */
+export const stockValue = (items) => items.filter((i) => i.status !== 'archived').reduce((n, i) => n + (Number(i.on_hand) || 0) * (Number(i.unit_cost) || 0), 0);
 
 /** The page addresses a QR label points at. They use the record's id, so renaming or re-coding never breaks a label. */
 export function inventoryLink(base, kind, id) {
