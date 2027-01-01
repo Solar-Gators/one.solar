@@ -165,6 +165,20 @@ await test('a version from before push keeps push, its words and the messages th
   assert.deepEqual([v.enabled, v.push, v.pushTexts, v.events.event_poll, v.events.submitted, v.templates.event_poll, v.templates.approved.subject],
     [false, { on: true }, now.pushTexts, { email: false, teams: false }, { email: true, teams: false, push: true }, event_poll, 'Old']);
 });
+await test('push starts on, and stays on when a version from before it goes back; a page that was open then can not save over it', async () => {
+  const first = (await one("select id::int as id, value from settings_history where key = 'notifications' and not value ? 'push' order by id desc limit 1"));
+  const { push, pushTexts, ...rest } = await value('notifications');
+  await set('notifications', { ...rest, push: { on: true } });   // as 189 leaves it
+  const opened = (await one("select updated_at::text as at from app_settings where key = 'notifications'")).at;
+  await back(admin, first.id);
+  const v = await value('notifications');
+  assert.deepEqual([v.push, ['submitted', 'event_reminder', 'event_schedule'].map((k) => v.events[k].push)], [{ on: true }, [true, true, true]]);
+  const other = await t.person('Ola Other', ['member', 'admin']);
+  await assert.rejects(t.by(other, 'update_settings_checked', 'notifications', { ...rest, push: { on: false } }, opened), /changed|reload/i);
+  assert.deepEqual((await value('notifications')).push, { on: true });
+  await back(admin, await version('notifications', { ...v, push: { on: false } }));   // it had a switch of its own: as it was
+  assert.deepEqual((await value('notifications')).push, { on: false });
+});
 await test('parts that came later stay; parts taken out on purpose, and the empty start, are standard again', async () => {
   const signIn = { title: 'Hello' }, mail = '11111111-2222-3333-4444-555555555555.png';
   const now = { accent: '#112233', logo: 'data:a', logoMail: mail, signIn, helpText: 'Help' };

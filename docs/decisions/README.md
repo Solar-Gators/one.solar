@@ -22,7 +22,7 @@ Choices that last, and why they were made, so nobody has to guess or argue them 
 | 16 | [The car's wiring is kept in one.solar, and editing it needs access](016-wiring-in-the-database.md) | December 2026 |
 | 17 | [Four levels in a Space, and Spaces are archived, never deleted](017-four-levels-in-a-space.md) | December 2026 |
 | 18 | [What people buy at a competition is a request that's already paid](018-bought-at-a-competition.md) | December 2026 |
-| 19 | [Push notifications, off until an Admin turns them on](019-push-notifications.md) | December 2026 |
+| 19 | [Push notifications, on for the team, and each person turns them on for their own devices](019-push-notifications.md) | December 2026 |
 
 **Adding one:** the next number, and the same four parts (title, when, why, what it means). Write one when a choice would
 surprise a newcomer, or when undoing it would be costly. This repository is public: leave out names, amounts, who has which

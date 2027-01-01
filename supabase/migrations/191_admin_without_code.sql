@@ -362,9 +362,9 @@ end $patch$;
 update public.permissions set description = 'Logo, banner, home screen, Help text, request lists, colors and Excel files.' where key = 'site.customize';
 update public.permissions set description = 'Change the eval forms.' where key = 'evals.templates';
 
--- The page has been called "Alumni page" for a while. Only the text as it came (052): one that somebody wrote stays.
-update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,subject}', '"Alumni page: {what}"') where key = 'notifications' and value #>> '{templates,sgaa_message,subject}' = 'Alumni hub: {what}';
-update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,body}', to_jsonb(replace(value #>> '{templates,sgaa_message,body}', 'on the alumni hub.', 'on the Alumni page.')))
+-- The page has been called "Alumni page" for a while. Only the text as it came (052): one that somebody wrote stays. By nobody, as in 189: a page that was open can't save over it.
+update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,subject}', '"Alumni page: {what}"'), updated_at = now(), updated_by = null where key = 'notifications' and value #>> '{templates,sgaa_message,subject}' = 'Alumni hub: {what}';
+update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,body}', to_jsonb(replace(value #>> '{templates,sgaa_message,body}', 'on the alumni hub.', 'on the Alumni page.'))), updated_at = now(), updated_by = null
   where key = 'notifications' and replace(value #>> '{templates,sgaa_message,body}', E'\r', '') = replace('Hi {first_name}, {from_name} ({from_kind}) sent you a message on the alumni hub.
 About: {need}
 {details}

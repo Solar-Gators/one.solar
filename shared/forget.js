@@ -19,6 +19,8 @@ const LISTS = [
   'onesolar:trips',     // trip-open.js: the competitions that are open
   'onesolar:groups',    // my-groups.js: their own groups in the side menu
   UNSENT,               // trip-open.js: how many purchases aren't sent yet; they are in bought-store.js
+  'onesolar-push-shown',    // push.js: "Get a reminder on this phone?" was shown here
+  'onesolar-push-wanted',   // push.js: they pressed Turn on before it could be
   'onesolar:logos',     // logos.js: the names and logos they may see; the pictures are LOGO below
 ];
 const LOGO = 'onesolar:logo:';

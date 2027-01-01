@@ -330,15 +330,16 @@ needs the schedule in step 3. Every other message goes out at once, as before.
 
 They need no account, no key to copy and no secret: the sender makes its signing key the first time it runs and keeps it in the database (`push_keys`, which no person and no AI can read). It's part of the encrypted nightly backup, so a restored site keeps its devices, and a restored **test copy** could message them: [RECOVERY.md → Restoring](RECOVERY.md#restoring), step 4, says what to empty first.
 
-**After the update that brings them (189)** there is nothing to do: the GitHub integration runs the database update and deploys the sender by itself (*Automatic* above). Only if it's off or its run failed: put the new `index.ts` in by hand, as in step 1. Until the new sender is there, email and Teams go on as before and a push waits.
+**After the update that brings them (189)** there is nothing to do: the GitHub integration runs the database update and deploys the sender by itself (*Automatic* above). Only if it's off or its run failed: put the new `index.ts` in by hand, as in step 1. Until the new sender is there, email and Teams go on as before, and nobody is asked. Someone who presses **Turn on** in those minutes is told that it turns on by itself a little later: the key comes with the sender's first run.
 
-**Try it before the team gets it.** While **Push notifications** is off in Admin → Notifications, only Admins see it:
+**They are on for the team from the start** (if **Send notifications** is on), with requests to approve, event reminders and shifts ticked. Nobody gets one until they press **Turn on** for a phone or computer of their own; they are asked once, when it helps.
+
+**Try it on your own devices:**
 1. On each phone or computer you want to try: open **My account**, scroll to **Notifications**, and press **Turn on**. On an iPhone or iPad first put one.solar on the Home Screen (the page shows how, with pictures) and do it in there.
 2. **Admin → one.solar → Notifications → Try it → Push.** Every device of yours gets "It works". Tap it: My account opens.
 3. Lock the phone and send another one, to see what shows on a locked screen.
-4. Turn the switch on and **Save**. Nobody gets a push until they turn it on for a device of their own; they are asked once, when it helps.
 
-To stop all of them, turn the switch off. People keep their devices for when it's turned on again.
+To stop all of them, turn **Push notifications** off in Admin → Notifications and **Save**. What was waiting isn't sent, and only Admins still see it in My account and can test it. People keep their devices for when it's turned on again.
 
 - **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added. About an item in a Space only some people may open, it's always "You have an update in Workbench".
 - **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself, and so is one where its person hasn't opened one.solar for 60 days; My account offers it again there.

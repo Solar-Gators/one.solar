@@ -13,6 +13,7 @@ import { appUrl } from './onesolar.js';
 import { device, deviceName, installApp, installed, thisOne, unblock } from './install.js';
 
 const KEPT = 'onesolar-push';   // localStorage: whose device this is, its address and when that was last looked at
+const WANTED = 'onesolar-push-wanted';   // localStorage: who pressed Turn on while there was no key yet (the minutes after the update)
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let db = null, uid = null, key = '';
 
@@ -44,6 +45,7 @@ const text = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/
 async function save(sub) {
   await call('push_add_device', { p_endpoint: sub.endpoint, p_p256dh: text(sub.getKey('p256dh')), p_auth: text(sub.getKey('auth')), p_name: deviceName() });
   keep({ who: uid, at: sub.endpoint, looked: Date.now() });
+  wanted('');
   await tellWorker(uid);
 }
 async function subscribe() {
@@ -58,6 +60,7 @@ export function startPush(client, person) {
   db = client;
   uid = person || null;
   const k = kept();
+  if (!k && uid && supported() && wanted() === uid) finishWanted();
   if (!k || !supported()) return;
   if (!uid) { tellWorker(''); return; }   // the session ran out: no more words on this screen until they sign in again
   if (k.who !== uid) { dropHere(); return; }   // a shared computer: the last person's messages stop here
@@ -74,6 +77,22 @@ export function startPush(client, person) {
     await save(sub);
   })().catch(() => {});
 }
+const wanted = (v) => { try { if (v === '') localStorage.removeItem(WANTED); else if (v) localStorage.setItem(WANTED, v); return localStorage.getItem(WANTED); } catch { return null; } };
+/** They said yes before the sender had made its key: it turns on by itself once it has, on this page or the next one. */
+async function finishWanted() {
+  const who = uid;
+  try {
+    if (Notification.permission !== 'granted') { wanted(''); return; }
+    key = (await call('push_state', { p_endpoint: '' })).key || '';
+    if (key && uid === who && wanted() === who && !kept()) await save(await subscribe());
+  } catch { /* My account still has Turn on */ }
+  if (!key && uid === who && wanted() === who) setTimeout(finishWanted, 300_000);
+}
+/** The sender makes its key when it runs: ask it to, without waiting long. One from before the update just sends what waits. */
+const askForKey = async () => {
+  try { await Promise.race([db.functions.invoke('send-notifications', { body: {} }), new Promise((ok) => setTimeout(ok, 8000))]); } catch { /* the schedule runs it too */ }
+  return (await call('push_state', { p_endpoint: '' })).key || '';
+};
 /** Only in this browser: the sender finds out by itself that the device is gone. */
 async function dropHere() {
   keep(null);
@@ -94,7 +113,12 @@ export async function pushHere() {
 export async function turnOnHere() {
   if (await Notification.requestPermission() !== 'granted') return 'no';
   if (!key) key = (await call('push_state', { p_endpoint: '' })).key || '';
-  if (!key) throw new Error('Push notifications aren\'t ready yet. Try again in a few minutes.');
+  if (!key) key = await askForKey();
+  if (!key) {
+    wanted(uid);
+    setTimeout(finishWanted, 60_000);
+    throw new Error('Push notifications are still being set up. They turn on here by themselves in a few minutes, or the next time you open one.solar.');
+  }
   let sub;
   try { sub = await subscribe(); } catch (err) {
     throw new Error(`This browser couldn't turn it on (${err.message}).`);
@@ -103,6 +127,7 @@ export async function turnOnHere() {
   return 'on';
 }
 export async function turnOffHere() {
+  wanted('');
   const sub = await subscribed();
   if (sub) await call('push_remove_device', { p_endpoint: sub.endpoint });
   await dropHere();
@@ -116,25 +141,31 @@ export async function forgetPush() {
 }
 
 /**
- * Asked once, right where it helps: after "Going", after taking a shift, or with a first request to approve. `team`: config.notifications.
+ * Asked once, right where it helps: after "Going", after taking a shift, or with a first request to approve. A card that stood there for
+ * three seconds counts as asked in this browser, answered or not. `team`: config.notifications. `onOpen`: nobody pressed anything, the
+ * page was only opened, so not on the first page of a visit.
  * what: 'Get a reminder on' … "this computer?". place(): the element it goes under, looked up late, since the page is often drawn again meanwhile.
  */
 let asking = false;
+/** Is this still the page a visit began with? */
+let arrived = false;
+try { arrived = !sessionStorage.getItem('onesolar-push-visit'); sessionStorage.setItem('onesolar-push-visit', '1'); } catch { /* storage blocked */ }
+globalThis.addEventListener?.('hashchange', () => { arrived = false; });
 /** Safari on an iPhone and the app on its Home Screen each have their own memory. */
 const askedHere = (now) => { try { if (now) localStorage.setItem('onesolar-push-shown', '1'); return !!localStorage.getItem('onesolar-push-shown'); } catch { return false; } };
-export async function offerPush(place, { team, event, what = 'Get a reminder on' } = {}) {
-  if (asking || !db || !team?.enabled || !team.push?.on || team.events?.[event]?.push !== true) return;
+export async function offerPush(place, { team, event, what = 'Get a reminder on', onOpen = false } = {}) {
+  if (asking || onOpen && arrived || askedHere() || !db || !team?.enabled || !team.push?.on || team.events?.[event]?.push !== true) return;
   const d = device();
-  if (supported() ? Notification.permission === 'denied' : d.os !== 'ios' || d.old || askedHere()) return;
+  if (supported() ? Notification.permission === 'denied' : d.os !== 'ios' || d.old) return;
   asking = true;
   try {
     const s = await pushHere();
-    if (!s.may || s.asked || s.here || s.devices.length || !s.mine || !place() || document.querySelector('.push-ask')) return;
+    if (!s.may || !s.key || s.asked || s.here || s.devices.length || !s.mine || !place() || document.querySelector('.push-ask')) return;
     const card = document.createElement('section');
     card.className = 'card push-ask';
     card.setAttribute('role', 'status');
     card.innerHTML = `<strong>${esc(what)} ${thisOne(d)}?</strong><span class="push-ask-do"><button type="button" class="btn btn-primary" data-yes>${s.needs === 'app' ? 'Show me how' : 'Turn on'}</button><button type="button" class="btn btn-ghost" data-no>No thanks</button></span>`;
-    card.querySelector('[data-no]').onclick = () => { card.remove(); call('push_no_thanks').catch(() => {}); };
+    card.querySelector('[data-no]').onclick = () => { askedHere(true); card.remove(); call('push_no_thanks').catch(() => {}); };
     card.querySelector('[data-yes]').onclick = async (e) => {
       if (s.needs === 'app') { askedHere(true); card.remove(); installApp(); return; }   // asked once more in the app itself, where it can be turned on
       e.target.disabled = true;
@@ -147,5 +178,6 @@ export async function offerPush(place, { team, event, what = 'Get a reminder on'
       }
     };
     place().after(card);
+    setTimeout(() => { if (card.isConnected) askedHere(true); }, 3000);
   } catch { /* an offer can wait */ } finally { asking = false; }
 }
