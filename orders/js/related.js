@@ -65,15 +65,15 @@ const APP_NAMES = { orders: 'Orders', projects: 'Workbench', inventory: 'Invento
  * [{ app, code, rel, title, meta, tone, href }] (href relative to the site, e.g. 'orders/#/requests/SG27-104').
  * The Workbench items linked to this record (kind, refId) are added here, for people who can open Workbench, and
  * "+ Link" lets them link one (the database checks they may edit that item). Nothing shows when there's nothing to
- * show and nothing they could link. Filled in after the page shows.
+ * show and nothing they could link. Filled in after the page shows. `skip`: ids of items the page shows somewhere else.
  */
-export async function relatedPanel(box, { kind, refId, rows = [], title = 'Related' } = {}) {
+export async function relatedPanel(box, { kind, refId, rows = [], title = 'Related', skip = [] } = {}) {
   if (!box) return;
   const pm = PM_PERMS.some((p) => auth.can(p));
   let work = [];
   let failed = false;
   if (pm && kind && refId) {
-    const items = await linkedProjectItems(kind, refId).catch((err) => (console.error(err), (failed = true), []));
+    const items = (await linkedProjectItems(kind, refId).catch((err) => (console.error(err), (failed = true), []))).filter((i) => !skip.includes(i.id));
     const live = items.length ? (await describeLinks(items.map((i) => ({ kind: 'item', ref_id: i.id })))).get('item') || new Map() : new Map();
     work = items.map((i) => {
       const d = live.get(i.id);
@@ -82,7 +82,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
   }
   if (!box.isConnected) return;
   const all = [...work, ...rows];
-  if (failed) againIn(box, () => relatedPanel(box, { kind, refId, rows, title }));
+  if (failed) againIn(box, () => relatedPanel(box, { kind, refId, rows, title, skip }));
   if (!all.length && !pm && !failed) {
     box.innerHTML = '';
     return;
@@ -151,7 +151,7 @@ export async function relatedPanel(box, { kind, refId, rows = [], title = 'Relat
     errorBox.textContent = '';
     try {
       unwrap(await supabase.rpc('pm_add_ref', { p_item: b.dataset.relPick, p_kind: kind, p_ref: refId, p_note: '' }));
-      relatedPanel(box, { kind, refId, rows, title });
+      relatedPanel(box, { kind, refId, rows, title, skip });
     } catch (err) {
       b.disabled = false;
       errorBox.innerHTML = `<p class="field-error">${esc(err.message)}</p>`;

@@ -38,6 +38,7 @@ const sayWhat = (page, q) => (page.items.forEach((i) => i.found && (i.found.q = 
 /** 074: { cars: filter } (the car cycles chosen at the top, cycles.js carFilter) added to the search's filter. */
 const only = ({ cars, ...p }) => (!cars ? p : { ...p, filter: { all: [...(p.filter ? [p.filter] : []), cars] } });
 const of = (table, projectId, order = 'id') => rows(() => supabase.from(table).select('*').eq('project_id', projectId).order(order).order('id'));
+const onCar = (p) => (p.program_id === undefined && !p.parent_id && pm.newCar ? { ...p, program_id: pm.newCar } : p);
 
 export const pm = {
   // ---- reading ----
@@ -97,6 +98,7 @@ export const pm = {
     return alias ? unwrap(await supabase.from('pm_items').select('*').eq('id', alias.item_id).maybeSingle()) : null;
   },
   itemsByIds: async (ids) => (ids.length ? unwrap(await supabase.from('pm_items').select('id, key, title, project_id, status_id, category, owner_id, start_date, due_date, type_id, completed_at, actual_start, estimate_hours').in('id', ids)) : []),
+  typesOf: (ids) => inParts(ids, (some) => supabase.from('pm_types').select('id, level, is_milestone').in('id', some)),
   /** What these items wait on, for a board: Map(item → titles of the unfinished ones, '' for one I can't see). known: items the page has already. */
   async waitsOn(ids, known = []) {
     const [deps, titles] = [await inParts(ids, (some) => supabase.from('pm_deps').select('from_item, to_item').in('to_item', some).order('created_at')), new Map(known.map((i) => [i.id, i]))];
@@ -223,7 +225,9 @@ export const pm = {
   // ---- items ----
   /** 074: new work is for the car chosen at the top (newCar, set by kit.js loadBase) unless it says, or has a parent (whose car it gets). */
   newCar: null,
-  createItem: (op, p) => call('pm_create_item', { p_op: op, p: p.program_id === undefined && !p.parent_id && pm.newCar ? { ...p, program_id: pm.newCar } : p }),
+  createItem: (op, p) => call('pm_create_item', { p_op: op, p: onCar(p) }),
+  /** The same, and it goes under What we agreed of an event (views/events/agreed.js). */
+  agreeWork: (op, eventId, p) => call('ev_agree_work', { p_op: op, p_event: eventId, p: onCar(p) }),
   updateItem: (id, version, p) => call('pm_update_item', { p_id: id, p_version: version, p }),
   /** For Undo after a change to several items: what they have now. `under`: with everything below them. */
   async asTheyAre(ids, under = false) {

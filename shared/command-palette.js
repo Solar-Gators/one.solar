@@ -86,6 +86,7 @@ const RECORD = {
   item: { tile: 'task', href: (id) => appUrl(`projects/#/projects/item/${encodeURIComponent(id)}`) },
   event: { tile: 'event', href: (id) => appUrl(`events/#/events/e/${encodeURIComponent(id)}`) },
   schedule: { tile: 'event', href: (id) => appUrl(`events/#/events/s/${encodeURIComponent(id)}`) },
+  decision: { tile: 'flag', href: (id, r) => appUrl(`events/#/events/e/${encodeURIComponent(r.event)}`) },
   poll: { tile: 'poll', href: (id) => appUrl(`events/#/events/poll/${encodeURIComponent(id)}`) },
   wiring: { tile: 'wiring', href: (id) => appUrl(`gatorwire/#show=${encodeURIComponent(id)}`) },
   topic: { tile: 'topic', href: (id) => appUrl(`scope-map/#/scope/map?topic=${encodeURIComponent(id)}`) },
@@ -94,7 +95,7 @@ const RECORD = {
 const OLD_NAMES = { projects: 'projects', gatorwire: 'wires wire plan plans cables plugs connectors pins harness diagram schematic' };
 const STATUS_WORD = { todo: 'To do', doing: 'In progress', done: 'Done' };
 /** The groups of what was found, in order. */
-const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Wiring', ['wiring']], ['Events', ['event', 'schedule', 'poll']], ['People', ['person']], ['Sponsors', ['sponsor']], ['CE Scope Map', ['topic']]];
+const FOUND = [['Spaces', ['project']], ['Work', ['item']], ['Requests', ['request']], ['Parts', ['part']], ['Wiring', ['wiring']], ['Events', ['event', 'schedule', 'poll']], ['Decisions', ['decision']], ['People', ['person']], ['Sponsors', ['sponsor']], ['CE Scope Map', ['topic']]];
 /** What you visited last → its tile. */
 const VISITED = { orders: 'request', inventory: 'part', projects: 'task', events: 'event', sponsors: 'sponsor' };
 
@@ -109,7 +110,7 @@ function marked(text, q) {
 function foundRow(r) {
   const n = r.now || {}, k = RECORD[r.kind];
   const named = String(r.title).startsWith(`${r.id} · `) ? r.title.slice(r.id.length + 3) : r.title;   // its number is on the line under it
-  const row = { title: named, under: r.sub || '', tile: kindTile(k.tile, { name: '' }), side: '', href: k.href(r.id) };
+  const row = { title: named, under: r.sub || '', tile: kindTile(k.tile, { name: '' }), side: '', href: k.href(r.id, r) };
   if (r.kind === 'item') {
     const within = STATUS_WORD[r.sub] ? '' : r.sub;   // 139: found by what's written in it: "In a comment: …"
     const [cat, word] = [n.category || r.sub, n.status || STATUS_WORD[r.sub] || ''];
