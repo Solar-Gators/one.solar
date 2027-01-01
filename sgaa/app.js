@@ -25,7 +25,7 @@ import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
 import { ideaHtml, helpAction, flagsIn, nameRule } from './idea.js';
-import { heroHtml, countsHtml, needCard, thanksRow } from './home.js';
+import { HEADING, heroHtml, countsHtml, needCard, thanksRow } from './home.js';
 import { cleanPicture } from './picture.js';
 import { showPage } from './show.js';
 import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
@@ -672,7 +672,7 @@ async function renderJoin() {
   }
   if (v === 'team') {
     return `${back}<div class="narrow"><div class="card stack"><h1>You're on the team</h1>
-      <p>You don't need to join: when you graduate, a lead marks you as <strong>Graduated</strong> and you keep this hub as an alum.</p>
+      <p>You don't need to join: when you graduate, a lead marks you as <strong>Graduated</strong> and you keep the Alumni page.</p>
       ${isSchoolEmail(user?.email) ? `<p>Before UF turns off ${esc(user.email)}, <a href="${esc(accountUrl())}">switch your one.solar account to a personal email</a>.</p>` : ''}
     </div></div>`;
   }
@@ -821,7 +821,7 @@ async function renderManage([tab, id]) {
 
 async function manageAlumni() {
   const queue = await rows(sb.rpc('sgaa_alumni_queue'));
-  return `<p class="muted">People who signed up on this hub to join as an alum. Approve the ones you recognize.</p>
+  return `<p class="muted">People who signed up as alumni. Approve the ones you recognize.</p>
     ${howItWorks(`<p>Once approved they can contact the team, RSVP to events and see the alumni directory (never the team's apps).
     Graduating members don't show up here: mark them <strong>Graduated</strong> in <a href="${esc(appUrl('people/#/people'))}">People</a>.</p>`, { id: 'sgaa-alumni-queue' })}
   <div class="alert alert-error form-error" hidden></div>
@@ -841,16 +841,16 @@ async function manageAlumni() {
   </div>`).join('')}</div>` : '<div class="empty">Nobody is waiting.</div>'}`;
 }
 
-const STATUS = { draft: 'Draft', open: 'Public', met: 'Met', archived: 'Archived' };
+const STATUS = { draft: 'Draft', open: 'Public', met: 'Sorted', archived: 'Archived' };
 
 async function manageNeeds(id) {
   const all = await rows(sb.from('sgaa_needs').select('*').order('created_at', { ascending: false }));
   if (id) {
-    // Suggest the same subsystem names as the Orders request form (Admin → Request form → Dropdowns).
-    const form = await rows(sb.from('app_settings').select('value').eq('key', 'form')).catch(() => []);
+    // The team's own subsystems (Admin → Divisions & subsystems), or anything typed.
+    const subsystems = await rows(sb.from('org_subsystems').select('name').is('archived_at', null).order('sort').order('name')).catch(() => []);
     const need = id === 'new' ? null : all.find((n) => n.id === id);
     teamNames = nameRule((await rows(sb.from('profiles').select('full_name')).catch(() => [])).map((p) => p.full_name));
-    return needForm(need, form[0]?.value?.subsystems || [], await projectsLink(need));
+    return needForm(need, [...new Set(subsystems.map((x) => x.name))], await projectsLink(need));
   }
   const list = all.filter((n) => n.status !== 'archived');
   return `<div class="toolbar"><a class="btn btn-primary" href="#/manage/needs/new">+ New need</a>
@@ -873,7 +873,7 @@ async function projectsLink(n) {
     : project ? appUrl(`projects/#/projects/p/${encodeURIComponent(project.key)}`) : '';
   const label = item ? `${item.key} · ${item.title}` : project?.name || '';
   return `<div class="alert alert-info">Shared from Workbench${href ? `: <a href="${esc(href)}">${esc(label)}</a>` : ' (from a project you can\'t see)'}.
-    ${n.pm_item_id ? 'When that work item is finished, this need is marked met.' : ''}</div>`;
+    ${n.pm_item_id ? 'When that work item is finished, this need is marked sorted.' : ''}</div>`;
 }
 
 /** The preview beside the form: the same code as the public page. */
@@ -931,9 +931,9 @@ function needForm(n, subsystems = [], fromProjects = '') {
         ${contacts.map((c) => `<option value="${c.id}"${v.contact_id === c.id ? ' selected' : ''}>${esc(c.title)}${c.name ? ` (${esc(c.name)})` : ''}</option>`).join('')}</select></div>
       <div class="field"><label for="n-status">Status</label><select id="n-status" name="status">${['draft', 'open', 'met', 'archived'].map((k) => `<option value="${k}"${v.status === k ? ' selected' : ''}>${STATUS[k]}</option>`).join('')}</select>
         <div class="hint">Drafts are only visible here.</div></div>
-      <div class="field"><label for="n-outcome">How it ended (when met)</label><select id="n-outcome" name="outcome">${[['', 'Not said: "Sorted"'], ['helped', 'An alum helped'], ['bought', 'The team bought it itself'], ['dropped', 'Not needed anymore']].map(([k, l]) => `<option value="${k}"${(v.outcome || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <div class="field"><label for="n-outcome">How it ended (when sorted)</label><select id="n-outcome" name="outcome">${[['', 'Not said: "Sorted"'], ['helped', 'An alum helped'], ['bought', 'The team bought it itself'], ['dropped', 'Not needed anymore']].map(([k, l]) => `<option value="${k}"${(v.outcome || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
         <div class="hint">Only "An alum helped" says thank you.</div></div>
-      <div class="field"><label for="n-metnote">Thank-you note (when met)</label><input id="n-metnote" name="metNote" maxlength="300" value="${esc(v.met_note)}" placeholder="Thanks to a 2019 alum at …"></div>
+      <div class="field"><label for="n-metnote">Thank-you note (when sorted)</label><input id="n-metnote" name="metNote" maxlength="300" value="${esc(v.met_note)}" placeholder="Thanks to a 2019 alum at …"></div>
     </div>
     <div class="alert alert-error form-error" hidden></div>
     <div class="form-actions">
@@ -1067,8 +1067,9 @@ async function manageContacts(id) {
 async function managePages() {
   const s = settings();
   return `<form class="card stack" data-form="pages">
-    <h2>The hub's words</h2>
+    <h2>Words on the Alumni page</h2>
     <div class="field"><label for="p-title">Title</label><input id="p-title" name="title" maxlength="80" value="${esc(s.title)}"></div>
+    <div class="field"><label for="p-heading">Big line on the start page</label><input id="p-heading" name="heading" maxlength="80" value="${esc(s.heading || '')}" placeholder="${esc(HEADING)}"></div>
     <div class="field"><label for="p-intro">Introduction (the start page)</label><textarea id="p-intro" name="intro" rows="3" maxlength="1000">${esc(s.intro)}</textarea></div>
     <div class="field"><label for="p-help">How to help</label><textarea id="p-help" data-rich name="howToHelp" rows="12" maxlength="10000">${esc(s.howToHelp)}</textarea></div>
     <div class="form-grid">
@@ -1193,7 +1194,7 @@ async function onSubmit(form) {
         location.hash = '#/manage/contacts';
         return;
       case 'pages':
-        await rpc('sgaa_save_settings', { p: { title: f.get('title'), intro: f.get('intro'), howToHelp: f.get('howToHelp'), giveUrl: f.get('giveUrl'), giveLabel: f.get('giveLabel') } });
+        await rpc('sgaa_save_settings', { p: { title: f.get('title'), heading: f.get('heading').trim(), intro: f.get('intro'), howToHelp: f.get('howToHelp'), giveUrl: f.get('giveUrl'), giveLabel: f.get('giveLabel') } });
         releaseGuard();
         say('success', 'Saved.');
         await loadHub();

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { esc, formatText, money, ago, splitEvents, spotsLeft, toLocalInput, fromLocalInput, isSchoolEmail, joinProblems, linkedinHref, initials, directoryMatch, PROFILE_FIELDS, VISIBILITY } from '../sgaa/lib.js';
 import { ideaHtml, helpAction, endText, arrivedText, flagsIn, nameRule, takeOut, startFrom } from '../sgaa/idea.js';
-import { heroHtml, countsHtml, needCard, thanksRow } from '../sgaa/home.js';
+import { HEADING, heroHtml, countsHtml, needCard, thanksRow } from '../sgaa/home.js';
 import { teamToday } from '../shared/look.js';
 import { isSafeNext } from '../shared/safe-next.js';
 
@@ -184,6 +184,8 @@ test('home: the car, the team\'s own line or the short one, and one orange butto
   assert.ok(own.includes('href="#/help">How to help') && !own.includes('See what we need'));   // nothing needed: no way to an empty page
   assert.equal(own.split('btn-primary').length, 2);
   assert.ok(!heroHtml({}, { needs: 1 }).includes('Join as an alum'));
+  const line = (heading) => heroHtml({ heading }, {}).match(/<h1>(.*?)<\/h1>/)[1];
+  assert.deepEqual([line(undefined), line('  '), line('Race <b>ready</b>')], [HEADING, HEADING, 'Race &lt;b&gt;ready&lt;/b&gt;']);   // empty: the standard one
 });
 
 test('home: the counts leave out what there is none of', () => {

@@ -25,7 +25,7 @@ No money is tracked here: no pledges, no payments, no link to Orders. Giving goe
 | **Alumni** (directory) | alumni and team members | Search alumni by name, employer, city, major, role on the team or what they're happy to talk about; "Happy to talk" shows only mentors. |
 | **My directory card** | alumni (and team members, ahead of time) | Your card: class year, job, employer, city, major, roles on the team, mentor topics, LinkedIn, bio. Each field has **Who sees it**: *Alumni and the team*, *Only the current team*, or *Only me*. Untick "List me" to leave the directory. Your email is hidden unless you choose otherwise. |
 | **Join** | anyone | Sign up as an alum (any email address), or ask to be listed as one if you already have an account. |
-| **Manage** | editors | **Needs**, **Updates**, **Events** (with RSVPs), **Contacts** (who alumni can write to), **Pages** (title, intro, how to help, giving link) and **Alumni** (approve people who asked to join). |
+| **Manage** | editors | **Needs**, **Updates**, **Events** (with RSVPs), **Contacts** (who alumni can write to), **Pages** (title, the big line, intro, how to help, giving link) and **Alumni** (approve people who asked to join). |
 
 ### Who is an alum
 
@@ -81,7 +81,8 @@ Also:
 
 ## The cards on Home and What we need
 
-- The photo of the car is `shared/assets/landing-flare.jpg`, the one on the sign-in page. The line under the title is the introduction from
+- The photo of the car is `shared/assets/landing-flare.jpg`. The big line over it is the team's own, from Manage → Pages; left empty it says
+  "What we're building this year". The line under the title is the introduction from
   Manage → Pages; while that is still the one the page came with, a shorter one shows.
 - A need with its own picture shows it; without one, an icon says what kind of help it is. The card opens the need. Its button opens the
   reply form with a choice already made: "I can give" (money), "I know someone" (an introduction), "I can make or send this" (the part itself).
