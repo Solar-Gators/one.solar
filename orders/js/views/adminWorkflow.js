@@ -11,7 +11,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
-import { RULE_TYPES, EVENTS, PLACEHOLDERS, workflowSettings } from '../workflow.js';
+import { RULE_TYPES, EVENTS, PLACEHOLDERS, PUSH_TEXTS, workflowSettings } from '../workflow.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
@@ -298,6 +298,10 @@ const SAMPLE = {
 const SGAA_SAMPLE = { ...SAMPLE, from_name: 'Alex Alum', from_kind: 'an alum', need: 'Carbon fiber prepreg', what: 'Carbon fiber prepreg',
   details: 'Happy to help with layups.' };
 
+/** Made-up words for the preview of a push notification. */
+const PUSH_SAMPLE = { ...SAMPLE, title: 'Seat foam', requester: 'Owen Okafor', sponsor: 'Sunny Metals', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
+  what: "You're on a shift: Shop desk", from_kind: 'an alum' };
+
 const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-blue', failed: 'tone-red', cancelled: 'tone-gray' };
 
 /** Failed, or waiting for its next try: what "Retry all failed" sends again. */
@@ -315,8 +319,9 @@ function statusText(m) {
 function sentText(r) {
   const some = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
   if (r.teams === undefined) return some(r.sent, 'message sent', 'messages sent').join(''); // the sender from before 124 doesn't say
-  const teams = r.teams;
-  return [...some(r.sent - teams, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams')].join(', ');
+  const { teams, push = 0 } = r;
+  return [...some(r.sent - teams - push, 'email sent', 'emails sent'), ...some(teams, 'message handed to Teams', 'messages handed to Teams'),
+    ...some(push, 'push notification sent', 'push notifications sent')].join(', ');
 }
 
 export async function renderNotifications(el, { config, rerender, reloadConfig }) {
@@ -327,7 +332,14 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     approvalDelayMinutes: saved.approvalDelayMinutes ?? 30,
     events: structuredClone(saved.events || {}),
     templates: structuredClone(saved.templates || {}),
+    // Push notifications (189). Only once the database has them: saving must not bring the setting to an older one.
+    ...(saved.push ? { push: { ...saved.push }, pushTexts: structuredClone(saved.pushTexts || {}) } : {}),
   };
+  const push = !!saved.push;
+  const COLS = push ? 5 : 4;
+  const pushText = (key, part) => state.pushTexts[key]?.[part] ?? PUSH_TEXTS[key][part];
+  /** A push may show on a locked screen, so it only takes the words on its own list. */
+  const notAllowed = (key) => [...`${pushText(key, 'title')} ${pushText(key, 'body')}`.matchAll(/\{(\w*)\}/g)].map((m) => m[1]).filter((w) => !PUSH_TEXTS[key].words.includes(w));
   let dirty = false;
   let editing = null;
   let log = [];
@@ -341,34 +353,48 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   // One heading row per app: Orders' request events, then Sponsors, then Solar Evals.
   const appOfEvent = (ev) => ev.app || 'Orders';
   // Events from a later database update (e.g. SGAA, 052) appear once it's run.
-  const events = EVENTS.filter((ev) => !ev.schema || Number(config.schemaVersion) >= ev.schema);
+  const events = EVENTS.filter((ev) => (!ev.schema || Number(config.schemaVersion) >= ev.schema) && (push || !ev.withPush));
   const eventRows = () =>
     events.map((ev, i) => {
       // For these the email is on unless turned off, like the database treats it.
       const on = ev.emailOnly || ev.emailOn ? { ...state.events[ev.key], email: state.events[ev.key]?.email !== false } : state.events[ev.key] || {};
       const heading = i === 0 || appOfEvent(events[i - 1]) !== appOfEvent(ev)
-        ? `<tr class="group-row"><th colspan="4" scope="colgroup">${esc(appOfEvent(ev))}</th></tr>` : '';
+        ? `<tr class="group-row"><th colspan="${COLS}" scope="colgroup">${esc(appOfEvent(ev))}</th></tr>` : '';
       const t = state.templates[ev.key] || {};
       return `${heading}<tr data-ev="${ev.key}">
         <td class="cell-primary" data-label=""><strong>${esc(ev.label)}</strong><div class="muted small">${esc(ev.who)}</div></td>
         <td class="center" data-label="Email"><input type="checkbox" data-ch="email" aria-label="Email for ${esc(ev.label)}" ${on.email ? 'checked' : ''}></td>
         <td class="center" data-label="Teams">${ev.emailOnly ? `<span class="muted small" title="${esc(ev.emailOnlyWhy || 'Email only')}">—</span>`
           : `<input type="checkbox" data-ch="teams" aria-label="Teams for ${esc(ev.label)}" ${on.teams ? 'checked' : ''}>`}</td>
+        ${push ? `<td class="center" data-label="Push"><input type="checkbox" data-ch="push" aria-label="Push for ${esc(ev.label)}" ${on.push ? 'checked' : ''}></td>` : ''}
         <td data-label=""><button type="button" class="btn btn-sm" data-edit>${editing === ev.key ? 'Done' : 'Edit message'}</button></td>
       </tr>
       ${
         editing === ev.key
-          ? `<tr class="rules-row"><td colspan="4" data-label=""><div class="template-editor">
+          ? `<tr class="rules-row"><td colspan="${COLS}" data-label=""><div class="template-editor">
               <div>
                 <div class="field"><label>Subject / Teams title</label><input type="text" data-t="subject" value="${esc(t.subject || '')}" maxlength="200"></div>
                 <div class="field"><label>Message</label><textarea data-t="body" rows="5">${esc(t.body || '')}</textarea>
                   <div class="hint">A line whose placeholders are all empty is left out, e.g. "Comment: {comment}" when there's no comment. ${ORDERS_EVENT(ev) ? 'The request\'s name, amount and steps are shown above your text, and a button that opens it below. **Two stars** make words bold.' : 'A button linking to it is added automatically.'}</div></div>
               </div>
               <div class="template-preview"><div class="muted small">Preview</div><div id="preview">${preview(t)}</div></div>
+              ${push ? `<div>
+                <div class="field"><label for="push-title">Push title</label><input type="text" id="push-title" data-p="title" value="${esc(pushText(ev.key, 'title'))}" maxlength="100"></div>
+                <div class="field"><label for="push-body">Push text</label><input type="text" id="push-body" data-p="body" value="${esc(pushText(ev.key, 'body'))}" maxlength="200">
+                  <div class="hint">It can show on a locked screen, so it can only use ${PUSH_TEXTS[ev.key].words.length ? PUSH_TEXTS[ev.key].words.map((w) => `<code>{${w}}</code>`).join(' ') : 'your own words, and nothing about the evaluation'}.${ev.key === 'submitted' ? ' Several at once come as one: "3 requests need your approval".' : ''}</div></div>
+              </div>
+              <div class="template-preview"><div class="muted small">Push preview</div><div id="push-preview">${pushPreview(ev.key)}</div></div>` : ''}
             </div></td></tr>`
           : ''
       }`;
     }).join('');
+
+  function pushPreview(key) {
+    const bad = notAllowed(key);
+    const show = (part) => esc(fill(pushText(key, part), PUSH_SAMPLE).split('\n')[0] || '');
+    return `<strong>${show('title') || '(no title)'}</strong>${show('body') ? `<p>${show('body')}</p>` : ''}
+      ${bad.length ? `<p class="error-text" role="alert">${bad.map((w) => `{${esc(w)}}`).join(', ')} can't be used in a push notification.</p>` : ''}`;
+  }
 
   function preview(t) {
     const sgaa = editing === 'sgaa_message';
@@ -391,7 +417,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           <td class="nowrap" data-label="When">${fmtDateTime(m.created_at)}</td>
           <td data-label="Event">${esc(EVENTS.find((e) => e.key === m.event)?.label || (m.event === 'test' ? 'Test' : m.event))}${m.payload?.request_number ? ` <a class="mono small" href="#/requests/${esc(m.payload.request_number)}">${esc(m.payload.request_number)}</a>` : ''}</td>
           <td data-label="To">${m.email ? esc(m.email) : '<span class="muted">Cleared after a year</span>'}</td>
-          <td data-label="Via">${m.channel === 'teams' ? 'Teams' : 'Email'}</td>
+          <td data-label="Via">${m.channel === 'teams' ? 'Teams' : m.channel === 'push' ? `Push${m.payload?.device ? `<div class="muted small">${esc(m.payload.device)}</div>` : ''}` : 'Email'}</td>
           <td data-label="Status"><span class="badge ${m.maybe_arrived ? 'tone-amber' : STATUS_TONE[m.status] || ''}">${esc(statusText(m))}</span>${m.attempts > 1 ? ` <span class="muted small">${m.attempts} tries</span>` : ''}
             ${m.status === 'pending' && m.attempts ? `<div class="muted small">Next try ${fmtDateTime(m.send_after)}</div>` : ''}
             ${m.error ? `<div class="small error-text">${esc(m.error)}</div>` : ''}</td>
@@ -413,13 +439,16 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminHeader('notifications', 'Email and Microsoft Teams messages from every app: what gets sent and how it\'s worded. Each person picks which messages they get on <a href="../account/">My account</a>.')}
+    ${adminHeader('notifications', 'Messages from every app, by email, Microsoft Teams and push notification: what gets sent and how it\'s worded. Each person picks which messages they get on <a href="../account/">My account</a>.')}
     <div id="n-errors"></div>
     <div class="card set-card">
       ${setGroup('Sending', [
         setRow({ id: 'n-enabled', name: 'Send notifications', line: 'Off: nobody gets any message from one.solar',
           help: "Messages go to each person's UF email / Teams account. People can turn them off in My account.",
           control: setSwitch({ id: 'n-enabled', on: state.enabled }) }),
+        push && setRow({ id: 'n-push', name: 'Push notifications', line: 'Off: only Admins can try them',
+          help: 'On: people are offered them once, when it helps (for example after saying they are going to an event), and can turn them on for each phone and computer in My account. Nothing to set up. Email and Teams go out as before.',
+          control: setSwitch({ id: 'n-push', on: !!state.push.on }) }),
         setRow({ id: 'n-delay', name: 'Wait before "needs your approval"', line: '0 sends it right away',
           help: 'Skipped if the request is handled before then (e.g. a CE approving their own order).',
           control: `<input type="number" id="n-delay" min="0" max="1440" step="1" value="${esc(state.approvalDelayMinutes)}" aria-describedby="n-delay-line"> <span class="muted">minutes</span>` }),
@@ -427,11 +456,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
           control: `<input type="url" id="n-site" value="${esc(state.siteUrl)}" placeholder="https://one.ufsolargators.org/orders/" aria-describedby="n-site-line">` }),
         about(`<p>Delayed messages go out the next time the sender runs, so it should be scheduled to run every 5–10 minutes in Supabase (Integrations → Cron).</p>
           <p>Sending needs a one-time setup in Supabase (email account and/or a Power Automate flow for Teams).
-          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email &amp; Teams notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes'),
+          ${auth.can('users.manage') ? 'The steps are in <code>docs/MAINTAINING.md</code> → "Email, Teams &amp; push notifications".' : 'Ask whoever maintains the site.'}</p>`, 'Setup notes'),
       ])}
       ${setGroup('Try it', [
         setRow({ name: 'Send yourself a test message', line: `To ${esc(auth.user.email)}. Shows any setup problem.`,
-          control: '<button type="button" class="btn" data-test="email" aria-label="Send me a test email">Email</button><button type="button" class="btn" data-test="teams" aria-label="Send me a test Teams message">Teams</button>' }),
+          control: '<button type="button" class="btn" data-test="email" aria-label="Send me a test email">Email</button><button type="button" class="btn" data-test="teams" aria-label="Send me a test Teams message">Teams</button>'
+            + (push ? '<button type="button" class="btn" data-test="push" aria-label="Send me a test push notification">Push</button>' : '') }),
         '<div id="test-result"></div>',
       ], { spot: 'n-test' })}
     </div>
@@ -439,7 +469,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     <section class="card">
       <h2>Who gets what</h2>
       <div class="table-wrap flat"><table class="table events-table stack-mobile" data-fit>
-        <thead><tr><th>When…</th><th class="center">Email</th><th class="center">Teams</th><th></th></tr></thead>
+        <thead><tr><th>When…</th><th class="center">Email</th><th class="center">Teams</th>${push ? '<th class="center">Push</th>' : ''}<th></th></tr></thead>
         <tbody id="events"></tbody>
       </table></div>
       <details class="placeholders"><summary class="small">Placeholders you can use in messages</summary>
@@ -493,6 +523,12 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     } else if (t.id === 'n-delay') {
       state.approvalDelayMinutes = Math.max(0, Math.min(1440, Math.round(Number(t.value) || 0)));
       markDirty();
+    } else if (t.dataset.p && editing) {
+      const texts = { title: pushText(editing, 'title'), body: pushText(editing, 'body'), [t.dataset.p]: t.value };
+      if (texts.title === PUSH_TEXTS[editing].title && texts.body === PUSH_TEXTS[editing].body) delete state.pushTexts[editing];
+      else state.pushTexts[editing] = texts;
+      el.querySelector('#push-preview').innerHTML = pushPreview(editing);
+      markDirty();
     } else if (t.dataset.t && editing) {
       state.templates[editing] = { ...(state.templates[editing] || {}), [t.dataset.t]: t.value };
       el.querySelector('#preview').innerHTML = preview(state.templates[editing]);
@@ -503,6 +539,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     const t = e.target;
     if (t.id === 'n-enabled') {
       state.enabled = t.checked;
+      markDirty();
+    } else if (t.id === 'n-push') {
+      state.push = { ...state.push, on: t.checked };
       markDirty();
     } else if (t.dataset.ch) {
       const ev = t.closest('tr[data-ev]').dataset.ev;
@@ -569,6 +608,10 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       btn.disabled = true;
       try {
         if (state.siteUrl && !/^https?:\/\/\S+$/.test(state.siteUrl)) throw new Error('The website address must start with https://');
+        const wrong = push && events.find((ev) => notAllowed(ev.key).length);
+        if (wrong) throw new Error(`The push text of "${wrong.label}" uses {${notAllowed(wrong.key)[0]}}. A push can show on a locked screen, so that word isn't allowed in it.`);
+        const empty = push && events.find((ev) => !pushText(ev.key, 'title').trim());
+        if (empty) throw new Error(`Give the push notification of "${empty.label}" a title.`);
         await api.updateSettings('notifications', { ...saved, ...state });
         await reloadConfig();
         dirty = false;

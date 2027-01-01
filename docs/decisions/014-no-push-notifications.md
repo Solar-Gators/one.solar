@@ -1,6 +1,6 @@
 # 14. No push notifications for now
 
-*Autumn 2026*
+*Autumn 2026. Replaced in December 2026 by [19](019-push-notifications.md).*
 
 **Why:** They were built and tried, then put aside: email and Teams already reach people.
 

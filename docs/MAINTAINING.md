@@ -240,7 +240,7 @@ Supabase's API finds a function by **name and the names of the arguments sent**.
 
 `npm test` (`tests/rpc.test.mjs`) fails if a callable function gets a second version, if any callable signature changes without updating `tests/rpc-signatures.json` (`node tests/rpc.test.mjs --update`), or if any call in the website names a missing argument or function. It also fails if signed-in accounts can call a function that nothing on the site uses: Supabase lets every account run every new function, so close a helper with `revoke execute on function … from public, anon, authenticated;` in the migration that makes it (094 did this for the older ones).
 
-## Email & Teams notifications
+## Email, Teams & push notifications
 
 How it works: every workflow step (submit, approve, order, …) writes messages into the `notification_outbox` table in the same database transaction, so nothing is lost. The **send-notifications** Edge Function delivers them. The website calls it right after each action, and **Admin → one.solar → Notifications → Send waiting messages now** does too. The log on that page shows each message.
 
@@ -326,8 +326,28 @@ be lost unseen. Messages about events (invitations, shifts, polls, reminders) th
 messages of any kind went out in the last 5 minutes; the others wait for the sender's next run (`claim_notifications`, 187). That
 needs the schedule in step 3. Every other message goes out at once, as before.
 
+### 2c. Push notifications
+
+They need no account, no key to copy and no secret: the sender makes its signing key the first time it runs and keeps it in the database (`push_keys`, which no person and no AI can read). It's part of the encrypted nightly backup, so a restored site keeps its devices, and a restored **test copy** could message them: [RECOVERY.md → Restoring](RECOVERY.md#restoring), step 4, says what to empty first.
+
+**After the update that brings them (189)** there is nothing to do: the GitHub integration runs the database update and deploys the sender by itself (*Automatic* above). Only if it's off or its run failed: put the new `index.ts` in by hand, as in step 1. Until the new sender is there, email and Teams go on as before, and nobody is asked. Someone who presses **Turn on** in those minutes is told that it turns on by itself a little later: the key comes with the sender's first run.
+
+**They are on for the team from the start** (if **Send notifications** is on), with requests to approve, event reminders and shifts ticked. Nobody gets one until they press **Turn on** for a phone or computer of their own; they are asked once, when it helps.
+
+**Try it on your own devices:**
+1. On each phone or computer you want to try: open **My account**, scroll to **Notifications**, and press **Turn on**. On an iPhone or iPad first put one.solar on the Home Screen (the page shows how, with pictures) and do it in there.
+2. **Admin → one.solar → Notifications → Try it → Push.** Every device of yours gets "It works". Tap it: My account opens.
+3. Lock the phone and send another one, to see what shows on a locked screen.
+
+To stop all of them, turn **Push notifications** off in Admin → Notifications and **Save**. What was waiting isn't sent, and only Admins still see it in My account and can test it. People keep their devices for when it's turned on again.
+
+- **What may be in one:** each kind has its own short list of words, shown under its text in **Edit message**. Amounts, reasons, comments and anything about an evaluation can't be added. About an item in a Space only some people may open, it's always "You have an update in Workbench".
+- **Where it may go:** only to the push services of Apple, Google, Mozilla and Microsoft, over https. A device that says it's gone is removed by itself, and so is one where its person hasn't opened one.solar for 60 days; My account offers it again there.
+- **In the log** each device is a line: "Push", with the device's name. "sent" means the push service took it.
+- **Replacing the key** (only if the database was seen by someone who shouldn't have): empty `push_keys` in the SQL Editor (`delete from push_keys;`) and leave `push_devices`. The sender makes a new key, and it reaches nobody until people open one.solar once on each of their devices (a day or more after they last did). Tell them. `push_devices` stays: a device that isn't in it any more has to be turned on again.
+
 ### 3. Turn it on
-1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams per event, and **Save**.
+1. **Admin → one.solar → Notifications**: tick **Send notifications**, check the website address, choose email / Teams / push per event, and **Save**.
 2. Click **Send me a test email** and **Send me a test Teams message**. Setup problems (missing secret, wrong password, flow error) show right there and in **Recent messages**.
 
 3. **Schedule the sender (recommended; needed for the alumni hub):** "Needs your approval" messages wait (30 minutes by default, Admin → one.solar → Notifications) so a CE approving their own order doesn't notify the others; the schedule is what sends the ones still waiting, and it retries failed messages. Alumni can't start the sender themselves (only team members can), so their messages to contacts go out on this schedule, within 5 minutes.

@@ -51,10 +51,10 @@ Read: `( SELECT is_member() AS is_member)`
 user_id uuid pk → profiles, role text pk → roles
 
 Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, pm_access_person_left, sgaa_alum_rejoined
+Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, pm_access_person_left, push_devices_leave, sgaa_alum_rejoined
 
 ### profiles
-id uuid pk, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!, deleted_at timestamptz
+id uuid pk, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!, deleted_at timestamptz, notify_push bool!, push_asked bool!
 
 Read: `((id = auth.uid()) OR ( SELECT is_member() AS is_member))`
 Triggers: deleted_person_stays, eval_assignments_cleanup, pm_access_person_left

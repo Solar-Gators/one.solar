@@ -163,7 +163,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await open(page, '/account/', '[data-wb]');
   const box = page.getByRole('checkbox', { name: "Inbox: A comment on something you're on" });
   await expect(box).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: "Email and Teams: A comment on something you're on" })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: "Email, Teams and push: A comment on something you're on" })).not.toBeChecked();
   if (process.env.PM_SHOTS) await page.locator('#notify-table').screenshot({ path: 'test-results-local/account.png' });
   await box.uncheck();
   await expect(page.locator('#notify-saved')).toBeVisible();

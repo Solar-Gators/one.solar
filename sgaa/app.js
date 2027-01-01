@@ -22,6 +22,7 @@ import { closeAsking, topDialog } from '../shared/half-filled.js';
 import { guardLeaving, changedSince, releaseGuard, unsaved, askLeave } from '../orders/js/leaveGuard.js';
 import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
+import { startPush } from '../shared/push.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
 import { ideaHtml, helpAction, flagsIn, nameRule } from './idea.js';
@@ -1390,6 +1391,7 @@ signedOutElsewhere(() => location.reload());
   const { data } = await sb.auth.getSession();
   user = data?.session?.user || null;
   pageFor(user?.id);
+  startPush(sb, user?.id);
   standIn(document);
   const picture = loadLook().catch(() => {});
   try {

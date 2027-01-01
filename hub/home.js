@@ -53,6 +53,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
+import { startPush } from '../shared/push.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
@@ -129,6 +130,7 @@ async function loadMe() {
   inboxFailed = todayFailed = ledFailed = false;
   led = [];
   ledWork = null;
+  if (!me.failed) startPush(sb, me.user?.id);
   if (!me.user) return;
   pageFor(me.user.id);
   const leading = loadLed();   // beside the questions below: no step more

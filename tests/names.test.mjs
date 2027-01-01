@@ -85,7 +85,7 @@ const WORDS = new Set('const let var function return if else for while import ex
 // What the browser itself has, and Node (which runs this) hasn't. Something new from the browser goes here.
 const BROWSER = new Set(`document location localStorage indexedDB sessionStorage window self history caches CSS matchMedia getComputedStyle getSelection requestAnimationFrame cancelAnimationFrame addEventListener removeEventListener dispatchEvent
   innerWidth innerHeight devicePixelRatio scrollX scrollY scrollBy scrollTo createImageBitmap OffscreenCanvas Image Option Worker onmessage postMessage Range Node NodeFilter Element HTMLElement HTMLDialogElement HTMLInputElement HTMLTextAreaElement SVGElement DOMPoint DOMParser
-  FileReader XMLSerializer ResizeObserver MutationObserver IntersectionObserver WebGL2RenderingContext KeyboardEvent PointerEvent MouseEvent FocusEvent InputEvent HashChangeEvent PopStateEvent navigator alert confirm prompt open close print`.split(/\s+/));
+  FileReader XMLSerializer ResizeObserver MutationObserver IntersectionObserver WebGL2RenderingContext KeyboardEvent PointerEvent MouseEvent FocusEvent InputEvent HashChangeEvent PopStateEvent navigator Notification alert confirm prompt open close print`.split(/\s+/));
 
 /** The names the code uses, though it neither imports nor makes them, and the browser has no such thing. */
 export function missing(src) {
