@@ -4,9 +4,8 @@
  */
 import { lotProblem, firstExpiringFirst } from './core.js';
 import { stem, wordsOf } from '../../../shared/find-words.js';
+import { limit } from '../../../shared/limits.js';
 
-/** "Running low" also means it will run out within this many days at the rate it's being used. */
-export const SOON_DAYS = 21;
 const DAY = 86400000;
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
@@ -95,7 +94,7 @@ export function roughly(days) {
 }
 
 /**
- * Good / Low / Out, in plain words. Low: at the "reorder at" level, or running out within SOON_DAYS. With no level set,
+ * Good / Low / Out, in plain words. Low: at the "reorder at" level, or running out soon at the rate it's being used (limits.js). With no level set,
  * the last one just says so (many chemicals are only ever kept one at a time). coming: enough is already ordered, so nobody needs to order it again.
  */
 export function level(item, runs = null) {
@@ -105,7 +104,7 @@ export function level(item, runs = null) {
   const coming = ordered > 0 && (point === null || have + ordered > point);
   if (have <= 0) return { key: 'out', label: 'Out', coming };
   if (point !== null && have <= point) return { key: 'low', label: 'Low', coming };
-  if (runs && runs.days <= SOON_DAYS) return { key: 'low', label: 'Low soon', coming };
+  if (runs && runs.days <= limit('stock_low')) return { key: 'low', label: 'Low soon', coming };
   if (point === null && have <= 1) return { key: 'ok', label: 'Last one', coming };
   return { key: 'ok', label: 'Good', coming };
 }

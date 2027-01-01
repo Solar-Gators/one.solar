@@ -2,11 +2,12 @@
  * Dashboards → "On schedule?": one answer for the car and one for each Space, from the open milestones.
  *   Behind   a milestone's date has passed and it isn't reached
  *   At risk  the next milestone is within three weeks and work in that Space is overdue or blocked, or the people who
- *            run it posted "At risk" or "Off track" in the last two weeks
+ *            run it posted "At risk" or "Off track", and that update isn't missing yet (limits.js)
  *   On track otherwise. A Space with no milestones can't be judged, and says so.
  */
+import { limit } from '../../../shared/limits.js';
+
 const SOON_DAYS = 21;
-const FRESH_DAYS = 14;
 const days = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
 export const ANSWER = { behind: ['Behind', 'red'], risk: ['At risk', 'amber'], none: ['No milestones', 'gray'], ok: ['On track', 'green'] };
 const ORDER = Object.keys(ANSWER);
@@ -19,7 +20,7 @@ export function onSchedule(rows, today, health = {}) {
     const next = byDate.find((m) => m.due_date >= today) || null;
     const overdue = r.items.filter((i) => i.due_date && i.due_date < today).length;
     const blocked = r.items.filter((i) => i.blocked).length;
-    const posted = r.update && Date.parse(today) - Date.parse(r.update.created_at) < FRESH_DAYS * 864e5 && r.update.health !== 'on_track' ? r.update : null;
+    const posted = r.update && Date.parse(today) - Date.parse(r.update.created_at) < limit('update_missing') * 864e5 && r.update.health !== 'on_track' ? r.update : null;
     let answer = 'ok';
     let why = next ? `Next milestone in ${days(today, next.due_date)} days` : '';
     if (late.length) [answer, why] = ['behind', `${late.length} milestone${late.length === 1 ? '' : 's'} past ${late.length === 1 ? 'its' : 'their'} date, by ${late.length === 1 ? '' : 'up to '}${late[0].days} day${late[0].days === 1 ? '' : 's'}`];

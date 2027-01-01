@@ -2,8 +2,10 @@
  * A season's money from its rows, as plain functions (tests/pastSeasons.test.mjs): the same sums for a season that's going on,
  * for one that ended (the rows kept then, 138), and for what the New season page still asks about.
  */
-import { LEDGER, setLedgerSettings, ledgerLines, budgetTable, fundingTotals, fundAmounts, isInKind, countsIn, SPENT, NO_CATEGORY, linesIn } from './ledger.js';
+import { LEDGER, setLedgerSettings, ledgerLines, budgetTable, fundingTotals, fundAmounts, countsIn, SPENT, NO_CATEGORY, linesIn } from './ledger.js';
+import { isInKind } from './sponsorMeans.js';
 import { budgetRows, seasonYears } from './financeMath.js';
+import { stageMeans } from './sponsorMeans.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -12,7 +14,7 @@ const num = (v) => Number(v) || 0;
 export function countedCards(cards, stages) {
   const list = Array.isArray(stages) ? stages : [];
   const paid = new Set(list.filter((s) => ['received', 'done'].includes(s.kind)).map((s) => s.key));
-  const promised = new Set(list.filter((s) => (s.kind || 'open') === 'open' && /commit|pledge|promis/i.test(`${s.key} ${s.label}`)).map((s) => s.key));
+  const promised = new Set(list.filter((s) => stageMeans(s) === 'promised').map((s) => s.key));
   return cards.filter((c) => paid.has(c.stage) || promised.has(c.stage))
     .map((c) => ({ id: c.id, name: c.name, amount: c.amount, fund_id: c.fund_id || null, received_on: c.received_on || null, paid: paid.has(c.stage), inKind: isInKind(c.kind) }));
 }

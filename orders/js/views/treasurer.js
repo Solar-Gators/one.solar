@@ -8,7 +8,8 @@
 import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtMoney, todayISO, COLUMNS, sortRows, bindRowLinks, bindSorting, errorBox, softReads, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
-import { dateChip, SOON_DAYS, vendorTile } from '../../../shared/look.js';
+import { dateChip, vendorTile } from '../../../shared/look.js';
+import { limit } from '../../../shared/limits.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { fromEarlier, sentSteps } from '../../../shared/open-requests.js';
 import { LEDGER, stepOf } from '../ledger.js';
@@ -82,6 +83,8 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     ['treasurerToOrder', el.querySelector('#to-order'), toOrder, 'No approved requests are waiting to be ordered.'],
     ['treasurerOrdered', el.querySelector('#in-transit'), inTransit, 'Nothing is on order right now.'],
   ];
+  const days = limit('needed_soon');
+  const when = days ? `within ${days} day${days === 1 ? '' : 's'}` : 'today';
   const draws = [];
   for (const [name, box, rows, empty] of lists) {
     const columns = listColumns(name, config);
@@ -90,7 +93,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     const draw = () => {
       const shown = soonOnly ? rows.filter(neededSoon) : rows;
       el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
-      box.innerHTML = !shown.length ? `<div class="empty">${esc(rows.length ? `Nothing here is late or needed within ${SOON_DAYS} days.` : empty)}</div>`
+      box.innerHTML = !shown.length ? `<div class="empty">${esc(rows.length ? `Nothing here is late or needed ${when}.` : empty)}</div>`
         : (name === 'treasurerToOrder' ? toOrderList : onTheWayList)(sortRows(shown, columns, sort), config);
     };
     draws.push(draw);
@@ -103,7 +106,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
   const soonBtn = el.querySelector('#soon-only');
   const near = (rows) => rows.filter(neededSoon).length;
   const label = () => {
-    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed within ${SOON_DAYS} days: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
+    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed ${when}: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
     soonBtn.setAttribute('aria-pressed', String(soonOnly));
   };
   if (soonBtn) label();

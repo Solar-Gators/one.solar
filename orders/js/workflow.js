@@ -5,6 +5,7 @@
  */
 import { auth } from './auth.js';
 import { STATUS } from './ui.js';
+import { limit } from '../../shared/limits.js';
 
 export const RULE_TYPES = [
   { key: 'any', label: 'Any Chief Engineer', hint: 'Anyone with "Approve requests".' },
@@ -122,8 +123,8 @@ export function waitingOnMe(request) {
 /** A request's answer to a field: built-in at the top level, custom in `data`. */
 const answer = (r, key) => String(r?.[key] ?? r?.data?.[key] ?? '').trim();
 
-/** How much of a budget can be used before it's worth a warning. */
-export const NEAR = 0.8;
+/** How much of a budget can be used before it's worth a warning: 0.8, unless Budget settings say otherwise. */
+export const near = () => limit('budget_near') / 100;
 
 /**
  * 125, 136: budgets, and whether a request goes over one, are only for people who can see Finances. The database doesn't
@@ -134,7 +135,7 @@ export const seesBudgets = () => auth.can('finances.view') || auth.can('finances
 /** The database's totals per budget (api.budgetUse), with what's left and whether it's over or nearly used up. */
 export const budgetRows = (rows) => (rows || []).map((r) => {
   const [amount, used, pending] = [Number(r.amount), Number(r.used), Number(r.pending)];
-  return { value: r.value, amount, used, pending, remaining: amount - used, over: used > amount, near: used <= amount && used >= amount * NEAR };
+  return { value: r.value, amount, used, pending, remaining: amount - used, over: used > amount, near: used <= amount && used >= amount * near() };
 });
 
 /** Are any budgets set (so it's worth asking how much is used)? */

@@ -1,7 +1,7 @@
 /** The sums behind Finances → Budget and Funding (financeMath.js), and dated payments into a funding source (104).   node tests/financeFlow.test.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { budgetTree, seasonGone, moneyIn, moneyDue, monthsOf, seasonMonths, moneyFlow } from '../orders/js/financeMath.js';
+import { budgetTree, seasonGone, seasonOn, setSeasonStart, moneyIn, moneyDue, monthsOf, seasonMonths, moneyFlow } from '../orders/js/financeMath.js';
 import { budgetTable } from '../orders/js/ledger.js';
 import { freshDb } from './support/supabase-stub.mjs';
 
@@ -124,6 +124,24 @@ await test('a season by month: August to July, what has no date kept apart, date
   assert.deepEqual([at('2026-08').out, at('2026-10').in, at('2026-10').out, at('2026-10').used, at('2026-10').cash], [100, 4000, 6000, 6100, 2900]);
   assert.deepEqual([at('2027-02').inAhead, at('2027-02').used, at('2026-12').cash], [5000, null, 3900]);
   assert.deepEqual(none, { in: 700, out: 50 });
+});
+
+await test('a season starts on its real first day, and the one before ends there; the money stays the same (188)', () => {
+  const paid = [line('2026-06-20', 100), line('2026-08-02', 40)];
+  const of = (day, season = S) => { setSeasonStart(S, day); return seasonMonths({ season, ins: [], lines: paid, today: '2026-09-15' }).months; };
+  const out = (months) => months.filter((m) => m.out).map((m) => [m.key, m.out]);
+  const standard = of('');
+  assert.deepEqual(out(standard), [['2026-08', 140]], 'June is counted in August when the season starts on August 1');
+  const early = of('2026-06-15');
+  assert.deepEqual([early[0].key, early.length, out(early)], ['2026-06', 14, [['2026-06', 100], ['2026-08', 40]]]);
+  assert.equal(of('2026-06-15', '2025-2026').at(-1).key, '2026-06');
+  assert.equal(of('2026-05-01', '2025-2026').at(-1).key, '2026-04');
+  assert.deepEqual(of('2026-09-10').map((m) => m.key), standard.map((m) => m.key), 'started late: August is still there');
+  assert.ok(seasonGone(S, '2026-09-09') === 0 && seasonGone(S, '2026-09-20') > 0);
+  assert.deepEqual(['2026-09-09', '2026-09-10', '2027-07-31', '2027-08-01'].map(seasonOn), ['2025-2026', S, S, '2027-2028']);
+  setSeasonStart(S, '2031-01-01');
+  assert.equal(seasonOn('2026-08-01'), S, 'a day that is not in the season is left out');
+  setSeasonStart('');
 });
 
 // ---- The database side (104) ----

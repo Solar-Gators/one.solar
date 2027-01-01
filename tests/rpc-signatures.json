@@ -539,6 +539,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_means": {
+  "args": "p text",
+  "returns": "text",
+  "anon": false
+ },
  "ai_moment": {
   "args": "p text",
   "returns": "timestamp with time zone",
@@ -2424,6 +2429,16 @@
   "returns": "boolean",
   "anon": false
  },
+ "limit_rules": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "limits_check": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "log_client_error": {
   "args": "p jsonb",
   "returns": "void",
@@ -3504,6 +3519,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "season_days": {
+  "args": "p_season text",
+  "returns": "TABLE(first date, next date)",
+  "anon": false
+ },
  "season_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -3814,6 +3834,16 @@
   "returns": "integer",
   "anon": true
  },
+ "sponsor_gift": {
+  "args": "p_kind text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "sponsor_means": {
+  "args": "p_stage jsonb",
+  "returns": "text",
+  "anon": false
+ },
  "sponsor_promises_inbox": {
   "args": "",
   "returns": "jsonb",
@@ -3847,6 +3877,11 @@
  "take_off_receipts": {
   "args": "p_ids uuid[]",
   "returns": "text",
+  "anon": false
+ },
+ "team_limit": {
+  "args": "p text",
+  "returns": "integer",
   "anon": false
  },
  "trip_add": {

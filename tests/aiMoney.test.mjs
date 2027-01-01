@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ledgerLines, countsIn, fundAmounts, setLedgerSettings } from '../orders/js/ledger.js';
 import { seasonNumbers } from '../orders/js/seasonMath.js';
-import { moneyIn, seasonMonths } from '../orders/js/financeMath.js';
+import { moneyIn, monthsOf, seasonMonths, setSeasonStart } from '../orders/js/financeMath.js';
 
 process.env.TZ = 'America/New_York';   // the page's days are Gainesville's, also on a machine set to UTC
 const t = await aiTeam();
@@ -224,6 +224,12 @@ await test('every line, total and month is what the page works out', async () =>
   const m = seasonMonths({ season, lines: p.lines, ins, today: `${y + 1}-07-31` });
   const got = await t.as(tia, () => t.all('select month, came_in, went_out from ai_months($1)', [season]));
   assert.deepEqual(got.map((x) => [x.month, Number(x.came_in), Number(x.went_out)]), [...m.months.map((x) => [x.key, x.in, x.out]), ['', m.none.in, m.none.out]]);
+  // the season started on another day than August 1: the same months, this season and the one before (188)
+  for (const day of [`${y}-06-15`, `${y}-09-20`, `${y + 1}-09-01`, '']) {
+    await t.db.query(`update app_settings set value = value || jsonb_build_object('seasonStarted', $1::text) where key = 'general'`, [day]);
+    setSeasonStart(season, day);
+    for (const s of [`${y - 1}-${y}`, season, `${y + 1}-${y + 2}`]) assert.deepEqual((await t.as(tia, () => t.all(`select month from ai_months($1) where month <> ''`, [s]))).map((x) => x.month), monthsOf(s), `${s} from ${day}`);
+  }
   await t.team(['sponsors']);
   assert.ok((await t.look(tia, 'finances_funding')).totals.received < p.funding.received, 'what sponsors gave is left out with Sponsors');
   await t.team();
@@ -405,9 +411,10 @@ await test('every field of what is prepared in Sponsors is on the page for the y
   const files = (await t.look(bea, 'sponsors_open', { sponsor: acme })).files;
   await shown(bea, 'sponsors_remove_link', { id: files[0].id }, { other: { id: files[1].id } });
   await board({ add: 'Signed', after: 'In talks', means: 'done' }, { other: { after: 'Contacted' } });
-  await board({ stage: 'In talks', name: 'Talking', means: 'open' }, { other: { stage: 'Contacted' } });
+  await board({ stage: 'In talks', name: 'Talking', means: 'asking' }, { other: { stage: 'Contacted' } });
   await board({ stage: 'In talks', remove: true });
   await board({ kinds: ['Sponsorship', 'Donation', 'Prize'] }, { other: { kinds: ['Sponsorship'] } });
+  await board({ parts: ['Donation'] }, { other: { parts: ['Sponsorship'] } });
   await t.db.query('delete from ai_requests');
 });
 

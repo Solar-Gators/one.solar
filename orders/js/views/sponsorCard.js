@@ -11,7 +11,7 @@ import { noteVisit } from '../../../shared/recent.js';
 import { dateChip, daysTo, face, kindTile, nextCard, noOwner, ring, stepPath, vendorTile, companyName } from '../../../shared/look.js';
 import { pressToChange } from '../logoPages.js';
 import { icon } from '../../../shared/icons.js';
-import { isInKind } from '../ledger.js';
+import { isInKind } from '../sponsorMeans.js';
 import { toast } from '../../../shared/toast.js';
 import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';

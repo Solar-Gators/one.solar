@@ -924,6 +924,11 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .stage-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .stage-list input { flex: 1 1 180px; max-width: 280px; }
 .stage-list select { width: auto; }
+.sp-types { margin-top: 4px; }
+.sp-type-parts { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+.stage-list .sp-type-parts input { flex: none; }
+.with-unit { display: flex; align-items: center; gap: 8px; }
+.with-unit input { width: 90px; }
 @media (max-width: 720px), (hover: none) {
   .kcard-move { display: block; }
 }
@@ -1659,7 +1664,7 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fin-went-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fin-strip { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
-.fin-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.fin-months { display: grid; grid-template-columns: repeat(var(--months, 12), minmax(0, 1fr)); gap: 2px; }
 .fin-month { display: grid; gap: 4px; padding: 6px 0; border: 0; border-radius: var(--r); background: none; font: inherit; color: inherit; cursor: pointer; }
 .fin-month:hover { background: var(--row-hover); }
 .fin-month.is-on { background: var(--row-selected); }
@@ -2228,8 +2233,8 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 .fin-since ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .fin-since li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; padding: 2px 0; }
 .fin-since li > span:first-child { color: var(--muted); }
-.fin-months.has-after { grid-template-columns: repeat(12, minmax(0, 1fr)) 10px minmax(0, 1.15fr); }
-.fin-month.is-after { grid-column: 14; background: var(--surface-2); cursor: default; }
+.fin-months.has-after { grid-template-columns: repeat(var(--months, 12), minmax(0, 1fr)) 10px minmax(0, 1.15fr); }
+.fin-month.is-after { grid-column: -2; background: var(--surface-2); cursor: default; }
 .fin-month.is-after .fin-plot em { display: block !important; }
 .lm-kind { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0 14px; }
 .lm-kind label { position: relative; margin: 0; cursor: pointer; }

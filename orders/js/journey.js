@@ -5,7 +5,7 @@
  */
 import { api } from './api.js';
 import { auth } from './auth.js';
-import { STATUS, LATE_DELIVERY_DAYS, esc, isPaidAlready, stepTag } from './ui.js';
+import { STATUS, esc, isPaidAlready, stepTag } from './ui.js';
 import { approvalState, waitingOnMe, workflowSettings } from './workflow.js';
 import { isVisible } from './formFields.js';
 import { dateWords, daysTo, face } from '../../shared/look.js';
@@ -97,7 +97,7 @@ export const ago = (n) => (n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days
 /** How long it has waited for a decision: "waiting 5 days", "sent today". */
 export const waited = (r) => { const n = -daysTo(sentOn(r)); return n > 0 ? `waiting ${days(n)}` : 'sent today'; };
 /** Later than a delivery should be. */
-export const isSlow = (r) => r.status === STATUS.ORDERED && daysOnTheWay(r) > LATE_DELIVERY_DAYS;
+export const isSlow = (r) => r.status === STATUS.ORDERED && daysOnTheWay(r) > limit('delivery_late');
 
 const lastEvent = (r, ...kinds) => [...(r.events || [])].reverse().find((e) => kinds.includes(e.kind));
 export const sentOn = (r) => lastEvent(r, 'submitted', 'resubmitted')?.created_at || r.approval_plan?.submitted_at || r.created_at;

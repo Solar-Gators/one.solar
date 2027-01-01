@@ -434,6 +434,8 @@ const WHAT = {
   notifications: 'Notifications',
   sponsors: 'Sponsors board',
   ledger: 'Purchasing steps & budget notes',
+  limits: 'When a warning shows',
+  evals: 'Standard self-eval questions',
   permissions: 'Permissions',
   onesolar: 'Home screen',
   inventory: 'Inventory',

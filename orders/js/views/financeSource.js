@@ -4,7 +4,8 @@
  * up from the sponsor cards that aren't part of another source.
  */
 import { esc, fmtMoney, fmtDate, moreMenu } from '../ui.js';
-import { fundAmounts, isInKind } from '../ledger.js';
+import { fundAmounts } from '../ledger.js';
+import { isInKind } from '../sponsorMeans.js';
 import { whole, plural } from './financeParts.js';
 import { fundActions, fundWhen } from './financeSources.js';
 import { companyName, figures, kindTile, vendorTile } from '../../../shared/look.js';

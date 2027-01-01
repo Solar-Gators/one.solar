@@ -4,7 +4,7 @@
  * "Show subcategories" adds an outer ring, and lines under each category. "Edit budgets" is the table for changing them.
  */
 import { esc, fmtMoney } from '../ui.js';
-import { NEAR } from '../workflow.js';
+import { near } from '../workflow.js';
 import { budgetRows, seasonGone } from '../financeMath.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { at } from './financeState.js';
@@ -26,7 +26,7 @@ let by = readBy();
 const nameOf = (r) => (r.category === NO_CATEGORY ? 'No category' : r.category);
 /** "$3,076 left", green, amber when it's nearly out, red when it's over. '' without a budget. */
 export const leftPill = (r, over = false) => (r.left === null ? '<span class="muted small">No budget</span>'
-  : `<span class="fin-pill ${r.left < 0 ? 'is-over' : !over && r.budget > 0 && (r.spent + r.pipeline) / r.budget >= NEAR ? 'is-near' : 'is-ok'}" title="${esc(fmtMoney(r.left))}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${over ? 'not used' : 'left'}`}</span>`);
+  : `<span class="fin-pill ${r.left < 0 ? 'is-over' : !over && r.budget > 0 && (r.spent + r.pipeline) / r.budget >= near() ? 'is-near' : 'is-ok'}" title="${esc(fmtMoney(r.left))}">${r.left < 0 ? `${whole(-r.left)} over` : `${whole(r.left)} ${over ? 'not used' : 'left'}`}</span>`);
 /** What the marks on the bars mean. */
 export const barHint = (gone) => `${gone > 0 && gone < 1 ? `The mark on each bar is today: ${Math.round(gone * 100)}% of the season is gone. ` : ''}The paler part is approved and not ordered yet.`;
 

@@ -91,7 +91,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_chart_save(role text, p jsonb)` → void · 054:308 · needs `evals.assign`
 - `eval_chart_use(type text, on bool)` → void · 054:445 · needs `evals.assign` / `evals.types`
 - `eval_closed_to_me(settings jsonb, status text, subject uuid, member uuid, email text, self uuid)` → bool · 174:19
-- `eval_default_questions()` → jsonb · 032:29
+- `eval_default_questions()` → jsonb · 188:220
 - `eval_delete(id uuid)` → void · 036:822
 - `eval_deleted_closed(deletion uuid)` → bool · 174:83
 - `eval_form_remove(id text)` → void · 039:54 · needs `evals.templates`

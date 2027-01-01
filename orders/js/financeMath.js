@@ -1,8 +1,9 @@
 /**
  * The sums behind Finances → Funding and its months, as plain functions (tests/financeFlow.test.mjs).
- * A season is one school year, August to July.
+ * A season is one school year: from the day the team started it (106), or August 1 where that wasn't recorded.
  */
-import { SPENT, NO_CATEGORY, isInKind, fundAmounts, countsIn, findCategory, linesIn } from './ledger.js';
+import { SPENT, NO_CATEGORY, fundAmounts, countsIn, findCategory, linesIn } from './ledger.js';
+import { isInKind } from './sponsorMeans.js';
 
 const round = (n) => Math.round(n * 100) / 100;
 const num = (v) => Number(v) || 0;
@@ -14,19 +15,50 @@ export function seasonYears(season) {
   return m && Number(m[2]) === Number(m[1]) + 1 ? [Number(m[1]), Number(m[2])] : null;
 }
 
-/** How much of the season has gone by: 0 to 1, or null when its name doesn't say its years. */
-export function seasonGone(season, date) {
+let current = null;   // { years, day }: the season that's going on and the day it was started
+/** The team's settings say which season is on and when it started. A day that can't belong to the season doesn't count. */
+export function setSeasonStart(season, day) {
+  const years = seasonYears(season);
+  const d = String(day || '').slice(0, 10);
+  current = years && d >= `${years[0]}-01-01` && d < `${years[1]}-08-01` ? { years, day: d } : null;
+}
+/** [first day, the day after its last], or null. The season before the one that's going on ends where that one starts. */
+function daysOf(season) {
   const y = seasonYears(season);
   if (!y) return null;
-  const day = (s) => Date.parse(`${s}T00:00:00Z`);
-  const from = day(`${y[0]}-08-01`);
-  return Math.min(1, Math.max(0, (day(String(date).slice(0, 10)) - from) / (day(`${y[1]}-08-01`) - from)));
+  const start = (year) => (current?.years[0] === year ? current.day : `${year}-08-01`);
+  return [start(y[0]), start(y[1])];
 }
 
-/** The 12 months of a season, August to July: ['2026-08', …, '2027-07']. None when its name doesn't say its years. */
+/** How much of the season has gone by: 0 to 1, or null when its name doesn't say its years. */
+export function seasonGone(season, date) {
+  const days = daysOf(season);
+  if (!days) return null;
+  const [from, to] = days.map((s) => Date.parse(`${s}T00:00:00Z`));
+  return Math.min(1, Math.max(0, (Date.parse(`${String(date).slice(0, 10)}T00:00:00Z`) - from) / (to - from)));
+}
+
+/**
+ * The months of a season: ['2026-08', …, '2027-07'], earlier when it was started before August. One started later still begins in
+ * August, so what was paid until then keeps its own month. None when its name doesn't say its years.
+ */
 export function monthsOf(season) {
+  const days = daysOf(season);
+  if (!days) return [];
   const y = seasonYears(season);
-  return y ? Array.from({ length: 12 }, (_, i) => `${y[i < 5 ? 0 : 1]}-${String(((i + 7) % 12) + 1).padStart(2, '0')}`) : [];
+  const nr = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+  const first = nr([days[0], `${y[0]}-08-01`].sort()[0]);
+  const last = nr(new Date(Date.parse(`${days[1]}T00:00:00Z`) - 864e5).toISOString());
+  return Array.from({ length: Math.max(1, Math.min(nr(`${y[1]}-07`), last) - first + 1) }, (_, i) => `${Math.floor((first + i) / 12)}-${String(((first + i) % 12) + 1).padStart(2, '0')}`);
+}
+
+/** The season somebody joined in, "2026-2027". */
+export function seasonOn(date) {
+  const day = String(date).slice(0, 10);
+  const y = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 8 ? 1 : 0);
+  if (!current) return `${y}-${y + 1}`;
+  const year = day >= current.day ? Math.max(y, current.years[0]) : Math.min(y, current.years[0] - 1);
+  return `${year}-${year + 1}`;
 }
 
 /**
@@ -37,7 +69,7 @@ export function monthIn(season, date) {
   const months = monthsOf(season);
   const m = String(date || '').slice(0, 7);
   if (!m || !months.length) return '';
-  return m < months[0] ? months[0] : m > months[11] ? months[11] : m;
+  return m < months[0] ? months[0] : m > months.at(-1) ? months.at(-1) : m;
 }
 
 /**

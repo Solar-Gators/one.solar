@@ -6,7 +6,8 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, todayISO } from '../ui.js';
 import { pickDialog } from '../pickDialog.js';
-import { fundAmounts, isInKind } from '../ledger.js';
+import { fundAmounts } from '../ledger.js';
+import { isInKind } from '../sponsorMeans.js';
 
 /** The fields to save with the move ({ amount, fund_id?, received_on? }), or null if they cancelled. */
 export async function askSponsorMoney(card, config) {

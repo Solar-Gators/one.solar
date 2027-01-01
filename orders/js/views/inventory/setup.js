@@ -4,6 +4,7 @@
  * saved, then import all or nothing (and undo the whole import later if needed).
  */
 import { setGroup, setRow, setSwitch } from '../../setRows.js';
+import { bindLimits, limitRows, limitsReady } from '../../limitRows.js';
 import { esc, fmtDateTime, takeFlash, setFlash, about } from '../../ui.js';
 import { loadExcelJS } from '../../excel.js';
 import { cellText } from '../../sheetImport.js';
@@ -142,10 +143,13 @@ async function settingsTab(box, ctx, b) {
         control: `<input id="s-exp" name="expiry" type="number" min="0" max="999" required value="${esc(s.expiryWarnDays)}" ${dis}><span>days</span>` })])}
       ${can.manage() ? '<div class="form-actions"><button class="btn btn-primary" type="submit">Save settings</button></div>' : ''}
     </form>
+    ${can.manage() && limitsReady(ctx.config) ? `<div class="card set-card" data-limits>${setGroup('When a warning shows', limitRows(ctx.config, ['stock_low']), { spot: 'stock-warnings' })}</div>` : ''}
     <section class="card"><div class="card-head"><h2>Suggest count classes</h2>${can.manage() && changes.length ? `<button type="button" class="btn btn-sm" data-classes>Apply ${changes.length} change${changes.length === 1 ? '' : 's'}</button>` : ''}</div>
       <p class="muted small">By value on hand (quantity × unit cost): the items making up the first 80% of the value are A, the next 15% B, the rest C. Items without a cost are C.</p>
       ${changes.length ? shortList(changes.map(([id, c]) => `<li>${esc(b.itemById.get(id).name)}: ${esc(b.itemById.get(id).count_class)} → <strong>${c}</strong></li>`), 'plain-list small') : '<p class="empty">Every item already has its suggested class.</p>'}</section>`;
   shortListClicks(box.lastElementChild);
+  const warnings = box.querySelector('[data-limits]');
+  if (warnings) bindLimits(warnings, ctx);
   const run = guard(box);
   box.querySelector('[data-settings]').addEventListener('submit', async (e) => {
     e.preventDefault();

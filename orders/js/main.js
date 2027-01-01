@@ -6,6 +6,9 @@ import { clearLinkErrorFromHash } from './emailLink.js';
 import { startRouter, fetchAhead } from './router.js';
 import { APP, APPS, homePath } from './appMode.js';
 import { setLedgerSettings } from './ledger.js';
+import { setGiftTypes } from './sponsorMeans.js';
+import { setSeasonStart } from './financeMath.js';
+import { useLimits } from '../../shared/limits.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
 import { followMainAction } from '../../shared/main-action.js';
@@ -68,10 +71,14 @@ function useSettings(settings) {
     workflow: settings.workflow || {}, // Admin → Workflow (rules, budgets)
     notifications: settings.notifications || {}, // Admin → Notifications
     sponsors: settings.sponsors || {}, // Sponsors board: stages, kinds, income sheet
+    limits: settings.limits || {}, // when a warning shows, changed in each app's settings (188)
     ledger: settings.ledger || {}, // Finances: purchasing steps, category notes (migration 025)
   });
   setLedgerSettings(config.ledger);
+  setGiftTypes(config.sponsors.gifts);
+  if (settings.limits) useLimits(settings.limits);
   setCurrentSeason(config.season);
+  setSeasonStart(config.season, config.seasonStarted);
   setNotificationsOn(config.notifications.enabled);
   setAppearance(config.appearance, { defaultPriority: config.defaultPriority });
   if (auth.signedIn && !auth.isGuest && Number(config.schemaVersion) >= 170) startPageLogos(auth.user.id);

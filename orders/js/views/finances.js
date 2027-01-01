@@ -405,7 +405,7 @@ async function download({ season, over, ended, late, lines, table, funds, fundin
   const ws = sheet('Purchases');
   ws.columns = [
     { header: 'Status', key: 'status', width: 16 }, { header: 'Item Description', key: 'description', width: 48 },
-    { header: 'Cost', key: 'amount', width: 12 }, { header: 'M/E', key: 'dept', width: 6 }, { header: 'Category', key: 'category', width: 18 },
+    { header: 'Cost', key: 'amount', width: 12 }, { header: 'Category', key: 'category', width: 18 },
     { header: 'Order #', key: 'order', width: 12 }, { header: 'Request', key: 'number', width: 10 }, { header: 'Date', key: 'date', width: 12 },
     { header: 'Notes', key: 'notes', width: 48 }, { header: 'Vendor', key: 'vendor', width: 22 }, { header: 'Requested by', key: 'requester', width: 22 }, { header: 'Subsystem', key: 'subsystem', width: 20 },
   ];

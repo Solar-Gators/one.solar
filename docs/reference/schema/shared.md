@@ -139,7 +139,7 @@ Read: only through functions
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
 - `queue_test_notification(channel text)` → void · 077:48 · needs `site.admin` · Admin → Notifications → "Send me a test".
-- `restore_deleted_record(id bigint)` → jsonb · 111:198
+- `restore_deleted_record(id bigint)` → jsonb · 188:100 · needs `request.order`
 - `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
 - `retry_notification_anyway(id bigint)` → void · 174:274 · needs `site.admin` · Same as 124, except: a message without its text can't be sent again.
@@ -153,7 +153,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (48)
+## Helpers, only used inside the database (50)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 187:399 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
@@ -184,6 +184,7 @@ Read: only through functions
 - `os_logo_uses()` → TABLE(kind text, key text, name text, n int, here boole… · 172:1302 · needs `finances.view` / `finances.edit` / `sponsors.view` / `sponsors.edit`
 - `os_logo_where(keys text[])` → text[] · 170:150
 - `os_logo_write(p jsonb, first bool)` → uuid · 171:8
+- `os_loose_links(table regclass, ids uuid[])` → jsonb · 188:30
 - `os_name_key(p text)` → text · 146:72
 - `os_picture_in(kind text, ref text, picture uuid)` → bool · 164:61
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
@@ -194,6 +195,7 @@ Read: only through functions
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
+- `restore_deleted_record_111(id bigint)` → jsonb · 111:198
 - `rows_as_json(table text, column text, ids uuid[])` → jsonb · 047:57
 - `schema_fingerprint()` → TABLE(kind text, name text, hash text) · 041:29 · The fingerprint (supabase/checks/fingerprint.sql, kept identical by tests/migrations.test.mjs).
 - `scrub_diagnostic(text text, max int)` → text · 046:41

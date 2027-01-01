@@ -19,6 +19,7 @@ import { renderImport } from './importPage.js';
 import { bindSubsystemChoices, loadLinks, readChoices, subsystemChoicesHTML } from './orgChoices.js';
 import { loadOrg } from './peopleOrg.js';
 import { setGroup, setRow, setSwitch, showsLine } from '../setRows.js';
+import { bindLimits, limitRows, limitsReady } from '../limitRows.js';
 import { startWhoCan, whoCanCard } from './whoCanSearch.js';
 import { settingsSearch } from './settingsSearch.js';
 import {
@@ -315,7 +316,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       <div class="form-actions sticky-actions">
         <button type="submit" class="btn btn-primary">Save dropdowns &amp; rules</button>
       </div>
-    </form>`;
+    </form>${limitsReady(config) ? `<div class="card set-card" data-limits>${setGroup('When a warning shows', limitRows(config, ['needed_soon', 'delivery_late']), { spot: 'order-warnings' })}</div>` : ''}`;
 
   // 043: only an Admin changes who can sign up.
   const domainsLocked = Number(general.schemaVersion) >= 43 && !auth.hasRole('admin');
@@ -370,6 +371,8 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
       ? dropdownsPart
       : seasonPart}`;
 
+  const warnings = el.querySelector('[data-limits]');
+  if (warnings) bindLimits(warnings, { config, reloadConfig });
   el.querySelector('#settings-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(e.target));

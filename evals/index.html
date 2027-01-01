@@ -892,6 +892,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWork
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
+import { loadLimits } from "../shared/limits.js";
 import { startRichText, formatText } from "../shared/rich-text.js";
 import { filterSheet } from "../shared/filter-sheet.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
@@ -1352,7 +1353,7 @@ async function boot(session){
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
       askEarly(sb, me.id);   // your groups, for the side menu: not waited for
-      await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
+      await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg(), loadLimits(sb)]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");
       $("#tabAssign").hidden = !can("evals.assign") || !setupReady;
@@ -3361,6 +3362,7 @@ async function submitSelf(on){
      Your own questions  (evals.write): for eval types whose questions come from the evaluator
      Shared questionnaires (evals.templates): picked for an eval type in Setup
    ========================================================= */
+let qBuiltIn = true;   // the standard questions are the built-in ones: nobody changed them (settings "evals", 188)
 let qsets = [];        // every evaluator's saved list: {owner_id, questions, updated_at}
 let defaultQs = [];    // used by an evaluator who hasn't saved their own
 let qError = "";       // set when they didn't load: the editor stays shut, or saving would replace your list with the defaults
@@ -3368,15 +3370,16 @@ let qDraft = null, qDirty = false, qSel = null, qName = "";
 async function loadQuestions(){
   qError = "";
   const missed = e => { console.error(e); qError = e.message || String(e); return []; };
-  const [s, d] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(missed) : [], call("eval_default_questions", {}).catch(missed)]);
-  qsets = s; defaultQs = d || [];
+  const [s, d, own] = await Promise.all([can("evals.write") ? rows(sb.from("eval_questions").select("*")).catch(missed) : [], call("eval_default_questions", {}).catch(missed),
+    can("evals.templates") ? rows(sb.from("app_settings").select("value").eq("key", "evals")).catch(missed) : []]);
+  qsets = s; defaultQs = d || []; qBuiltIn = !own[0]?.value?.standardQuestions;
 }
 const myQs = () => { const r = qsets.find(q => q.owner_id === me.id); return r && r.questions?.length ? r : null; };
 const qnaire = id => qnaires.find(q => q.id === id);
 const qUsedBy = id => types.filter(t => t.settings?.questionnaire?.on && t.settings.questionnaire.source === "questionnaire" && t.settings.questionnaire.id === id);
 function qPicks(){
   return [...(can("evals.write") ? [{k:"mine", n:"Your own questions"}] : []), ...qnaires.map(q => ({k:q.id, n:q.name})),
-    ...(can("evals.templates") ? [{k:"new", n:"+ New questionnaire"}] : [])];
+    ...(can("evals.templates") ? [{k:"standard", n:"Standard questions"}, {k:"new", n:"+ New questionnaire"}] : [])];
 }
 async function qSelect(k){
   if (k === qSel) return;
@@ -3388,24 +3391,24 @@ function renderQuestions(){
   if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Nothing was changed. Check your connection.</p><div class="row"><button class="btn btn-primary" data-act="qRetry">Try again</button></div></div>`; return; }
   if (!picks.some(p => p.k === qSel)) { qSel = picks[0]?.k || null; qDraft = null; }
   if (!qSel) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty"><h3>Nothing to edit</h3></div>`; return; }
-  const mineTab = qSel === "mine", isNew = qSel === "new", shared = !mineTab && !isNew ? qnaire(qSel) : null, mine = myQs();
+  const mineTab = qSel === "mine", isNew = qSel === "new", std = qSel === "standard", shared = !mineTab && !isNew && !std ? qnaire(qSel) : null, mine = myQs();
   if (!qDraft) {
     qDraft = clone(mineTab ? (mine ? mine.questions : defaultQs) : shared ? shared.questions : defaultQs.length ? defaultQs : [{id:uid(), text:"", hint:""}]);
     qName = shared ? shared.name : ""; qDirty = false;
   }
   const editable = mineTab || can("evals.templates");
   const used = shared ? qUsedBy(shared.id).map(t => t.name) : [];
-  const meta = mineTab
-    ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${mine ? `Saved ${fmtDate(mine.updated_at)}.` : "You're using the default questions until you save your own."}
+  const meta = std ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}An evaluator with no questions of their own asks these. Every new list starts with them.</div>` : mineTab
+    ? `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${mine ? `Saved ${fmtDate(mine.updated_at)}.` : "You're using the standard questions until you save your own."}
         People who pick you as their evaluator answer these, in eval types whose questions come from the evaluator.</div>`
     : `<div class="meta">${qDirty ? "<b>Unsaved changes.</b> " : ""}${shared ? `Saved ${fmtDate(shared.updated_at)}${shared.updated_by_name ? ` by ${esc(shared.updated_by_name)}` : ""}. ` : ""}
         ${used.length ? `Used by <b>${esc(listText(used))}</b>.` : `A shared list of questions. Pick it for an eval type in ${can("evals.types") ? `<a href="#/setup">Settings</a>` : "Settings"}.`}</div>`;
-  const acts = !editable ? "" : `${shared && can("evals.templates") ? `<button class="btn btn-danger" data-act="qRemove"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Remove</button>` : ""}
+  const acts = !editable ? "" : `${std && !qBuiltIn ? `<button class="btn" data-act="qBuiltIn">Use the built-in ones</button>` : ""}${shared && can("evals.templates") ? `<button class="btn btn-danger" data-act="qRemove"${used.length ? ` disabled title="Used by ${esc(listText(used))}"` : ""}>Remove</button>` : ""}
     ${qDirty ? `<button class="btn" data-act="qDiscard">Discard changes</button>` : ""}<button class="btn btn-primary" data-act="qSave"${qDirty || isNew ? "" : " disabled"}>${isNew ? "Create questionnaire" : "Save questions"}</button>`;
   let h = `<div class="qpick">${picks.map(p => `<button class="btn${p.k === qSel ? " on" : ""}" data-act="qTab" data-k="${esc(p.k)}">${esc(p.n)}</button>`).join("")}</div>`;
-  h += toolbarHTML(mineTab ? "Questions your members answer" : isNew ? "New questionnaire" : shared.name, meta, acts, "var(--orange)");
+  h += toolbarHTML(mineTab ? "Questions your members answer" : isNew ? "New questionnaire" : std ? "Standard questions" : shared.name, meta, acts, "var(--orange)");
   h += `<div class="banner note"><span class="bt">A draft self-eval always shows the latest questions. Once someone submits, theirs keeps the questions they answered, so changing these later doesn't affect it.</span></div>`;
-  if (!mineTab && editable) h += `<div class="qe" style="margin-bottom:10px"><label class="fl" for="qnName">Name</label><input class="fi" id="qnName" value="${esc(qName)}" maxlength="60" placeholder="e.g. Officer self-eval" autocomplete="off"></div>`;
+  if (!mineTab && !std && editable) h += `<div class="qe" style="margin-bottom:10px"><label class="fl" for="qnName">Name</label><input class="fi" id="qnName" value="${esc(qName)}" maxlength="60" placeholder="e.g. Officer self-eval" autocomplete="off"></div>`;
   h += `<div class="qe">${qDraft.map((q, i) => editable ? `<div class="qrow"><div class="qi">${i + 1}.</div><div>
       <textarea class="fi" data-qtext="${i}" rows="2" maxlength="500" placeholder="The question" aria-label="Question ${i + 1}">${esc(q.text)}</textarea>
       <label class="qhl" for="qh-${i}">Hint shown under the question (optional)</label>
@@ -3417,7 +3420,7 @@ function renderQuestions(){
       : `<div class="qrow"><div class="qi">${i + 1}.</div><div style="padding-top:8px">${esc(q.text)}${q.hint ? `<div class="fh">${esc(q.hint)}</div>` : ""}</div><div></div></div>`).join("")}
     ${editable ? `<button class="btn" data-act="qNew"${qDraft.length >= 20 ? " disabled" : ""}>+ Add a question</button>` : ""}</div>`;
   if (editable) {
-    const sets = [{key:"default", name:"Default questions", qs:defaultQs},
+    const sets = [...(std ? [] : [{key:"default", name:"Standard questions", qs:defaultQs}]),
       ...qnaires.filter(q => q.id !== qSel).map(q => ({key:"q:" + q.id, name:q.name, qs:q.questions})),
       ...qsets.filter(s => s.owner_id !== me.id && s.questions?.length).map(s => ({key:s.owner_id, name:`${personName(s.owner_id) || "A former evaluator"}'s questions`, qs:s.questions}))]
       .filter(s => s.qs?.length);
@@ -3460,6 +3463,9 @@ async function saveQuestions(){
     if (qSel === "mine") {
       await call("eval_questions_save", {p:list});
       await loadQuestions(); toast("Saved. People who pick you as their evaluator will answer these.");
+    } else if (qSel === "standard") {
+      await call("update_settings", {p_key:"evals", p_value:{standardQuestions:list}});
+      await loadQuestions(); toast("Saved. New self-evals use these questions.");
     } else {
       if (!qName.trim()) { toast("Give the questionnaire a name."); $("#qnName")?.focus(); return; }
       const id = await call("eval_questionnaire_save", {p_id:qSel === "new" ? null : qSel, p_name:qName.trim(), p_questions:list});
@@ -3468,6 +3474,11 @@ async function saveQuestions(){
     }
     qDraft = null; qDirty = false; renderQuestions();
   } catch (e) { fail("Couldn't save the questions", e); }
+}
+async function builtInQuestions(){
+  if (!(await ask({title:"Use the built-in questions?", text:"Your standard questions are replaced.", ok:"Use the built-in ones"}))) return;
+  try { await call("update_settings", {p_key:"evals", p_value:{}}); await loadQuestions(); qDraft = null; qDirty = false; renderQuestions(); toast("The built-in questions are back."); }
+  catch (e) { fail("Couldn't change the questions", e); }
 }
 async function removeQuestionnaire(){
   const q = qnaire(qSel); if (!q || !(await ask({title:`Remove the “${q.name}” questionnaire?`, text:"Self-evals already answered keep their questions.", ok:"Remove questionnaire", danger:true}))) return;
@@ -4286,6 +4297,7 @@ document.addEventListener("click", async e => {
     case "sCheck": runRuleCheck(); break;
     case "sLoad": { const x = window._thist?.[+d.i]; if (x) { $("#dTHist").close(); setupView.draft = {name:x.name, description:x.description, active:x.active, settings:fillSettings(clone(x.settings))}; setupView.dirty = true; renderSetup(); toast("Loaded. Save to make it current again."); } break; }
     case "sApply": applyType(); break;
+    case "qBuiltIn": builtInQuestions(); break;
     case "qRetry": loadQuestions().then(renderQuestions); break;
     case "sRetry": loadSetup().then(() => { setupView = {id:null, draft:null, dirty:false}; route(); }); break;
     case "sDelete": deleteType(); break;

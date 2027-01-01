@@ -1,7 +1,7 @@
 /**
  * one.solar "Recently deleted" (inbox/#/deleted; migration 083): everything deleted in the last 90 days that you
  * could put back, from every app, in one list (os_recently_deleted). The database decides what each person sees:
- * Sponsors and Finances editors their deleted cards and rows, event hosts their events, people who may delete in
+ * the Treasurer requests deleted for good (188), Sponsors and Finances editors their deleted cards and rows, event hosts their events, people who may delete in
  * a Workbench Space its items, evaluation assigners deleted evaluations. "Put back" restores it as it was.
  */
 import { supabase } from '../supabase.js';
@@ -42,7 +42,7 @@ export async function renderOsDeleted(el, { rerender }) {
       <thead><tr><th>What</th><th>Name</th><th>Deleted</th><th>By</th><th><span class="sr-only">Put back</span></th></tr></thead>
       <tbody>${shown.map((r) => `<tr>
         <td data-label="What"><span class="muted small">${esc(APP_NAMES[r.app] || r.app)}</span> · ${esc(r.what)}</td>
-        <td data-label="Name"><strong>${esc(r.label || 'Untitled')}</strong>${r.season ? ` <span class="muted small">${esc(r.season)}</span>` : ''}</td>
+        <td data-label="Name"><strong>${esc(r.label || 'Untitled')}</strong>${r.season ? ` <span class="muted small">${esc(r.season)}</span>` : ''}${r.why ? `<div class="muted small">${esc(r.why)}</div>` : ''}</td>
         <td class="nowrap" data-label="Deleted">${esc(fmtDateTime(r.deleted_at))}</td>
         <td data-label="By">${esc(r.deleted_by_name || '—')}</td>
         <td data-label=""><button type="button" class="btn btn-sm" data-restore="${esc(r.source)}:${esc(r.id)}">Put back</button></td>
