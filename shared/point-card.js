@@ -104,4 +104,4 @@ function start() {
   addEventListener('resize', hide);
   addEventListener('hashchange', hide);
 }
-if (typeof document !== 'undefined') start();
+if (globalThis.document?.createElement) start();
