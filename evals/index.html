@@ -905,10 +905,7 @@ main > .os-next{max-width:1056px}
    Every eval keeps a copy of its type's settings (type_settings); what each
    person can see is enforced by the database from that copy, not by this page.
    ========================================================= */
-import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm";
-/* The one.solar Supabase project and links (../shared/config.js). The key is meant to be public:
-   row-level security in the database protects the data. */
-import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
+import { SUPABASE_URL, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
 import { startVersionCheck } from "../shared/version-check.js";
@@ -918,7 +915,7 @@ import { filterSheet } from "../shared/filter-sheet.js";
 import { bindViewBar, filtersOn, quickButton, viewBar, viewField } from "../orders/js/viewBar.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
-import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
+import { pageFor, stillFor } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
 import { askEarly } from "../shared/my-groups.js";
@@ -952,8 +949,8 @@ const MASTER_SEED = "00000000-0000-4000-8000-0000000000a1";
    every migration, so the database's own rules apply. ?fake on localhost does the same, with a sign-in form of its own. */
 const PRACTICE = SUPABASE_URL.endsWith(".invalid");
 const FAKE = ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("fake");
-const sb = PRACTICE ? (await import("../orders/js/supabase.js")).supabase
-  : FAKE ? (await import("../tools/fake-supabase.js")).supabase : createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global:{ fetch: personFetch } });
+/* Otherwise the one connection every app shares. */
+const sb = (await import(FAKE && !PRACTICE ? "../tools/fake-supabase.js" : "../orders/js/supabase.js")).supabase;
 startVersionCheck(sb);
 startErrorReporter(sb, "evals");
 mountPalette({ supabase: sb }); // the Ctrl/⌘ + K palette also finds requests, parts, sponsors… (066)

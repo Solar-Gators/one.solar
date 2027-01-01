@@ -51,14 +51,13 @@ const html = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&
 const js = (s) => JSON.stringify(String(s)).slice(1, -1).replace(/'/g, "\\'");
 
 const script = accounts
-  ? `import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-  import { SUPABASE_URL, SUPABASE_ANON_KEY, signInUrl } from '../shared/onesolar.js';
+  ? `import { supabase as sb } from '../orders/js/supabase.js';   // the one connection every app shares
+  import { signInUrl } from '../shared/onesolar.js';
   import { renderAccount } from '../shared/account-menu.js';
   import { mountAppSwitcher } from '../shared/app-switcher.js';
-  import { pageFor, personFetch } from '../shared/person-lock.js';
+  import { pageFor } from '../shared/person-lock.js';
 
   // one.solar accounts: the same sign-in as every other app (one session for the whole site).
-  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false }, global: { fetch: personFetch } });
   mountAppSwitcher();
 
   const { data: { session } } = await sb.auth.getSession();
