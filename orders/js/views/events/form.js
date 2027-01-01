@@ -119,9 +119,9 @@ export async function renderEventForm(el, ctx) {
         <div class="field span-2" data-repeat hidden><label for="ev-until">Until</label><input id="ev-until" name="until" type="date" value="${esc(e.repeat?.until || '')}"></div>
         <div class="field span-4" data-repeat hidden><span class="label" id="ev-dates-label">Dates <span class="muted">(untick the ones to skip)</span></span>
           <div class="ev-dates" data-dates role="group" aria-labelledby="ev-dates-label"></div>
-          <p class="hint">Each date is its own event: changing one later doesn't change the others. If you email the people invited, they get one email with all the dates. At most ${REPEAT_MAX} dates.</p></div>` : ''}
+          <p class="hint">Each date is its own event: changing one later doesn't change the others. If you message the people invited, they get one message with all the dates. At most ${REPEAT_MAX} dates.</p></div>` : ''}
         ${expected ? `<label class="pm-check ev-tell span-4" data-tell hidden><input type="checkbox" name="tell_moved" ${draft?.value.tell_moved === false ? '' : 'checked'}>
-          <span><strong>Tell the ${peopleWords(expected)} invited</strong><br><span class="muted small">It was ${esc(whenText(source))}${source.location ? ` at ${esc(source.location)}` : ''}. They get a line in their Inbox, and one email if they take invitation emails.</span></span></label>` : ''}
+          <span><strong>Tell the ${peopleWords(expected)} invited</strong><br><span class="muted small">It was ${esc(whenText(source))}${source.location ? ` at ${esc(source.location)}` : ''}. They get a line in their Inbox, and a message if they take invitations by email or Teams.</span></span></label>` : ''}
         ${teams ? teamsField(e.teams_link, { id: 'ev-teams' }) : ''}
         <div class="field span-4"><label for="ev-notes">Notes <span class="muted">(what to bring, the agenda…)</span></label><textarea id="ev-notes" data-rich data-pictures="text" name="notes" rows="3" maxlength="5000">${esc(e.notes || '')}</textarea></div>
       </div></fieldset>
@@ -137,8 +137,8 @@ export async function renderEventForm(el, ctx) {
           <div class="field"><span class="label">Roles</span><div class="pm-checks">${b.positions.map((r) => check('role', r.key, r.label, (inv.roles || []).includes(r.key))).join('')}</div></div>
           <div class="field"><span class="label">People</span>${peoplePicker(b, 'person', inv.people || [])}</div>
         </div>
-        <label class="pm-check"><input type="checkbox" name="notify" ${draft?.value.notify ? 'checked' : ''}> Email the people invited${editing ? ' (only those newly invited by this change)' : ''}</label>
-        <p class="hint">Invitations always show in their Events. The email needs notifications on (Admin → Notifications → Event invitations).</p>
+        <label class="pm-check"><input type="checkbox" name="notify" ${draft?.value.notify ? 'checked' : ''}> Message the people invited${editing ? ' (only those newly invited by this change)' : ''}</label>
+        <p class="hint">Invitations always show in their Events. The message needs notifications on (Admin → Notifications → Event invitations).</p>
       </fieldset>
 
       <fieldset><legend>Hosts</legend>
