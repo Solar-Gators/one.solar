@@ -505,7 +505,7 @@ const storageApi = {
         await kept('readwrite', (s) => s.put(file, `${bucket}/${path}`));
         return { data: { path }, error: null };
       }
-      if (bucket === 'site-pictures') {   // read before anything else on the page is: kept where that is quick
+      if (bucket === 'site-pictures' && !AT_SERVER) {   // read before anything else on the page is: kept where that is quick
         const src = await new Promise((done) => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(file); });
         localStorage.setItem(`fake-picture:${path}`, src);
         return { data: { path }, error: null };
@@ -524,7 +524,9 @@ const storageApi = {
     },
     // Public buckets (SGAA photos): the in-memory file, or nothing after a reload.
     getPublicUrl(path) {
-      return { data: { publicUrl: fakeFiles.get(path) || localStorage.getItem(`fake-picture:${path}`) || '' } };
+      const here = !AT_SERVER && localStorage.getItem(`fake-picture:${path}`);
+      if (here) return { data: { publicUrl: here } };
+      return { data: { publicUrl: fakeFiles.get(path) || '' } };
     },
     async remove(paths) {
       for (const p of paths) (fakeFiles.delete(p), await kept('readwrite', (s) => s.delete(`${bucket}/${p}`)));

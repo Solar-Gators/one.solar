@@ -106,6 +106,8 @@ The first app behind them. Every rule about who may look, change, give access or
   Which wire goes where, what is missing and how a detail is written are rules in `tools/gatorwire/runs.js` and `facts.js`; the database has them in SQL, and `tests/aiGatorwire.test.mjs` compares the two. **Change one, change the other.**
 - Only on the website: the drawing itself (boxes and items, their names, placing a new connector), the legend, an empty car or one from a file, and exports.
 
+**The sign-in page** (`admin_sign_in_page`): its title, text, links and the picture's description are prepared, and the person confirms them. The picture itself is chosen on the website, like the logo.
+
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 
 ### Many at once, and what an AI changed (migration 185)
