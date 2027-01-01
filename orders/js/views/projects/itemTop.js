@@ -1,6 +1,6 @@
 /**
- * The card under an item's title: where it stands and what to press. The steps of its workflow as a path, the next move as the
- * page's one orange button, then who, when, how far and how urgent, and one line when it waits for something or holds something
+ * The card under an item's title: who, when, how far and how urgent, then where it stands and what to press. The steps of its
+ * workflow as a path, the next move as the page's one orange button, and one line when it waits for something or holds something
  * up. A step can be pressed only when the workflow gives this person that move; what a move asks for (fields, a comment, an
  * approval) is asked the same way as anywhere else (inline.js, runMove).
  */
@@ -94,8 +94,8 @@ export function itemTop(b, cfg, item, { rows, ownerWord, steps, x, otherById, pe
   const near = around(x, otherById);
   const fact = (field, cls) => `<div class="pm-fact is-${cls}">${ie(b, cfg, item, field, 'fact', { ownerWord })}</div>`;
   return `<section class="pm-top" data-next aria-label="Where it stands"><div class="pm-top-in">
-    <div class="pm-top-row" data-top-path>${whereItStands(b, cfg, item, { ready: !item.blocked && !near.before.length, pending })}</div>
     <div class="pm-top-facts">${rows.includes('owner') ? fact('owner', 'owner') : ''}${rows.includes('due_date') ? fact('due', 'due') : ''}<div class="pm-fact is-steps" data-top-steps ${steps.length ? '' : 'hidden'}>${stepsFact(steps)}</div>${rows.includes('priority') ? fact('priority', 'priority') : ''}</div>
+    <div class="pm-top-row" data-top-path>${whereItStands(b, cfg, item, { ready: !item.blocked && !near.before.length, pending })}</div>
     ${holdLines(b, item, near)}</div></section>`;
 }
 

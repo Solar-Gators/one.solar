@@ -160,6 +160,9 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
   .ev-answers-mine .ev-rsvp .btn { min-height: 44px; justify-content: center; padding-inline: 4px; }
 }
 .ev-info > :first-child { margin-top: 0; }
+/* the host's note stands in "Are you coming?" while that's asked */
+.ev-coming-main > .ev-notes { margin: 2px 0 4px; }
+.ev-related:not(:empty) { margin-bottom: 14px; }
 .ev-notes + * { border-top: 1px solid var(--border); padding-top: 10px; }
 .ev-lesson label { display: block; font-weight: 600; margin-bottom: 6px; }
 .ev-lesson textarea { width: 100%; }

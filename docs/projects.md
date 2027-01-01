@@ -120,9 +120,9 @@ linked documents, links to Orders requests and Inventory items, comments with `@
 history. Every item has a readable name (`BAT-24`) that never changes unless it moves to another Space (then its
 old name still opens it).
 
-**The top card** (`itemTop.js`) says where the item stands: the workflow as a path (steps you may move it to can be pressed), the
-usual next move as the page's one orange button, the owner, when it's due, how far the checklist is, a priority that isn't Medium,
-and what holds it up or waits for it. The arrow beside the button lists every move. All of them go through the same moves as before
+**The top card** (`itemTop.js`) says who has the item, when it's due, how far the checklist is and a priority that isn't Medium; then
+where it stands: the workflow as a path (steps you may move it to can be pressed), with the usual next move as the page's one orange
+button, and what holds it up or waits for it. The arrow beside the button lists every move. All of them go through the same moves as before
 (`runMove`), so fields a move asks for, comments and approvals work the same. An item that waits for another one has no orange button.
 
 **What it depends on** is a picture: what comes first, this item, what comes after. With more than two on a side, the one that

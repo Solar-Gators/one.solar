@@ -1192,28 +1192,24 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-prop dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-weight: 500; }
 .os-prop dd.overdue { color: var(--st-danger-fg); }
 /* Side sections read as one panel: flat, small headings (the action panel keeps its card while it has something to press) */
-.os-record-side > .card:not(.action-card), .os-record-side > .action-card:where(:not(:has(.btn, form, input))), .os-record-side .os-related > div > .card, .os-record-side #request-files > .card {
+.os-record-side > .card:not(.action-card), .os-record > .action-card:where(:not(:has(.btn, form, input))), .os-record-side > .action-card:where(:not(:has(.btn, form, input))), .os-record-side .os-related > div > .card, .os-record-side #request-files > .card {
   background: none; border: 0; box-shadow: none; padding: 0; margin: 0; }
 .os-record-side .card:not(.action-card) h2 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .os-record-side .card:not(.action-card) .card-head { margin-bottom: 6px; }
 .os-record-side .card:not(.action-card) .card-head h2 { margin: 0; }
 .os-related { display: grid; gap: 20px; }
 .os-related > div:empty, #request-files:empty { display: none; }
-/* Narrow (a phone, or the peek beside a list): one column — the header, the thing to do, the record, then the rest */
-@media (max-width: 900px) {
-  .os-record { display: flex; flex-direction: column; }
-  .os-record-head { order: 0; padding: 18px 16px 0; }
-  .os-record-side { display: contents; }
-  .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 16px 0; }
-  .os-record-main { order: 2; padding: 18px 16px 20px; }
-  .os-record-side > .card:not(.action-card), .os-record-side > :not(.action-card) { order: 3; margin: 0 16px 20px; }
-}
-.peek .os-record { display: flex; flex-direction: column; border: 0; }
-.peek .os-record-head { order: 0; padding: 4px 4px 0; }
-.peek .os-record-side { display: contents; }
-.peek .os-record-side > .action-card { order: 1; align-self: stretch; margin: 16px 4px 0; }
-.peek .os-record-main { order: 2; padding: 18px 4px 20px; }
-.peek .os-record-side > :not(.action-card) { order: 3; margin: 0 4px 20px; }
+/* One column (a phone, or the panel beside a list): title, next step, content, facts, activity. recordPage.js puts the parts in that order. */
+.os-record.is-one-column { --in: 16px; display: flex; flex-direction: column; align-items: stretch; }
+.peek .os-record.is-one-column { --in: 4px; border: 0; }
+.is-one-column > .os-record-head { padding: 18px var(--in) 0; }
+.peek .is-one-column > .os-record-head { padding-top: 4px; }
+.is-one-column > .action-card { margin: 16px var(--in) 0; }
+.is-one-column > .os-record-main { padding: 18px var(--in) 20px; }
+.is-one-column > .os-record-side { display: contents; }
+.os-record.is-one-column > .os-record-side > :not(.action-card) { margin: 0 var(--in) 20px; }
+.is-one-column > #activity { margin: 0 var(--in) 20px; }
+@media print { .os-record.is-one-column { display: block; } }   /* a flex column can leave the first sheet empty */
 
 /* ---- The searchable picker (projects/pick.js openPicker): one look in every app ---- */
 .pm-pick { position: absolute; z-index: 1100; display: grid; gap: 6px; padding: 6px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px;

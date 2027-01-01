@@ -17,6 +17,7 @@ import { ask } from '../../../shared/ask.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, fmtDateTime, errorBox, setFlash, takeFlash, renderRichText, plainText, askText, moreMenu } from '../ui.js';
 import { typingOn, typed, liveBox, saved, clearSent } from '../keepTyping.js';
+import { orderRecord } from '../recordPage.js';
 import { onceOpen } from '../once.js';
 import { enterPosts, enterHint } from '../enterPosts.js';
 import { keepDraft, readDraft, dropDraft, dropDraftsOf } from '../../../shared/drafts.js';
@@ -156,6 +157,10 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   const rows = (list) => `<dl class="sp-dl">${list.map((f) => `<dt>${f.label}</dt><dd data-field="${f.key}">${value(f)}</dd>`).join('')}</dl>`;
   const filled = (list) => list.filter((f) => f.html);
   const empty = [...BESIDE, ...CONTACT].filter((f) => !f.html);
+  // while somebody has to write to them, the address stands in the follow-up card, and only there
+  const mail = CONTACT.find((f) => f.key === 'contact_email'), mailUp = working && !!mail.html;
+  const beside = filled(CONTACT).filter((f) => !(mailUp && f === mail));
+  const mailHtml = mailUp ? `<span class="sp-mail" data-field="${mail.key}">${value(mail)}</span>` : '';
 
   // ---- The top: who they are, and how far ----
   /** One fact on top: its icon and words; for someone who may change it a button, also when it's empty. */
@@ -199,9 +204,9 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const claim = (cls) => (card.owner_id ? '' : `<button type="button" class="btn${cls}" id="claim" title="Become the lead, so nobody else emails them too">I'll reach out</button>`);
     // orange only when it's time, and nothing we owe them comes first
     if (!owed && (!card.owner_id || (due && mayLog))) {
-      return nextCard({ title, tileHtml: kindTile('mail', { name: '' }), chipHtml: chip, factsHtml: facts1, actionsHtml: `${card.owner_id ? '<button type="button" class="btn btn-primary" data-log>Log contact</button>' : claim(' btn-primary')}${date}` });
+      return nextCard({ title, tileHtml: kindTile('mail', { name: '' }), chipHtml: chip, factsHtml: facts1 + mailHtml, actionsHtml: `${card.owner_id ? '<button type="button" class="btn btn-primary" data-log>Log contact</button>' : claim(' btn-primary')}${date}` });
     }
-    return `<section class="card sp-plain"><div><strong>${esc(title)}</strong> ${chip}${facts1 ? `<div class="muted small">${facts1}</div>` : ''}</div>${claim('')}${date}</section>`;
+    return `<section class="card sp-plain"><div><strong>${esc(title)}</strong> ${chip}${facts1 ? `<div class="muted small">${facts1}</div>` : ''}${mailHtml ? `<div class="small">${mailHtml}</div>` : ''}</div>${claim('')}${date}</section>`;
   };
   const next = owedCard || working ? `<div class="sp-next">${owedCard}${followCard()}</div>` : '';
 
@@ -296,11 +301,13 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       ${asksFollow ? `<div class="sp-follow" data-follow-box>${followHtml()}</div>` : ''}
       <div class="form-actions"><button type="button" class="btn btn-ghost" id="contact-cancel">Cancel</button><button type="submit" class="btn btn-primary">Log it</button></div>
     </form>` : ''}
-    <div class="detail-layout sp-page">
-      <div class="sp-main">
+    <div class="detail-layout sp-page" data-record="980">
+      <div class="sp-main" data-record-main>
         ${next}
         ${hasPromises(config) ? `<section class="card" id="sp-promised">${promisesHtml()}</section>` : ''}
-        <section class="card">
+        ${writeUp('description')}
+        ${writeUp('playbook')}
+        <section class="card" data-record-activity>
           <h2>Notes and history</h2>
           <form id="comment-form" class="comment-form" novalidate>
             <textarea id="comment" data-typing="${box('comment')}" data-rich data-pictures="text" rows="2" placeholder="Add a note: a call, an email, what they said…" aria-label="Add a note"></textarea>
@@ -319,15 +326,13 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
               ${a.kind === 'comment' ? `<div class="rt-text">${renderRichText(a.body, { pictures: 'text' })}</div>` : ''}</li>`;
           }).join('')}</ol>
         </section>
-        ${writeUp('description')}
-        ${writeUp('playbook')}
       </div>
-      <aside class="detail-side">
+      <aside class="detail-side" data-record-side>
         <section class="card sp-details${shown.details ? ' is-open' : ''}">
           <div class="card-head"><h2>Details</h2><button type="button" class="link-btn sp-fold" data-fold aria-expanded="${shown.details}">${shown.details ? 'Hide' : 'Show'}</button></div>
           <div class="sp-details-body">
             ${rows(filled(BESIDE))}
-            ${filled(CONTACT).length ? `<h3 class="sub-heading">Contact</h3>${rows(filled(CONTACT))}` : ''}
+            ${beside.length ? `<h3 class="sub-heading">Contact</h3>${rows(beside)}` : ''}
             ${editable && empty.length ? `<div id="sp-empty" ${shown.empty ? '' : 'hidden'}>${rows(empty.map((f) => (f.key === 'contact_name' ? { ...f, label: 'Contact name' } : f)))}</div>
             <button type="button" class="link-btn" data-empty aria-expanded="${shown.empty}" aria-controls="sp-empty">${shown.empty ? 'Hide' : 'Show'} ${empty.length} empty field${empty.length === 1 ? '' : 's'}</button>` : ''}
           </div>
@@ -366,6 +371,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </aside>
     </div>`;
 
+  orderRecord(el);
   pressToChange(el.querySelector('.sp-top'), card.name, 'sponsor', { pencil: true });
   relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'sponsor', refId: card.id });   // the shared Related panel
   watchPanel(el.querySelector('#card-watch'), { kind: 'sponsor', id: card.id, hint: 'Get an email / Teams message when this card moves or gets a note' });
