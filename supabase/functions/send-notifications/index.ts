@@ -98,7 +98,7 @@ export const FALLBACK: Record<string, Template> = {
   event_poll: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_reminder: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
-    subject: 'Alumni: {what}',
+    subject: 'Alumni page: {what}',
     body: 'Hi {first_name}, {from_name} ({from_kind}) sent you a message on the Alumni page.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.',
   },
   // "I can help" on the Alumni page (163). These three go to the person who offered, who may have no account.

@@ -642,6 +642,7 @@ export async function renderHistory(el, { config, rerender, reloadConfig, params
     }))];
     return [
       row.key === 'sponsors' && 'Sponsors in a stage that version doesn\'t have move to its first stage.',
+      row.key === 'workflow' && 'Budgets stay as they are today.',
       row.key === 'ai' && `AI access stays ${change.then.on ? 'on' : 'off'}.`,
       stays.length && `Newer than that version, so it stays as it is now: ${stays.join(', ')}.`,
       undo,
@@ -652,14 +653,15 @@ export async function renderHistory(el, { config, rerender, reloadConfig, params
     const btn = e.target.closest('[data-restore]');
     if (!btn) return;
     const row = rows.find((r) => String(r.id) === btn.dataset.restore);
+    const name = row.key === 'workflow' ? 'Approval rules' : WHAT[row.key] || row.key;
     btn.disabled = true;
     try {
       const words = await whatHappens(row);
-      if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: words, ok: 'Restore' }))) return void (btn.disabled = false);
+      if (!(await ask({ title: `Restore ${name} to how it was on ${fmtDateTime(row.changed_at)}?`, text: words, ok: 'Restore' }))) return void (btn.disabled = false);
       await api.restoreSettingsVersion(row.id);
       await auth.refresh();
       await reloadConfig();
-      setFlash(`${WHAT[row.key] || row.key} restored.`);
+      setFlash(`${name} restored.`);
       await rerender();
     } catch (err) {
       el.querySelector('#history-errors').innerHTML = errorBox(err);

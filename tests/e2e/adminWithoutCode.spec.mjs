@@ -164,3 +164,22 @@ test('before permissions go back, the question says who gains and loses what', a
   expect((await q("select 1 from role_permissions where role = 'ce' and permission = 'request.review'")).length).toBe(1);
   expect(problems).toEqual([]);
 });
+
+test('the question before approval rules go back says that budgets stay', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, ADMIN, ['member', 'admin']);
+  const old = (v) => sql(page, "insert into settings_history (key, value, changed_by_name) values ('workflow', $1, 'Sam Sample')", [JSON.stringify(v)]);
+  await old({ rules: [{ name: 'Small', when: { maxTotal: 50 }, then: { type: 'auto' } }], budgets: { amounts: { Battery: 7 } } });
+  await old({ rules: [] });
+  const before = (await saved(page, 'workflow')).budgets;
+  await open(page, '/admin/#/admin/history?id=workflow', '#history-kind');
+  const row = page.locator('tr[data-kind="workflow"]', { hasText: 'Sam Sample' }).last();
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.locator('.ask-dialog')).toContainText('Budgets stay as they are today.');
+  await shot(page, '20-rules-question');
+  await page.locator('.ask-dialog').getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Approval rules restored.')).toBeVisible();
+  expect((await saved(page, 'workflow')).rules.map((r) => r.name)).toEqual(['Small']);
+  expect((await saved(page, 'workflow')).budgets).toEqual(before);
+  expect(problems).toEqual([]);
+});

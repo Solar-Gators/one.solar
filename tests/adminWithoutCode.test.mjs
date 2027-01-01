@@ -6,7 +6,7 @@
  *   node tests/adminWithoutCode.test.mjs
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ACCOUNTS, accountsOf, accountsProblem, accountSettings } from '../orders/js/seasonAccounts.js';
 import { APPS } from '../hub/apps.js';
@@ -202,6 +202,42 @@ await test('permissions: what did not exist yet stays with the roles that have i
   for (const r of Object.keys(before).filter((k) => !(k in first.value))) assert.deepEqual(after[r], before[r], `${r} came later`);
   await back(admin, await version('permissions', before));
   assert.deepEqual(await matrix(), before);
+});
+await test('the approval rules go back, and no budget number changes', async () => {
+  const rule = (name, field, op, v) => ({ name, when: { field, op, value: v }, then: { type: 'any' } });
+  const budgets = { field: 'budget_line', defaultFrom: 'subsystem', block: true, amounts: { Battery: 500, Cells: 200 }, parents: { Cells: 'Battery' }, order: ['Battery', 'Cells'] };
+  await save(admin, 'workflow', { ...(await value('workflow')), rules: [], budgets: { ...budgets, amounts: { Battery: 1 }, rev: (await value('workflow')).budgets?.rev } });
+  const rules = [rule('Cells', 'budget_line', 'equals', 'cells'), rule('Two', 'subsystem', 'isOneOf', ['Battery', 'Aero']), rule('Note', 'justification', 'equals', 'Anything'), { name: 'Small', when: { maxTotal: 50 }, then: { type: 'auto' } }];
+  const old = await version('workflow', { rules, budgets: { field: 'subsystem', rev: 0, amounts: { Battery: 9999, Gone: 7 } } });
+  const gone = await version('workflow', { rules: [rule('Old one', 'budget_line', 'isOneOf', ['Cells', 'Gone'])] });
+  await save(admin, 'workflow', { ...(await value('workflow')), rules: [], budgets: { ...budgets, rev: (await value('workflow')).budgets.rev } });   // budgets changed since
+  const before = await value('workflow'), kept = (await one('select count(*)::int as n, max(saved_at)::text as at from season_budgets').catch(() => null));
+  assert.deepEqual((await change(admin, old)).then, { ...before, rules });
+  for (const who of [mel, gus]) await assert.rejects(back(who, old));
+  await assert.rejects(back(admin, gone), /The rule "Old one" is for the budget category "Gone", which no longer exists\. Nothing was restored\./);
+  await assert.rejects(back(admin, await version('workflow', { rules: [rule('', 'subsystem', 'equals', 'Nowhere')] })), /The rule "Rule 1" is for the budget category "Nowhere"/);
+  assert.deepEqual(await value('workflow'), before, 'refused: nothing changed');
+  await back(admin, old);
+  const after = await value('workflow');
+  assert.deepEqual(after.rules, rules);
+  assert.deepEqual(after.budgets, before.budgets);
+  assert.deepEqual(await one('select count(*)::int as n, max(saved_at)::text as at from season_budgets').catch(() => null), kept);
+  // somebody who may change the rules and not see the amounts
+  await t.db.exec("insert into roles (key, label) values ('rules', 'Rules') on conflict do nothing; insert into role_permissions (role, permission) values ('rules', 'workflow.edit')");
+  await set('ai', { on: true, ceiling: 'act', apps_off: [] });   // (a made-up person connects an AI too)
+  const rae = await t.person('Rae Rules', ['rules']);
+  await back(rae, await version('workflow', { rules: [] , budgets: { amounts: { Battery: 3 } } }));
+  assert.deepEqual([(await value('workflow')).rules, (await value('workflow')).budgets], [[], before.budgets]);
+});
+await test('the standard alumni message says "Alumni page"; a text somebody wrote is left alone', async () => {
+  const sql = readFileSync(new URL('../supabase/migrations/' + readdirSync(new URL('../supabase/migrations/', import.meta.url)).find((f) => f.endsWith('_admin_without_code.sql')), import.meta.url), 'utf8');
+  const parts = sql.match(/update public\.app_settings set value = jsonb_set\(value, '\{templates,sgaa_message[^;]*;/g);
+  assert.equal(parts.length, 2);
+  const text = async (m) => { const n = await value('notifications'); await set('notifications', { ...n, templates: { ...n.templates, sgaa_message: m } }); for (const p of parts) await t.db.exec(p); return (await value('notifications')).templates.sgaa_message; };
+  const body = (page) => `Hi {first_name}, {from_name} ({from_kind}) sent you a message on the ${page}.\nAbout: {need}\n{details}\nReply to this email to answer {from_name} directly.`;
+  assert.deepEqual(await text({ subject: 'Alumni hub: {what}', body: body('alumni hub') }), { subject: 'Alumni page: {what}', body: body('Alumni page') });
+  const own = { subject: 'Our alumni hub: {what}', body: `${body('alumni hub')}\nThanks!` };
+  assert.deepEqual(await text(own), own);
 });
 await test('going back never turns AI access on or off', async () => {
   for (const on of [false, true]) {

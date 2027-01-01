@@ -308,8 +308,8 @@ Read: only through functions
 - `aix_account_messages(a jsonb)` → jsonb · 189:735
 - `aix_account_save(a jsonb)` → jsonb · 177:1991
 - `aix_account_settings(a jsonb)` → jsonb · 189:718
-- `aix_admin_first_week(a jsonb)` → jsonb · 191:256
-- `aix_admin_first_week_shows(a jsonb)` → jsonb · 191:259
+- `aix_admin_first_week(a jsonb)` → jsonb · 191:280
+- `aix_admin_first_week_shows(a jsonb)` → jsonb · 191:283
 - `aix_admin_home_card(a jsonb)` → jsonb · 177:4444
 - `aix_admin_home_card_shows(a jsonb)` → jsonb · 177:4447
 - `aix_admin_home_link(a jsonb)` → jsonb · 177:4503
@@ -324,8 +324,8 @@ Read: only through functions
 - `aix_admin_problems(a jsonb)` → jsonb · 177:4615 · problems
 - `aix_admin_restore_settings(a jsonb)` → jsonb · 177:4336
 - `aix_admin_restore_settings_shows(a jsonb)` → jsonb · 177:4339
-- `aix_admin_season_accounts(a jsonb)` → jsonb · 191:202
-- `aix_admin_season_accounts_shows(a jsonb)` → jsonb · 191:205
+- `aix_admin_season_accounts(a jsonb)` → jsonb · 191:226
+- `aix_admin_season_accounts_shows(a jsonb)` → jsonb · 191:229
 - `aix_admin_send_again(a jsonb)` → jsonb · 177:4586
 - `aix_admin_send_again_shows(a jsonb)` → jsonb · 177:4589
 - `aix_admin_sent(a jsonb)` → jsonb · 177:4574
@@ -838,8 +838,8 @@ Read: only through functions
 - `aix_scope_say(kind text, b jsonb)` → jsonb · 181:53 · 177's, the same
 - `aix_scope_set(kind text, a jsonb)` → jsonb · 177:3604
 - `aix_scope_undo(a jsonb)` → jsonb · 177:3674
-- `aix_season_account_lines(p jsonb)` → text · 191:198
-- `aix_season_accounts()` → jsonb · 191:193 · needs `seasons.manage`
+- `aix_season_account_lines(p jsonb)` → text · 191:222
+- `aix_season_accounts()` → jsonb · 191:217 · needs `seasons.manage`
 - `aix_season_again(from text, season text)` → TABLE(id uuid, name text) · 177:2266
 - `aix_season_answer(a jsonb)` → jsonb · 177:2009 · needs `seasons.manage`
 - `aix_season_finish_people(a jsonb)` → jsonb · 177:2242

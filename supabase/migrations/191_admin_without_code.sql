@@ -85,6 +85,7 @@ as $$ select coalesce((select p_at < applied_at from schema_migrations where nam
 /** What a version of the settings puts back, as it would be saved now. What it doesn't have yet stays as it is now:
       - a part of the settings (in Notifications also one message, or one way to send it), and the order form's Budget line;
       - a permission nobody had in any version up to it: whoever has it today keeps it. Roles made since then keep theirs too.
+    The approval rules come back without their budgets: today's stay.
     Where empty means standard (the version is empty, or one of the kinds below) it is standard again. AI access itself stays on or off. */
 create or replace function public.settings_version_value(h settings_history)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
@@ -101,6 +102,8 @@ begin
   if h.key in ('first_week', 'accounts', 'ai_steps', 'gatorwire') then return v;
   elsif h.key = 'notifications' then
     return n || v || (select coalesce(jsonb_object_agg(k, settings_over(n -> k, v -> k)), '{}') from unnest('{events,templates,push}'::text[]) k where n ? k and v ? k);
+  elsif h.key = 'workflow' then   -- only the approval rules: budgets have a history of their own, in Finances
+    return (n || v) - 'budgets' || case when n ? 'budgets' then jsonb_build_object('budgets', n -> 'budgets') else '{}' end;
   elsif h.key = 'ai' then return n || v || jsonb_build_object('on', coalesce(n -> 'on', 'false'));
   elsif h.key = 'appearance' then
     if not v ? 'signIn' and n ? 'signIn' and settings_before_update(h.changed_at, 'sign_in_page') then v := v || jsonb_build_object('signIn', n -> 'signIn'); end if;
@@ -119,6 +122,26 @@ begin
   end if;
   return n || v;
 end;
+$$;
+
+/** A rule about a budget category that is gone would never match: "the rule \"X\" …", or null. Categories: the budget's, and the answers budgets go by. */
+create or replace function public.settings_rule_without_category()
+returns text language sql stable set search_path = public, pg_temp
+as $$
+  with w as (select value v, coalesce(value -> 'budgets', '{}') b from app_settings where key = 'workflow'),
+  f as (select x ->> 'key' as key, x ->> 'type' as type, case x ->> 'key' when 'subsystem' then s.value -> 'subsystems' when 'priority' then s.value -> 'priorities' else x -> 'options' end as options
+    from app_settings s, jsonb_array_elements(s.value -> 'requestFields') y(x) where s.key = 'form'),
+  asked as (select r ->> 'name' as rule, r -> 'when' ->> 'field' as field, c, i
+    from w, jsonb_array_elements(case when jsonb_typeof(v -> 'rules') = 'array' then v -> 'rules' else '[]' end) with ordinality y(r, i),
+      jsonb_array_elements_text(case when jsonb_typeof(r -> 'when' -> 'value') = 'array' then r -> 'when' -> 'value' else jsonb_build_array(r -> 'when' -> 'value') end) z(c)
+    where coalesce(r -> 'when' ->> 'op', 'equals') in ('equals', 'notEquals', 'isOneOf') and btrim(c) <> '')
+  select format('The rule "%s" is for the budget category "%s", which no longer exists. Nothing was restored.', coalesce(nullif(btrim(rule), ''), 'Rule ' || i), c)
+  from asked a, w
+  where (a.field in (coalesce(b ->> 'field', 'subsystem'), coalesce(b ->> 'defaultFrom', '')) or exists (select 1 from f where f.key = a.field and f.type = 'budget'))
+    and not exists (select 1 from budget_category_names() where lower_name = lower(btrim(c)))
+    and not exists (select 1 from f, jsonb_array_elements_text(case when jsonb_typeof(f.options) = 'array' then f.options else '[]' end) z(o)
+      where f.key in (a.field, coalesce(b ->> 'defaultFrom', '')) and lower(btrim(o)) = lower(btrim(c)))
+  order by i limit 1
 $$;
 
 /** For the question before it is put back: { now, then }. Only a version the person may read. */
@@ -159,6 +182,7 @@ begin
     when 'ai' then perform ai_save_team(v_value);
     else perform update_settings(v_row.key, v_value);
   end case;
+  if v_row.key = 'workflow' and settings_rule_without_category() is not null then raise exception '%', settings_rule_without_category(); end if;   -- (after the save: subsystems have today's names now)
   -- Label the new version (if anything actually changed).
   update settings_history
      set note = format('Restored the version from %s', to_char(v_row.changed_at at time zone 'America/New_York', 'Mon DD, YYYY HH12:MI AM'))
@@ -338,8 +362,17 @@ end $patch$;
 update public.permissions set description = 'Logo, banner, home screen, Help text, request lists, colors and Excel files.' where key = 'site.customize';
 update public.permissions set description = 'Change the eval forms.' where key = 'evals.templates';
 
+-- The page has been called "Alumni page" for a while. Only the text as it came (052): one that somebody wrote stays.
+update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,subject}', '"Alumni page: {what}"') where key = 'notifications' and value #>> '{templates,sgaa_message,subject}' = 'Alumni hub: {what}';
+update public.app_settings set value = jsonb_set(value, '{templates,sgaa_message,body}', to_jsonb(replace(value #>> '{templates,sgaa_message,body}', 'on the alumni hub.', 'on the Alumni page.')))
+  where key = 'notifications' and replace(value #>> '{templates,sgaa_message,body}', E'\r', '') = replace('Hi {first_name}, {from_name} ({from_kind}) sent you a message on the alumni hub.
+About: {need}
+{details}
+Reply to this email to answer {from_name} directly.', E'\r', '');
+
 revoke execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb), public.validate_ai_steps(jsonb) from public, anon, authenticated;
 grant execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb) to authenticated;   -- an AI's change is checked before the person is asked
+revoke execute on function public.settings_rule_without_category() from public, anon, authenticated;
 revoke execute on function public.settings_over(jsonb, jsonb), public.settings_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint), public.restore_settings_version(bigint) from public, anon;
 grant execute on function public.settings_over(jsonb, jsonb), public.settings_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint) to authenticated;
 grant execute on function public.restore_settings_version(bigint) to authenticated;
