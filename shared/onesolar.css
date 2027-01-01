@@ -342,7 +342,9 @@ main:has(.os-landing) { max-width: none; padding: 0; }
 .os-landing-brand:hover { color: #fff; }
 .os-landing-brand .brand-accent { color: #ff9a5c; }
 .os-landing-logo { display: flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 6px; background: #fff; }
-.os-landing-logo img { height: 24px; width: auto; }
+.os-landing-logo img { height: 24px; width: auto; max-width: 200px; object-fit: contain; }
+.os-landing-logo.is-light { padding: 0; background: none; }
+.os-landing-brand.is-waiting { visibility: hidden; }
 .os-landing-photo { position: relative; flex-grow: 1; min-height: 300px; border-radius: 10px; overflow: hidden; background: #0f325c; }
 .os-landing-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 45% 60%; }
 .os-landing-copy { display: grid; gap: 8px; max-width: 520px; }

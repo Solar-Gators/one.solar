@@ -86,7 +86,7 @@ export function startSignInSettings(form, { config, message }) {
     if (!main) return;
     doc.documentElement.setAttribute('style', document.documentElement.getAttribute('style') || '');   // the team's accent color
     doc.documentElement.setAttribute('data-theme', shade);
-    const look = signInLook({ signIn: { ...wanted(), ...(now.src ? { picture: now.name || 'picked' } : {}) } }, () => now.src);
+    const look = signInLook({ logo: config.appearance?.logo, signIn: { ...wanted(), ...(now.src ? { picture: now.name || 'picked' } : {}) } }, () => now.src);
     main.innerHTML = `<div class="os-landing">${landingHtml(look, appUrl, cardHtml({ ...config, appearance: { signInMessage: message() } }))}</div>`;
     main.querySelectorAll('input').forEach((i) => Object.assign(i, { type: 'text', readOnly: true, autocomplete: 'off' }));   // no password manager here
   }

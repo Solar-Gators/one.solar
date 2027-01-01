@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STANDARD, MOST, PICTURES, signInLook, landingHtml, linkAddress, linkHref, pictureAttrs, standIn } from '../shared/sign-in-page.js';
+import { STANDARD, MOST, PICTURES, signInLook, landingHtml, linkAddress, linkHref, pictureAttrs, standIn, isLightLogo } from '../shared/sign-in-page.js';
 import { heroHtml } from '../sgaa/home.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
 
@@ -70,7 +70,7 @@ await test('the picture: where it is cut, and the standard one when it is gone o
   assert.equal(signInLook({ signIn: { picture: PIC, x: 80, y: 30 } }, () => '').at, '', 'the standard one is where it always was');
   for (const x of [-1, 101, '5;color:red', NaN]) assert.equal(signInLook({ signIn: { x, y: 5 } }).at, '');
   let heard;
-  standIn({ addEventListener: (type, fn, capture) => { assert.deepEqual([type, capture], ['error', true]); heard = fn; } });
+  standIn({ addEventListener: (type, fn, capture) => { assert.equal(capture, true); if (type === 'error') heard = fn; } });
   const img = { src: 'gone', alt: 'The team', style: { objectPosition: '20% 80%' }, dataset: { standard: 'old.jpg', standardAlt: 'Old' } };
   heard({ target: img });
   assert.deepEqual([img.src, img.alt, img.style.objectPosition], ['old.jpg', 'Old', '']);
@@ -79,6 +79,22 @@ await test('the picture: where it is cut, and the standard one when it is gone o
   heard({ target: {} });
   assert.equal(img.src, 'still', 'once');
   assert.ok(heroHtml({}, { look }).includes(PIC), 'the Alumni page has the same one');
+});
+
+await test('the logo is the one of Logo & accent: only a picture kept in the settings, the standard one when it is gone', () => {
+  const of = (logo) => landingHtml(signInLook({ logo }), appUrl);
+  const PNG = 'data:image/png;base64,AAAA';
+  assert.match(of(PNG), /os-landing-brand is-waiting"[\s\S]*<img src="data:image\/png;base64,AAAA" alt="Solar Gators" data-logo data-standard="[^"]*solar-gators-logo\.png"/);
+  for (const no of ['', null, 5, {}, 'https://evil.test/a.png', 'javascript:alert(1)', 'data:text/html,x', 'data:image/gif;base64,AA']) assert.equal(of(no), of(undefined));
+  assert.ok(!of('data:image/svg+xml,"><script>').includes('<script>'));
+  const on = {};
+  standIn({ addEventListener: (type, fn) => { on[type] = fn; } });
+  on.error({ target: { dataset: { logo: '', standard: 'old.png' }, style: {}, getAttribute: () => PNG } });
+  assert.equal(of(PNG), of(undefined), 'drawn again: the standard one at once');
+  const px = (...parts) => parts.flatMap(([n, ...c]) => Array.from({ length: n }, () => c).flat());
+  const clear = [60, 0, 0, 0, 0], white = [255, 255, 255, 255], navy = [10, 37, 64, 255], orange = [245, 110, 30, 255];
+  assert.deepEqual([px(clear, [40, ...white]), px(clear, [25, ...white], [15, ...orange]), px(clear, [40, ...navy]), px(clear, [40, ...orange]), px([90, ...white], [10, ...navy]), px(clear)].map(isLightLogo),
+    [true, true, false, false, false, false]);
 });
 
 // ---- the database ------------------------------------------------------------------------------------------------------

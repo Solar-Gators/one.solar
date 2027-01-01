@@ -50,6 +50,23 @@ test('an Admin changes the picture and words of the sign-in page, and takes them
   await expect(page.locator('.si-note')).toContainText('isn\'t a PNG, JPG or WebP');
   await page.setInputFiles('#signin-file', { name: 'track.png', mimeType: 'image/png', buffer: Buffer.from(await photo(page), 'base64') });
   await expect.poll(() => page.locator('[data-photo]').evaluate((i) => i.naturalWidth)).toBe(1600);
+  // dropped, and pasted
+  const give = (how, side) => page.evaluate(async ([kind, px]) => {
+    const c = Object.assign(document.createElement('canvas'), { width: px, height: px / 2 });
+    c.getContext('2d').fillRect(0, 0, px, px / 2);
+    const data = new DataTransfer();
+    data.items.add(new File([await new Promise((ok) => c.toBlob(ok, 'image/png'))], 'given.png', { type: 'image/png' }));
+    const on = { bubbles: true, cancelable: true };
+    if (kind === 'paste') document.body.dispatchEvent(new ClipboardEvent('paste', { ...on, clipboardData: data }));
+    else for (const t of ['dragover', 'drop']) document.querySelector('[data-drop]').dispatchEvent(new DragEvent(t, { ...on, dataTransfer: data }));
+  }, [how, side]);
+  const wide = () => page.locator('[data-photo]').evaluate((i) => i.naturalWidth);
+  await give('drop', 900);
+  await expect.poll(wide).toBe(900);
+  await give('paste', 1000);
+  await expect.poll(wide).toBe(1000);
+  await page.setInputFiles('#signin-file', { name: 'track.png', mimeType: 'image/png', buffer: Buffer.from(await photo(page), 'base64') });
+  await expect.poll(wide).toBe(1600);
   const box = await page.locator('[data-photo]').boundingBox();
   await page.locator('[data-photo]').click({ position: { x: box.width * 0.8, y: box.height * 0.3 } });
   await page.fill('#signin-alt', 'The sun over the track');
@@ -87,6 +104,12 @@ test('an Admin changes the picture and words of the sign-in page, and takes them
   await page.emulateMedia({ colorScheme: 'dark' });
   await shot(page, 'sign-in-changed-dark');
   await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(page.locator('.os-landing-photo')).toBeHidden();
+  await expect(page.locator('#auth-form [type="submit"]')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await shot(page, 'sign-in-changed-phone');
+  await page.setViewportSize({ width: 1280, height: 720 });
   await open(page, '/sgaa/', '.hero');
   await expect.poll(() => page.locator('.hero img').evaluate((i) => i.naturalWidth)).toBe(1600);
   await shot(page, 'alumni-changed');
@@ -107,5 +130,53 @@ test('an Admin changes the picture and words of the sign-in page, and takes them
   await expect(page.locator('.os-toast').last()).toContainText('saved');
   expect((await sql(page, `select value ? 'signIn' as s from app_settings where key = 'appearance'`))[0].s).toBe(false);
   // (the preview runs no scripts, Playwright's recorder tries one in every frame: with trace off there is none of these)
+  expect(problems.filter((p) => !/Blocked script execution in 'about:srcdoc'/.test(p))).toEqual([]);
+});
+
+/** Made-up logos: [width, height, what is drawn]. */
+const mark = (w, h, ink, extra = '') => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${extra}<circle cx="${h / 2}" cy="${h / 2}" r="${h * 0.4}" fill="#f56e1e"/>${w > h ? `<rect x="${h * 1.1}" y="${h * 0.3}" width="${w - h * 1.3}" height="${h * 0.4}" fill="${ink}"/>` : `<rect x="${w * 0.4}" y="${h * 0.1}" width="${w * 0.2}" height="${h * 0.8}" fill="${ink}"/>`}</svg>`)}`;
+const LOGOS = { wide: mark(1400, 100, '#0a2540'), square: mark(200, 200, '#0a2540'), light: mark(500, 120, '#ffffff') };
+
+test('the sign-in page and its preview have the logo of Logo & accent, and the standard one when it is gone', async ({ page }) => {
+  const problems = await watch(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-pass' }, ['member', 'admin']);
+  const keep = async (logo) => {   // (not helpers' sql(): that one waits until the sign-in page is left)
+    await page.waitForFunction(() => typeof window.fakeSql === 'function');
+    await page.evaluate((l) => window.fakeSql(`update app_settings set value = value || jsonb_build_object('logo', $1::text) where key = 'appearance'`, [l]), logo);
+  };
+  const brand = () => page.evaluate(() => {
+    const doc = document.querySelector('.si-frame iframe')?.contentDocument || document;
+    const [link, tile, img] = ['.os-landing-brand', '.os-landing-logo', '.os-landing-logo img'].map((s) => doc.querySelector(s));
+    const [t, i] = [tile, img].map((x) => x.getBoundingClientRect());
+    return { own: img.dataset.standard !== undefined, seen: getComputedStyle(link).visibility, white: getComputedStyle(tile).backgroundColor === 'rgb(255, 255, 255)',
+      high: Math.round(t.height), fits: i.left >= t.left && i.right <= t.right && i.width <= 200, wide: Math.round(i.width) };
+  });
+  const should = { wide: { own: true, white: true, wide: 200 }, square: { own: true, white: true, wide: 24 }, light: { own: true, white: false, wide: 100 } };
+  await sql(page, `insert into app_settings (key, value) values ('appearance', '{}') on conflict do nothing`);
+  await keep(LOGOS.light);
+  await open(page, '/admin/#/admin/text', '#signin-title');
+  await expect.poll(brand).toMatchObject({ ...should.light, seen: 'visible' });
+  await signOut(page);
+  for (const [name, logo] of Object.entries(LOGOS)) {
+    await keep(logo);
+    await open(page, '/sign-in/', '#auth-form');
+    await expect.poll(brand, name).toMatchObject({ ...should[name], seen: 'visible', high: 36, fits: true });
+    await shot(page, `sign-in-logo-${name}`);
+  }
+  await page.setViewportSize({ width: 375, height: 667 });
+  await keep(LOGOS.wide);
+  await open(page, '/sign-in/', '#auth-form');
+  await expect.poll(brand).toMatchObject({ ...should.wide, seen: 'visible', fits: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await shot(page, 'sign-in-logo-wide-phone');
+  await keep('data:image/png;base64,AAAA');
+  await open(page, '/sign-in/', '#auth-form');
+  await expect.poll(brand).toMatchObject({ own: false, seen: 'visible', white: true });
+  await expect.poll(() => page.locator('.os-landing-logo img').evaluate((i) => i.naturalWidth)).toBe(800);
+  await page.fill('#l-email', 'ada@ufl.edu');
+  await page.fill('#l-pass', 'practice-pass');
+  await page.locator('#auth-form [type="submit"]').click();
+  await expect(page.locator('#auth-form')).toHaveCount(0);
   expect(problems.filter((p) => !/Blocked script execution in 'about:srcdoc'/.test(p))).toEqual([]);
 });
