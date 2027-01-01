@@ -54,7 +54,7 @@ Triggers: deleted_person_stays, require_member_write
 - `log_sponsor_activity(card uuid, kind text, body text, from text, to text)` → void · 015:168
 - `log_sponsor_income(card uuid)` → bool · 015:216
 - `move_sponsor_promises(from uuid, to uuid)` → void · 111:118
-- `notify_sponsor_watchers(card uuid, what text)` → void · 015:180
+- `notify_sponsor_watchers(card uuid, what text)` → void · 188:219
 - `renew_sponsor_card_027(id uuid, season text)` → uuid · 027:135 · needs `sponsors.edit` · Renewing keeps the car, category, priority and sponsor link (same as 026 otherwise)
 - `runs_sponsors(user uuid)` → bool · 111:218
 - `save_sponsor_card_027(id uuid, fields jsonb)` → uuid · 027:34 · needs `sponsors.edit` · Saving a card: same as 026, plus priority, category and date contacted

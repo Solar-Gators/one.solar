@@ -8,6 +8,9 @@
  * and Admin → Notifications has a "Send now" button; each run sends everything
  * that's due. A message that fails waits longer before each new try (124: up to 5 tries, never more than a day late).
  *
+ * Push notifications (189) are in the same outbox but are taken with claim_push, one per device, next to the others, so neither
+ * waits for the other. The key that signs them is made here the first time and kept in the database: nothing to copy by hand.
+ *
  * Nothing is sent twice: messages are taken one at a time, and one that may have gone out when the connection broke
  * is left for an Admin to decide about, not tried again.
  *
@@ -89,6 +92,7 @@ const FALLBACK: Record<string, Template> = {
   project_update: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_invite: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_schedule: { subject: '{what}', body: 'Hi {first_name}, {details}' },
+  event_poll: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_reminder: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
     subject: 'Alumni: {what}',
@@ -405,6 +409,125 @@ async function sendViaSmtp(env: (k: string) => string | undefined, to: string, m
   });
 }
 
+// ---- Push notifications (189) ---------------------------------------------------------------------------------------
+
+/** What claim_push gives: the words with {placeholders}, where a tap goes, and the device. */
+export type Push = {
+  id: number; event: string; title: string; body: string; values: Record<string, unknown>; path: string; tag: string; to: string; at: string; ttl: number; urgent: boolean;
+  device: { endpoint: string; p256dh: string; auth: string };
+};
+export type PushKeys = { public: string; private: JsonWebKey };
+
+const b64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const fromB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const utf8 = (s: string) => new TextEncoder().encode(s);
+const joined = (...parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
+
+/** The address, when it belongs to a push service we know (Apple, Google, Mozilla, Microsoft), or null. A browser sent it, so it could be anything: also an address inside a network. */
+export function pushAddress(s: unknown): URL | null {
+  let u: URL;
+  try { u = new URL(String(s ?? '')); } catch { return null; }
+  const known = /^([a-z0-9-]+\.push\.apple\.com|fcm\.googleapis\.com|jmt17\.google\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+  return u.protocol === 'https:' && !u.port && !u.username && !u.password && known.test(u.hostname) ? u : null;
+}
+
+/** A new key pair: the public half goes to browsers, the private half only to the database. */
+export async function newPushKeys(): Promise<PushKeys> {
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+  return { public: b64u(await crypto.subtle.exportKey('raw', pair.publicKey)), private: await crypto.subtle.exportKey('jwk', pair.privateKey) };
+}
+
+/** Who sends it (RFC 8292): a note for this push service only, good for 12 hours. */
+export async function pushSigned(to: URL, keys: PushKeys, contact: string, now = Date.now()): Promise<string> {
+  const { kty, crv, x, y, d } = keys.private;
+  const key = await crypto.subtle.importKey('jwk', { kty, crv, x, y, d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const said = `${b64u(utf8('{"typ":"JWT","alg":"ES256"}'))}.${b64u(utf8(JSON.stringify({ aud: to.origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: contact })))}`;
+  return `vapid t=${said}.${b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, utf8(said)))}, k=${keys.public}`;
+}
+
+/** The text, locked so that only this device can read it (RFC 8291). The push service in between can't. `fixed`: the tests' own key and salt. */
+export async function pushLocked(text: string, device: { p256dh: string; auth: string }, fixed?: { pair: CryptoKeyPair; salt: Uint8Array }): Promise<Uint8Array> {
+  const curve = { name: 'ECDH', namedCurve: 'P-256' };
+  const theirs = fromB64u(device.p256dh);
+  const pair = fixed?.pair ?? await crypto.subtle.generateKey(curve, true, ['deriveBits']) as CryptoKeyPair;
+  const salt = fixed?.salt ?? crypto.getRandomValues(new Uint8Array(16));
+  const ours = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs as BufferSource, curve, false, []) }, pair.privateKey, 256);
+  const derive = async (from: BufferSource, s: Uint8Array, info: Uint8Array, bytes: number) => new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: s as BufferSource, info: info as BufferSource }, await crypto.subtle.importKey('raw', from, 'HKDF', false, ['deriveBits']), bytes * 8));
+  const secret = await derive(shared, fromB64u(device.auth), joined(utf8('WebPush: info\0'), theirs, ours), 32);
+  const key = await crypto.subtle.importKey('raw', await derive(secret as BufferSource, salt, utf8('Content-Encoding: aes128gcm\0'), 16) as BufferSource, 'AES-GCM', false, ['encrypt']);
+  const iv = await derive(secret as BufferSource, salt, utf8('Content-Encoding: nonce\0'), 12);
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv as BufferSource }, key, joined(utf8(text), new Uint8Array([2])) as BufferSource));
+  return joined(salt, new Uint8Array([0, 0, 16, 0, ours.length]), ours, body);
+}
+
+/** What the device gets (sw.js shows it). */
+export function pushMessage(p: Push) {
+  const values = Object.fromEntries(Object.entries(p.values || {}).map(([k, v]) => [k, String(v ?? '').trim()]));
+  const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+  return { title: cut(fill(p.title, values).replace(/\s+/g, ' '), 120) || 'You have an update', body: cut(fill(p.body, values), 200), path: p.path, tag: p.tag, to: p.to, at: p.at };
+}
+
+/** One push to one device. 'gone': that device isn't there any more. Errors as with the others: `refused` when it certainly didn't go out. */
+export async function sendPush(p: Push, keys: PushKeys, contact: string, fetchFn: typeof fetch = fetch): Promise<'sent' | 'gone'> {
+  const to = pushAddress(p.device.endpoint);
+  if (!to) return 'gone';   // never asked for
+  let body: Uint8Array;
+  try { body = await pushLocked(JSON.stringify(pushMessage(p)), p.device); } catch { return 'gone'; }   // keys no browser made
+  const res = await fetchFn(to.href, {
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000), body: body as BodyInit,
+    headers: { Authorization: await pushSigned(to, keys, contact), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(p.ttl), Urgency: p.urgent ? 'high' : 'normal' },
+  });
+  const said = res.ok ? '' : (await res.text().catch(() => '')).replace(/https?:\/\/\S+/g, '…').slice(0, 200);   // never a device's address in the log
+  if (res.ok) return 'sent';
+  if (res.status === 404 || res.status === 410) return 'gone';
+  throw refused(`The push service (${to.hostname.split('.').slice(-2).join('.')}) answered ${res.status}${said ? `: ${said}` : ''}`);
+}
+
+type Results = { sent: number; teams: number; push?: number; failed: number; errors: string[] };
+/** Every push that's due. With a database from before 189 there is nothing to do; a problem here never stops email or Teams. */
+export async function sendPushes(rest: (path: string, init?: RequestInit) => Promise<any>, settings: Record<string, any>, results: Results, stopAt: number, fetchFn: typeof fetch = fetch) {
+  const call = (name: string, args: unknown = {}) => rest(`rpc/${name}`, { method: 'POST', body: JSON.stringify(args) });
+  let keys: PushKeys | null;
+  try {
+    keys = await call('push_sender_keys');
+    if (!keys?.private) {
+      const made = await newPushKeys();
+      keys = await call('push_sender_keys', { p_public: made.public, p_private: made.private });
+    }
+  } catch (err) {
+    if (!/PGRST202|: 404 /.test(String((err as Error)?.message))) console.error('Push notifications: no key.');
+    return;
+  }
+  const contact = (/^https:\/\/[^/\s]+/.exec(settings?.siteUrl || '') || ['https://one.ufsolargators.org'])[0];
+  results.push = 0;
+  for (let i = 0; i < 500 && Date.now() < stopAt; i++) {
+    const p: Push | null = await call('claim_push');
+    if (!p?.id) break;
+    let error = '', gone = false, unsure = false;
+    try {
+      gone = await sendPush(p, keys!, contact, fetchFn) === 'gone';
+    } catch (err) {
+      error = (err instanceof Error ? err.message : String(err)).replace(/https?:\/\/\S+/g, '…') || 'It failed without saying why.';
+      unsure = !surelyNotSent(err);
+    }
+    await call('finish_push', { p_id: p.id, p_ok: !error, p_error: error, p_gone: gone, p_unsure: unsure });
+    if (error) {
+      results.failed++;
+      if (!results.errors.includes(error)) results.errors.push(error);
+    } else if (!gone) {
+      results.sent++;
+      results.push++;
+    }
+  }
+}
+
 /** Two strings equal, in time that doesn't depend on where they differ. */
 function sameSecret(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
@@ -476,10 +599,11 @@ async function handle(req: Request): Promise<Response> {
   const flowUrl = env('FLOW_URL');
   const smtp = env('SMTP_USER') && env('SMTP_PASS');
 
-  // `sent` counts both kinds; `teams` says how many of them were handed to Teams.
-  const results = { sent: 0, teams: 0, failed: 0, errors: [] as string[] };
+  // `sent` counts all kinds; `teams` says how many of them were handed to Teams, `push` how many to a push service (missing before 189).
+  const results: Results = { sent: 0, teams: 0, failed: 0, errors: [] };
   // One message at a time: if this run is cut off, only that one is in doubt. The rest wait for the next run.
   const stopAt = Date.now() + 90_000;
+  const pushes = sendPushes(rest, settings, results, stopAt).catch((err) => { results.failed++; results.errors.push(`Push notifications: ${String(err?.message || err).slice(0, 200)}`); });
   for (let i = 0; i < 250 && Date.now() < stopAt; i++) {
     const rows: Row[] = await rest('rpc/claim_notifications', { method: 'POST', body: JSON.stringify({ p_limit: 1 }) });
     if (!rows.length) break;
@@ -508,6 +632,7 @@ async function handle(req: Request): Promise<Response> {
       }
     }
   }
+  await pushes;
   return new Response(JSON.stringify(results), { headers: { ...cors, 'Content-Type': 'application/json' } });
 }
 

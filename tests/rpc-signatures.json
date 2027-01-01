@@ -3239,6 +3239,36 @@
   "returns": "text[]",
   "anon": false
  },
+ "push_add_device": {
+  "args": "p_endpoint text, p_p256dh text, p_auth text, p_name text",
+  "returns": "uuid",
+  "anon": false
+ },
+ "push_kinds": {
+  "args": "",
+  "returns": "TABLE(event text, title text, body text, words text[])",
+  "anon": false
+ },
+ "push_no_thanks": {
+  "args": "",
+  "returns": "void",
+  "anon": false
+ },
+ "push_on": {
+  "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
+ "push_remove_device": {
+  "args": "p_id uuid, p_endpoint text",
+  "returns": "void",
+  "anon": false
+ },
+ "push_state": {
+  "args": "p_endpoint text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "queue_test_notification": {
   "args": "p_channel text",
   "returns": "void",
@@ -3926,6 +3956,11 @@
  },
  "update_my_profile": {
   "args": "p_full_name text",
+  "returns": "void",
+  "anon": false
+ },
+ "update_my_push": {
+  "args": "p_on boolean",
   "returns": "void",
   "anon": false
  },

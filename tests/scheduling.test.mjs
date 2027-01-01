@@ -71,7 +71,7 @@ await db.query(`insert into person_org (user_id, division_id, subsystem_id, main
   [mia, max, elec, zoe, mech, kai]);
 await db.query(`insert into app_settings (key, value) values ('notifications', '{"enabled": true, "events": {}}')
   on conflict (key) do update set value = excluded.value`);
-const outbox = async (what) => (await db.query(`select recipient_id, payload from notification_outbox where event = 'event_schedule' and payload ->> 'what' like $1 order by id`, [`${what}%`])).rows;
+const outbox = async (what) => (await db.query(`select recipient_id, payload from notification_outbox where event in ('event_schedule', 'event_poll') and payload ->> 'what' like $1 order by id`, [`${what}%`])).rows;
 
 const day = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 const at = (d, hh) => new Date(`${day(d)}T${hh}:00-05:00`).toISOString();

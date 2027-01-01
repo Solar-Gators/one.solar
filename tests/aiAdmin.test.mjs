@@ -160,7 +160,7 @@ await test('every field somebody says yes to is on the page', async () => {
   await db.query(`update app_settings set value = jsonb_set(value, '{requestFields}', coalesce(value -> 'requestFields', '[]') || '[{"key": "trip", "label": "Trip", "type": "select", "options": ["FSGP", "ASC"]}]') where key = 'form'`);
   await t.does(admin, 'admin_list_line', { list: 'Priority', action: 'add', line: 'Someday', note: 'x' }, { other: { list: 'Trip' } });
   await no();
-  await t.does(admin, 'admin_message', { message: 'approved', subject: 'S {title}', body: 'B {title}', by_email: false, to_teams: true, note: 'x' }, { other: { message: 'rejected' } });
+  await t.does(admin, 'admin_message', { message: 'approved', subject: 'S {title}', body: 'B {title}', by_email: false, to_teams: true, by_push: true, push_title: 'P {title}', push_text: 'Q {requester}', note: 'x' }, { other: { message: 'rejected' } });
   await no();
   await t.does(admin, 'admin_position', { action: 'allow', position: 'Treasurer', permission: await label('people.accept'), note: 'x' }, { other: { position: 'Member', permission: await label('roles.edit') } });
   await no();
