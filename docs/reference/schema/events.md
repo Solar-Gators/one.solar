@@ -201,7 +201,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
 - `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
 - `evx_going(event uuid)` → jsonb · 177:134 · Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person…
-- `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 189:502
+- `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 189:506
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
 - `evx_log(event uuid, action text, user uuid, details jsonb)` → void · 064:224
@@ -210,7 +210,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_notify(users uuid[], what text, details text, path text)` → void · 190:332
 - `evx_promote(role uuid)` → int · 075:1250
 - `evx_questions(p jsonb)` → jsonb · 064:295
-- `evx_remind(event uuid, users uuid[], kind text, channels text[], what text, details text, path text)` → void · 189:522 · 153's; new: a shift's reminder on Teams has a card.
+- `evx_remind(event uuid, users uuid[], kind text, channels text[], what text, details text, path text)` → void · 189:526 · 153's; new: a shift's reminder on Teams has a card.
 - `evx_remind_hour(now timestamptz)` → int · 153:276
 - `evx_require_creator()` → void · 075:342 · needs `events.create`
 - `evx_require_member()` → void · 064:202

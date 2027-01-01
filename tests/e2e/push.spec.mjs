@@ -34,15 +34,31 @@ test.describe.serial('push notifications', () => {
     problems = await watch(page);
     await page.addInitScript(pretendDevice, 'granted');
     await signUp(page, { name: 'Ada Admin', email: 'pn-ada@ufl.edu', password: PASS }, ['admin']);
-    await sql(page, `insert into push_keys (public_key, private_key) values ($1, '{"pretend": true}') on conflict do nothing`, [KEY]);
     await sql(page, `update app_settings set value = value || '{"enabled": true}' where key = 'notifications'`);
   });
   test.afterAll(() => page.close());
+  /** As if they had never been asked. */
+  const again = async () => {
+    await sql(page, `update profiles set push_asked = false where email = 'pn-mia@ufl.edu'`);
+    await page.evaluate(() => localStorage.removeItem('onesolar-push-shown'));
+  };
 
-  test('off for the team: an Admin tries it on their own computer first', async () => {
+  test('on from the start; pressed before the sender has made its key: it says so, and turns on by itself once there is one', async () => {
     await open(page, '/account/#/account', '#notify-table table');
     const box = page.locator('#push-devices');
-    await expect(box).toContainText('Only Admins see this');
+    await expect(box).not.toContainText('Only Admins see this');
+    await box.locator('[data-push-on]').click();
+    await expect(box.locator('[role="status"]')).toContainText('still being set up', { timeout: 15_000 });
+    expect(await device()).toEqual([]);
+    await page.reload();
+    await expect(box.locator('[data-push-on]')).toBeVisible();
+    expect(await device()).toEqual([]);
+    await sql(page, `insert into push_keys (public_key, private_key) values ($1, '{"pretend": true}') on conflict do nothing`, [KEY]);
+    await page.reload();
+    await expect.poll(async () => (await device()).length).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem('onesolar-push-wanted'))).toBe(null);
+    await page.reload();
+    await box.locator('[data-push-off]').click();
     await box.locator('[data-push-on]').click();
     await expect(box).toContainText('Chrome on Windows, since');
     await expect(box.locator('[role="status"]')).toContainText('On.');
@@ -52,6 +68,13 @@ test.describe.serial('push notifications', () => {
   });
 
   test('Admin: the switch, a box for every kind, and texts that only take their own words', async () => {
+    await open(page, '/admin/#/admin/notifications', '#events tr[data-ev]');
+    await expect(page.locator('#n-push')).toBeChecked();
+    await page.locator('#n-push').uncheck();
+    await page.locator('#n-save').click();
+    await expect.poll(async () => (await sql(page, `select push_on() as on`))[0].on).toBe(false);
+    await open(page, '/account/#/account', '#notify-table table');
+    await expect(page.locator('#push-devices')).toContainText('Only Admins see this');   // and nobody else sees it at all
     await open(page, '/admin/#/admin/notifications', '#events tr[data-ev]');
     await expect(page.locator('#n-push')).not.toBeChecked();
     await expect(page.locator('[data-test="push"]')).toBeVisible();
@@ -107,7 +130,6 @@ test.describe.serial('push notifications', () => {
   });
 
   test('also asked after taking a shift, and with a first request to approve', async () => {
-    const again = () => sql(page, `update profiles set push_asked = false where email = 'pn-mia@ufl.edu'`);
     await again();
     const me = (await sql(page, `select id from profiles where email = 'pn-mia@ufl.edu'`))[0].id;
     const sched = (await sql(page, `insert into ev_schedules (title, invite, mode, status) values ('Shop desk', '{"all":true}', 'self', 'published') returning id`))[0].id;
@@ -120,14 +142,24 @@ test.describe.serial('push notifications', () => {
     await sql(page, `insert into profile_roles (user_id, role) values ($1, 'ce')`, [me]);
     await sql(page, `insert into requests (request_number, title, status, season, requester, created_by)
       select 'SG27-900', 'Seat foam', 'Submitted', '2026-2027', 'Ada Admin', id from profiles where email = 'pn-ada@ufl.edu'`);
+    await page.evaluate(() => { localStorage.removeItem('onesolar-push-shown'); sessionStorage.removeItem('onesolar-push-visit'); });
+    await open(page, '/orders/#/approvals', '#queue');   // from a link in an email: the first page of a visit
+    await page.waitForTimeout(1000);
+    await expect(page.locator('.push-ask')).toHaveCount(0);
+    await open(page, '/orders/#/home', '#main-nav');
     await open(page, '/orders/#/approvals', '#queue');
     await expect(page.locator('.push-ask')).toContainText('Get requests to approve on this computer?');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('onesolar-push-shown')), { timeout: 8000 }).toBe('1');
+    await page.reload();   // left alone: it doesn't come back
+    await expect(page.locator('#queue')).toBeVisible();
+    await page.waitForTimeout(1000);
+    await expect(page.locator('.push-ask')).toHaveCount(0);
     await sql(page, `delete from profile_roles where user_id = $1 and role = 'ce'`, [me]);
     await sql(page, 'delete from ev_events where id = $1', [shift]);
   });
 
   test('asked and "Turn on": it is on, and My account has each kind by itself', async () => {
-    await sql(page, `update profiles set push_asked = false where email = 'pn-mia@ufl.edu'`);
+    await again();
     await sql(page, 'delete from ev_rsvps');
     await open(page, '/events/#/events', '[data-rsvp="yes"]');
     await page.locator('[data-rsvp="yes"]').first().click();

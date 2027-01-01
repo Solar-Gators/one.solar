@@ -1,5 +1,5 @@
 /**
- * Push notifications (189): off until an Admin turns them on, each kind and its words, each person's choices, devices, addresses,
+ * Push notifications (189): on for the team, off for everybody until they turn them on, each kind and its words, each person's choices, devices, addresses,
  * the checks right before sending, several requests as one message, dead devices, and old and new sender with old and new database.
  *
  *   node tests/push.test.mjs
@@ -78,11 +78,62 @@ const request = async (uid, title) => {
   return one('select * from requests where request_number = $1', n);
 };
 
-await test('a new database: off, with requests to approve, event reminders and shifts ticked and nothing else', async () => {
+await test('right after the update: on, with requests to approve, event reminders and shifts ticked and nothing else; nobody gets any yet', async () => {
   const v = (await one(`select value from app_settings where key = 'notifications'`)).value;
-  assert.deepEqual(v.push, { on: false });
+  assert.deepEqual(v.push, { on: true });
   assert.deepEqual(Object.keys(v.events).filter((k) => v.events[k].push).sort(), ['event_reminder', 'event_schedule', 'submitted']);
   assert.equal((await one(`select count(*)::int as n from profiles where not notify_push or push_asked`)).n, 0);
+});
+
+await test('on from the start: a member sees it at once and can turn it on; messages switched off keep push off; an Admin turns it off', async () => {
+  const was = (await one(`select value from app_settings where key = 'notifications'`)).value;   // as the update left it
+  const set = (v) => db.query(`update app_settings set value = $1 where key = 'notifications'`, [v]);
+  const state = async () => { const s = await by(mia, 'push_state', ''); return [s.on, s.may, s.devices.length]; };
+  await set({ ...was, enabled: false });
+  assert.deepEqual(await state(), [false, false, 0]);
+  await set({ ...was, enabled: true });
+  assert.deepEqual(await state(), [true, true, 0]);
+  const tell = () => db.query(`select push_to($1, 'event_schedule', '{"what": "Shift moved: Desk"}')`, [[mia]]);
+  await tell();
+  assert.equal((await waiting()).length, 0, 'no device, no message');
+  await device(mia, 'm1');
+  await tell();
+  assert.deepEqual(await shown(), ['Mia: Shift moved: Desk']);
+  await tell();
+  await as(admin, () => db.query(`select update_settings('notifications', $1)`, [{ ...was, enabled: true, push: { on: false } }]));
+  assert.deepEqual([await state(), await shown()], [[false, false, 0], []]);
+  assert.match((await waiting()).at(-1).error, /turned off for the team/);
+});
+
+await test('the update takes the settings as they are: parts missing or odd, messages off, and turns nothing else on', async () => {
+  const sql = readFileSync(new URL('../supabase/migrations/189_push_notifications.sql', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const block = sql.slice(sql.indexOf('do $$\ndeclare v jsonb'), sql.indexOf('-- ---- words')).trim();
+  assert.match(block, /^do \$\$[^]*end \$\$;$/);
+  const sends = async () => (await db.query(`select k, c, evx_sends(k, c) as on from unnest('{event_invite,event_reminder,event_schedule}'::text[]) k, unnest('{email,teams}'::text[]) c order by 1, 2`)).rows;
+  const ON = { push: true };
+  for (const [before, events] of [
+    [{}, { submitted: ON, event_reminder: ON, event_schedule: ON }],
+    [{ enabled: true }, { submitted: ON, event_reminder: ON, event_schedule: ON }],
+    [{ enabled: true, events: null, templates: null }, { submitted: ON, event_reminder: ON, event_schedule: ON }],
+    [{ enabled: false, events: { submitted: null, approved: { email: true, teams: false } } }, { submitted: ON, event_reminder: ON, event_schedule: ON, approved: { email: true, teams: false } }],
+    [{ enabled: true, events: { submitted: { email: false, teams: true }, event_schedule: { email: false } } },
+      { submitted: { email: false, teams: true, push: true }, event_reminder: ON, event_schedule: { email: false, push: true }, event_poll: { email: false } }],
+  ]) {
+    await db.query(`update app_settings set value = $1, updated_at = '2026-01-01', updated_by = $2 where key = 'notifications'`, [before, admin]);
+    const sent = await sends();
+    await db.exec(block);
+    const now = (await one(`select value from app_settings where key = 'notifications'`)).value;
+    assert.deepEqual([now.enabled, now.push, now.events], [before.enabled, { on: true }, events], JSON.stringify(before));
+    assert.deepEqual(await sends(), sent, 'email and Teams as before');
+    await assert.rejects(by(admin, 'update_settings_checked', 'notifications', JSON.stringify(before), '2026-01-01'), /changed/i, 'an Admin page opened before the update');
+    assert.equal((await one('select push_on() as r')).r, before.enabled === true);
+    await db.query(`update app_settings set value = jsonb_set(value, '{push,on}', 'false') where key = 'notifications'`);
+    await db.exec(block);
+    assert.equal((await one(`select value from app_settings where key = 'notifications'`)).value.push.on, false, 'a second run leaves an Admin\'s choice');
+  }
+  await db.query(`delete from app_settings where key = 'notifications'`);
+  await db.exec(block);
+  assert.equal((await one('select push_on() as r')).r, false);
 });
 
 await test('off for the team: nobody is offered it or can add a device, but an Admin can try it', async () => {

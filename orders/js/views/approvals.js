@@ -72,5 +72,5 @@ export async function renderApprovals(el, { config, rerender }) {
   }
   draw();
   bindRowLinks(el);
-  if (mine.length) offerPush(() => el.querySelector('.page-header'), { team: config.notifications, event: 'submitted', what: 'Get requests to approve on' });
+  if (mine.length) offerPush(() => el.querySelector('.page-header'), { team: config.notifications, event: 'submitted', what: 'Get requests to approve on', onOpen: true });
 }

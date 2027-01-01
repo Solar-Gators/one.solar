@@ -5,7 +5,8 @@ select public.migration_begin(189);
 -- =============================================================================
 --
 --   1. Push is a third way to send what email and Teams send, in the same outbox: the same log, tries, Retry and checks. One row per
---      device. Off for the team until an Admin turns it on. Then only requests to approve, event reminders and shifts are ticked.
+--      device. On for the team from the start, with only requests to approve, event reminders and shifts ticked. Nobody gets one until
+--      they turn it on for a phone or computer of their own, and an Admin can turn all of it off. While messages are off, so is push.
 --   2. push_devices: where a browser can be reached. Nobody can read it, not even their own rows: push_state says what My account shows.
 --      A person adds devices only for themselves, ten at most, and only addresses of Apple, Google, Mozilla and Microsoft.
 --   3. push_keys: what signs the messages. The sender makes it the first time. Only the sender can read it.
@@ -54,15 +55,18 @@ alter table public.notification_outbox add constraint notification_outbox_channe
 do $$
 declare v jsonb := (select value from app_settings where key = 'notifications'); k text;
 begin
-  if v is null or v ? 'push' then return; end if;   -- a second run changes nothing
-  v := v || jsonb_build_object('events', coalesce(v -> 'events', '{}'), 'templates', coalesce(v -> 'templates', '{}'));
+  if v is null or jsonb_typeof(v) <> 'object' or v ? 'push' then return; end if;   -- a second run changes nothing
+  -- updated_at, and by nobody: an Admin page that was open already can't save over it. Parts may be missing. Only push is added: whether messages go out at all, and which by email and Teams, stays as it is
+  foreach k in array '{events,templates}'::text[] loop
+    if jsonb_typeof(v -> k) is distinct from 'object' then v := v || jsonb_build_object(k, '{}'::jsonb); end if;
+  end loop;
   if v -> 'events' ? 'event_schedule' then v := jsonb_set(v, '{events,event_poll}', v #> '{events,event_schedule}'); end if;
   -- written out, so the sender from before this update has words for it too
   v := jsonb_set(v, '{templates,event_poll}', coalesce(v #> '{templates,event_schedule}', '{"subject": "{what}", "body": "Hi {first_name}, {details}"}'));
   foreach k in array '{submitted,event_reminder,event_schedule}'::text[] loop
-    v := jsonb_set(v, array['events', k], coalesce(v #> array['events', k], '{}') || '{"push": true}');
+    v := jsonb_set(v, array['events', k], case when jsonb_typeof(v #> array['events', k]) = 'object' then v #> array['events', k] else '{}' end || '{"push": true}');
   end loop;
-  update app_settings set value = v || '{"push": {"on": false}}' where key = 'notifications';
+  update app_settings set value = v || '{"push": {"on": true}}', updated_at = now(), updated_by = null where key = 'notifications';
   update profiles set notify_events = notify_events || jsonb_build_object('event_poll', notify_events -> 'event_schedule')
   where notify_events ? 'event_schedule' and not notify_events ? 'event_poll';
 end $$;
