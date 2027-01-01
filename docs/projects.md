@@ -110,7 +110,7 @@ To zoom: the + and − buttons, two fingers, or Ctrl and the wheel. The wheel al
   aren't shown.
 - **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Overview and on its card in
   Spaces (point at it to see when it's from). Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
-  After 14 days without one the card says "Update missing"; nobody gets a message about it.
+  After 14 days without one the card says "Update missing" (**⋯ → When "Update missing" shows…** on Spaces changes the 14); nobody gets a message about it.
 
 ### An item
 

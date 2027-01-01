@@ -1,5 +1,6 @@
 /** What a person's AI can do in Finances and Sponsors (migration 176), and never more than they can.   node tests/aiMoney.test.mjs */
 import assert from 'node:assert/strict';
+import { stageMeans } from '../orders/js/sponsorMeans.js';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ledgerLines, countsIn, fundAmounts, setLedgerSettings } from '../orders/js/ledger.js';
 import { seasonNumbers } from '../orders/js/seasonMath.js';
@@ -416,6 +417,22 @@ await test('every field of what is prepared in Sponsors is on the page for the y
   await board({ kinds: ['Sponsorship', 'Donation', 'Prize'] }, { other: { kinds: ['Sponsorship'] } });
   await board({ parts: ['Donation'] }, { other: { parts: ['Sponsorship'] } });
   await t.db.query('delete from ai_requests');
+});
+
+await test('an AI renames a stage and its meaning stays; it can say what one means and which types are parts', async () => {
+  const sponsorBoard = async () => (await t.one(`select value from app_settings where key = 'sponsors'`)).value;
+  const stageNow = async (key) => (await sponsorBoard()).stages.find((s) => s.key === key);
+  await t.does(bea, 'sponsors_settings', { stage: 'In talks', name: 'Calls' }, { other: { stage: 'Contacted' } });
+  await t.confirm(bea);
+  assert.deepEqual([(await stageNow('talks')).label, stageMeans(await stageNow('talks'))], ['Calls', 'talks']);
+  await t.does(bea, 'sponsors_settings', { stage: 'Calls', means: 'promised' }, { other: { stage: 'Contacted' } });
+  await t.confirm(bea);
+  assert.deepEqual([(await stageNow('talks')).kind, stageMeans(await stageNow('talks'))], ['open', 'promised']);
+  await t.does(bea, 'sponsors_settings', { parts: ['Grant'] }, { other: { parts: ['Donation'] } });
+  await t.confirm(bea);
+  assert.equal((await sponsorBoard()).gifts.Discount ?? false, false);
+  assert.equal((await sponsorBoard()).gifts['Grant'], true);
+  await t.refused(/are some of the kinds/, bea, 'sponsors_settings', { parts: ['Nonsense'] });
 });
 
 await test('a cancelled refund is put back only while the sum stays within the cost', async () => {

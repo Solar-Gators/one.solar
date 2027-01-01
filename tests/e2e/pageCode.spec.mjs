@@ -77,7 +77,7 @@ test('A new version going live: an open tab asks before mixing old and new, a ta
   await open(page, '/orders/', '#app h1');
   liveIs = 'new2';
   // Requests was fetched ahead or not; a request's own page certainly wasn't.
-  await go(page, '#/archive');
+  await go(page, '#/export');
   const card = page.locator('[data-page-code="updated"]');
   await expect(card).toContainText('one.solar was updated');
   mineIs = 'new2';
@@ -86,7 +86,7 @@ test('A new version going live: an open tab asks before mixing old and new, a ta
   await expect.poll(() => loads).toBe(1);
   await expect(page).toHaveTitle(/· Orders · one\.solar$/);
   await expect(card).toHaveCount(0);
-  expect(page.url()).toMatch(/#\/archive$/);
+  expect(page.url()).toMatch(/#\/export$/);
   expect(loads).toBe(1);
 
   // Just opened with old files from the browser's own copy: once by itself, never round and round.

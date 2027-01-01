@@ -67,19 +67,4 @@ await test('a renamed stage and a new type: the totals stay, on the page and for
   assert.deepEqual(await pageMoney(), now);
   assert.deepEqual(await aiMoney(), now);
 });
-
-await test('an AI renames a stage and its meaning stays; it can say what one means and which types are parts', async () => {
-  const stageNow = async (key) => (await board()).stages.find((s) => s.key === key);
-  await t.does(ada, 'sponsors_settings', { stage: 'In talks', name: 'Calls' });
-  await t.confirm(ada);
-  assert.deepEqual([(await stageNow('talks')).label, stageMeans(await stageNow('talks'))], ['Calls', 'talks']);
-  await t.does(ada, 'sponsors_settings', { stage: 'Calls', means: 'promised' });
-  await t.confirm(ada);
-  assert.deepEqual([(await stageNow('talks')).kind, stageMeans(await stageNow('talks'))], ['open', 'promised']);
-  await t.does(ada, 'sponsors_settings', { parts: ['Free machining'] });
-  await t.confirm(ada);
-  assert.equal((await board()).gifts.Discount ?? false, false);
-  assert.equal((await board()).gifts['Free machining'], true);
-  await t.refused(/are some of the kinds/, ada, 'sponsors_settings', { parts: ['Nonsense'] });
-});
-console.log('\n(that each field is shown before the yes: aiMoney.test.mjs)');
+done();

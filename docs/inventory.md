@@ -59,7 +59,7 @@ pages, so history, undo and permissions work the same ([`simple.js`](../orders/j
 - **Edit** changes the name, amount, place, category and low level in one form ("Manage inventory"); a different amount is
   recorded as a correction, a different place as a move. Removing an item archives it, so its history stays.
 - **Low** means at the item's "reorder at" level (the mark on its bar; tap the bar, or **Set a low level**, to change it, with "Manage inventory"), or running
-  out within 21 days at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
+  out within 21 days (Setup → Settings changes the 21) at the rate it was used over the last 90 (needs at least 3 uses over 2 weeks).
 - **Mark as received** (here, and on every ordered request in Orders: Home, Requests, Queue and its own page) puts the whole order into inventory and marks it Received. Something sold in packs is counted by the pack size saved with its supplier part number (2 packs of 100 add 200), and the window says so.
   When only some lines were marked as here in Orders, only those are ticked (**All of it is here** ticks all).
   A line matches an item by its link, the same part number, or exactly the same name; anything else becomes a new item, or
