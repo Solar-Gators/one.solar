@@ -130,7 +130,7 @@ Read: only through functions
 - `ai_lot_problem(lot uuid)` → text · 176:2448
 - `ai_made_note(tool text, a jsonb, about text[])` → void · 185:174
 - `ai_many_begin(batch bigint, entry jsonb, again bool)` → jsonb · 185:274
-- `ai_many_tell()` → void · 189:550
+- `ai_many_tell()` → void · 190:371
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
 - `ai_moment(p text)` → timestamptz · 177:16

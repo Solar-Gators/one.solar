@@ -170,10 +170,10 @@ Read: only through functions
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 - `update_my_push(on bool)` → void · 189:873
 
-## Helpers, only used inside the database (59)
+## Helpers, only used inside the database (60)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 189:575 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
+- `claim_notifications(limit int)` → SETOF notification_outbox · 190:128 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
 - `claim_push()` → jsonb · 189:991
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 189:160 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
@@ -187,9 +187,10 @@ Read: only through functions
 - `my_display_name()` → text · 001:253
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
-- `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
+- `notification_doubt(m notification_outbox)` → text · 190:118 · '' if a failed message can simply be sent again, or what an Admin should know first.
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 187:342 · 158's; new: tomorrow's shift, on Teams.
-- `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 189:258
+- `notification_untrue(o notification_outbox)` → text · 190:9
+- `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 190:239
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_keep_pictures(new text, old text, kind text, ref text)` → void · 164:228
 - `os_leads_only()` → jsonb · 164:56
@@ -218,7 +219,7 @@ Read: only through functions
 - `push_to(users uuid[], event text, payload jsonb, request uuid, eval uuid, about uuid)` → void · 189:138
 - `push_wanted(user uuid, event text)` → bool · 189:130
 - `push_when(from timestamptz, to timestamptz, tz text)` → text · 189:106
-- `push_why_not(o notification_outbox)` → text · 189:905
+- `push_why_not(o notification_outbox)` → text · 190:70
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
