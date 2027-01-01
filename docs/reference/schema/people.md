@@ -114,8 +114,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_undo(id uuid)` → jsonb · 150:452
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
-- `limit_rules()` → jsonb · 192:315
-- `limits_check(p jsonb)` → void · 192:324 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage`
+- `limit_rules()` → jsonb · 199:36
+- `limits_check(p jsonb)` → void · 199:41 · needs `settings.edit` / `inventory.manage` / `finances.edit` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage` / `site.admin`
 - `my_first_week()` → jsonb · 118:34
 - `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`

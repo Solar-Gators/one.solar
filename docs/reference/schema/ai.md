@@ -340,7 +340,7 @@ Read: only through functions
 - `aix_admin_solve_problem(a jsonb)` → jsonb · 177:4627
 - `aix_admin_test_message(a jsonb)` → jsonb · 177:4607
 - `aix_admin_warnings(a jsonb)` → jsonb · 192:439
-- `aix_admin_warnings_shows(a jsonb)` → jsonb · 192:424
+- `aix_admin_warnings_shows(a jsonb)` → jsonb · 199:114
 - `aix_alumni_answer_offer(a jsonb)` → jsonb · 177:3926
 - `aix_alumni_answer_offer_shows(a jsonb)` → jsonb · 177:3929
 - `aix_alumni_ask(a jsonb)` → jsonb · 177:3836
@@ -384,7 +384,7 @@ Read: only through functions
 - `aix_ask_words(n jsonb)` → jsonb · 177:3813
 - `aix_change(label text, old text, new text)` → jsonb · 177:90
 - `aix_clock(p int)` → text · 177:78
-- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 199:8
+- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 199:10
 - `aix_day(p text)` → date · 177:109
 - `aix_div(p text)` → uuid · 177:32
 - `aix_ev_asks(p jsonb)` → jsonb · 177:234

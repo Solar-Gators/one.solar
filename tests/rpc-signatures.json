@@ -2789,6 +2789,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "os_stopped_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "os_unused_pictures": {
   "args": "",
   "returns": "text[]",

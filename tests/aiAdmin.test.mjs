@@ -76,6 +76,10 @@ await test('an AI prepares a change, its person confirms; not for somebody who m
   await t.confirm(admin);
   assert.deepEqual(await value('limits'), {});
   await t.refused(/./, mel, 'admin_warnings', { warning: 'delivery_late', value: 21 });
+  await t.does(admin, 'admin_warnings', { warning: 'files_stopped', value: 30 });
+  await t.confirm(admin);
+  assert.deepEqual(await value('limits'), { files_stopped: 30 });
+  await t.refused(/./, mel, 'admin_warnings', { warning: 'messages_stopped', value: 0 });
 });
 
 await test('the standard self-eval questions, and back to the built-in ones', async () => {
