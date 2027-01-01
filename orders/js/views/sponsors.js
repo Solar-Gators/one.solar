@@ -38,6 +38,7 @@ import { bindKanbanDnd } from '../kanbanDnd.js';
 import { listBar, bindListBar } from '../listBar.js';
 import { isInKind } from '../ledger.js';
 import { from } from '../wayBack.js';
+import { loadError } from '../tryAgain.js';
 
 const STAGE_KINDS = [
   ['open', 'Working on it'],
@@ -208,7 +209,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     );
   };
 
-  // The list toolbar (listBar.js): Car and Whose sit in the Filter menu; the season and the board's order stay in view.
+  // The list toolbar (listBar.js): Car and Whose sit under View; the season and the board's order stay in view.
   const filters = [
     ...(view.mode === 'list' ? [{ key: 'stage', label: 'Stage', all: 'Every stage', options: stages.map((s) => [s.key, s.label]) }] : []),
     ...(cars.length && !['again', 'promises'].includes(view.mode) ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),
@@ -380,7 +381,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
 
   // ---- Promises: everything we still owe a sponsor, every season, soonest first (111) ----
   const drawPromises = () => {
-    if (promisesFailed) return (body.innerHTML = errorBox(promisesFailed));
+    if (promisesFailed) return (body.innerHTML = loadError(promisesFailed, 'the promises'));
     const open = promises.filter((p) => !p.done_at).map((p) => ({ p, c: cards.find((c) => c.id === p.card_id) })).filter((x) => x.c);
     const rows = open.filter(({ p, c }) => {
       const text = `${p.what} ${c.name} ${whenOf(c)} ${nameOf(p.owner_id)}`.toLowerCase();

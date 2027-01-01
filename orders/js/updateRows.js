@@ -71,6 +71,6 @@ export function updateRows(items) {
   }
   return rows.map((all) => {
     const says = [...all].sort((a, b) => (a.kind === 'due') - (b.kind === 'due') || b.unread - a.unread)[0];   // (the sort keeps the newest first)
-    return { ...says, ids: all.map((x) => x.id), all, at: all[0].at, unread: all.some((x) => x.unread) };
+    return { ...says, ids: all.flatMap((x) => x.ids || [x.id]), all, at: all[0].at, unread: all.some((x) => x.unread) };
   });
 }

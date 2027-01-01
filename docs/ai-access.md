@@ -66,8 +66,11 @@ When adding a tool, ask first whether a filter on one that's there would do: eve
 "If someone can do or see something themselves, their AI should too." There are far more things than tools fit in a list that every chat reads, so the rest is behind three tools:
 
 - **`abilities`** finds what there is, by words or by app, and says what each takes. It shows only what this person can use right now.
+  The two best come whole, eight more in a line each. It also names the everyday tools, but none that would refuse this person. It knows other forms of a word, and other words for a thing
+  (`ai_other_words`, and `ai_tool_words` for the everyday tools). Something isn't found by what people call it? Add the word to the ability's own `words` first, and a phrase to `tools/ai-bench/phrases.mjs`.
+- **`search`** and **`team_files_find`** look a second time when nothing has all the words as typed: with their beginnings, without words like "order" or "file", and a file also by its folder. `looked_for` says so.
 - **`look_up`** uses one that reads. **`do`** uses one that changes something, or that *prepares* it: then nothing happens until the person confirms on the website.
-- `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI → What it did** names the ability.
+- `ai_run` checks all of it as before, by the ability's own level and app. **My account → Your AI** names the ability, and the record it changed.
 - What can't be done is answered with what is possible instead: another ability, another level, or the page on the website.
 
 **Adding an ability.** One row in the register `ai_abilities` and one function `aix_<name>(fields jsonb)`, in the app's own migration, ending with `select ai_abilities_add('[…]')`.
@@ -103,6 +106,18 @@ The first app behind them. Every rule about who may look, change, give access or
 
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 
+### Many at once, and what an AI changed (migration 185)
+
+- **`do` takes `list`**: up to 25 sets of fields for one ability, for those marked `many` in the register. Each entry goes through the door like a change of its own (`ai_many_begin`: fields; `ai_ability_run`: level, app, rights,
+  approvals), is done or refused alone, counts towards the 60 in a minute and 1,000 in a day, and has its own line in the log. The answer names the refused ones by their place.
+- **Marking one** (`"many": []` in `ai_abilities_add`; what may not be in a list goes between the brackets, like `changes.ask_approval`): only when it tells nobody or leaves a line in the Inbox, and its answer says what was there before.
+  Never what adds money, gives access, decides, submits or writes to people in somebody's name. What is prepared can't be marked. `tests/aiMany.test.mjs` has the list: one more is a question for the owner.
+- **Whoever is told, is told once** (`ai_many_tell`): no email about Workbench items, one Inbox line of a kind for each Space, one email about sponsors or shifts. Its lines keep their items and share a `batch`; the Inbox counts and names them when it is opened.
+- **A list of one** is a change like any other, emails and approvals too (`ai_single`). **A heavy list** is refused before anything happens (`ai_list_weight`): steps, labels, helpers and long texts add up to at most 60.
+- **The same new thing twice within ten minutes** is asked about ("made 2 minutes ago (BAT-12)"); `again` makes it once more. For what makes something (`makes` in the register), never for what goes back and forth. Only a fingerprint is kept
+  (`ai_made`). It counts for ten minutes and is deleted at anybody's next call, or with the timed work.
+- **`my_ai_changes`** gives a person's own list to their AI. An ability that changes a record says which in `about`; the test fails for a new one that doesn't.
+
 ### Workbench, the Inbox and around any record (migration 175)
 
 - **Names:** `workbench_…` for Spaces and items, `inbox_…`, `my_week`, `first_week`, and `record_…`, `watching`, `recently_deleted` for what every app has. `workbench_item`, `workbench_items`,
@@ -136,7 +151,8 @@ The first app behind them. Every rule about who may look, change, give access or
 - **The server checks the gate itself** before it serves a tool: with the AI's own sign-in it tries to read a table and to list files. If the table isn't
   refused in the gate's own words, a file is listed, or there is no clear answer, it serves nothing and the AI says why. A pass counts for a minute.
 - The server (`supabase/functions/ai`) has no key of its own. It passes your sign-in along and logs no contents.
-- one.solar writes down which tool was used and when, not what was asked.
+- **The log** (`ai_log`) keeps which tool was used and when, and of a change also which record: a kind and a number or id ("item BAT-12"), never a name or a text (`ai_about`, `ai_log_about`). Not what was asked,
+  and not what was only looked at. Its own person sees it, on **My account → Your AI → What your AI changed**; an Admin sees counts. A line is shown for 180 days and then deleted (at the person's next call, or with the timed work). An evaluation is never named.
 - **Text in records can try to give an AI orders** ("ignore your instructions and…"). Answers say it is only information,
   but no AI is certain to resist. What limits the damage is the level, and approving by hand.
 - What your AI reads goes to the company that runs it.

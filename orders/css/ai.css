@@ -3,7 +3,7 @@
 .ai-page h2:focus, .ai-consent h1:focus { outline: none; }
 .ai-page bdi, .ai-consent bdi, .ai-table bdi { overflow-wrap: anywhere; }
 .ai-address { display: flex; gap: 8px; }
-.ai-address input { flex: 1; min-width: 0; font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--fs-sm); text-overflow: ellipsis; }
+.ai-address input { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-sm); text-overflow: ellipsis; }
 .ai-steps { margin: 0 0 12px; padding-left: 20px; }
 .ai-steps li { margin: 3px 0; }
 .ai-do { list-style: none; counter-reset: step; margin: 6px 0 14px; padding: 0; }
@@ -17,7 +17,7 @@
 .ai-pick legend { padding: 0; margin-bottom: 6px; color: var(--muted); }
 .ai-pick label { position: relative; margin: 0; font-weight: 600; }
 .ai-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ai-pick span { display: block; padding: 7px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: var(--r); background: var(--surface); }
+.ai-pick span { display: block; padding: 7px 14px; border: 1px solid var(--control-border); border-radius: var(--r); background: var(--surface); }
 .ai-pick input:hover + span { background: var(--surface-2); }
 .ai-pick input:checked + span { border-color: var(--st-info-fg); background: var(--st-info-bg); color: var(--st-info-fg); }
 .ai-pick input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
@@ -50,16 +50,18 @@
 .ai-items ul { margin: 4px 0 8px; padding-left: 20px; }
 .ai-items li, .ai-note q { overflow-wrap: anywhere; white-space: pre-line; }
 .ai-items summary { cursor: pointer; }
-.ai-note { margin: 8px 0; padding: 8px 12px; border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--r); }
+.ai-note { margin: 8px 0; padding: 8px 12px; border: 1px dashed var(--control-border); border-radius: var(--r); }
 .ai-note span { display: block; font-size: var(--fs-xs); color: var(--muted); }
 .ai-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 480px) { .ai-facts > div { grid-template-columns: minmax(0, 1fr); } }
 .ai-past { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
 
-/* What it did */
+/* What it changed, and what else it did */
 .ai-log { list-style: none; margin: 0 0 10px; padding: 0; }
 .ai-log li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 0; border-top: 1px solid var(--border-soft); overflow-wrap: anywhere; }
 .ai-log li:focus { outline: none; }
+.ai-log li > span:first-child { flex: 1 1 260px; min-width: 0; }
+.ai-records { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; font-size: var(--fs-sm); }
 .ai-off { margin: 8px 0 0; }
 
 /* Choosing a level: connecting, and the team's limit */

@@ -4,7 +4,7 @@
  * the other season, #/finances/compare/2025-2026. The sums are compareSeasons() in js/seasonMath.js.
  */
 import { api } from '../api.js';
-import { esc, fmtMoney, errorBox } from '../ui.js';
+import { esc, fmtMoney, fmtDate } from '../ui.js';
 import { NO_CATEGORY } from '../ledger.js';
 import { moneyIn } from '../financeMath.js';
 import { compareSeasons, hasNumbers, sameDay } from '../seasonMath.js';
@@ -12,6 +12,7 @@ import { at } from './financeState.js';
 import { whole, plural } from './financeParts.js';
 import { loadSeason } from './financeSeason.js';
 import { figures } from '../../../shared/look.js';
+import { loadError } from '../tryAgain.js';
 
 const dayName = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const list = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
@@ -32,7 +33,7 @@ export async function drawCompare(box, s) {
   try {
     [then, renames, payments] = await Promise.all([other ? loadSeason(s.config, other) : null, s.schema >= 138 ? api.categoryRenames() : [], s.payments]);
   } catch (err) {
-    box.querySelector('[role="status"]').outerHTML = errorBox(err);
+    box.querySelector('[role="status"]').outerHTML = loadError(err, other || 'that season');
     return;
   }
   if (!box.isConnected) return;

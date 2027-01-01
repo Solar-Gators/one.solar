@@ -39,23 +39,25 @@ export function readySearches(recentKeys = []) {
   ];
 }
 
-export function viewPicker(b, views, current, { noun = 'view', dirty = false } = {}) {
+/** inView: in the "View" panel of a board or list (viewBar.js), where what's under ▾ on the Dashboards stands open. */
+export function viewPicker(b, views, current, { noun = 'view', dirty = false, inView = false } = {}) {
   const ready = views.filter((v) => v.ready);
   const mine = views.filter((v) => !v.ready && v.owner_id === b.me && v.sharing === 'private');
   const shared = views.filter((v) => !v.ready && !(v.owner_id === b.me && v.sharing === 'private'));
   const o = (v) => `<option value="${esc(v.id)}" ${current?.id === v.id ? 'selected' : ''}>${esc(v.name)}${v.is_default ? ' ★' : ''}</option>`;
   const who = current ? `${SHARING[current.sharing]}${current.owner_id && current.owner_id !== b.me ? ` · by ${b.personById.get(current.owner_id)?.full_name || 'someone'}` : ''}` : '';
   const may = current && mayChange(b, current);
+  const more = `${current ? `<p class="muted small pm-pop-note">${esc(who)}</p>` : ''}
+      ${may ? `<button type="button" data-view-save>Save changes to "${esc(current.name)}"</button>` : ''}
+      <button type="button" data-view-new>Save as a new ${esc(noun)}…</button>
+      ${may ? `<button type="button" data-view-delete>Delete "${esc(current.name)}"</button>` : ''}`;
   return `<div class="pm-views" data-views>
     <select data-view-pick aria-label="Saved ${esc(noun)}s" title="${esc(who)}"><option value="none">Usual ${esc(noun)}</option>
       ${ready.length ? `<optgroup label="Ready-made">${ready.map(o).join('')}</optgroup>` : ''}
       ${mine.length ? `<optgroup label="Mine">${mine.map(o).join('')}</optgroup>` : ''}${shared.length ? `<optgroup label="Shared">${shared.map(o).join('')}</optgroup>` : ''}</select>
     ${may && dirty ? `<button type="button" class="btn btn-sm btn-primary" data-view-save title="Save the changes to &quot;${esc(current.name)}&quot;">Save</button>` : ''}
-    <details class="pm-pop pm-dots"><summary class="btn btn-sm" aria-label="Saved ${esc(noun)} options" title="Save or share this ${esc(noun)}">${!current && dirty ? 'Save…' : '▾'}</summary><div class="pm-more-pop">
-      ${current ? `<p class="muted small pm-pop-note">${esc(who)}</p>` : ''}
-      ${may ? `<button type="button" data-view-save>Save changes to "${esc(current.name)}"</button>` : ''}
-      <button type="button" data-view-new>Save as a new ${esc(noun)}…</button>
-      ${may ? `<button type="button" data-view-delete>Delete "${esc(current.name)}"</button>` : ''}</div></details>
+    ${inView ? `<div class="view-links">${more}</div>` : `<details class="pm-pop pm-dots"><summary class="btn btn-sm" aria-label="Saved ${esc(noun)} options" title="Save or share this ${esc(noun)}">${!current && dirty ? 'Save…' : '▾'}</summary><div class="pm-more-pop">
+      ${more}</div></details>`}
   </div>`;
 }
 

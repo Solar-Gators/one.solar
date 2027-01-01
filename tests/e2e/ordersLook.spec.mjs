@@ -242,7 +242,7 @@ test('day-03: who approves and buys sees that first, with what it leaves in the 
   await expect(card(page)).toContainText('waiting 5 days');
   await expect(card(page)).toContainText(/\$1,863 left after it\s*Electronics/);
   await expect(line(page, 'Isolation tester leads')).toContainText(/over after it\s*Battery/);
-  await expect(page.locator('.home-also')).toContainText('2 approved requests to order');
+  await expect(page.locator('.home-also')).toContainText('2 requests to buy');
   await expect(line(page, 'Aluminum tube')).toContainText('Sam Beam');   // the Treasurer receives everybody's
   await shot(page, 'day-03-lead');
   await line(page, 'Brake pads').getByRole('link', { name: 'Review SG27-812' }).click();
@@ -256,7 +256,7 @@ test('day-09: the first visit says what the page is for, and is gone after the f
   await signUp(page, MEL, ['member']);
   await open(page, '/orders/#/home', '.os-empty');
   await expect(page.locator('.os-empty')).toContainText('Need a part?');
-  await expect(page.locator('.os-empty .os-step-name')).toHaveText(['You ask', 'A lead approves', 'The Treasurer buys', 'It arrives']);
+  await expect(page.locator('.os-empty .os-step-name')).toHaveText(['You ask', 'A Chief Engineer approves', 'The Treasurer buys', 'It arrives']);
   await expect(page.locator('main')).not.toContainText('caught up');
   await expect(page.locator('main .btn')).toHaveCount(1);
   await shot(page, 'day-09');
@@ -442,13 +442,13 @@ test('day-08: the Requests list says what waits on you, from whom it is, and who
   await expect(page.locator('.subtitle')).toHaveCount(0);
   await shot(page, 'day-08');
   // not grouped by status: the status is in its column again
-  await page.locator('.list-display > summary').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-list-group]').first().selectOption('');
   await expect(wire.locator('[data-status="Approved"]')).toBeVisible();
   // two who could approve: the role
   await person(page, 'Kim Chief', 'ce');
   await page.reload();
-  await page.locator('.list-display > summary').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('[data-list-group]').first().selectOption('status');
   await expect(group('Submitted')).toContainText('Chief Engineers approve these');
   expect(problems).toEqual([]);

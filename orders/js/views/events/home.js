@@ -21,15 +21,15 @@ import { joinButton } from './join.js';
 import { weeksCard } from './weeks.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
-const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t make it']];
+const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t']];
 
-/** Going / Maybe / Can't make it, with mine pressed. */
+/** Going / Maybe / Can't, with mine pressed. */
 export function rsvpButtons(e, mine, { tick = '' } = {}) {
   return `<div class="ev-rsvp" role="group" aria-label="Are you going to ${esc(e.title)}?">${RSVP.map(([k, label]) =>
     `<button type="button" class="btn btn-sm${mine?.answer === k ? ' is-on' : ''}" data-rsvp="${k}" data-id="${esc(e.id)}" aria-pressed="${mine?.answer === k}">${k === 'yes' ? tick : ''}${label}</button>`).join('')}
     ${mine?.answer === 'no' && mine.note ? `<span class="muted small">(${esc(mine.note)})</span>` : ''}</div>`;
 }
-/** Wire the RSVP buttons: "Can't make it" asks why (optional). */
+/** Wire the RSVP buttons: "Can't" asks why (optional). */
 export function bindRsvp(el, mineOf, after) {
   el.querySelectorAll('[data-rsvp]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.id;

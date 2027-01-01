@@ -103,7 +103,7 @@ export function drawTrips(box, s) {
       ${headline(trip, s, list)}
       ${owedHTML(list, s)}
       <section><div class="ft-title"><h3>What was bought</h3><span class="muted">${list.length ? plural(list.length, 'purchase') : ''}</span></div>
-      ${shown.length ? `<ul class="card ft-rows">${shown.map(row).join('')}</ul>` : `<p class="muted">Nothing yet. ${isOpen(trip) ? 'Everyone on the team finds "I bought something" in + Create, and on Home during the trip.' : ''}</p>`}</section></div>`;
+      ${shown.length ? `<ul class="card ft-rows">${shown.map(row).join('')}</ul>` : `<p class="muted">Nothing yet. ${isOpen(trip) ? 'Everyone on the team finds "I bought something" in + Create, and on Today during the trip.' : ''}</p>`}</section></div>`;
     box.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payBack(owedTo(list)[Number(b.dataset.pay)], trip, s)));
     box.querySelector('[data-receipts]')?.addEventListener('click', (e) => allReceipts(e.target.closest('button'), trip, list, s));
   }

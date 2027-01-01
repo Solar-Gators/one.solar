@@ -6,6 +6,7 @@
  */
 import { EXPIRED_TEXT, OFFLINE_TEXT, RETRY_TEXT } from '../../messages.js';
 import { whenShown } from '../../../../shared/filter-sheet.js';
+import { bindViewBar, filtersOn, viewBar, viewField } from '../../viewBar.js';
 import { touched, kept } from '../../../../shared/half-filled.js';
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
@@ -15,6 +16,7 @@ import { dateChip, face, initials, kindTile, loadDivisionColors, noOwner, rememb
 import { appUrl } from '../../../../shared/onesolar.js';
 import { pm } from '../../projects/api.js';
 import { supabase } from '../../supabase.js';
+import { giveGroups } from '../../../../shared/my-groups.js';
 import { cycleForNew } from './cycles.js';
 import { holdsValue, isProcess, kindIcon, PRIORITIES, CATEGORIES, newId, fieldLabel, layoutFor, moveNeeds, treeOrder } from '../../projects/core.js';
 import { evalFormula } from '../../projects/formula.js';
@@ -57,6 +59,8 @@ export async function loadBase({ fresh = false } = {}) {
     base = Promise.all([pm.projects(), pm.programs(), api.listProfiles(), pm.divisions(), pm.subsystems(), pm.myCaps(),
       pm.myOrg(auth.user?.id), pm.kinds()])
       .then(([projects, programs, profiles, divisions, subsystems, caps, myOrg, kinds]) => {
+        // The side menu's rows for your own groups come from the same reading: it asks nothing itself here
+        if (auth.user) loadDivisionColors(supabase).then((colors) => giveGroups(auth.user?.id, { places: myOrg, subsystems, spaces: projects, colors })).catch(() => {});
         const people = profiles.filter((p) => (p.roles || []).some((r) => r !== 'guest' && r !== 'alumni'));
         return {
           projects, programs, people, divisions, subsystems, caps, me: auth.user?.id, kinds,
@@ -176,16 +180,17 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another Space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
+  const both = active === 'list' ? pairSwitch(project, page, cfg, 'span role="group"') : '';
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${WIRED.test(b.subsystemById.get(project.subsystem_id)?.name || '') ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
-  <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map(link).join('')}</div></nav>`;
+  <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map((t) => (t[0] === 'settings' ? both + link(t) : link(t))).join('')}${settings ? '' : both}</div></nav>`;
 }
-/** Under the tabs on List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). */
-export function pairSwitch(project, page, cfg = null) {
+/** On List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). List's stands at the right end of the tabs, Files' under them. */
+export function pairSwitch(project, page, cfg = null, tag = 'nav') {
   const pair = Object.values(PAIRS).find((list) => list.some(([k]) => k === page));
   if (!pair || (pair === PAIRS.list && sprintsOn(project, cfg))) return '';
-  return `<nav class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+  return `<${tag} class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</${tag.split(' ')[0]}>`;
 }
 
 /** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. of: whose text it is ('item:<id>'), for its pictures. */
@@ -659,32 +664,51 @@ export async function runMove(b, cfg, item, tr) {
 }
 
 // ---- filters ---------------------------------------------------------------------------------------
-/**
- * The filter bar every list, board, timeline and calendar has. state: { q, owner, category, priority, type,
- * more (an advanced condition) }. onChange() when anything changes.
- */
-/**
- * The filter bar (C3: the same on List, Board, Backlog, Calendar and Timeline). Search and owner stay out; status,
- * kind, priority and "more conditions" are under one Filter button that counts what's set.
- */
+// state: { q, owner, category, priority, type, more (an advanced condition) }. bindFilterBar's onChange() when anything changes.
 let keepSearch = null;   // where the cursor was in the search box, to put it back after the page redraws
 let keepFilterOpen = false;
-export function filterBar(b, state, { types = [] } = {}) {
+const searchBox = (state) => `<input type="search" data-f="q" placeholder="Search" aria-label="Search titles and everything written in items" value="${esc(state.q || '')}">`;
+const ownerPick = (b, state) => `<select data-f="owner" aria-label="Owner">${opt('', 'Anyone', !state.owner)}${opt('me', 'Me', state.owner === 'me')}${opt('none', 'No owner', state.owner === 'none')}${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === state.owner)).join('')}</select>`;
+/** Status, kind, priority and "More conditions", and how many are set ("Not done" is how the List always starts). */
+const filterFields = (state, types) => {
   const typeNames = [...new Set(types.filter((t) => !t.archived_at).map((t) => t.name))].sort();
-  const set = [state.category && state.category !== 'open', state.type, state.priority, state.more].filter(Boolean).length;
+  return `<label>Status <select data-f="category">${opt('', 'Any status', !state.category)}${opt('open', 'Not done', state.category === 'open')}${CATEGORIES.map(([k, l]) => opt(k, l, state.category === k)).join('')}</select></label>
+        <label>Kind <select data-f="type">${opt('', 'Any kind', !state.type)}${typeNames.map((n) => opt(n, n, state.type === n)).join('')}</select></label>
+        <label>Priority <select data-f="priority">${opt('', 'Any priority', !state.priority)}${PRIORITIES.map(([k, l]) => opt(k, l, state.priority === k)).join('')}</select></label>
+        <button type="button" class="btn btn-sm${state.more ? ' is-on' : ''}" data-more-filters>${state.more ? 'More conditions ●' : 'More conditions…'}</button>`;
+};
+const filtersSet = (state) => [state.category && state.category !== 'open', state.type, state.priority, state.more].filter(Boolean).length;
+const clearButton = (state) => (Object.values({ ...state, category: state.category === 'open' ? '' : state.category }).some(Boolean) ? '<button type="button" class="btn btn-sm btn-ghost" data-clear-filters>Clear</button>' : '');
+
+/**
+ * The one row above Board, List, Backlog and Calendar (orders/js/viewBar.js): the quick buttons, search, and "View" with the rest.
+ * Its [data-f] controls are the same as filterBar's, so bindFilterBar and bindViewBar wire it. key: which page it is on.
+ *   saved: { html, name, current, dirty }   the saved views (saved.js), and the one that's on
+ *   look: html                              how the page looks: Group by, Sort by, Stand-up, columns
+ *   first, last                             what else the button names: "Stand-up"; "by owner"
+ * With a saved view on, the button says that name and only what was changed since.
+ */
+export function workBar(b, state, { key, types = [], quickHtml = '', saved = null, look = '', first = [], last = [], afterHtml = '' }) {
+  const { current = null, dirty = false } = saved || {};
+  const owner = state.owner && ({ me: 'only mine', none: 'no owner' }[state.owner] || personName(b, state.owner));
+  const words = [...first, current && `${current.name}${dirty ? ' (changed)' : ''}`, ...(current && !dirty ? [] : [owner, ...filtersOn(filtersSet(state)), ...last])].filter(Boolean);
+  return viewBar({ key, cls: 'pm-tbar', attrs: 'data-filters', quickHtml, searchHtml: searchBox(state), words, wide: true, afterHtml,
+    parts: [['Show only', `<div class="view-fields">${viewField('Owner', ownerPick(b, state))}${filterFields(state, types)}${clearButton(state)}</div>`], saved && [saved.name, saved.html], ['How it looks', look && `<div class="view-fields">${look}</div>`]] });
+}
+
+/** The Timeline's filters: search, owner, and the rest under one Filter button that counts what's set. */
+export function filterBar(b, state, { types = [] } = {}) {
+  const set = filtersSet(state);
   const open = keepFilterOpen;
   keepFilterOpen = false;
   return `<div class="pm-filters" data-filters>
-    <input type="search" data-f="q" placeholder="Search" aria-label="Search titles and everything written in items" value="${esc(state.q || '')}">
-    <select data-f="owner" aria-label="Owner">${opt('', 'Anyone', !state.owner)}${opt('me', 'Me', state.owner === 'me')}${opt('none', 'No owner', state.owner === 'none')}${b.people.map((p) => opt(p.id, p.full_name || p.email, p.id === state.owner)).join('')}</select>
+    ${searchBox(state)}
+    ${ownerPick(b, state)}
     <details class="pm-pop pm-filter-pop" ${open ? 'open' : ''}><summary class="btn btn-sm${set ? ' is-on' : ''}">Filter${set ? ` · ${set}` : ''}</summary>
       <div class="pm-more-pop pm-filter-body">
-        <label>Status <select data-f="category">${opt('', 'Any status', !state.category)}${opt('open', 'Not done', state.category === 'open')}${CATEGORIES.map(([k, l]) => opt(k, l, state.category === k)).join('')}</select></label>
-        <label>Kind <select data-f="type">${opt('', 'Any kind', !state.type)}${typeNames.map((n) => opt(n, n, state.type === n)).join('')}</select></label>
-        <label>Priority <select data-f="priority">${opt('', 'Any priority', !state.priority)}${PRIORITIES.map(([k, l]) => opt(k, l, state.priority === k)).join('')}</select></label>
-        <button type="button" class="btn btn-sm${state.more ? ' is-on' : ''}" data-more-filters>${state.more ? 'More conditions ●' : 'More conditions…'}</button>
+        ${filterFields(state, types)}
       </div></details>
-    ${Object.values({ ...state, category: state.category === 'open' ? '' : state.category }).some(Boolean) ? '<button type="button" class="btn btn-sm btn-ghost" data-clear-filters>Clear</button>' : ''}
+    ${clearButton(state)}
   </div>`;
 }
 /** C3: a "⋯" menu of less-used actions. items: [[data-attribute, label], …] (empty ones are left out). */
@@ -729,6 +753,7 @@ export function bindFilterBar(root, b, state, onChange, ctx = {}) {
   bindPops();
   const bar = root.querySelector('[data-filters]');
   if (!bar) return;
+  if (bar.matches('.view-bar')) bindViewBar(bar);
   let timer;
   const typed = (e) => {
     const k = e.target.dataset.f;

@@ -44,9 +44,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_ability_many": {
+  "args": "a jsonb, p_batch bigint, p_list jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_ability_run": {
   "args": "p_tool text, a jsonb",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_about": {
+  "args": "p_about text, a jsonb, p_answer jsonb",
+  "returns": "text[]",
   "anon": false
  },
  "ai_act": {
@@ -159,6 +169,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_change_kind": {
+  "args": "p_tool text",
+  "returns": "TABLE(many text[], makes text, about text)",
+  "anon": false
+ },
  "ai_change_purchases": {
   "args": "a jsonb, p_sure boolean",
   "returns": "jsonb",
@@ -244,6 +259,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_entries": {
+  "args": "a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_error_said": {
+  "args": "p_state text, p_said text, p_detail text",
+  "returns": "text",
+  "anon": false
+ },
  "ai_eval_check_kind": {
   "args": "p jsonb",
   "returns": "void",
@@ -287,6 +312,16 @@
  "ai_fin": {
   "args": "",
   "returns": "boolean",
+  "anon": false
+ },
+ "ai_find_words": {
+  "args": "p text",
+  "returns": "TABLE(n integer, k double precision, look text)",
+  "anon": false
+ },
+ "ai_findable": {
+  "args": "",
+  "returns": "TABLE(b jsonb, tool boolean, above boolean)",
   "anon": false
  },
  "ai_form_says": {
@@ -439,9 +474,19 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_log_about": {
+  "args": "p_log bigint, p_about text[]",
+  "returns": "void",
+  "anon": false
+ },
  "ai_log_recent": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "ai_loose": {
+  "args": "p text",
+  "returns": "text",
   "anon": false
  },
  "ai_lot": {
@@ -462,6 +507,21 @@
  "ai_lot_problem": {
   "args": "p_lot uuid",
   "returns": "text",
+  "anon": false
+ },
+ "ai_made_note": {
+  "args": "p_tool text, a jsonb, p_about text[]",
+  "returns": "void",
+  "anon": false
+ },
+ "ai_many_begin": {
+  "args": "p_batch bigint, p_entry jsonb, p_again boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_many_tell": {
+  "args": "",
+  "returns": "void",
   "anon": false
  },
  "ai_may": {
@@ -496,6 +556,11 @@
  },
  "ai_moves": {
   "args": "p_item uuid",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_my_changes": {
+  "args": "p jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -859,6 +924,11 @@
   "returns": "text",
   "anon": false
  },
+ "ai_single": {
+  "args": "p_tool text, a jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_skip": {
   "args": "a jsonb",
   "returns": "integer",
@@ -966,6 +1036,16 @@
  },
  "ai_team_only": {
   "args": "",
+  "returns": "boolean",
+  "anon": false
+ },
+ "ai_to_buy": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ai_tool_may": {
+  "args": "t jsonb",
   "returns": "boolean",
   "anon": false
  },

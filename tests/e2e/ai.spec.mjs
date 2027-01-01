@@ -247,16 +247,31 @@ test('what an AI asks for waits: on its page, in the Inbox and on Today; turned 
   await expect(card('Milo Member')).toContainText('Treasurer');
   await expect(card('Milo Member')).toContainText('Prepared by Practice Claude');
   await expect(card('Change this setting?')).toContainText('team name (Team settings)');
-  const did = page.locator('.ai-log li');
+  const did = page.locator('[data-log="looked"] .ai-log li');
   await expect(did.first()).toContainText('Asked you to change a setting');
-  await expect(page.locator('.ai-log')).toContainText('Tried to ask for a role change');
+  await expect(page.locator('[data-log="looked"]')).toContainText('Tried to ask for a role change');
   for (const tool of ['whoami', 'my_work', 'list_orders', 'search']) await aiCalls(page, ADMIN, tool, tool === 'search' ? { q: 'pack' } : {});
   await again(page, '[data-request]');
   await expect(did).toHaveCount(5);
   await shot(page, '10-waiting', { dark: true });
-  await page.getByRole('button', { name: 'Show more' }).click();
+  await page.locator('[data-log="looked"]').getByRole('button', { name: 'Show more' }).click();
   expect(await did.count()).toBeGreaterThan(5);
   await expect(did.nth(5)).toBeFocused();
+  // What it changed, with the records: one line for a list, and which weren't done.
+  const keys = [];
+  await sql(page, `select pm_save_project(null, '{"key": "MNT", "name": "Mounts", "visibility": "team"}') from (select set_config('request.jwt.claim.sub', (select id::text from profiles where email = $1), false)) who`, [ADMIN.email]);
+  for (const title of ['Weld the mounts', 'Crimp the harness', 'Print the brackets']) { const r = await aiCalls(page, ADMIN, 'create_item', { space: 'MNT', title }); expect(r.data?.key, JSON.stringify(r)).toBeTruthy(); keys.push(r.data.key); }
+  const several = await aiCalls(page, ADMIN, 'do', { name: 'workbench_change_item', list: [...keys, 'NO-1'].map((id) => ({ id, changes: { priority: 'high' } })) });
+  expect(several.data?.did, JSON.stringify(several)).toHaveLength(3);
+  await again(page, '[data-log="changes"]');
+  const changed = page.locator('[data-log="changes"] .ai-log li');
+  await expect(changed.first()).toContainText('Changed a Workbench item, 4 at once');
+  await expect(changed.first()).toContainText('1 didn\'t work');
+  await expect(changed.first().getByRole('link', { name: keys[0] })).toHaveAttribute('href', `../projects/#/projects/item/${keys[0]}`);
+  await expect(page.locator('[data-log="changes"]')).not.toContainText('Weld');
+  await page.locator('[data-log="changes"]').scrollIntoViewIfNeeded();
+  if (process.env.AI_SHOTS) await page.locator('[data-log="changes"]').screenshot({ path: `${process.env.AI_SHOTS}/12-changes-card.png` });
+  await shot(page, '12-changes');
   // The same two wait in the Inbox and on Today, as one line.
   await open(page, '/inbox/', '.os-inbox-row');
   const line = page.locator('.os-inbox-row', { hasText: 'Your AI asks for your OK on 2 changes' });

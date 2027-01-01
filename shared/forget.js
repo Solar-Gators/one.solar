@@ -17,6 +17,7 @@ const LISTS = [
   'pm.recentItems',     // the Workbench's search box
   'onesolar:apps',      // app-switcher.js: the apps the home screen last showed them
   'onesolar:trips',     // trip-open.js: the competitions that are open
+  'onesolar:groups',    // my-groups.js: their own groups in the side menu
   UNSENT,               // trip-open.js: how many purchases aren't sent yet; they are in bought-store.js
   'onesolar:logos',     // logos.js: the names and logos they may see; the pictures are LOGO below
 ];

@@ -25,12 +25,12 @@
   --panel:var(--surface); --panel-2:var(--surface-2); --ink:var(--text); --line:var(--border);
   --accent:var(--orange); --sel:var(--nav-active);
   --flag:var(--amber); --ok:var(--green); --bad:var(--red);
-  --ink-2:#34414e; --flag-bg:#fdf3e4; --ins:#dff3e6; --ins-ink:#11603a; --del:#fbe3e1; --del-ink:#9b2c24;
+  --ink-2:#434a53; --flag-bg:#fdf3e4; --ins:#dff3e6; --ins-ink:#11603a; --del:#fbe3e1; --del-ink:#9b2c24;
   --paper-font:"Lato",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   --topbar-h:59px;
 }
 :root[data-theme="dark"]{
-  --ink-2:#d3deef; --flag-bg:#2a2410; --ins:#123a28; --ins-ink:#8fe0b3; --del:#3f1d1b; --del-ink:#ff9b93;
+  --ink-2:#cdd2d9; --flag-bg:#2a2410; --ins:#123a28; --ins-ink:#8fe0b3; --del:#3f1d1b; --del-ink:#ff9b93;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -74,7 +74,7 @@ aside.side{border-right:1px solid var(--line);background:var(--panel);padding:16
 details.deleted{margin-top:18px}
 details.deleted summary{cursor:pointer;color:var(--muted);font-size:14px}
 
-main{padding:20px 24px 60px;min-width:0}
+main{padding:20px 20px 60px;min-width:0}
 .tb{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
 .tb-t{min-width:0}
 .tb-t h2{font-size:22px;font-weight:700;line-height:1.15;color:var(--navy)}
@@ -142,7 +142,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 .hist .btn{padding:5px 10px;font-size:12.5px}
 ol.steps{margin:6px 0 0;padding-left:20px;font-size:13.4px;color:var(--ink-2)}
 ol.steps li{margin-bottom:4px}
-code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+code{font-family:var(--font-mono);font-size:12.5px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 
 
 /* =========================================================
@@ -163,7 +163,7 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var
 .page{--u:calc(100cqw / 1056);--navy:#0b2545;--pmut:#5d6d7e;--pline:#cfd8df;--cat:#e8eef8;--zeb:#f6f8fb;--orng:#f26b1d;
   position:relative;background:#fff;color:#1d2a36;font-family:var(--paper-font);min-height:calc(816 * var(--u));
   display:flex;flex-direction:column;padding:calc(20 * var(--u)) calc(37 * var(--u)) calc(44 * var(--u));
-  box-shadow:var(--shadow);border-radius:3px;margin-bottom:26px;border-top:calc(8 * var(--u)) solid var(--orng);
+  border-radius:3px;margin-bottom:26px;border-top:calc(8 * var(--u)) solid var(--orng);
   font-size:calc(10.4 * var(--u));line-height:1.28}
 .page .ph{display:flex;justify-content:space-between;align-items:flex-start;gap:calc(20*var(--u))}
 .page .ph-l{display:flex;gap:calc(17*var(--u));align-items:stretch}
@@ -235,7 +235,7 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 /* ---------- header tabs, account ---------- */
 .layout.nosb{grid-template-columns:minmax(0,1fr)}
 .layout.nosb aside.side{display:none}
-.layout.nosb main{max-width:1180px;width:100%;margin:0 auto}
+.layout.nosb main{max-width:1180px;width:100%}
 
 
 /* ---------- sign in ---------- */
@@ -432,10 +432,10 @@ table.rub td.lv.on::after{background:var(--navy);border-color:var(--navy);box-sh
 .ch li:first-child::after{border-radius:6px 0 0 0}
 .ch ul::before{content:"";position:absolute;top:0;left:50%;height:18px;border-left:2px solid var(--orange)}
 .ch-box{display:flex;flex-direction:column;gap:3px;min-width:150px;max-width:210px;padding:9px 11px;border:1.5px solid var(--navy);border-radius:10px;background:var(--panel);
-  text-align:center;font:inherit;color:var(--ink);cursor:pointer;box-shadow:var(--shadow)}
+  text-align:center;font:inherit;color:var(--ink);cursor:pointer}
 .ch-box:hover,.ch-box:focus-visible{border-color:var(--orange)}
 .ch-box.on{border-color:var(--orange);outline:2px solid var(--orange);outline-offset:1px}
-.ch > li > .ch-box{background:#dbe7ff;border-color:#9db8ef}
+.ch > li > .ch-box{background:var(--st-info-bg);border-color:var(--st-info-bd)}
 .ch-t{font-weight:700;color:var(--navy);font-size:14.5px}
 .ch-p{font-size:12px;color:var(--muted)}
 .ch-l{font-size:12px}
@@ -527,9 +527,9 @@ table.list.asg-t{min-width:0}
 /* ---- Summary (#/summary): scores and team makeup ---- */
 .sum{max-width:1120px}
 .sum-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 16px}
-.sum-tabs{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.sum-tabs button{border:0;background:var(--panel);padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
-.sum-tabs button.on{background:var(--navy);color:#fff}
+.sum-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-lg);background:var(--nav-active)}
+.sum-tabs button{border:0;border-radius:var(--r);background:none;color:var(--muted);padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
+.sum-tabs button.on{background:var(--raised);color:var(--navy);box-shadow:0 1px 2px #0000001f}
 .sum-ctl{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
 .kpis{display:flex;flex-wrap:wrap;gap:0;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
 .kpi{flex:1 1 140px;min-width:0;border-right:1px solid var(--border-soft);padding:10px 14px}
@@ -898,6 +898,7 @@ import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
+import { askEarly } from "../shared/my-groups.js";
 import { showWayBack } from "../shared/way-back.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
@@ -1328,7 +1329,7 @@ function loadFailed(e, session = null){
   const dropped = !said || /fetch|network|load failed|timed? ?out/i.test(said);
   $("#main").innerHTML = `<div class="empty" role="alert" data-load-failed><h3>Evals couldn't load</h3>
     <p>${dropped ? "You're still signed in. Check your connection, then try again." : `You're still signed in, but something went wrong: ${esc(said)}`}</p>
-    <div class="row"><button class="btn btn-primary" id="loadAgain">Try again</button><a class="btn" href="../">one.solar home</a></div></div>`;
+    <div class="row"><button class="btn btn-primary" id="loadAgain">Try again</button><a class="btn" href="../">Today</a></div></div>`;
   $("#loadAgain").onclick = () => { $("#loadAgain").disabled = true; $("#loadAgain").textContent = "Trying…"; start(); };
 }
 /** Who is signed in, then the page. A sign-in that couldn't be checked (no connection) isn't the same as being signed out. */
@@ -1349,6 +1350,7 @@ async function boot(session){
       await loadMe(session);
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
+      askEarly(sb, me.id);   // your groups, for the side menu: not waited for
       await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");
@@ -1356,7 +1358,7 @@ async function boot(session){
       $("#tabSum").hidden = !can("evals.view");   // Summary: only people who can "See all evals"
       $("#tabs").hidden = false; drawAccount();
       // The one.solar sidebar (shared/frame.js): Evals' tabs go under "Solar Evals" in it, your account at its foot.
-      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }) });
+      mountFrame({ app: "evals", nav: $("#tabs"), account: $("#acct"), can, member: true, trips: () => sb.rpc("trips_open", {}).then(({ data, error }) => { if (error) throw error; return data; }), mine: { db: sb, uid: me.id } });
       followMainAction($("#main"));   // the page's main button goes in the top bar
       route();
     } catch (e) {
@@ -1388,11 +1390,11 @@ async function showGuest(){
   $("#main").innerHTML = me && me.former
     ? `<div class="empty"><h3>Your one.solar access has ended</h3>
     <p>You're listed as a former member, so Solar Evals isn't available to you anymore. If that's a mistake, ask an Admin to reactivate you.</p>
-    <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`
+    <div class="row"><a class="btn btn-primary" href="../">Today</a><button class="btn" id="guestCheck">Check again</button></div></div>`
     : `<div class="empty"><h3>You're signed up. Almost in!</h3>
     <p>Someone on the team needs to accept you before you can use Solar Evals. Ask ${askWho} to accept you on Today, the first page of one.solar.</p>
     <p class="${confirmed ? "" : "warn"}" data-email-confirmed="${confirmed}">${confirmed ? "✓ Email address confirmed." : "✗ Email address not confirmed yet. Click the link in the email we sent you; nobody can accept you until you do."}</p>
-    <div class="row"><a class="btn btn-primary" href="../">one.solar home</a><button class="btn" id="guestCheck">Check again</button></div></div>`;
+    <div class="row"><a class="btn btn-primary" href="../">Today</a><button class="btn" id="guestCheck">Check again</button></div></div>`;
   $("#guestCheck").onclick = async () => {
     const { data:{ session } } = await sb.auth.getSession();
     me = null; if (session) boot(session);
@@ -3382,7 +3384,7 @@ async function qSelect(k){
 }
 function renderQuestions(){
   const m = $("#main"), picks = qPicks();
-  if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Reload the page to try again. Nothing was changed.</p></div>`; return; }
+  if (qError) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty" role="alert"><h3>The questions couldn't be loaded</h3><p>Nothing was changed. Check your connection.</p><div class="row"><button class="btn btn-primary" data-act="qRetry">Try again</button></div></div>`; return; }
   if (!picks.some(p => p.k === qSel)) { qSel = picks[0]?.k || null; qDraft = null; }
   if (!qSel) { m.innerHTML = toolbarHTML("Questionnaires", "", "", "var(--orange)") + `<div class="empty"><h3>Nothing to edit</h3></div>`; return; }
   const mineTab = qSel === "mine", isNew = qSel === "new", shared = !mineTab && !isNew ? qnaire(qSel) : null, mine = myQs();
@@ -4283,6 +4285,7 @@ document.addEventListener("click", async e => {
     case "sCheck": runRuleCheck(); break;
     case "sLoad": { const x = window._thist?.[+d.i]; if (x) { $("#dTHist").close(); setupView.draft = {name:x.name, description:x.description, active:x.active, settings:fillSettings(clone(x.settings))}; setupView.dirty = true; renderSetup(); toast("Loaded. Save to make it current again."); } break; }
     case "sApply": applyType(); break;
+    case "qRetry": loadQuestions().then(renderQuestions); break;
     case "sRetry": loadSetup().then(() => { setupView = {id:null, draft:null, dirty:false}; route(); }); break;
     case "sDelete": deleteType(); break;
     case "gNew": case "gCancel": case "gDel": case "gSave": case "gRemove": groupAct(act, d); break;

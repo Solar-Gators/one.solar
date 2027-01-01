@@ -22,7 +22,7 @@ import { rows, world } from './world.mjs';
 const FILE = new URL('baseline.json', import.meta.url);
 
 /** The names in the order "abilities" gives them. */
-const order = (d) => [...rows(d?.abilities).map((x) => x.name), ...(d?.others?.split(', ') ?? [])];
+const order = (d) => [...rows(d?.abilities).map((x) => x.name), ...(d?.others ?? []).map((x) => x.split(' ')[0])];
 
 /** Who asks which phrase: the Admin four, then the member four, so each has a quarter that is held back. */
 const asks = (k, i) => (k === 'admin') === (Math.floor(i / 4) % 2 === 0);

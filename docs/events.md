@@ -129,7 +129,7 @@ Inbox and, if they take invitation emails, an email. Once a day for each event.
 
 ### Answering in the Inbox
 
-"Are you coming?" in the Inbox has **Going**, **Maybe** and **Can't make it** (with a reason, if they like). The line goes once
+"Are you coming?" in the Inbox has **Going**, **Maybe** and **Can't** (with a reason, if they like). The line goes once
 it's answered; Undo brings it back.
 
 ### Who else is going
@@ -138,14 +138,14 @@ The page of an event you're invited to opens with its day, when, where and what 
 answer, that card is the highlighted one; after that it says what you answered, and pressing another answer changes it. Once check-in is open, its button is there.
 
 Under it, people invited to an event see the names of the others who answered **Going**, until it's over (the first 12 faces, then "+28"). Only that: not who said Maybe or
-Can't make it, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
+Can't, no reasons, not who hasn't answered, and not who came. Whoever isn't on its list sees no names; someone with
 its link is on the list once they've joined. Someone a host excused isn't shown. Hosts and leads with *See attendance* still see every answer.
-The same names are on Home, in **Your week** (167): seven squares with a mark for an event and a ring for something of yours that is due, then your events of the next two weeks with **I'm coming** and **Can't**. An event you can answer there isn't also a line in Home's Waiting on you; the Inbox still has it.
+The same names are on Home, in **Your week** (167): seven squares with a mark for an event and a ring for something of yours that is due, then your events of the next two weeks with **Going** and **Can't**. An event you can answer there isn't also a line in Home's Waiting on you; the Inbox still has it.
 
 ### Stats
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
-from / to dates, categories, division, subsystem, position, and whether **"Can't make it" counts as excused** (on by
+from / to dates, categories, division, subsystem, position, and whether **"Can't" counts as excused** (on by
 default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": each person as
 one bar (on time, late, excused, missed, with the numbers in it), their rate and the last time. The rest is behind **Columns**,
 remembered in this browser. The files always have every column.
@@ -170,7 +170,7 @@ checked in; the others count once it's over.
 - **Rate** = events they came to that they were invited to ÷ (events they were invited to − ones they were excused
   from). Walk-ins don't raise it (they're shown on their own).
 - **Turnout** = invited people who came ÷ everyone invited.
-- **Excused** = a host excused them, or (unless turned off) they answered "Can't make it".
+- **Excused** = a host excused them, or (unless turned off) they answered "Can't".
 - **Missed** = invited, not excused, didn't check in, and the event is over.
 
 ### Who can do what

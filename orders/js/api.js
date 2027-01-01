@@ -9,6 +9,7 @@ import { supabase } from './supabase.js';
 import { itemTotal, round2 } from './ui.js';
 import { budgetRows } from './workflow.js';
 import { shownPermission } from '../../shared/shown-words.js';
+import { toBuy } from '../../shared/open-requests.js';
 import { saveOnce, postOnce } from './once.js';
 
 const BASE_SELECT = '*, request_items(*), approvals(*), order_information(*)';
@@ -332,11 +333,21 @@ export const api = {
     return unwrapOr(null, await supabase.rpc('season_questions', {}));
   },
 
+  /** The name of the one subsystem I'm in; '' when I'm in none or in several. */
+  async myOnlySubsystem(userId) {
+    const mine = unwrap(await supabase.from('person_org').select('subsystem_id').eq('user_id', userId)).map((r) => r.subsystem_id).filter(Boolean);
+    const now = mine.length ? unwrap(await supabase.from('org_subsystems').select('name').in('id', mine).is('archived_at', null)) : [];
+    return now.length === 1 ? now[0].name : '';
+  },
+
   async countByStatus(status) {
     const { count, error } = await supabase.from('requests').select('id', { count: 'exact', head: true }).eq('status', status);
     if (error) throw toError(error);
     return count || 0;
   },
+
+  /** The Treasurer's count: { buy, sent } (shared/open-requests.js). */
+  toBuy: () => toBuy(supabase),
 
   /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
   async countToApprove() {

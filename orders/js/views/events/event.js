@@ -29,7 +29,7 @@ import { peoplePicker, bindPeoplePicker } from './people.js';
 import { relatedPanel } from '../../related.js';
 import '../../textPictures.js';   // pictures in its texts
 
-const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t make it' };
+const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t' };
 /** The attendance list's columns; sign-in questions are added as q:<id>. */
 const BASE_COLUMNS = [
   ['name', 'Name'], ['place', 'Division / subsystem'], ['position', 'Role'], ['status', 'Status'], ['rsvp', 'RSVP'], ['rsvp_note', 'RSVP note'],

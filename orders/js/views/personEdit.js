@@ -15,6 +15,7 @@ import { ask } from '../../../shared/ask.js';
 import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { editableFor, formerWord, leadRole, placeLabel } from './peopleOrg.js';
+import { againIn, loadError } from '../tryAgain.js';
 
 export const nameOf = (p) => p.full_name || p.email;
 export const isFormer = (p) => p.roles.includes('alumni');
@@ -295,7 +296,10 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     const list = $('[data-can-list]');
     list.hidden = !list.hidden;
     button.setAttribute('aria-expanded', String(!list.hidden));
-    if (list.hidden) return;
+    if (!list.hidden) await readCan();
+  };
+  const readCan = async () => {
+    const list = $('[data-can-list]');
     list.innerHTML = '<p class="muted small">Loading…</p>';
     try {
       const [all, given] = await Promise.all([api.listPermissions(), api.listRolePermissions()]);
@@ -303,7 +307,8 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
       const can = all.filter((x) => keys.has(x.key));
       list.innerHTML = `<ul class="ppl-can">${can.map((x) => `<li title="${esc(x.description)}">${esc(x.label)}</li>`).join('') || '<li>What every member can: make requests, see all requests, and use the apps open to everyone.</li>'}</ul>`;
     } catch (err) {
-      list.innerHTML = errorBox(err);
+      list.innerHTML = loadError(err, 'what they can do');
+      againIn(list, readCan);
     }
   };
   const save = async (button) => {

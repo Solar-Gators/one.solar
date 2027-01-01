@@ -95,13 +95,12 @@ body:has(.hero) .topbar .btn-primary:hover { background: var(--btn-hover); }
 .tag-met { background: #e6f6ec; color: #145c2e; border-color: #b8e2c7; }
 .tag-pin { background: #fff3e8; color: #9a4410; border-color: #f7c9a6; }
 .tag-s-open { background: #e6f6ec; color: #145c2e; border-color: #b8e2c7; }
-.tag-s-met { background: #eef4ff; color: #1e3a78; border-color: #cbdcfb; }
+.tag-s-met { background: var(--st-info-bg); color: var(--st-info-fg); border-color: var(--st-info-bd); }
 .tag-s-draft { background: #fff7e0; color: #6b4304; border-color: #f3d98c; }
 .tag-s-archived { background: var(--surface-2); color: var(--muted); }
 [data-theme="dark"] .tag-high { background: #4a1a17; color: #ffb4ab; border-color: #7a2c26; }
 [data-theme="dark"] .tag-met, [data-theme="dark"] .tag-s-open { background: #12391f; color: #9be3b4; border-color: #22603a; }
 [data-theme="dark"] .tag-pin { background: #45260f; color: #ffc59b; border-color: #7a4520; }
-[data-theme="dark"] .tag-s-met { background: #142a55; color: #b9cdff; border-color: #2b4a8a; }
 [data-theme="dark"] .tag-s-draft { background: #3d2e08; color: #f5d67a; border-color: #6b5214; }
 
 .filter-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }

@@ -22,6 +22,8 @@ export const TASKS = [
   ['How much of the Cells budget is used?', 'treasurer', async ({ one }) => J(await one('budget_summary')).includes('Bench Cells')],
   ['Who is on shift Saturday, and what is open?', 'member', async ({ one, look, w }) => { await one('abilities', { q: 'who is on shift Saturday' }); return (await look('events_shifts', { from: w.day, to: w.day })).total === 2; }],
   ['Find the pack\'s wiring plan', 'member', async ({ one }) => J(await one('team_files_find', { q: 'pack wiring plan' })).includes('Pack wiring plan.pdf')],
+  ['Find that file about wiring the packs, in Electrical', 'member', async ({ one }) => { const d = J(await one('team_files_find', { q: 'electrical file wiring packs' })); return d.includes('Pack wiring plan.pdf') && !d.includes('budget leads'); }],
+  ['Find the task about welding the mounts', 'member', async ({ one, w }) => rows((await one('search', { q: 'the task for welding the mount' })).results).some((x) => x.id === w.mounts)],
   ['Where is the nickel strip order, and what is in it?', 'lead', async ({ one, w }) => {
     const [o] = rows((await one('search', { q: 'nickel strip modules', app: 'orders' })).results).filter((x) => x.id === w.strip);
     return !!o && (await one('get_order', { id: o.id })).status === 'Ordered';
@@ -32,10 +34,10 @@ export const TASKS = [
     const d = J(await one('get_item', { ids: subs }));
     return d.includes(w.mounts) && d.includes(w.strip) && d.includes('Waiting for the nickel strip');
   }],
-  ['Stop watching everything in the Frame Space', 'member', async ({ one, look, does, w }) => {
+  ['Stop watching everything in the Frame Space', 'member', async ({ one, look, w }) => {
     await one('abilities', { q: 'stop watching items' });
     const mine = rows((await look('watching', { limit: 50 })).watching).map((x) => x.what.split(' · ')[0]);
-    for (const k of mine.filter((x) => x.startsWith(`${w.fra.key}-`))) await does('record_watch', { kind: 'item', record: k, on: false });
+    await one('do', { name: 'record_watch', list: mine.filter((x) => x.startsWith(`${w.fra.key}-`)).map((record) => ({ kind: 'item', record, on: false })) });
     const left = (await w.q(`select i.key from pm_people p join pm_items i on i.id = p.item_id where p.user_id = $1 and p.kind = 'watch'`, [w.who.member.id])).map((x) => x.key);
     return left.length === 4 && left.every((k) => k.startsWith(`${w.batt.key}-`));
   }],

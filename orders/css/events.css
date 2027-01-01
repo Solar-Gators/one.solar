@@ -338,7 +338,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-time-bars { display: flex; align-items: stretch; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ev-time-bars li { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 190px; }
 .ev-time-bars b { display: grid; justify-items: center; color: var(--blue); font-size: 13px; line-height: 18px; white-space: nowrap; }
-.ev-time-bars small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.ev-time-bars small { color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
 .ev-time-bars li > span { height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; line-height: 18px; white-space: nowrap; }
 .ev-time-bars a { position: relative; flex: none; display: flex; align-items: flex-end; width: min(30px, 84%); height: calc(var(--h) * 1.46px); border-radius: 4px 4px 0 0; background: var(--border); overflow: hidden; }
 .ev-time-bars a > i { width: 100%; background: var(--blue); border-radius: 3px 3px 0 0; }
@@ -371,7 +371,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-work-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ev-work-text b { display: block; font-weight: 600; }
 .ev-work-text small { display: block; color: var(--muted); font-size: 13px; }
-.ev-work-tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--border-strong, #98a2b3); border-radius: 50%; color: #fff; font-size: 13px; }
+.ev-work-tick { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1.5px solid var(--shape-off); border-radius: 50%; color: var(--surface); font-size: 13px; }
 .is-on .ev-work-tick { background: var(--navy); border-color: var(--navy); }
 .ev-work-undo { flex: none; min-height: 44px; padding: 0 14px; }
 .ev-work-more { margin-top: 14px; }
@@ -381,7 +381,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-phone h1 { font-size: 24px; margin-bottom: 4px; }
 .ev-phone .ev-here { width: 100%; min-height: 54px; font-size: 18px; margin-top: 8px; }
 .ev-phone input, .ev-phone select { font-size: 16px; }
-.ev-code-field input { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .2em; text-transform: uppercase; font-size: 22px; }
+.ev-code-field input { font-family: var(--font-mono); letter-spacing: .2em; text-transform: uppercase; font-size: 22px; }
 .ev-q-check { margin: 8px 0; }
 .ev-done { text-align: center; }
 .ev-done-mark { width: 72px; height: 72px; border-radius: 50%; margin: 6px auto 10px; display: grid; place-items: center; font-size: 40px; color: #fff; background: var(--green); }
@@ -398,7 +398,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-qr svg { width: 100%; height: auto; }
 .ev-screen-step { font-size: clamp(16px, 2vw, 26px); margin: 0 0 12px; }
 .ev-screen-or { color: #c9d6ea; margin: 0; font-size: clamp(14px, 1.5vw, 18px); }
-.ev-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(40px, 7vw, 96px); font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; color: #fff; }
+.ev-code { font-family: var(--font-mono); font-size: clamp(40px, 7vw, 96px); font-weight: 700; letter-spacing: .12em; margin: 4px 0 8px; color: #fff; }
 .ev-timer { height: 6px; background: rgba(255, 255, 255, .18); border-radius: 3px; overflow: hidden; max-width: 420px; }
 .ev-timer span { display: block; height: 100%; background: var(--orange); transition: width 1s linear; }
 .ev-count { font-size: clamp(18px, 2.2vw, 28px); margin: 16px 0 6px; }
@@ -412,14 +412,11 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
   .ev-screen-body { grid-template-columns: 1fr; }
 }
 
-/* Dark mode: the pop-ups' shadows, and the navy numbers read light. */
-html[data-theme="dark"] .ev-tile strong { color: #9fc0ff; }
+/* Dark mode: the pop-ups' shadows, and the numbers read light. */
 html[data-theme="dark"] .ev-tile.is-good strong { color: #7ee2a0; }
 html[data-theme="dark"] .ev-tile.is-bad strong { color: #ff9d9d; }
-html[data-theme="dark"] .ev-form legend { color: #c9d6ea; }
-html[data-theme="dark"] .ev-rsvp .btn.is-on { background: #9fc0ff; border-color: #9fc0ff; color: #0b1a30; }
 html[data-theme="dark"] .ev-more-pop, html[data-theme="dark"] .ev-cols-pop { box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
-html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba(255, 255, 255, .12); }
+html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px solid var(--border); }
 
 /* Tables: names and status chips on one line; the toolbar's menus as wide as they need. */
 .ev-table td:first-child, .ev-table .chip-tone, .ev-standing { white-space: nowrap; }
@@ -588,7 +585,7 @@ html[data-theme="dark"] .ev-screen { background: #071a33; border: 1px solid rgba
 .ev-link-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .ev-link-head h2 { margin: 0; font-size: 16px; }
 .ev-link-row { display: flex; gap: 8px; align-items: center; }
-.ev-link-url { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; color: var(--muted); }
+.ev-link-url { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
 .ev-link-box .hint { margin: 0; }
 @media (max-width: 560px) {
   .ev-link-row { flex-wrap: wrap; }

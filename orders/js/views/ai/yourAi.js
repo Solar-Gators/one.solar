@@ -11,6 +11,7 @@ import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
 import { connectSteps, bindGuides } from './guides.js';
 import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, LEVELS, level, levelShown, within, aiName } from './core.js';
+import { againIn, loadError } from '../../tryAgain.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Roles and settings reach other people, so approving one is asked twice. */
@@ -48,7 +49,7 @@ const factsHtml = (f) => (f.gone ? '<p>The record this was about isn\'t there an
   ${f.items?.length ? `<details class="ai-items"${f.what === 'ability' || f.items.length <= 5 ? ' open' : ''}><summary>${f.items.length === 1 ? '1 item' : `${f.items.length} items`}</summary><ul>${f.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></details>` : ''}
   ${f.note ? `<div class="ai-note"><span>${f.what === 'approve' || f.what === 'ordered' ? 'Note' : 'Reason'} your AI wrote. It is saved under your name:</span><q>${esc(f.note)}</q></div>` : ''}`);
 
-/** What a tool did, and what it tried to do when it was turned down. Which record it was isn't written down. */
+/** What a tool did, and what it tried to do when it was turned down. */
 const DID = {
   spending: ['Added up spending', 'add up spending'], subsystem_overview: ['Looked at a subsystem', 'look at a subsystem'],
   whoami: ['Checked who you are', 'check who you are'], search: ['Searched one.solar', 'search one.solar'], my_work: ['Looked at your work', 'look at your work'],
@@ -63,9 +64,26 @@ const DID = {
   request_role_change: ['Asked you to change roles', 'ask for a role change'], request_setting_change: ['Asked you to change a setting', 'ask for a setting change'],
   abilities: ['Looked at what it can do', 'look at what it can do'], look_up: ['Looked something up', 'look something up'], do: ['Made a change', 'make a change'],
   request_order_decision: ['Prepared a decision on an order', 'prepare a decision on an order'],
+  // what may be done as a list (185)
+  record_watch: ['Changed what you watch', 'change what you watch'], workbench_change_item: ['Changed a Workbench item', 'change a Workbench item'],
+  workbench_link_items: ['Changed which item waits for which', 'change which item waits for which'], workbench_link_record: ['Changed what an item is linked to', 'change what an item is linked to'],
+  inventory_take: ['Took parts out', 'take parts out'], inventory_put_back: ['Put parts back', 'put parts back'], inventory_move: ['Moved stock', 'move stock'],
+  inventory_save_part: ['Added or changed a part', 'add or change a part'], inventory_save_lot: ['Changed a lot', 'change a lot'],
+  orders_budget_line: ['Changed the budget line of an order', 'change the budget line of an order'], events_save_shift: ['Added or changed a shift', 'add or change a shift'],
+  sponsors_contact: ['Wrote down a contact with a sponsor', 'write down a contact with a sponsor'],
 };
 /** An ability's own title comes with the row: "Change a wire". */
 const didText = (r) => { if (r.title) return r.ok ? r.title : `Tried: ${r.title}`; const [did, tried] = DID[r.tool] || ['Used a tool', 'use a tool']; return r.ok ? did : `Tried to ${tried}`; };
+/** Records without a number of their own: what kind of thing it was, as a link. */
+const KINDS = { item: 'an item', order: 'an order', part: 'a part', sponsor: 'a sponsor', event: 'an event', shift: 'a shift', poll: 'a poll', schedule: 'a shift schedule', space: 'a Space', purchase: 'a purchase' };
+const recordHtml = (r) => { const word = esc(r.number || KINDS[r.kind] || 'a record'); return r.link ? `<a href="../${esc(r.link)}">${word}</a>` : word; };
+/** One change, or a list of them in one go: "Changed a Workbench item, 21 at once". The database gives the numbers (ai_about_shown). */
+function changeHtml(r) {
+  const none = r.refused >= r.times;
+  const what = didText({ ...r, title: DID[r.tool] ? '' : r.title, ok: !none });
+  return `${esc(what)}${r.times > 1 ? `, ${r.times} at once` : ''}${none ? ' <span class="chip-tone tone-amber">Didn\'t work</span>' : r.refused ? ` <span class="chip-tone tone-amber">${r.refused} didn't work</span>` : ''}${
+    r.about?.length ? `<span class="ai-records">${r.about.map(recordHtml).join(' ')}</span>` : ''}`;
+}
 const LOG_STEP = 5;
 
 export async function renderYourAi(el) {
@@ -78,8 +96,8 @@ export async function renderYourAi(el) {
   if (!mayUseAi()) return closed();
   let home;
   let log;   // null: it didn't load, which doesn't stop the rest
-  let shown = LOG_STEP;
-  const load = async () => { [home, log] = await Promise.all([ai.home(), ai.log().then((l) => l?.mine || [], () => null)]); };
+  const shown = { changes: LOG_STEP, looked: LOG_STEP };
+  const load = async () => { [home, log] = await Promise.all([ai.home(), ai.log().then((l) => ({ changes: l?.changes || [], looked: l?.looked || [] }), () => null)]); };
   const redraw = async (focus) => {
     await load();
     if (home.open === false) return closed();
@@ -87,13 +105,16 @@ export async function renderYourAi(el) {
     el.querySelector(focus)?.focus();
   };
 
-  const logRows = () => log.slice(0, shown).map((r) => `<li tabindex="-1"><span>${esc(didText(r))}${r.ok ? '' : ' <span class="chip-tone tone-amber">Didn\'t work</span>'}</span>
+  const rowHtml = { changes: changeHtml, looked: (r) => `${esc(didText(r))}${r.ok ? '' : ' <span class="chip-tone tone-amber">Didn\'t work</span>'}` };
+  const logRows = (k) => log[k].slice(0, shown[k]).map((r) => `<li tabindex="-1"><span>${rowHtml[k](r)}</span>
     <span class="muted small">${r.ai ? `<bdi>${esc(aiName(r.ai))}</bdi>, ` : ''}${esc(fmtDateTime(r.at))}</span></li>`).join('');
-  const logMore = () => (log.length > shown ? '<button type="button" class="btn" data-more>Show more</button>' : '');
-  const logCard = () => `<section class="card"><h2>What it did</h2>
+  const logMore = (k) => (log[k].length > shown[k] ? '<button type="button" class="btn" data-more>Show more</button>' : '');
+  const logCard = (k, title, about, none) => `<section class="card" data-log="${k}"><h2>${title}</h2>
     ${log === null ? '<p class="muted">This list didn\'t load. Open the page again to try once more.</p>'
-    : log.length ? `<p class="muted">The latest first. What it looked up or wrote isn't listed, only what kind of thing it did.</p><ul class="ai-log">${logRows()}</ul><div data-more-at>${logMore()}</div>`
-      : '<div class="empty"><p>Nothing yet.</p></div>'}</section>`;
+    : log[k].length ? `<p class="muted">${about}</p><ul class="ai-log">${logRows(k)}</ul><div data-more-at>${logMore(k)}</div>`
+      : `<div class="empty"><p>${none}</p></div>`}</section>`;
+  const logCards = () => logCard('changes', 'What your AI changed', 'The latest first. Open a record to see in its History what changed. Only you see this list.', 'Nothing changed yet.')
+    + (log === null ? '' : logCard('looked', 'What else it did', 'What it looked up isn\'t kept, only what kind of thing it did.', 'Nothing yet.'));
 
   /** The number on the bell counts what waits here too. */
   const recount = () => api.myInbox().then((rows) => setInboxCount(rows.length), () => {});
@@ -144,7 +165,8 @@ export async function renderYourAi(el) {
             <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
           ${within('act', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
-            <p>Changes it makes show your name. one.solar counts how often it's used but doesn't keep what you asked, except the requests that need your OK.</p>
+            <p>Changes it makes show your name. For most changes, one.solar keeps which record it was, never what it said. Only you see that list, here or through your own AI. It also notes when your AI used which tool and if it worked. Admins see only how often, how often it didn't work, and when last. All this is kept for 180 days.</p>
+            <p>It doesn't keep what you asked or looked up, except the requests that need your OK. For a short while it keeps a code of each new thing, to notice when the same is made twice.</p>
             <p>Disconnect it here at any time and it's cut off at once.</p>`)}</section>`
     : `<section class="card"><h2>${connections.length ? 'Turned off' : 'Not turned on yet'}</h2><p>${connections.length ? 'AI access is off for the team.' : 'The team hasn\'t turned on connecting an AI.'} ${home.admin ? 'You can turn it on in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'If you\'d use it, tell an Admin. There\'s nothing else you need to do.'}</p>
           ${connections.length ? '<p class="muted">The AIs below stay on your list but can\'t reach anything while this is off.</p>' : ''}</section>`}
@@ -152,7 +174,7 @@ export async function renderYourAi(el) {
           ${connections.length ? connections.map(connectionRow).join('') : '<div class="empty"><p>No AI connected yet. Copy the address above to add one.</p></div>'}
           ${on && connections.some((c) => within('act', c.level) && within('act', ceiling)) ? `<p class="muted" data-prepares>With "${esc(level('act').label)}", your AI can now also prepare approvals, money, roles, settings and access, where you could do it yourself. That includes an AI you connected before. Each one waits on this page until you confirm it. Don't want that? "${esc(level('read').label)}" stops it, and everyday changes too.</p>` : ''}
           <div id="ai-errors"></div></section>` : ''}
-        ${connections.length || log?.length ? logCard() : ''}
+        ${connections.length || log?.changes.length || log?.looked.length ? logCards() : ''}
         ${past.length ? `<section class="card"><h2 id="ai-past" tabindex="-1">Earlier requests</h2>
           ${past.map((r) => { const [word, tone] = OUTCOME[r.state] || [r.state, 'tone-gray']; const s = readSummary(r.summary); return `<div class="ai-past"><div><strong>${esc(s.title)}</strong>${s.change ? `<p class="small">${esc(s.from || 'Nothing')} → ${esc(s.to || 'Nothing')}</p>` : ''}${r.state === 'expired' ? '<p class="muted small">It wasn\'t approved within a day, or the AI was disconnected. Nothing changed.</p>' : ''}${r.result && r.result !== 'Done.' ? `<p class="small">${esc(r.result)}</p>` : ''}
             <div class="muted small">${asker(r)}, ${esc(fmtDateTime(r.created_at))}</div></div><span class="chip-tone ${tone}">${esc(word)}</span></div>`; }).join('')}</section>` : ''}
@@ -163,14 +185,15 @@ export async function renderYourAi(el) {
   function bind(waiting) {
     bindGuides(el);
     el.querySelector('#ai-address')?.addEventListener('focus', (e) => e.target.select());
-    el.querySelector('[data-more-at]')?.addEventListener('click', (e) => {
+    el.querySelectorAll('[data-log]').forEach((card) => card.querySelector('[data-more-at]')?.addEventListener('click', (e) => {
       if (!e.target.closest('[data-more]')) return;
-      const first = shown;
-      shown += LOG_STEP * 2;
-      el.querySelector('.ai-log').innerHTML = logRows();
-      el.querySelector('[data-more-at]').innerHTML = logMore();
-      el.querySelectorAll('.ai-log li')[first]?.focus();
-    });
+      const k = card.dataset.log;
+      const first = shown[k];
+      shown[k] += LOG_STEP * 2;
+      card.querySelector('.ai-log').innerHTML = logRows(k);
+      card.querySelector('[data-more-at]').innerHTML = logMore(k);
+      card.querySelectorAll('.ai-log li')[first]?.focus();
+    }));
     el.querySelectorAll('[data-request]').forEach((card) => {
       const r = waiting.find((x) => x.id === card.dataset.request);
       const buttons = card.querySelectorAll('button');
@@ -232,8 +255,8 @@ export async function renderYourAi(el) {
   try {
     await load();
   } catch (err) {
-    el.innerHTML = `${head}<div class="account-page">${errorBox(err)}<button type="button" class="btn" id="ai-again">Try again</button></div>`;
-    el.querySelector('#ai-again').onclick = () => renderYourAi(el);
+    el.innerHTML = `${head}<div class="account-page">${loadError(err)}</div>`;
+    againIn(el, () => renderYourAi(el));
     return;
   }
   if (home.open === false) return closed();   // the role went since this page was opened

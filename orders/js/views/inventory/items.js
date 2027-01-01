@@ -33,7 +33,7 @@ export async function renderInvItems(el, ctx) {
   const stockByLoc = query.get('location') ? await inv.stock({ locationIds: locationAndChildren(query.get('location'), b.locations) }) : null;
 
   const state = { q: query.get('q') || '', category: query.get('category') || '', location: query.get('location') || '', show: query.get('state') || 'active' };
-  // The Filter ▾ menu (listBar.js). "Current items" is the default (no filter); the filters live in the page's address.
+  // The filters under View (listBar.js). "Current items" is the default (no filter); the filters live in the page's address.
   const filters = [
     { key: 'category', label: 'Category', all: 'All categories', options: b.categories.filter((c) => !c.archived_at).map((c) => [c.id, c.name]) },
     { key: 'location', label: 'Location', all: 'All locations', options: b.tree.map((l) => [l.id, `${' '.repeat(l.depth)}${l.code}${l.name && l.name !== l.code ? ` · ${l.name}` : ''}`]) },

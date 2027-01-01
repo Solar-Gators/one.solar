@@ -12,7 +12,7 @@ import { returnToPlace } from './wayBack.js';
 import { auth } from './auth.js';
 import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
-import { errorBox, esc } from './ui.js';
+import { esc } from './ui.js';
 import { api } from './api.js';
 import { needsText, rolesWith, isCodeError } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
@@ -24,6 +24,7 @@ import { APP, APPS, appOf, homePath, folderOf } from './appMode.js';
 import { appUrl, signInUrl } from '../../shared/onesolar.js';
 import { ADMIN_TABS, INV_PERMS, PM_PERMS } from './access.js';
 import { pageCode, reloadFresh } from './pageCode.js';
+import { loadError, pageAgain } from './tryAgain.js';
 
 // The pages. Each file is fetched when its page is opened (pageCode.js); only sign-in comes with every app.
 const { renderAccount, renderResetPassword } = pageCode(() => import('./views/account.js'));
@@ -118,7 +119,7 @@ async function noAccess(perms) {
     ${needs ? `<p data-needs>${esc(needs)}</p>` : ''}
     <p class="muted">Your role (${esc(auth.roleLabel)}) can't open it. If you need it, ask ${WHO_TO_ASK[APP]} to give you a role that can.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       ${appOpens() && APP !== 'orders' ? `<a class="btn" href="#${esc(homePath())}">${esc(name)}</a>` : APP !== 'orders' ? `<a class="btn" href="${esc(appUrl('orders/'))}">Orders</a>` : '<a class="btn" href="#/home">Orders home</a>'}
     </div>
   </section>`;
@@ -159,7 +160,7 @@ async function waitingPage() {
       Everything you did is still there, with your name on it.</p>
     <p class="muted">If this is a mistake, ask an Admin to reactivate you.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       <button type="button" class="btn" id="guest-check">Check again</button>
     </div>
   </section>`;
@@ -181,7 +182,7 @@ async function waitingPage() {
     </ul>
     <p class="muted">Until then you can use the public tools on Today. This page updates once you're in.</p>
     <div class="form-actions">
-      <a class="btn btn-primary" href="${esc(appUrl(''))}">one.solar home</a>
+      <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       <button type="button" class="btn" id="guest-check">Check again</button>
       <a class="btn btn-ghost" href="${esc(appUrl('account/'))}">My account</a>
     </div>
@@ -411,6 +412,7 @@ export function startRouter(ctx, { onRender } = {}) {
       if (token === renderToken) (document.body.classList.remove('is-loading'), (shownPath = pageOf((location.hash.replace(/^#/, '') || path).split('?')[0])));   // (Finances fills in its own address)
     }
   };
+  pageAgain(render);
   const renderPage = async (token, quiet) => {
     const who = draftOwner();
     // No address (the app was just opened): the app's own first page (Orders' Home, the Sponsors board…).
@@ -479,7 +481,7 @@ export function startRouter(ctx, { onRender } = {}) {
         el.replaceChildren(codeCard(false));
         // A reload, because some browsers remember a file that failed. Files that don't fit together: fetch them all anew.
         el.querySelector('button').onclick = () => (err instanceof SyntaxError ? reloadFresh() : location.reload());
-      } else el.innerHTML = errorBox(err);
+      } else el.innerHTML = loadError(err);
     }
     if (token !== renderToken) return;
     const app = document.getElementById('app');

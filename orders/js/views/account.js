@@ -16,6 +16,7 @@ import { renderRoleNotes, notesHref } from './roleNotes.js';
 import { ask } from '../../../shared/ask.js';
 import { maySignOut } from '../../../shared/forget.js';
 import { mayUseAi } from './ai/core.js';
+import { againIn, loadError } from '../tryAgain.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
 const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
@@ -112,7 +113,8 @@ async function rolesCard(el, config, rerender) {
     [mine, { mine: notes }, held] = await Promise.all([api.myPositions(), hasNotes ? api.myRoleNotes() : { mine: [] }, Number(config.schemaVersion) >= 150 ? api.handOverList(auth.user.id) : null]);
   } catch (err) {
     card.hidden = false;
-    card.innerHTML = `<h2>Your roles</h2>${errorBox(err)}`;
+    againIn(card, () => rolesCard(el, config, rerender));
+    card.innerHTML = `<h2>Your roles</h2>${loadError(err, 'your roles')}`;
     return;
   }
   const positions = mine?.positions || [];

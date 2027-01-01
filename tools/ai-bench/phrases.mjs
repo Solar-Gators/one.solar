@@ -125,5 +125,14 @@ export const PHRASES = [
   ['find an alum at a rocket company', 'alumni_find'],
   ['upload a photo', 'record_comments workbench_add_link'],
   ['make a new project for car 7', 'workbench_new_space workbench_car_cycle workbench_create_items create_item'],
+  // looking for files and records
+  ['find the drawing of the battery box', 'team_files_find vault_find search'],
+  ['find a document', 'team_files_find workbench_links'],
+  ['where is the file with the test results', 'team_files_find'],
+  ['search everything for a word', 'search'],
+  ['find an order by what is in it', 'search list_orders'],
+  ['presentation from the last design review', 'team_files_find'],
+  ['sharepoint folder of a subsystem', 'team_files_find workbench_links'],
+  ['look up a record by its name', 'search'],
 ];
 export const held = (i) => i % 4 === 3;

@@ -10,8 +10,12 @@ approve the others.
 
 ## Colours, sizes, dark mode
 [`shared/onesolar.css`](../../shared/onesolar.css) starts with every variable. Never write a hex colour in a page or an
-app's stylesheet: dark mode only follows the variables.
+app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` counts them, and fails when there are more.
 - **Surfaces and text:** `--bg`, `--surface`, `--surface-2`, `--border`, `--border-soft`, `--text`, `--muted`.
+  `--well` is a board's column, `--raised` the chosen side of a switch. The greys have no blue in them, in light and in dark.
+- **Boxes:** what belongs together shares one box, with a line between the parts (`.pm-item-main`, `.sp-main`, `.os-record`).
+  No box in a box: a table or list inside a card gets a line above and below. A single sentence has no box.
+- **A switch** (two or more ways to look at the same thing): `.segmented`, in every app.
 - **Meaning:** `--st-info-…`, `--st-success-…`, `--st-warning-…`, `--st-danger-…` (`-bg`, `-fg`, `-bd`). Orange is the
   brand: the main button and the active tab, not a warning.
 - **A colour people pick** (statuses, kinds of work) is one of the named tones, `tone-blue` and so on (`COLOR_TONES` in
@@ -31,7 +35,7 @@ app's stylesheet: dark mode only follows the variables.
 - **Nothing here yet:** `.empty`, saying what to do next.
 - **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js). The app's name at the top
   left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
-  parts of the breadcrumb before the last are links one level up.
+  parts of the breadcrumb before the last are links one level up. In the side menu one row is lit: the page you are on.
 - **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
   (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. An app with two
   or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that
@@ -39,7 +43,9 @@ app's stylesheet: dark mode only follows the variables.
 
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
-- Search, filters, saved views and "Group by": `listBar()` in [`listBar.js`](../../orders/js/listBar.js).
+- One row above it: quick buttons or views, search, and one **View** button with every filter, the grouping and the rest. It names what is on
+  ("View: only mine, 2 filters"), so nothing changes the page unseen. `listBar()` in [`listBar.js`](../../orders/js/listBar.js), or
+  `workBar()` in Workbench; both draw it with [`viewBar.js`](../../orders/js/viewBar.js).
 - A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few

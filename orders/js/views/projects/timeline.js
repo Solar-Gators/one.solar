@@ -474,10 +474,10 @@ export async function renderTimeline(el, scope) {
     : Math.max(160, Math.min(520, Number(st.labelW) || 340));   // C5: wider to start with (still draggable)
   // The chart's width. This draws before it's on the page, so it's worked out from the page (and checked once it's there).
   // (the timeline gets the window's whole width: see .container:has(.pm-gantt-wrap) in projects.css)
-  const room = st.room || Math.max(320, (document.documentElement.clientWidth || 1200) - (window.innerWidth < 700 ? 24 : 48) - labelW - 2);
+  const room = st.room || Math.max(320, (document.documentElement.clientWidth || 1200) - (window.innerWidth < 700 ? 24 : 40) - labelW - 2);
   if (fitSpan) fitSpan[0] = fitSpan[0] < first ? first : fitSpan[0] - ((fitSpan[0] - weekday0) % 7 + 7) % 7;   // from a week boundary
   const px = fitSpan ? clampPx(room / (fitSpan[1] - fitSpan[0] + 1)) : clampPx(st.px);
-  if ((last - first + 1) * px < room) last = first + Math.ceil(room / px) - 1;   // fill the width
+  if ((last - first + 1) * px < room) last = first + Math.ceil(room / px - 1e-6) - 1;   // fill the width (not a day more when it already fits)
   const x = (iso) => (toDay(iso) - first) * px;
   const width = Math.round((last - first + 1) * px);
   const { row: ROW, bar: BAR } = DENSITY[st.density] || DENSITY.comfortable;
@@ -1609,10 +1609,8 @@ export async function renderTimeline(el, scope) {
   function exportSvg() {
     // the site's own colors (light or dark, whichever the account menu is on), so the slide matches the app
     const css = getComputedStyle(document.documentElement);
-    const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-    const dark = siteDark();
-    const C = { bg: v('--surface', dark ? '#081f3d' : '#ffffff'), panel: v('--surface-2', dark ? '#0d2b50' : '#f8fafc'), text: v('--text', dark ? '#f7f9ff' : '#1c2733'),
-      muted: v('--muted', dark ? '#a8b8ce' : '#5d6d7e'), line: v('--border-soft', dark ? '#17375c' : '#edf1f5'), month: v('--border', dark ? '#23486f' : '#dde3ea') };
+    const v = (name) => css.getPropertyValue(name).trim();
+    const C = { bg: v('--surface'), panel: v('--surface-2'), text: v('--text'), muted: v('--muted'), line: v('--border-soft'), month: v('--border') };
     const list = rows;
     const W = 1600;
     const pad = 48;

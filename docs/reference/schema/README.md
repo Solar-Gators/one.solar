@@ -5,7 +5,7 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [People's own AI](ai.md) | 4 | 955 |
+| [People's own AI](ai.md) | 5 | 980 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 38 |
 | [CE Scope Map](scope.md) | 2 | 31 |

@@ -29,6 +29,7 @@ back HTML and makes the text passed in safe; a part named `…Html` goes in as i
 | **Face** | `face(name, { size: 'sm' / 'md' / 'lg' / 'xl', alone })`. `alone: false` where the name stands beside it |
 | Nobody has it | `noOwner({ may })`, inside the button that chooses someone |
 | **The one thing to do now** | `nextCard({ why, title, href, tileHtml, chipHtml, factsHtml, actionsHtml })` |
+| **Something didn't load** | `loadError(err, 'your roles')` in `orders/js/tryAgain.js`, with Try again; `softReads()` in `orders/js/ui.js` for a page that opens without it. `errorBox` is only for saving |
 | **Nothing here yet** | `emptyPage({ drawing: 'board' / 'box', icon, title, text, actionHtml, moreHtml })` |
 | **Division**: its color | `loadDivisionColors(supabase)` once, then `divisionDot(id)`, or `data-division="<id>"` and `var(--ink)` in CSS (`.os-division-edge`) |
 | The tone of a division, for a picture (0: none) | `await loadDivisionColors(supabase)`, then `divisionTone(idOrName)` gives 1 to 6: `var(--tone-4)`, or `.pie-4` in Finances |

@@ -21,7 +21,8 @@ import { changeRow, commentRow, foldOlder } from '../../activity.js';
 import { icon } from '../../../../shared/icons.js';
 import { kindTile, workKind, ring } from '../../../../shared/look.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
-import { noteRecentItem, openCommandBar } from './command.js';
+import { noteRecentItem } from './command.js';
+import { openPalette } from '../../../../shared/command-palette.js';
 import { itemFiles, addBox } from './itemFiles.js';
 import { filesIn } from '../../attachments.js';
 import { forText, choosePictures } from '../../textPictures.js';
@@ -642,11 +643,11 @@ export async function renderItem(el, { config, params, rerender }) {
     const url = location.href.split('#')[0] + itemHref(item.key);
     try { await navigator.clipboard.writeText(url); toast(`Link to ${item.key} copied.`); } catch { askText({ title: 'Copy this link', label: `Link to ${item.key}`, value: url, ok: 'Done', readonly: true }); }
   };
-  // Item-page keys (shown under "?"): A assign to me, M comment, S status, E rename, . the command bar
+  // Item-page keys (shown under "?"): A assign to me, M comment, S status, E rename, . the search
   const keys = (e) => {
     if (!el.isConnected) return document.removeEventListener('keydown', keys);
     if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
-    if (document.querySelector('dialog[open], .pm-pick, .pm-cmd, .pm-ief')) return;
+    if (document.querySelector('dialog[open], .pm-pick, .pm-cmd, .pm-ief, .os-pal:not([hidden])')) return;
     const k = e.key.toLowerCase();
     if (k === 'a' && mayEdit && item.owner_id !== b.me) (e.preventDefault(), saveField({ b, item, cfg, root: el, after: again }, { owner_id: b.me }));
     else if (k === 'm' && may('comment')) {
@@ -656,7 +657,7 @@ export async function renderItem(el, { config, params, rerender }) {
       area.focus();
     } else if (k === 's') { const s = el.querySelector('[data-top-path] [data-ie="status"]'); if (s) (e.preventDefault(), s.click()); else if (process) (e.preventDefault(), el.querySelector('[data-make-move]')?.focus()); }
     else if (k === 'e') { const t = el.querySelector('[data-rename-title]'); if (t) (e.preventDefault(), renameTitle(t)); }
-    else if (e.key === '.') (e.preventDefault(), openCommandBar());
+    else if (e.key === '.') (e.preventDefault(), openPalette());
   };
   document.addEventListener('keydown', keys);
   el.addEventListener('click', async (e) => {
