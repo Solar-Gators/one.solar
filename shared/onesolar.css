@@ -625,6 +625,15 @@ dialog::backdrop { background: #0b254566; }
   .view-bar > * + input[type="search"] { margin-left: auto; }
   .view-bar .list-count { margin-left: 0; }
 }
+/* Workbench's six quick buttons stay in that one row: on a laptop the buttons have no icons, and the words on "View" are cut shorter only when it is still too narrow. */
+@media (min-width: 1200px) {
+  .view-bar:has(> .pm-quick) { flex-wrap: nowrap; }
+  .view-bar:has(> .pm-quick) > .pm-quick { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
+  .view-bar:has(> .pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
+  .view-bar:has(> .pm-quick) > input[type="search"] { flex-shrink: 1000; }
+  .view-bar:has(> .pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
+}
+@media (min-width: 761px) and (max-width: 1450px) { .view-bar > .pm-quick svg { display: none; } }
 .list-bar-select { width: auto; }
 .list-filter, .list-display { position: relative; }
 :is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }
