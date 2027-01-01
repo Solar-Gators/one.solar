@@ -35,9 +35,10 @@ const written = (date, today, year) => {
 export function dateWords(date, { done = false, today = teamToday() } = {}) {
   const n = daysTo(date, today);
   if (n === null) return { text: '', tone: '' };
-  if (done || n > 7) return { text: written(date, today), tone: '' };
+  const soon = limit('needed_soon');
+  if (done || n > Math.max(7, soon)) return { text: written(date, today), tone: '' };
   if (n < 0) return { text: `${plural(-n, 'day')} late`, tone: 'late' };
-  return { text: ['Today', 'Tomorrow'][n] || `In ${n} days`, tone: n <= limit('needed_soon') ? 'soon' : '' };
+  return { text: ['Today', 'Tomorrow'][n] || `In ${n} days`, tone: n <= soon ? 'soon' : '' };
 }
 /** The date chip. what: what the date is, for its title: "Due Dec 27, 2026". */
 export function dateChip(date, { done = false, what = 'Due', today = teamToday() } = {}) {

@@ -32,6 +32,9 @@ await test('empty is the standard; what was changed counts; back to the standard
   useLimits({ needed_soon: 5, stock_low: 30, budget_near: 4000, other: 3 });
   assert.equal(dateWords('2027-01-10', { today: '2027-01-05' }).tone, 'soon');
   assert.equal(level({ available: 5 }, { days: 25 }).label, 'Low soon');
+  useLimits({ needed_soon: 20 });
+  assert.deepEqual(dateWords('2027-01-20', { today: '2027-01-05' }), { text: 'In 15 days', tone: 'soon' }, 'also further off than a week');
+  useLimits({ needed_soon: 5, stock_low: 30, budget_near: 4000, other: 3 });
   assert.equal(limit('budget_near'), 80, 'a number that makes no sense is not used');
   useLimits({});
 });
