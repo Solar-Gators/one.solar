@@ -72,10 +72,7 @@
 
 @media (max-width: 980px) {
   .detail-layout, .export-layout { grid-template-columns: minmax(0, 1fr); }
-  /* One column: the action box (Approve, Mark as Ordered…) comes first, before the items. */
-  .detail-side { display: contents; }
-  .detail-side > .action-card { order: -1; }
-  .detail-side > :not(.action-card) { order: 1; }
+  .detail-side { display: contents; }   /* one column, in the order of the page (recordPage.js) */
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -1627,6 +1624,8 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .sp-promises .is-done .sp-promise-what { color: var(--muted); }
 .sp-promise-tick { display: flex; align-items: flex-start; gap: 10px; font: inherit; margin: 0; }
 .sp-promise-tick input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+.sp-mail { flex-basis: 100%; }
+.sp-mail .link-btn { margin-left: 6px; }
 .sp-promise-form { flex: 1; min-width: 0; display: grid; gap: 8px; }
 .sp-promise-form input { width: 100%; }
 .sp-promise-form .sp-edit-actions { flex-wrap: wrap; }
@@ -1639,9 +1638,6 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
   .sp-page { gap: 0; }
   .sp-main { display: contents; }
   :is(.sp-main, .sp-next) > .card { padding-inline: 6px; }
-  .sp-main > .sp-next { order: -2; }
-  .sp-main > #sp-promised { order: -1; }
-  .detail-side > .sp-details.sp-details { order: -1; }
   .sp-fold { display: inline-block; }
   .sp-details:not(.is-open) .sp-details-body { display: none; }
   .sp-details:not(.is-open) .card-head { margin-bottom: 0; }
