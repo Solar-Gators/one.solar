@@ -15,7 +15,7 @@ import { pictureOf, plainQty } from '../../inventory/simple.js';
 import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.js';
 import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
-import { dateChip, divisionDot, loadDivisionColors, teamToday, companyName } from '../../../../shared/look.js';
+import { dateChip, divisionDot, figures, loadDivisionColors, teamToday, companyName } from '../../../../shared/look.js';
 import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst, myStart } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
@@ -81,8 +81,8 @@ export async function renderInvItem(el, ctx) {
   const first = Number(totals.available) <= 0 && actions.some(([k]) => k === 'receive') ? ['receive', 'return'] : ['use', 'return'];
   const main = first.map((k) => actions.find(([a]) => a === k)).filter(Boolean), others = actions.filter(([k]) => !first.includes(k));
   const front = main.length ? main : others.splice(0, 1);
-  const facts = [Number(totals.quarantined) && `${qty(totals.quarantined, item)} set aside`, Number(totals.unusable) && `${qty(totals.unusable, item)} in expired lots`,
-    Number(totals.on_order) && `${qty(totals.on_order, item)} on order`, Number(totals.requested) && `${qty(totals.requested, item)} requested, not ordered yet`].filter(Boolean);
+  const facts = [['Set aside', totals.quarantined], ['In expired lots', totals.unusable], ['On order', totals.on_order], ['Requested, not ordered yet', totals.requested]]
+    .filter(([, n]) => Number(n)).map(([label, n]) => ({ label, value: qty(n, item) }));
   const state = stateChip(totals);
   const lastCount = totals.last_counted ? fmtDate(totals.last_counted) : 'never';
 
@@ -99,13 +99,14 @@ export async function renderInvItem(el, ctx) {
     <section class="card part-now" data-next>
       <div class="part-top"><div class="inv-big"><p><strong>${esc(plainQty(totals.available, item.unit))}</strong> left${/data-state="ok"/.test(state) ? '' : ` ${state}`}</p>
         ${p.days === null ? '' : `<p class="part-pace">At this pace it ${p.to ? `is down to ${esc(p.to.toLocaleString('en-US'))}` : 'runs out'} in ${esc(inDays(p.days))}</p>`}
-        ${facts.length ? `<p class="part-facts">${esc(facts.join(' · '))}</p>` : ''}</div>
+        ${facts.length ? figures(facts, { small: true }) : ''}</div>
         ${front.length ? `<div class="inv-actions">${front.map(([k, l], i) => `<button type="button" class="btn ${i ? '' : 'btn-primary'}" data-act="${k}">${esc(k === 'use' ? 'Use some' : l)}</button>`).join('')}</div>` : ''}</div>
       ${p.moved || p.by.length ? `<div class="part-month">${p.moved ? chartHtml(p, item, keep) : ''}${p.by.length ? usedHtml(p) : ''}</div>` : ''}
     </section>
 
     ${reserved ? `<section class="card"><div class="card-head"><h2>Reserved for work</h2></div>
-      <p><strong>${esc(qty(reserved.total, item))}</strong> reserved by open Workbench items${Number(totals.available) < Number(reserved.total) ? ` <span class="chip chip-tone tone-red">${esc(qty(Number(reserved.total) - Number(totals.available), item))} more than available</span>` : ` · <strong>${esc(qty(Number(totals.available) - Number(reserved.total), item))}</strong> free`}</p>
+      ${figures([{ label: 'Reserved', value: qty(reserved.total, item) }, Number(totals.available) < Number(reserved.total)
+    ? { label: 'More than available', value: qty(Number(reserved.total) - Number(totals.available), item), bad: true } : { label: 'Still free', value: qty(Number(totals.available) - Number(reserved.total), item) }], { small: true })}
       <ul class="plain-list">${reserved.items.map((r) => `<li>${esc(qty(r.qty, item))} ${Number(r.used) ? 'more ' : ''}for ${r.key ? `<a href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(r.key)}`))}">${esc(r.key)}</a> ${esc(r.title)} <span class="muted small">${esc(r.project)}</span>` : esc(r.project)}${r.start || r.due ? ` <span class="muted small">· ${r.start ? `starts ${esc(fmtDate(r.start))}</span>` : `</span>${dateChip(r.due)}`}` : ''}${Number(r.used) ? ` <span class="muted small">· used ${esc(qty(r.used, item))} of ${esc(qty(r.need, item))}</span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Workbench items reserve parts when they say how many it needs. Using them for that item takes them out of stock and off this list.</p></section>` : ''}
     ${manyPlaces ? `<section class="card"><div class="card-head"><h2>Where it is</h2></div>
