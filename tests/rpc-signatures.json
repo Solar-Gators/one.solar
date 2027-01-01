@@ -2514,6 +2514,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_inbox_197": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_notice_updates": {
   "args": "",
   "returns": "jsonb",
@@ -3879,6 +3884,11 @@
   "returns": "integer",
   "anon": false
  },
+ "sgaa_waiting_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "sharepoint_channel_set": {
   "args": "p_library text, p_folder text, p_division uuid, p_subsystem uuid, p_hidden boolean",
   "returns": "void",
@@ -3910,6 +3920,16 @@
   "anon": false
  },
  "sponsor_promises_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "sponsor_thanked": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "sponsor_thanks_inbox": {
   "args": "",
   "returns": "jsonb",
   "anon": false

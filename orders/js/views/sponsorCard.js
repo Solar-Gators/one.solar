@@ -171,7 +171,8 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     const inner = `${before}${f.html ? words : add}`;
     return `<span class="sp-fact${key === 'amount' ? ' is-sum' : ''}" data-field="${key}">${editable ? `<button type="button" class="sp-v${f.html ? '' : ' is-empty'}" data-f="${key}" title="${esc(name)}">${inner}</button>` : inner}</span>`;
   };
-  const lost = stages.find((s) => s.key === card.stage)?.kind === 'lost';
+  const stageNow = stages.find((s) => s.key === card.stage);
+  const lost = stageNow?.kind === 'lost';
   const facts = [
     lost ? fact('stage', '<span class="os-shape is-stopped" aria-hidden="true"></span>', esc(stageLabel(card.stage))) : '',
     fact('amount', '', card.amount === null ? '' : `<strong title="${esc(fmtMoney(card.amount))}">${fmtMoney(card.amount).replace(/\.00$/, '')}</strong>`, 'Add an amount'),
@@ -208,7 +209,18 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     }
     return `<section class="card sp-plain"><div><strong>${esc(title)}</strong> ${chip}${facts1 ? `<div class="muted small">${facts1}</div>` : ''}${mailHtml ? `<div class="small">${mailHtml}</div>` : ''}</div>${claim('')}${date}</section>`;
   };
-  const next = owedCard || working ? `<div class="sp-next">${owedCard}${followCard()}</div>` : '';
+  // something came in: somebody has to thank them (198). Kept as it was in Inbox: only since the update, and until it's done
+  const thank = mayLog && !!card.thank_since && stageNow?.kind === 'received';
+  const thankCard = () => {
+    if (!thank) return '';
+    const on = [card.received_on || card.thank_since, today()].sort()[0], ago = daysTo(today(), on);
+    const title = `Thank ${card.contact_name || card.name}`;
+    const what = `${card.amount > 0 && !isInKind(card.kind) ? `${fmtMoney(card.amount).replace(/\.00$/, '')} came in` : 'It came in'} ${ago === 0 ? 'today' : ago === 1 ? 'yesterday' : `${ago} days ago`}`;
+    const button = (cls) => `<button type="button" class="btn${cls}" data-thanked>Mark thanked</button>`;
+    if (!owed) return nextCard({ title, tileHtml: kindTile('promise', { name: '' }), chipHtml: `<span class="os-date"><span>${esc(what)}</span></span>`, factsHtml: mail.link || '', actionsHtml: button(' btn-primary') });
+    return `<section class="card sp-plain"><div><strong>${esc(title)}</strong> <span class="muted small">${esc(what)}</span>${mail.link ? `<div class="small">${mail.link}</div>` : ''}</div>${button('')}</section>`;
+  };
+  const next = owedCard || working || thank ? `<div class="sp-next">${owedCard}${thankCard()}${followCard()}</div>` : '';
 
   // ---- What we promised (111) ----
   /** One promise being added (id '') or changed: what, by when, who. */
@@ -278,7 +290,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </div></div>
       <div class="card-actions">
         ${editable && nextSeason && finished && !renewals.some((r) => r.season === nextSeason) ? `<button type="button" class="btn" id="renew">Renew for ${esc(nextSeason)}</button>` : ''}
-        ${mayLog ? '<button type="button" class="btn btn-primary" id="log-contact">Log contact</button>' : ''}
+        ${mayLog ? `<button type="button" class="btn${thank ? '' : ' btn-primary'}" id="log-contact">Log contact</button>` : ''}
         ${moreMenu([
           editable && '<button type="button" id="change-stage">Change stage…</button>',
           editable && owed && `<button type="button" data-promise-edit="${esc(owed.id)}">Change the late promise…</button>`,
@@ -665,6 +677,13 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       if (btn.dataset.keep) {
         btn.disabled = true;
         return await setPromiseDone(owed, true, rerender).catch((err) => { btn.disabled = false; throw err; });
+      }
+      if (btn.hasAttribute('data-thanked')) {
+        btn.disabled = true;
+        const thanked = async (on) => { await api.sponsorThanked(card.id, on); await rerender(); };
+        return await thanked(true).then(
+          () => toast('Marked thanked.', 'ok', { undo: () => thanked(false).catch((err) => toast(err.message, 'bad')) }),
+          (err) => { btn.disabled = false; throw err; });
       }
       if (btn.dataset.promiseEdit) {   // in ⋯ (the list has its own)
         const more = btn.closest('details');

@@ -194,4 +194,5 @@ export const MIGRATIONS = [
   '192_money_leftovers.sql',
   '193_old_work.sql',
   '194_orders_to_do.sql',
+  '198_thank_and_let_in.sql',
 ];

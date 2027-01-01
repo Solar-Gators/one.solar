@@ -11,10 +11,10 @@ Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( S
 Triggers: os_texts_saved, require_member_write
 
 ### sponsor_cards
-id uuid pk, name text!, stage text!, position float8!, season text!, kind text!, amount numeric(12,2), owner_id uuid → profiles, contact_name text!, contact_email text!, contact_phone text!, website text!, tags text[]!, description text!, playbook text!, follow_up date, renewed_from uuid → sponsor_cards, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, car text!, priority smallint, category text!, contacted_on date, sponsor_key text!, updated_by uuid, fund_id uuid → finance_funds, received_on date
+id uuid pk, name text!, stage text!, position float8!, season text!, kind text!, amount numeric(12,2), owner_id uuid → profiles, contact_name text!, contact_email text!, contact_phone text!, website text!, tags text[]!, description text!, playbook text!, follow_up date, renewed_from uuid → sponsor_cards, created_by uuid → profiles, created_at timestamptz!, updated_at timestamptz!, car text!, priority smallint, category text!, contacted_on date, sponsor_key text!, updated_by uuid, fund_id uuid → finance_funds, received_on date, thank_since date
 
 Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( SELECT has_permission('sponsors.edit'::text) AS has_permission))`
-Triggers: os_notice_sponsor_lead, os_texts_saved, require_member_write, touch_updated_at
+Triggers: os_notice_sponsor_lead, os_texts_saved, require_member_write, sponsor_came_in, touch_updated_at
 
 ### sponsor_promises
 id uuid pk, card_id uuid! → sponsor_cards, what text!, due_on date, owner_id uuid → profiles, done_at timestamptz, done_by uuid → profiles, done_by_name text!, removed_at timestamptz, created_by uuid → profiles, created_at timestamptz!
@@ -28,7 +28,7 @@ card_id uuid pk → sponsor_cards, user_id uuid pk → profiles
 Read: `(( SELECT has_permission('sponsors.view'::text) AS has_permission) OR ( SELECT has_permission('sponsors.edit'::text) AS has_permission))`
 Triggers: deleted_person_stays, require_member_write
 
-## Functions the website calls (19)
+## Functions the website calls (21)
 
 - `add_sponsor_comment(id uuid, body text)` → void · 100:78 · needs `sponsors.edit` / `sponsors.view`
 - `ask_sponsors_again(ids uuid[], season text, car text)` → int · 111:157
@@ -40,7 +40,7 @@ Triggers: deleted_person_stays, require_member_write
 - `remove_sponsor_promise(id uuid, on bool)` → void · 111:104 · needs `sponsors.edit`
 - `rename_sponsor_tag(from text, to text)` → int · 027:299 · needs `sponsors.edit`
 - `renew_sponsor_card(id uuid, season text)` → uuid · 111:145 · Renewing keeps the car, category, priority and sponsor link (same as 026 otherwise)
-- `save_sponsor_card(id uuid, fields jsonb)` → uuid · 104:147 · Saving a card: same as 026, plus priority, category and date contacted
+- `save_sponsor_card(id uuid, fields jsonb)` → uuid · 198:33 · Saving a card: same as 026, plus priority, category and date contacted
 - `save_sponsor_card_checked(id uuid, fields jsonb, expected_updated_at timestamptz)` → jsonb · 045:154
 - `save_sponsor_promise(id uuid, card uuid, fields jsonb)` → uuid · 111:48 · needs `sponsors.view` / `sponsors.edit`
 - `save_sponsor_settings(value jsonb)` → void · 015:65 · needs `sponsors.edit`
@@ -49,6 +49,8 @@ Triggers: deleted_person_stays, require_member_write
 - `sponsor_gift(kind text)` → bool · 192:303
 - `sponsor_means(stage jsonb)` → text · 192:293
 - `sponsor_promises_inbox()` → jsonb · 111:228 · needs `sponsors.view` / `sponsors.edit`
+- `sponsor_thanked(id uuid, on bool)` → void · 198:55 · needs `sponsors.edit` / `sponsors.view`
+- `sponsor_thanks_inbox()` → jsonb · 198:97 · needs `sponsors.view` / `sponsors.edit`
 
 ## Helpers, only used inside the database (14)
 
@@ -67,6 +69,7 @@ Triggers: deleted_person_stays, require_member_write
 - `sponsors_link_describe(ids uuid[])` → SETOF os_link_row · 069:217
 - `sponsors_link_search(q text, limit int)` → SETOF os_link_row · 069:229
 
-## Trigger functions (1)
+## Trigger functions (2)
 
 - `os_notice_sponsor_lead` · 113:79
+- `sponsor_came_in` · 198:15
