@@ -767,7 +767,7 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
 - `aix_orders_watcher(a jsonb)` → jsonb · 176:611
 - `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
-- `aix_outbox_ok(m notification_outbox)` → bool · 189:718
+- `aix_outbox_ok(m notification_outbox)` → bool · 177:4571
 - `aix_people_accept(a jsonb)` → jsonb · 177:1539
 - `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
 - `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582
@@ -900,6 +900,7 @@ Read: only through functions
 - `aix_sponsors_settings_shows(a jsonb)` → jsonb · 176:2425
 - `aix_sponsors_tag(a jsonb)` → jsonb · 176:2385
 - `aix_sponsors_tag_shows(a jsonb)` → jsonb · 176:2371
+- `aix_sponsors_thanked(a jsonb)` → jsonb · 198:179
 - `aix_sponsors_watcher(a jsonb)` → jsonb · 176:2265
 - `aix_sub(p text)` → uuid · 177:42
 - `aix_texts(p jsonb)` → SETOF text · 177:65

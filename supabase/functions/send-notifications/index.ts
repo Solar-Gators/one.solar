@@ -107,6 +107,8 @@ export const FALLBACK: Record<string, Template> = {
     body: 'Someone, hopefully you, offered to help the Solar Gators with "{what}".\nOpen the link to send it to the team. It works for three days.\nWasn\'t you? Ignore this, and the offer is deleted.',
   },
   sgaa_answer: { subject: 'About your offer: {what}', body: 'Hi {first_name},\n{details}\nReply to this email to write to {from_name}.' },
+  // approved as an alum (198): to someone who isn't on the team
+  sgaa_joined: { subject: 'You\'re in: the Solar Gators Alumni page', body: 'Hi {first_name}, you can now message the team, sign up for events and find other alumni.' },
   sgaa_became: { subject: 'What your help became: {what}', body: 'Hi {first_name}, you helped the Solar Gators with "{what}". Here is what it became.\n{details}\nThank you,\n{from_name}' },
   test: {
     subject: 'Test message from one.solar',
@@ -215,7 +217,7 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
   const evals = row.event.startsWith('eval_');
   const projects = row.event.startsWith('project_');
   const sgaa = row.event.startsWith('sgaa_');
-  const helper = { sgaa_confirm: 'Yes, that\'s from me', sgaa_answer: 'See it on the Alumni page', sgaa_became: 'See it on the Alumni page' }[row.event];   // to someone who offered help
+  const helper = { sgaa_confirm: 'Yes, that\'s from me', sgaa_answer: 'See it on the Alumni page', sgaa_became: 'See it on the Alumni page', sgaa_joined: 'Open the Alumni page' }[row.event];   // to someone who offered help, or was let in
   const events = row.event.startsWith('event_');
   const all: [string, string][] = helper || request
     ? []
@@ -255,7 +257,8 @@ export function render(row: Pick<Row, 'event' | 'payload'>, settings: Record<str
       replyTo: values.reply_to || undefined,
       // "Alex Alum via one.solar": recognizable in the inbox; the address is still the team's sender.
       fromName: values.from_name ? `${values.from_name.replace(/["<>\r\n]/g, '').slice(0, 60)} via one.solar` : undefined,
-      footer: helper ? 'You get this because this address was typed into "I can help" on the Solar Gators Alumni page. We don\'t add you to any list.'
+      footer: row.event === 'sgaa_joined' ? 'You get this once, because you asked to join the Solar Gators Alumni page.'
+        : helper ? 'You get this because this address was typed into "I can help" on the Solar Gators Alumni page. We don\'t add you to any list.'
         : 'You get these because you\'re a contact on the Solar Gators Alumni page. Your email address isn\'t shown there; it\'s only revealed if you reply.',
     } : {}),
   };

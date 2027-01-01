@@ -20,8 +20,8 @@ const KINDS = {
   item: ['task', false, 'Due'], approval: ['task', true, '', true],
   request: ['request', false, 'Needed by'], queue: ['request', true, '', true],
   rsvp: ['event', true, 'On'], poll: ['poll', true, 'Answer by'], shift: ['event', true, 'On'], swap: ['event', true, 'On', true], approve: ['event', true, '', true],
-  follow_up: ['sponsor', false, 'Follow up by'], promise: ['sponsor', false, 'Promised for'], eval: ['eval', false, ''],
-  join: ['person', true, '', true], space_access: ['space', true, '', true], wiring_access: ['gatorwire', true, '', true], ai_request: ['shield', true, ''],
+  follow_up: ['sponsor', false, 'Follow up by'], promise: ['sponsor', false, 'Promised for'], thank: ['sponsor', true, '', true], eval: ['eval', false, ''],
+  join: ['person', true, '', true], alum_join: ['alumni', true, '', true], space_access: ['space', true, '', true], wiring_access: ['gatorwire', true, '', true], ai_request: ['shield', true, ''],
   season_question: ['person', true, ''], season_work: ['space', true, ''], season_orders: ['request', true, ''],
   stuck: ['task', true, '', true], unstuck: ['task', true, ''], self_evals: ['eval', false, ''],
   offer: ['alumni', true, '', true], offer_end: ['alumni', true, ''], offer_card: ['alumni', false, ''],
@@ -158,7 +158,7 @@ export function lineOf(r) {
   }
   if (r.help) return r.help.title;   // who asks is the title; what they ask is beside it
   const note = lineWords(r.note);
-  if (['queue', 'follow_up', 'join'].includes(r.kind)) return '';   // the title says it
+  if (['queue', 'follow_up', 'join', 'alum_join'].includes(r.kind)) return '';   // the title says it
   if (r.kind === 'promise') return /nobody is on it/.test(note) ? 'Nobody is on it' : '';
   return capital(note.replace(/^(Workbench|Projects|Events|Sponsors|Solar Evals)( · |$)/, ''));
 }

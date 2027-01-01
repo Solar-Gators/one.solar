@@ -271,7 +271,7 @@ async function loadToday() {
   }
 }
 
-const ACTION = { join: 'Review', queue: 'Review', approval: 'Decide', approve: 'Decide', rsvp: 'Reply', poll: 'Answer', shift: 'Confirm', swap: 'Answer', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', season_orders: 'Answer', ai_request: 'Decide', wiring_access: 'Decide', space_access: 'Decide', offer: 'Answer', stuck: 'Answer', unstuck: 'Open', self_evals: 'See them' };
+const ACTION = { join: 'Review', alum_join: 'Review', queue: 'Review', approval: 'Decide', approve: 'Decide', rsvp: 'Reply', poll: 'Answer', shift: 'Confirm', swap: 'Answer', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', season_orders: 'Answer', ai_request: 'Decide', wiring_access: 'Decide', space_access: 'Decide', offer: 'Answer', stuck: 'Answer', unstuck: 'Open', self_evals: 'See them' };
 /** What its button says, and where it goes: a request to change opens in the form. */
 const goOf = (r) => {
   if (r.kind === 'join') return ['Review', '#waiting'];

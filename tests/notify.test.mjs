@@ -176,6 +176,12 @@ test('163: emails to someone who offered help: their own words and button, no li
   const b = render({ event: 'sgaa_became', payload: { recipient_name: 'Alex Alum', from_name: 'Robin Lead', reply_to: 'robin@example.org', what: 'Folding hinge', details: 'It folds.', app_path: 'sgaa/#/' } }, at);
   assert.equal(b.subject, 'What your help became: Folding hinge');
   assert.ok(b.lines.includes('It folds.'));
+  // let in as an alum (198): once, so there is nothing to turn off
+  const j = render({ event: 'sgaa_joined', payload: { recipient_name: 'Alex Alum', app_path: 'sgaa/#/' } }, at);
+  assert.deepEqual([j.subject, j.lines, j.link, j.linkLabel, j.facts, j.replyTo], ['You\'re in: the Solar Gators Alumni page', ['Hi Alex, you can now message the team, sign up for events and find other alumni.'],
+    'https://one.ufsolargators.org/sgaa/#/', 'Open the Alumni page', [], undefined]);
+  assert.match(emailHtml(j), /You get this once, because you asked to join/);
+  assert.doesNotMatch(emailHtml(j), /My account|I can help/);
 });
 
 test('alumni hub messages: replies go to the alum, the sender name says who, the link opens Messages', () => {

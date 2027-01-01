@@ -781,6 +781,10 @@ export const api = {
   async removeSponsorPromise(id, on = true) {
     unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
   },
+  /** They were thanked for what came in (198), or (on = false) not after all. Nothing is sent to them. */
+  async sponsorThanked(id, on = true) {
+    unwrap(await supabase.rpc('sponsor_thanked', { p_id: id, p_on: on }));
+  },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */
   async askSponsorsAgain(ids, season, car) {

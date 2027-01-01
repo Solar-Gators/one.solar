@@ -51,7 +51,7 @@ id uuid pk, title text!, body text!, need_id uuid → sgaa_needs, pinned bool!, 
 
 Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SELECT is_member() AS is_member)))`
 
-## Functions the website calls (38)
+## Functions the website calls (39)
 
 - `graduate_person(user uuid, note text)` → void · 052:877
 - `sgaa_alumni_queue()` → TABLE(user_id uuid, full_name text, email text, grad_year i… · 052:816 · needs `sgaa.alumni`
@@ -76,7 +76,7 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 - `sgaa_photo_used(path text)` → bool · 163:411
 - `sgaa_photos_unused(paths text[])` → text[] · 163:417 · needs `sgaa.edit`
 - `sgaa_request_alum(p jsonb)` → void · 052:795
-- `sgaa_review_alum(user uuid, approve bool, note text)` → void · 052:852 · needs `sgaa.alumni`
+- `sgaa_review_alum(user uuid, approve bool, note text)` → void · 198:132 · needs `sgaa.alumni`
 - `sgaa_rsvp(event uuid, going bool, guests int, note text)` → int · 052:659
 - `sgaa_save_ask(item uuid, p jsonb)` → uuid · 163:215
 - `sgaa_save_contact(id uuid, p jsonb)` → uuid · 052:420 · needs `sgaa.edit`
@@ -91,6 +91,7 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 - `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 163:180
 - `sgaa_shares()` → bool · 163:127 · needs `sgaa.edit`
 - `sgaa_tell_helpers(need uuid, text text)` → int · 163:781
+- `sgaa_waiting_inbox()` → jsonb · 198:117 · needs `sgaa.alumni`
 
 ## Helpers, only used inside the database (17)
 
