@@ -30,8 +30,9 @@ open now must keep working: add first, remove in a later migration.
   app's own check: `pmx_need`, `inv_require`, `evx_require_…`, `sgaa_require`).
 - `revoke execute … from public, anon`, then `grant execute … to authenticated`. A helper the site never calls:
   `revoke … from public, anon, authenticated`.
-- **Copy the current version before replacing one.** Starting from an older copy silently undoes later fixes. The
-  reference gives its file and line.
+- **Copy the current version before replacing one:** `npm run function <name>` prints it, with its grants. Starting from an
+  older copy silently undoes later fixes, and for what the reference marks "changed later" no file has the current text.
+- **Write a function out whole.** No search and replace inside it (`replace(pg_get_functiondef(…))`): then nobody finds its text.
 - **Today is `os_today()`**, and the day something happened is `os_day(created_at)`: never `current_date` or `::date` on a
   moment (in the evening the database is already on tomorrow). `tests/teamDate.test.mjs` checks it.
 - **A new argument means a new function name.** Supabase finds functions by name and argument names; two versions of one

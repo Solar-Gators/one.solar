@@ -103,13 +103,14 @@ export function ask({ title, text = '', ok, cancel = 'Cancel', danger = false, s
  * Ask for a line (or a few lines) of text. Resolves with the trimmed text, or null if cancelled.
  * cancel: the button that does nothing. Give it words of its own when ok says "Cancel…" ("Keep it"): two Cancels side by side are a guess.
  * check(text): what's wrong with it, shown under the box ('' when it's fine). readonly: something to copy, already selected.
+ * extra: one more field under it (html), bound in onOpen(the text box). required may be a function, when that depends on the extra field.
  */
-export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', cancel = 'Cancel', multiline = false, required = true, value = '', danger = false, check = null, readonly = false, onOpen = null } = {}) {
+export function askText({ title, text = '', label, warn = '', hint = '', placeholder = '', ok = 'Save', cancel = 'Cancel', multiline = false, required = true, value = '', danger = false, check = null, readonly = false, onOpen = null, extra = '' } = {}) {
   const more = `id="ask-text" placeholder="${esc(placeholder)}"${hint ? ' aria-describedby="ask-hint"' : ''}${readonly ? ' readonly' : ''}`;
   const field = multiline ? `<textarea ${more} rows="3">${esc(value)}</textarea>` : `<input ${more} type="text" value="${esc(value)}" autocomplete="off">`;
   return pose({ title, text, ok, cancel: readonly ? '' : cancel, danger, none: null, enterWaits: danger && !required,
     body: `${warn ? `<div class="alert alert-warning" role="alert">${esc(warn)}</div>` : ''}
-      <div class="field"><label for="ask-text">${esc(label)}</label>${field}<div class="ask-error" role="alert"></div>${hint ? `<div class="hint" id="ask-hint">${esc(hint)}</div>` : ''}</div>`,
+      <div class="field"><label for="ask-text">${esc(label)}</label>${field}<div class="ask-error" role="alert"></div>${hint ? `<div class="hint" id="ask-hint">${esc(hint)}</div>` : ''}</div>${extra}`,
     mayClickAway: (d) => d.querySelector('#ask-text').value === String(value ?? ''),
     answer: (d) => {
       const input = d.querySelector('#ask-text');
@@ -117,7 +118,7 @@ export function askText({ title, text = '', label, warn = '', hint = '', placeho
       const wrong = (v && check?.(v)) || '';
       d.querySelector('.ask-error').textContent = wrong;
       input.setAttribute('aria-invalid', String(!!wrong));
-      if (!wrong && (v || !required)) return v;
+      if (!wrong && (v || !(typeof required === 'function' ? required() : required))) return v;
       input.focus();
     },
     focus: (d) => (d.querySelector('#ask-text').focus(), readonly && d.querySelector('#ask-text').select(), onOpen?.(d.querySelector('#ask-text'))) });

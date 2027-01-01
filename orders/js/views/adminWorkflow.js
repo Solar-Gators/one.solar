@@ -17,6 +17,7 @@ import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
 import { againIn, loadError } from '../tryAgain.js';
+import { bindLimits, limitRows } from '../limitRows.js';
 
 const move = (list, i, d) => {
   const j = i + d;
@@ -312,7 +313,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
   const COLS = push ? 5 : 4;
   const pushText = (key, part) => state.pushTexts[key]?.[part] ?? PUSH_TEXTS[key][part];
   /** A push may show on a locked screen, so it only takes the words on its own list. */
-  const notAllowed = (key) => [...`${pushText(key, 'title')} ${pushText(key, 'body')}`.matchAll(/\{(\w*)\}/g)].map((m) => m[1]).filter((w) => !PUSH_TEXTS[key].words.includes(w));
+  const notAllowed = (key) => !PUSH_TEXTS[key] ? [] : [...`${pushText(key, 'title')} ${pushText(key, 'body')}`.matchAll(/\{(\w*)\}/g)].map((m) => m[1]).filter((w) => !PUSH_TEXTS[key].words.includes(w));
   let dirty = false;
   let editing = null;
   let log = [];
@@ -339,7 +340,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
         <td class="center" data-label="Email"><input type="checkbox" data-ch="email" aria-label="Email for ${esc(ev.label)}" ${on.email ? 'checked' : ''}></td>
         <td class="center" data-label="Teams">${ev.emailOnly ? `<span class="muted small" title="${esc(ev.emailOnlyWhy || 'Email only')}">—</span>`
           : `<input type="checkbox" data-ch="teams" aria-label="Teams for ${esc(ev.label)}" ${on.teams ? 'checked' : ''}>`}</td>
-        ${push ? `<td class="center" data-label="Push"><input type="checkbox" data-ch="push" aria-label="Push for ${esc(ev.label)}" ${on.push ? 'checked' : ''}></td>` : ''}
+        ${push ? `<td class="center" data-label="Push">${ev.noPush ? '<span class="muted small">—</span>' : `<input type="checkbox" data-ch="push" aria-label="Push for ${esc(ev.label)}" ${on.push ? 'checked' : ''}>`}</td>` : ''}
         <td data-label=""><button type="button" class="btn btn-sm" data-edit>${editing === ev.key ? 'Done' : 'Edit message'}</button></td>
       </tr>
       ${
@@ -351,7 +352,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
                   <div class="hint">A line whose placeholders are all empty is left out, e.g. "Comment: {comment}" when there's no comment. ${ORDERS_EVENT(ev) ? 'The request\'s name, amount and steps are shown above your text, and a button that opens it below. **Two stars** make words bold.' : 'A button linking to it is added automatically.'}</div></div>
               </div>
               <div class="template-preview"><div class="muted small">Preview</div><div id="preview">${preview(ev.key)}</div></div>
-              ${push ? `<div>
+              ${push && !ev.noPush ? `<div>
                 <div class="field"><label for="push-title">Push title</label><input type="text" id="push-title" data-p="title" value="${esc(pushText(ev.key, 'title'))}" maxlength="100"></div>
                 <div class="field"><label for="push-body">Push text</label><input type="text" id="push-body" data-p="body" value="${esc(pushText(ev.key, 'body'))}" maxlength="200">
                   <div class="hint">It can show on a locked screen, so it can only use ${PUSH_TEXTS[ev.key].words.length ? PUSH_TEXTS[ev.key].words.map((w) => `<code>{${w}}</code>`).join(' ') : 'your own words, and nothing about the evaluation'}.${ev.key === 'submitted' ? ' Several at once come as one: "3 requests need your approval".' : ''}</div></div>
@@ -438,6 +439,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
         '<div id="test-result"></div>',
       ], { spot: 'n-test' })}
     </div>
+    ${Number(config.schemaVersion) >= 199 ? `<div class="card set-card" data-limits>${setGroup('Tell an Admin in the Inbox', limitRows(config, ['messages_stopped', 'files_stopped']), { spot: 'n-stopped' })}</div>` : ''}
 
     <section class="card">
       <h2>Who gets what</h2>
@@ -460,6 +462,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       <span class="muted small" id="n-dirty" hidden>Unsaved changes</span>
       <button type="button" class="btn btn-primary" id="n-save" disabled>Save notifications</button>
     </div>`;
+
+  const stopped = el.querySelector('[data-limits]');
+  if (stopped) bindLimits(stopped, { config, reloadConfig });
 
   const markDirty = () => {
     dirty = true;

@@ -39,6 +39,8 @@ export const EVENTS = [
     who: 'People asked when they are free (when the poll opens, and a day before it closes), and everyone who was asked once a time is picked' },
   { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
     who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the Alumni page (Messages)' },
+  { key: 'sgaa_joined', app: 'Alumni', label: 'Alum let in', emailOnly: true, emailOnlyWhy: 'Email only: alumni aren\'t in the team\'s Teams', noPush: true, schema: 198,
+    who: 'Someone who asked to join the Alumni page, when they are approved' },
 ];
 /**
  * Push notifications (189): each kind's title and text until an Admin writes others, and the only {words} it can use: a push may show on

@@ -9,6 +9,8 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, todayISO, moreMenu, setFlash, STATUS } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
+import { day } from '../journey.js';
+import { askHandIn } from './financePurchases.js';
 import { ask } from '../../../shared/ask.js';
 import { icon } from '../../../shared/icons.js';
 import { bar, emptyPage, face, figures, kindTile } from '../../../shared/look.js';
@@ -57,6 +59,11 @@ const row = (p) => {
     <span class="ft-chips">${stateChips(p)}</span><span class="num ft-amount">${esc(moneyWords(p))}</span></a></li>`;
 };
 
+/** " · handed in Nov 9", or how many of them are. */
+const handedWords = (x) => {
+  const there = x.ready.filter((p) => p.handed_in_on).map((p) => p.handed_in_on).sort();
+  return there.length ? ` · ${there.length < x.ready.length ? `${there.length} ` : ''}handed in ${esc(day(there[0]))}` : '';
+};
 /** One line per person, with everything that can be paid back in one press. */
 function owedHTML(list, s) {
   const people = owedTo(list);
@@ -64,10 +71,10 @@ function owedHTML(list, s) {
   if (!people.length && !back.length) return '';
   return `<section class="ft-owed"><div class="ft-title"><h3>Owed to people</h3>${people.length ? `<span class="muted num">${fmtMoney(sumOf(people, (x) => x.amount + x.missingAmount))}</span>` : ''}</div>
     ${people.length ? `<ul class="card ft-rows">${people.map((x, n) => `<li class="ft-row"><div>${face(x.name, { size: 'lg', alone: false })}
-      <span class="ft-what"><strong>${esc(x.name)}</strong><span class="muted small">${x.ready.length ? plural(x.ready.length, 'purchase') : 'Nothing to pay back yet'}</span></span>
+      <span class="ft-what"><strong>${esc(x.name)}</strong><span class="muted small">${x.ready.length ? plural(x.ready.length, 'purchase') : 'Nothing to pay back yet'}${handedWords(x)}</span></span>
       <span class="ft-chips">${x.missing.length ? `<span class="chip-tone tone-amber" title="${esc(x.missing.map((p) => p.what).join(', '))}">${x.ready.length ? `${x.missing.length} more without a receipt, ${fmtMoney(x.missingAmount)}` : `${plural(x.missing.length, 'purchase')} without a receipt, ${fmtMoney(x.missingAmount)}`}</span>` : ''}</span>
       <span class="num ft-amount">${x.amount ? fmtMoney(x.amount) : ''}</span>
-      ${s.mayPay && x.ready.length ? `<button type="button" class="btn btn-sm" data-pay="${n}" aria-label="${esc(`Mark ${x.name} paid back`)}">Mark paid back</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">Everyone is paid back.</p>'}
+      ${s.mayPay && x.toHandIn.length ? `<button type="button" class="btn btn-sm" data-hand="${n}" aria-label="${esc(`Mark what ${x.name} paid handed in`)}">Mark handed in</button>` : ''}${s.mayPay && x.ready.length ? `<button type="button" class="btn btn-sm" data-pay="${n}" aria-label="${esc(`Mark ${x.name} paid back`)}">Mark paid back</button>` : ''}</div></li>`).join('')}</ul>` : '<p class="muted">Everyone is paid back.</p>'}
     ${back.length ? `<p class="muted small">${fmtMoney(sumOf(back, (p) => p.paid_back_amount))} paid back so far, for ${plural(back.length, 'purchase')}.</p>` : ''}</section>`;
 }
 
@@ -105,6 +112,10 @@ export function drawTrips(box, s) {
       <section><div class="ft-title"><h3>What was bought</h3><span class="muted">${list.length ? plural(list.length, 'purchase') : ''}</span></div>
       ${shown.length ? `<ul class="card ft-rows">${shown.map(row).join('')}</ul>` : `<p class="muted">Nothing yet. ${isOpen(trip) ? 'Everyone on the team finds "I bought something" in + Create, and on Today during the trip.' : ''}</p>`}</section></div>`;
     box.querySelectorAll('[data-pay]').forEach((b) => b.addEventListener('click', () => payBack(owedTo(list)[Number(b.dataset.pay)], trip, s)));
+    box.querySelectorAll('[data-hand]').forEach((b) => b.addEventListener('click', () => {
+      const x = owedTo(list)[Number(b.dataset.hand)];
+      askHandIn(x.toHandIn.map((p) => ({ id: p.id, number: p.number, description: p.what })), s, { title: `Mark what ${x.name} paid handed in?`, paid: x.toHandIn.map((p) => p.paid_on) });
+    }));
     box.querySelector('[data-receipts]')?.addEventListener('click', (e) => allReceipts(e.target.closest('button'), trip, list, s));
   }
   box.querySelectorAll('[data-new-trip]').forEach((b) => b.addEventListener('click', () => editTrip(null, s)));

@@ -368,5 +368,18 @@ await test('every field somebody says yes to is on the page', async () => {
   await t.does(lee, 'events_change_shift', { shift: shifts[0], action: 'cancel', reason: 'Late truck' });
   await no();
 });
+await test('removing a decision waits for the host\'s yes, with all its words on the page; changing it doesn\'t', async () => {
+  const id = (await one(`insert into ev_events (title, starts_at, ends_at, invite, host_id) values ('Pack meeting', now(), now() + interval '1 hour', '{"all": true}', $1) returning id`, [lee])).id;
+  const [d, other] = [await t.by(lee, 'ev_save_decision', null, id, 'We use M6 bolts'), await t.by(lee, 'ev_save_decision', null, id, 'Another')];
+  const left = async () => (await one('select count(*)::int c from ev_decisions where id = $1', [d.id])).c;
+  await t.does(lee, 'events_decision', { decision: d.id, text: 'We use M6 bolts everywhere' });
+  await t.refused(/people who run this event|no such decision/, mel, 'events_delete_decision', { decision: d.id });
+  await t.does(lee, 'events_delete_decision', { decision: d.id }, { other: { decision: other.id } });
+  assert.equal(await left(), 1);
+  assert.match(JSON.stringify((await t.waiting(lee))[0]), /We use M6 bolts everywhere/);
+  await t.confirm(lee);
+  assert.equal(await left(), 0);
+});
+
 await db.close();
 done();

@@ -129,6 +129,8 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       purchaseId: p?.id || null,
       description: r.title || 'Untitled request',
       number: r.request_number,
+      sentOn: p?.sent_on,   // 197: the day it went to the department; undefined where the database doesn't keep it
+      handedOn: r.handed_in_on,   // 197: the day what somebody paid for themself was handed in there
       amount: num(r.total),
       refunded,
       pay,   // '' for what the team ordered; else 'owed', 'back' (paid back), 'none' (the shop refunded it all) or 'card' (172: the team's card, so nobody is owed)
@@ -158,6 +160,7 @@ export function ledgerLines({ requests = [], purchases = [], field = '', season 
       refund: off(p) ? p.refund : null,
       refunded: round((num(p.amount) > 0 && byId.get(p.id) || 0) + named(p)),
       orderNumber: p.order_number || '',
+      sentOn: p.sent_on,
       date: String(p.purchased_on || '').slice(0, 10), // blank when not known (e.g. imported)
       sortDate: String(p.purchased_on || p.created_at || ''),
       notes: p.notes || '',
@@ -348,10 +351,11 @@ const stepVerb = (key) => (STANDARD_STEPS.find((x) => x.key === key)?.label === 
 /**
  * The step after the one a line is at: { key, label, onRequest }, or null when there's none. Hidden steps are skipped.
  * onRequest: a site request is ordered and received on the request itself (it records the date and ticket number).
- * 'paid_back' isn't a step of the department's: it's its own change to the request (149).
+ * 'paid_back' isn't a step of the department's: it's its own change to the request (149), and so is 'handed_in' before it (197), which can be skipped.
  */
 export function nextStep(l) {
   let key = '';
+  if (l.pay === 'owed' && l.handedOn === null) return { key: 'handed_in', label: 'Mark handed in', onRequest: false };
   if (l.pay === 'owed') return { key: 'paid_back', label: 'Mark paid back', onRequest: false };
   if (COMMITTED.has(l.status)) {
     const at = STEPS.findIndex((x) => x.key === l.status);
@@ -377,6 +381,8 @@ export function groupOf(l) {
   if (l.status === 'ordered') return 'way';
   return 'done';
 }
+/** Since when the department has it: the day it was sent, or its receipt was handed in (197). '' when it isn't there, or went before that was kept. */
+export const atDeptSince = (l) => (l.pay === 'owed' ? l.handedOn : groupOf(l) === 'dept' ? l.sentOn : '') || '';
 
 
 /** Funding: totals of expected and received, plus what the Sponsors board brought in (and has been promised). */

@@ -511,6 +511,13 @@ export const api = {
   async markPaidBack(id, on, amount) {
     return unwrap(await supabase.rpc('mark_paid_back', { p_id: id, p_on: on, p_amount: amount }));
   },
+  /** 197: what people paid for themselves was handed in to the department: all of them or none. */
+  async markHandedIn(ids, on) {
+    return unwrap(await supabase.rpc('mark_handed_in', { p_ids: ids, p_on: on }));
+  },
+  async undoHandedIn(ids) {
+    unwrap(await supabase.rpc('undo_handed_in', { p_ids: ids }));
+  },
   async undoPaidBack(id) {
     unwrap(await supabase.rpc('undo_paid_back', { p_id: id }));
   },
@@ -773,6 +780,10 @@ export const api = {
   /** Take it off the list, or (on = false) put it back as it was. */
   async removeSponsorPromise(id, on = true) {
     unwrap(await supabase.rpc('remove_sponsor_promise', { p_id: id, p_on: on }));
+  },
+  /** They were thanked for what came in (198), or (on = false) not after all. Nothing is sent to them. */
+  async sponsorThanked(id, on = true) {
+    unwrap(await supabase.rpc('sponsor_thanked', { p_id: id, p_on: on }));
   },
   // ---- Sponsor outreach (migration 027) ----
   /** Copy past sponsors' cards onto a season's board for a car. Returns how many were added. */

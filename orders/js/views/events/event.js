@@ -24,6 +24,8 @@ import { offerPush } from '../../../../shared/push.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { eventTile, eventFacts, memberFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
 import { lessonCard } from './lessons.js';
+import { hasDay, wants } from './dayRows.js';
+import { againIn, TRY_AGAIN } from '../../tryAgain.js';
 import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
@@ -42,6 +44,7 @@ const LOG_WORDS = {
   created: 'created the event', edited: 'edited the event', joined_link: 'joined by the invite link', link_reset: 'made a new invite link', cancelled: 'cancelled the event', uncancelled: 'brought the event back',
   checkin_opened: 'opened check-in', checkin_closed: 'closed check-in', checked_in: 'checked in', check_in_undone: 'undid the check-in of',
   check_in_restored: 'put back the check-in of', excused: 'excused', unexcused: 'took back the excuse of', marked_late: 'marked late:', marked_on_time: 'marked on time:',
+  decided: 'wrote down a decision', decision_changed: 'changed a decision', decision_removed: 'removed a decision',
   lesson: 'wrote what to do differently next time', lesson_cleared: 'cleared what to do differently next time',
 };
 
@@ -141,8 +144,9 @@ export async function renderEvent(el, ctx) {
   const lead = host || seesAll();
   // whoever sees every answer doesn't need the short list; the page opens without it when it can't be read
   const asksGoing = !lead && e.kind !== 'shift' && e.ask_rsvp && Number(ctx.config.schemaVersion) >= GOING_SINCE && ['upcoming', 'now'].includes(phase(e));
-  const [invitees, rsvps, attendance, log, going] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : [],
-    asksGoing ? ev.going(id).catch(() => null) : null]);
+  const hasWork = hasDay(b) && e.kind !== 'shift';
+  const [invitees, rsvps, attendance, log, going, day] = await Promise.all([ev.invitees(id), ev.rsvps(id), ev.attendance(id), lead && tab === 'log' ? ev.log(id) : [],
+    asksGoing ? ev.going(id).catch(() => null) : null, hasWork ? ev.work(id).catch((err) => (console.error(err), null)) : null]);
   const myInvite = invitees.find((i) => i.user_id === me);
   const myRsvp = rsvps.find((r) => r.user_id === me) || null;
   const myAtt = attendance.find((a) => a.user_id === me);
@@ -197,6 +201,7 @@ export async function renderEvent(el, ctx) {
       ${coming ? '' : notes}
       ${myBlock}
     </section>` : ''}
+    <div data-event-day></div>
     <div data-event-lesson></div>
     ${host && !shift && e.invite?.link && !e.cancelled_at && p !== 'over' ? linkBox('event', id) : ''}
     ${lead ? `<nav class="page-tabs" aria-label="This event"><a href="${eventHref(id)}" class="${tab !== 'log' ? 'active' : ''}">Attendance</a><a href="${eventHref(id, 'log')}" class="${tab === 'log' ? 'active' : ''}">Log</a></nav>
@@ -224,7 +229,8 @@ export async function renderEvent(el, ctx) {
   // 080: slides, sign-up sheets, photos (the shared files & links of every app); the people running it add them
   renderAttachments(el.querySelector('[data-event-files]'), { kind: 'event', ownerId: e.id, framed: true, canEdit: host,
     hint: 'Add slides, a sign-up sheet or photos' }).catch(() => {});
-  relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'event', refId: e.id });   // the shared Related panel
+  if (hasWork) dayCards(el.querySelector('[data-event-day]'), { b, e, day, host, early, invitees });
+  relatedPanel(el.querySelector('[data-projects-card]'), { kind: 'event', refId: e.id, skip: [...(day?.work || []), ...(day?.jobs || [])].map((i) => i.id) });   // the shared Related panel
   // 082: comments, with @mentions (the shared Activity feed), for everyone who can see the event
   activityFeed(el.querySelector('[data-event-comments]'), { kind: 'event', id: e.id, title: 'Comments' });
   if (host) bindHostActions(el, e, ctx);
@@ -232,6 +238,18 @@ export async function renderEvent(el, ctx) {
   const box = el.querySelector('[data-lead]');
   if (tab === 'log') return void (box.innerHTML = logHtml(b, log));
   attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx });
+}
+
+/** Jobs for this day and What we agreed: read with the page. When they didn't come, it says so. */
+async function dayCards(box, { b, e, day, host, early, invitees }) {
+  if (!day) {
+    againIn(box, async () => { const now = await ev.work(e.id).catch(() => null); if (now) dayCards(box, { b, e, day: now, host, early, invitees }); });
+    return void (box.innerHTML = `<section class="card"><p class="muted small" role="alert">The work of this event couldn't be loaded. ${TRY_AGAIN}</p></section>`);
+  }
+  box.innerHTML = '<div data-jobs-box></div><div data-agreed-box></div>';
+  const [{ jobsCard }, { agreedCard }] = await Promise.all([import('./jobs.js'), import('./agreed.js')]);
+  jobsCard(box.querySelector('[data-jobs-box]'), { b, e, day, writes: host && ['upcoming', 'now'].includes(phase(e)) && wants(b, e, 'jobs') });
+  await agreedCard(box.querySelector('[data-agreed-box]'), { b, e, day, invited: invitees.map((i) => i.user_id), writes: host && !e.cancelled_at && !early && wants(b, e, 'agreed') });
 }
 
 function bindHostActions(el, e, ctx) {

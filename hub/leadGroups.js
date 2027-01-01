@@ -1,5 +1,5 @@
 /**
- * Home, above "Waiting on you": one line for each group you lead, with how much there is to review, late and free to take. Each
+ * Home, above "Waiting on you": one line for each group you lead, with how much there is to review, late, stuck and free to take. Each
  * number opens the list it counted; what is zero isn't there, and a group with nothing has no line.
  *
  * Who leads a group: the side menu's own groups (shared/my-groups.js) know it, by the site's rights. The numbers are pm_counts
@@ -11,8 +11,8 @@ import { kindTile } from '../shared/look.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** The list's button, and the words after the number. */
-const SHOWN = [['review', 'to review'], ['late', 'late'], ['noowner', 'free to take']];
-const AT_ONCE = 4;   // groups in one question: pm_counts takes 12 conditions
+const SHOWN = [['review', 'to review'], ['late', 'late'], ['blocked', 'stuck'], ['noowner', 'free to take']];
+const AT_ONCE = 3;   // groups in one question: pm_counts takes 12 conditions
 
 const rows = async (query) => {
   const { data, error } = await query;

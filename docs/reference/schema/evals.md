@@ -111,7 +111,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_restore(deletion uuid)` → uuid · 174:376 · needs `evals.assign`
 - `eval_rule_check(type text)` → jsonb · 174:409 · needs `evals.types` / `evals.assign`
 - `eval_save(id uuid, p jsonb)` → uuid · 036:680 · The CE's eval: same as 028/030, but self-evals are changed only by their member, and an eval made from a self…
-- `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053
+- `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053, changed later
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
 - `eval_self_submit(id uuid, submit bool)` → void · 036:969
 - `eval_set_status(id uuid, status text)` → void · 150:37 · 036's, with the keeper: may share it and stop sharing it, never take it back to a draft.

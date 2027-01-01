@@ -108,3 +108,35 @@ test('promises: add, tick off, undo, see what is late, and take the open ones to
   await expect(box.getByRole('button')).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test('something came in: thank them from the page or the Inbox, and take it back (198)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await watch(page);
+  await undoStays(page);
+  await signUp(page, { name: 'Bea Coordinator', email: 'bea-thanks@ufl.edu', password: 'fake-only-thanks-pass-1' }, ['member', 'coordinator']);
+  const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season, amount, contact_name, contact_email, owner_id) select 'Magnolia Plastics', 'committed', '2026-2027', 1500, 'Priya Raman', 'priya@example.com', id from profiles where email = 'bea-thanks@ufl.edu' returning id`);
+  await sql(page, `update sponsor_cards set stage = 'received', received_on = os_today() - 3 where id = '${id}'`);
+  await open(page, '/inbox/', '.os-inbox-row');
+  const line = page.locator('.os-inbox-row', { hasText: 'Thank Magnolia Plastics' });
+  await expect(line).toContainText('$1,500 came in 3 days ago');
+  await line.click();
+  await page.getByRole('link', { name: 'Open the sponsor' }).click();
+  const next = page.locator('.sp-next [data-next]');
+  await expect(next).toContainText('Thank Priya Raman');
+  await expect(next).toContainText('$1,500 came in 3 days ago');
+  await expect(next.getByRole('link', { name: 'priya@example.com' })).toBeVisible();
+  await expect(page.locator('.sp-page .btn-primary:visible, .sp-head .btn-primary:visible')).toHaveCount(1);
+  await next.getByRole('button', { name: 'Mark thanked' }).click();
+  await expect(next).toHaveCount(0);
+  await expect(page.locator('.sp-way [aria-current]')).toContainText('Thanked');
+  await page.locator('.os-toast-undo').click();
+  await expect(next).toContainText('Thank Priya Raman');
+  // what we still owe them comes first: then that is the orange one
+  await sql(page, `insert into sponsor_promises (card_id, what, due_on) values ('${id}', 'Logo on the car', os_today() - 5)`);
+  await open(page, `/sponsors/#/sponsors/${id}`, '#sp-promised');
+  await page.reload();
+  await expect(next).toContainText('We still owe them: Logo on the car');
+  await expect(page.locator('.sp-next .sp-plain')).toContainText('Thank Priya Raman');
+  await page.locator('.sp-plain').getByRole('button', { name: 'Mark thanked' }).click();
+  await expect(page.locator('.sp-plain')).toHaveCount(0);
+});

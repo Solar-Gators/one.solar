@@ -8,8 +8,9 @@
  * (V8c: move, assign, change parent, flag as blocked, copy link, relate, archive), and "Stand-up" walks the board one
  * person at a time (V9).
  */
-import { esc, askText } from '../../ui.js';
+import { esc } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
+import { askStuck, saveStuck } from '../../easyMoves.js';
 import { touched } from '../../../../shared/half-filled.js';
 import { pm } from '../../projects/api.js';
 import { holdsValue, isProcess, boardColumns, moveTo, movesFor, rankBetween, PRIORITIES } from '../../projects/core.js';
@@ -249,9 +250,9 @@ export async function renderBoard(el, scope) {
       entries.push(i.blocked
         ? { label: 'Clear the blocked flag', run: async () => (await attempt(() => pm.updateItem(i.id, null, { blocked: false, blocked_reason: '' }), `${i.key} isn't blocked now.`)) && scope.rerender() }
         : { label: 'Flag as blocked…', run: async () => {
-          const why = await askText({ title: `Flag ${i.key} as blocked`, label: 'What\'s holding it up? (optional)', ok: 'Flag it', required: false, multiline: true });
-          if (why === null) return;
-          (await attempt(() => pm.updateItem(i.id, null, { blocked: true, blocked_reason: why.trim() }), `${i.key} is flagged as blocked.`)) && scope.rerender();
+          const said = await askStuck(pm.rpc, i, { title: `Flag ${i.key} as blocked`, label: 'What\'s holding it up? (optional)', ok: 'Flag it', required: false, multiline: true });
+          if (!said) return;
+          (await attempt(() => saveStuck(pm.rpc, i.id, said), `${i.key} is flagged as blocked.`)) && scope.rerender();
         } });
       entries.push({ label: 'Add a related item', run: async () => (await refDialog(i, 'item')) && toast(`Related to ${i.key}.`) });
     }

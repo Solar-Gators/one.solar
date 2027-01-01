@@ -513,7 +513,8 @@ await test('the website and the database have the same kinds, texts and words', 
   const { EVENTS, PUSH_TEXTS } = new Function(`${lists}; return { EVENTS, PUSH_TEXTS };`)();
   const sorted = (list) => [...list].sort();
   assert.deepEqual(sorted(Object.keys(PUSH_TEXTS)), sorted(KINDS));
-  assert.deepEqual(sorted(EVENTS.map((e) => e.key)), sorted(KINDS), 'every kind of message has a push box');
+  assert.deepEqual(sorted(EVENTS.filter((e) => !e.noPush).map((e) => e.key)), sorted(KINDS), 'every kind of message has a push box');
+  assert.deepEqual(EVENTS.filter((e) => e.noPush).map((e) => e.key), ['sgaa_joined'], 'only the one to somebody who isn\'t on the team');
   for (const k of same) assert.deepEqual({ ...PUSH_TEXTS[k.event], words: sorted(PUSH_TEXTS[k.event].words) }, { title: k.title, body: k.body, words: sorted(k.words) }, k.event);
 });
 
