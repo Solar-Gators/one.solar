@@ -14,12 +14,14 @@ import { openPicker } from './projects/pick.js';
 import { saved, typed } from '../keepTyping.js';
 import { renderRoleNotes, notesHref } from './roleNotes.js';
 import { ask } from '../../../shared/ask.js';
+import { pushHere, turnOffHere, turnOnHere } from '../../../shared/push.js';
+import { device, deviceName, howTo, stepsHtml, installApp, canInstall, thisOne, unblock } from '../../../shared/install.js';
 import { maySignOut } from '../../../shared/forget.js';
 import { mayUseAi } from './ai/core.js';
 import { againIn, loadError } from '../tryAgain.js';
 
 /** Messages that also sit in the Inbox, under Waiting on you, until they're done (my_inbox): that can't be turned off. */
-const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule'];
+const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'event_invite', 'event_schedule', 'event_poll'];
 /** 113: messages that are also an update in the Inbox unless you say no, and which of them are, when it isn't all. Kept in notify_events as "inbox". */
 const INBOX_CHOICE = { approved: '', ordered: '', rejected: '', cancelled: '', received: '', request_update: "when it's rejected, cancelled or arrives", sponsor_update: "when you're made the lead" };
 /** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
@@ -86,9 +88,10 @@ export function myEvents(config) {
     orders({ key: 'items_changed', mine: 'The Treasurer changed the items on your request (e.g. something was out of stock)' }),
     orders({ key: 'request_update', mine: 'A request you watch changes status' }),
     (auth.can('projects.view') || auth.can('projects.create') || auth.can('projects.manage')) && { app: 'Workbench', key: 'project_update', mine: 'All Workbench messages' },
-    { app: 'Events', key: 'event_invite', mine: "You're invited to an event or a \"Find a time\" poll, or an event is cancelled", onByDefault: ['email'] },
+    { app: 'Events', key: 'event_invite', mine: "You're invited to an event, or an event is moved or cancelled", onByDefault: ['email'] },
     Number(config.schemaVersion) >= 153 && { app: 'Events', key: 'event_reminder', mine: 'An event you\'re invited to starts in an hour (when its host asked for reminders)', onByDefault: ['email', 'teams'] },
     { app: 'Events', key: 'event_schedule', mine: 'You were put on a shift, or a shift you signed up for changed', onByDefault: ['email'] },
+    config.notifications?.push && { app: 'Events', key: 'event_poll', mine: 'Someone asks when you\'re free, or a time was picked', onByDefault: ['email'] },
     (auth.can('sponsors.view') || auth.can('sponsors.edit')) && { app: 'Sponsors', key: 'sponsor_update', mine: "You're made the lead for a sponsor, or a card you watch moves or gets a note" },
     { app: 'Solar Evals', key: 'eval_update', mine: "Someone submits a self-eval to you, you're asked for input on an eval, or your own eval / eval meeting is ready" },
   ].filter(Boolean);
@@ -210,6 +213,7 @@ export async function renderAccount(el, { config, params, rerender }) {
         <p class="muted small">${notify.enabled
           ? `Email and Teams messages go to <strong>${esc(user.email)}</strong>. Untick anything you don't want; changes save right away.`
           : 'Email and Teams messages are turned off for the whole team right now. Your choices here apply once they are turned on.'}</p>
+        <div id="push-devices" data-spot="push" hidden></div>
         <div id="notify-table"></div>
         <div id="notify-errors"></div>
         <p class="muted small" id="notify-saved" hidden>Saved.</p>
@@ -272,7 +276,10 @@ export async function renderAccount(el, { config, params, rerender }) {
   });
 
   // ---- Notifications: an overall switch per channel, then one row per event ----
-  const CHANNELS = [['email', 'Email', 'notify_email'], ['teams', 'Teams', 'notify_teams']];
+  // Push (189) once an Admin turned it on for the team; an Admin sees it before that, to try it.
+  const push = notify.push && !auth.isGuest && !auth.isFormer && (notify.enabled && notify.push.on || auth.can('site.admin'));
+  const CHANNELS = [['email', 'Email', 'notify_email'], ['teams', 'Teams', 'notify_teams'], push && ['push', 'Push', 'notify_push']].filter(Boolean);
+  const WAYS = push ? 'Email, Teams and push' : 'Email and Teams';
   const choices = structuredClone(user.notify_events || {});
   const events = myEvents(config);
   const teamOn = (ev, ch) => {
@@ -288,8 +295,8 @@ export async function renderAccount(el, { config, params, rerender }) {
     const none = !CHANNELS.some(([ch, , col]) => teamOn('project_update', ch) && mineOn('project_update', ch) && user[col] !== false);
     return WORKBENCH.map(([k, label]) => `<tr class="notify-sub"><td>${esc(label)}</td>
       <td class="center"><input type="checkbox" data-wb="${k}" data-where="inapp" aria-label="Inbox: ${esc(label)}" ${wbOn(k, 'inapp') ? 'checked' : ''}></td>
-      <td class="center" colspan="${CHANNELS.length}"><input type="checkbox" data-wb="${k}" data-where="email" aria-label="Email and Teams: ${esc(label)}" ${wbOn(k, 'email') ? 'checked' : ''}
-        ${none ? 'disabled title="Workbench messages are off for email and Teams"' : ''}></td></tr>`).join('');
+      <td class="center" colspan="${CHANNELS.length}"><input type="checkbox" data-wb="${k}" data-where="email" aria-label="${WAYS}: ${esc(label)}" ${wbOn(k, 'email') ? 'checked' : ''}
+        ${none ? `disabled title="Workbench messages are off for ${WAYS.toLowerCase().replace('teams', 'Teams')}"` : ''}></td></tr>`).join('');
   };
   const drawNotify = () => {
     const box = (checked, attrs, disabled, title = '') =>
@@ -329,7 +336,13 @@ export async function renderAccount(el, { config, params, rerender }) {
   };
   el.querySelector('#notify-table').addEventListener('change', async (e) => {
     const t = e.target;
-    if (t.dataset.all) {
+    if (t.dataset.all === 'push') {
+      await saveNow(async () => {
+        await api.updateMyPush(t.checked);
+        user.notify_push = t.checked;
+      });
+      drawNotify();
+    } else if (t.dataset.all) {
       const email = el.querySelector('[data-all="email"]').checked;
       const teams = el.querySelector('[data-all="teams"]').checked;
       await saveNow(async () => {
@@ -354,6 +367,7 @@ export async function renderAccount(el, { config, params, rerender }) {
     }
   });
   drawNotify();
+  if (push) pushCard(el.querySelector('#push-devices'), notify);
   el.querySelector('#hours-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = e.target.hours.value;
@@ -374,6 +388,52 @@ export async function renderAccount(el, { config, params, rerender }) {
   });
 
   el.querySelector('#sign-out').addEventListener('click', async () => { if (await maySignOut()) await auth.signOut(); });
+}
+
+/** "Phones and computers": this device first, with what it needs to get push notifications here, then the others (189). */
+async function pushCard(box, notify) {
+  box.hidden = false;
+  const say = (text) => { box.querySelector('[role="status"]').textContent = text; };
+  const draw = async () => {
+    let s;
+    try { s = await pushHere(); } catch (err) {
+      againIn(box, draw);
+      box.innerHTML = `<h3>Push notifications</h3>${loadError(err, 'your phones and computers')}`;
+      return;
+    }
+    const d = device(), One = thisOne(d).replace('t', 'T');
+    const row = (name, line, button = '') => `<li><div><strong>${esc(name)}</strong><div class="muted small">${line}</div></div>${button}</li>`;
+    const here = s.here ? row(One, `${esc(s.here.name)}, since ${fmtDate(s.here.since)}${s.blocked ? `. ${esc(unblock(d))}` : ''}`, '<button type="button" class="btn" data-push-off>Turn off</button>')
+      : s.blocked ? row(One, esc(unblock(d)))
+        : s.needs === 'browser' ? row(One, 'This browser can\'t show push notifications. Chrome, Edge, Firefox and Safari can.')
+          : s.needs ? '' : row(One, esc(deviceName(d)), '<button type="button" class="btn btn-primary" data-push-on>Turn on</button>');
+    const how = howTo(d);
+    box.innerHTML = `<h3>Push notifications</h3>
+      ${notify.enabled && notify.push.on ? '' : '<p class="muted small">Only Admins see this until push notifications are turned on for the team (<a href="../admin/#/admin/notifications">Admin, Notifications</a>). You can turn it on here and send yourself a test there.</p>'}
+      ${s.needs === 'app' ? `<p>On an ${d.ipad ? 'iPad' : 'iPhone'} they only work from the app on your Home Screen${d.old ? ', with iOS 16.4 or newer' : ''}:</p>${stepsHtml(how)}${how.way === 'steps' ? '<p class="muted small">Then come back here in the app and turn them on.</p>' : ''}` : ''}
+      <ul class="push-list">${here}${s.devices.filter((x) => !x.here).map((x) => row(x.name, `since ${fmtDate(x.since)}`, `<button type="button" class="btn" data-push-remove="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">Remove</button>`)).join('')}</ul>
+      ${s.needs !== 'app' && canInstall() ? '<button type="button" class="btn btn-ghost" data-get-app>Get the app</button>' : ''}
+      <p class="muted small" role="status"></p>`;
+  };
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.getApp !== undefined) return installApp();
+    b.disabled = true;
+    try {
+      let said = '';
+      if (b.dataset.pushOn !== undefined) said = await turnOnHere() === 'on' ? 'On. Below you choose what you get.' : 'Your browser was told no, so nothing changed.';
+      else if (b.dataset.pushOff !== undefined) { await turnOffHere(); said = 'Off on this one.'; }
+      else if (b.dataset.pushRemove) { await api.removePushDevice(b.dataset.pushRemove); said = 'Removed.'; }
+      else return;
+      await draw();
+      say(said);
+    } catch (err) {
+      b.disabled = false;
+      say(err.message);
+    }
+  });
+  await draw();
 }
 
 /** Landing page after clicking a password-reset email link. */

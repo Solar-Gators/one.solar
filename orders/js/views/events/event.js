@@ -20,6 +20,7 @@ import { teamDay } from '../../events/slots.js';
 import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingChip, inviteWords, personName,
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp } from './home.js';
+import { offerPush } from '../../../../shared/push.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { eventTile, eventFacts, memberFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
 import { lessonCard } from './lessons.js';
@@ -202,7 +203,10 @@ export async function renderEvent(el, ctx) {
     <div class="card" data-event-comments${coming.includes(' data-next') ? ' data-white' : ''}></div>
     <div data-projects-card></div>`;
 
-  bindRsvp(el, () => myRsvp, () => ctx.rerender());
+  bindRsvp(el, () => myRsvp, async (answer) => {
+    await ctx.rerender();
+    if (answer === 'yes') offerPush(() => document.querySelector('[data-coming-card]'), { team: ctx.config.notifications, event: 'event_reminder' });
+  });
   el.querySelector('[data-more-going]')?.addEventListener('click', (x) => {
     const hidden = el.querySelectorAll('[data-going] li[hidden]');
     hidden.forEach((li) => (li.hidden = false));

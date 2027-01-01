@@ -5,6 +5,7 @@
  *   node tests/push.test.mjs
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 import { pushAddress, pushLocked, pushMessage, pushSigned, newPushKeys, sendPush, sendPushes } from '../supabase/functions/send-notifications/index.ts';
 
@@ -51,6 +52,7 @@ const by = (uid, fn, ...args) => as(uid, async () => (await db.query(`select pub
 const one = async (sql, ...args) => (await db.query(sql, args)).rows[0];
 const from = (min) => new Date(Date.now() + min * 60000).toISOString();
 const KINDS = (await db.query('select event from push_kinds() where event <> \'test\'')).rows.map((r) => r.event);
+const same = (await db.query("select event, title, body, words from push_kinds() where event <> 'test'")).rows;
 const all = (on) => Object.fromEntries(KINDS.map((k) => [k, { email: false, teams: false, push: on }]));
 const team = (push = true, events = all(true), more = {}) => db.query(`insert into app_settings (key, value) values ('notifications', $1) on conflict (key) do update set value = excluded.value`, [{ enabled: true, approvalDelayMinutes: 0, push: { on: push }, events, ...more }]);
 const KEY = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', AUTH = 'BTBZMqHH6r4Tts7J_aSIgg';
@@ -263,7 +265,7 @@ await test('requests: to approve, and several at once as one; no amount, reason 
   const again = await claim();
   assert.equal(pushMessage(again).title, '2 requests need your approval');
   await db.query('select finish_push($1, true)', [again.id]);
-  rows = (await db.query('select status, count(*)::int as n from notification_outbox where event = 'submitted' group by status order by status')).rows;
+  rows = (await db.query('select status, count(*)::int as n from notification_outbox where event = \'submitted\' group by status order by status')).rows;
   assert.deepEqual(rows, [{ status: 'cancelled', n: 1 }, { status: 'sent', n: 2 }]);
   await clean();
   await device(chief, 'c1');
@@ -430,6 +432,17 @@ await test('a whole run: the key is made once, the message arrives, a dead devic
   await sendPushes(async (p) => { throw new Error(`${p}: 404 {"code":"PGRST202"}`); }, {}, old, Date.now() + 5000, () => assert.fail('called'));
   assert.deepEqual(old, { sent: 0, teams: 0, failed: 0, errors: [] });
   await clean();
+});
+
+await test('the website and the database have the same kinds, texts and words', async () => {
+  // only the lists: the rest of workflow.js needs a browser
+  const src = readFileSync(new URL('../orders/js/workflow.js', import.meta.url), 'utf8');
+  const lists = src.slice(src.indexOf('export const EVENTS'), src.indexOf('export const PLACEHOLDERS')).replaceAll('export const', 'const');
+  const { EVENTS, PUSH_TEXTS } = new Function(`${lists}; return { EVENTS, PUSH_TEXTS };`)();
+  const sorted = (list) => [...list].sort();
+  assert.deepEqual(sorted(Object.keys(PUSH_TEXTS)), sorted(KINDS));
+  assert.deepEqual(sorted(EVENTS.map((e) => e.key)), sorted(KINDS), 'every kind of message has a push box');
+  for (const k of same) assert.deepEqual({ ...PUSH_TEXTS[k.event], words: sorted(PUSH_TEXTS[k.event].words) }, { title: k.title, body: k.body, words: sorted(k.words) }, k.event);
 });
 
 console.log(`${passed} passed`);

@@ -51,6 +51,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
+import { startPush } from '../shared/push.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const APPS = (appList.APPS || []).filter((a) => a.access !== 'nobody');
@@ -127,6 +128,7 @@ async function loadMe() {
   inboxFailed = todayFailed = false;
   if (!me.user) return;
   pageFor(me.user.id);
+  startPush(sb, me.user.id);
   const [{ data: profile }, { data: roles, error: noRoles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
     sb.from('profile_roles').select('role').eq('user_id', me.user.id),

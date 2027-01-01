@@ -414,7 +414,7 @@ button.account-link::after { content: "▾"; font-size: 12px; color: var(--muted
 }
 .account-pop a:hover, .account-pop button:hover { background: var(--surface-2); }
 .account-pop button { color: var(--red); }
-.account-pop #menu-install { color: inherit; }
+.account-pop #menu-install, .account-pop [data-install] { color: inherit; }
 
 .nav { flex: 1; }
 
@@ -537,6 +537,14 @@ dialog::backdrop { background: #0b254566; }
 .ask-words > :last-child { margin-bottom: 0; }
 .ask-dialog input, .ask-dialog textarea { width: 100%; }
 .ask-error:not(:empty) { margin-top: 4px; color: var(--st-danger-fg); font-size: var(--fs-sm); }
+/* Get the app (install.js): the steps, each with a drawing of what to look for. Also in My account on an iPhone. */
+.get-steps { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 12px; }
+.get-steps li { display: flex; align-items: center; gap: 14px; line-height: 1.45; }
+.get-pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: var(--surface-2); color: var(--navy); }
+.get-pic svg { width: 36px; height: 36px; }
+/* Asked once: push notifications on this phone or computer (push.js). */
+.push-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 12px 0; }
+.push-ask-do { display: flex; flex-wrap: wrap; gap: 8px; }
 .ask-dialog .btn-danger, .ask-dialog .btn-danger:hover { background: #b42318; border-color: #b42318; color: #fff; }
 .ask-dialog .btn-danger:hover { background: #8f1c13; }
 @media (max-width: 640px) { .ask-dialog .form-actions .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; } }

@@ -32,8 +32,8 @@ const ORG = ['settings.edit', 'inventory.manage'];
 
 export const SETTINGS = [
   // ---- your own (My account): everyone on the team, always offered before the team's ----
-  { id: 'my-notifications', name: 'Your own notifications', line: 'Which emails and Teams messages you get yourself', group: 'yours', app: 'My account', href: 'account/#/account', spot: 'notify-table',
-    words: ['stop emails', 'stop getting emails', 'turn off emails', 'too many emails', 'unsubscribe', 'mute', 'my notifications', 'teams messages', 'alerts', 'reminders', 'email me'] },
+  { id: 'my-notifications', name: 'Your own notifications', line: 'Which emails, Teams and push messages you get', group: 'yours', app: 'My account', href: 'account/#/account', spot: 'notify-table',
+    words: ['stop emails', 'stop getting emails', 'turn off emails', 'too many emails', 'unsubscribe', 'mute', 'my notifications', 'teams messages', 'alerts', 'reminders', 'email me', 'push notifications', 'get the app', 'my devices'] },
   { id: 'my-profile', name: 'Your name', line: 'The name people see', group: 'yours', app: 'My account', href: 'account/#/account', spot: 'profile-form',
     words: ['change my name', 'profile', 'rename me', 'my account', 'nickname'] },
   { id: 'my-email', name: 'Your email address', line: 'The address you sign in with', group: 'yours', app: 'My account', href: 'account/#/account', spot: 'email',
@@ -85,10 +85,11 @@ export const SETTINGS = [
     words: ['car', 'cars', 'new car', 'add a car', 'vehicle', 'next car', 'which car'] },
 
   // ---- Look & messages ----
-  { id: 'notifications', name: 'Notifications', line: 'Which emails and Teams messages go out', group: 'look', app: 'Admin', href: 'admin/#/admin/notifications', need: ['site.admin'],
+  { id: 'notifications', name: 'Notifications', line: 'Which emails, Teams messages and push notifications go out', group: 'look', app: 'Admin', href: 'admin/#/admin/notifications', need: ['site.admin'],
     shows: [{ name: 'My account', href: 'account/#/account?spot=notify-table' }, { name: 'Inbox', href: 'inbox/' }],
-    words: ['message wording', 'teams message', 'wording of an email', 'email', 'emails', 'mail', 'teams', 'teams messages', 'messages', 'alerts', 'reminders'],
+    words: ['message wording', 'teams message', 'wording of an email', 'email', 'emails', 'mail', 'teams', 'teams messages', 'messages', 'alerts', 'reminders', 'push', 'push notifications'],
     spots: [
+      { line: 'Turn push notifications on or off for the team', spot: 'n-push', words: ['push', 'push for everyone'] },
       { line: 'Turn all emails and Teams messages on or off', spot: 'n-enabled', words: ['stop emails', 'stop all emails', 'turn off emails for everyone', 'pause messages', 'silence'] },
       { line: 'How long to wait before "needs your approval"', spot: 'n-delay', words: ['delay', 'wait before sending', 'approval email late'] },
       { line: 'Which message goes out when, and how it is worded', spot: 'events', words: ['email wording', 'change the text of an email', 'message text', 'approved email', 'template'] },

@@ -738,7 +738,8 @@ function sheetTab(box, data, ctx) {
       const st = r.commitment?.status;
       toast(st === 'waitlisted' ? `You're on the waitlist (#${r.commitment.waitlist_pos}). You'll get the place if one opens.` : st === 'requested' ? 'Signed up: the organizers approve it.' : 'You\'re on it');
       if (r.conflicts?.length) toast(`Heads up: you're also on ${r.conflicts.map((c) => c.title).join(', ')} then.`, 'bad');
-      return reload();
+      await reload();
+      return offerPush(() => document.querySelector('.page-header'), { team: ctx.config.notifications, event: 'event_schedule', what: 'Hear when this shift changes on' });
     }
     const id = (k) => e.target.closest(`[data-${k}]`)?.dataset[k.replace(/-(\w)/g, (_, c) => c.toUpperCase())];
     if (id('confirm') && (await attempt(() => ev.answerAssignment(id('confirm'), true), 'Confirmed'))) return reload();

@@ -39,9 +39,12 @@ export async function maySignOut() {
 }
 export function forgetPerson() {
   forgetDrafts();
+  const push = notMineAnyMore();
   clear(...LISTS, PERSON);
-  return clearBought();
+  return Promise.all([clearBought(), push]);
 }
+/** Push notifications (189) stop on this browser. push.js is only fetched where they were on. */
+const notMineAnyMore = async () => { try { if (localStorage.getItem('onesolar-push')) await (await import('./push.js')).forgetPush(); } catch { /* the device goes by itself once a message can't reach it */ } };
 /** May something of this person's still be written down here? Not once they signed out or somebody else is here. */
 export const isHere = (uid) => { try { return localStorage.getItem(PERSON) === uid; } catch { return false; } };
 

@@ -3244,9 +3244,9 @@
   "returns": "uuid",
   "anon": false
  },
- "push_kinds": {
-  "args": "",
-  "returns": "TABLE(event text, title text, body text, words text[])",
+ "push_kind": {
+  "args": "p_event text",
+  "returns": "jsonb",
   "anon": false
  },
  "push_no_thanks": {
