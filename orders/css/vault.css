@@ -10,10 +10,8 @@
 .vault-path [aria-current] { font-weight: var(--fw-semibold); }
 .vault-path select { border: 0; background-color: transparent; width: auto; font-weight: var(--fw-semibold); }
 .vault-bar input[type="search"] { width: 220px; flex: none; }
-.vault-modes { display: inline-flex; flex: none; }
-.vault-modes .btn:first-child { border-radius: var(--r) 0 0 var(--r); }
-.vault-modes .btn:last-child { border-radius: 0 var(--r) var(--r) 0; margin-left: -1px; }
-.vault-modes .is-on { background: var(--st-info-bg); color: var(--st-info-fg); }
+.vault-modes { flex: none; margin: 0; }
+.vault-modes button { padding: 5px 12px; font-size: var(--fs-base); }
 
 .vault-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .vault-side { width: var(--side); flex: none; overflow: auto; padding: 6px 0 20px; background: var(--surface-2); }
@@ -91,7 +89,7 @@
 .vault-stage { position: relative; flex: 1; min-height: 0; }
 .vault-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; }
 .vault-tools { position: absolute; right: 12px; top: 12px; z-index: 5; display: flex; gap: 6px; }
-.vault-tools .head-more > summary { border: 1px solid var(--border-strong, var(--border)); background: var(--surface); }
+.vault-tools .head-more > summary { border: 1px solid var(--control-border); background: var(--surface); }
 .vault-tools [aria-pressed="true"] { background: var(--st-info-bg); color: var(--st-info-fg); }
 .vault-tip { position: absolute; padding: 4px 9px; border-radius: var(--r); background: var(--navy); color: var(--surface); font-size: var(--fs-sm); pointer-events: none; max-width: 260px; }
 [data-weather] { margin-left: 8px; color: var(--muted); }
@@ -131,7 +129,7 @@ button.vault-around-line { cursor: pointer; }
 .vault-around-rows > a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vault-around-rows small { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; color: var(--muted); font-size: var(--fs-sm); }
 .vault-around-rows small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vault-around-rows > .vault-around-all { display: inline-flex; min-height: 34px; color: var(--link, var(--blue)); }
+.vault-around-rows > .vault-around-all { display: inline-flex; min-height: 34px; color: var(--blue); }
 .vault-around-rows > .vault-around-all:hover { text-decoration: underline; }
 .vault-around-rows > p { margin: 0; padding: 6px 14px 4px 62px; font-size: var(--fs-sm); }
 .vault-around-up { margin: 14px; }

@@ -276,7 +276,7 @@ function applyTheme() {
   const pref = themePref();
   const dark = pref === 'dark' || (pref === 'auto' && darkQuery.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#06182f' : '#ffffff';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#14171b' : '#ffffff';
   document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === pref)));
   applyBranding();
 }

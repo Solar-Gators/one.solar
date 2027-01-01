@@ -470,7 +470,7 @@ export async function renderDisplay(el, ctx) {
   const [key, , view] = DISPLAY_SECTIONS.find((s) => s[0] === ctx.params.id) || DISPLAY_SECTIONS[0];
   el.innerHTML = `
     ${adminHeader(key)}
-    <nav class="segmented" aria-label="Section">${DISPLAY_SECTIONS.map(([k, label]) => `<a href="#/settings/display/${k}" ${k === key ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
+    <nav class="fin-tabs" aria-label="Section">${DISPLAY_SECTIONS.map(([k, label]) => `<a href="#/settings/display/${k}" ${k === key ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
     <div id="display-body"></div>`;
   await view()(el.querySelector('#display-body'), { ...ctx, embedded: true });
 }

@@ -76,7 +76,7 @@
 .gw-how { position: relative; }
 .gw-how > button { display: flex; align-items: center; gap: 7px; height: 46px; padding: 0 13px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--cyan); font-size: .82rem; box-shadow: 0 4px 14px rgba(11, 37, 69, .16); }
 .gw-how > button:hover { border-color: var(--uf-orange); }
-.gw-how > button i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .68rem/1 system-ui, sans-serif; }
+.gw-how > button i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 .68rem/1 Inter, system-ui, sans-serif; }
 .gw-how section { position: absolute; right: 0; bottom: 54px; width: 340px; max-width: calc(100vw - 24px); padding: 16px 18px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); font-size: .86rem; }
 .gw-how h2 { margin: 0 0 10px; font-size: .95rem; }
 .gw-how :is(ul, ol) { display: grid; gap: 7px; margin: 0 0 14px; padding: 0; list-style: none; }
@@ -180,7 +180,7 @@
 :root .gw-find .menu-popover button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 3px 0 0 var(--uf-orange); }
 .gw-find button span { display: grid; min-width: 0; }
 .gw-find button strong { font-size: .82rem; }
-.gw-find button small { overflow: hidden; color: var(--muted); font: .74rem system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.gw-find button small { overflow: hidden; color: var(--muted); font: .74rem Inter, system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
 .gw-find button em { flex: none; color: var(--muted); font-size: .74rem; font-style: normal; }
 .gw-find p { margin: 0; padding: 10px; color: var(--muted); font-size: .8rem; }
 
@@ -189,7 +189,7 @@
 .gw-lanes > .connection-editor { width: 100%; min-height: 0; max-height: none; border: 0; background: transparent; box-shadow: none; }
 :root .gw-main .ce-head { padding: 8px 14px; border: 0; background: transparent; }
 .gw-main .ce-head > div > span, .gw-main .ce-head small, .gw-main .ce-head strong, .gw-main .ce-close { display: none; }
-.gw-main .ce-head-hint { color: var(--muted); font: .76rem system-ui, sans-serif; letter-spacing: 0; }
+.gw-main .ce-head-hint { color: var(--muted); font: .76rem Inter, system-ui, sans-serif; letter-spacing: 0; }
 .gw-main .ce-board { padding-top: 4px; }
 .gw-main .ce-node { flex: none; align-content: start; }
 .gw-main .ce-drop-node { flex: none; }
@@ -307,7 +307,7 @@
 .gw-list td { overflow-wrap: anywhere; }
 .gw-list td b, .gw-wire, .gw-name { font-family: var(--mono); font-size: .78rem; }
 .gw-wire { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 2px 4px; padding: 3px 8px; border: 1px solid var(--line-strong); background: var(--panel); }
-.gw-wire small { color: var(--muted); font-family: system-ui, sans-serif; font-size: .74rem; }
+.gw-wire small { color: var(--muted); font-family: Inter, system-ui, sans-serif; font-size: .74rem; }
 .gw-wire:hover, .gw-wire[aria-pressed="true"] { border-color: var(--uf-orange); }
 .gw-wire i, .gw-dot { flex: none; display: inline-block; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
 .gw-spare { margin: 0; color: var(--muted); }

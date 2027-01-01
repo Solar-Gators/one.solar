@@ -272,7 +272,7 @@ export async function renderPeople(el, ctx) {
     <div class="ppl-line"><span class="muted small" data-people-count role="status"></span>
       ${attention.length ? `<span class="muted small">Needs attention</span>${attention.map(([k, label, n]) => `<button type="button" class="ppl-need" data-show="${k}" aria-pressed="false">${label} ${n}</button>`).join('')}` : ''}
       <button type="button" class="link-btn small" data-clear hidden>Clear filters</button>
-      <div class="ppl-view" role="group" aria-label="Order"><button type="button" data-view="az">A to Z</button><button type="button" data-view="">By subsystem</button></div></div>
+      <div class="segmented ppl-view" role="group" aria-label="Order"><button type="button" data-view="az">A to Z</button><button type="button" data-view="">By subsystem</button></div></div>
     <div data-note class="ppl-note" hidden></div>
     <div data-people-list></div>
     ${manage ? about(`New people make their own account and start as <strong>Guest</strong>: they see only the public tools until someone accepts them, which makes them a <strong>Member</strong>.

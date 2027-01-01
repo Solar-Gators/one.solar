@@ -18,7 +18,7 @@ main.container { max-width: 1080px; padding-top: 36px; }
 .apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .app-card {
   position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); box-shadow: var(--shadow); transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s;
+  border-radius: var(--radius); transition: box-shadow 0.15s, transform 0.15s, border-color 0.15s;
 }
 .app-card:not(.is-editing):hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); border-color: color-mix(in srgb, var(--orange) 45%, var(--border)); }
 .app-main { display: flex; gap: 14px; align-items: flex-start; padding: 18px 44px 16px 18px; text-decoration: none; flex: 1; border-radius: var(--radius); }
@@ -40,7 +40,7 @@ main.container { max-width: 1080px; padding-top: 36px; }
 .app-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr)); gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
 .app-chip { position: relative; display: flex; min-width: 0; }
 .app-chip > a { display: flex; flex: 1; align-items: center; gap: 11px; min-width: 0; min-height: 60px; padding: 8px 40px 8px 12px; border: 1px solid var(--border); border-radius: var(--r-lg, 10px); background: var(--surface); color: var(--navy); font-weight: 600; font-size: 17px; line-height: 1.25; text-decoration: none; }
-.app-chip > a:hover { border-color: var(--border-strong, var(--muted)); background: var(--row-hover, var(--surface-2)); }
+.app-chip > a:hover { border-color: var(--control-border); background: var(--row-hover, var(--surface-2)); }
 .app-chip .os-emoji { font-size: 29px; }
 .app-chip-name { min-width: 0; }
 .app-chip .fav { top: 50%; right: 7px; translate: 0 -50%; width: 28px; height: 28px; font-size: 16px; opacity: 0; }
@@ -60,7 +60,6 @@ main.container { max-width: 1080px; padding-top: 36px; }
 @media (hover: none) { .fav { opacity: .7; } }
 
 /* ---- Edit home screen (admins) ---- */
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
 .edit-bar {
   position: sticky; top: 8px; z-index: 5; display: flex; flex-direction: column; gap: 12px; margin-bottom: 26px;
   border-color: color-mix(in srgb, var(--orange) 55%, var(--border));
@@ -81,7 +80,7 @@ main.container { max-width: 1080px; padding-top: 36px; }
 .app-card.is-editing .app-main { padding-right: 18px; }
 .app-card.is-hidden { opacity: .55; border-style: dashed; }
 .app-card.is-dragging { opacity: .35; }
-.app-card.drop-before { box-shadow: -4px 0 0 0 var(--orange), var(--shadow); }
+.app-card.drop-before { box-shadow: -4px 0 0 0 var(--orange); }
 .drag-handle { color: var(--muted); font-size: 18px; line-height: 48px; margin-right: -6px; user-select: none; }
 .app-who { font-size: 12px; font-weight: 600; color: var(--blue); margin-top: 4px; }
 .card-tools { display: flex; gap: 4px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); }
@@ -133,7 +132,7 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 /* 043: accept / turn away; accounts that haven't confirmed their email wait */
 .waiting-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .waiting-actions .danger-link { color: var(--red); }
-.waiting-actions .field-tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--border-soft, #eef0f3); color: var(--muted); }
+.waiting-actions .field-tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--st-neutral-bg); color: var(--muted); }
 
 /* U-1: the one-time "You're in" card */
 .welcome { margin: 0 0 18px;  }
@@ -178,7 +177,7 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 .today-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .today-meta { color: var(--muted); font-size: var(--fs-sm, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today-meta b { color: var(--st-danger-fg); font-weight: 600; }
-.today-id { flex: none; font-family: var(--font-mono, monospace); font-size: var(--fs-sm, 12px); color: var(--muted); }
+.today-id { flex: none; font-family: var(--font-mono); font-size: var(--fs-sm, 12px); color: var(--muted); }
 .today-date { flex: none; width: 40px; display: grid; justify-items: center; padding: 3px 0; border: 1px solid var(--border); border-radius: var(--r, 6px); line-height: 1.1; }
 .today-date span { font-size: 12px; font-weight: 700; color: var(--muted); }
 .today-date b { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -187,16 +186,16 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 .today-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .today-chips a { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--r-pill, 999px);
   background: var(--surface); color: var(--text); text-decoration: none; font-size: var(--fs-sm, 13px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.today-chips a:hover { border-color: var(--border-strong, var(--muted)); }
+.today-chips a:hover { border-color: var(--control-border); }
 .today-req { padding: 10px 6px; }
 .today-req + .today-req { border-top: 1px solid var(--border-soft); border-radius: 0; }
 .today-req .today-text { gap: 7px; }
 /* Your week: seven squares, then the events with who is going (hub/week.js) */
 .week-days { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: minmax(42px, 1fr) repeat(6, minmax(0, 1fr)); gap: 4px; }   /* "Today" is the longest word */
-.week-day { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 7px 0 6px; border: 2px solid transparent; border-radius: var(--r-md, 8px); font-size: 12px; color: var(--muted); }
+.week-day { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 76px; padding: 7px 0 6px; border: 2px solid transparent; border-radius: var(--r-lg); font-size: 12px; color: var(--muted); }
 .week-day b { font-size: 16px; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
 .week-day i { display: flex; align-items: center; gap: 3px; min-height: 17px; }
-.week-day.is-today { border-color: var(--navy-ink, var(--text)); background: var(--row-hover, var(--surface-2)); }
+.week-day.is-today { border-color: var(--text); background: var(--row-hover, var(--surface-2)); }
 .week-mark { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 5px; background: var(--face); color: #fff; }
 .week-ring { display: inline-block; width: 9px; height: 9px; border: 2px solid var(--muted); border-radius: 50%; }
 .week-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
@@ -231,7 +230,7 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 }
 
 /* Only during a competition (172) */
-.trip-line { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; padding: 8px 10px 8px 14px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); }
+.trip-line { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; }
 .trip-line > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .trip-line[hidden] { display: none; }
 @media (max-width: 760px) { .trip-line .btn { min-height: 40px; } }
