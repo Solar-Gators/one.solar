@@ -26,7 +26,7 @@ const ALWAYS_IN_INBOX = ['submitted', 'ready_to_order', 'changes_requested', 'ev
 const INBOX_CHOICE = { approved: '', ordered: '', rejected: '', cancelled: '', received: '', request_update: "when it's rejected, cancelled or arrives", sponsor_update: "when you're made the lead" };
 /** 101: Workbench's messages, one by one: [kind, wording, by email / Teams unless you say no]. Kept in pm_prefs.notify. */
 const WORKBENCH = [['assigned', 'Something is assigned to you', true], ['mentioned', 'Someone mentions you', true], ['review', 'Someone asks for your approval, or decides on a request you made', true],
-  ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', "What you were waiting on is finished, or an order for it isn't coming", true], ['automation', 'A Space rule sends you a message', true],
+  ['due', 'Something of yours is due tomorrow, today, or overdue', true], ['dependency', "What you were waiting on is finished or here, or an order for it isn't coming", true], ['automation', 'A Space rule sends you a message', true],
   ['comment', "A comment on something you're on", false], ['status', "A status change on something you're on", false], ['updated', "Dates, priority or owner change on something you're on", false]];
 
 function passwordForm(buttonLabel) {

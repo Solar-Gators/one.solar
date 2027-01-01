@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (968)
+## Functions the website calls (969)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -922,6 +922,7 @@ Read: only through functions
 - `aix_workbench_archive_space(a jsonb)` → jsonb · 175:1999
 - `aix_workbench_archive_space_shows(a jsonb)` → jsonb · 175:1987
 - `aix_workbench_ask_access(a jsonb)` → jsonb · 175:1382
+- `aix_workbench_ask_help(a jsonb)` → jsonb · 195:231
 - `aix_workbench_board(a jsonb)` → jsonb · 175:749
 - `aix_workbench_calendar(a jsonb)` → jsonb · 175:728
 - `aix_workbench_car_cycle(a jsonb)` → jsonb · 175:2036

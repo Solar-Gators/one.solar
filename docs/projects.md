@@ -32,7 +32,7 @@ can set up a completely new kind of Space without a developer.
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every Space. Leads change it. |
 | **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). It opens with what's late, blocked, free to take, being worked on and done, then *Who needs help*: each Space with how much is done and bars for late, blocked and free, by CE division, the latest first. Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload** (one square for each open thing a person has: late, due in the next 7 days, later, no date; the hours by week show under it where people estimate); **Weekly review**. |
 | **Templates** | Reusable Space set-ups: make a Space from one, save a Space as one, apply one to a running Space, export / import. |
-| **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, and orders your items wait on that aren't coming (113). Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. Everything about one thing is one row, with the face of who did it (nobody for a reminder about a date), and beside it how far that thing is (`orders/js/updateRows.js`, 167). |
+| **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, orders your items wait on that aren't coming (113), and parts that came for work of yours: what, how many, and where it is once it was put into Inventory (195). If the item was stuck, **I can go on** takes that away. A comment or a mention is answered right there: Enter sends the answer to the same item, order, part or event. Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. Everything about one thing is one row, with the face of who did it (nobody for a reminder about a date), and beside it how far that thing is (`orders/js/updateRows.js`, 167). |
 
 **Getting back here.** "Workbench" at the top left, and in the side menu, open the front page from anywhere in it. In a narrow window or on
 a phone, "‹ Workbench" stands above a page's name and "‹ Battery Pack" above an item's. Those links and the browser's Back return to where
@@ -96,11 +96,15 @@ starts or stops leading sees it within half an hour, like the side menu.
   approval, or that the person can't make, doesn't happen, and after Undo it doesn't happen to that item again. Requests in a making Space
   are left to their builders.
 - **Today → Waiting on you:** the first card is the one to start on: late and holding someone up, then late, then due soonest, never something
-  blocked (`shared/waiting.js`, the same order as the Inbox). Your own items have **Start**, **Done** and **Stuck** (what is it waiting on?): the likely one
+  blocked (`shared/waiting.js`, the same order as the Inbox). Your own items have **Start**, **Done** and **Stuck** (what is it waiting on, and who can help?): the likely one
   shows, the others are under **⋯**, with Undo on the row until you
   leave the page. **Checking in to an event** asks what you're working on. Both use the same code (`orders/js/easyMoves.js`) and the workflow's
   own rules: Start goes to the first "in progress" status the item can go to and Done to the first "done" one; if you can't make that move there is
   no button, and a move that needs a comment or an approval asks for it.
+- **Stuck can ask one person (migration 195):** under the reason, **Who can help?** offers whoever leads the group first. That person finds the
+  question under **Waiting on you** and answers there. The answer is a comment on the item, and any comment of theirs there counts as one. Then
+  the one who is stuck is asked if they can go on. Nobody else sees the question in their Inbox, there is no reminder, and it goes away when the
+  item goes on, is finished or is archived (`pm_help_asks`, `pm_ask_help`). A lead's line on Home also counts what is stuck.
 - **The stand-up writes the Space's update:** after the last person, whoever may post updates gets one written from the items (finished and
   started since the last update, stuck, late, nobody has). Nothing is posted without **Post**.
 - **My work** says who is waiting for an item of yours, and offers someone with nothing three jobs nobody has: from their subsystem, then
