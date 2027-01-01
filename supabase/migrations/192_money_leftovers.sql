@@ -487,6 +487,7 @@ begin
     p_value := case when p_value ? 'standardQuestions' then jsonb_build_object('standardQuestions', eval_clean_questions(p_value -> 'standardQuestions')) else '{}'::jsonb end;
   else
     raise exception 'Unknown settings key "%".', p_key;$x$),
+    ('public.aix_settings_app(text)', $x$when p_key in ('sponsors', 'inventory', 'gatorwire', 'sgaa') then$x$, $x$when p_key in ('sponsors', 'inventory', 'gatorwire', 'sgaa', 'evals') then$x$),
     ('public.os_recently_deleted()', $x$when 'request' then 'orders' else 'finances' end$x$, $x$when 'request' then 'orders' when 'purged_request' then 'orders' else 'finances' end$x$),
     ('public.os_recently_deleted()', $x$when 'request' then 'Request' else 'Work item' end$x$, $x$when 'request' then 'Request' when 'purged_request' then 'Request' else 'Work item' end$x$),
     ('public.os_recently_deleted()', $x$'label', d.label, 'season', d.season, 'deleted_at', d.deleted_at,$x$, $x$'label', d.label, 'season', d.season, 'why', case when d.kind = 'purged_request' then d.children ->> 'why' end, 'blocked', os_put_back_blocked(d.kind, d.label, d.season, d.snapshot, d.children), 'deleted_at', d.deleted_at,$x$),

@@ -19,6 +19,7 @@ import { EVENTS } from '../workflow.js';
 import { addLogoForMail } from '../logoForMail.js';
 import { ask } from '../../../shared/ask.js';
 import { shownStatus } from '../../../shared/shown-words.js';
+import { LIMITS } from '../../../shared/limits.js';
 
 const toneOptions = (selected) =>
   COLOR_TONES.map((t) => `<option value="${t.key}" ${t.key === selected ? 'selected' : ''}>${esc(t.label)}</option>`).join('');
@@ -456,7 +457,8 @@ const RESTORE_PERM = {
   general: 'settings.edit', form: 'settings.edit', lists: 'site.customize', appearance: 'site.customize', layout: 'site.customize',
   exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'roles.edit',
   onesolar: 'site.customize', sponsors: 'sponsors.edit', inventory: 'inventory.manage', sgaa: 'sgaa.edit', gatorwire: 'site.admin', ai: 'site.admin',
-  first_week: 'roles.edit', accounts: 'seasons.manage', ai_steps: 'site.admin',
+  first_week: 'roles.edit', accounts: 'seasons.manage', ai_steps: 'site.admin', evals: 'evals.templates',
+  limits: ['settings.edit', 'inventory.manage', 'finances.edit', 'projects.manage', 'people.subsystems', 'users.manage'],   // each has its own: one of them is enough to try
 };
 
 const PART = {
@@ -468,7 +470,8 @@ const PART = {
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
   approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', push: 'push notifications', pushTexts: 'push wording', accent: 'accent color', optionColors: 'dropdown colors',
-  announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers',
+  announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers', heading: 'big line',
+  ...Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l.name])),
 };
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */
 const words = (k) => k.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
@@ -584,7 +587,7 @@ export async function renderHistory(el, { config, rerender, reloadConfig, params
               <td data-label="">${
                 current.has(r.id)
                   ? '<span class="field-tag">In use</span>'
-                  : auth.can(RESTORE_PERM[r.key])
+                  : [RESTORE_PERM[r.key]].flat().some((p) => auth.can(p))
                     ? `<button type="button" class="btn btn-sm" data-restore="${r.id}">Restore</button>`
                     : ''
               }</td>
@@ -627,7 +630,7 @@ export async function renderHistory(el, { config, rerender, reloadConfig, params
       row.key === 'workflow' && 'Budgets stay as they are today.',
       row.key === 'notifications' && change.then.push && `Push notifications stay ${change.then.push.on ? 'on' : 'off'}.`,
       row.key === 'ai' && `AI access stays ${change.then.on ? 'on' : 'off'}.`,
-      stays.length && `Newer than that version, so it stays as it is now: ${stays.join(', ')}.`,
+      stays.length && `${row.key === 'limits' ? 'Not set in that version' : 'Newer than that version'}, so it stays as it is now: ${stays.join(', ')}.`,
       undo,
     ].filter(Boolean).join('\n\n');
   };

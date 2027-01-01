@@ -149,6 +149,12 @@ await test('every kind of settings goes back, for whoever may save it and nobody
   }
   assert.equal((await one("select stage from sponsor_cards where name = 'Sunny Metals'")).stage, 'one');   // its stage isn't there: the first one
 });
+await test('History has a name and a Restore button for every kind of settings there is', async () => {
+  const code = readFileSync(new URL('../orders/js/views/adminSetup.js', import.meta.url), 'utf8');
+  const keysOf = (name) => [...code.split(`const ${name} = {`)[1].split('\n};')[0].matchAll(/(?:^|[,{]) *(\w+): (?=['"[])/gm)].map((m) => m[1]);
+  const kinds = (await t.all('select key from app_settings')).map((r) => r.key).filter((k) => k !== 'workflow_open');   // (made by the database from the rules)
+  for (const list of ['WHAT', 'RESTORE_PERM']) assert.deepEqual([...kinds, 'permissions'].filter((k) => !keysOf(list).includes(k)), [], list);
+});
 const set = (key, v) => t.db.query('insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(v)]);
 const change = (who, id) => t.by(who, 'settings_version_change', id);
 await test('a version from before push keeps push, its words and the messages that came later as they are now', async () => {

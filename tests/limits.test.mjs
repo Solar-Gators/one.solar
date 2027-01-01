@@ -60,7 +60,15 @@ await test('an earlier version is put back like any other settings', async () =>
   await set(ada, {});
   await t.by(ada, 'restore_settings_version', id);
   assert.deepEqual(await saved(), { stock_low: 40 });
-  await set(ada, {});
+  // what that version doesn't set stays as it is now; the empty one is the standard for all
+  await set(ada, { stock_low: 50, needed_soon: 7 });
+  const now = await t.by(ada, 'settings_version_change', id);
+  await t.by(ada, 'restore_settings_version', id);
+  assert.deepEqual([await saved(), now.then], [{ stock_low: 40, needed_soon: 7 }, { stock_low: 40, needed_soon: 7 }]);
+  const empty = (await one(`select id from settings_history where key = 'limits' and value = '{}' order by id desc limit 1`)).id;
+  await assert.rejects(t.by(mel, 'restore_settings_version', empty), /does not allow/);
+  await t.by(ada, 'restore_settings_version', empty);
+  assert.deepEqual(await saved(), {});
 });
 
 await test('the standard questions: changed by who edits questionnaires, used by who has none of their own, and back', async () => {
@@ -71,7 +79,12 @@ await test('the standard questions: changed by who edits questionnaires, used by
   await assert.rejects(t.by(ada, 'update_settings', 'evals', { standardQuestions: [] }), /between 1 and 20/);
   await t.by(ada, 'update_settings', 'evals', { standardQuestions: mine });
   assert.deepEqual(await t.by(ada, 'eval_questions_for', ada), mine);
+  const { id } = await one(`select id from settings_history where key = 'evals' order by id desc limit 1`);
   await t.by(ada, 'update_settings', 'evals', {});
   assert.deepEqual(await t.by(ada, 'eval_questions_for', ada), builtIn);
+  await assert.rejects(t.by(mel, 'restore_settings_version', id), /does not allow/);
+  await t.by(ada, 'restore_settings_version', id);
+  assert.deepEqual(await t.by(ada, 'eval_questions_for', ada), mine);
+  await t.by(ada, 'update_settings', 'evals', {});
 });
 done();
