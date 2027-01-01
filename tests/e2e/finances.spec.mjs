@@ -505,7 +505,9 @@ test('A member is told nothing about budgets; the Treasurer sees the amounts (12
   await q(`insert into profile_roles (user_id, role) select id, 'treasurer' from profiles where email = 'mia-budget@ufl.edu'`);
   await page.reload();
   await open(page, '/orders/#/requests/SG27-952', '.budget-after');
-  await expect(page.locator('.budget-after')).toContainText('Budget $500');
+  await expect(page.locator('.budget-after')).toContainText('after this');
+  await page.locator('.budget-after .os-bar').hover();
+  await expect(page.locator('.os-point')).toContainText('$500 budget');   // where you point, not beside it
   expect(problems).toEqual([]);
 });
 

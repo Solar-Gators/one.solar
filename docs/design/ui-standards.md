@@ -41,6 +41,13 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that
   add something inside the page are plain. A form's Save stays orange.
 
+## A record's page
+- **One order everywhere**, on the page and in the side panel: title, the next step, the content, the facts (Properties, Watching,
+  Related, Files), and the activity last. Wide, the facts stand beside the rest. In one column
+  [`recordPage.js`](../../orders/js/recordPage.js) really moves the parts, so Tab goes the way the page is read: never use CSS `order`.
+- **The action stands with what it's about.** What somebody needs to decide (the reason, the items, the host's note, the address)
+  is in the same box, just above the buttons. The full list stays in its own place below.
+
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
 - One row above it: quick buttons or views, search, and one **View** button with every filter, the grouping and the rest. It names what is on
