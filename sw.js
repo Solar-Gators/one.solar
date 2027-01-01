@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => e.waitUntil((async () => {
   let m = {};
   try { m = e.data.json(); } catch { /* shown without its words */ }
-  const who = await (await (await caches.open(PUSH)).match('who'))?.text();
+  const who = await (await (await caches.open(PUSH)).match(new URL('who', self.registration.scope).href))?.text();
   const mine = !!who && who === m.to;
   await self.registration.showNotification(mine ? m.title || 'You have an update' : 'one.solar', {
     body: mine ? m.body || '' : 'Sign in to see your messages.', tag: mine ? m.tag : 'sign-in', renotify: true, data: { path: mine ? m.path || '' : '' },

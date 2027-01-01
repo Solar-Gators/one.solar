@@ -147,13 +147,13 @@ Read: only through functions
 - `os_watch(kind text, id uuid, user uuid, on bool)` → void · 081:57
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
 - `purge_old_diagnostics()` → int · 077:79 · needs `site.admin`
-- `push_add_device(endpoint text, p256dh text, auth text, name text)` → uuid · 189:837 · needs `site.admin`
+- `push_add_device(endpoint text, p256dh text, auth text, name text)` → uuid · 189:838 · needs `site.admin`
 - `push_kind(event text)` → jsonb · 189:99 · needs `site.admin`
-- `push_no_thanks()` → void · 189:867
+- `push_no_thanks()` → void · 189:868
 - `push_on()` → bool · 189:125
-- `push_remove_device(id uuid, endpoint text)` → void · 189:862
-- `push_state(endpoint text)` → jsonb · 189:822 · needs `site.admin`
-- `queue_test_notification(channel text)` → void · 189:628 · needs `site.admin` · Admin → Notifications → "Send me a test".
+- `push_remove_device(id uuid, endpoint text)` → void · 189:863
+- `push_state(endpoint text)` → jsonb · 189:823 · needs `site.admin`
+- `queue_test_notification(channel text)` → void · 189:629 · needs `site.admin` · Admin → Notifications → "Send me a test".
 - `restore_deleted_record(id bigint)` → jsonb · 111:198
 - `retry_failed_notifications(only_count bool)` → jsonb · 174:234 · needs `site.admin` · Admin → Notifications → "Retry all failed": every message that failed or is waiting for its next try, now. Le…
 - `retry_notification(id bigint)` → void · 174:259 · needs `site.admin` · Same as 077, plus: it goes out now, however old it is. If there is a doubt about it, it stops and says what (…
@@ -165,19 +165,19 @@ Read: only through functions
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 189:649 · Same as 113, plus event_reminder: each person's own choice in My account.
+- `update_my_notification_events(events jsonb)` → void · 189:650 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
-- `update_my_push(on bool)` → void · 189:872
+- `update_my_push(on bool)` → void · 189:873
 
 ## Helpers, only used inside the database (59)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 189:574 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
-- `claim_push()` → jsonb · 189:953
+- `claim_notifications(limit int)` → SETOF notification_outbox · 189:575 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
+- `claim_push()` → jsonb · 189:991
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 189:160 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
-- `finish_push(id bigint, ok bool, error text, gone bool, unsure bool)` → void · 189:1004
+- `finish_push(id bigint, ok bool, error text, gone bool, unsure bool)` → void · 189:1044
 - `fmt_money(p numeric)` → text · 034:28
 - `is_valid_date(value text)` → bool · 002:49 · Helpers
 - `keep_deleted(kind text, id uuid, label text, season text, snapshot jsonb, children jsonb)` → void · 047:45 · Keeping a copy
@@ -210,14 +210,14 @@ Read: only through functions
 - `os_sign_in_address(p text)` → bool · 188:15
 - `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
-- `push_address_ok(p text)` → bool · 189:811
+- `push_address_ok(p text)` → bool · 189:812
 - `push_event(e ev_events, tz text)` → jsonb · 189:114
 - `push_kinds()` → TABLE(event text, title text, body text, words text[]) · 189:73
-- `push_sender_keys(public text, private jsonb)` → jsonb · 189:894
+- `push_sender_keys(public text, private jsonb)` → jsonb · 189:895
 - `push_to(users uuid[], event text, payload jsonb, request uuid, eval uuid, about uuid)` → void · 189:138
 - `push_wanted(user uuid, event text)` → bool · 189:130
 - `push_when(from timestamptz, to timestamptz, tz text)` → text · 189:106
-- `push_why_not(o notification_outbox)` → text · 189:904
+- `push_why_not(o notification_outbox)` → text · 189:905
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
@@ -240,5 +240,5 @@ Read: only through functions
 - `os_notice_event` · 105:54
 - `os_pictures_said` · 164:345
 - `os_texts_saved` · 164:254
-- `push_devices_leave` · 189:884
+- `push_devices_leave` · 189:885
 - `touch_updated_at` · 045:22

@@ -6,7 +6,8 @@
 
 **What it means**
 - Every kind of message can go out by email, Teams and push, each ticked by itself in Admin → Notifications and again by each person. A new kind of message gets all three, and its words in `push_kinds()` and `PUSH_TEXTS`.
-- A push may show on a locked screen. It can only use the words on its kind's list: never an amount, a reason or a comment, and nothing about an evaluation except "You have an update".
+- A push may show on a locked screen. It can only use the words on its kind's list: never an amount, a reason or a comment, and nothing about an evaluation except "You have an update". An item in a Space only some people may open is "You have an update in Workbench".
+- Just before one goes out the database asks again whether it's still true and whether the person may still see it (`push_why_not`).
 - A person adds only their own phones and computers, at most ten, and nobody else can see them. Signing out, leaving the team or someone else signing in there ends it, and so do 60 days without opening one.solar there.
 - People are asked once, where it helps (after "Going", taking a shift, a first request to approve), never on arrival.
 - There are no quiet hours: phones have their own.

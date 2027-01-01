@@ -1393,9 +1393,9 @@ signedOutElsewhere(() => location.reload());
   const { data } = await sb.auth.getSession();
   user = data?.session?.user || null;
   pageFor(user?.id);
+  startPush(sb, user?.id);
   standIn(document);
   const picture = loadLook().catch(() => {});
-  startPush(sb, user?.id);
   try {
     await loadHub();
     await picture;

@@ -466,4 +466,94 @@ await test('the website and the database have the same kinds, texts and words', 
   for (const k of same) assert.deepEqual({ ...PUSH_TEXTS[k.event], words: sorted(PUSH_TEXTS[k.event].words) }, { title: k.title, body: k.body, words: sorted(k.words) }, k.event);
 });
 
+await test('what stopped being true while it waited isn\'t sent: decided events, Workbench, sponsors, evaluations', async () => {
+  await team();
+  await device(mia, 'm1');
+  await device(max, 'x1');
+  /** Queue it, change something, and see what happens to it. */
+  const then = async (queue, change, why) => {
+    await queue();
+    if (change) await change();
+    const out = await shown(), rows = await waiting();
+    if (!why) return out;
+    assert.deepEqual(out, [], `${why}`);
+    assert.ok(rows.length && rows.every((r) => why.test(r.error)), `${why}: ${rows.map((r) => r.error)}`);
+  };
+  const q = (sql, ...args) => () => db.query(sql, args);
+  // "It's decided"
+  const ev = async () => (await one(`insert into ev_events (title, starts_at, ends_at, created_by) values ('Pack day', now() + interval '3 days', now() + interval '3 days 2 hours', $1) returning id`, admin)).id;
+  const decided = (id) => q(`select evx_notify($1, 'It''s decided: Pack day', 'x', $2)`, [mia], `events/#/events/e/${id}`);
+  let id = await ev();
+  assert.equal((await then(decided(id))).length, 1);
+  await then(decided(id), q(`update ev_events set cancelled_at = now() where id = $1`, id), /event was cancelled/);
+  id = await ev();
+  await then(decided(id), q(`update ev_events set starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour' where id = $1`, id), /event was moved/);
+  await then(decided(id), q(`delete from ev_events where id = $1`, id), /event was deleted/);
+  // Workbench
+  const space = (await by(admin, 'pm_save_project', null, JSON.stringify({ key: 'PUSHY', name: 'Pushy' }))).id;
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space]);
+  const type = (await one('select id from pm_types where project_id = $1 and level = 1 and archived_at is null order by sort limit 1', space)).id;
+  const item = (await by(admin, 'pm_create_item', null, JSON.stringify({ project_id: space, type_id: type, title: 'Seat bracket' }))).id;
+  await db.query('update pm_items set owner_id = $2 where id = $1', [item, mia]);
+  await waiting();
+  const status = (await db.query('select s.name from pm_statuses s join pm_items i on i.status_id = s.id where i.id = $1', [item])).rows;
+  const tell = (kind, title, who = mia) => q(`select pmx_notify($1, $2, $3, $4, 'x')`, [who], kind, item, title);
+  assert.deepEqual(await then(tell('assigned', 'Assigned to you: Seat bracket')), ['Mia: Assigned to you: Seat bracket / PUSHY-1']);
+  await then(tell('assigned', 'Assigned to you: Seat bracket'), q(`update pm_items set owner_id = $2 where id = $1`, item, max), /given to someone else/);
+  await db.query(`update pm_items set owner_id = $2, due_date = os_today() where id = $1`, [item, mia]);
+  await waiting();
+  await then(tell('due', 'Due today: Seat bracket'), q(`update pm_items set due_date = os_today() + 9 where id = $1`, item), /isn't due/);
+  await then(tell('review', 'Needs your approval: Seat bracket'), null, /decided already/);
+  await then(tell('mentioned', 'You were mentioned: Seat bracket'), q(`insert into pm_prefs (user_id, notify) values ($1, '{"mentioned": {"email": false}}') on conflict (user_id) do update set notify = excluded.notify`, mia), /turned this kind/);
+  await db.query(`update pm_prefs set notify = '{"status": {"email": true}}' where user_id = $1`, [mia]);
+  assert.equal((await then(tell('status', `"${status[0].name}": Seat bracket`))).length, 1);
+  await then(tell('status', '"Gone": Seat bracket'), null, /another status/);
+  await then(tell('status', `"${status[0].name}": Seat bracket`), q(`update pm_prefs set notify = '{}' where user_id = $1`, mia), /turned this kind/);
+  // several an AI made in one go are one message: every item in it is asked, and it goes while one of them may
+  const other = (await by(admin, 'pm_create_item', null, JSON.stringify({ project_id: space, type_id: type, title: 'Roll bar' }))).id;
+  await waiting();
+  const both = () => db.exec(`do $t$ begin perform set_config('request.jwt.claims', '{"sub": "${admin}", "role": "authenticated", "client_id": "x"}', true);
+    perform pmx_notify(array['${mia}'::uuid], 'mentioned', '${item}', 'You were mentioned: Seat bracket', ''); perform pmx_notify(array['${mia}'::uuid], 'mentioned', '${other}', 'You were mentioned: Roll bar', ''); perform ai_many_tell(); end $t$`);
+  await db.query(`update pm_prefs set notify = '{}' where user_id = $1`, [mia]);
+  const merged = await then(both);
+  assert.equal(merged.length, 1);
+  assert.match(merged[0], /2 changes in Workbench/);
+  assert.equal((await then(both, q('update pm_items set archived_at = now() where id = $1', item))).length, 1, 'the other one is still there');
+  await then(both, q('update pm_items set archived_at = now() where id = $1', other), /archived/);
+  await db.query('update pm_items set archived_at = null where id in ($1, $2)', [item, other]);
+  await then(both, q(`update pm_projects set visibility = 'private' where id = $1`, space), /can't see that item/);
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space]);
+  // a Space only some people may open: no title on a locked screen, whatever the Admin's words are, also when it was closed meanwhile
+  await db.query(`insert into pm_members (project_id, user_id, role_id) select $1, $2, id from pm_roles where project_id = $1 order by sort limit 1`, [space, mia]);
+  await team(true, all(true), { pushTexts: { project_update: { title: '{key}: {what}', body: '{what}' } } });
+  const secret = await then(tell('assigned', 'Assigned to you: Seat bracket'), q(`update pm_projects set visibility = 'private' where id = $1`, space));
+  assert.deepEqual(secret, ['Mia: You have an update in Workbench']);
+  await tell('assigned', 'Assigned to you: Seat bracket')();
+  await db.query('update notification_outbox set send_after = now()');
+  assert.doesNotMatch(JSON.stringify({ ...(await claim()), path: '' }), /Seat|PUSHY/);
+  await waiting();
+  await team();
+  await then(tell('assigned', 'Assigned to you: Seat bracket'), q(`update pm_items set archived_at = now() where id = $1`, item), /archived/);
+  // sponsors
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'ce')`, [max]);
+  const card = async () => { const c = (await one(`insert into sponsor_cards (name, stage, season) values ('Acme', 'prospect', '2026-27') returning id`)).id; await db.query('insert into sponsor_watchers (card_id, user_id) values ($1, $2)', [c, max]); return c; };
+  let c = await card();
+  const news = () => db.query(`select notify_sponsor_watchers($1, 'new note: x')`, [c]);
+  assert.equal((await then(news)).length, 1);
+  await then(news, q('delete from sponsor_watchers where card_id = $1', c), /don't watch/);
+  c = await card();
+  await then(news, q('delete from sponsor_cards where id = $1', c), /sponsor was deleted/);
+  // evaluations
+  const e = (await one(`insert into evals (kind, status, rubric, evaluator_id, subject_id, member_id, member_name, semester, type_settings, meeting_at) values ('ce', 'shared', '{"pages": []}', $1, $2, $2, 'Mia', 'Fall',
+    jsonb_set(eval_default_settings(), '{notify}', '{"shared": true, "finished": true, "meeting": true, "input": true}'), now() + interval '2 days') returning id`, chief, mia)).id;
+  const out = (kind, who = mia) => q('select notify_eval($1, $2, $3)', e, kind, [who]);
+  for (const kind of ['shared', 'finished', 'meeting']) assert.deepEqual(await then(out(kind)), ['Mia: You have an update'], kind);
+  await then(out('input', max), null, /asked for input/);
+  await then(out('meeting'), q(`update evals set meeting_at = meeting_at + interval '1 day' where id = $1`, e), /meeting was moved/);
+  await then(out('shared'), q(`update evals set status = 'final' where id = $1`, e), /isn't out/);
+  await then(out('finished'), q(`update evals set status = 'draft' where id = $1`, e), /isn't out/);
+  await then(out('meeting'), q('delete from evals where id = $1', e), /deleted/);
+  await clean();
+});
+
 console.log(`${passed} passed`);

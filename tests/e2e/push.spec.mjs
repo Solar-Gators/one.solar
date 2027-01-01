@@ -2,6 +2,8 @@
  * Push notifications and getting the app (189), with a pretend device: the browser's push is played here, the database is real.
  * What a message says and who gets it: tests/push.test.mjs. SHOTS=<folder> also saves pictures.
  */
+import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 
@@ -200,4 +202,67 @@ test.describe.serial('push notifications', () => {
     expect(wrong).toEqual([]);
     await phone.close();
   });
+});
+
+/**
+ * With the site's real sw.js (the practice server has its own, which only removes itself) and the browser's real store, service
+ * worker and arriving messages. Made up: the subscription, which needs the push service, and the notification itself, which a
+ * browser without a window refuses; what it would show is written down instead.
+ */
+test('the real service worker: words for who turned it on, in any app, and none after signing out in another one', async ({ browser, baseURL }) => {
+  const real = `self.registration.showNotification = async (title, o) => (await caches.open('shown')).put('/shown', new Response(title + ' / ' + o.body));
+${readFileSync(new URL('../../sw.js', import.meta.url), 'utf8')}`;
+  const site = http.createServer((req, res) => {
+    if (req.url.split('?')[0] === '/sw.js') return res.writeHead(200, { 'content-type': 'text/javascript' }).end(real);
+    req.pipe(http.request(new URL(req.url, baseURL), { method: req.method, headers: { ...req.headers, host: new URL(baseURL).host } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); }).on('error', () => res.destroy()));
+  });
+  await new Promise((ok) => site.listen(0, 'localhost', ok));
+  const origin = `http://localhost:${site.address().port}`;
+  const context = await browser.newContext({ baseURL: origin });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    if (!('PushManager' in window)) return;
+    window.Notification = { permission: 'granted', requestPermission: async () => 'granted' };
+    const bytes = (n, first) => new Uint8Array(n).fill(7).fill(first, 0, 1).buffer;
+    const sub = () => localStorage.getItem('pretend') && { endpoint: 'https://fcm.googleapis.com/fcm/send/real-worker', options: {}, getKey: (k) => (k === 'auth' ? bytes(16, 7) : bytes(65, 4)), unsubscribe: async () => { localStorage.removeItem('pretend'); return true; } };
+    PushManager.prototype.getSubscription = async () => sub();
+    PushManager.prototype.subscribe = async () => { localStorage.setItem('pretend', '1'); return sub(); };
+  });
+  const cdp = await context.newCDPSession(page);
+  let registrationId;
+  cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => { for (const r of registrations) if (r.scopeURL === `${origin}/` && !r.isDeleted) registrationId = r.registrationId; });
+  await cdp.send('ServiceWorker.enable');
+  await signUp(page, { name: 'Ada Admin', email: 'pn-real@ufl.edu', password: PASS }, ['admin']);
+  await sql(page, `insert into push_keys (public_key, private_key) values ($1, '{"pretend": true}') on conflict do nothing`, [KEY]);
+  const me = (await sql(page, `select id from profiles where email = 'pn-real@ufl.edu'`))[0].id;
+  /** What the person sees when this arrives now. */
+  const arrives = async () => {
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; await caches.delete('shown'); });
+    await expect.poll(() => registrationId).toBeTruthy();
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin, registrationId, data: JSON.stringify({ title: 'Needs your approval: Seat foam', body: 'Asked by Owen Okafor', path: 'orders/#/approvals', tag: 'a', to: me, at: new Date().toISOString() }) });
+    let seen = '';
+    await expect.poll(async () => (seen = await page.evaluate(async () => (await (await caches.open('shown')).match('/shown'))?.text() || ''))).not.toBe('');
+    return seen;
+  };
+  const words = 'Needs your approval: Seat foam / Asked by Owen Okafor', none = 'one.solar / Sign in to see your messages.';
+  const strays = () => page.evaluate(async () => (await (await caches.open('onesolar-push')).keys()).map((k) => new URL(k.url).pathname));
+  for (const at of ['/account/#/account', '/orders/#/account']) {
+    if (at.startsWith('/orders')) await open(page, '/orders/#/home', '#account-btn');
+    await open(page, at, '[data-push-on]');
+    await page.locator('[data-push-on]').click();
+    await expect(page.locator('[data-push-off]')).toBeVisible();
+    expect(await arrives(), at).toBe(words);
+    expect(await strays()).toEqual(['/who']);
+    if (at.startsWith('/account')) { await page.locator('[data-push-off]').click(); await expect(page.locator('[data-push-on]')).toBeVisible(); expect(await arrives()).toBe(none); }
+  }
+  // turned on in Orders; open the home screen, and sign out from there
+  await open(page, '/', '.account-menu .account-link');
+  expect(await arrives()).toBe(words);
+  await page.locator('.account-menu .account-link').first().click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect.poll(strays).toEqual([]);
+  expect(await arrives()).toBe(none);
+  await context.close();
+  site.closeAllConnections();
+  site.close();
 });
