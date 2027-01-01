@@ -384,7 +384,7 @@ Read: only through functions
 - `aix_ask_words(n jsonb)` → jsonb · 177:3813
 - `aix_change(label text, old text, new text)` → jsonb · 177:90
 - `aix_clock(p int)` → text · 177:78
-- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 177:2097
+- `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 199:8
 - `aix_day(p text)` → date · 177:109
 - `aix_div(p text)` → uuid · 177:32
 - `aix_ev_asks(p jsonb)` → jsonb · 177:234
