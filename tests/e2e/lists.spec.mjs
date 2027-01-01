@@ -91,8 +91,8 @@ test('The same list toolbar on Finances purchases, Sponsors and Events', async (
   await page.locator('[data-tab="purchases"]').click();
   await expect(page.locator('.list-bar #ledger-q')).toBeVisible();
   await page.locator('.list-bar .view-menu > summary').click();
-  await page.locator('#ledger-sort').selectOption('newest');
-  await expect(page.locator('.list-bar .view-menu > summary')).toContainText('View: newest first');
+  await page.locator('#ledger-sort').selectOption('oldest');
+  await expect(page.locator('.list-bar .view-menu > summary')).toContainText('View: oldest first');
   await page.fill('#ledger-q', 'nothing like it');   // searching: how many, and what they add up to
   await expect(page.locator('.list-bar [data-list-count]')).toContainText('$');
 
