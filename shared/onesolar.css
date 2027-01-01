@@ -566,6 +566,10 @@ dialog { --pop-y: 20px; --pop-x: 20px; --pop-in: 20px; max-height: calc(100dvh -
 /* Asked once: push notifications on this phone or computer (push.js). */
 .push-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 12px 0; }
 .push-ask-do { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-dialog .os-who-label { display: block; margin: 0 0 4px; font-weight: 600; font-size: var(--fs-sm); }
+.ask-dialog .os-who-label .muted { font-weight: 400; }
+.ask-dialog .os-who { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--control-border); border-radius: var(--radius); background: var(--control-bg, var(--surface)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ask-dialog .os-who-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ask-dialog .btn-danger, .ask-dialog .btn-danger:hover { background: #b42318; border-color: #b42318; color: #fff; }
 .ask-dialog .btn-danger:hover { background: #8f1c13; }
 @media (max-width: 640px) { .ask-dialog .form-actions .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; } }
@@ -1098,6 +1102,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-news li > span:nth-child(2) { flex: 1; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
 .os-inbox-news b { font-weight: 600; color: var(--text); }
 .os-inbox-news time { flex: none; font-size: 12px; color: var(--muted); }
+.os-inbox-answer { display: flex; gap: 8px; margin: 0 0 14px; }
+.os-inbox-answer input { flex: 1; min-width: 0; min-height: 38px; }
 .os-inbox-many { list-style: none; margin: 0 0 12px; padding: 0; }
 .os-inbox-many li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }

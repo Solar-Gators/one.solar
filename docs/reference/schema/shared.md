@@ -98,16 +98,17 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (70)
+## Functions the website calls (74)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_form_subsystem()` → text · 179:359
-- `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 195:222 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 172:387 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_notice_updates()` → jsonb · 172:1027
+- `my_inbox_before_helps()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_notice_updates()` → jsonb · 195:74
 - `my_notice_updates_113()` → jsonb · 152:81
 - `my_notice_updates_118()` → jsonb · 118:116
 - `my_notice_updates_148()` → jsonb · 134:577
@@ -116,6 +117,7 @@ Read: only through functions
 - `my_notice_updates_158()` → jsonb · 158:257
 - `my_notice_updates_162()` → jsonb · 162:209
 - `my_notice_updates_171()` → jsonb · 163:998
+- `my_notice_updates_194()` → jsonb · 172:1027
 - `my_notice_updates_before_scope()` → jsonb · 159:578
 - `my_positions()` → jsonb · 115:573
 - `my_site_inbox()` → jsonb · 113:315 · needs `site.admin`
@@ -127,6 +129,7 @@ Read: only through functions
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
 - `os_delete_comment(id uuid)` → void · 179:312
+- `os_helps_inbox()` → jsonb · 195:197
 - `os_link_describe(kind text, ids uuid[])` → jsonb · 068:137
 - `os_link_search(kind text, q text)` → jsonb · 180:37 · 068's, and: under what has the typed words themselves, what has another form of them. Each app's own search s…
 - `os_logo_all()` → jsonb · 170:184
@@ -136,6 +139,7 @@ Read: only through functions
 - `os_logo_pictures(ids uuid[])` → jsonb · 170:131
 - `os_logo_save(p jsonb)` → jsonb · 170:320
 - `os_mentions_seen(kind text, id uuid)` → void · 082:104
+- `os_part_here(request uuid)` → jsonb · 195:23
 - `os_picture_file_open(path text)` → bool · 164:114
 - `os_picture_paths(pictures uuid[])` → TABLE(picture uuid, path text) · 164:119
 - `os_picture_words(text text)` → text · 161:126

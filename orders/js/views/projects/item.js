@@ -7,6 +7,7 @@
  */
 import { esc, fmtDate, fmtDateTime, askText, takeFlash, setFlash, softReads, plainText } from '../../ui.js';
 import { ask } from '../../../../shared/ask.js';
+import { askStuck, saveStuck } from '../../easyMoves.js';
 import { pm } from '../../projects/api.js';
 import { auth } from '../../auth.js';
 import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, moveTo, fieldLabel, findMentions, relDay, newId, saidOf } from '../../projects/core.js';
@@ -699,10 +700,11 @@ export async function renderItem(el, { config, params, rerender }) {
     if (d.copyLink !== undefined) return void copyLink();
     if (d.block) {
       if (d.block === '0') return void saveField({ b, item, cfg, root: el, after: again }, { blocked: false, blocked_reason: '' });
-      const why = await askText({ title: `${item.key} can't go on`, label: 'What is it waiting on?', ok: item.blocked ? 'Save' : 'Mark as blocked', required: false, value: item.blocked_reason || '',
-        placeholder: 'Alex, until Friday', hint: 'It shows in red here and on its card, until someone says it isn\'t blocked any more.' });
-      if (why === null) return;
-      return void saveField({ b, item, cfg, root: el, after: again }, { blocked: true, blocked_reason: why.trim() });
+      const said = await askStuck(pm.rpc, item, { title: `${item.key} can't go on`, ok: item.blocked ? 'Save' : 'Mark as blocked', required: false, placeholder: 'Alex, until Friday',
+        hint: 'It shows in red here and on its card, until someone says it isn\'t blocked any more.' });
+      if (!said) return;
+      if (said.who) return void fresh(() => saveStuck(pm.rpc, item.id, said), 'Asked. They find it in their Inbox.');
+      return void saveField({ b, item, cfg, root: el, after: again }, { blocked: true, blocked_reason: said.why });
     }
     if (d.shareAlumni !== undefined) return void (location.href = showAlumniHref(item.id));
     if (d.pinField) return void (togglePin(d.pinField), again());
