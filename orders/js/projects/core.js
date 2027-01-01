@@ -172,7 +172,7 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
   const labels = Array.from({ length: weeks }, (_, i) => new Date(start.getTime() + i * 7 * 86400000).toISOString().slice(0, 10));
   const cap = new Map(prefs.map((p) => [p.user_id, p.hours_per_week === null || p.hours_per_week === undefined ? null : Number(p.hours_per_week)]));
   const rows = new Map();
-  const row = (id) => rows.get(id) || rows.set(id, { id, total: 0, items: 0, unestimated: 0, byWeek: Object.fromEntries(labels.map((w) => [w, 0])), undated: 0, late: 0, hours: cap.get(id) ?? null }).get(id);
+  const row = (id) => rows.get(id) || rows.set(id, { id, total: 0, items: 0, unestimated: 0, byWeek: Object.fromEntries(labels.map((w) => [w, 0])), of: {}, undated: 0, late: 0, hours: cap.get(id) ?? null }).get(id);
   for (const it of items) {
     if (it.category === 'done') continue;
     const r = row(it.owner_id || '');
@@ -184,7 +184,7 @@ export function workload(items, people, prefs = [], { weeks = 6, today = new Dat
     else {
       const w = monday(new Date(`${it.due_date}T12:00:00`)).toISOString().slice(0, 10);
       if (w < labels[0]) r.late += h;
-      else if (w in r.byWeek) r.byWeek[w] += h;
+      else if (w in r.byWeek) (r.byWeek[w] += h, h && (r.of[w] ||= []).push(it));
     }
   }
   for (const p of people) row(p.id);

@@ -412,7 +412,7 @@ work underneath) show their dates beside them, how far along the work under them
 red when any of it is late. An item that has its own dates *and* work under it is an **outlined bar**; a bracket under
 it appears only when that work runs outside its dates. A bar past its due date and not done has a **red end**. Month
 lines are darker than week lines, and year lines darker still. The row under the mouse is highlighted on both sides,
-and a bar's tooltip has its dates, status, owner, progress, how overdue it is and what it waits on. When today is off
+and the card where you point at a bar has its dates, status, owner, progress, how late it is and what it waits on. When today is off
 the screen, a red tag at the edge says how far away it is; click it to go there.
 
 **The timeline (062): simple by default.** It looks like the team's roadmap slides: months over season weeks

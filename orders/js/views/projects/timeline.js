@@ -38,6 +38,7 @@ import { auth } from '../../auth.js';
 import { picturesReady } from '../../textPictures.js';
 import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
 import { bindInline, saveField } from './inline.js';
+import { pointAt } from '../../../../shared/point-card.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
 import { cyclesInView, cyclesOf } from './cycles.js';
@@ -606,7 +607,7 @@ export async function renderTimeline(el, scope) {
     if (!s) return '';
     const [l, w] = [x(s[0]), (toDay(s[1]) - toDay(s[0]) + 1) * px];
     const words = `${shortRange(s[0], s[1])}${info ? ` · ${info.pct}% done` : ''}${info?.late ? ` · ${info.late} late` : ''}`;
-    return `<div class="pm-g-sum${info?.late ? ' is-late' : ''}" style="top:${top}px;left:${l}px;width:${w}px" title="${esc(`${title}: ${rangeText(s[0], s[1])}${info ? ` · ${info.pct}% done` : ''}${info?.late ? ` · ${info.late} late` : ''}`)}">${info && st.show.progress && info.pct ? `<span class="pm-g-sum-fill" style="width:${info.pct}%"></span>` : ''}</div>`
+    return `<div class="pm-g-sum${info?.late ? ' is-late' : ''}" style="top:${top}px;left:${l}px;width:${w}px" ${pointAt([rangeText(s[0], s[1]), info?.late && `${info.late} late`, title && `Everything under ${title}`])}>${info && st.show.progress && info.pct ? `<span class="pm-g-sum-fill" style="width:${info.pct}%"></span>` : ''}</div>`
       + (side && st.show.sums && !side.header ? outLabel(words, side.top, l + w + 8, l - 8, { h: side.h, cls: ' is-sum' }) : '');
   };
   const bar = (r, n) => {
@@ -614,7 +615,7 @@ export async function renderTimeline(el, scope) {
     const h = rowH(r);
     if (r.header) {
       return `<div class="pm-g-row is-group is-${r.header.kind}" data-ri="${n}" style="top:${top}px;height:${h}px;width:${width}px"></div>`
-        + summary(spanHeader(r.header), top + h / 2 - 2, r.header.name, headerInfo(r.header), { top, h, header: true });
+        + summary(spanHeader(r.header), top + h / 2 - 2, '', headerInfo(r.header), { top, h, header: true });
     }
     if (r.lane) {
       // a packed row: each bar's label stops where the next bar starts
@@ -632,8 +633,8 @@ export async function renderTimeline(el, scope) {
       const u = spanUnder(i);
       const info = infoOf((kids.get(i.id) || []).flatMap(leavesOf));
       // its own bar shows the span already: a bracket under it only when the work under it runs outside it
-      if (!hasOwn) out += summary(u, top + ROW / 2 - 3, `Everything under ${i.key}`, info, { top, h: ROW });
-      else if (u && (u[0] < (t.start || t.due) || u[1] > (t.due || t.start))) out += summary(u, top + ROW / 2 + 8, `Everything under ${i.key}`, info);
+      if (!hasOwn) out += summary(u, top + ROW / 2 - 3, i.key, info, { top, h: ROW });
+      else if (u && (u[0] < (t.start || t.due) || u[1] > (t.due || t.start))) out += summary(u, top + ROW / 2 + 8, i.key, info);
     }
     return out + marks(i, top, Infinity, false, r.children > 0);
   };
@@ -668,8 +669,10 @@ export async function renderTimeline(el, scope) {
     const overdue = i.category !== 'done' && t.due && t.due < today;
     const waits = deps.filter((d) => d.to_item === i.id).map((d) => (byId.get(d.from_item) || outsideById.get(d.from_item))?.key).filter(Boolean);
     const facts = [CATEGORIES.find((q) => q[0] === i.category)?.[1], i.owner_id && personName(b, i.owner_id), Number(i.progress) && i.category !== 'done' ? `${Number(i.progress)}% done` : ''].filter(Boolean).join(' · ');
-    const tip = `${i.key} ${i.title}\n${t.start || t.due ? rangeText(t.start || t.due, t.due || t.start) : 'No dates yet'}${facts ? `\n${facts}` : ''}${overdue ? `\nOverdue by ${tday - toDay(t.due)} day${tday - toDay(t.due) === 1 ? '' : 's'}` : ''}${waits.length ? `\nWaits on ${waits.join(', ')}` : ''}${c ? `\n${c.name}` : ''}${st.plan.forecast && p ? `\nForecast: ${fmtDate(p.start)} – ${fmtDate(p.finish)}${p.slack === null ? '' : ` · slack ${p.slack} working day${p.slack === 1 ? '' : 's'}`}` : ''}${drag ? '\nDrag to move · click to edit' : ''}`;
-    const common = `data-bar="${esc(i.id)}" ${drag ? 'data-drag' : ''} tabindex="0" role="button" aria-label="${esc(`${i.key} ${i.title}, ${t.start || t.due ? rangeText(t.start || t.due, t.due || t.start) : 'no dates'}`)}" title="${esc(tip)}"`;
+    const lateBy = overdue ? tday - toDay(t.due) : 0;
+    const tip = [packed && i.title, t.start || t.due ? rangeText(t.start || t.due, t.due || t.start) : 'No dates yet', facts, lateBy && `${lateBy} day${lateBy === 1 ? '' : 's'} late`, waits.length && `Waits on ${waits.join(', ')}`,
+      st.plan.forecast && p && `Forecast: ${fmtDate(p.start)} – ${fmtDate(p.finish)}${p.slack === null ? '' : `, slack ${p.slack} working day${p.slack === 1 ? '' : 's'}`}`];
+    const common = `data-bar="${esc(i.id)}" ${drag ? 'data-drag' : ''} tabindex="0" role="button" aria-label="${esc(`${i.key} ${i.title}, ${t.start || t.due ? rangeText(t.start || t.due, t.due || t.start) : 'no dates'}`)}" ${pointAt(tip)}`;
     const link = st.show.deps && drag ? `<span class="pm-g-link" data-link-from="${esc(i.id)}" title="Drag onto another bar: it then waits on ${esc(i.key)}"></span>` : '';
     if (i.is_milestone) {
       const at = t.due || t.start || p?.finish;
@@ -693,7 +696,7 @@ export async function renderTimeline(el, scope) {
     }
     // the forecast, where it differs from the target (or there is no target)
     if (st.plan.forecast && p && i.category !== 'done' && !i.is_milestone && (p.start !== t.start || p.finish !== t.due)) {
-      out += `<div class="pm-g-forecast${p.late ? ' is-late' : ''}" style="top:${y - 3}px;height:${BAR + 6}px;left:${x(p.start)}px;width:${(toDay(p.finish) - toDay(p.start) + 1) * px}px" title="${esc(tip)}"></div>`;
+      out += `<div class="pm-g-forecast${p.late ? ' is-late' : ''}" style="top:${y - 3}px;height:${BAR + 6}px;left:${x(p.start)}px;width:${(toDay(p.finish) - toDay(p.start) + 1) * px}px"${pointAt(tip)}></div>`;
     }
     if (st.plan.forecast && p?.late) out += `<span class="pm-g-late" style="top:${top + ROW / 2 - 8}px;left:${x(p.finish) + px + 4}px" title="${esc(p.warnings.map((w) => w.text).join('\n'))}">⚠ ${p.late}d</span>`;
     return out;

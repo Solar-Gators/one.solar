@@ -81,9 +81,9 @@ function start() {
   };
   const back = () => { const [el, holder] = inFocus(); if (el) show(el, holder); else hide(); };
 
-  document.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; }, true);
+  document.addEventListener('pointerdown', (e) => { touch = e.pointerType === 'touch'; if (!touch) hide(); }, true);
   document.addEventListener('pointerover', (e) => {
-    if (e.pointerType === 'touch') return;
+    if (e.pointerType === 'touch' || e.buttons) return;   // (a button held: something is being dragged)
     const el = of(e.target);
     if (el) show(el);
     else if (now) back();

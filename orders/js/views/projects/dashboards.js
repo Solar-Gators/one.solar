@@ -17,6 +17,7 @@ import { judgeSpaces, scheduleHtml } from './onSchedule.js';
 import { factsHtml, needsHelpHtml } from './needsHelp.js';
 import { squaresHtml } from './squares.js';
 import { loadDivisionColors } from '../../../../shared/look.js';
+import { pointAt } from '../../../../shared/point-card.js';
 import { supabase } from '../../supabase.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf, carsAt, otherCarNote } from './cycles.js';
 import { appTitle } from '../../../../shared/icons.js';
@@ -76,7 +77,8 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const w = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), b.people.filter((p) => items.some((i) => i.owner_id === p.id)), prefs);
     const cell = (r, wk) => {
       const h = r.byWeek[wk];
-      return `<td class="${r.hours !== null && h > r.hours ? 'is-over' : ''}" title="${r.hours !== null ? `${h} h planned, ${r.hours} h available` : ''}">${h ? `${Math.round(h * 10) / 10} h` : ''}</td>`;
+      const own = [...(r.of[wk] || [])].sort((x, y) => y.estimate_hours - x.estimate_hours);
+      return `<td class="${r.hours !== null && h > r.hours ? 'is-over' : ''}">${h ? `<span tabindex="0"${pointAt(['Due that week', ...own.slice(0, 6).map((i) => `${Number(i.estimate_hours)} h ${i.title}`), own.length > 6 && `and ${own.length - 6} more`])}>${Math.round(h * 10) / 10} h</span>` : ''}</td>`;
     };
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
@@ -221,9 +223,10 @@ export async function renderDashboards(el, { config, params, rerender }) {
       }
       case 'workload': {
         const w2 = workload(items.map((i) => ({ ...i, owner_id: ownerOf(i) })), [], prefs, { weeks: 2 });
-        const most = Math.max(1, ...w2.rows.map((r) => r.total));
-        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span${r.id ? ` title="${esc(personName(b, r.id))}"` : ''}>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((r.total / most) * 100)}%"></span>
-          <span>${Math.round(r.total)} h · ${r.items}</span>`)}</li>`).join('')}</ul><p class="hint">Estimated hours of open work and number of items. <a href="#/projects/dashboards/workload">By week</a></p>` : none('No open items.');
+        const hours = w2.rows.some((r) => r.total), size = (r) => (hours ? r.total : r.items);   // nobody estimates: only the items
+        const most = Math.max(1, ...w2.rows.map(size));
+        return w2.rows.length ? `<ul class="pm-hbars">${w2.rows.slice(0, 12).map((r) => `<li>${to({ owner: r.id || 'none' }, `<span${r.id ? ` title="${esc(personName(b, r.id))}"` : ''}>${r.id ? esc(personName(b, r.id)) : '<strong>No owner</strong>'}</span><span class="pm-hbar${r.hours !== null && r.byWeek[w2.weeks[0]] > r.hours ? ' is-over' : ''}" style="--w:${Math.round((size(r) / most) * 100)}%"></span>
+          <span>${r.items} item${r.items === 1 ? '' : 's'}${hours ? `, ${Math.round(r.total)} h` : ''}</span>`)}</li>`).join('')}</ul><p class="hint">Open work${hours ? ', and its estimated hours' : ''}. <a href="#/projects/dashboards/workload">By week</a></p>` : none('No open items.');
       }
       case 'trend': {
         const weeks = new Map();

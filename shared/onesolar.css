@@ -1713,12 +1713,14 @@ button.os-step-go:hover .os-step-name { color: var(--blue); text-decoration: und
 /* Numbers with a label each, side by side (figures() in look.js). The line before the first one of a row is cut off. */
 .os-figs { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 0 -18px; overflow: hidden; }
 .os-fig { display: grid; align-content: start; justify-items: start; gap: 2px; min-width: 0; margin-left: -1px; padding: 0 18px; border-left: 1px solid var(--border-soft, var(--border)); }
-.os-fig > strong { font-size: 22px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.os-fig > strong { color: var(--text); font-size: 22px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .os-fig > .is-bad { color: var(--red); }
 .os-fig.is-lead { flex: 1 1 260px; max-width: 440px; box-sizing: border-box; justify-items: stretch; }
 .os-fig.is-lead > strong { font-size: 30px; font-weight: 650; line-height: 1.2; letter-spacing: -.02em; }
 .os-fig.is-lead > :is(.fin-bar, .money-bar, .os-bar) { margin: 6px 0 4px; }
 .os-figs.is-small .os-fig > strong { font-size: 18px; }
+.os-figs.is-small .is-lead > strong { font-size: 24px; }
+.os-figs.is-small + :is(p, .alert) { margin-top: 10px; }
 
 /* The small card where you point (point-card.js) */
 .os-point { position: fixed; z-index: 1200; inset: auto; margin: 0; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 8px 12px 9px; box-sizing: border-box; pointer-events: none;
