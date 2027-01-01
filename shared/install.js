@@ -60,7 +60,7 @@ export function howTo(d = device()) {
     return steps(['Tap *⋮* next to the address.', 'dots'], ['Tap *Install and create shortcut* (on some phones *Add to Home screen*), then *Install*.', 'plus'], last);
   }
   const open = d.os === 'mac' ? ['Open one.solar from the Dock or Launchpad.', 'home'] : ['Open one.solar from the Start menu or the desktop.', 'home'];
-  if (d.browser === 'edge') return steps(['Click *⋯* at the top right.', 'dots'], ['Choose *More tools*, then *Apps*, then *Install one.solar*.', 'plus'], open);
+  if (d.browser === 'edge') return steps(['Click *⋯* at the top right.', 'more'], ['Choose *More tools*, then *Apps*, then *Install one.solar*.', 'plus'], open);
   if (d.browser === 'chrome' || d.browser === 'opera') return steps(['Click the install picture at the right end of the address. No picture there? Click *⋮*, then *Cast, save, and share*.', 'install'], ['Click *Install* (in the menu: *Install page as app*).', 'plus'], d.os === 'linux' || d.os === 'chromeos' ? ['Open one.solar from your apps.', 'home'] : open);
   if (d.browser === 'safari') return steps(['Click *File* at the top of the screen, then *Add to Dock*. (macOS Sonoma or newer.)', 'plus'], ['Click *Add*.', 'install'], ['Open one.solar from the Dock.', 'home']);
   return { way: 'elsewhere', title: `${BROWSER[d.browser]} can't make an app of a website here`, browser: d.os === 'windows' ? 'Edge' : 'Chrome', steps: [
@@ -74,6 +74,7 @@ const PICS = {
   plus: P('<rect x="8" y="8" width="32" height="32" rx="8"/><path d="M24 17v14M17 24h14"/>'),
   home: P('<rect x="13" y="4" width="22" height="40" rx="5"/><rect x="18" y="12" width="12" height="12" rx="3" fill="var(--accent, #fa4616)" stroke="none"/><path d="M21 39h6"/>'),
   dots: P('<circle cx="24" cy="12" r="2.5" fill="currentColor"/><circle cx="24" cy="24" r="2.5" fill="currentColor"/><circle cx="24" cy="36" r="2.5" fill="currentColor"/>'),
+  more: P('<circle cx="12" cy="24" r="2.5" fill="currentColor"/><circle cx="24" cy="24" r="2.5" fill="currentColor"/><circle cx="36" cy="24" r="2.5" fill="currentColor"/>'),
   menu: P('<path d="M10 14h28M10 24h28M10 34h28"/>'),
   install: P('<rect x="6" y="9" width="36" height="25" rx="3"/><path d="M17 41h14M24 15v12m-5-5 5 5 5-5"/>'),
   compass: P('<circle cx="24" cy="24" r="18"/><path d="m31 17-4 10-10 4 4-10z"/>'),
