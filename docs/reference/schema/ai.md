@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (956)
+## Functions the website calls (957)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -860,6 +860,7 @@ Read: only through functions
 - `aix_settings_now(key text)` → jsonb · 177:4293
 - `aix_sign_in_links(look jsonb)` → text · 187:71
 - `aix_sign_in_now(look jsonb)` → jsonb · 187:68
+- `aix_sign_in_standard()` → jsonb · 187:62
 - `aix_spent_steps(ledger jsonb)` → SETOF text · 177:2105
 - `aix_sponsors_add_link(a jsonb)` → jsonb · 176:2263
 - `aix_sponsors_again(a jsonb)` → jsonb · 176:2281

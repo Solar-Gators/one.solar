@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { aiTeam, tests } from './support/ai-team.mjs';
+import { STANDARD } from '../shared/sign-in-page.js';
 
 const t = await aiTeam();
 const { db, one, all, admin } = t;
@@ -172,5 +173,38 @@ await test('every field somebody says yes to is on the page', async () => {
   await t.does(admin, 'admin_set_sharepoint', { folder: 'Zeta stuff', library: 'Docs', hidden: true }, { other: { folder: 'Second' } });
   await no();
 });
+await test('the sign-in page: the words and the links, after the person\'s yes, and what the page says now', async () => {
+  const cleo = await t.person('Cleo Chief', ['ce', 'member']), PIC = '11111111-2222-3333-4444-555555555555.jpg', look = () => value('appearance'), before = await look();
+  assert.deepEqual(await one('select aix_sign_in_standard() as s').then((r) => r.s), { title: STANDARD.title, text: STANDARD.text, links: STANDARD.links });
+  await t.by(admin, 'update_settings', 'appearance', {});
+  const says = async (q) => JSON.stringify((await t.look(admin, 'admin_settings', { group: 'appearance', q })).settings);
+  assert.match(await says('title'), /engineering hub/);
+  await t.does(admin, 'admin_sign_in_page', { title: 'Our workshop', text: 'All in one place.', message: 'Use your school email.', note: 'x' });
+  await t.confirm(admin);
+  assert.deepEqual(await look(), { signInMessage: 'Use your school email.', signIn: { title: 'Our workshop', text: 'All in one place.' } });
+  await t.does(admin, 'admin_sign_in_page', { link: 'add', name: 'Shop', address: 'https://example.org/shop', after: 'Team wiki' }, { other: { after: 'Alumni' } });
+  await t.confirm(admin);
+  assert.deepEqual((await look()).signIn.links.map((l) => l.name), ['Solar Gators website', 'Team wiki', 'Shop', 'Alumni']);
+  await t.does(admin, 'admin_sign_in_page', { link: 'change', which: 'shop', name: 'Our shop', address: '/events/', after: '' }, { other: { which: 'Alumni' } });
+  await t.confirm(admin);
+  assert.deepEqual((await look()).signIn.links[0], { name: 'Our shop', href: '/events/' });
+  await t.does(admin, 'admin_sign_in_page', { link: 'remove', which: 'Our shop' }, { other: { which: 'Alumni' } });
+  await t.confirm(admin);
+  assert.ok(!('links' in (await look()).signIn), 'the standard ones are kept as nothing');
+  await t.does(admin, 'admin_sign_in_page', { title: '', text: STANDARD.text, message: '' });
+  await t.confirm(admin);
+  assert.deepEqual(await look(), { signInMessage: '' });
+  await t.by(admin, 'update_settings', 'appearance', { signIn: { picture: PIC } });
+  await t.does(admin, 'admin_sign_in_page', { picture_description: 'The team at the track' });
+  await t.confirm(admin);
+  assert.deepEqual((await look()).signIn, { picture: PIC, alt: 'The team at the track' });
+  await t.refused(/address of "x"/, admin, 'admin_sign_in_page', { link: 'add', name: 'x', address: 'javascript:alert(1)' });
+  await t.refused(/no link called/, admin, 'admin_sign_in_page', { link: 'remove', which: 'Nothing' });
+  await t.refused(/isn't used with/, admin, 'admin_sign_in_page', { title: 'x', name: 'y' });
+  await t.refused(/like that already/, admin, 'admin_sign_in_page', { title: STANDARD.title });
+  for (const who of [mel, cleo]) await t.refused(/./, who, 'admin_sign_in_page', { title: 'x' });
+  await t.by(admin, 'update_settings', 'appearance', before || {});
+});
+
 await db.close();
 done();

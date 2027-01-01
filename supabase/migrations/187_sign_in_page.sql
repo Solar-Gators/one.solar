@@ -5,17 +5,11 @@ select public.migration_begin(187);
 -- =============================================================================
 -- Until now they were in the code. They are kept in the settings "appearance", under "signIn", beside the logo and the sign-in message: whoever
 -- may change those ("Customize lists & appearance") may change these, and signed-out people read them with the same rule ("public appearance").
--- What isn't there is as it comes (os_sign_in_standard), so nothing looks different until somebody changes something.
+-- What isn't there is as it comes (aix_sign_in_standard), so nothing looks different until somebody changes something.
 -- * The picture itself is a file in a public bucket, and the settings have only its name. A logo is small; a photo in the settings would be
 --   sent to everybody with every page, and the sign-in page would wait for it.
 -- * The links are for everybody: only http, https or a path on this site.
 -- * An AI can prepare the words and the links (admin_sign_in_page). The picture stays on the website, as the logo does.
-
-/** What the page says as it comes. The same as STANDARD in shared/sign-in-page.js (compared in tests/signInPage.test.mjs). */
-create or replace function public.os_sign_in_standard()
-returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select '{"title": "The UF Solar Gators engineering hub", "text": "Parts orders, work and timelines, inventory, events and evals for the team, with one account.",
-  "links": [{"name": "Solar Gators website", "href": "https://ufsolargators.org/"}, {"name": "Team wiki", "href": "https://wiki.ufsolargators.org/"}, {"name": "Alumni", "href": "sgaa/"}]}'::jsonb $$;
 
 /** An address a link on the sign-in page may have: http(s)://…, or a path on this site like sgaa/ or /events/. The page has the same rule (linkHref). */
 create or replace function public.os_sign_in_address(p text)
@@ -64,10 +58,16 @@ $storage$;
 
 -- ---- For an AI ---------------------------------------------------------------------------------------------------------
 
+/** What the page says as it comes. The same as STANDARD in shared/sign-in-page.js (compared in tests/signInPage.test.mjs). */
+create or replace function public.aix_sign_in_standard()
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select '{"title": "The UF Solar Gators engineering hub", "text": "Parts orders, work and timelines, inventory, events and evals for the team, with one account.",
+  "links": [{"name": "Solar Gators website", "href": "https://ufsolargators.org/"}, {"name": "Team wiki", "href": "https://wiki.ufsolargators.org/"}, {"name": "Alumni", "href": "sgaa/"}]}'::jsonb $$;
+
 /** The words and links as the page shows them now: the team's own, else as they come. */
 create or replace function public.aix_sign_in_now(p_look jsonb)
 returns jsonb language sql immutable set search_path = public, pg_temp
-as $$ select os_sign_in_standard() || coalesce(p_look -> 'signIn', '{}') || jsonb_build_object('message', coalesce(p_look ->> 'signInMessage', '')) $$;
+as $$ select aix_sign_in_standard() || coalesce(p_look -> 'signIn', '{}') || jsonb_build_object('message', coalesce(p_look ->> 'signInMessage', '')) $$;
 create or replace function public.aix_sign_in_links(p_look jsonb)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select coalesce(string_agg((l ->> 'name') || ' (' || (l ->> 'href') || ')', ', ' order by n), '') from jsonb_array_elements(aix_sign_in_now(p_look) -> 'links') with ordinality y(l, n) $$;
@@ -78,7 +78,7 @@ as $$ begin perform ai_team_only(); perform aix_put_settings('appearance', aix_a
 create or replace function public.aix_admin_sign_in_page_shows(a jsonb)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
-declare s jsonb := coalesce((select value from app_settings where key = 'appearance'), '{}'); v_std jsonb := os_sign_in_standard(); g jsonb; k text; x text; v_links jsonb; o jsonb; n jsonb; v_at int; v_after int; v jsonb; w text := a ->> 'link'; v_rows jsonb := '[]';
+declare s jsonb := coalesce((select value from app_settings where key = 'appearance'), '{}'); v_std jsonb := aix_sign_in_standard(); g jsonb; k text; x text; v_links jsonb; o jsonb; n jsonb; v_at int; v_after int; v jsonb; w text := a ->> 'link'; v_rows jsonb := '[]';
 begin
   perform ai_team_only();
   perform aix_admin_only('site.customize', 'change the sign-in page');
@@ -129,7 +129,6 @@ begin
     g := g - 'links' || case when v_links = v_std -> 'links' then '{}' else jsonb_build_object('links', v_links) end;
   end if;
   v := v - 'signIn' || case when g = '{}' then '{}' else jsonb_build_object('signIn', g) end;
-  perform validate_sign_in_page_settings(v -> 'signIn');
   if aix_sign_in_now(v) = aix_sign_in_now(s) then raise exception 'It is like that already.'; end if;
   foreach k in array array['title', 'text', 'message'] loop
     if a ? k then v_rows := v_rows || aix_change(case k when 'message' then 'Message under the sign-in box' else initcap(k) end, aix_sign_in_now(s) ->> k, aix_sign_in_now(v) ->> k); end if;
@@ -169,9 +168,8 @@ begin
   end loop;
 end $patch$;
 
-revoke execute on function public.os_sign_in_standard(), public.os_sign_in_address(text), public.validate_sign_in_page_settings(jsonb), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb),
-  public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) from public, anon;
-grant execute on function public.os_sign_in_standard(), public.os_sign_in_address(text), public.validate_sign_in_page_settings(jsonb), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb),
-  public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) to authenticated;
+revoke execute on function public.os_sign_in_address(text), public.validate_sign_in_page_settings(jsonb) from public, anon, authenticated;
+revoke execute on function public.aix_sign_in_standard(), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb), public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) from public, anon;
+grant execute on function public.aix_sign_in_standard(), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb), public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) to authenticated;
 
 select public.migration_done(187, '187_sign_in_page.sql');

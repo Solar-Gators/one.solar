@@ -87,7 +87,7 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (65)
+## Functions the website calls (63)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_first_week()` → jsonb · 118:34
@@ -134,8 +134,6 @@ Read: only through functions
 - `os_recently_deleted()` → jsonb · 107:594
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24
-- `os_sign_in_address(p text)` → bool · 187:21
-- `os_sign_in_standard()` → jsonb · 187:15
 - `os_unused_pictures()` → text[] · 164:325
 - `os_watch(kind text, id uuid, user uuid, on bool)` → void · 081:57
 - `os_watch_info(kind text, id uuid)` → jsonb · 099:71 · needs `request.review` / `request.order` / `sponsors.edit` / `sponsors.view`
@@ -155,7 +153,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (48)
+## Helpers, only used inside the database (49)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 153:409 · 124's; new: event reminders that stopped being true aren't sent, and the Teams link is added for the sender.
@@ -191,6 +189,7 @@ Read: only through functions
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_same_beginnings(text text, words text[])` → bool · 180:26
+- `os_sign_in_address(p text)` → bool · 187:15
 - `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188
