@@ -246,7 +246,7 @@ export async function renderFinances(el, ctx) {
     <div class="page-header">
       <div>
         <div class="season-title"><h1>${appTitle('finances', 'Finances')}</h1>${seasonButton({ season, now: config.season })}</div>
-        ${mayEdit && !introText('finances', '') ? '' : `<p class="subtitle">${[mayEdit ? '' : 'View only', introText('finances', '')].filter(Boolean).join(' · ')}</p>`}
+        ${mayEdit && !introText('finances') ? '' : `<p class="subtitle">${[mayEdit ? '' : 'View only', introText('finances')].filter(Boolean).join(' · ')}</p>`}
       </div>
       <div class="card-actions">
         ${over && mayEdit && schema >= 138 ? '<button type="button" class="btn" id="fin-late">+ Late money or refund</button>' : ''}

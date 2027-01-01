@@ -132,11 +132,8 @@ export const priorityColor = (p) => tone(appearance.priorities?.[p], DEFAULT_PRI
 /** Lists skip the priority tag for the default priority (e.g. "Normal") unless told otherwise. */
 export const showPriorityInLists = (p) => !!p && (appearance.showDefaultPriority || p !== defaultPriority);
 
-/** A page's intro line: the custom one from Admin → Orders → Page intros, or the standard HTML. */
-export const introText = (page, fallbackHtml) => {
-  const custom = String(appearance.intros?.[page] || '').trim();
-  return custom ? esc(custom) : fallbackHtml;
-};
+/** The team's own line under a page's title (Admin → Banner & messages), or ''. */
+export const introText = (page) => esc(String(appearance.intros?.[page] || '').trim());
 
 /** Formatted text (bold, lists, links…): one way to write and show it in every app, shared/rich-text.js. */
 export { formatText as renderRichText, plainText } from '../../shared/rich-text.js';

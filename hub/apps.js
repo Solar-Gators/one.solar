@@ -112,7 +112,7 @@ export const APPS = [
     id: 'evals',
     section: 'apps',
     name: 'Solar Evals',
-    blurb: 'Semester member reviews: CE rubrics and evaluations, filled out online.',
+    blurb: 'Semester reviews of members, filled out online.',
     href: 'evals/',
     icon: '📝',
     access: 'signedIn',

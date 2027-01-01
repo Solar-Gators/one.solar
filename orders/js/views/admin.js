@@ -30,7 +30,6 @@ import { appTitle } from '../../../shared/icons.js';
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
   Orders: 'Only the Orders app: purchase requests. Settings for every app are in Admin.',
-  'Other apps': 'Orders (its Settings tab), Sponsors, Finances, Solar Evals, Inventory, Workbench and Events keep their own settings inside each app.',
 };
 /** Where a hidden page lives. */
 const PARENT = { lists: 'display', page: 'display', exports: 'display' };
@@ -38,7 +37,7 @@ const PARENT = { lists: 'display', page: 'display', exports: 'display' };
 const HISTORY_KEYS = {
   roles: 'permissions', season: 'general', fields: 'form', dropdowns: 'form',
   display: 'lists,layout,exports', lists: 'lists', page: 'layout', exports: 'exports',
-  appearance: 'appearance', brand: 'appearance', text: 'appearance', intros: 'appearance', workflow: 'workflow', notifications: 'notifications',
+  appearance: 'appearance', brand: 'appearance', text: 'appearance', workflow: 'workflow', notifications: 'notifications',
 };
 
 /**
@@ -188,7 +187,7 @@ async function renderPermissions(box, { rerender, canEditRoles = true }) {
   box.innerHTML = `
     <section class="card" id="permissions">
       <h2>Permissions</h2>
-      <p class="muted small">Choose what each role can do. Everyone signed in can always submit requests, see all requests,
+      <p class="muted small">Choose what each role can do. Everyone on the team can always submit requests, see all requests,
         search the Archive, and export. Changes apply to everyone with that role as soon as you save.</p>
       <div id="perm-errors"></div>
       <div class="table-wrap flat">
@@ -321,7 +320,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const domainsLocked = Number(general.schemaVersion) >= 43 && !auth.hasRole('admin');
   const adminOnly = domainsLocked ? ' Only an Admin can change this.' : '';
   const teamRows = [
-    setRow({ id: 's-team', name: 'Team name', line: 'The name people see on one.solar',
+    setRow({ id: 's-team', name: 'Team name', line: 'Used in emails and Excel files',
       control: `<input id="s-team" name="teamName" type="text" value="${esc(general.teamName || '')}">` }),
     setRow({ id: 's-prefix', name: 'Request numbers', line: `New requests are ${esc(currentPrefix)}-001, ${esc(currentPrefix)}-002…`,
       help: `The letters in front of every request's number in Orders. Each new season adds its year: ${esc(general.requestIdPrefix || 'SG')} becomes ${esc(nextPrefix)}-001 for ${esc(nextSeason)}.`,

@@ -19,7 +19,6 @@ import { installShortcuts } from './shortcuts.js';
 import { roleBadge } from '../../shared/account-menu.js';
 import { startVersionCheck } from '../../shared/version-check.js';
 import { SCHEMA_VERSION } from '../../shared/version.js';
-import { MIGRATIONS } from './migrations.js';
 import { startRichText } from '../../shared/rich-text.js';
 import { startPageLogos } from './logoPages.js';
 import { startErrorReporter, openReportDialog } from '../../shared/error-reporter.js';
@@ -31,7 +30,8 @@ import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { maySignOut } from '../../shared/forget.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
-import { STATUS, STATUSES, EDITABLE_STATUSES, esc, setCurrentSeason, setAppearance, renderRichText, fitTables, adminSideNav, todayISO } from './ui.js';
+import { STATUS, STATUSES, EDITABLE_STATUSES, esc, setCurrentSeason, setAppearance, fitTables, adminSideNav } from './ui.js';
+import { showBanner } from '../../shared/banner.js';
 import { loadError } from './tryAgain.js';
 
 
@@ -62,13 +62,17 @@ function useSettings(settings) {
     statuses: STATUSES,
     editableStatuses: EDITABLE_STATUSES,
     lists: settings.lists || {}, // Admin → Orders → Lists, layout & Excel
-    appearance: settings.appearance || {}, // Admin → one.solar → Logo & accent, Banner & messages; Orders → Statuses & colors, Page intros
+    appearance: settings.appearance || {}, // Admin → one.solar → Logo & accent, Banner & messages; Orders → Statuses & colors
     layout: settings.layout || {}, // Admin → Request page
     exports: settings.exports || {}, // Admin → Orders → Lists, layout & Excel
     workflow: settings.workflow || {}, // Admin → Workflow (rules, budgets)
     notifications: settings.notifications || {}, // Admin → Notifications
     sponsors: settings.sponsors || {}, // Sponsors board: stages, kinds, income sheet
     ledger: settings.ledger || {}, // Finances: purchasing steps, category notes (migration 025)
+    homeScreen: settings.onesolar || {}, // Edit home screen: the cards' own names
+    firstWeek: settings.first_week || {}, // Admin → Roles & permissions: each role's first week (firstWeek.js)
+    accounts: settings.accounts || {}, // New season, last step: what is handed over outside one.solar
+    aiSteps: settings.ai_steps || {}, // Admin → AI access: how to connect each AI (ai/guides.js)
   });
   setLedgerSettings(config.ledger);
   setCurrentSeason(config.season);
@@ -98,17 +102,6 @@ function nameTab() {
   const heading = (setting || h1?.textContent || '').replace(/\s+/g, ' ').trim();
   const page = (heading.includes(id) ? heading : `${id} ${heading}`).trim().slice(0, 80);
   document.title = [page !== APPS[APP].name && page, APPS[APP].name, 'one.solar'].filter(Boolean).join(' · ');
-}
-
-/** Announcement banner (Admin → one.solar → Banner & messages) — hidden after its end date. */
-function updateAnnouncement() {
-  const box = document.getElementById('announcement');
-  const ann = config.appearance?.announcement;
-  const today = todayISO();
-  const show = auth.signedIn && ann?.text && (!ann.until || today <= ann.until);
-  box.hidden = !show;
-  box.className = show ? `announcement announcement-${['info', 'warning', 'success', 'error'].includes(ann.tone) ? ann.tone : 'info'}` : 'announcement';
-  box.innerHTML = show ? `<div class="container">${renderRichText(ann.text)}</div>` : '';
 }
 
 /**
@@ -164,17 +157,14 @@ function updateChrome() {
   // Help (help/) is for every app: "Your first week", then the team's own instructions.
   document.getElementById('nav-help').hidden = !auth.signedIn;
   yourAiLine();
-  updateAnnouncement();
+  showBanner(config.appearance?.announcement, auth.signedIn);
   // Tell leads (only) when the live database is missing a migration.
   const banner = document.getElementById('banner');
   const version = Number(config.schemaVersion) || 1;
-  const missing = MIGRATIONS.filter((file) => Number(file.slice(0, 3)) > version);
   banner.hidden = !(auth.signedIn && auth.can('settings.edit') && version < SCHEMA_VERSION);
   banner.innerHTML = banner.hidden
     ? ''
-    : `<div class="container"><strong>Database update needed.</strong> In Supabase → SQL Editor, run
-       ${missing.map((f) => `<code>supabase/migrations/${esc(f)}</code>`).join(', then ')} from the GitHub repo.
-       Until then, new features may not save correctly.</div>`;
+    : '<div class="container"><strong>The site is being updated.</strong> Still here in an hour? Look at Supabase → Integrations → GitHub.</div>';
   showRejoinedNotice();
 
   const account = document.getElementById('account-btn');

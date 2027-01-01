@@ -14,7 +14,7 @@ import { renderLogin } from './views/login.js';
 import { emailLink, emailLinkProblem } from './emailLink.js';
 import { esc } from './ui.js';
 import { api } from './api.js';
-import { needsText, rolesWith, isCodeError } from './messages.js';
+import { needsText, whoGivesRoles, rolesWith, isCodeError } from './messages.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { startPlaces, keepSections, keepHeight } from './keepPlace.js';
 import { dropDraftsOf, draftOwner, pageShownTo } from '../../shared/drafts.js';
@@ -31,8 +31,8 @@ const { renderAccount, renderResetPassword } = pageCode(() => import('./views/ac
 const { renderRoles, renderDropdowns, renderSeason, renderFormFields, renderImportOrders } = pageCode(() => import('./views/admin.js'));
 const { renderAdminFront } = pageCode(() => import('./views/adminFront.js'));
 const { renderAppearance, renderBrand, renderHistory } = pageCode(() => import('./views/adminSetup.js'));
-const { renderDisplay, renderTextBanner, renderIntros } = pageCode(() => import('./views/adminPages.js'));
-const { renderHomeScreen, renderOtherApps } = pageCode(() => import('./views/adminApps.js'));
+const { renderDisplay, renderTextBanner } = pageCode(() => import('./views/adminPages.js'));
+const { renderHomeScreen } = pageCode(() => import('./views/adminApps.js'));
 const { renderWorkflow, renderNotifications } = pageCode(() => import('./views/adminWorkflow.js'));
 const { renderDiagnostics } = pageCode(() => import('./views/diagnostics.js'));
 const { renderAdminLogos } = pageCode(() => import('./views/adminLogos.js'));
@@ -101,7 +101,6 @@ const LEADS = ['request.review', 'request.order'];
 const tabPerms = (name) => ADMIN_TABS.find(([key]) => key === name)[2];
 
 /** A page your role can't open: say who to ask, and give a way out. */
-const WHO_TO_ASK = { finances: 'the Treasurer or an Admin', sponsors: 'the Business Coordinator or an Admin', admin: 'an Admin', orders: 'a Chief Engineer or an Admin', inventory: 'an inventory manager or an Admin', projects: 'an Admin', events: 'a Subsystem Lead, a Chief Engineer or an Admin' };
 /** This person may open the app itself: then it's only this one page that's closed. */
 const appOpens = () => {
   if (APP === 'admin') return ADMIN_TABS.some(([, , perms]) => perms?.some((p) => auth.can(p)));
@@ -111,13 +110,13 @@ const appOpens = () => {
 async function noAccess(perms) {
   const name = APPS[APP].name;
   // U-2: name the permission and the roles that have it (both readable by everyone signed in).
-  const needs = await Promise.all([api.listPermissions(), api.listRolePermissions()])
-    .then(([permissions, rolePermissions]) => needsText(perms, { permissions, rolePermissions, roles: auth.roles }))
-    .catch(() => '');
+  const [needs, ask] = await Promise.all([api.listPermissions(), api.listRolePermissions()])
+    .then(([permissions, rolePermissions]) => [needsText(perms, { permissions, rolePermissions, roles: auth.roles }), whoGivesRoles(rolePermissions, auth.roles)])
+    .catch(() => ['', 'an Admin']);
   return `<section class="card no-access">
     <h1>${appOpens() ? "You can't open this page" : `You don't have access to ${esc(name)}`}</h1>
     ${needs ? `<p data-needs>${esc(needs)}</p>` : ''}
-    <p class="muted">Your role (${esc(auth.roleLabel)}) can't open it. If you need it, ask ${WHO_TO_ASK[APP]} to give you a role that can.</p>
+    <p class="muted">Your role (${esc(auth.roleLabel)}) can't open it. If you need it, ask ${esc(ask)} to give you a role that can.</p>
     <div class="form-actions">
       <a class="btn btn-primary" href="${esc(appUrl(''))}">Today</a>
       ${appOpens() && APP !== 'orders' ? `<a class="btn" href="#${esc(homePath())}">${esc(name)}</a>` : APP !== 'orders' ? `<a class="btn" href="${esc(appUrl('orders/'))}">Orders</a>` : '<a class="btn" href="#/home">Orders home</a>'}
@@ -291,10 +290,10 @@ const ROUTES = [
   // "Settings" in Orders' menu opens the first page this person can use.
   { pattern: /^\/settings$/, redirect: () => `#/settings/${(ADMIN_TABS.find(([, , perms, group, hidden]) => group === 'Orders' && !hidden && perms.some((p) => auth.can(p))) || ['fields'])[0]}` },
   { pattern: /^\/admin\/brand$/, nav: 'admin', view: renderBrand, perm: tabPerms('brand') },
-  { pattern: /^\/admin\/intros$/, nav: 'admin', view: renderIntros, perm: tabPerms('intros') },
+  { pattern: /^\/admin\/intros$/, redirect: () => '#/admin/text?spot=intros' },   // its boxes are in Banner & messages
   { pattern: /^\/admin\/home$/, nav: 'admin', view: renderHomeScreen, perm: tabPerms('home') },
   { pattern: /^\/admin\/org$/, nav: 'admin', view: renderOrgPage, perm: tabPerms('org') },
-  { pattern: /^\/admin\/apps$/, nav: 'admin', view: renderOtherApps, perm: tabPerms('apps') },
+  { pattern: /^\/admin\/apps$/, redirect: () => '#/admin' },   // All settings has every app's
   { pattern: /^\/admin\/text$/, nav: 'admin', view: renderTextBanner, perm: tabPerms('text') },
   { pattern: /^\/settings\/workflow$/, nav: 'settings', view: renderWorkflow, perm: tabPerms('workflow') },
   { pattern: /^\/admin\/notifications$/, nav: 'admin', view: renderNotifications, perm: tabPerms('notifications') },

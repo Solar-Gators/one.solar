@@ -135,7 +135,7 @@ export async function renderRequestList(el, { config, rerender, params }) {
     <div class="page-header">
       <div>
         <h1>${appTitle('orders', 'Requests')}</h1>
-        ${isCurrent && !introText('requests', '') ? '' : `<p class="subtitle">${isCurrent ? introText('requests', '') : `Past season: ${esc(season)}.`}</p>`}
+        ${isCurrent && !introText('requests') ? '' : `<p class="subtitle">${isCurrent ? introText('requests') : `Past season: ${esc(season)}.`}</p>`}
       </div>
       <div class="card-actions"><a class="btn" href="#/new" data-main="New request" data-main-without="orders/#/new">+ New request</a>${moreMenu(['<a href="#/export">Download Excel</a>'])}</div>
     </div>

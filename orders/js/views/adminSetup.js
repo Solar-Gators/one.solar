@@ -460,11 +460,16 @@ const WHAT = {
   sgaa: 'Alumni page',
   gatorwire: 'GatorWire',
   ai: 'AI connections',
+  first_week: "Each role's first week",
+  accounts: 'Accounts to hand over',
+  ai_steps: 'How to connect each AI',
 };
 // Which permission restoring each kind of version needs (the database checks it too).
 const RESTORE_PERM = {
   general: 'settings.edit', form: 'settings.edit', lists: 'site.customize', appearance: 'site.customize', layout: 'site.customize',
-  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'users.manage',
+  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'roles.edit',
+  onesolar: 'site.customize', sponsors: 'sponsors.edit', inventory: 'inventory.manage', sgaa: 'sgaa.edit', gatorwire: 'site.admin', ai: 'site.admin',
+  first_week: 'roles.edit', accounts: 'seasons.manage', ai_steps: 'site.admin',
 };
 
 const PART = {
@@ -621,7 +626,7 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
     const btn = e.target.closest('[data-restore]');
     if (!btn) return;
     const row = rows.find((r) => String(r.id) === btn.dataset.restore);
-    if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: 'You can undo this from this page.', ok: 'Restore' }))) return;
+    if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: `${row.key === 'sponsors' ? 'Sponsors in a stage that version doesn\'t have move to its first stage. ' : ''}You can undo this from this page.`, ok: 'Restore' }))) return;
     btn.disabled = true;
     try {
       await api.restoreSettingsVersion(row.id);

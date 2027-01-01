@@ -32,7 +32,7 @@ export async function renderExport(el, { config, rerender }) {
     <div class="page-header">
       <div>
         <h1>Download Excel</h1>
-        <p class="subtitle">${introText('export', 'Download requests and items as an Excel workbook.')}</p>
+        ${introText('export') ? `<p class="subtitle">${introText('export')}</p>` : ''}
       </div>
       <div class="field export-season">
         <label for="export-season">Season</label>

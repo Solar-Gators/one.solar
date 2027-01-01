@@ -104,7 +104,7 @@ export async function renderHome(el, { config, rerender }) {
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header home-head">
-      <div><h1>${appTitle('orders', 'Orders')}</h1>${introText('home', '') ? `<p class="subtitle">${introText('home', '')}</p>` : ''}</div>
+      <div><h1>${appTitle('orders', 'Orders')}</h1>${introText('home') ? `<p class="subtitle">${introText('home')}</p>` : ''}</div>
       ${nothing ? '' : `<div class="card-actions">${newButton}</div>`}
     </div>
     ${load.note()}

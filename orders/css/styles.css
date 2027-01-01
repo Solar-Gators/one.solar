@@ -565,7 +565,6 @@ legend > .os-tile { margin-right: 6px; }
   font-size: 12px; font-weight: 600; color: var(--navy); background: var(--surface-2); border: 1px solid var(--border); }
 .admin-scope::before { content: "◎"; color: var(--orange); }
 .admin-scope[data-scope="Orders"]::before { content: "📦"; }
-.admin-scope[data-scope="Other apps"]::before { content: "↗"; }
 .admin-scope + .admin-subnav { margin-top: 10px; }
 /* Admin: the group's pages down the left side, the page on the right (ui.js adminSideNav builds the two columns) */
 .admin-top.has-side { margin-bottom: 14px; }
@@ -762,13 +761,6 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 /* Notifications → Who gets what: one heading row per app. */
 .events-table tr.group-row th { padding: 14px 12px 6px; font-size: 12px; color: var(--muted); background: none; border-bottom: 1px solid var(--border); text-align: left; }
 .events-table tr.group-row:first-child th { padding-top: 6px; }
-/* Admin → Other apps */
-.app-settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
-.app-settings-grid .card { margin: 0; }
-.app-settings .card-head h2 { font-size: 17px; }
-.app-settings-list { margin: 0 0 10px; display: grid; gap: 10px; }
-.app-settings-list dt { font-weight: 600; }
-.app-settings-list dd { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 .plain-list { margin: 4px 0 12px; padding-left: 0; list-style: none; display: grid; gap: 4px; }
 .plain-list.bullets { padding-left: 18px; list-style: disc; }
 .card .sub-heading:first-of-type { margin-top: 0; }

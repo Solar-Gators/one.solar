@@ -35,7 +35,7 @@ export const EVENTS = [
   { key: 'event_schedule', app: 'Events', label: 'Shifts and availability polls', emailOn: true, schema: 75,
     who: 'People asked on a poll or shift schedule (when it opens, a reminder before the deadline), people put on, moved off or offered a shift, the next person on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
   { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
-    who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the hub (Messages)' },
+    who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the Alumni page (Messages)' },
 ];
 export const PLACEHOLDERS = [
   ['request_number', 'e.g. SG26-014'],

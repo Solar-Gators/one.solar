@@ -103,6 +103,7 @@ export const SETTINGS = [
       { line: 'The title, text and links on the sign-in page', spot: 'signin-title', words: ['login page text', 'sign in page', 'login page', 'words under the picture', 'links at the bottom'] },
       { line: 'The message on the sign-in page', spot: 'signin-msg', words: ['welcome message', 'sign in message'] },
       { line: "Your team's own words on the Help page", spot: 'help-text', words: ['help page', 'instructions', 'guide', 'faq'] },
+      { line: "A line under a page's title", spot: 'intros', words: ['page intro', 'subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
     ] },
   { id: 'home', name: 'Home screen', line: 'Cards, links and their order', group: 'look', app: 'Admin', href: 'admin/#/admin/home', need: ['site.customize'],
     words: ['front page', 'add a link', 'add an app', 'cards', 'start page', 'sidebar', 'menu', 'hide an app', 'app order', 'drive folder', 'landing page', 'dashboard'] },
@@ -114,8 +115,6 @@ export const SETTINGS = [
     ] },
   { id: 'logos', name: 'Logos and icons', line: 'Pictures of vendors, sponsors and funding', group: 'look', app: 'Admin', href: 'admin/#/admin/logos', need: ['site.admin'],
     words: ['vendor logo', 'sponsor logo', 'company logo', 'shop picture', 'vendor icon', 'funding icon', 'piggy bank', 'add a logo', 'change a logo', 'spelling of a vendor'] },
-  { id: 'intros', name: 'Page intros', line: 'The line under a page title', group: 'look', app: 'Admin', href: 'admin/#/admin/intros', need: ['site.customize'],
-    words: ['subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
 
   // ---- Orders ----
   { id: 'fields', name: 'Request form', line: 'The questions people fill in', group: 'orders', app: 'Orders', href: 'orders/#/settings/fields', need: ['settings.edit'],
@@ -191,6 +190,8 @@ export const SETTINGS = [
     words: ['alumni', 'alumni page', 'sgaa', 'alumni needs', 'alumni news', 'alumni contacts'] },
   { id: 'sgaa-alumni', name: 'Approve alumni', line: 'People who signed up as an alum', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage/alumni', need: ['sgaa.alumni'],
     words: ['alumni', 'accept an alum', 'alumni waiting', 'graduates'] },
+  { id: 'gatorwire', name: 'Who can edit the wiring', line: 'The divisions that may change GatorWire', group: 'apps', app: 'GatorWire', href: 'gatorwire/#access', need: ['site.admin'],
+    words: ['gatorwire', 'wiring', 'who can edit', 'wire diagram', 'harness', 'electrical'] },
 
   // ---- Behind the scenes ----
   { id: 'diagnostics', name: 'Diagnostics', line: 'Errors and problem reports', group: 'behind', app: 'Admin', href: 'admin/#/admin/diagnostics', need: ['site.admin'],

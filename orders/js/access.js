@@ -13,7 +13,7 @@ const ANY_ADMIN = ['users.manage', 'settings.edit', 'site.customize', 'seasons.m
  * Admin pages, each shown only with its permission, grouped by where they apply:
  *   one.solar    — every app: accounts and positions, the team and season, logo, banner, notifications, home screen
  *   Orders      — only the Orders app: the request form, approvals, how requests are shown
- *   Other apps  — Sponsors, Finances and Solar Evals keep their settings inside each app; one page links there
+ * What the other apps keep inside themselves is on Admin's front page (shared/settings-list.js).
  * Also used by the router. [key, label, permissions, group, hidden]
  * Hidden pages are reached from another page: Request page / Request lists / Excel
  * templates are sections of "Lists, layout & Excel", and History opens from the "History" link on each page.
@@ -26,7 +26,6 @@ export const ADMIN_TABS = [
   ['brand', 'Logo & accent', ['site.customize'], 'one.solar'],
   ['logos', 'Logos and icons', ['site.admin'], 'one.solar'],
   ['text', 'Banner & messages', ['site.customize'], 'one.solar'],
-  ['intros', 'Page intros', ['site.customize'], 'one.solar'],
   ['notifications', 'Notifications', ['site.admin'], 'one.solar'],
   ['diagnostics', 'Diagnostics', ['site.admin'], 'one.solar'],
   ['sharepoint', 'SharePoint channels', ['site.admin'], 'one.solar'],
@@ -38,7 +37,6 @@ export const ADMIN_TABS = [
   ['display', 'Lists, layout & Excel', ['site.customize'], 'Orders'],
   ['appearance', 'Statuses & colors', ['site.customize'], 'Orders'],
   ['import', 'Import old orders', ['seasons.manage'], 'Orders'],
-  ['apps', 'Sponsors, Finances & Evals', ANY_ADMIN, 'Other apps'],
   ['lists', 'Request lists', ['site.customize'], 'Orders', true],
   ['page', 'Request page', ['site.customize'], 'Orders', true],
   ['exports', 'Excel templates', ['site.customize'], 'Orders', true],

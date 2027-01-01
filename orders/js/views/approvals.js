@@ -30,7 +30,7 @@ export async function renderApprovals(el, { config, rerender }) {
     <div class="page-header">
       <div>
         <h1>${appTitle('orders', 'To approve')}</h1>
-        ${introText('approvals', '') ? `<p class="page-intro">${introText('approvals', '')}</p>` : ''}
+        ${introText('approvals') ? `<p class="page-intro">${introText('approvals')}</p>` : ''}
         ${count ? `<p class="subtitle">${count}</p>` : ''}
       </div>
     </div>

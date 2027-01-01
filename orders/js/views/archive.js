@@ -75,7 +75,7 @@ export async function renderArchive(el, { config }) {
     <div class="page-header">
       <div>
         <h1>Archive</h1>
-        <p class="subtitle">${introText('archive', `Orders from past seasons (${seasons.map(esc).join(', ')}). Imported spreadsheet rows show every original column; requests made on this site open their full page.`)}</p>
+        ${introText('archive') ? `<p class="subtitle">${introText('archive')}</p>` : ''}
       </div>
     </div>
     ${pageTabs('requests', 'archive')}

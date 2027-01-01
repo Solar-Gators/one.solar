@@ -26,8 +26,8 @@ Orders, Finances, Sponsors, Inventory, Workbench (the engineering work tracker; 
 code in `orders/js/`: each app's `index.html` says which it is (`<body data-app="finances">`), and
 [`orders/js/appMode.js`](orders/js/appMode.js) decides which pages belong where. A link to another app's page
 (e.g. an old `orders/#/sponsors/…` email link) opens it in that app. Admin is grouped by where a setting applies: **one.solar** (every app: people, positions and permissions, the season,
-logo, banner, notifications, home screen), **Orders** (the request form, approvals, lists), and **Other apps** (where
-Sponsors, Finances and Solar Evals keep their own settings, inside each app).
+logo, banner, notifications, home screen), and **Orders** (the request form, approvals, lists). The other apps
+keep their own settings inside each app; Admin's front page lists them all.
 
 Orders, Finances, Sponsors, Inventory, Workbench, Events, Admin, Solar Evals and the alumni hub share one Supabase database ([`supabase/`](supabase)). For setting it up,
 running it locally, database updates and how the code fits together, see **[docs/MAINTAINING.md](docs/MAINTAINING.md)**.
@@ -61,7 +61,7 @@ Every page says "Practice" at the top and can't reach the real database, so try 
 starts again; Ctrl + C in the terminal stops the site. **`npm run dev`, without `:fake`, uses the real database.**
 
 ### 2. Change a word on a page
-**Look in Admin first.** The banner, the sign-in message, the Help page, page intros, status names, form questions and home
+**Look in Admin first.** The banner, the sign-in message, the Help page, the line under a page's title, status names, form questions and home
 cards are changed on the site, without code. For anything else:
 1. Find the words: `git grep -n "Nothing is waiting on you"`. Pages are in `orders/js/views/`, `hub/`, `evals/` and `sgaa/`.
 2. Change the text between the quotes. Leave the quotes and anything like `${...}` alone. Reload the practice copy and look.

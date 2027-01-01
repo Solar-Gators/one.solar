@@ -27,6 +27,7 @@ import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitE
 import { ideaHtml, helpAction, flagsIn, nameRule } from './idea.js';
 import { heroHtml, countsHtml, needCard, thanksRow } from './home.js';
 import { cleanPicture } from './picture.js';
+import { showBanner } from '../shared/banner.js';
 import { signInLook, standIn, PICTURES } from '../shared/sign-in-page.js';
 import { showPage } from './show.js';
 import { offerPage, offerKind, sendOffer, confirmPage, confirmed, offersPage, offerAct } from './offers.js';
@@ -82,9 +83,10 @@ const couldJoin = () => !hub || ['anon', 'guest'].includes(hub.viewer);
 /** Where Orders keeps "My account" (name, password, email). */
 const accountUrl = () => appUrl('account/');
 
-/** The picture an Admin chose for the sign-in page. Without an answer soon, the standard one: the page never waits for it. */
+/** The picture an Admin chose for the sign-in page, and the announcement banner for whoever is signed in. Without an answer soon, the standard one: the page never waits for it. */
 async function loadLook() {
-  const asked = Promise.resolve(sb.from('app_settings').select('kept:value->signIn').eq('key', 'appearance').maybeSingle()).then(({ data }) => data?.kept, () => null);
+  const asked = Promise.resolve(sb.from('app_settings').select('kept:value->signIn, news:value->announcement').eq('key', 'appearance').maybeSingle())
+    .then(({ data }) => (showBanner(data?.news, !!user), data?.kept), () => null);
   const late = new Promise((done) => setTimeout(done, 1500, null));
   look = signInLook({ signIn: await Promise.race([asked, late]) }, (name) => sb.storage.from(PICTURES).getPublicUrl(name)?.data?.publicUrl);
 }
