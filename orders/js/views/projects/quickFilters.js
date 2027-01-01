@@ -45,7 +45,7 @@ export const quickCounts = (scope) => pm.counts({ project: scope.project?.id || 
   filters: Object.fromEntries(here(scope).map(([k]) => [k, quickCounted(k, scope)])) }).catch(() => ({}));
 
 export const quickBar = (scope, on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${here(scope).map(([k, label, about, , , ico]) => quickButton(label, { n: counts[k], on: on === k,
-  attrs: `data-quick="${k}"`, cls: k === 'late' || k === 'blocked' ? 'is-late' : '', mark: counts[k] ? '' : 'is-zero', icon: icon(ico, 15), title: about })).join('')}${on ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
+  attrs: `data-quick="${k}"`, cls: k === 'late' || k === 'blocked' ? 'is-red' : '', mark: counts[k] ? '' : 'is-zero', icon: icon(ico, 15), title: about })).join('')}${on ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
 /** New numbers on the buttons after something changed in place, without redrawing the rows under the reader. */
 export async function recount(el, scope) {
   const counts = await quickCounts(scope);

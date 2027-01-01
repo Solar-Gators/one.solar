@@ -75,6 +75,7 @@ test('Purchases: every step\'s button can be read and pressed, whatever the step
   const found = {};
   for (const [i, sort] of ['next', 'newest'].entries()) {
     await page.setViewportSize({ width: 1600, height: 900 });
+    await page.locator('.list-bar .view-menu > summary').click();
     await page.locator('#ledger-sort').selectOption(sort);
     Object.assign(found, await look(page, `purchases-${sort}`));
     for (const w of pick([2200, 1600, 1500, 1440, 1360, 1300, 1280, 1260, 1241, 1225, 1150, 1100, 1040, 1001, 960, 900, 830, 780], [1600, 1241, 1150, 900])) { await page.setViewportSize({ width: w, height: 900 }); await inside(w); }

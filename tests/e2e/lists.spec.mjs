@@ -86,11 +86,13 @@ test('The same list toolbar on Finances purchases, Sponsors and Events', async (
   const problems = await watch(page);
   await signUp(page, { name: 'Tia Toolbar', email: 'tia-toolbar@ufl.edu', password: 'fake-only-toolbar-pass-1' }, ['admin', 'treasurer']);
 
-  // Finances → Purchases: search, Filter ▾ (Category), and sort in one bar
+  // Finances → Purchases: search, and View ▾ with Category and the sort, in one bar
   await open(page, '/finances/', '.fin-tabs');
   await page.locator('[data-tab="purchases"]').click();
   await expect(page.locator('.list-bar #ledger-q')).toBeVisible();
-  await expect(page.locator('.list-bar #ledger-sort')).toBeVisible();
+  await page.locator('.list-bar .view-menu > summary').click();
+  await page.locator('#ledger-sort').selectOption('newest');
+  await expect(page.locator('.list-bar .view-menu > summary')).toContainText('View: newest first');
   await page.fill('#ledger-q', 'nothing like it');   // searching: how many, and what they add up to
   await expect(page.locator('.list-bar [data-list-count]')).toContainText('$');
 

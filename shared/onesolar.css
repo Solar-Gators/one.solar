@@ -609,16 +609,18 @@ dialog::backdrop { background: #0b254566; }
   background: var(--surface); color: var(--text); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
 .quick-btn:hover { background: var(--surface-2); }
 .quick-btn b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
-.quick-btn.is-late b:not(.is-zero) { color: var(--st-danger-fg); }
+.quick-btn.is-red b:not(.is-zero) { color: var(--st-danger-fg); }
 .quick-btn.is-need b { color: var(--st-warning-fg); }
 .quick-btn[aria-pressed="true"] { border-color: var(--navy); background: var(--nav-active); color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
 .quick-btn[aria-pressed="true"] b { color: inherit; }
 
-/* The one row above every list and board (orders/js/viewBar.js): quick buttons, search, "View ▾" with the rest; on a list (listBar.js)
-   then the filters in use as chips, and the count. */
+/* The one row above every list and board (orders/js/viewBar.js): quick buttons and the count on the left (.view-left), then
+   the filters in use as chips (listBar.js); search and "View ▾" with the rest on the right. */
 .view-bar, .list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .list-bar input[type="search"] { flex: 1 1 240px; min-width: 0; max-width: 380px; }
-.view-bar > :is(.pm-quick, .list-views) { flex: 0 1 auto; margin: 0; }
+.view-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.view-left.view-left > * { margin: 0; }
+.view-left:not(:has(> :not(:empty))) { display: none; }
 .view-bar > .btn { flex: none; }
 .view-menu { position: relative; flex: none; }
 .view-menu > summary { max-width: 270px; height: 32px; list-style: none; white-space: nowrap; cursor: pointer; user-select: none; }
@@ -644,18 +646,17 @@ dialog::backdrop { background: #0b254566; }
 .is-on-view .list-chips { display: none; }   /* the view that's marked says it */
 @media (min-width: 761px) {
   .view-bar > input[type="search"] { flex: 1 1 130px; min-width: 110px; max-width: 240px; }
-  .view-bar > * + input[type="search"] { margin-left: auto; }
-  .view-bar .list-count { margin-left: 0; }
+  .view-bar > input[type="search"] { margin-left: auto; }
+  .view-bar:not(:has(> .list-chips)) { flex-wrap: nowrap; }   /* (where the chips come last, they may take a second line) */
 }
 /* Workbench's six quick buttons stay in that one row: on a laptop the buttons have no icons, and the words on "View" are cut shorter only when it is still too narrow. */
 @media (min-width: 1200px) {
-  .view-bar:has(> .pm-quick) { flex-wrap: nowrap; }
-  .view-bar:has(> .pm-quick) > .pm-quick { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
-  .view-bar:has(> .pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
-  .view-bar:has(> .pm-quick) > input[type="search"] { flex-shrink: 1000; }
-  .view-bar:has(> .pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
+  .view-bar:has(.pm-quick) > .view-left { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
+  .view-bar:has(.pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
+  .view-bar:has(.pm-quick) > input[type="search"] { flex-shrink: 1000; }
+  .view-bar:has(.pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
 }
-@media (min-width: 761px) and (max-width: 1450px) { .view-bar > .pm-quick svg { display: none; } }
+@media (min-width: 761px) and (max-width: 1450px) { .view-bar .pm-quick svg { display: none; } }
 .list-bar-select { width: auto; }
 .list-filter, .list-display { position: relative; }
 :is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }
@@ -671,9 +672,9 @@ dialog::backdrop { background: #0b254566; }
   background: var(--st-info-bg); color: var(--st-info-fg); border: 1px solid var(--st-info-bd); }
 .list-chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; min-height: 0; opacity: .7; }
 .list-chip button:hover { opacity: 1; }
-.list-count { margin-left: auto; font-size: var(--fs-sm); white-space: nowrap; }
+.list-count { font-size: var(--fs-sm); white-space: nowrap; }
 @media (max-width: 760px) {
-  .list-bar input[type="search"] { flex-basis: 100%; max-width: none; }
+  :is(.list-bar, .view-bar) > input[type="search"] { flex: 1 1 100%; max-width: none; }
   :is(.list-filter-pop, .view-panel) { position: fixed; left: 12px; right: 12px; top: auto; }
   .view-panel.view-panel { display: block; width: auto; }
 }
@@ -1031,7 +1032,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .os-inbox-list ul { list-style: none; margin: 0; padding: 0; }
 .os-inbox-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
-.os-chip { padding: 0 8px; font-size: 12px; }   /* five apps in one line */
+.os-chip { padding: 0 10px; font-size: 12px; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-group { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); color: var(--navy); font-size: 13px; font-weight: 600; }
 .os-inbox-group.is-late { color: var(--st-danger-fg); }

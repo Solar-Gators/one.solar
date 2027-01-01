@@ -245,9 +245,6 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 .signin .linkbtn{font-size:12.8px;text-decoration:underline}
 
 /* ---------- evaluations list ---------- */
-.filters{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
-.filters .fi{max-width:320px;flex:1 1 220px;padding:8px 11px}
-.filters .sel{flex:0 1 160px;width:auto;min-width:0}
 /* names go on below when there is no room, so the status and the ⋯ are always in sight; what you can do with an eval is in the ⋯ at the end */
 @media (min-width:761px){
   .ev-rows :is(.ev-sem,.ev-day){white-space:nowrap}
@@ -895,6 +892,7 @@ import { startVersionCheck } from "../shared/version-check.js";
 import { loadLimits } from "../shared/limits.js";
 import { startRichText, formatText } from "../shared/rich-text.js";
 import { filterSheet } from "../shared/filter-sheet.js";
+import { bindViewBar, filtersOn, quickButton, viewBar, viewField } from "../orders/js/viewBar.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
 import { pageFor, stillFor, personFetch } from "../shared/person-lock.js";
@@ -2838,18 +2836,21 @@ function renderList(){
       : `<div class="ev-none">${kindTile("comment", {name:""})}<span>None yet. Once ${esc(from || "someone")} shares one with you, it stays here every semester.</span></div>`);
     m.innerHTML = h + rest; return;
   }
-  h += `<div class="filters">
-      <input class="fi" type="search" id="fQ" placeholder="Search name, subsystem, evaluator…" value="${esc(filt.q)}" aria-label="Search">
-      ${several ? `<select class="sel" id="fType" aria-label="Kind"><option value="">Every kind</option>${usedTypes.map(t => `<option value="${esc(t)}"${t === filt.type ? " selected" : ""}>${esc(typeById(t)?.name || t)}</option>`).join("")}</select>` : ""}
-      <select class="sel" id="fSem" aria-label="Semester"><option value="">All semesters</option>${sems.map(s => `<option${s === filt.semester ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>
-      <select class="sel" id="fSt" aria-label="Status"><option value="">Any status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === filt.status ? " selected" : ""}>${v}</option>`).join("")}</select>
-      ${writer ? `<label class="chk2"><input type="checkbox" id="fMine"${filt.mine ? " checked" : ""}> Only ones I wrote</label>` : ""}
-    </div>
-    ` + listHTML(shown, several, false);
+  const on = [filt.semester, filt.status, filt.type].filter(Boolean).length;
+  h += viewBar({key:"evals", words:filtersOn(on),
+    quickHtml:writer ? quickButton("Only ones I wrote", {on:filt.mine, attrs:'data-act="onlyMine"'}) : "",
+    searchHtml:`<input type="search" id="fQ" placeholder="Search name, subsystem, evaluator…" value="${esc(filt.q)}" aria-label="Search">`,
+    parts:[["Show only", `<div class="view-fields">
+      ${viewField("Semester", `<select id="fSem" aria-label="Semester"><option value="">All semesters</option>${sems.map(s => `<option${s === filt.semester ? " selected" : ""}>${esc(s)}</option>`).join("")}</select>`)}
+      ${viewField("Status", `<select id="fSt" aria-label="Status"><option value="">Any status</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === filt.status ? " selected" : ""}>${v}</option>`).join("")}</select>`)}
+      ${several ? viewField("Kind", `<select id="fType" aria-label="Kind"><option value="">Every kind</option>${usedTypes.map(t => `<option value="${esc(t)}"${t === filt.type ? " selected" : ""}>${esc(typeById(t)?.name || t)}</option>`).join("")}</select>`) : ""}</div>`]]})
+    + listHTML(shown, several, false);
   m.innerHTML = h + rest + deletedHTML();
   // phones: the filters open from one button
-  filterSheet(m.querySelector(".filters"), {key:"evals", n:[filt.semester, filt.status, filt.type, filt.mine].filter(Boolean).length, done:`Show ${shown.length} evaluation${shown.length === 1 ? "" : "s"}`,
-    clear:() => { Object.assign(filt, {semester:"", status:"", type:"", mine:false}); renderList(); }});
+  const bar = m.querySelector(".view-bar");
+  bindViewBar(bar);
+  filterSheet(bar, {key:"evals", n:on, done:`Show ${shown.length} evaluation${shown.length === 1 ? "" : "s"}`,
+    clear:() => { Object.assign(filt, {semester:"", status:"", type:""}); renderList(); }});
   bindDeleted();
 }
 /** The list itself. own: someone's own evals only, without the columns that say nothing then. */
@@ -2876,7 +2877,6 @@ $("#main").addEventListener("change", e => {
   if (s.id === "fSem") { filt.semester = s.value; renderList(); }
   if (s.id === "fSt") { filt.status = s.value; renderList(); }
   if (s.id === "fType") { filt.type = s.value; renderList(); }
-  if (s.id === "fMine") { filt.mine = s.checked; renderList(); }
   if (s.dataset.act === "pickVersion") { const vs = versionsOf(view.trackId); go(view.trackId, s.value === vs[vs.length - 1].id ? null : s.value); }
   if (s.dataset.act === "sumType") { sumView.type = s.value; lsSet("sg-evals-sum-type", s.value); sumView.sem = ""; sumView.open.clear(); sumView.hide.clear(); renderSummary(); }
   if (s.dataset.act === "sumSem") { sumView.sem = s.value; renderSummary(); }
@@ -4261,6 +4261,7 @@ document.addEventListener("click", async e => {
     case "removeForm": removeForm(); break;
     case "export": exportData(); break;
     case "newEval": openNewEval(); break;
+    case "onlyMine": filt.mine = !filt.mine; renderList(); $('[data-act="onlyMine"]').focus(); break;
     case "openEval": location.hash = "#/evals/" + d.id; break;
     case "chgEvaluator": changeEvaluator(d.id); break;
     case "evRemove": removeEval(d.id); break;

@@ -102,8 +102,8 @@ export async function renderScope(el, ctx) {
       <nav class="page-tabs" aria-label="CE Scope Map">${[['map', 'Map'], ['list', 'List'], ['rules', 'Where two meet'], ['changes', 'Changes']].map(([k, n]) => `<a href="${href(k)}"${view === k ? ' class="active" aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
   }
   const count = (k) => data.topics.filter(QUICK[k][1]).length;
-  const bar = (extra = '') => `<div class="sm-bar"><div class="sm-find"><input type="search" data-q placeholder="Find a topic, a part or a job" aria-label="Find on the map" role="combobox" aria-expanded="false" aria-controls="sm-hits" autocomplete="off" spellcheck="false" value="${esc(S.q)}"><div class="sm-hits" id="sm-hits" role="listbox" aria-label="Topics" hidden></div></div>
-    <div class="sm-quick" role="group" aria-label="Show only">${Object.keys(QUICK).filter((k) => QUICK[k][2]()).map((k) => quickButton(QUICK[k][0], { n: count(k), on: S.quick === k, attrs: `data-quick="${k}"` })).join('')}</div>${extra}</div>`;
+  const bar = (extra = '') => `<div class="sm-bar"><div class="sm-quick" role="group" aria-label="Show only">${Object.keys(QUICK).filter((k) => QUICK[k][2]()).map((k) => quickButton(QUICK[k][0], { n: count(k), on: S.quick === k, attrs: `data-quick="${k}"` })).join('')}</div>
+    <div class="sm-find"><input type="search" data-q placeholder="Find a topic, a part or a job" aria-label="Find on the map" role="combobox" aria-expanded="false" aria-controls="sm-hits" autocomplete="off" spellcheck="false" value="${esc(S.q)}"><div class="sm-hits" id="sm-hits" role="listbox" aria-label="Topics" hidden></div></div>${extra}</div>`;
 
   /** Where a label goes; one at the edge stays whole. */
   const spot = (t) => `left:${(((Math.max(VIEW.x + widthOf(t) / 2 + 4, Math.min(VIEW.x + VIEW.w - widthOf(t) / 2 - 4, t.x)) - VIEW.x) / VIEW.w) * 100).toFixed(2)}%;top:${(((t.y - VIEW.y) / VIEW.h) * 100).toFixed(2)}%`;

@@ -50,9 +50,10 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
 
 ## Lists and tables
 - `.table` inside `.table-wrap`; numbers get `.num`. Same columns in the same order when two lists show the same thing.
-- One row above it: quick buttons or views, search, and one **View** button with every filter, the grouping and the rest. It names what is on
+- One row above it: on the left the quick buttons or views and the count, on the right search and one **View** button with every filter, the grouping and the rest. It names what is on
   ("View: only mine, 2 filters"), so nothing changes the page unseen. `listBar()` in [`listBar.js`](../../orders/js/listBar.js), or
   `workBar()` in Workbench; both draw it with [`viewBar.js`](../../orders/js/viewBar.js).
+  A button that filters in one press is `quickButton()` from there, in every app: framed, with a dark frame when it is on.
 - A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few

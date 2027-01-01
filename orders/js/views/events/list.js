@@ -44,7 +44,7 @@ export async function renderEventList(el, ctx) {
 
   el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'All events'), 'Every event you can see.')}
     ${tabsNav('events')}
-    ${listBar({ placeholder: 'Find an event…', filters, values, extra: seg })}
+    ${listBar({ placeholder: 'Find an event…', filters, values, quick: seg })}
     <div data-list></div>`;
 
   /** One still to come. The bar is only for whoever sees the answers. */

@@ -143,7 +143,7 @@ test('fits: People', async ({ page }) => {
   const lead = NAMES[0], member = NAMES[2];
   await each(page, [
     ['people-admin', '/people/#/people', '[data-user]'],
-    ['people-admin-az', '/people/#/people', '[data-user]', () => page.click('[data-view="az"]')],
+    ['people-admin-az', '/people/#/people?view=az', '[data-user]'],
     ['people-admin-edit', '/people/#/people', '[data-user]', async () => { await page.locator('[data-edit]').first().click(); await expect(page.locator('.ppl-panel')).toBeVisible(); }, { menus: false, window: true }],
     ['person-admin', `/people/#/people/${id[NAMES[12]]}`, '#app h1'],
     ['person-me', `/people/#/people/${id[ME.name]}`, '#app h1'],
