@@ -194,6 +194,11 @@
   "returns": "text",
   "anon": true
  },
+ "ai_closest": {
+  "args": "p_q text, p_off jsonb, p_app text",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ai_confirm_begin": {
   "args": "p_id uuid",
   "returns": "jsonb",
@@ -1037,6 +1042,11 @@
  "ai_team_only": {
   "args": "",
   "returns": "boolean",
+  "anon": false
+ },
+ "ai_telling_words": {
+  "args": "p text",
+  "returns": "TABLE(n integer, word text, look text)",
   "anon": false
  },
  "ai_to_buy": {
