@@ -61,6 +61,10 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
   await page.locator('.pm-tabs-row a', { hasText: 'Board' }).click();
   await expect(button).toContainText('View: only mine, by priority');
   await button.click();
+  // the page drawing itself again (its data came in) leaves the open panel open
+  await panel.evaluate((p) => { p.dataset.before = ''; dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href })); });
+  await expect(page.locator('.view-panel[data-before]')).toHaveCount(0);
+  await expect(panel).toBeVisible();
   await panel.locator('[data-view-new]').click();
   await page.locator('dialog [name=name]').fill('Monday check-in');
   await page.locator('dialog [type=submit]').click();
