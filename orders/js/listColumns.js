@@ -1,6 +1,6 @@
 /**
- * Which columns, filters and default sort each request list shows.
- * Saved in the `lists` settings (Admin → Orders → Lists, layout & Excel) — these are just the defaults.
+ * Which columns, filters and default sort the Requests list shows.
+ * Saved in the `lists` settings (Orders → Settings → Lists, layout & Excel) — these are just the defaults.
  *
  * A column is either a request field (built-in like Subsystem, or custom like
  * Cost center — keyed by the field key) or a computed value (Requested, Total,
@@ -13,34 +13,20 @@ import { requestFields, getValue, displayValue, fieldOptions, answerable } from 
 export const LISTS = {
   requests: {
     label: 'Requests',
-    help: 'Everyone sees this list: all of the season\'s requests.',
     columns: ['requested', 'title', 'requester', 'subsystem', 'total', 'status', 'needed_by'],
     sort: { key: 'requested', dir: 'desc' },
     filters: ['owner', 'status', 'subsystem'],
   },
-  approvals: {
-    label: 'Approvals',
-    help: 'Requests waiting for a Chief Engineer.',
-    columns: ['requested', 'title', 'requester', 'subsystem', 'total', 'needed_by'],
-    sort: { key: 'needed_by', dir: 'asc' },
-  },
-  treasurerToOrder: {
-    label: 'Treasurer — To order',
-    help: 'Approved requests waiting to be ordered.',
-    columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'approvedOn', 'step', 'treasurerNote'],
-    sort: { key: 'needed_by', dir: 'asc' },
-  },
-  treasurerOrdered: {
-    label: 'Treasurer — On the way',
-    help: 'Ordered requests that aren\'t here yet.',
-    // Same first columns as To order, so the two tables on the page line up.
-    columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'orderNumber', 'orderedOn', 'arrived', 'treasurerNote'],
-    sort: { key: 'orderedOn', dir: 'asc' },
-  },
+};
+/** The Queue's three lists: what they can be sorted by, and how they start. Not a setting: they are rows with pictures (requestRows.js). */
+const QUEUE = {
+  approvals: { columns: ['requested', 'title', 'requester', 'subsystem', 'total', 'needed_by'], sort: { key: 'needed_by', dir: 'asc' } },
+  treasurerToOrder: { columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'approvedOn', 'step'], sort: { key: 'needed_by', dir: 'asc' } },
+  treasurerOrdered: { columns: ['requested', 'title', 'needed_by', 'requester', 'subsystem', 'total', 'vendors', 'orderNumber', 'orderedOn', 'arrived'], sort: { key: 'orderedOn', dir: 'asc' } },
 };
 
 // Computed (non-field) columns that can be added to any list.
-const COMPUTED = ['requested', 'total', 'shipping', 'itemCount', 'status', 'vendors', 'approvedOn', 'orderedOn', 'orderNumber', 'receivedOn', 'season', 'id', 'step', 'arrived', 'treasurerNote'];
+const COMPUTED = ['requested', 'total', 'shipping', 'itemCount', 'status', 'vendors', 'approvedOn', 'orderedOn', 'orderNumber', 'receivedOn', 'season', 'id', 'step', 'arrived'];
 
 // Built-in fields with special display (title links to the request, overdue dates in red, …).
 const SPECIAL = { title: 'title', requester: 'requester', subsystem: 'subsystem', needed_by: 'neededBy' };
@@ -78,13 +64,13 @@ export function availableColumns(config) {
 
 /** Saved settings for a list, falling back to the defaults above. */
 export function listSettings(listName, config) {
-  return { ...LISTS[listName], ...(config.lists?.[listName] || {}) };
+  return QUEUE[listName] || { ...LISTS[listName], ...(config.lists?.[listName] || {}) };
 }
 
 /** The columns a list shows, in order. Title is always included (it's the link to the request). */
 export function listColumns(listName, config) {
   const all = new Map(availableColumns(config).map((c) => [c.key, c]));
-  const keys = listSettings(listName, config).columns || LISTS[listName].columns;
+  const keys = listSettings(listName, config).columns || listSettings(listName, {}).columns;
   const cols = keys.map((k) => all.get(k)).filter(Boolean);
   if (!cols.some((c) => c.key === 'title')) cols.splice(Math.min(1, cols.length), 0, all.get('title'));
   return cols;
@@ -94,7 +80,7 @@ export function listColumns(listName, config) {
 export function listSort(listName, config) {
   const cols = listColumns(listName, config);
   const saved = listSettings(listName, config).sort;
-  const fallback = LISTS[listName].sort;
+  const fallback = listSettings(listName, {}).sort;
   const ok = (s) => s && cols.some((c) => c.key === s.key && c.sort);
   return { ...(ok(saved) ? saved : ok(fallback) ? fallback : { key: cols.find((c) => c.sort)?.key, dir: 'asc' }) };
 }

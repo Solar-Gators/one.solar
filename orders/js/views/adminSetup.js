@@ -1,6 +1,6 @@
 /**
  * Admin pages for customizing the site without code:
- *   #/settings/display/lists —  columns, filters and default sort of each request list
+ *   #/settings/display/lists —  columns, filters and default sort of the Requests list
  *   #/admin/brand       — one.solar: logo and accent color (every app)
  *   #/settings/appearance  — Orders: status labels & colors, priority colors, dropdown colors
  *   #/admin/history     — every settings / permissions change, with Restore
@@ -27,28 +27,20 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
   const byKey = new Map(available.map((c) => [c.key, c]));
   const filtersAvailable = availableFilters(config);
 
-  // Working copy of every list's settings.
-  const state = Object.fromEntries(
-    Object.keys(LISTS).map((name) => {
-      const s = listSettings(name, config);
-      return [name, { columns: [...s.columns].filter((k) => byKey.has(k)), sort: { ...s.sort }, filters: [...(s.filters || [])] }];
-    })
-  );
+  // Working copy of the settings.
+  const now = listSettings('requests', config);
+  const state = { columns: [...now.columns].filter((k) => byKey.has(k)), sort: { ...now.sort }, filters: [...(now.filters || [])] };
   let dirty = false;
-  let shown = Object.keys(LISTS)[0]; // one list at a time; changes to the others are kept until you save
 
   el.innerHTML = `
     ${takeFlash()}
-    ${adminTop('lists', "What each request list shows: columns, filters and default sorting. Any request field works as a column.", embedded)}
+    ${adminTop('lists', "What the Requests list shows: columns, filters and default sorting. Any request field works as a column.", embedded)}
     <div id="lists-errors"></div>
-    <div class="segmented" role="tablist" aria-label="Which list">${Object.entries(LISTS)
-      .map(([name, def]) => `<button type="button" role="tab" data-show-list="${name}">${esc(def.label)}</button>`)
-      .join('')}</div>
     <div id="lists"></div>
     <div class="form-actions sticky-actions">
       <span class="muted small" id="lists-dirty" hidden>Unsaved changes</span>
       <button type="button" class="btn btn-ghost" id="lists-discard" disabled>Discard changes</button>
-      <button type="button" class="btn btn-primary" id="lists-save" disabled>Save lists</button>
+      <button type="button" class="btn btn-primary" id="lists-save" disabled>Save list</button>
     </div>`;
 
   const markDirty = () => {
@@ -58,15 +50,15 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
     el.querySelector('#lists-dirty').hidden = false;
   };
 
-  const card = (name) => {
-    const s = state[name];
-    const def = LISTS[name];
+  const card = () => {
+    const s = state;
+    const def = LISTS.requests;
     const chosen = s.columns.map((k) => byKey.get(k));
     const remaining = available.filter((c) => !s.columns.includes(c.key));
     const sortable = chosen.filter((c) => c.sort);
-    return `<section class="card list-card" data-list="${name}">
-      <div class="card-head"><div><h2>${esc(def.label)}</h2><p class="muted small">${esc(def.help)}</p></div>
-        <button type="button" class="btn btn-sm btn-ghost" data-reset="${name}">Reset to defaults</button></div>
+    return `<section class="card list-card">
+      <div class="card-head"><h2>${esc(def.label)}</h2>
+        <button type="button" class="btn btn-sm btn-ghost" data-reset>Reset to defaults</button></div>
 
       <h3 class="sub-heading">Columns</h3>
       <ol class="column-list">
@@ -120,11 +112,9 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
   };
 
   const draw = () => {
-    el.querySelector('#lists').innerHTML = card(shown);
-    el.querySelectorAll('[data-show-list]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.showList === shown)));
+    el.querySelector('#lists').innerHTML = card();
   };
 
-  const listOf = (node) => node.closest('[data-list]')?.dataset.list;
   // Keep the default sort on a column that's still shown.
   const fixSort = (s) => {
     const sortable = s.columns.filter((k) => byKey.get(k)?.sort);
@@ -134,21 +124,16 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
   el.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
-    const name = listOf(btn);
-    if (btn.dataset.showList) {
-      shown = btn.dataset.showList;
-      return draw();
-    }
-    if (name && btn.dataset.move) {
+    if (btn.dataset.move) {
       const [i, d] = btn.dataset.move.split(':').map(Number);
-      const cols = state[name].columns;
+      const cols = state.columns;
       [cols[i], cols[i + d]] = [cols[i + d], cols[i]];
-    } else if (name && btn.dataset.remove) {
-      state[name].columns.splice(Number(btn.dataset.remove), 1);
-      fixSort(state[name]);
-    } else if (btn.dataset.reset) {
-      const d = LISTS[btn.dataset.reset];
-      state[btn.dataset.reset] = { columns: [...d.columns].filter((k) => byKey.has(k)), sort: { ...d.sort }, filters: [...(d.filters || [])] };
+    } else if (btn.dataset.remove) {
+      state.columns.splice(Number(btn.dataset.remove), 1);
+      fixSort(state);
+    } else if ('reset' in btn.dataset) {
+      const d = LISTS.requests;
+      Object.assign(state, { columns: [...d.columns].filter((k) => byKey.has(k)), sort: { ...d.sort }, filters: [...d.filters] });
     } else if (btn.id === 'lists-discard') {
       dirty = false;
       return rerender();
@@ -160,15 +145,13 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
   });
 
   el.addEventListener('change', (e) => {
-    const name = listOf(e.target);
-    if (!name) return;
-    const s = state[name];
+    const s = state;
     if (e.target.matches('[data-add-column]') && e.target.value) s.columns.push(e.target.value);
     else if (e.target.matches('[data-sort-key]')) s.sort.key = e.target.value;
     else if (e.target.matches('[data-sort-dir]')) s.sort.dir = e.target.value;
     else if (e.target.matches('[data-filter-key]')) {
       // Keep filters in the order they're offered.
-      const on = new Set([...el.querySelectorAll(`[data-list="${name}"] [data-filter-key]:checked`)].map((b) => b.dataset.filterKey));
+      const on = new Set([...el.querySelectorAll('[data-filter-key]:checked')].map((b) => b.dataset.filterKey));
       s.filters = filtersAvailable.map((f) => f.key).filter((k) => on.has(k));
     } else return;
     markDirty();
@@ -180,13 +163,10 @@ export async function renderLists(el, { config, rerender, reloadConfig, embedded
     errors.innerHTML = '';
     button.disabled = true;
     try {
-      const value = Object.fromEntries(
-        Object.entries(state).map(([name, s]) => [name, LISTS[name].filters ? s : { columns: s.columns, sort: s.sort }])
-      );
-      await api.updateSettings('lists', value);
+      await api.updateSettings('lists', { ...config.lists, requests: state });
       await reloadConfig();
       dirty = false;
-      setFlash('Lists saved.');
+      setFlash('List saved.');
       await rerender();
     } catch (err) {
       errors.innerHTML = errorBox(err);

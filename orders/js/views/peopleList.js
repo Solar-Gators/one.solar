@@ -3,7 +3,7 @@
  * Everybody on the team sees who is in what and who leads it, and can filter by division, subsystem, role and when
  * people joined. People who may change others also get Edit (personEdit.js), who needs attention (waiting to join,
  * no subsystem yet, signed up again after being removed, leads to check), former members, and behind "⋯" the removed
- * people, the role changes and "Fill in from Solar Evals".
+ * people and the role changes.
  *
  * The filters are in the address, so a view can be linked to: #/people?subsystem=<id>, ?show=waiting, ?view=az …
  * What each person may read or change is decided in the database; the parts below aren't even asked for without the right.
@@ -256,7 +256,6 @@ export async function renderPeople(el, ctx) {
       ${manage ? `<div class="card-actions">${moreMenu([
         `<button type="button" data-show="changes">Role changes</button>`,
         `<button type="button" data-show="removed">Removed people${removed.length ? ` (${removed.length})` : ''}</button>`,
-        `<button type="button" data-org-fill title="Everyone with no division or subsystem yet gets the one their latest Solar Evals eval names. Nobody who has one is changed.">Fill in from Solar Evals</button>`,
         `<a href="${esc(appUrl('admin/'))}#/admin/roles">What each role can do</a>`,
       ])}</div>` : ''}</div>
     ${!manage && mayPlace && !scope.size ? `<p class="alert alert-info">Put yourself in your division first (<a href="${esc(appUrl('account/'))}">My account</a>): then you can move people within it.</p>` : ''}
@@ -392,18 +391,6 @@ export async function renderPeople(el, ctx) {
         fail(err);
       }
       return;
-    }
-    if ('orgFill' in d) {
-      b.disabled = true;
-      try {
-        const { data, error } = await supabase.rpc('person_org_fill_from_evals');
-        if (error) throw error;
-        setFlash(data ? `Filled in ${many(data)} from Solar Evals.` : 'Nobody new to fill in.');
-        await rerender();
-      } catch (err) {
-        b.disabled = false;
-        fail(err);
-      }
     }
   });
   draw();

@@ -1017,14 +1017,3 @@ async function openSettings(box, { config, reloadConfig, rerender, onDone }) {
   };
   draw();
 }
-
-/** For Home: open cards you lead or watch whose follow-up date has come. */
-export async function sponsorFollowUps(config) {
-  if (!auth.can('sponsors.view') && !auth.can('sponsors.edit')) return [];
-  const { stages } = sponsorSettings(config);
-  const me = auth.user.id;
-  const cards = await api.listSponsorCards();   // Home says so if this fails
-  return cards
-    .filter((c) => c.follow_up && c.follow_up <= today() && isOpen(stages, c) && (c.owner_id === me || c.watchers.includes(me)))
-    .sort((a, b) => a.follow_up.localeCompare(b.follow_up));
-}

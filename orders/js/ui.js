@@ -392,7 +392,7 @@ export const COLUMNS = {
   },
   itemCount: { label: 'Items', className: 'num', cell: (r) => String(r.items.length), sort: (r) => r.items.length, defaultDir: 'desc', dirLabels: NUM_LABELS },
   // The Treasurer's columns (025). `r.purchase` (its Finances line) is attached by the Queue page;
-  // `r.editable` makes the step a dropdown and the note editable there.
+  // `r.editable` makes the step a dropdown there.
   step: {
     label: 'Step',
     className: 'nowrap',
@@ -406,13 +406,6 @@ export const COLUMNS = {
       return `<span class="step-chip step-${esc(stepOf(key).tone)}">${esc(stepOf(key).label)}</span>`;
     },
     sort: (r) => STEPS.findIndex((x) => x.key === requestStep(r)),
-  },
-  treasurerNote: {
-    label: 'Treasurer notes',
-    className: 'note-cell',
-    cell: (r) => `<span class="note-text">${esc(r.purchase?.notes || '')}</span>${r.editable
-      ? `<button type="button" class="icon-btn note-edit" data-note-for="${esc(r.id)}" title="${r.purchase?.notes ? 'Edit note' : 'Add a note'}" aria-label="Edit note">✎</button>` : ''}`,
-    sort: (r) => r.purchase?.notes || '',
   },
   arrived: {
     label: 'Arrived',
@@ -439,10 +432,10 @@ for (const [key, col] of Object.entries(COLUMNS)) col.key = key;
 
 /**
  * Pages grouped under one top-bar item get small tabs at the top:
- * Requests (this season, Archive, Excel download) and Queue (approving, ordering).
+ * Requests (with Archive, once old spreadsheets were imported) and Queue (approving, ordering).
  */
 const PAGE_GROUPS = {
-  requests: [['requests', 'Requests'], ['archive', 'Archive'], ['export', 'Download Excel']],
+  requests: [['requests', 'Requests'], ['archive', 'Archive']],
   queue: [['approvals', 'To approve'], ['treasurer', 'To order & deliveries']],
 };
 export function pageTabs(group, active) {

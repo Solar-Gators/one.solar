@@ -9,12 +9,11 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { STATUS, esc, fmtMoney, takeFlash, introText, helpOpen, softReads, neededChip } from '../ui.js';
 import { budgetFor, seesBudgets, waitingOnMe, workflowSettings } from '../workflow.js';
-import { sponsorFollowUps } from './sponsors.js';
 import { canMark, receivedButton, bindReceive } from './receiveButtons.js';
 import { daysOnTheWay, team, whereNow, whatIs, waited } from '../journey.js';
 import { row, rows, requestCard, mostUrgent, money, date, person, wayCell, act, openButton, neededStill, yourTurn } from '../requestRows.js';
 import { budgetLeft } from '../budgetBar.js';
-import { dateChip, emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
+import { emptyPage, firstUp, kindTile, stepPath } from '../../../shared/look.js';
 import { appTitle } from '../../../shared/icons.js';
 import { buyWords } from '../../../shared/open-requests.js';
 
@@ -34,13 +33,12 @@ export async function renderHome(el, { config, rerender }) {
   const reviews = auth.can('request.review');
   const orders = auth.can('request.order');
   const load = softReads();
-  const [unfinished, lately, submitted, toOrder, onTheWay, followUps, who] = await Promise.all([
+  const [unfinished, lately, submitted, toOrder, onTheWay, who] = await Promise.all([
     load(api.listMyUnfinished(me), [], 'your drafts and changes to make'),
     load(api.listMyLately(me), [], 'your latest requests'),
     api.listRequests(STATUS.SUBMITTED), // for everyone: an approval rule can name anyone
     orders ? api.toBuy() : null,
     api.listRequests([STATUS.ORDERED]),
-    load(sponsorFollowUps(config), [], 'sponsor follow-ups'),
     team(),
   ]);
   const mine = (r) => r.created_by === me;
@@ -78,12 +76,11 @@ export async function renderHome(el, { config, rerender }) {
   const queues = [
     ...(reviews && waiting ? [['#/approvals', 'hourglass', `${plural(waiting, 'request')} waiting for someone else's approval`]] : []),
     ...(toOrder && buyWords(toOrder) ? [['#/treasurer', 'cart', buyWords(toOrder)]] : []),
-    ...followUps.map((c) => [`#/sponsors/${c.id}`, 'sponsor', `Follow up with ${c.name}`, '', c.follow_up]),
   ];
   const also = todo.length || queues.length ? `<section class="home-block home-also"><h2>${fixCard || approve.length ? 'Also waiting' : 'Waiting on you'}</h2>
     ${todo.length ? rows(todo, 'todo', 'Yours to finish') : ''}
-    ${queues.length ? `<ul class="task-list">${queues.map(([href, kind, title, note, due]) => `<li><a href="${esc(href)}">${kindTile(kind, { size: 'sm', name: '' })}
-      <span class="task-text"><strong>${esc(title)}</strong>${note ? `<span class="muted small">${esc(note)}</span>` : ''}</span>${dateChip(due)}<span class="task-go" aria-hidden="true">→</span></a></li>`).join('')}</ul>` : ''}</section>` : '';
+    ${queues.length ? `<ul class="task-list">${queues.map(([href, kind, title]) => `<li><a href="${esc(href)}">${kindTile(kind, { size: 'sm', name: '' })}
+      <span class="task-text"><strong>${esc(title)}</strong></span><span class="task-go" aria-hidden="true">→</span></a></li>`).join('')}</ul>` : ''}</section>` : '';
 
   // ---- What is moving: yours, and what you can mark as received ----
   const moving = [

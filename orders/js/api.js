@@ -956,6 +956,11 @@ export const api = {
 
   // ---- Archive & import -----------------------------------------------------
 
+  /** Were old spreadsheets imported? Then Requests has an Archive tab. */
+  async hasArchive() {
+    return unwrap(await supabase.from('archive_imports').select('id').limit(1)).length > 0;
+  },
+
   async listArchiveImports() {
     return unwrap(await supabase.from('archive_imports').select('*').order('season', { ascending: false }).order('imported_at'));
   },
