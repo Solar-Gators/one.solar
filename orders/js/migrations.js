@@ -189,4 +189,5 @@ export const MIGRATIONS = [
   '187_events_on_teams.sql',
   '188_sign_in_page.sql',
   '189_push_notifications.sql',
+  '190_mail_still_true.sql',
 ];
