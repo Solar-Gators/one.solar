@@ -273,7 +273,8 @@ test("your own shared eval as a picture; not a draft, not someone else's, not on
 });
 
 const SEASON = SEMESTER.split(' ')[0].toLowerCase();
-const openEval = async (page, n) => { await page.goto('about:blank'); await open(page, `/evals/?fake#/evals/${id(n)}`, '#main .tb'); };
+const openEval = async (page, n) => { await page.goto('about:blank'); await open(page, `/evals/?fake#/evals/${id(n)}`, '#main :is(.tb, .ev-write)'); };
+const top = (page) => page.locator('.ev-write');   // the short top, only while writing
 const letter = (page) => page.locator('.ev-letter');
 const noWider = async (page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
@@ -285,11 +286,30 @@ test('an opened evaluation reads like a letter to the person it is about, and no
   // their own self-eval: writing it, sent in
   await self(page, 1, me, 'Kofi Kessler', { status: 'draft', answers: { q0: 'The pack' } });
   await openEval(page, 1);
-  await expect(letter(page).locator('h2')).toHaveText(`How your ${SEASON} went, in your own words`);
-  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from you to Avery Abbott, your Chief Engineer`);
+  await expect(top(page).locator('h2')).toHaveText(`How your ${SEASON} went, in your own words`);
+  await expect(top(page)).toContainText('Only you can see this until you submit it.');
   await expect(letter(page).locator('.qa .q')).toHaveCount(5);
-  await expect(page.locator('.ev-about .st.draft')).toBeVisible();
+  await expect(top(page).locator('.st.draft')).toBeVisible();
   await shot(page, 'id-04-self-draft');
+  // who reads it then, what was picked, and the rest of the buttons are each one click away
+  await expect(page.locator('#evReads')).toBeHidden();
+  await top(page).getByRole('button', { name: 'Who reads it then' }).click();
+  await expect(page.locator('#evReads')).toContainText("Your CE reads your answers once they've finished their own eval of you.");
+  await expect(page.locator('#evPicked')).toContainText('To Avery Abbott');
+  await expect(page.locator('[data-sf="semester"]')).toBeHidden();
+  // on paper: the letter with everything picked, as before, and not the short top
+  await page.emulateMedia({ media: 'print' });
+  for (const s of ['.ev-letter h2', '[data-sf="semester"]', '.ev-foot']) await expect(page.locator(s)).toBeVisible();
+  for (const s of ['.ev-write', '.ev-facts']) await expect(page.locator(s)).toBeHidden();
+  await page.emulateMedia({ media: null });
+  await page.getByRole('button', { name: 'Change' }).click();
+  await page.locator('[data-sf="semester"]').fill('Fall 2031');
+  await expect(page.locator('#evPicked')).toContainText('Fall 2031');
+  await expect.poll(async () => (await sql(page, 'select semester from evals where id = $1', [id(1)]))[0].semester).toBe('Fall 2031');
+  await page.locator('[data-sf="semester"]').fill(SEMESTER);
+  await expect.poll(async () => (await sql(page, 'select semester from evals where id = $1', [id(1)]))[0].semester).toBe(SEMESTER);
+  await top(page).locator('.head-more > summary').click();
+  await expect(top(page).locator('.head-more-pop button')).toHaveText(['Delete draft', 'Print / PDF']);
   await sql(page, `update evals set status = 'final', finalized_at = now() where id = $1`, [id(1)]);
 
   // Avery's is a draft, then finished: not to be opened, and their own self-eval page is the same to the letter
@@ -368,9 +388,10 @@ test('the same letter for whoever writes it, gives input, or reads another type'
   // writing it, waiting for the meeting, shared: from "you", with its state beside the name
   await evaluation(page, 6, uid(5), 'Isla Ishikawa', { by: me, status: 'draft', from: id(5), ratings: [4, 4] });
   await openEval(page, 6);
-  await expect(letter(page).locator('h2')).toHaveText(`How Isla's ${SEASON} went`);
-  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from you`);
-  await expect(page.locator('.ev-about .st.draft')).toBeVisible();
+  await expect(top(page).locator('h2')).toHaveText(`How Isla's ${SEASON} went`);
+  await expect(letter(page)).toHaveCount(0);
+  await expect(top(page)).toContainText("Only you can see this draft. Isla's answers open when you mark it finished.");
+  await expect(top(page).locator('.st.draft')).toBeVisible();
   await expect(page.locator('#saveState')).toContainText('All changes saved');
   await expect(page.getByRole('button', { name: 'Mark finished' })).toBeVisible();
   await expect(letter(page).locator('.ev-scores')).toHaveCount(0);
@@ -379,6 +400,8 @@ test('the same letter for whoever writes it, gives input, or reads another type'
   await openEval(page, 6);
   await expect(page.locator('#main .banner.note')).toContainText('The shop');
   await expect(page.locator('.ev-about .st.final')).toBeVisible();
+  await expect(letter(page).locator('header p')).toHaveText(`${SEMESTER}, from you`);   // finished: the letter
+  await expect(top(page)).toHaveCount(0);
   await shot(page, 'id-04-waiting');
   await openEval(page, 5);   // her answers, once she may read them
   await expect(letter(page).locator('h2')).toHaveText(`How Isla's ${SEASON} went, in their own words`);
