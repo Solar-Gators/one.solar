@@ -17,6 +17,7 @@
  */
 import { forgetPerson, maySignOut } from './forget.js';
 import { appUrl, signInUrl, getTheme, setTheme, applyTheme, getBrand } from './onesolar.js';
+import { bindInstall } from './install.js';
 import { canReport, openReportDialog } from './error-reporter.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -113,6 +114,7 @@ export function renderAccount(host, { user, name = '', role = '', beforeSignOut,
           <span>Appearance</span>
           <div class="theme-options">${themeButtons()}</div>
         </div>
+        <button type="button" data-install hidden>Get the app</button>
         ${canReport() ? '<button type="button" data-report>Report a problem</button>' : ''}
         <button type="button" data-sign-out>Sign out</button>
       </div>
@@ -123,6 +125,7 @@ export function renderAccount(host, { user, name = '', role = '', beforeSignOut,
     pop.hidden = !on;
     btn.setAttribute('aria-expanded', String(on));
   };
+  bindInstall(pop.querySelector('[data-install]'), () => open(false));
   if (was) open(true);
   if (was && held) btn.focus();
   btn.onclick = (e) => {

@@ -16,6 +16,8 @@ import { registerAppCommands } from './commands.js';
 import { installShortcuts } from './shortcuts.js';
 
 
+import { bindInstall } from '../../shared/install.js';
+import { startPush } from '../../shared/push.js';
 import { roleBadge } from '../../shared/account-menu.js';
 import { startVersionCheck } from '../../shared/version-check.js';
 import { SCHEMA_VERSION } from '../../shared/version.js';
@@ -77,6 +79,7 @@ function useSettings(settings) {
   setLedgerSettings(config.ledger);
   setCurrentSeason(config.season);
   setNotificationsOn(config.notifications.enabled);
+  startPush(supabase, auth.user?.id);
   setAppearance(config.appearance, { defaultPriority: config.defaultPriority });
   if (auth.signedIn && !auth.isGuest && Number(config.schemaVersion) >= 170) startPageLogos(auth.user.id);
   applyBranding();
@@ -234,7 +237,8 @@ function bindMenu() {
   document.getElementById('account-btn').addEventListener('click', () => setAccountMenu(document.getElementById('account-pop').hidden));
   document.getElementById('menu-sign-out').addEventListener('click', () => (closeMenus(), signOut()));
   document.getElementById('menu-report')?.addEventListener('click', () => (closeMenus(), openReportDialog()));
-  bindInstall();
+  registerServiceWorker(); // one install for all of one.solar (../manifest.webmanifest, ../sw.js)
+  bindInstall(document.getElementById('menu-install'), closeMenus);
   bindTheme();
   document.addEventListener('click', (e) => {
     if (!e.target.closest('#menu-btn, #main-nav')) setMenu(false);
@@ -284,37 +288,6 @@ function bindTheme() {
     })
   );
   applyTheme();
-}
-
-/**
- * The installable app (PWA). Chrome / Edge (Android, Windows, Mac) offer to install
- * it, so "Install the app" in the account menu opens their prompt. iPhones and iPads
- * have no prompt: the button explains Share → Add to Home Screen instead.
- */
-function bindInstall() {
-  registerServiceWorker(); // one install for all of one.solar (../manifest.webmanifest, ../sw.js)
-  const btn = document.getElementById('menu-install');
-  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let prompt = null;
-  if (installed) return;
-  if (ios) btn.hidden = false;
-  addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    prompt = e;
-    btn.hidden = false;
-  });
-  addEventListener('appinstalled', () => (btn.hidden = true));
-  btn.addEventListener('click', async () => {
-    closeMenus();
-    if (prompt) {
-      prompt.prompt();
-      if ((await prompt.userChoice).outcome === 'accepted') btn.hidden = true;
-      prompt = null;
-    } else {
-      ask({ title: 'Install one.solar', text: 'To install it on an iPhone or iPad: open this site in Safari, tap Share (the square with the arrow), then "Add to Home Screen".', ok: 'Got it', cancel: '' });
-    }
-  });
 }
 
 /**

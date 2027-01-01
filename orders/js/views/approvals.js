@@ -14,6 +14,7 @@ import { bindPeek, bindPeekLinks } from '../peek.js';
 import { team, whatIs, waited, whereNow } from '../journey.js';
 import { row, rows, requestCard, mostUrgent, money, date, person, act, openButton, whatFrom, viewOf, viewBar, bindView } from '../requestRows.js';
 import { appTitle } from '../../../shared/icons.js';
+import { offerPush } from '../../../shared/push.js';
 
 export async function renderApprovals(el, { config, rerender }) {
   const [all, who] = await Promise.all([api.listRequests(STATUS.SUBMITTED), team()]);
@@ -71,4 +72,5 @@ export async function renderApprovals(el, { config, rerender }) {
   }
   draw();
   bindRowLinks(el);
+  if (mine.length) offerPush(() => el.querySelector('.page-header'), { team: config.notifications, event: 'submitted', what: 'Get requests to approve on' });
 }

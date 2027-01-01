@@ -8,7 +8,7 @@
 | How do I set up a new copy from scratch, and how is the code laid out? | [MAINTAINING.md](MAINTAINING.md) |
 | How does a change reach the live site? How do I undo one? | [RELEASING.md](RELEASING.md) |
 | Something was lost or broken. Where are the backups? | [RECOVERY.md](RECOVERY.md) |
-| How do emails and Teams messages work? | [MAINTAINING.md → Email & Teams](MAINTAINING.md#email--teams-notifications) |
+| How do emails, Teams messages and push notifications work? | [MAINTAINING.md → Email, Teams & push](MAINTAINING.md#email-teams--push-notifications) |
 | Which parts should a page be built from? | [design/ui-standards.md](design/ui-standards.md) |
 | How do I draw a date, a status, a face, a kind of thing, the one highlighted card? | [look.md](look.md) |
 | What is in the database, and where is this function? | [reference/schema/](reference/schema/README.md) (generated) |

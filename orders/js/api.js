@@ -1207,6 +1207,13 @@ export const api = {
     unwrap(await supabase.rpc('update_my_notification_prefs', { p_email: email, p_teams: teams }));
   },
   /** Per-event choices: { event: { email: false, teams: false } } (missing = on). */
+  /** Push notifications (189) for me: on or off on all my devices. The devices themselves: shared/push.js. */
+  async updateMyPush(on) {
+    unwrap(await supabase.rpc('update_my_push', { p_on: on }));
+  },
+  async removePushDevice(id) {
+    unwrap(await supabase.rpc('push_remove_device', { p_id: id }));
+  },
   async updateMyNotificationEvents(events) {
     unwrap(await supabase.rpc('update_my_notification_events', { p_events: events }));
   },

@@ -362,7 +362,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_mentioned(text text)` → uuid[] · 093:18
 - `pmx_missing(item pm_items, keys text[])` → text[] · 148:350 · 051's, the same
 - `pmx_need(project uuid, cap text)` → void · 159:170 · 098's, in words about levels, with the way to ask
-- `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 100:23
+- `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 189:350
 - `pmx_num(p text)` → numeric · 051:710
 - `pmx_open()` → void · 051:596
 - `pmx_order_alerts()` → int · 099:222

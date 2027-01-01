@@ -130,7 +130,7 @@ Read: only through functions
 - `ai_lot_problem(lot uuid)` → text · 176:2448
 - `ai_made_note(tool text, a jsonb, about text[])` → void · 185:174
 - `ai_many_begin(batch bigint, entry jsonb, again bool)` → jsonb · 185:274
-- `ai_many_tell()` → void · 185:315
+- `ai_many_tell()` → void · 189:550
 - `ai_may(b jsonb)` → bool · 173:220
 - `ai_may_names(p jsonb, app text)` → text · 173:232
 - `ai_moment(p text)` → timestamptz · 177:16
@@ -305,9 +305,9 @@ Read: only through functions
 - `ai_work_type(project uuid, name text)` → uuid · 178:123 · 175's two: an AI that was told "epic" (an old chat, somebody's old habit) finds Project
 - `ai_work_under(item uuid, archived bool)` → TABLE(id uuid, key text, title text) · 175:1238
 - `ai_work_waits(item uuid)` → jsonb · 175:307
-- `aix_account_messages(a jsonb)` → jsonb · 177:1958
+- `aix_account_messages(a jsonb)` → jsonb · 189:734
 - `aix_account_save(a jsonb)` → jsonb · 177:1991
-- `aix_account_settings(a jsonb)` → jsonb · 177:1942
+- `aix_account_settings(a jsonb)` → jsonb · 189:717
 - `aix_admin_home_card(a jsonb)` → jsonb · 177:4444
 - `aix_admin_home_card_shows(a jsonb)` → jsonb · 177:4447
 - `aix_admin_home_link(a jsonb)` → jsonb · 177:4503
@@ -315,7 +315,7 @@ Read: only through functions
 - `aix_admin_list_line(a jsonb)` → jsonb · 177:4375
 - `aix_admin_list_line_shows(a jsonb)` → jsonb · 177:4387
 - `aix_admin_message(a jsonb)` → jsonb · 177:4545
-- `aix_admin_message_shows(a jsonb)` → jsonb · 177:4548
+- `aix_admin_message_shows(a jsonb)` → jsonb · 189:769
 - `aix_admin_only(perm text, what text)` → void · 177:4271
 - `aix_admin_position(a jsonb)` → jsonb · 177:4659
 - `aix_admin_position_shows(a jsonb)` → jsonb · 177:4670
@@ -699,9 +699,9 @@ Read: only through functions
 - `aix_lead_role()` → text · 177:1373
 - `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
 - `aix_lead_warning(rows jsonb)` → text · 177:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 187:491 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
+- `aix_message_team(key text, channel text, default bool)` → bool · 189:674 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
 - `aix_message_words()` → text[] · 177:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 187:456 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 189:678 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
 - `aix_minutes(p text)` → int · 177:68
 - `aix_my_ai_changes(a jsonb)` → jsonb · 185:398
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
@@ -758,7 +758,7 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
 - `aix_orders_watcher(a jsonb)` → jsonb · 176:611
 - `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
-- `aix_outbox_ok(m notification_outbox)` → bool · 177:4571
+- `aix_outbox_ok(m notification_outbox)` → bool · 189:713
 - `aix_people_accept(a jsonb)` → jsonb · 177:1539
 - `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
 - `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582

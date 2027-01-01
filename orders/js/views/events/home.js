@@ -19,6 +19,7 @@ import { eventRow, eventTile, eventFacts, whenChip, fact } from './row.js';
 import { pollOpen } from './poll.js';
 import { joinButton } from './join.js';
 import { weeksCard } from './weeks.js';
+import { offerPush } from '../../../../shared/push.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 
 const RSVP = [['yes', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\'t']];
@@ -44,7 +45,7 @@ export function bindRsvp(el, mineOf, after) {
       note = await askText({ title: 'Can\'t make it', label: 'Why? (optional, shown to the hosts)', required: false, ok: 'Send', value: mine?.note || '' });
       if (note === null) return;
     }
-    if (await attempt(() => ev.rsvp(id, answer, note || ''), answer === 'yes' ? 'See you there' : 'Thanks for letting them know')) after();
+    if (await attempt(() => ev.rsvp(id, answer, note || ''), answer === 'yes' ? 'See you there' : 'Thanks for letting them know')) after(answer);
   }));
 }
 
@@ -232,7 +233,10 @@ export async function renderEventsHome(el, ctx) {
       </tbody></table></div></div>` : ''}</section>` : ''}`;
 
   weeks.bind(el);
-  bindRsvp(el, (id) => rsvpOf.get(id), () => ctx.rerender());
+  bindRsvp(el, (id) => rsvpOf.get(id), async (answer) => {
+    await ctx.rerender();
+    if (answer === 'yes') offerPush(() => document.querySelector('.page-header'), { team: ctx.config.notifications, event: 'event_reminder' });
+  });
   el.querySelectorAll('[data-change]').forEach((x) => x.addEventListener('click', () => {
     const choices = x.closest('.ev-row').querySelector('[data-choices]');
     choices.hidden = false;

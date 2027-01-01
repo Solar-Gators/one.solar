@@ -332,12 +332,14 @@ Account menu (your name, top right) → **Appearance**: **Auto** follows your ph
 ## Installing it as an app
 
 one.solar can be installed like an app, with its own icon, opening the home screen in its own window without the browser bar. One install covers every app. It's the same site, so it updates by itself. (Until December 2026 only Orders could be installed; an Orders app installed before then still works, and reinstalling it gets the one that opens the home screen.)
-- **Android, or Chrome / Edge on a computer:** account menu (your name, at the bottom of the sidebar) → **Install the app**, or the install icon in the address bar.
-- **iPhone / iPad:** open the site in Safari → Share (the square with the arrow) → **Add to Home Screen**.
+- **Android, or Chrome / Edge on a computer:** account menu (your name, at the bottom of the sidebar) → **Get the app**. It installs it, or shows the steps for that browser.
+- **iPhone / iPad:** the same **Get the app** shows the steps, with pictures: in Safari, Share (the square with the arrow) → **Add to Home Screen** → **Add**. In another browser or inside another app it says to open Safari first.
+
+The steps for every phone and browser are in one place, `shared/install.js`.
 
 It needs a connection to load requests; offline it opens the last copy of the pages. (Files: `manifest.webmanifest` and `sw.js` at the site root, icons in `shared/assets/` from `python tools/make-icons.py`. `orders/sw.js` only removes the old Orders-only worker from devices that had it.)
 
-## Email and Teams notifications
+## Email, Teams and push notifications
 
 Once your leads turn them on (**Admin → one.solar → Notifications**), the site messages people when something needs them:
 
@@ -353,6 +355,8 @@ Once your leads turn them on (**Admin → one.solar → Notifications**), the si
 **In the Inbox (113, 152):** approved and ordered are also in **Inbox → Updates**, for the requester. So are rejected, cancelled and arrived, with who, why or where it is, for the requester and everyone watching. If the order is put back, the line goes away, or says so if you had read it. Several orders changed in one go are one line. Whoever owns unfinished Workbench items waiting on a rejected or cancelled order (the Space's lead when nobody owns them) reads "This part isn't coming", and so does the item's page. Each kind has a tick box under **Inbox** on My account; turning email off doesn't turn it off there.
 
 Messages go to your UF email and/or a Teams chat from the Power Automate bot, with a button that opens the request. A message about a request starts with what happened and its name ("Ordered: M5 socket head screws"), then shows its amount, vendor and number and how far it is (Sent, Approved, Ordered, Here; or Sent, Approved, Paid back when somebody paid for it). Leads choose which events use email, Teams, or both, and can reword every message (the steps stay above their words). On **My account** you choose for yourself: turn email or Teams off completely, or mute single messages (e.g. keep "needs your approval" but skip "your order arrived"). "Needs your approval" messages wait a little (30 minutes by default) and are skipped if the request was already decided, so a CE approving their own order doesn't ping the other CEs. You never get messages about things you did yourself.
+
+**Push notifications (189)** show up on a phone or computer even when one.solar isn't open. Once an Admin turned them on, press **Turn on** under My account → Notifications on each device you want them on (an iPhone needs one.solar on its Home Screen first; the page shows how). They are short: what happened and a name, never an amount, a reason or a comment. Several requests to approve come as one. Tap one to open the page. **Turn off** or **Remove** there ends it for a device, and signing out does too. Every app has **Get the app** in the menu under your name.
 
 ## Starting a new season
 

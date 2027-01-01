@@ -131,7 +131,7 @@ changes go through a PR. Keep that file up to date when you learn something the 
 | Someone deleted something by mistake | Sidebar → **Recently deleted** (90 days); a form or setting: **History** on its Admin page |
 | Errors people hit | Admin → one.solar → **Diagnostics** |
 | Yellow "Database update needed" banner | A migration didn't run: Supabase → Settings → Integrations → GitHub shows why ([docs/MAINTAINING.md → Database updates](docs/MAINTAINING.md#database-updates)) |
-| Messages not going out | Admin → one.solar → Notifications (log + "Send waiting messages now"); then [docs/MAINTAINING.md → notifications](docs/MAINTAINING.md#email--teams-notifications) |
+| Messages not going out | Admin → one.solar → Notifications (log + "Send waiting messages now"); then [docs/MAINTAINING.md → notifications](docs/MAINTAINING.md#email-teams--push-notifications) |
 | The whole site says it can't reach the database | Supabase pauses free projects after a week without use: Supabase dashboard → **Restore project** |
 | A change broke the site | Undo it ([docs/RELEASING.md](docs/RELEASING.md#reverting-a-front-end-change)) |
 | Data is actually lost | [docs/RECOVERY.md](docs/RECOVERY.md) |

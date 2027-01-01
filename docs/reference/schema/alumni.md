@@ -85,7 +85,7 @@ Read: `(( SELECT sgaa_can('sgaa.edit'::text) AS sgaa_can) OR (published AND ( SE
 - `sgaa_save_profile(p jsonb)` → void · 052:708
 - `sgaa_save_settings(p jsonb)` → void · 052:585 · needs `sgaa.edit`
 - `sgaa_save_update(id uuid, p jsonb)` → uuid · 163:55 · needs `sgaa.edit` · Same as 052, except: an update is signed with the writer's name or with nothing.
-- `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 052:604
+- `sgaa_send_message(contact uuid, need uuid, subject text, body text)` → uuid · 189:405
 - `sgaa_set_alum(user uuid, on bool)` → void · 052:888 · needs `users.manage`
 - `sgaa_share_from_projects(project uuid, item uuid, on bool)` → uuid · 163:137 · 161's (pictures as words), except: who may share (above), and it is always a draft. Someone looks at the prev…
 - `sgaa_shared_from_projects(project uuid, item uuid)` → jsonb · 163:180

@@ -49,7 +49,7 @@ async function as(uid, fn) {
 const by = (uid, fn, ...args) => as(uid, async () => (await db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as r`, args)).rows[0].r);
 const from = (min) => new Date(Date.now() + min * 60000).toISOString();
 const team = (events, enabled = true) => db.query(`insert into app_settings (key, value) values ('notifications', $1) on conflict (key) do update set value = excluded.value`, [{ enabled, events }]);
-const ON = { event_invite: { email: true, teams: true }, event_schedule: { email: true, teams: true } };
+const ON = { event_invite: { email: true, teams: true }, event_schedule: { email: true, teams: true }, event_poll: { email: true, teams: true } };
 const NAMES = { [lead]: 'Lee', [mia]: 'Mia', [max]: 'Max', [kai]: 'Kai', [admin]: 'Ada', [out]: 'Ola' };
 /** What is waiting, as "Mia teams", and then it's gone. */
 const taken = async () => (await db.query('delete from notification_outbox returning *')).rows.sort((a, b) => a.id - b.id);
@@ -92,7 +92,7 @@ await test('off by default: everything goes by email as before, nothing to Teams
     for (const [what, who] of Object.entries(await everything())) assert.deepEqual(who, ['shift', 'tomorrow'].includes(what) ? ['Mia email'] : ['Max email', 'Mia email'], what);
   }
   const mine = await by(mia, 'aix_account_settings', {});
-  for (const k of ['event_invite', 'event_schedule']) assert.deepEqual([mine.messages.find((m) => m.message === k).email, mine.messages.find((m) => m.message === k).teams], [true, 'off for the team'], k);
+  for (const k of ['event_invite', 'event_schedule', 'event_poll']) assert.deepEqual([mine.messages.find((m) => m.message === k).email, mine.messages.find((m) => m.message === k).teams], [true, 'off for the team'], k);
 });
 
 await test('ticked for the team: the same people, once by email and once on Teams; nobody else', async () => {
@@ -128,7 +128,7 @@ await test('a person turns Teams off for one kind, or for everything; their emai
   await by(mia, 'update_my_notification_events', {});
   await by(max, 'update_my_notification_prefs', true, true);
   const mine = await by(mia, 'aix_account_settings', {});
-  for (const k of ['event_invite', 'event_schedule']) assert.equal(mine.messages.find((m) => m.message === k).teams, true, k);
+  for (const k of ['event_invite', 'event_schedule', 'event_poll']) assert.equal(mine.messages.find((m) => m.message === k).teams, true, k);
 });
 
 await test('excused: not told that it was cancelled; what stopped being true while it waited isn\'t sent to Teams', async () => {

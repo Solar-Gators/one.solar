@@ -32,11 +32,39 @@ export const EVENTS = [
     who: 'The people invited to an event, when its host ticks "Message the people invited" while saving it' },
   { key: 'event_reminder', app: 'Events', label: 'Event reminders', schema: 153,
     who: 'The people invited to an event who have not said they cannot come, an hour before it, when its host ticked "Remind people an hour before"' },
-  { key: 'event_schedule', app: 'Events', label: 'Shifts and availability polls', emailOn: true, schema: 75,
-    who: 'People asked on a poll or shift schedule (when it opens, a reminder before the deadline), people put on, moved off or offered a shift, the next person on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
+  { key: 'event_schedule', app: 'Events', label: 'Shifts', emailOn: true, schema: 75,
+    who: 'People asked on a shift schedule when it opens, people put on, moved off or offered a shift, reminded a day before or next on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
+  { key: 'event_poll', app: 'Events', label: 'Availability polls', emailOn: true, withPush: true,
+    who: 'People asked when they are free (when the poll opens, and a day before it closes), and everyone who was asked once a time is picked' },
   { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
     who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the Alumni page (Messages)' },
 ];
+/**
+ * Push notifications (189): each kind's title and text until an Admin writes others, and the only {words} it can use: a push may show on
+ * a locked screen. The database leaves everything else out (push_kinds, the same list: tests/push.test.mjs).
+ */
+const ORDER_WORDS = ['title', 'requester', 'request_number'];
+export const PUSH_TEXTS = {
+  submitted: { title: 'Needs your approval: {title}', body: 'Asked by {requester}', words: ORDER_WORDS },
+  approved: { title: 'Approved: {title}', body: '', words: ORDER_WORDS },
+  ready_to_order: { title: 'Ready to order: {title}', body: 'Asked by {requester}', words: ORDER_WORDS },
+  changes_requested: { title: 'Changes requested: {title}', body: 'Open it to see what to change.', words: ORDER_WORDS },
+  rejected: { title: 'Rejected: {title}', body: 'Open it to see why.', words: ORDER_WORDS },
+  cancelled: { title: 'Cancelled: {title}', body: 'Open it to see why.', words: ORDER_WORDS },
+  ordered: { title: 'Ordered: {title}', body: '', words: ORDER_WORDS },
+  received: { title: 'Arrived: {title}', body: '', words: ORDER_WORDS },
+  purchase_step: { title: '{step}: {title}', body: '', words: [...ORDER_WORDS, 'step'] },
+  items_changed: { title: 'Items changed: {title}', body: 'Open it to see what changed.', words: ORDER_WORDS },
+  request_update: { title: '{status}: {title}', body: 'You watch this request.', words: [...ORDER_WORDS, 'status'] },
+  sponsor_update: { title: '{sponsor}', body: '{what}', words: ['sponsor', 'what'] },
+  project_update: { title: '{what}', body: '{key}', words: ['what', 'key'] },
+  eval_update: { title: 'You have an update', body: '', words: [] },
+  event_invite: { title: '{what}', body: '{when}', words: ['what', 'when', 'where'] },
+  event_reminder: { title: '{event} at {time}', body: '{where}', words: ['event', 'when', 'time', 'where'] },
+  event_schedule: { title: '{what}', body: '{when}', words: ['what', 'when', 'where'] },
+  event_poll: { title: '{what}', body: '{when}', words: ['what', 'when', 'where'] },
+  sgaa_message: { title: 'New message on the Alumni page', body: 'From {from_kind}', words: ['from_kind'] },
+};
 export const PLACEHOLDERS = [
   ['request_number', 'e.g. SG26-014'],
   ['title', 'Request title'],
