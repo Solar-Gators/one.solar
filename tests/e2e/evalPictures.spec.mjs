@@ -331,6 +331,14 @@ test('an opened evaluation reads like a letter to the person it is about, and no
   await page.emulateMedia({ media: 'print' });
   await expect(letter(page)).toBeHidden();
   await expect(page.locator('.sheets .page').first()).toBeVisible();
+  await expect(page.locator('.ev-open > :has(~ .sheets)').locator('visible=true')).toHaveCount(0);   // nothing above it
+  expect(await page.evaluate(() => {   // and in the light colors, whatever the screen has
+    const root = document.documentElement, was = root.dataset.theme;
+    root.dataset.theme = 'dark';
+    const seen = ['beforeprint', 'afterprint'].map((e) => { dispatchEvent(new Event(e)); return root.dataset.theme; });
+    root.dataset.theme = was;
+    return seen;
+  })).toEqual(['light', 'dark']);
   await page.emulateMedia({ media: null });
   await openEval(page, 1);
   await page.emulateMedia({ media: 'print' });

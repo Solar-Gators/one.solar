@@ -892,7 +892,7 @@ body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details
   .os-create-main:not([hidden]) { display: flex !important; }
   .os-create-main .os-create-label { font-weight: 700; }
 }
-@media print { .os-side, .os-tabs, .os-tools { display: none !important; } body.os-framed { padding: 0; } }
+@media print { .os-side, .os-tabs, .os-tools { display: none !important; } body.os-framed { padding: 0; } body.os-framed .topbar .os-crumbs { margin-left: 0; } }
 /* Before the frame mounts (html.os-boot, set by shared/theme.js): its empty outline, not the old top bar */
 html.os-boot-mini { --side-w: 56px; }
 html.os-boot body { padding-left: var(--side-w); }
