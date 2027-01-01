@@ -95,7 +95,7 @@ await test('how to connect each AI: one changed guide is kept, the others stay a
 const t = await aiTeam();
 const { one, db, admin } = t;
 const mel = await t.person('Mel Member', ['member']), tia = await t.person('Tia Treasurer', ['treasurer', 'member']);
-const cleo = await t.person('Cleo Chief', ['ce', 'member']), gus = await t.person('Gus Guest', ['guest']);
+const cleo = await t.person('Cleo Chief', ['ce', 'member']), gus = await t.person('Gus Guest', ['guest']), other = await t.person('Ola Other', ['member', 'admin']);
 const value = async (key) => (await one('select value from app_settings where key = $1', [key]))?.value;
 const save = (who, key, v) => t.by(who, 'update_settings_checked', key, v, null);
 const refused = (who, key, v, why) => assert.rejects(save(who, key, v), why);
@@ -165,7 +165,7 @@ await test('a version from before push keeps push, its words and the messages th
   assert.deepEqual([v.enabled, v.push, v.pushTexts, v.events.event_poll, v.events.submitted, v.templates.event_poll, v.templates.approved.subject],
     [false, { on: true }, now.pushTexts, { email: false, teams: false }, { email: true, teams: false, push: true }, event_poll, 'Old']);
 });
-await test('push starts on, and stays on when a version from before it goes back; a page that was open then can not save over it', async () => {
+await test('push starts on, and going back never turns it on or off; a page that was open then can not save over it', async () => {
   const first = (await one("select id::int as id, value from settings_history where key = 'notifications' and not value ? 'push' order by id desc limit 1"));
   const { push, pushTexts, ...rest } = await value('notifications');
   await set('notifications', { ...rest, push: { on: true } });   // as 189 leaves it
@@ -173,11 +173,14 @@ await test('push starts on, and stays on when a version from before it goes back
   await back(admin, first.id);
   const v = await value('notifications');
   assert.deepEqual([v.push, ['submitted', 'event_reminder', 'event_schedule'].map((k) => v.events[k].push)], [{ on: true }, [true, true, true]]);
-  const other = await t.person('Ola Other', ['member', 'admin']);
   await assert.rejects(t.by(other, 'update_settings_checked', 'notifications', { ...rest, push: { on: false } }, opened), /changed|reload/i);
   assert.deepEqual((await value('notifications')).push, { on: true });
-  await back(admin, await version('notifications', { ...v, push: { on: false } }));   // it had a switch of its own: as it was
-  assert.deepEqual((await value('notifications')).push, { on: false });
+  for (const on of [true, false]) {
+    await set('notifications', { ...v, push: { on } });
+    await back(admin, await version('notifications', { ...v, enabled: !v.enabled, push: { on: !on } }));
+    const after = await value('notifications');
+    assert.deepEqual([after.push, after.enabled], [{ on }, !v.enabled]);
+  }
 });
 await test('parts that came later stay; parts taken out on purpose, and the empty start, are standard again', async () => {
   const signIn = { title: 'Hello' }, mail = '11111111-2222-3333-4444-555555555555.png';

@@ -130,7 +130,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
-- `restore_settings_version(id bigint)` → void · 191:161 · Put a saved version back. Uses the same checks as a normal save.
+- `restore_settings_version(id bigint)` → void · 191:162 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
 - `role_notes_left(role text, sub uuid)` → int · 116:118
 - `role_notes_of(role text, sub uuid)` → jsonb · 116:154
@@ -142,7 +142,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `settings_before_update(at timestamptz, update text)` → bool · 191:81
 - `settings_over(now jsonb, old jsonb)` → jsonb · 191:75
-- `settings_version_change(id bigint)` → jsonb · 191:148
+- `settings_version_change(id bigint)` → jsonb · 191:149
 - `settings_version_value(h settings_history)` → jsonb · 191:90
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
@@ -216,7 +216,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_person_org_116(user uuid, items jsonb)` → void · 116:290 · 056's, with the check on leads
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `set_user_roles_044(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
-- `settings_rule_without_category()` → text · 191:128
+- `settings_rule_without_category()` → text · 191:129
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39
 - `validate_ledger_settings(value jsonb)` → void · 025:51

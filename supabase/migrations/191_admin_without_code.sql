@@ -86,7 +86,7 @@ as $$ select coalesce((select p_at < applied_at from schema_migrations where nam
       - a part of the settings (in Notifications also one message, or one way to send it), and the order form's Budget line;
       - a permission nobody had in any version up to it: whoever has it today keeps it. Roles made since then keep theirs too.
     The approval rules come back without their budgets: today's stay.
-    Where empty means standard (the version is empty, or one of the kinds below) it is standard again. AI access itself stays on or off. */
+    Where empty means standard (the version is empty, or one of the kinds below) it is standard again. AI access and push themselves stay on or off. */
 create or replace function public.settings_version_value(h settings_history)
 returns jsonb language plpgsql stable set search_path = public, pg_temp
 as $$
@@ -101,7 +101,8 @@ begin
   n := coalesce((select value from app_settings where key = h.key), '{}');
   if h.key in ('first_week', 'accounts', 'ai_steps', 'gatorwire') then return v;
   elsif h.key = 'notifications' then
-    return n || v || (select coalesce(jsonb_object_agg(k, settings_over(n -> k, v -> k)), '{}') from unnest('{events,templates,push}'::text[]) k where n ? k and v ? k);
+    return n || v || (select coalesce(jsonb_object_agg(k, settings_over(n -> k, v -> k)), '{}') from unnest('{events,templates}'::text[]) k where n ? k and v ? k)
+      || case when n ? 'push' then jsonb_build_object('push', n -> 'push') else '{}' end;
   elsif h.key = 'workflow' then   -- only the approval rules: budgets have a history of their own, in Finances
     return (n || v) - 'budgets' || case when n ? 'budgets' then jsonb_build_object('budgets', n -> 'budgets') else '{}' end;
   elsif h.key = 'ai' then return n || v || jsonb_build_object('on', coalesce(n -> 'on', 'false'));

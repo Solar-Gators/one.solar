@@ -636,13 +636,14 @@ export async function renderHistory(el, { config, rerender, reloadConfig, params
       const lines = permissionChanges(change, auth.roles, permission);
       return `${lines.length ? lines.map((l) => `• ${l}`).join('\n') : 'Every role already has what it had then.'}\n\n${undo}`;
     }
-    const stays = [...new Set(staysAsNow(row.value, change).map((path) => {
+    const stays = [...new Set(staysAsNow(row.value, change).filter((path) => path !== 'push').map((path) => {
       const [part, one] = path.split('.');
       return one ? EVENTS.find((e) => e.key === one)?.label || words(one) : PART[part] || words(part);
     }))];
     return [
       row.key === 'sponsors' && 'Sponsors in a stage that version doesn\'t have move to its first stage.',
       row.key === 'workflow' && 'Budgets stay as they are today.',
+      row.key === 'notifications' && change.then.push && `Push notifications stay ${change.then.push.on ? 'on' : 'off'}.`,
       row.key === 'ai' && `AI access stays ${change.then.on ? 'on' : 'off'}.`,
       stays.length && `Newer than that version, so it stays as it is now: ${stays.join(', ')}.`,
       undo,
