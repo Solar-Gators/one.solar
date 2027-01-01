@@ -509,6 +509,20 @@ await test('what stopped being true while it waited isn\'t sent: decided events,
   assert.equal((await then(tell('status', `"${status[0].name}": Seat bracket`))).length, 1);
   await then(tell('status', '"Gone": Seat bracket'), null, /another status/);
   await then(tell('status', `"${status[0].name}": Seat bracket`), q(`update pm_prefs set notify = '{}' where user_id = $1`, mia), /turned this kind/);
+  // several an AI made in one go are one message: every item in it is asked, and it goes while one of them may
+  const other = (await by(admin, 'pm_create_item', null, JSON.stringify({ project_id: space, type_id: type, title: 'Roll bar' }))).id;
+  await waiting();
+  const both = () => db.exec(`do $t$ begin perform set_config('request.jwt.claims', '{"sub": "${admin}", "role": "authenticated", "client_id": "x"}', true);
+    perform pmx_notify(array['${mia}'::uuid], 'mentioned', '${item}', 'You were mentioned: Seat bracket', ''); perform pmx_notify(array['${mia}'::uuid], 'mentioned', '${other}', 'You were mentioned: Roll bar', ''); perform ai_many_tell(); end $t$`);
+  await db.query(`update pm_prefs set notify = '{}' where user_id = $1`, [mia]);
+  const merged = await then(both);
+  assert.equal(merged.length, 1);
+  assert.match(merged[0], /2 changes in Workbench/);
+  assert.equal((await then(both, q('update pm_items set archived_at = now() where id = $1', item))).length, 1, 'the other one is still there');
+  await then(both, q('update pm_items set archived_at = now() where id = $1', other), /archived/);
+  await db.query('update pm_items set archived_at = null where id in ($1, $2)', [item, other]);
+  await then(both, q(`update pm_projects set visibility = 'private' where id = $1`, space), /can't see that item/);
+  await db.query(`update pm_projects set visibility = 'team' where id = $1`, [space]);
   // a Space only some people may open: no title on a locked screen, whatever the Admin's words are, also when it was closed meanwhile
   await db.query(`insert into pm_members (project_id, user_id, role_id) select $1, $2, id from pm_roles where project_id = $1 order by sort limit 1`, [space, mia]);
   await team(true, all(true), { pushTexts: { project_update: { title: '{key}: {what}', body: '{what}' } } });

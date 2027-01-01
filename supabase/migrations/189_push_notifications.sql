@@ -557,9 +557,10 @@ begin
     select id, min(id) over w as batch, count(*) over w as n from pm_notifications
     where created_at = now() and read_at is null and kind in ('status', 'dependency', 'automation', 'mentioned')
     window w as (partition by user_id, kind, case when kind <> 'mentioned' then project_id end)) x where x.id = n.id and x.n > 1;
-  for g in select recipient_id, channel, device_id, event, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(distinct payload ->> 'sponsor', ', ') as names, string_agg(payload ->> 'details', ' ' order by id) as said from notification_outbox
+  for g in select recipient_id, channel, device_id, event, min(id) as id, count(*) as n, array_agg(id) as ids, string_agg(distinct payload ->> 'sponsor', ', ') as names, string_agg(payload ->> 'details', ' ' order by id) as said,
+      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('app_path', payload -> 'app_path', 'item_id', payload -> 'item_id', 'event_id', payload -> 'event_id', 'starts_at', payload -> 'starts_at', 'kind', payload -> 'kind', 'what', payload -> 'what')) order by id) as each from notification_outbox
     where created_at = now() and status = 'pending' and event in ('sponsor_update', 'event_schedule', 'event_poll', 'project_update') group by recipient_id, channel, device_id, event having count(*) > 1 loop
-    update notification_outbox set payload = case when g.channel = 'push' then (payload - array['when', 'where', 'time', 'event', 'key', 'item_id', 'event_id', 'starts_at']) || case g.event
+    update notification_outbox set payload = case when g.channel = 'push' then (payload - array['when', 'where', 'time', 'event', 'key', 'item_id', 'event_id', 'starts_at', 'kind']) || jsonb_build_object('each', g.each) || case g.event
         when 'sponsor_update' then jsonb_build_object('sponsor', g.n || ' sponsors', 'what', left('Changes on ' || g.names, 200), 'app_path', 'sponsors/#/sponsors')
         when 'project_update' then jsonb_build_object('what', g.n || ' changes in Workbench', 'app_path', 'inbox/')
         else jsonb_build_object('what', g.n || case g.event when 'event_poll' then ' polls' else ' changes to shifts' end, 'app_path', 'events/#/events') end
@@ -905,13 +906,21 @@ create or replace function public.push_why_not(o public.notification_outbox)
 returns text language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
-  u uuid := o.recipient_id; r requests; e ev_events; it pm_items; va evals; v_pref jsonb; v_said text := coalesce(o.payload ->> 'what', ''); v_kind text := coalesce(o.payload ->> 'kind', ''); v_id uuid; v_old text;
+  u uuid := o.recipient_id; r requests; e ev_events; it pm_items; va evals; v_pref jsonb; v_said text := coalesce(o.payload ->> 'what', ''); v_kind text := coalesce(o.payload ->> 'kind', ''); v_id uuid; v_old text := ''; v_one jsonb;
 begin
   if not exists (select 1 from push_devices where id = o.device_id and user_id = u) then return 'Push notifications were turned off on that device.'; end if;
   if not is_member(u) then return 'They aren''t on the team any more.'; end if;
   if o.event = 'test' then return ''; end if;
   if not push_on() then return 'Push notifications were turned off for the team.'; end if;
   if not push_wanted(u, o.event) then return 'This message was turned off.'; end if;
+  if o.payload ? 'each' then   -- several in one message (ai_many_tell): it goes while one of them may
+    for v_one in select x from jsonb_array_elements(o.payload -> 'each') x loop
+      o.payload := v_one;
+      v_old := push_why_not(o);
+      exit when v_old = '';
+    end loop;
+    return v_old;
+  end if;
   v_old := notification_outdated(o.event, o.request_id, o.payload);
   if v_old <> '' then return v_old; end if;
 
@@ -1018,7 +1027,7 @@ begin
   select * into d from push_devices where id = o.device_id;
   select * into v_kind from push_kinds() k where k.event = o.event;
   v_set := (select value -> 'pushTexts' -> o.event from app_settings where key = 'notifications');
-  v_closed := o.event = 'project_update' and not exists (select 1 from pm_items i join pm_projects p on p.id = i.project_id where i.id = (o.payload ->> 'item_id')::uuid and p.visibility = 'team');
+  v_closed := o.event = 'project_update' and not o.payload ? 'each' and not exists (select 1 from pm_items i join pm_projects p on p.id = i.project_id where i.id = (o.payload ->> 'item_id')::uuid and p.visibility = 'team');
   return jsonb_build_object('id', o.id, 'event', o.event,
     'title', case when v_closed then 'You have an update in Workbench' when v_many then '{n} requests need your approval' else coalesce(nullif(btrim(v_set ->> 'title'), ''), v_kind.title) end,
     'body', case when v_closed then '' when v_many then '{titles}' else coalesce(v_set ->> 'body', v_kind.body) end,

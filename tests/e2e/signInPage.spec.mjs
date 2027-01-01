@@ -129,8 +129,7 @@ test('an Admin changes the picture and words of the sign-in page, and takes them
   await page.locator('#text-form [type="submit"]').click();
   await expect(page.locator('.os-toast').last()).toContainText('saved');
   expect((await sql(page, `select value ? 'signIn' as s from app_settings where key = 'appearance'`))[0].s).toBe(false);
-  // (the preview runs no scripts, Playwright's recorder tries one in every frame: with trace off there is none of these)
-  expect(problems.filter((p) => !/Blocked script execution in 'about:srcdoc'/.test(p))).toEqual([]);
+  expect(problems).toEqual([]);
 });
 
 /** Made-up logos: [width, height, what is drawn]. */
@@ -178,5 +177,5 @@ test('the sign-in page and its preview have the logo of Logo & accent, and the s
   await page.fill('#l-pass', 'practice-pass');
   await page.locator('#auth-form [type="submit"]').click();
   await expect(page.locator('#auth-form')).toHaveCount(0);
-  expect(problems.filter((p) => !/Blocked script execution in 'about:srcdoc'/.test(p))).toEqual([]);
+  expect(problems).toEqual([]);
 });
