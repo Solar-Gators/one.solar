@@ -47,6 +47,9 @@ import { drawCompare } from './financeCompare.js';
 import { drawTrips, openTripLine, isOpen, editTrip } from './financeTrip.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { appTitle } from '../../../shared/icons.js';
+import { LIMITS, limit } from '../../../shared/limits.js';
+import { save as saveLimit } from '../limitRows.js';
+import { REMINDER } from '../queue.js';
 
 const TABS = [['funding', 'Funding'], ['budget', 'Budget'], ['purchases', 'Purchases']];
 /** The first part of an address → its tab, and whether it's the table for changing things. */
@@ -494,6 +497,9 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
   let steps = STEPS.map((x) => ({ ...x }));
   let shownTo = config.ledger?.showStepsInOrders || 'finances';
   const canShow = Number(config.schemaVersion) >= 49;
+  // 196: when it has been at the department too long, and the words of the Queue's "Copy a reminder"
+  const canRemind = Number(config.schemaVersion) >= 196;
+  let late = String(limit('dept_late')), reminder = config.ledger?.reminder || REMINDER;
   // The steps a request's status sets: Orders calls them by its own status names (Admin → Appearance).
   const ORDERS_NAME = { ordered: 'Ordered', received: 'Received', cancelled: 'Cancelled' };
   const ordersNote = (x) => {
@@ -532,6 +538,9 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
         <span class="muted small">Shown next to "${esc(statusLabel('Approved'))}" in Orders until the request is ordered, e.g. "${esc(statusLabel('Approved'))} · ${esc(stepOf('sent').label)}". Notes and categories stay in Finances.
           Requesters can also get a message when the step changes (Admin → Notifications → Purchasing step changed).</span>
       </label>` : ''}
+      ${canRemind ? `<div class="field"><label for="steps-late">${LIMITS.dept_late.name}</label><div class="with-unit"><span>After</span><input id="steps-late" type="number" min="${LIMITS.dept_late.min}" max="${LIMITS.dept_late.max}" step="1" required value="${esc(late)}"><span>days</span></div></div>
+      <div class="field"><label for="steps-reminder">Reminder to the department</label><textarea id="steps-reminder" rows="7" maxlength="2000" aria-describedby="steps-reminder-hint">${esc(reminder)}</textarea>
+        <span class="hint" id="steps-reminder-hint">{list} becomes the late orders, {days} the days above.</span></div>` : ''}
       <div id="steps-errors"></div>
       <div class="form-actions">
         <button type="button" class="btn btn-ghost" id="steps-reset" title="Back to the standard names, colors and order">Reset</button>
@@ -548,6 +557,8 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
   dialog.addEventListener('input', (e) => {
     const t = e.target;
     if (t.dataset.label !== undefined) steps[t.dataset.label].label = t.value;
+    if (t.id === 'steps-late') late = t.value;
+    if (t.id === 'steps-reminder') reminder = t.value;
   });
   dialog.addEventListener('change', (e) => {
     const t = e.target;
@@ -590,6 +601,9 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
     e.preventDefault();
     const errs = dialog.querySelector('#steps-errors');
     if (steps.some((x) => !x.label.trim())) return (errs.innerHTML = errorBox(new Error('Give every step a name.')));
+    const words = reminder.trim(), { min, max } = LIMITS.dept_late;
+    if (canRemind && !(Number.isInteger(Number(late)) && late.trim() && Number(late) >= min && Number(late) <= max)) return (errs.innerHTML = errorBox(new Error(`Use a whole number of days, from ${min} to ${max}.`)));
+    if (canRemind && words && !words.includes('{list}')) return (errs.innerHTML = errorBox(new Error('Put {list} in the reminder, where the late orders go.')));
     const btn = dialog.querySelector('[type="submit"]');
     btn.disabled = true;
     try {
@@ -600,8 +614,10 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
         }
       }
       moves.length = 0;
+      if (canRemind && Number(late) !== limit('dept_late')) await saveLimit({ config, reloadConfig }, 'dept_late', Number(late));
       await api.updateSettings('ledger', {
         ...(config.ledger || {}),
+        ...(canRemind ? { reminder: words === REMINDER ? undefined : words || undefined } : {}),
         steps: steps.map((x) => ({ key: x.key, label: x.label.trim(), tone: x.tone, hint: x.hint || '', counts: x.counts, ...(x.hidden ? { hidden: true } : {}) })),
         ...(canShow ? { showStepsInOrders: shownTo } : {}),
       });

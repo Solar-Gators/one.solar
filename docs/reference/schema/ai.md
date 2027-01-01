@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (968)
+## Functions the website calls (970)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237
 - `ai_abilities_open()` → jsonb · 173:206
@@ -751,6 +751,8 @@ Read: only through functions
 - `aix_orders_fields(a jsonb)` → jsonb · 176:268 · needs `request.order`
 - `aix_orders_fix_wording(a jsonb)` → jsonb · 176:546
 - `aix_orders_form(a jsonb)` → jsonb · 176:348
+- `aix_orders_handed_in(a jsonb)` → jsonb · 196:126
+- `aix_orders_handed_in_shows(a jsonb)` → jsonb · 196:104
 - `aix_orders_history(a jsonb)` → jsonb · 176:317
 - `aix_orders_mark_ordered(a jsonb)` → jsonb · 176:765
 - `aix_orders_mark_ordered_shows(a jsonb)` → jsonb · 176:750

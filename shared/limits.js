@@ -6,6 +6,7 @@
 export const LIMITS = {
   needed_soon: { standard: 3, min: 0, max: 30, unit: 'days', name: 'Needed soon', line: 'How long before a date turns amber' },
   delivery_late: { standard: 14, min: 1, max: 180, unit: 'days', name: 'Delivery is late', line: 'How long after it was ordered' },
+  dept_late: { standard: 7, min: 1, max: 180, unit: 'days', name: 'Too long with the department', line: 'How long after it was sent or handed in' },
   stock_low: { standard: 21, min: 1, max: 365, unit: 'days', name: 'Low soon', line: 'When it runs out within this time' },
   budget_near: { standard: 80, min: 1, max: 100, unit: '%', name: 'Budget nearly used up', line: 'How much of it is used' },
   update_missing: { standard: 14, min: 1, max: 180, unit: 'days', name: 'Update missing', line: 'How long after the last one' },

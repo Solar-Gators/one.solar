@@ -11,7 +11,7 @@ import { pickDialog } from '../pickDialog.js';
 import { track } from './financeState.js';
 import { plural } from './financeParts.js';
 import { orgOptions, orgFields, tooBig } from './financeAdd.js';
-import { pickFile, mayAttach, lineName } from './financePurchases.js';
+import { askHandIn, pickFile, mayAttach, lineName } from './financePurchases.js';
 
 const nameOf = (l) => l.number || lineName(l);
 const names = (list) => (list.length > 2 ? `${list.slice(0, 2).map(nameOf).join(', ')} and ${list.length - 2} more` : list.map(nameOf).join(' and '));
@@ -67,6 +67,7 @@ async function plan(what, list, s) {
 /** what: step, category, org or receipt. clear(): untick them, once it's done. */
 export async function runSeveral(what, list, s, clear = () => {}) {
   if (!list.length) return;
+  if (what === 'step' && stepForAll(list)?.key === 'handed_in') return askHandIn(list, s, { paid: list.map((l) => l.request.paid_on), clear });
   const finish = async ({ says, out }, undo) => {
     clear();
     await s.rerender();

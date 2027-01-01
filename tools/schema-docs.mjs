@@ -25,7 +25,7 @@ const APPS = [
   ['inventory', 'Inventory', /^inv(entory|x)?_/],
   ['alumni', 'Alumni hub', /^sgaa_|graduate_person|alumni/],
   ['sponsors', 'Sponsors', /sponsor/],
-  ['finances', 'Finances', /finance|budget|fund|purchase|paid_back|already_paid|^owed_back$|_receipts?(_|$)|^ledger|^trips?_|_trip$|workflow_open|workflow_without|old_pages|late_money/],
+  ['finances', 'Finances', /finance|budget|fund|purchase|paid_back|handed_in$|^keep_sent_day$|already_paid|^owed_back$|_receipts?(_|$)|^ledger|^trips?_|_trip$|workflow_open|workflow_without|old_pages|late_money/],
   ['people', 'People, roles and settings', /^hand_over|^(limit_rules|limits_check|team_limit)$|^(profiles?|profile_roles|roles?|role_|permissions|person_org|org_|removed_people|app_settings|settings_)|person|member|guest|people|_role|permission|settings|first_week|my_profile|new_user|admin|domains|manage_users|clear_removed_flag|set_sign_in_blocked|sync_profile_email|link_after_profile|first_last_key|leave_led|subsystem_leads|^waiting_/],
   ['orders', 'Orders', /request|order|approval|^cancel_|archive|attachment|^cost_|item_cost|received|import_batches|season|category|items_arrived|form_field|form_value|field_visible|custom_fields|repeat_import|plan_approvers|^approver_|rule_matches|wording_field|step_label|fix_refs/],
   ['shared', 'Shared by every app', /^(os|osx)_|^push_|_push$|^my_|^search_|sharepoint|^schema_|^migration_|client_error|diagnostic|notif|deleted_records|deleted_record|outbox|^(assert_unchanged|fmt_money|is_valid_date|keep_deleted|name_key|rows_as_json|touch_updated_at)$/],
@@ -61,7 +61,7 @@ export async function build() {
   // These changed a few words inside functions written before them, so the text to look for in the older files is from just before.
   const written = new Map();
   const db = await freshDb({ before: async (d, file) => {
-    if (!/_(florida_time|ai_money_and_parts|ai_workbench|ai_lists_go_on|ai_fuller_answers|ai_finds|ai_closest)\.sql$/.test(file)) return;
+    if (!/_(florida_time|ai_money_and_parts|ai_workbench|ai_lists_go_on|ai_fuller_answers|ai_finds|ai_closest|with_the_department)\.sql$/.test(file)) return;
     for (const r of (await d.query(`select proname || '(' || pg_get_function_identity_arguments(oid) || ')' as id, prosrc from pg_proc where pronamespace = 'public'::regnamespace`)).rows) written.set(r.id, [...(written.get(r.id) || []), r.prosrc]);
   } });
   const rows = async (sql) => (await db.query(sql)).rows;
