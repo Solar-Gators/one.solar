@@ -1,25 +1,25 @@
 {
  "tools": {
-  "member": 11854,
-  "admin": 14149,
+  "member": 11866,
+  "admin": 14161,
   "instructions": 698
  },
  "phrases": {
   "member": {
    "of": 64,
-   "first": 29,
+   "first": 28,
    "five": 35,
    "heldFive": 9,
    "none": 20,
-   "characters": 1244
+   "characters": 1253
   },
   "admin": {
    "of": 65,
-   "first": 43,
+   "first": 42,
    "five": 49,
    "heldFive": 12,
    "none": 1,
-   "characters": 1350
+   "characters": 1365
   }
  },
  "requests": {
@@ -33,7 +33,7 @@
   },
   "Who is on shift Saturday, and what is open?": {
    "calls": 2,
-   "characters": 2541
+   "characters": 2531
   },
   "Find the pack's wiring plan": {
    "calls": 1,
@@ -73,7 +73,7 @@
   },
   "Order the first strip again": {
    "calls": 1,
-   "characters": 371
+   "characters": 458
   },
   "What is on pin 1 of the bulkhead plug, and where does it go?": {
    "calls": 2,

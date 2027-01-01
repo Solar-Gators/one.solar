@@ -162,7 +162,7 @@ begin
     ('public.aix_finances_competitions(jsonb)', $x$'those_orders', o.orders)$x$, $x$'those_orders', o.orders, 'to_hand_in', (select jsonb_agg(q.request_number order by q.request_number) from requests q
         where q.trip_id = t.id and q.paid_by is not distinct from o.person and q.status = 'Received' and not q.team_card and q.paid_back_on is null and q.handed_in_on is null and not o.orders ? q.request_number and owed_back(q.id) > 0))$x$),
     -- a draft for a work item: the two that go together
-    ('public.ai_order_draft(jsonb)', $x$'tell_them', 'Nobody sees this until$x$, $x$'for_a_work_item', 'If a work item needs this, link it there now with the ability workbench_link_record, kind "order", and this number.',
+    ('public.ai_order_draft(jsonb)', $x$'tell_them', 'Nobody sees this until$x$, $x$'for_a_work_item', 'Link it there: workbench_link_record, kind "order", this number.',
       'tell_them', 'Nobody sees this until$x$)) x(fn, was, becomes)
   loop
     v := replace(pg_get_functiondef(p.fn::regprocedure), E'\r', '');
