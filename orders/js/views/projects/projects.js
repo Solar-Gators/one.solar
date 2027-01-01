@@ -58,8 +58,7 @@ export async function renderProjects(el, { config, rerender }) {
   el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Spaces'), 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
     `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
-        ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}
-      <span class="hint">Spaces last across cars; pick a car at the top of a Space to see its work.</span></div>` : ''}
+        ${canCreateProjects() ? `<button type="button" class="link-btn" data-edit-program="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">Edit</button>` : ''}</span>`).join('')}</div>` : ''}
     <div class="pm-filters"><input type="search" id="proj-q" placeholder="Find a Space" aria-label="Find a Space" value="${esc(view.q)}">
       <label class="pm-check"><input type="checkbox" id="proj-archived" ${view.archived ? 'checked' : ''}> Archived</label></div>
     ${sections.map((g) => {

@@ -1023,7 +1023,7 @@ export async function renderTimeline(el, scope) {
   bodyPane?.addEventListener('mousemove', (e) => hover(rowAt(e.clientY - bodyPane.getBoundingClientRect().top)));
   [leftPane, bodyPane].forEach((p) => p?.addEventListener('mouseleave', () => hover(-1)));
 
-  if (st.filters) bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses });
+  if (st.filters) bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses, layouts: scope.layouts });
   bindSelection(el, { b, items: () => rowItems, cfgOf: scope.cfgOf, done: again, sprints: scope.cfg?.sprints || [] });
   bindQuickAdd(el, { b, done: again });
   if (st.selected && byId.has(st.selected)) openPanel(byId.get(st.selected));

@@ -19,7 +19,7 @@ const PAGES = [
   ['My work', '#/projects', 'm'], ['All Spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
   ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
-const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links (documents)', 'docs'], ['Overview (summary)', 'overview']];
+const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links', 'docs'], ['Overview', 'overview']];
 const RECENT = 'pm.recentItems';
 
 /** Remember an item I opened (the search lists them first in Workbench). */
@@ -225,7 +225,7 @@ function workbenchFirst() {
         ['Do', [...(add ? [{ title: add, keywords: 'add create', icon: 'plus', hint: 'C', run: newItem, covers: appUrl(WORK_ITEM) }] : []),
           { title: 'Keyboard shortcuts', keywords: 'keys help', icon: 'help', hint: '?', run: helpDialog }], 2],
         ...(here ? [[here.name, TABS.map(([l, tab]) => ({ title: l, keywords: `${here.name} ${here.key}`, icon: 'arrow', hint: here.key, href: projectHref(here.key, tab) })), TABS.length]] : []),
-        ['Go to', PAGES.map(([title, href, k]) => ({ title, icon: 'arrow', hint: `G ${k.toUpperCase()}`, href })), PAGES.length],
+        ['Go to', PAGES.filter(([, , k]) => k !== 'i').map(([title, href, k]) => ({ title, icon: 'arrow', hint: `G ${k.toUpperCase()}`, href })), PAGES.length - 1]   // Inbox is in the whole site's list,
         ['Spaces', (b?.projects || []).filter((p) => !p.archived_at).map(space), typed ? 8 : 6],
       ];
     },

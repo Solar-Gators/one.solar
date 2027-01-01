@@ -9,7 +9,7 @@
  */
 import { esc, fmtDateTime } from '../../ui.js';
 import { pm } from '../../projects/api.js';
-import { holdsValue, PRESS, pressWords, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses, saidOf } from '../../projects/core.js';
+import { holdsValue, PRESS, pressWords, CATEGORIES, TONES, REQUIRABLE, newId, fieldLabel, filterText, unreachableStatuses, asksFor, saidOf } from '../../projects/core.js';
 import { NODE, STARTS, startFrom, layout, problems, modeOf, tidy, lostBy, startCustom, stepIx, stepName, defaultName, arrowBetween, connect, repoint, rename, addStep, removeStep, placeStep, nudge, dropAt } from '../../projects/flow.js';
 import { formDialog, toast, conditionDialog, personName, invalidate, loadConfig, can } from './kit.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
@@ -226,7 +226,7 @@ export async function renderWorkflows(el, scope) {
     const dirty = () => JSON.stringify(m) !== base;
     const step = (id) => m.statuses.find((s) => s.id === id), arrow = (id) => m.transitions.find((t) => t.id === id);
     if (!step(sel) && !arrow(sel)) sel = null;
-    const fields = [...REQUIRABLE.map((k) => [k, fieldLabel(k)]), ...cfg.fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name])];
+    const fields = [...REQUIRABLE.filter((k) => k !== 'vehicle' || asksFor(cfg.layouts, k) || cfg.transitions.some((t) => t.require_fields?.includes(k))).map((k) => [k, fieldLabel(k)]), ...cfg.fields.filter((f) => !f.archived_at && holdsValue(f)).map((f) => [`cf.${f.key}`, f.name])];
     const levels = Object.keys(PRESS).map((k) => cfg.roles.find((r) => r.key === k)).filter(Boolean);
     const up = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -397,7 +397,7 @@ export async function renderWorkflows(el, scope) {
         <p class="hint">More fields can be asked for (not required) on this move's own form: Settings → Kinds of work → Form &amp; fields → "When making a move".</p>`;
     }
     const condition = async (t) => {
-      const next = await conditionDialog(b, t.conditions || null, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints }, 'Only allow this move when…');
+      const next = await conditionDialog(b, t.conditions || null, { fields: cfg.fields, statuses: cfg.statuses, sprints: cfg.sprints, layouts: cfg.layouts }, 'Only allow this move when…');
       if (next !== undefined && arrow(t.id)) edit(() => (arrow(t.id).conditions = next));
     };
     panel.addEventListener('input', (e) => {
