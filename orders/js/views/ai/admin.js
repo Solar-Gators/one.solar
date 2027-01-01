@@ -14,7 +14,7 @@ import { renderGuides } from './adminGuides.js';
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
 export const AI_APPS = [['projects', 'Workbench'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
   ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals'],
-  ['gatorwire', 'GatorWire'], ['sgaa', 'Alumni hub']];
+  ['gatorwire', 'GatorWire'], ['sgaa', 'Alumni']];
 
 export async function renderAdminAi(el, { config, reloadConfig }) {
   const head = adminHeader('ai', 'Everyone on the team can connect their own AI, like ChatGPT, Claude or Gemini. It signs in as them and never gets more than they have.');

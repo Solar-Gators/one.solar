@@ -492,7 +492,7 @@ export async function renderNewSeason(el, ctx) {
       ${Number(config.schemaVersion) >= 190 ? '<p><button type="button" class="link-btn" id="ns-edit">Edit the list</button></p>' : ''}
       ${go('ns-save', 'Save')}`;
     $('#ns-edit')?.addEventListener('click', editAccounts);
-    const label = () => ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');
+    const label = () => $('#ns-save') && ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');
     label();
     box.addEventListener('change', () => ((dirty = true), label()));
     act('#ns-save', async () => {
@@ -510,7 +510,7 @@ export async function renderNewSeason(el, ctx) {
       box.innerHTML = `${rows.map((r, i) => `<div class="ns-account" data-row>
           <input type="text" data-f="name" value="${esc(r.name)}" maxlength="60" placeholder="Name" aria-label="Account ${i + 1}">
           <input type="text" data-f="note" value="${esc(r.note || '')}" maxlength="120" placeholder="What it is for" aria-label="What account ${i + 1} is for">
-          <span><button type="button" class="icon-btn" data-do="up" ${i ? '' : 'disabled'} aria-label="Move ${esc(r.name || 'it')} up">↑</button><button type="button" class="icon-btn" data-do="down" ${i < rows.length - 1 ? '' : 'disabled'} aria-label="Move ${esc(r.name || 'it')} down">↓</button><button type="button" class="icon-btn" data-do="remove" aria-label="Remove ${esc(r.name || 'it')}">✕</button></span></div>`).join('')}
+          <span><button type="button" class="icon-btn" data-do="up" ${i ? '' : 'disabled'} aria-label="Move account ${i + 1} up">↑</button><button type="button" class="icon-btn" data-do="down" ${i < rows.length - 1 ? '' : 'disabled'} aria-label="Move account ${i + 1} down">↓</button><button type="button" class="icon-btn" data-do="remove" aria-label="Remove account ${i + 1}">✕</button></span></div>`).join('')}
         <p><button type="button" class="link-btn" data-do="add" ${rows.length < 20 ? '' : 'disabled'}>+ Add an account</button> <button type="button" class="link-btn" data-do="standard">Use the standard list</button></p>
         <div class="form-actions"><button type="button" class="btn" id="ns-cancel">Cancel</button><button type="button" class="btn btn-primary" id="ns-list">Save the list</button></div>`;
       if (focus) $(focus)?.focus();
