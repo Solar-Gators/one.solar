@@ -2956,6 +2956,10 @@ function openNewEval(){
   fillNewEval();
   openDlg("#dNew");
 }
+/** Who a new evaluation can be for: people on the team now whom you may evaluate (065: assigned to you, not someone you only give
+    feedback on). Never a guest or somebody who left, whatever the kind's rule: the database refuses them (eval_rule_match). */
+const subjectChoices = ty => candidates(ty.settings.subjects, [me.id])
+  .filter(p => onTeam(p.id) && (!typeAssigned(ty.id) || evaluatorsFor(ty.id, ty.settings, p.id).some(x => x.id === me.id)));
 function fillNewEval(){
   const ty = typeById($("#nType").value), s = ty.settings, subj = L(s, "subject");
   $("#nTypeHint").textContent = ty.description || "";
@@ -2966,9 +2970,7 @@ function fillNewEval(){
     || `<option value="">This kind of eval's form has no saved version yet</option>`;
   const pick = groups.find(g => g.t.id === lastTrack) || groups.find(g => g.t.parent) || groups[0];
   if (pick) $("#nRubric").value = pick.vs[0].id;
-  // 065: only people you may evaluate (assigned to you, not someone you only give feedback on)
-  const anyone = s.subjects.rule === "anyone", who = candidates(s.subjects, [me.id])
-    .filter(p => !typeAssigned(ty.id) || evaluatorsFor(ty.id, s, p.id).some(x => x.id === me.id));
+  const anyone = s.subjects.rule === "anyone", who = subjectChoices(ty);
   $("#nSubjectL").textContent = `Who it's for (${lc(subj)})`;
   $("#nSubject").innerHTML = (anyone ? `<option value="">Type their name instead</option>` : `<option value="">Pick the ${esc(lc(subj))}</option>`) + opt(who, "");
   $("#nPick").hidden = !who.length && anyone;
