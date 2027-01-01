@@ -5,6 +5,7 @@
  *   groupsNow(uid)          what this browser remembers, to show at once (forget.js clears it at sign-out)
  *   askGroups(db, uid)      asks the database and remembers the answer
  *   askEarly(db, uid)       a page that knows who you are long before its menu is there: asks beside its own questions, if it's time
+ *   groupsSoon(db, uid)     the same, and waits for the answer: Home's line for each group you lead (hub/leadGroups.js)
  *   giveGroups(uid, { … })  a page that read all of it anyway (Workbench) hands it over: nothing is asked
  *   followGroups(…)         keeps the menu right: asks when groups-due.js says it's time, once the page is done
  *   groupsFrom({ … })       which groups get a row (tests/myGroups.test.mjs)
@@ -23,17 +24,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const GIVES = 10_000;   // in Workbench: how long its own reading may take before the menu asks for itself
 
 /**
- * places: my person_org rows · subsystems, spaces (pm_projects): the ones I may read · colors: division_colors()
+ * uid: me · places: my person_org rows · subsystems, spaces (pm_projects): the ones I may read · colors: division_colors()
  * My main subsystem first, then as the team lists them. A subsystem with two Spaces has the older one, as everywhere in Workbench.
+ * leads (the Space's id) is only on a group I lead myself, by the same two rules as my rights there (pmx_leads_space): it was given
+ * to me to lead, or its Space names me as its lead. Being Chief Engineer of its division or an Admin isn't leading it.
  */
-export function groupsFrom({ places = [], subsystems = [], spaces = [], colors = [] }) {
+export function groupsFrom({ uid = '', places = [], subsystems = [], spaces = [], colors = [] }) {
   const main = new Set(places.filter((p) => p.main).map((p) => p.subsystem_id));
   const mine = new Set(places.map((p) => p.subsystem_id).filter(Boolean));
+  const led = new Set(places.filter((p) => p.leads).map((p) => p.subsystem_id));
   return subsystems.filter((s) => mine.has(s.id) && !s.archived_at)
     .sort((a, b) => main.has(b.id) - main.has(a.id) || (a.sort || 0) - (b.sort || 0) || a.name.localeCompare(b.name))
     .flatMap((s) => {
       const space = spaces.filter((p) => p.subsystem_id === s.id && !p.archived_at).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))[0];
-      return space ? [{ key: space.key, name: s.name, icon: subsystemIcon(s), division: s.division_id, tone: toneOf(colors.find((d) => d.id === s.division_id)?.color) }] : [];
+      return space ? [{ key: space.key, name: s.name, icon: subsystemIcon(s), division: s.division_id, tone: toneOf(colors.find((d) => d.id === s.division_id)?.color),
+        ...(led.has(s.id) || (uid && space.lead_id === uid) ? { leads: space.id } : {}) }] : [];
     });
 }
 
@@ -49,8 +54,9 @@ export function askEarly(db, uid) {
   early = askGroups(db, uid);
   early.catch(() => {}).finally(() => { early = null; });   // couldn't ask: the next page does
 }
+export const groupsSoon = (db, uid) => (askEarly(db, uid), early ? early.catch(() => groupsNow(uid)) : Promise.resolve(groupsNow(uid)));
 export function giveGroups(uid, all) {
-  const list = groupsFrom(all);
+  const list = groupsFrom({ uid, ...all });
   remember(uid, list);
   if (follower?.uid === uid) follower.set(list);
 }
@@ -76,12 +82,12 @@ const rows = async (query) => {
 export async function askGroups(db, uid) {
   // All at once: the subsystems and Spaces are short lists, and one wait is better than two
   const [places, subsystems, spaces, colors] = await Promise.all([
-    rows(db.from('person_org').select('subsystem_id, main').eq('user_id', uid)),
+    rows(db.from('person_org').select('subsystem_id, main, leads').eq('user_id', uid)),
     rows(db.from('org_subsystems').select('id, name, division_id, sort, icon, archived_at')),
-    rows(db.from('pm_projects').select('key, subsystem_id, archived_at, created_at')),
+    rows(db.from('pm_projects').select('id, key, subsystem_id, lead_id, archived_at, created_at')),
     loadDivisionColors(db),   // the page's own, if it has them; none: slate
   ]);
-  const list = groupsFrom({ places, subsystems, spaces, colors });
+  const list = groupsFrom({ uid, places, subsystems, spaces, colors });
   remember(uid, list);
   return list;
 }

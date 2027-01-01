@@ -21,7 +21,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 | Orders, approvals | `node tests/run-all.mjs db bugFixes`; `workflows`, `lists` specs |
 | Finances, budgets | `node tests/run-all.mjs ledger finance budget`; `finances` spec |
 | Sponsors | `node tests/run-all.mjs sponsor`; `workflows` spec |
-| Workbench | `node tests/run-all.mjs project spaces workbench`; `projects` spec (2 minutes), `phone` spec |
+| Workbench | `node tests/run-all.mjs project spaces workbench leadGroups`; `projects` spec (2 minutes), `phone` spec |
 | Inventory | `node tests/run-all.mjs inventory`; `inventory` spec |
 | Events | `node tests/run-all.mjs events scheduling invite`; `events`, `scheduling`, `inviteLinks` specs |
 | Solar Evals | `node tests/run-all.mjs eval`; the `eval…` specs |

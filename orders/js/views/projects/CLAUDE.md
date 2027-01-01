@@ -18,7 +18,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `card.js` | One card on a board, also a request to a builder's; what a board reads once for all its cards (names of what they wait on, pictures) |
 | `itemTop.js` | The top of an item's page: who, when, steps, then the workflow as a path with one orange next move, and what's in the way; also "What it depends on" as a picture |
 | `emptySpace.js` | What a Space's Board and List show before it has its first item |
-| `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner: the buttons above Board, Calendar and List |
+| `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner, In review: the buttons above Board, Calendar and List (what each counts: `orders/js/projects/quickWork.js`) |
 | `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
 | `dashboards.js`, `needsHelp.js`, `squares.js` | Widgets, Workload, Weekly review; the numbers on top and "Who needs help" (which Space); one square for each thing a person has |
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
@@ -39,7 +39,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `quick.js`, `select.js`, `saved.js`, `command.js` | Add with a title; several at once; saved views; what search lists first, and shortcuts |
 
 No database and no page, tested in Node, in `orders/js/projects/`: `core.js` (abilities, field types, wording),
-`schedule.js` (forecast), `links.js`, `formula.js`, `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several), `whoRuns.js` (why somebody runs a Space, in words), `stopWatching.js` (stop watching one or several, and Undo). `api.js` there holds every read and database call (`pm.…`).
+`schedule.js` (forecast), `links.js`, `formula.js`, `quickWork.js` (what the quick buttons and Home's line for a lead count; which step is the review; the current car), `flow.js` (a workflow's drawing: where steps and arrows go, what changing one does), `checklist.js` (saves ticks and steps one at a time), `bulkUndo.js` (what Undo puts back after changing several), `whoRuns.js` (why somebody runs a Space, in words), `stopWatching.js` (stop watching one or several, and Undo). `api.js` there holds every read and database call (`pm.…`).
 
 ## Traps
 - **After a save** call `invalidate(projectId)`, or the page keeps showing the old set-up.
