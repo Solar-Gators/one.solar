@@ -1,61 +1,68 @@
 /**
- * Treasurer: approved requests to order, and ordered requests awaiting delivery.
- * They read like a shopping list: the one needed soonest is the highlighted card, the others are rows with what to buy, the
- * purchasing step, the date and the amount. "Late or needed within 3 days" leaves only those.
+ * The Queue's "To order & deliveries": the one list the Treasurer works from. Every order is in one list by what it waits for (ready to order, to
+ * submit, with the department, on the way, people to pay back), with one button for its next step; any other step is picked on the request.
+ * The quick buttons on top leave only one of those lists, or what's late or needed soon. Purchases added in Finances are here too until they arrived.
+ * The steps, and what is owed to people, are only for who may see Finances: without it, every approved request is ready to order.
  * Budgets live on Finances → Budget; this page only warns when one is over.
- * The Treasurer changes the purchasing step and writes their own notes right in the rows (025).
  */
 import { api } from '../api.js';
 import { auth } from '../auth.js';
-import { STATUS, esc, fmtMoney, todayISO, COLUMNS, sortRows, bindRowLinks, bindSorting, errorBox, softReads, neededSoon, setFlash, takeFlash, introText, pageTabs } from '../ui.js';
+import { STATUS, esc, fmtDate, fmtMoney, todayISO, sortRows, bindRowLinks, bindSorting, errorBox, softReads, neededSoon, setFlash, stepTag, takeFlash, introText, pageTabs } from '../ui.js';
 import { vendorTile } from '../../../shared/look.js';
 import { limit } from '../../../shared/limits.js';
 import { appTitle, icon } from '../../../shared/icons.js';
-import { fromEarlier, sentSteps } from '../../../shared/open-requests.js';
-import { LEDGER, stepOf } from '../ledger.js';
+import { toast } from '../../../shared/toast.js';
+import { fromEarlier } from '../../../shared/open-requests.js';
+import { GROUPS, nextStep, stepForAll, stepOf } from '../ledger.js';
+import { BUYING, queueOf, rights } from '../queue.js';
 import { hasBudgets, seesBudgets } from '../workflow.js';
 import { budgetLeft, plainMoney } from '../budgetBar.js';
 import { listColumns, listSort } from '../listColumns.js';
-import { requestFields } from '../formFields.js';
 import { rememberedSort } from './listSortState.js';
 import { bindPeek, bindPeekLinks } from '../peek.js';
 import { bindReceive, canMark, receivedButton } from './receiveButtons.js';
-import { ago, daysOnTheWay, isSlow, whatIs } from '../journey.js';
+import { ago, daysOnTheWay, isSlow } from '../journey.js';
 import { row, rows as rowList, requestCard, mostUrgent, money, date, person, act, openButton, neededStill, whatFrom, sortBar } from '../requestRows.js';
+import { lineName, payBack } from './financePurchases.js';
+import { stepChip } from './financeState.js';
+import { runSeveral } from './financeSeveral.js';
 
-// Only what's late or needed within three days. Kept while the page redraws (marking one received), like each list's sort.
-let soonOnly = false;
+// The one list that is left by a quick button ('soon', or a group), '' for all. Kept while the page redraws (marking one received), like each list's sort.
+let only = '';
+
+const NAMES = Object.fromEntries(GROUPS);
+/** To submit is the Treasurer's own step: it shouldn't take longer than 7 days (the owner, 2026-12-29). */
+const tooLong = (x) => x.group === 'to_submit' && x.days > 7;
 
 export async function renderTreasurer(el, { config, rerender, params }) {
-  const all = await api.listRequests([STATUS.APPROVED, STATUS.ORDERED]);
-  const toOrder = all.filter((r) => r.status === STATUS.APPROVED);
-  const inTransit = all.filter((r) => r.status === STATUS.ORDERED);
-  const already = () => { const sent = sentSteps(LEDGER); return toOrder.filter((r) => sent.includes(r.purchase?.dept_status)).length; };   // as the count on Home and in the menu
-  const sum = (rows) => fmtMoney(rows.reduce((s, r) => s + r.total, 0));
-  // Every season's: an order from last season is still on its way. Finances and Requests show one season, so say how many are older.
-  const older = (rows) => { const n = fromEarlier(rows.filter((r) => r.season && r.season !== config.season).length); return n ? `, ${n}` : ''; };
-  const asksDate = requestFields(config).some((f) => f.key === 'needed_by' && !f.hidden);
-  const soon = asksDate ? all.filter(neededSoon) : [];
-  soonOnly = soonOnly && soon.length > 0;
-  const ledgerOn = (auth.can('finances.view') || auth.can('finances.edit')) && Number(config.schemaVersion) >= 18;
+  const schema = Number(config.schemaVersion);
+  const may = rights((p) => auth.can(p), schema);
   const load = softReads();
-  const [purchases, budgets] = await Promise.all([
-    ledgerOn ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
+  const [all, purchases, owing, budgets] = await Promise.all([
+    api.listRequests([STATUS.APPROVED, STATUS.ORDERED]),
+    may.sees ? load(api.listPurchases(), null, 'the purchases in Finances') : null,
+    may.sees && schema >= 149 ? load(api.listOwed({ cards: schema >= 172 }), [], 'who is owed money') : [],
     hasBudgets(config) && seesBudgets() ? load(api.budgetUse(), [], 'the budgets') : [],
   ]);
   const noLedger = load.missed.includes('the purchases in Finances');   // then steps and notes would be wrong
+  const org = may.own && schema >= 137 && purchases?.some((p) => !p.request_id && (p.subsystem_id || p.division_id)) ? await load(api.orgTree(), null, 'the list of subsystems') : null;
   // Each request's line on Finances (its step and the Treasurer's note).
-  const editable = Number(config.schemaVersion) >= 25 && auth.can('request.order') && ledgerOn && !noLedger;
-  if (ledgerOn && purchases) {
+  if (purchases) {
     const byRequest = new Map(purchases.filter((p) => p.request_id).map((p) => [p.request_id, p]));
-    for (const r of all) Object.assign(r, { purchase: byRequest.get(r.id) || null, editable });
+    for (const r of all) Object.assign(r, { purchase: byRequest.get(r.id) || null });
   }
-
-  // "3, $217.20 · 1 from earlier seasons"; "2, 1 already sent, $217.20"
-  const buying = { buy: toOrder.length - already(), sent: already() };
-  const tally = (rows) => (rows.length ? `<span class="muted">${rows === toOrder && buying.sent ? [buying.buy, `${buying.sent} already sent`].filter(Boolean).join(', ') : rows.length}, ${sum(rows)}${older(rows).replace(/^, /, ' · ')}</span>` : '');
+  const queue = queueOf({ requests: purchases ? [...all, ...owing] : all, purchases, season: config.season, may, today: todayISO(),
+    orgName: (id) => [...(org?.subsystems || []), ...(org?.divisions || [])].find((x) => x.id === id)?.name || '' });
+  for (const x of queue) x.r.editable = !!purchases && (x.r.request_number ? may.notes : may.own);
+  const isSoon = (x) => x.group !== 'owed' && neededSoon(x.r);
+  const has = (key) => queue.filter((x) => (key === 'soon' ? isSoon(x) : x.group === key));
+  const toOrder = all.filter((r) => r.status === STATUS.APPROVED);
 
   const tight = budgets.filter((b) => b.over || b.near).sort((a, b) => !a.over - !b.over || a.remaining / a.amount - b.remaining / b.amount);
+
+  // From "awaiting delivery" on Today or in the Inbox, or a link to who is owed: start at that list, once.
+  const start = { delivery: 'way', owed: 'owed' }[params?.query?.get('show')];
+  if (start || !has(only).length) only = '';
 
   el.innerHTML = `
     ${takeFlash()}
@@ -63,7 +70,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
       <div>
         <h1>${appTitle('orders', 'To order &amp; deliveries')}</h1>
         ${introText('treasurer') ? `<p class="page-intro">${introText('treasurer')}</p>` : ''}
-        ${soon.length ? '<p class="subtitle"><button type="button" class="link-btn" id="soon-only" aria-pressed="false"></button></p>' : ''}
+        <div class="list-views oj-quick" role="group" aria-label="Quick lists"></div>
       </div>
     </div>
     ${pageTabs('queue', 'treasurer')}
@@ -71,94 +78,150 @@ export async function renderTreasurer(el, { config, rerender, params }) {
 
     ${tight.length ? `<ul class="budget-chips" aria-label="Budgets that are over or nearly used up">${tight.map((b) => `<li><a href="#/finances/budget/${encodeURIComponent(b.value)}" aria-label="${esc(`${b.value}: ${plainMoney(Math.abs(b.remaining))} ${b.over ? 'over' : 'left in'} its budget`)}">${budgetLeft(b, 0)}</a></li>`).join('')}</ul>` : ''}
 
-    <div class="oj-head"><h2>${icon('cart', 18)} To order ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
-      <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${toOrder.length > 1 ? `<span data-sort-for="treasurerToOrder"></span>` : ''}</div></div>
-    ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
+    <div id="in-transit"></div>
+    <div id="owed"></div>`;
 
-    <div class="oj-head" id="awaiting"><h2>${icon('orders', 18)} On the way ${tally(inTransit)}<span class="muted" data-shown="treasurerOrdered"></span></h2>${inTransit.length > 1 ? '<div class="oj-bar"><span data-sort-for="treasurerOrdered"></span></div>' : ''}</div>
-    <div id="in-transit"></div>`;
-
-  const lists = [
-    ['treasurerToOrder', el.querySelector('#to-order'), toOrder, 'No approved requests are waiting to be ordered.'],
-    ['treasurerOrdered', el.querySelector('#in-transit'), inTransit, 'Nothing is on order right now.'],
-  ];
+  // ---- The quick buttons: each leaves one list, pressed again all of them
   const days = limit('needed_soon');
-  const when = days ? `within ${days} day${days === 1 ? '' : 's'}` : 'today';
-  const draws = [];
-  for (const [name, box, rows, empty] of lists) {
-    const columns = listColumns(name, config);
-    const sort = rememberedSort(name, listSort(name, config), columns);
-    const sorting = el.querySelector(`[data-sort-for="${name}"]`);
-    const draw = () => {
-      const shown = soonOnly ? rows.filter(neededSoon) : rows;
-      el.querySelector(`[data-shown="${name}"]`).textContent = soonOnly ? `${shown.length} of ${rows.length}` : '';
-      box.innerHTML = !shown.length ? `<div class="empty">${esc(rows.length ? `Nothing here is late or needed ${when}.` : empty)}</div>`
-        : (name === 'treasurerToOrder' ? toOrderList : onTheWayList)(sortRows(shown, columns, sort), config);
-    };
-    draws.push(draw);
+  const quick = [['soon', 'Late or needed soon', days ? `Late or needed within ${days} day${days === 1 ? '' : 's'}` : 'Late or needed today'], ...[...BUYING, 'way', 'owed'].map((k) => [k, NAMES[k]])].filter(([key]) => has(key).length);
+  const bar = el.querySelector('.oj-quick');
+  bar.innerHTML = quick.map(([key, label, title]) => `<span class="list-view"><button type="button" data-view data-only="${key}"${title ? ` title="${title}"` : ''} aria-pressed="${only === key}">${label} <span class="list-view-n">${has(key).length}</span></button></span>`).join('');
+
+  // ---- The lists
+  const batch = may.orders && toOrder.length > 1 ? batchCard(toOrder, config) : null;
+  const shown = (key) => (!only || only === key ? has(key) : only === 'soon' ? has(key).filter(isSoon) : []);
+  // "$217.20 · 1 from an earlier season": every season's are here, an order from last season is still on its way. Finances and Requests show one season.
+  const heading = (key, list, { ico = '', end = '', id = '' } = {}) => {
+    const sum = list.reduce((s, x) => s + (key === 'owed' ? x.l.owed : x.r.total), 0), older = fromEarlier(list.filter((x) => x.r.season && x.r.season !== config.season).length);
+    return `<div class="oj-head${ico ? '' : ' is-plain'}"${id ? ` id="${id}"` : ''}><h2>${ico ? icon(ico, 18) : ''} ${NAMES[key]} ${list.length ? `<span class="muted">${fmtMoney(sum)}${older ? ` · ${older}` : ''}</span>` : ''}</h2>${end ? `<div class="oj-bar">${end}</div>` : ''}</div>`;
+  };
+  const sortOf = (name) => { const columns = listColumns(name, config); return { columns, sort: rememberedSort(name, listSort(name, config), columns) }; };
+  const sorted = (list, { columns, sort }) => { const at = new Map(list.map((x) => [x.r, x])); return sortRows([...at.keys()], columns, sort).map((r) => at.get(r)); };
+  const buys = sortOf('treasurerToOrder'), comes = sortOf('treasurerOrdered');
+  const ctx = { config, may };
+
+  const drawBuying = (box) => {
+    const keys = BUYING.filter((key) => shown(key).length);
+    const many = queue.filter((x) => BUYING.includes(x.group)).length > 1;
+    const tools = `${batch ? `<button type="button" class="link-btn small" id="batch-open" aria-expanded="${!batch.hidden}" aria-controls="batch">Bought several in one checkout?</button>` : ''}${many ? sortBar(buys.columns, buys.sort) : ''}`;
+    box.innerHTML = keys.map((key, i) => {
+      const list = sorted(shown(key), buys);
+      const together = key === 'to_submit' && may.steps && schema >= 137 && list.length > 1 ? stepForAll(list.map((x) => x.l)) : null;
+      const allOf = together && !together.out.length && list.every((x) => x.l.kind === 'request' || may.own) ? `<button type="button" class="btn btn-sm" data-all-next>${esc(together.label.replace(/^Mark /, `Mark ${list.length === 2 ? 'both' : `all ${list.length}`} `))}</button>` : '';
+      return heading(key, list, { ico: key === 'ready' ? 'cart' : '', end: (i ? '' : tools) + allOf }) + (key === 'ready' ? readyList : stepList)(list, ctx);
+    }).join('') || (only ? '' : `${heading('ready', [], { ico: 'cart' })}<div class="empty">No approved requests are waiting to be ordered.</div>`);
+    if (batch && keys.length) box.querySelector('.oj-head').after(batch);
+  };
+  const drawComing = (box) => {
+    const list = sorted(shown('way'), comes);
+    box.innerHTML = list.length || !only ? heading('way', list, { ico: 'orders', id: 'awaiting', end: has('way').length > 1 ? sortBar(comes.columns, comes.sort) : '' }) + (list.length ? onTheWayList(list, ctx) : '<div class="empty">Nothing is on order right now.</div>') : '';
+  };
+  const drawOwed = (box) => {
+    const list = shown('owed').sort((a, b) => a.l.sortDate.localeCompare(b.l.sortDate));   // who waits longest first
+    box.innerHTML = list.length ? heading('owed', list) + owedList(list, ctx) : '';
+  };
+  const draws = [[el.querySelector('#to-order'), drawBuying, buys], [el.querySelector('#in-transit'), drawComing, comes], [el.querySelector('#owed'), drawOwed]];
+  for (const [box, draw, sorting] of draws) {
     bindReceive(box, rerender);
-    if (sorting) { sorting.innerHTML = sortBar(columns, sort); bindSorting(sorting, sort, columns, draw); }
+    if (sorting) bindSorting(box, sorting.sort, sorting.columns, () => { draw(box); box.querySelector('[data-sort-select]')?.focus(); });
     bindPeek(box, { ctx: { config, rerender, live: true } });   // a click opens the request beside the list
     bindPeekLinks(box, { ctx: { config, rerender, live: true } });
-    draw();
+    draw(box);
   }
-  const soonBtn = el.querySelector('#soon-only');
-  const near = (rows) => rows.filter(neededSoon).length;
-  const label = () => {
-    soonBtn.textContent = soonOnly ? 'Show all' : `Late or needed ${when}: ${near(toOrder)} to order, ${near(inTransit)} on the way`;
-    soonBtn.setAttribute('aria-pressed', String(soonOnly));
-  };
-  if (soonBtn) label();
-  soonBtn?.addEventListener('click', () => {
-    soonOnly = !soonOnly;
-    label();
-    draws.forEach((d) => d());
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-only]');
+    if (!b) return;
+    only = only === b.dataset.only ? '' : b.dataset.only;
+    bar.querySelectorAll('[data-only]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.only === only)));
+    draws.forEach(([box, draw]) => draw(box));
   });
-  // From "awaiting delivery" on Today or in the Inbox: start at that list, once.
-  if (params?.query?.get('show') === 'delivery') {
+  if (start) {
     history.replaceState(history.state, '', '#/treasurer');
-    setTimeout(() => el.querySelector('#awaiting')?.scrollIntoView({ block: 'start' }));
+    setTimeout(() => el.querySelector(start === 'way' ? '#awaiting' : '#owed .oj-head')?.scrollIntoView({ block: 'start' }));
   }
   bindRowLinks(el);
-  bindBatch(el, toOrder, rerender);
-  if (editable) bindLedgerEdits(el, all);
+  if (batch) bindBatch(el, batch, toOrder, rerender);
+  bindNotes(el, queue.map((x) => x.r));
+  bindSteps(el, queue, rerender);
 }
 
-/** The Treasurer's own note on a request: press it to read or write it. Who can't write here reads it on hover. */
+/** The Treasurer's own note: press it to read or write it. Who can't write here reads it on hover. */
 const noteMark = (r) => {
   const note = r.purchase?.notes || '';
   if (!r.editable) return note ? `<span class="oj-note oj-over" role="img" aria-label="${esc(`Note: ${note}`)}" title="${esc(note)}">${icon('comment', 14)}</span>` : '';
-  return `<button type="button" class="oj-note oj-over${note ? ' has-note' : ''}" data-note-for="${esc(r.id)}" title="${esc(note || 'Add a note')}" aria-label="${esc(note ? `Note: ${note}` : `Add a note to ${r.request_number}`)}">${icon('comment', 14)}</button>`;
+  return `<button type="button" class="oj-note oj-over${note ? ' has-note' : ''}" data-note-for="${esc(r.id)}" title="${esc(note || 'Add a note')}" aria-label="${esc(note ? `Note: ${note}` : `Add a note to ${r.request_number || r.title}`)}">${icon('comment', 14)}</button>`;
 };
 const needed = (r) => date(neededStill(r));
+/** A purchase added in Finances opens there, in its panel. */
+const placeOf = (x) => (x.l?.kind === 'own' ? { href: `#/finances/purchases?open=${encodeURIComponent(x.l.purchaseId)}` } : {});
+/** How long it has waited; who may not see Finances gets its step, where the team shares those. */
+const since = (x) => `<span class="oj-step">${!x.l ? stepTag(x.r) : x.days === null || x.days < 0 ? '' : `<span class="oj-since${tooLong(x) ? ' is-late' : ''}" title="Since ${esc(fmtDate(x.l.date))}">${icon('clock', 13)} ${x.days ? `${x.days} day${x.days === 1 ? '' : 's'}` : 'Today'}</span>`}</span>`;
+/** The one button: the next step, or for who can't take it, the request. */
+const nextButton = (x, { may }) => {
+  const step = x.l && nextStep(x.l);
+  const allowed = step && !step.onRequest && (step.key === 'paid_back' ? may.pays : x.l.kind === 'own' ? may.own : may.steps);
+  if (allowed) return `<button type="button" class="btn btn-sm" data-next="${esc(step.key)}" data-key="${esc(x.l.key)}" aria-label="${esc(`${step.label}: ${lineName(x.l)}`)}">${esc(step.label)}</button>`;
+  if (x.l?.kind === 'own') return '';
+  return openButton(x.r, x.group === 'ready' && may.orders ? 'Open to order' : 'Open');
+};
+const buyRow = (x, ctx) => row(x.r, { ...placeOf(x), more: noteMark(x.r), cells: [person(x.r, { name: false }), since(x), needed(x.r), money(x.r), act(nextButton(x, ctx))] });
 
-/** To order: the one needed soonest first, with the step to change right there. */
-function toOrderList(rows) {
-  const buys = auth.can('request.order');
-  const first = buys ? mostUrgent(rows) : null;
-  const step = (r) => (r.editable || r.purchaseStep || r.purchase !== undefined ? COLUMNS.step.cell(r) : '');
-  const rest = rows.filter((r) => r !== first);
-  return `${first ? requestCard(first, {
-    why: 'Buy first', chip: neededStill(first), actions: openButton(first, 'Open to order', { primary: true }),
-    facts: [whatFrom(first), `${person(first)}${step(first)}${noteMark(first)}`],
-  }) : ''}${rest.length ? rowList(rest.map((r) => row(r, {
-    more: noteMark(r), cells: [person(r, { name: false }), `<span class="oj-step">${step(r)}</span>`, needed(r), money(r), act(openButton(r, 'Open'))],
-  })), 'buy', first ? 'Then order' : 'To order') : ''}`;
+/** Ready to order: the one needed soonest is the highlighted card, for who orders. */
+function readyList(list, ctx) {
+  const first = ctx.may.orders ? mostUrgent(list.filter((x) => x.r.request_number).map((x) => x.r)) : null;
+  const top = list.find((x) => x.r === first), rest = list.filter((x) => x !== top);
+  return `${top ? requestCard(first, {
+    why: 'Order first', chip: neededStill(first), actions: openButton(first, 'Open to order', { primary: true }),
+    facts: [whatFrom(first), `${person(first)}${top.l ? stepChip(top.l.status) : stepTag(first)}${noteMark(first)}`],
+  }) : ''}${rest.length ? rowList(rest.map((x) => buyRow(x, ctx)), 'buy', top ? 'Then order' : NAMES.ready) : ''}`;
 }
+/** To submit, and with the department. */
+const stepList = (list, ctx) => rowList(list.map((x) => buyRow(x, ctx)), 'buy', NAMES[list[0].group]);
 
 /** On the way: from whom, the ticket, how long ago; red once it takes longer than a delivery should. */
-function onTheWayList(rows, config) {
-  return rowList(rows.map((r) => {
-    const here = r.items.filter((i) => i.arrived_on).length, n = daysOnTheWay(r);
+function onTheWayList(list, ctx) {
+  return rowList(list.map((x) => {
+    const { r } = x, here = r.items.filter((i) => i.arrived_on).length, n = daysOnTheWay(r);
     const line = [esc(r.vendors.join(', ')), r.order?.department_order_number && `<span class="mono">${esc(r.order.department_order_number)}</span>`,
       n !== null && `<span${isSlow(r) ? ' class="late-text"' : ''}>ordered ${ago(n)}</span>`, here && `${here} of ${r.items.length} here`].filter(Boolean).join(' · ');
-    return row(r, { line, more: noteMark(r), cells: [person(r, { name: false }), needed(r), money(r), act(canMark(r, config) ? receivedButton(r, config) : openButton(r, 'Open'))] });
-  }), 'way', 'On the way');
+    return row(r, { ...placeOf(x), line, more: noteMark(r), cells: [person(r, { name: false }), needed(r), money(r), act(r.request_number && canMark(r, ctx.config) ? receivedButton(r, ctx.config) : nextButton(x, ctx))] });
+  }), 'way', NAMES.way);
 }
 
-/** Step dropdowns and note editing right in the lists; both save to the request's Finances line. */
-function bindLedgerEdits(el, rows) {
+/** Bought with somebody's own money and not paid back yet: who, since when, and what they get (less what the shop refunded). */
+const owedList = (list, ctx) => rowList(list.map((x) => row(x.r, {
+  line: esc([`${x.r.paid_by_name || 'Someone'} paid`, x.r.vendors.join(', ')].filter(Boolean).join(' · ')),
+  cells: [person({ ...x.r, requester: x.r.paid_by_name }, { name: false }), since(x), date(''), money({ total: x.l.owed }), act(nextButton(x, ctx))],
+})), 'buy', NAMES.owed);
+
+/** The button of a row, and "Mark all sent". Each can be undone from its message. */
+function bindSteps(el, queue, rerender) {
+  const fail = (err) => toast(err.message, 'bad');
+  const move = async (l, to) => {
+    const was = l.status;
+    l.purchaseId = await api.savePurchase(l.purchaseId, l.purchaseId ? { dept_status: to } : { dept_status: to, request_id: l.request.id });
+    await rerender();
+    toast(`${lineName(l)}: ${stepOf(to).label}.`, 'ok', { undo: () => api.savePurchase(l.purchaseId, { dept_status: was }).then(rerender).catch(fail) });
+  };
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-next], [data-all-next]');
+    if (!b) return;
+    b.disabled = true;   // a second click waits for the first
+    const l = queue.find((x) => x.l?.key === b.dataset.key)?.l;
+    try {
+      if (b.hasAttribute('data-all-next')) await runSeveral('step', queue.filter((x) => x.group === 'to_submit' && (only !== 'soon' || neededSoon(x.r))).map((x) => x.l), { rerender, showError: fail });
+      else if (b.dataset.next === 'paid_back') await payBack(l, { rerender });
+      else await move(l, b.dataset.next);
+    } catch (err) {
+      fail(err);
+    }
+    b.disabled = false;
+  });
+}
+
+/** Writing a note right in the list; it is saved on the request's line in Finances. */
+function bindNotes(el, rows) {
   const save = async (r, fields, node) => {
     try {
       const id = await api.savePurchase(r.purchase?.id || null, r.purchase?.id ? fields : { ...fields, request_id: r.id });
@@ -169,13 +232,6 @@ function bindLedgerEdits(el, rows) {
       return false;
     }
   };
-  el.addEventListener('change', async (e) => {
-    const sel = e.target.closest('[data-step-for]');
-    if (!sel) return;
-    const r = rows.find((x) => x.id === sel.dataset.stepFor);
-    sel.className = `step-select step-${stepOf(sel.value).tone}`;
-    await save(r, { dept_status: sel.value }, sel);
-  });
   el.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-note-for]');
     if (!btn) return;
@@ -183,7 +239,7 @@ function bindLedgerEdits(el, rows) {
     const main = btn.closest('.oj-main, .os-next-main');
     const open = main.querySelector('.note-input');
     if (open) return open.focus();
-    main.insertAdjacentHTML('beforeend', `<textarea class="note-input oj-over" rows="2" maxlength="2000" aria-label="Treasurer note for ${esc(r.request_number)}"
+    main.insertAdjacentHTML('beforeend', `<textarea class="note-input oj-over" rows="2" maxlength="2000" aria-label="Treasurer note for ${esc(r.request_number || r.title)}"
       placeholder="Quote #, who you emailed, what's left…">${esc(r.purchase?.notes || '')}</textarea>`);
     const box = main.querySelector('.note-input');
     box.focus();
@@ -220,7 +276,8 @@ function batchCard(toOrder, config) {
   }
   const required = config.requireOrderNumber !== false;
   const tile = (vendor, rows) => (rows[0].vendors.length ? vendorTile(rows[0].vendors[0], { size: 'sm', name: '' }) : '');
-  return `<section class="card batch-order" id="batch" aria-label="Bought several in one checkout" hidden>
+  const box = document.createElement('div');
+  box.innerHTML = `<section class="card batch-order" id="batch" aria-label="Bought several in one checkout" hidden>
     <form id="batch-form" novalidate>
       <div class="batch-groups">${[...byVendor.entries()]
         .sort((a, b) => b[1].length - a[1].length)
@@ -241,13 +298,14 @@ function batchCard(toOrder, config) {
         <span id="batch-total" role="status"></span></div>
     </form>
   </section>`;
+  return box.firstElementChild;   // one box that stays as it was filled in while the lists around it are drawn again
 }
 
-function bindBatch(el, toOrder, rerender) {
-  const form = el.querySelector('#batch-form');
-  if (!form) return;
-  const opener = el.querySelector('#batch-open'), box = el.querySelector('#batch');
-  opener.addEventListener('click', () => {
+function bindBatch(el, box, toOrder, rerender) {
+  const form = box.querySelector('#batch-form');
+  el.addEventListener('click', (e) => {
+    const opener = e.target.closest('#batch-open');
+    if (!opener) return;
     box.hidden = !box.hidden;
     opener.setAttribute('aria-expanded', String(!box.hidden));
     if (!box.hidden) form.querySelector('input').focus();

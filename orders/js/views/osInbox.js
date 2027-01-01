@@ -122,7 +122,7 @@ export async function renderOsInbox(el, { params }) {
   const near = updates ? null : readNear(supabase, auth.user.id);
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
   const lines = waiting.filter((r) => safeHref(r.href));
-  const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true })).rows;
+  const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true, addsPurchases: auth.can('finances.edit') })).rows;
   const tip = !updates && tipDue();
   if (!failedWait) setInboxCount(todo.length);
   // an update: the dot marks one you haven't read; everything about one thing is one row, and counts as one
@@ -180,7 +180,7 @@ export async function renderOsInbox(el, { params }) {
   const things = updates ? rows.filter((r) => r.single && r.thing.id).slice(0, 30) : [];
   if (things.length) {
     const asked = things.map((r) => ({ app: r.app, kind: r.href.startsWith('orders/') ? 'request' : 'item', title: r.title, note: '', href: r.href.split('?')[0] }));
-    waitingRows(supabase, auth.user.id, asked, readNear(supabase, auth.user.id), { moves: (keys) => easyMoves(rpc, { keys }), steps: true }).then(({ rows: found }) => {
+    waitingRows(supabase, auth.user.id, asked, readNear(supabase, auth.user.id), { moves: (keys) => easyMoves(rpc, { keys }), steps: true, addsPurchases: auth.can('finances.edit') }).then(({ rows: found }) => {
       for (const r of things) r.about = found.find((x) => x.href === r.href.split('?')[0]);
       const panel = el.querySelector('.os-inbox-preview');
       if (panel && !panel.contains(document.activeElement)) draw();

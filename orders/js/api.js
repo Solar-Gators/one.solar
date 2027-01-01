@@ -346,8 +346,8 @@ export const api = {
     return count || 0;
   },
 
-  /** The Treasurer's count: { buy, sent } (shared/open-requests.js). */
-  toBuy: () => toBuy(supabase),
+  /** The Treasurer's count: { buy, sent, other }. own: they change Finances, so with the purchases added there (shared/open-requests.js). */
+  toBuy: (own = false) => toBuy(supabase, { own }),
 
   /** 117: how many requests wait for the signed-in person's approval (the same ones as in their Inbox). */
   async countToApprove() {
@@ -518,6 +518,14 @@ export const api = {
   async owedBack(id) {
     const owed = unwrapOr(null, await supabase.rpc('owed_back', { p_id: id }));
     return owed === null ? null : Number(owed);
+  },
+  /** 149: what people bought with their own money and aren't paid back for, from every season. cards: the database knows the team's card (172). */
+  async listOwed({ cards = false } = {}) {
+    const rows = unwrap(await selectRequests((select) => allPages(() => {
+      const q = supabase.from('requests').select(select).eq('already_paid', true).eq('status', 'Received').is('paid_back_on', null).order('id');
+      return cards ? q.eq('team_card', false) : q;
+    })));
+    return rows.map(hydrate);
   },
   /** 149: how many are still owed in earlier seasons: [{ season, n }]. */
   async owedBefore(season, { cards = false } = {}) {   // cards: the database knows which were paid with the team's (172)
