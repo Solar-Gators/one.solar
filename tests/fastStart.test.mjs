@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { fromEmailLink } from '../shared/email-link.js';
 
 globalThis.location = { search: '', hash: '', origin: 'http://x', pathname: '/' };
 registerHooks({
@@ -202,6 +203,13 @@ await test('rows added while the pages load: none of the others is lost or doubl
 await test('rows without an id are all kept, and an error on any page is an error', async () => {
   assert.equal((await allPages(table(12, { limit: 5, bare: true }).build)).data.length, 12);
   for (const fails of [1, 2, 3]) assert.equal(await read(table(12, { limit: 5, fails })), 'dropped');
+});
+
+await test('the home screen passes email links on to the sign-in page, and nothing else', () => {
+  const from = (search, hash = '') => fromEmailLink({ search, hash });
+  for (const s of ['?code=abc', '?token_hash=abc&type=recovery', '?error=access_denied&error_code=otp_expired', '?error_description=x']) assert.equal(from(s), true, s);
+  for (const h of ['#error=access_denied&error_code=otp_expired', '#/error=access_denied']) assert.equal(from('', h), true, h);
+  for (const [s, h] of [['', ''], ['?edit', ''], ['?fake=admin&newseason', ''], ['', '#waiting'], ['', '#/requests?code=1']]) assert.equal(from(s, h), false, s + h);
 });
 
 console.log(`${passed} passed`);

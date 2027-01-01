@@ -102,6 +102,7 @@ test.describe('email links', () => {
     ['an expired or already-used link (in the address)', '/orders/?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', /expired or was already used/],
     ['an expired link (in the hash)', '/orders/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', /expired or was already used/],
     ['a link opened in a different browser', '/orders/?code=00000000-0000-4000-8000-000000000000', /same browser you asked for it from/],
+    ['an expired link that opens on the home screen', '/?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', /expired or was already used/],
   ];
   for (const [what, url, message] of cases) {
     test(`${what} says what went wrong`, async ({ page }) => {
