@@ -7,9 +7,9 @@
  */
 import { supabase, siteUrl } from './supabase.js';
 import { emailLink } from './emailLink.js';
-import { draftsFor } from '../../shared/drafts.js';
-import { forgetPerson } from '../../shared/forget.js';
-import { pageFor, stillFor, signingInHere } from '../../shared/person-lock.js';
+import { draftsFor, signedOutOnPurpose } from '../../shared/drafts.js';
+import { signOut } from '../../shared/sign-out.js';
+import { pageFor, stillFor, signingInHere, signedOutElsewhere } from '../../shared/person-lock.js';
 import { personIs, askWith } from './whoAsked.js';
 
 const state = {
@@ -50,8 +50,7 @@ async function loadProfile() {
     state.session = null;
     personIs(null);
     state.permissions = new Set();
-    await forgetPerson();
-    await supabase.auth.signOut().catch(() => {});
+    await signOut(supabase).catch(() => {});
     return;
   }
 
@@ -150,7 +149,7 @@ export const auth = {
     await loadProfile();
     pageFor(state.profile?.id);
 
-    supabase.auth.onAuthStateChange((event, session) => {
+    const heard = (event, session) => {
       if (!stillFor(session?.user?.id)) { // someone else signed in in another tab: the page is locked now
         if (session) draftsFor(session.user.id); // …and what the first person was typing goes
         return;
@@ -167,7 +166,10 @@ export const auth = {
           onChange(event);
         }, 0);
       }
-    });
+    };
+    supabase.auth.onAuthStateChange(heard);
+    // The other tab's client couldn't pass it on (its server didn't answer): the sign-in is gone all the same.
+    signedOutElsewhere(() => setTimeout(() => state.session && signedOutOnPurpose() && heard('SIGNED_OUT', null), 300));
     // A password-reset link announces itself while the page loads, usually before the listener above exists
     // (emailLink.js catches it). Either way, open "Choose a new password" instead of Home.
     if (emailLink.recovery && state.session) state.recovering = true;
@@ -237,7 +239,6 @@ export const auth = {
   },
 
   async signOut() {
-    await forgetPerson();
-    await supabase.auth.signOut();
+    await signOut(supabase);
   },
 };

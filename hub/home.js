@@ -56,6 +56,7 @@ import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
 import { pageFor, isLocked } from '../shared/person-lock.js';
+import { signOut } from '../shared/sign-out.js';
 import { fromEmailLink } from '../shared/email-link.js';
 import { startPush } from '../shared/push.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
@@ -697,7 +698,7 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 
 function draw() {
   showBanner(appearance.announcement, !!me.user);
-  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOut });
+  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOutHere });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
@@ -1252,11 +1253,11 @@ addEventListener('beforeunload', (e) => {
 
 // ---- Sign out -----------------------------------------------------------------------------------
 
-async function signOut() {
-  await sb.auth.signOut();
+async function signOutHere() {
+  editing = false;
+  await signOut(sb);
   await loadMe();
   pageFor(me.user?.id);   // nobody's now: whoever signs in next, in any tab, may have it
-  editing = false;
   draw();
 }
 
