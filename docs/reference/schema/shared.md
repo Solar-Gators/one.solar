@@ -153,7 +153,7 @@ Read: only through functions
 - `update_my_notification_events(events jsonb)` → void · 153:465 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 
-## Helpers, only used inside the database (48)
+## Helpers, only used inside the database (49)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
 - `claim_notifications(limit int)` → SETOF notification_outbox · 187:399 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
@@ -189,6 +189,7 @@ Read: only through functions
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_same_beginnings(text text, words text[])` → bool · 180:26
+- `os_sign_in_address(p text)` → bool · 188:15
 - `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188

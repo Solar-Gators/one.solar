@@ -16,8 +16,8 @@ function load(src) {
   });
 }
 
-/** A File, or the address of a picture that is already on the site → a new JPEG file. */
-export async function cleanPicture(from) {
+/** A File, or the address of a picture that is already on the site → a new JPEG file. most: bytes it may have; then it is less fine, if it has to be. */
+export async function cleanPicture(from, { most = Infinity } = {}) {
   const own = typeof from !== 'string';
   const src = own ? URL.createObjectURL(from) : from;
   try {
@@ -29,7 +29,11 @@ export async function cleanPicture(from) {
     g.fillStyle = 'white';   // see-through parts would turn black
     g.fillRect(0, 0, c.width, c.height);
     g.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.85));
+    let blob;
+    for (const fine of [0.85, 0.7, 0.5]) {
+      blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', fine));
+      if (!blob || blob.size <= most) break;
+    }
     if (!blob) throw unreadable();
     return new File([blob], 'photo.jpg', { type: 'image/jpeg' });
   } finally {

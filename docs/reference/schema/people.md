@@ -147,7 +147,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 - `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`
 
-## Helpers, only used inside the database (65)
+## Helpers, only used inside the database (66)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
@@ -214,6 +214,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `users_with_permission(permission text)` → uuid[] · 096:39
 - `validate_ledger_settings(value jsonb)` → void · 025:51
 - `validate_onesolar_settings(value jsonb)` → void · 029:15
+- `validate_sign_in_page_settings(p jsonb)` → void · 188:19
 
 ## Trigger functions (19)
 

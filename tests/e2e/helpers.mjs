@@ -7,6 +7,7 @@ import { expect } from '@playwright/test';
 /** Console messages that are expected and harmless. Keep this list short, with a reason for each. */
 export const IGNORED_CONSOLE = [
   /favicon\.ico/, // the dev server has no favicon at the site root
+  /Blocked script execution in 'about:srcdoc'/, // Playwright's recorder in the sign-in preview, which allows no scripts on purpose; without it there is no message
 ];
 
 /**
