@@ -23,14 +23,15 @@ const nameOf = (a) => a.label || a.file_name || a.url || '';
 const tools = (kind, id, name, { rename = true, remove = true } = {}) => `<span class="pm-file-tools">${rename ? `<button type="button" class="icon-btn" data-file-name="${kind}:${esc(id)}" title="Rename" aria-label="Rename ${esc(name)}">✎</button>` : ''}${
   remove ? `<button type="button" class="icon-btn" data-file-remove="${kind}:${esc(id)}" title="Remove" aria-label="Remove ${esc(name)}">✕</button>` : ''}</span>`;
 
-/** The add box: one place to paste, and buttons for what can't be pasted. */
-export const addBox = ({ mayEdit, records }) => `<form class="pm-file-add" data-file-add>
+/** The add box: one place to paste, and buttons for what can't be pasted. order: where "Order a part" goes, '' for who can't link one. */
+export const addBox = ({ mayEdit, records, order = '' }) => `<form class="pm-file-add" data-file-add>
     <div class="pm-file-paste"><input type="text" name="what" data-typing="~item:what" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="${mayEdit ? 'Paste a link or a folder path (C:\\…)' : 'Paste a link'}" aria-label="${mayEdit ? 'Paste a link or a folder path' : 'Paste a link'}">
       <button type="submit" class="btn btn-sm">Add</button></div>
     <p class="field-error" data-file-error role="alert" hidden></p>
     <div class="pm-file-more">${mayEdit ? '<label class="btn btn-sm btn-ghost pm-file-pick">Choose a file or photo<input type="file" multiple data-file-pick></label>' : ''}
       <button type="button" class="btn btn-sm btn-ghost" data-sp-link>Find a SharePoint file</button>
-      ${mayEdit && records ? '<button type="button" class="btn btn-sm btn-ghost" data-add-ref="">Link an order, part, person…</button>' : ''}</div></form>`;
+      ${mayEdit && records ? '<button type="button" class="btn btn-sm btn-ghost" data-add-ref="">Link an order, part, person…</button>' : ''}
+      ${order ? `<a class="btn btn-sm btn-ghost" href="${esc(order)}">Order a part</a>` : ''}</div></form>`;
 
 /**
  * Fills [data-files] in `card`. ctx: { project, item, x, docs (links to documents), mayEdit, mayName (documents), siteUrl, again (draw the

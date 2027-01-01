@@ -16,7 +16,10 @@ import { openItemImport } from './itemImportDialog.js';
 import { ask } from '../../../shared/ask.js';
 import { askHints, hintItem, hintKey, hintLine, vendorHint } from '../requestHints.js';
 import { team, planFor, approver, paidBackWords } from '../journey.js';
-import { dateChip, face, vendorTile } from '../../../shared/look.js';
+import { dateChip, face, kindTile, vendorTile } from '../../../shared/look.js';
+import { appUrl } from '../../../shared/onesolar.js';
+import { orderForItem } from '../orderForItem.js';
+import { TRY_AGAIN } from '../tryAgain.js';
 import { logosReady, shopOf } from '../../../shared/logos.js';
 import { suggestNames } from '../suggestNames.js';
 import { icon } from '../../../shared/icons.js';
@@ -59,16 +62,16 @@ const fitBoxes = (list) => {
 
 // A new request that wasn't saved is kept on this device, so leaving the page doesn't lose it.
 const KEPT_DAYS = 30;
-const keptKey = () => `onesolar:unfinished-request:${auth.user.id}`;
-function readKept() {
+const keptKey = (item) => `onesolar:unfinished-request:${auth.user.id}${item ? `:${item}` : ''}`;   // one for a work item is kept by itself
+function readKept(item) {
   try {
-    const kept = JSON.parse(localStorage.getItem(keptKey()));
+    const kept = JSON.parse(localStorage.getItem(keptKey(item)));
     if (kept?.items?.length && Date.now() - kept.at < KEPT_DAYS * 864e5) return kept;
   } catch { /* nothing kept, or it can't be read */ }
   return null;
 }
-function dropKept() {
-  try { localStorage.removeItem(keptKey()); } catch { /* private window: nothing was kept */ }
+function dropKept(item) {
+  try { localStorage.removeItem(keptKey(item)); } catch { /* private window: nothing was kept */ }
 }
 
 export async function renderRequestForm(el, ctx) {
@@ -94,7 +97,11 @@ export async function renderRequestForm(el, ctx) {
     }
   }
 
-  const kept = existing || source ? null : readKept();
+  // "Order a part" on a work item (#/new?item=BAT-12&part=…): filled in from there, and linked to it once it's saved
+  const query = ctx.params?.query, oneVendorOn = config.oneVendorPerRequest !== false;
+  const forItem = !existing && !source && query?.get('item') ? await orderForItem(query.get('item'), { only: query.get('part') || '', today: todayISO(), oneVendor: oneVendorOn }).catch((err) => (console.error(err), null)) : null;
+  const keptFor = forItem ? `${forItem.item.key}${query.get('part') ? `:${query.get('part')}` : ''}` : '';
+  const kept = existing || source ? null : readKept(keptFor);
   // 045: one per form. Clicking Submit twice, or again after a dropped connection, makes one request; also after a
   // reload, as it's kept with what was typed once it has been sent (145). "Order again" is a new request each time it's opened.
   const clientToken = kept?.token || crypto.randomUUID();
@@ -133,6 +140,13 @@ export async function renderRequestForm(el, ctx) {
       if (v !== null && v !== undefined && v !== '') setValue(req, f, v);
     }
   }
+  if (forItem && !kept) {
+    for (const f of rFields) {
+      const v = ['title', 'subsystem', 'needed_by', 'justification'].includes(f.key) ? forItem[f.key] : '';
+      if (f.key === 'subsystem' && f.type === 'select') { const has = fieldOptions(f, config).find((o) => String(o).trim().toLowerCase() === v.trim().toLowerCase()); if (v && has) setValue(req, f, has); }
+      else if (v) setValue(req, f, v);
+    }
+  }
   // A new one starts with your subsystem, when you are in exactly one and the list has it
   const subsystemField = rFields.find((f) => f.key === 'subsystem');
   if (!existing && !source && !kept && subsystemField && !getValue(req, subsystemField)) {
@@ -160,7 +174,9 @@ export async function renderRequestForm(el, ctx) {
       ? source.items.map(copyItem)
       : kept
         ? kept.items.map((i) => ({ ...i, data: { ...i.data } }))
-        : [blankItem()];
+        : forItem?.items.length
+          ? forItem.items.map((part) => { const item = withDefaults({ data: {} }, iFields); for (const f of iFields) if (part[f.key]) setValue(item, f, part[f.key]); return item; })
+          : [blankItem()];
 
   // One vendor per request (Settings, on by default): the vendor is entered once,
   // above the items, instead of in every row. The database enforces the same rule.
@@ -212,6 +228,7 @@ export async function renderRequestForm(el, ctx) {
         (${esc(source.title || 'untitled')}, ${copiedOn}). <strong>Check prices and quantities before submitting</strong>, and add when you need it and why.</div>`
     : '';
 
+  const itemUrl = forItem ? appUrl(`projects/#/projects/item/${encodeURIComponent(forItem.item.key)}`) : '';
   const star = (f) => (mustHave(f) ? ' <span class="req">*</span>' : '');
   const span = (f) => (f.type === 'textarea' ? 'span-full' : f.key === 'title' ? 'span-2' : '');
 
@@ -230,6 +247,8 @@ export async function renderRequestForm(el, ctx) {
     <div class="page-header">
       <div>
         <h1>${existing ? `Edit ${esc(existing.request_number)}` : 'New request'}</h1>
+        ${forItem ? `<p class="rf-for" data-for-item>${kindTile('task', { size: 'sm', name: '' })} <span>For <a href="${esc(itemUrl)}">${esc(forItem.item.title)}</a></span>${
+          forItem.more.length ? `<span class="muted small">Also short, from another supplier: ${forItem.more.map((p) => `<a href="#/new?item=${encodeURIComponent(forItem.item.key)}&amp;part=${encodeURIComponent(p.id)}">${esc(p.name)}</a>`).join(', ')}</span>` : ''}</p>` : ''}
         <p class="subtitle">${existing ? statusBadge(existing.status) : subtitle()}</p>
       </div>
       <div class="card-actions">${settingsButton('Form settings', [
@@ -301,7 +320,7 @@ export async function renderRequestForm(el, ctx) {
       </section>
 
       <div class="form-actions">
-        <a class="btn btn-ghost" href="${existing || source ? `#/requests/${esc((existing || source).request_number)}` : '#/requests'}">Cancel</a>
+        <a class="btn btn-ghost" href="${existing || source ? `#/requests/${esc((existing || source).request_number)}` : esc(itemUrl) || '#/requests'}">Cancel</a>
         <button type="submit" class="btn" data-submit="draft">Save Draft</button>
       </div></div>
       <aside class="rf-side" aria-label="Your request so far"><div class="rf-sum" data-side></div>
@@ -986,12 +1005,18 @@ export async function renderRequestForm(el, ctx) {
       }
       // Say what it is now, not which button was pressed: an approval rule may have approved it on the spot ("Approve
       // automatically"), and an earlier try whose answer was lost may have submitted it. Bought already: approved is Received (149).
-      const status = (await api.getRequest(number).catch(() => null))?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
+      const saved = await api.getRequest(number).catch(() => null);
+      if (forItem) {
+        const { pm } = await import('../projects/api.js');
+        attached += await (saved ? pm.addRef(forItem.item.id, 'order', saved.id, '') : Promise.reject(new Error('the saved request could not be read')))
+          .then(() => ` It's linked to ${forItem.item.title}.`, (err) => (console.error(err), ` It couldn't be linked to ${forItem.item.title}: link it there, under Files & links.`));
+      }
+      const status = saved?.status || (action === 'submit' ? STATUS.SUBMITTED : STATUS.DRAFT);
       setFlash((status === STATUS.DRAFT ? `${number} saved as a draft.` : status === STATUS.APPROVED ? `${number} was approved automatically and is ready to order.`
         : paid && status === STATUS.RECEIVED ? `${number} was approved automatically. ${paidBackWords(who || undefined, { start: true, done: true })}`
         : action === 'submit' ? `${number} submitted for approval.` : `${number} was already submitted for approval on your first try.`) + attached);
       releaseGuard(); // saved: leaving is fine now
-      if (fresh) (clearTimeout(keepTimer), dropKept());
+      if (fresh) (clearTimeout(keepTimer), dropKept(keptFor));
       location.hash = `#/requests/${number}`;
     } catch (err) {
       buttons.forEach((b) => (b.disabled = false));
@@ -1126,7 +1151,7 @@ export async function renderRequestForm(el, ctx) {
   const keep = () => {
     clearTimeout(keepTimer);
     try {
-      localStorage.setItem(keptKey(), JSON.stringify({ at: Date.now(), ...(sent ? { token: clientToken } : {}), ...typed() }));
+      localStorage.setItem(keptKey(keptFor), JSON.stringify({ at: Date.now(), ...(sent ? { token: clientToken } : {}), ...typed() }));
       safe = true;
     } catch { safe = false; }
   };
@@ -1143,7 +1168,7 @@ export async function renderRequestForm(el, ctx) {
     if (!(await ask({ title: 'Clear what you typed and start over?', ok: 'Clear and start over', danger: true }))) return;
     releaseGuard();
     clearTimeout(keepTimer);
-    dropKept();
+    dropKept(keptFor);
     renderRequestForm(el, ctx);
   });
   if (oneVendor) suggestNames(vendorInput, { kinds: ['vendor'], label: 'Vendors' });

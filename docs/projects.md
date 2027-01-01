@@ -635,6 +635,10 @@ app says what matches a search and what each record is now. Adding an app needs 
   takes stock out for the item through Inventory's own function, lowering what's still reserved ("Used 4 of 10"): the
   item shows what's left after other open items' reservations ("short by 4" in red when there isn't enough), and the
   part's page in Inventory lists **Reserved for work**.
+- **Order a part**: **Order 4** beside a part it is short of, or **Order a part** with the other links, opens New request
+  for the item (`orders/#/new?item=KEY`, `&part=` for one part; `orders/js/orderForItem.js`). Its subsystem, due date and
+  what is missing are filled in, with the supplier and price Inventory knows; without a part linked there is a blank line.
+  Saving or sending it links the order to the item. Approval and limits are those of any request.
 - **CE divisions and subsystems**: the same list Inventory uses (`org_divisions` / `org_subsystems`, edited in Admin →
   Divisions & subsystems). A Space has an owning division / subsystem and others taking part; new items take the
   Space's unless they say otherwise. Renaming keeps the link; history keeps the names of the time.
