@@ -1972,10 +1972,6 @@ strong.is-bad, .fin-big.is-bad { color: var(--red); }
 .fp-tile { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); }
 .fp-name > .fp-tile { display: block; overflow: visible; line-height: 0; }
 .fin-tools .list-views:empty { display: none; }
-.fin-tools { display: flex; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
-.fin-tools .list-views { flex: none; margin: 0; }
-.fin-tools .list-views button { white-space: nowrap; }
-.fin-tools .list-bar { flex: 1; min-width: 0; margin: 0; }
 .fin-tools:not(.is-filtered) [data-list-count] { display: none; }
 .fp-card { margin: 0 0 12px; padding: 0; }
 .fp-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; }
@@ -2111,7 +2107,6 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
 @media (max-width: 1240px) {
   .fp-split.has-panel { grid-template-columns: minmax(0, 1fr); }
   .fin-panel { position: fixed; z-index: 60; top: auto; right: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px)); max-height: 78vh; box-shadow: 0 12px 34px rgba(0, 0, 0, .22); }
-  .fin-tools { flex-wrap: wrap; }
   .fp-table th.fp-since { width: 76px; }
 }
 
@@ -2153,8 +2148,6 @@ ul.fund-pays { max-width: 520px; margin: 0; padding: 0; list-style: none; }
   .fin-big { font-size: 26px; }
   .fin-top { flex-wrap: wrap; }
   .fin-top h2 { display: block; }
-  .fin-tools .list-views { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
-  .fin-tools .list-bar { flex: 1 1 100%; }
   .fin-pie:has(.fin-budgets) .fin-pie-split { grid-template-columns: minmax(0, 1fr); }
   .fin-pie-hint { display: none; }
   .fin-cat { padding: 14px 16px; }
@@ -2627,7 +2620,6 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 .logo-also .tag button { padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .logo-also-new { width: 180px; padding: 4px 8px; }
 .logo-name { display: flex; align-items: center; gap: 10px; }
-.logo-admin .list-bar .segmented { margin: 0; }
 .logo-admin td { vertical-align: middle; }
 .logo-admin > .table-wrap { container-type: inline-size; }
 /* beside the settings menu in a small window: what the window of a picture says too is left out, so its button fits */

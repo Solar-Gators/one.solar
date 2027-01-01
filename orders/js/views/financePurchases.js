@@ -12,6 +12,7 @@ import { toast } from '../../../shared/toast.js';
 import { STEPS, COMMITTED, SPENT, NO_CATEGORY, GROUPS, groupOf, moneyOf, linesIn, nextStep, stepForAll, stepOf } from '../ledger.js';
 import { seasonYears, monthsOf, monthIn } from '../financeMath.js';
 import { listBar, bindListBar, rememberedFilters } from '../listBar.js';
+import { quickButton, viewField } from '../viewBar.js';
 import { kindTile, vendorTile } from '../../../shared/look.js';
 import { icon } from '../../../shared/icons.js';
 import { view, at, clearFilters, track, saving, showBoxError, stepChip } from './financeState.js';
@@ -251,7 +252,7 @@ export function drawPurchases(box, s) {
       if (stepList !== undefined) bar.querySelector(`[data-step-list="${stepList}"]`)?.focus();
     }
     const host = box.querySelector('[data-quick]');
-    host.innerHTML = quick.map((x, i) => (x.n || isOn(x) || !x.status ? `<span class="list-view"><button type="button" data-view data-quick-list="${i}" aria-pressed="${isOn(x)}">${x.label} <span class="list-view-n">${x.n}</span></button></span>` : '')).join('');
+    host.innerHTML = quick.map((x, i) => (x.n || isOn(x) || !x.status ? `<span class="list-view">${quickButton(x.label, { n: x.n, on: isOn(x), attrs: `data-view data-quick-list="${i}"` })}</span>` : '')).join('');
     if (at !== undefined) host.querySelector(`[data-quick-list="${at}"]`)?.focus();
   };
   const drawBar = () => {
@@ -302,19 +303,20 @@ export function drawPurchases(box, s) {
       ...STEPS.filter((x) => !x.hidden || lines.some((l) => l.status === x.key)).map((x) => [x.key, `${x.label} (${count((l) => l.status === x.key)})`])] },
     { key: 'category', label: 'Category', all: 'All categories', options: [...categories.map((c) => [c, c]), ...(lines.some((l) => !l.category) ? [[NO_CATEGORY, 'No category']] : [])] },
     ...(seasonYears(s.season) ? [{ key: 'when', label: 'Month', all: 'All season', options: [...monthsOf(s.season).map((m) => [m, monthName(m)]), ['none', 'No date']] }] : [])];
+  const inOrder = () => (sort === sorts[0][0] ? [] : [sorts.find(([k]) => k === sort)[1].toLowerCase()]);   // named on the View button
   if (!view.remembered) Object.assign(view, rememberedFilters('finances-purchases', filters), { remembered: true });
   box.innerHTML = `
     ${steps.length ? '<div class="card fp-steps" role="group" aria-label="Steps" data-steps></div>' : ''}
-    <div class="fin-tools"><div class="list-views" role="group" aria-label="Quick lists" data-quick></div>
-      ${listBar({ q: view.q, placeholder: s.over ? `Search ${s.season}` : 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
-        extra: `<select id="ledger-sort" class="list-bar-select" aria-label="Sort">${sorts.map(([k, l]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` })}</div>
+    <div class="fin-tools">${listBar({ q: view.q, placeholder: s.over ? `Search ${s.season}` : 'Search', filters, values: view, searchAttr: 'id="ledger-q" data-list-q',
+        quick: '<div class="list-views" role="group" aria-label="Quick lists" data-quick></div>', also: inOrder(),
+        look: viewField('Sort by', `<select id="ledger-sort" aria-label="Sort by">${sorts.map(([k, l]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`) })}</div>
     <div class="ledger-split fp-split">
       <div class="card fp-card"><table class="fp-table is-buys"></table></div>
       <aside class="card ledger-panel fin-panel" id="ledger-panel" aria-label="The picked purchase" hidden></aside>
     </div>
     <div data-several-host></div>`;
 
-  bindListBar(box, { id: 'finances-purchases', filters, values: view, onChange: drawList });
+  bindListBar(box, { id: 'finances-purchases', filters, values: view, also: inOrder, onChange: drawList });
   const lineOf = (node) => lines.find((l) => l.key === node.closest('[data-line]')?.dataset.line);
   const together = (what, list) => void runSeveral(what, list, s, () => {
     picked.clear();
@@ -328,7 +330,7 @@ export function drawPurchases(box, s) {
       const fresh = box.cloneNode(false);   // other columns: drawn again, with nothing bound twice
       box.replaceWith(fresh);
       drawPurchases(fresh, s);
-      return fresh.querySelector('#ledger-sort').focus();
+      return fresh.querySelector('.view-menu > summary').focus();
     }
     if (t.matches('[data-tick]')) {
       const { key } = lineOf(t);
