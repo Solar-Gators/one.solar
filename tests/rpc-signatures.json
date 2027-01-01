@@ -1579,6 +1579,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_agree_work": {
+  "args": "p_op uuid, p_event uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_answer_assignment": {
   "args": "p_id uuid, p_yes boolean, p_note text",
   "returns": "jsonb",
@@ -1639,6 +1644,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_delete_decision": {
+  "args": "p_id uuid",
+  "returns": "void",
+  "anon": false
+ },
  "ev_delete_event": {
   "args": "p_id uuid",
   "returns": "void",
@@ -1662,6 +1672,16 @@
  "ev_delete_shift": {
   "args": "p_event uuid",
   "returns": "void",
+  "anon": false
+ },
+ "ev_event_work": {
+  "args": "p_event uuid, p_item uuid, p_what text",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_free_jobs": {
+  "args": "p_event uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_going": {
@@ -1756,6 +1776,11 @@
  },
  "ev_save_category": {
   "args": "p_id uuid, p jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "ev_save_decision": {
+  "args": "p_id uuid, p_event uuid, p_text text",
   "returns": "jsonb",
   "anon": false
  },
@@ -1872,6 +1897,11 @@
  "ev_withdraw_swap": {
   "args": "p_swap uuid",
   "returns": "void",
+  "anon": false
+ },
+ "ev_work": {
+  "args": "p_event uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "eval_answers_visible": {

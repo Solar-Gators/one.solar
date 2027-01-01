@@ -135,7 +135,7 @@ Read: `(id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 Triggers: pmx_project_kinds, pmx_text_pictures, sgaa_space_hidden
 
 ### pm_refs
-id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric
+id uuid pk, item_id uuid! → pm_items, project_id uuid! → pm_projects, kind text! → os_link_types, ref_id uuid!, label text!, note text!, created_by uuid → profiles, created_at timestamptz!, qty numeric, what text!
 
 Read: `((project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[])) AND os_ref_visible(kind, ref_id))`
 
