@@ -11,6 +11,7 @@ approve the others.
 ## Colours, sizes, dark mode
 [`shared/onesolar.css`](../../shared/onesolar.css) starts with every variable. Never write a hex colour in a page or an
 app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` counts them, and fails when there are more.
+- **A state** (`.is-bad`, `.is-open`) always names its part: `.fin-row.is-bad`. Alone it also colours other apps (`tests/structure.test.mjs`).
 - **Surfaces and text:** `--bg`, `--surface`, `--surface-2`, `--border`, `--border-soft`, `--text`, `--muted`.
   `--well` is a board's column, `--raised` the chosen side of a switch. The greys have no blue in them, in light and in dark.
 - **Boxes:** what belongs together shares one box, with a line between the parts (`.pm-item-main`, `.sp-main`, `.os-record`).

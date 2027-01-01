@@ -14,7 +14,7 @@ A new `*.test.mjs` or `*.spec.mjs` file is picked up by itself.
 
 | Changed | Run |
 | --- | --- |
-| Any `.js` or `.html` | `node tests/run-all.mjs syntax site` |
+| Any `.js`, `.html` or `.css` | `node tests/run-all.mjs syntax site structure` |
 | A migration | `node tests/run-all.mjs migration rpc schemaDocs tableProtection teamDate` and the app's row |
 | Shared look (`shared/`, `orders/css/`) or the top bar | `smoke`, `layouts`, `phone`, `lists` specs |
 | The shared parts (`shared/look.js`) | `node tests/run-all.mjs look site`; `neededBy`, `divisions`, `smoke` specs |
