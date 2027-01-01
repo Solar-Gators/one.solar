@@ -35,7 +35,6 @@ export async function renderApprovals(el, { config, rerender }) {
       </div>
     </div>
     ${pageTabs('queue', 'approvals')}
-    ${auth.can('request.review') || mine.length ? '' : '<div class="alert alert-info">View only — only a <strong>Chief Engineer</strong> can approve, reject, or request changes.</div>'}
     ${all.length > 1 ? `<div class="oj-head">${mine.length && others.length ? '<h2>Waiting on you</h2>' : ''}${viewBar('approvals', view, { columns, sort })}</div>` : ''}
     <div id="queue"></div>
     ${mine.length && others.length ? '<h2 class="section-title">Waiting on someone else</h2><div id="queue-others"></div>' : ''}`;

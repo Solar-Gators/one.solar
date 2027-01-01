@@ -502,7 +502,6 @@ function editSteps({ lines, config, reloadConfig, rerender }) {
   const draw = () => {
     dialog.innerHTML = `<form method="dialog" novalidate>
       <h2>Purchasing steps</h2>
-      <p class="muted small">Name them the way your legend does (e.g. "MAE ordered"), pick colors, hide ones you don't use, or add your own.</p>
       ${about(`<p>New steps count as in the pipeline (before ordering; requests can use them) or as spent (purchases added here).</p>`, 'How steps count', 'finances-steps')}
       <div class="table-wrap flat"><table class="table steps-table">
         <thead><tr><th></th><th>Name</th><th>Color</th><th>Counts as</th><th>Hide</th><th></th></tr></thead>

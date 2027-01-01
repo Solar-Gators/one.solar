@@ -349,8 +349,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
           ${canEdit() ? `<form class="kanban-add" data-add="${esc(s.key)}"><input type="text" placeholder="+ Add a sponsor" aria-label="Add a sponsor to ${esc(s.label)}" maxlength="120"></form>` : ''}
         </section>`;
       })
-      .join('')}</div>
-      <p class="hint hide-touch">Drag cards between columns. Click a card for its details, notes and history.</p>`;
+      .join('')}</div>`;
   };
 
   // ---- By sponsor: one row per sponsor, every car and season they were on ----

@@ -297,7 +297,6 @@ export async function renderRequestForm(el, ctx) {
         <div class="add-row">
           <button type="button" class="btn btn-sm" data-action="add-item">+ Add another item</button>
           <button type="button" class="btn btn-sm" data-action="import-items">Import items from Excel…</button>
-          <span class="hint hide-touch">Tip: pressing Enter moves to the next box, and adds a new item from the last one.</span>
         </div>
       </section>
 

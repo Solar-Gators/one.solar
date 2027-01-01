@@ -80,11 +80,10 @@ export async function renderTreasurer(el, { config, rerender, params }) {
     </div>
     ${pageTabs('queue', 'treasurer')}
     ${load.note(noLedger ? 'Steps and notes are left out.' : '')}
-    ${auth.can('request.order') ? '' : '<div class="alert alert-info">View only — only the <strong>Treasurer</strong> can mark requests as Ordered or Received.</div>'}
 
     ${tight.length ? `<ul class="budget-chips" aria-label="Budgets that are over or nearly used up">${tight.map((b) => `<li><a href="#/finances/budget/${encodeURIComponent(b.value)}" aria-label="${esc(`${b.value}: ${plainMoney(Math.abs(b.remaining))} ${b.over ? 'over' : 'left in'} its budget`)}">${budgetLeft(b, 0)}</a></li>`).join('')}</ul>` : ''}
 
-    <div class="oj-head"><h2>${icon('cart', 18)} To buy ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
+    <div class="oj-head"><h2>${icon('cart', 18)} To order ${tally(toOrder)}<span class="muted" data-shown="treasurerToOrder"></span></h2>
       <div class="oj-bar">${auth.can('request.order') && toOrder.length > 1 ? '<button type="button" class="link-btn small" id="batch-open" aria-expanded="false" aria-controls="batch">Bought several in one checkout?</button>' : ''}${all.length ? viewBar('treasurer', view) : ''}</div></div>
     ${auth.can('request.order') && toOrder.length > 1 ? batchCard(toOrder, config) : ''}
     <div id="to-order"></div>
@@ -152,7 +151,7 @@ export async function renderTreasurer(el, { config, rerender, params }) {
 const noteMark = (r) => (r.purchase?.notes ? `<span class="oj-note oj-over" role="img" aria-label="${esc(`Note: ${r.purchase.notes}`)}" title="${esc(r.purchase.notes)}">${icon('comment', 14)}</span>` : '');
 const needed = (r) => date(neededStill(r));
 
-/** To buy: the one needed soonest first, with the step to change right there. */
+/** To order: the one needed soonest first, with the step to change right there. */
 function toBuyList(rows) {
   const buys = auth.can('request.order');
   const first = buys ? mostUrgent(rows) : null;
@@ -163,7 +162,7 @@ function toBuyList(rows) {
     facts: [whatFrom(first), `${person(first)}${step(first)}${noteMark(first)}`],
   }) : ''}${rest.length ? rowList(rest.map((r) => row(r, {
     more: noteMark(r), cells: [person(r, { name: false }), `<span class="oj-step">${step(r)}</span>`, needed(r), money(r), act(openButton(r, 'Open'))],
-  })), 'buy', first ? 'Then buy' : 'To buy') : ''}`;
+  })), 'buy', first ? 'Then order' : 'To order') : ''}`;
 }
 
 /** On the way: from whom, the ticket, how long ago; red once it takes longer than a delivery should. */
