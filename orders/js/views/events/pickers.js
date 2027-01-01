@@ -74,7 +74,7 @@ export const inviteMode = (inv = {}) => (inv?.all ? 'all' : inv?.link ? 'link' :
 /** Under the choices: where the link is, and who has joined by it. */
 export const linkHint = (mode, inv = {}) => {
   const n = (inv?.joined || []).length;
-  return `<p class="hint" data-link-hint ${mode === 'link' ? '' : 'hidden'}>Nobody is emailed. After saving, copy the link from the page and share it; whoever on the team opens it is in.${n ? ` ${n} ${n === 1 ? 'person has' : 'people have'} joined so far.` : ''}</p>`;
+  return `<p class="hint" data-link-hint ${mode === 'link' ? '' : 'hidden'}>Nobody gets a message. After saving, copy the link from the page and share it; whoever on the team opens it is in.${n ? ` ${n} ${n === 1 ? 'person has' : 'people have'} joined so far.` : ''}</p>`;
 };
 const picked = (root, name) => [...root.querySelectorAll(`[name="${name}"]:checked`)].map((i) => i.value);
 export function readInvite(root, prefix = 'inv') {

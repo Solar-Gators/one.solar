@@ -156,7 +156,7 @@ Read: only through functions
 ## Helpers, only used inside the database (49)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 153:409 · 124's; new: event reminders that stopped being true aren't sent, and the Teams link is added for the sender.
+- `claim_notifications(limit int)` → SETOF notification_outbox · 187:399 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 179:99 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
 - `finish_notification_unsure(id bigint, error text)` → void · 124:161 · The sender lost the connection part-way: the message may have arrived, so only a person can send it again.
@@ -169,7 +169,7 @@ Read: only through functions
 - `my_name()` → text · 028:139 · Helpers
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 124:79 · '' if a failed message can simply be sent again, or what an Admin should know first.
-- `notification_outdated(event text, request uuid, payload jsonb)` → text · 158:133 · 153's; new: a "Moved" email is dropped when the event moved again, and "Are you coming?" once they've answere…
+- `notification_outdated(event text, request uuid, payload jsonb)` → text · 187:342 · 158's; new: tomorrow's shift, on Teams.
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 174:142
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_keep_pictures(new text, old text, kind text, ref text)` → void · 164:228
@@ -189,7 +189,7 @@ Read: only through functions
 - `os_picture_open(kind text, ref text, picture uuid)` → bool · 164:85 · needs `request.review` / `request.order` / `finances.view` / `finances.edit`
 - `os_put_back(parts jsonb)` → void · 142:136 · Same as 083, except: putting something back doesn't bring back what was only a deleted person's own.
 - `os_same_beginnings(text text, words text[])` → bool · 180:26
-- `os_sign_in_address(p text)` → bool · 187:15
+- `os_sign_in_address(p text)` → bool · 188:15
 - `os_stem(p text)` → text · 180:18
 - `os_today()` → date · 114:26
 - `restore_deleted_record_047(id bigint)` → jsonb · 047:188

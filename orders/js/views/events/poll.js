@@ -122,7 +122,7 @@ export async function renderPollForm(el, ctx) {
       <fieldset><legend>Options</legend>
         <label class="pm-check"><input type="checkbox" name="allow_maybe" ${p.allow_maybe ? 'checked' : ''}> <span>Let people mark times as <em>maybe</em> (if needed)</span></label>
         <label class="pm-check"><input type="checkbox" name="names_visible" ${p.names_visible ? 'checked' : ''}> <span>Show everyone's names to the people asked <span class="muted">(otherwise they only see how many are free)</span></span></label>
-        <label class="pm-check"><input type="checkbox" name="notify" ${kept.value?.notify ?? !editing ? 'checked' : ''}> Email the people asked${editing ? ' (only those newly asked)' : ''}</label>
+        <label class="pm-check"><input type="checkbox" name="notify" ${kept.value?.notify ?? !editing ? 'checked' : ''}> Message the people asked${editing ? ' (only those newly asked)' : ''}</label>
         <div class="field"><span class="label">Co-organizers <span class="muted">(they can see names, edit and decide too)</span></span>${peoplePicker(b, 'cohost', p.cohosts || [], { label: 'Add a co-organizer' })}</div>
       </fieldset>
       <div class="form-actions">
@@ -571,7 +571,7 @@ export async function askAvailability(s) {
     title: 'Ask which shifts people can do',
     body: `<p>Everyone asked on <strong>${esc(s.title)}</strong> gets a list of its shifts still to come and answers Free, Maybe or Can't for each. It's not signing up: you'll use it to assign people (or to suggest a schedule).</p>
       <div class="field"><label for="sp-deadline">Answer by <span class="muted">(optional)</span></label><input id="sp-deadline" name="deadline" type="datetime-local"></div>
-      <label class="pm-check"><input type="checkbox" name="notify" checked> Email them</label>`,
+      <label class="pm-check"><input type="checkbox" name="notify" checked> Message them</label>`,
     submit: 'Ask them',
     onSubmit: (f) => ev.savePoll(null, { title: s.title, grid: 'shifts', schedule_id: s.id, deadline: fromLocalInput(f.elements.deadline.value), notify: f.elements.notify.checked }),
   });

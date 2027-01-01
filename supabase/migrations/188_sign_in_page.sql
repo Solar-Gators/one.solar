@@ -1,4 +1,4 @@
-select public.migration_begin(187);
+select public.migration_begin(188);
 
 -- =============================================================================
 -- The sign-in page's picture, title, text and links are settings
@@ -172,4 +172,4 @@ revoke execute on function public.os_sign_in_address(text), public.validate_sign
 revoke execute on function public.aix_sign_in_standard(), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb), public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) from public, anon;
 grant execute on function public.aix_sign_in_standard(), public.aix_sign_in_now(jsonb), public.aix_sign_in_links(jsonb), public.aix_admin_sign_in_page(jsonb), public.aix_admin_sign_in_page_shows(jsonb) to authenticated;
 
-select public.migration_done(187, '187_sign_in_page.sql');
+select public.migration_done(188, '188_sign_in_page.sql');
