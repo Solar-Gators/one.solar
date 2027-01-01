@@ -94,7 +94,8 @@ test('orders on the way: the line on Today says how many are from earlier season
   await expect(wait).toContainText('5 from earlier seasons');
   await expect(page.locator('#inbox .os-next')).toContainText('to order');   // waiting for a delivery is never the thing to start on
   await wait.click();
-  await expect(page.locator('#awaiting')).toContainText('On the way 8, $0.00 · 5 from earlier seasons');
+  await expect(page.locator('#awaiting')).toContainText('On the way $0.00 · 5 from earlier seasons');
+  await expect(page.locator('.oj-quick button', { hasText: 'On the way' })).toHaveText('On the way 8');
   await expect(page.getByRole('heading', { name: 'On the way' })).toBeInViewport();
   await expect(page.locator('h1')).not.toBeInViewport();
   await expect(page).toHaveURL(/#\/treasurer$/);   // a reload starts at the top again

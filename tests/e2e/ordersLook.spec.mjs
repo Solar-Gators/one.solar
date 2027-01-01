@@ -347,18 +347,20 @@ test('day-04: To approve starts with the late one; Review opens it beside the li
   expect(problems).toEqual([]);
 });
 
-test('day-05: To order and On the way read like a shopping list; the step is changed right there', async ({ page }) => {
+test('day-05: every order is in the list of what it waits for, with one button for its next step', async ({ page }) => {
   test.setTimeout(240000);
   const problems = await watch(page);
   await signUp(page, VIC, ['treasurer']);
   await everything(page);
   await request(page, { by: 'Tess Volt', sub: 'Electronics', n: 823, title: 'Telemetry antennas', status: 'Approved', vendor: 'Mouser', items: [['Whip antenna', 2, 21.5]], sent: -5, needed: 20, said: [['Lee Lead', 'approve', -3]] });
+  await sql(page, `insert into finance_purchases (season, request_id, dept_status) select season, id, 'dept_approved' from requests where request_number = 'SG27-814'`);
   await page.reload();
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
 
-  await expect(page.locator('main h2').first()).toContainText('To order 3, $217.17');
-  await expect(page.locator('#awaiting')).toContainText('On the way 3, $325.97');
-  await expect(card(page)).toContainText('Buy first');
+  await expect(page.locator('.oj-head h2')).toHaveText([/Ready to order\s+\$74\.49/, /To submit\s+\$142\.68/, /On the way\s+\$325\.97/, /Owed to people\s+\$42\.50/]);
+  await expect(page.locator('.oj-quick button')).toHaveText(['Late or needed soon 3', 'Ready to order 1', 'To submit 2', 'On the way 3', 'Owed to people 1']);
+  await expect(card(page)).toContainText('Order first');
+  await expect(card(page)).toContainText('Dept approved');
   await expect(card(page)).toContainText('Solar cell tabbing wire');
   await expect(card(page)).toContainText('3 × Roll of tabbing wire from Digi-Key');
   await expect(card(page)).toContainText('High');
@@ -370,9 +372,13 @@ test('day-05: To order and On the way read like a shopping list; the step is cha
   await expect(line(page, 'Balance board parts')).toContainText('1 of 3 here');
   await shot(page, 'day-05');
 
-  // the step, in the card and in a row
-  for (const box of [card(page), line(page, 'Bearings')]) await box.locator('[data-step-for]').selectOption({ index: 1 });
-  await expect.poll(async () => (await sql(page, `select count(*)::int n from finance_purchases where dept_status <> 'to_submit' and request_id in (select id from requests where status = 'Approved')`))[0].n).toBe(2);
+  // the next step, in its row; the number in the menu is what is left to do
+  await expect(page.locator('#count-queue')).toHaveText('3');
+  await page.getByRole('button', { name: 'Mark sent: Bearings for the uprights' }).click();
+  await expect(page.locator('.oj-head h2').nth(2)).toHaveText(/With the department\s+\$99\.68/);
+  await expect(page.locator('#count-queue')).toHaveText('2');
+  await expect(line(page, 'Bearings').getByRole('button', { name: /Mark approved/ })).toBeVisible();
+  expect((await sql(page, `select p.dept_status s from finance_purchases p join requests r on r.id = p.request_id where r.request_number = 'SG27-813'`))[0].s).toBe('sent');
   // a note is a small mark here, blue once there is one, and can be written right there
   await sql(page, `update finance_purchases set notes = 'Quote 8812' where request_id = (select id from requests where request_number = 'SG27-813')`);
   await page.reload();
@@ -399,7 +405,7 @@ test('day-05: To order and On the way read like a shopping list; the step is cha
   expect(problems).toEqual([]);
 });
 
-test('day-05: somebody who may only look gets no card, no step to change and no order form', async ({ page }) => {
+test('day-05: somebody who may only look gets no card, no step to change, nothing about money owed and no order form', async ({ page }) => {
   test.setTimeout(120000);
   const problems = await watch(page);
   await signUp(page, LEE, ['ce']);
@@ -408,7 +414,7 @@ test('day-05: somebody who may only look gets no card, no step to change and no 
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('#to-order .oj-row')).toHaveCount(2);
-  for (const gone of ['[data-step-for]', '#batch-open', '#batch', '.oj-note']) await expect(page.locator(gone)).toHaveCount(0);
+  for (const gone of ['[data-step]', '[data-all-next]', '#batch-open', '#batch', '.oj-note']) await expect(page.locator(gone)).toHaveCount(0);
   expect(problems).toEqual([]);
 });
 

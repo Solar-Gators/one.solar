@@ -93,19 +93,25 @@ test('bought it myself: ask, approve, paid back, Undo, and never something to or
   for (const gone of ['#order-form', '#receive-form', '#it-arrived', '#undo-received']) await expect(page.locator(gone)).toHaveCount(0);
 
   // the lists of things to order and receive don't have it
-  await open(page, '/orders/#/treasurer', 'h1');
-  await expect(page.locator('main')).not.toContainText('Shop rags');
+  await open(page, '/orders/#/treasurer', '#owed .oj-row');
+  for (const list of ['#to-order', '#in-transit']) await expect(page.locator(list)).not.toContainText('Shop rags');
 
-  // Finances: marked there, undone, and marked again
+  // the Queue has it under who is owed: marked there and undone; it is not in the number of what is to do
+  const owed = page.locator('#owed');
+  await expect(owed.locator('h2')).toHaveText(/Owed to people\s+\$42\.50/);
+  await expect(owed.locator('.oj-row')).toContainText('Pat Payer paid');
+  await expect(page.locator('[data-tab-count="treasurer"]')).toBeHidden();
+  await owed.getByRole('button', { name: 'Mark paid back: Shop rags' }).click();
+  await expect(page.locator('.os-toast')).toContainText('Pat Payer was paid back $42.50');
+  await expect(owed).toBeEmpty();
+  await page.locator('.os-toast-undo').click();
+  await expect(owed.locator('.oj-row')).toContainText('Shop rags');
+
+  // Finances: marked again there, in its panel
   await open(page, '/finances/#/finances/purchases', '#ledger-body [data-line]');
   const row = page.locator('#ledger-body [data-line]', { hasText: 'Shop rags' });
-  await expect(page.locator('#ledger-body .fp-group').first()).toContainText('Owed to people 1 · $42.50');
   await expect(row).toContainText('Pat Payer paid');
-  await row.locator('[data-next="paid_back"]').click();
-  await expect(page.locator('.os-toast')).toContainText('Pat Payer was paid back $42.50');
-  await expect(page.locator('#ledger-body')).not.toContainText('Owed to people');
-  await page.locator('.os-toast-undo').click();
-  await expect(page.locator('#ledger-body .fp-group').first()).toContainText('Owed to people');
+  await expect(row.locator('.fp-status')).toHaveText('To be paid back');
   await row.locator('[data-open]').click();
   await expect(page.locator('#ledger-panel .is-now')).toHaveText('Owed');
   await page.click('[data-pay-back]');
@@ -146,7 +152,9 @@ test('on a phone the form, the request and Finances fit', async ({ page }) => {
   await fits();
   await open(page, '/finances/#/finances/purchases', '#ledger-body [data-line]');
   await fits();
-  await page.locator('[data-next="paid_back"]').click();
+  await open(page, '/orders/#/treasurer', '#owed .oj-row');
+  await fits();
+  await page.locator('#owed [data-step="paid_back"]').click();
   const toast = page.locator('.os-toast');
   await expect(toast).toContainText('paid back $42.50');
   expect((await toast.boundingBox()).height).toBeLessThan(90);

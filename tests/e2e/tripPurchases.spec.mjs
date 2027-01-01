@@ -272,8 +272,7 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
 
   // the same money in the other places of Finances
   await open(page, '/finances/#/finances/purchases', '#ledger-body [data-line]');
-  await expect(page.locator('#ledger-body .fp-group').first()).toContainText('Owed to people');
-  await page.locator('[data-fold="done"]').click();
+  await expect(page.locator('#ledger-body [data-line]', { hasText: 'To be paid back' }).first()).toBeVisible();
   await expect(page.locator('#ledger-body [data-line]', { hasText: 'Brake fluid' })).toContainText('Team card');
   await open(page, '/finances/#/finances/budget/Competition', '.fin-cat');
   await expect(page.locator('.fin-cat')).toContainText('Spent$381');

@@ -16,6 +16,7 @@ test('To order & deliveries: needed-by in words, soonest first, a count that fil
   for (const [num, title, status, n] of [['SG99-801', 'Far off', 'Approved', 30], ['SG99-802', 'In three', 'Approved', 3], ['SG99-803', 'Way late', 'Approved', -5],
     ['SG99-804', 'Needed today', 'Approved', 0], ['SG99-805', 'No date', 'Approved', null], ['SG99-806', 'Still coming', 'Ordered', -1], ['SG99-807', 'Eight days', 'Ordered', 8]])
     await sql(page, `insert into requests (request_number, title, status, season, requester, needed_by) values ($1, $2, $3, (select value ->> 'season' from app_settings where key = 'general'), 'Mel', $4::date)`, [num, title, status, n === null ? null : await day(n)]);
+  await sql(page, `insert into finance_purchases (season, request_id, dept_status) select season, id, 'dept_approved' from requests where status = 'Approved'`);   // ready to order
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
   const titles = (box) => page.locator(`${box} .oj-link`).allTextContents();   // the first one is the card above them
   const date = (title) => page.locator('.oj-row, [data-next]', { hasText: title }).locator('.os-date');
@@ -27,19 +28,18 @@ test('To order & deliveries: needed-by in words, soonest first, a count that fil
   await expect(date('Far off')).not.toHaveClass(/is-late|is-soon/);   // just the date
   await expect(date('Still coming')).toHaveText('1 day late');
 
-  const count = page.locator('#soon-only');
-  await expect(count).toHaveText('Late or needed within 3 days: 3 to order, 1 on the way');
+  const count = page.getByRole('group', { name: 'Quick lists' }).getByRole('button', { name: 'Late or needed soon' });
+  await expect(count).toHaveText('Late or needed soon 4');
+  await expect(count).toHaveAttribute('title', 'Late or needed within 3 days');
   await count.click();
-  await expect(count).toHaveText('Show all');
   await expect(count).toHaveAttribute('aria-pressed', 'true');
   expect(await titles('#to-order')).toEqual(['Needed today', 'In three']);
   expect(await titles('#in-transit')).toEqual(['Still coming']);
-  await expect(page.locator('[data-shown="treasurerToOrder"]')).toHaveText('3 of 5');
   await count.click();
   expect(await titles('#to-order')).toHaveLength(4);
 
   // the sort somebody picked stays while they look around
-  await page.locator('[data-sort-for="treasurerToOrder"] select').selectOption('title:asc');
+  await page.locator('#to-order [data-sort-select]').selectOption('title:asc');
   await open(page, '/orders/#/home', '.home-head');
   await open(page, '/orders/#/treasurer', '#to-order .oj-row');
   expect((await titles('#to-order'))[0]).toBe('Far off');
@@ -47,7 +47,8 @@ test('To order & deliveries: needed-by in words, soonest first, a count that fil
   // needed soon: as many days as the team says (limits, 192)
   await sql(page, `insert into app_settings (key, value) values ('limits', '{"needed_soon": 30}') on conflict (key) do update set value = excluded.value`);
   await page.reload();
-  await expect(count).toHaveText('Late or needed within 30 days: 4 to order, 2 on the way');
+  await expect(count).toHaveText('Late or needed soon 6');
+  await expect(count).toHaveAttribute('title', 'Late or needed within 30 days');
   await expect(date('Far off')).toHaveClass(/is-soon/);
   expect(problems).toEqual([]);
 });

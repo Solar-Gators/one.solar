@@ -349,7 +349,7 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
   // Someone who edits starts on Purchases; the tabs say in words what needs a look
   await open(page, '/finances/', '.fin-tabs');
   await expect(page.locator('.fin-tabs a')).toContainText(['Funding', 'Budget', 'Purchases']);
-  await expect(current).toHaveText('Purchases 1 to submit');
+  await expect(current).toHaveText('Purchases');
   await expect(tab('Budget 1 over')).toHaveAttribute('href', '#/finances/budget');
   await expect(tab('Funding 1 late')).toBeVisible();
   await expect(page).toHaveURL(/#\/finances\/purchases$/);
@@ -366,8 +366,6 @@ test('Three tabs with their own addresses: who starts where, old links, Back, qu
   await expect(rows).toHaveCount(1);
   await expect(quick.getByRole('button', { name: '1 to submit' })).toHaveAttribute('aria-pressed', 'true');
   await quick.getByRole('button', { name: '1 to submit' }).click();   // again: all of them
-  await expect(rows).toHaveCount(2);   // what's received is folded under Done
-  await page.locator('[data-fold="done"]').click();
   await expect(rows).toHaveCount(3);
 
   // The browser's Back goes to the tab before; from the purchases behind a number it also takes their filters off
@@ -561,7 +559,7 @@ test('144: an order that was partly refunded and is then cancelled gives the mon
   await expect(page.locator('#restore-request')).toBeVisible();
 
   await open(page, '/finances/#/finances/purchases', '[data-tab="purchases"]');
-  await page.locator('main input[type="search"]').first().fill('SG27-992');   // done ones are folded away
+  await page.locator('main input[type="search"]').first().fill('SG27-992');
   await page.locator('#ledger-body tr', { hasText: 'Refund: SG27-992' }).locator('[data-open]').click();
   await expect(page.locator('#ledger-panel')).toContainText("SG27-992 doesn't count any more, so this refund isn't taken off on top.");
   await page.locator('[data-tab="budget"]').click();
