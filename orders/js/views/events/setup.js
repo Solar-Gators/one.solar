@@ -3,12 +3,14 @@
  * the saved sets of sign-in questions, and lists of people (Machinists, Drivers…) a shift's role can be limited to.
  */
 import { esc } from '../../ui.js';
+import { openPicker } from '../projects/pick.js';
+import { EVENT_PICTURES, categoryPicture } from '../../events/pictures.js';
 import { ev } from '../../events/api.js';
 import { showsLine } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
 import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName, CATEGORY_TONES, categoryTone } from './kit.js';
 import { questionsEditor, bindQuestions, readQuestions, peoplePicker, bindPeoplePicker } from './form.js';
-import { appTitle } from '../../../../shared/icons.js';
+import { appTitle, icon } from '../../../../shared/icons.js';
 
 export async function renderEventSetup(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -20,7 +22,7 @@ export async function renderEventSetup(el, ctx) {
   el.innerHTML = `${header(appTitle('events', 'Settings'), 'Event categories (the stats can be filtered by them), sign-in questions to reuse, and lists of people for shift roles.')}${showsLine('events')}
     <section class="card" data-spot="ev-categories"><div class="card-head"><h2>Categories</h2>${may ? '<button type="button" class="btn btn-sm" data-add-cat>+ Add a category</button>' : ''}</div>
       <ul class="ev-setup-list">${cats.map((c) => `<li class="${c.archived_at ? 'is-archived' : ''}" data-cat="${esc(c.id)}">
-        <span class="chip-tone tone-${esc(categoryTone(c))}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}
+        ${icon(categoryPicture(c), 16)} <span class="chip-tone tone-${esc(categoryTone(c))}">${esc(c.name)}</span>${c.archived_at ? ' <span class="muted small">(retired)</span>' : ''}
         ${may ? `<span class="ev-setup-actions"><button type="button" class="btn btn-ghost btn-sm" data-edit-cat>Edit</button>
           <button type="button" class="btn btn-ghost btn-sm" data-retire-cat>${c.archived_at ? 'Bring back' : 'Retire'}</button></span>` : ''}</li>`).join('')}</ul>
       <p class="hint">Retiring a category keeps it on past events; it just isn't offered for new ones.</p></section>
@@ -38,8 +40,22 @@ export async function renderEventSetup(el, ctx) {
   const catDialog = (c = null) => formDialog({
     title: c ? `Edit ${esc(c.name)}` : 'New category',
     body: `<div class="field"><label for="cat-name">Name</label><input id="cat-name" name="name" maxlength="40" required value="${esc(c?.name || '')}" placeholder="e.g. Competition prep"></div>
-      <div class="field"><label for="cat-color">Color</label><select id="cat-color" name="color">${CATEGORY_TONES.map((t) => `<option value="${t.key}" ${(c ? categoryTone(c) : 'blue') === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>`,
-    onSubmit: (f) => ev.saveCategory(c?.id || null, { name: f.elements.name.value.trim(), color: f.elements.color.value }),
+      <div class="field"><label for="cat-color">Color</label><select id="cat-color" name="color">${CATEGORY_TONES.map((t) => `<option value="${t.key}" ${(c ? categoryTone(c) : 'blue') === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
+      <div class="field"><label for="cat-icon">Picture</label><button type="button" class="btn" id="cat-icon" data-cat-icon aria-haspopup="listbox"></button><input type="hidden" name="icon" value="${esc(c?.icon || '')}"></div>`,
+    onSubmit: (f) => ev.saveCategory(c?.id || null, { name: f.elements.name.value.trim(), color: f.elements.color.value, icon: f.elements.icon.value }),
+    onOpen: (f) => {
+      const btn = f.querySelector('[data-cat-icon]'), field = f.elements.icon;
+      const fitting = () => categoryPicture({ name: f.elements.name.value });
+      const html = (k, label) => `${icon(k, 16)} <span>${esc(label)}</span>`;
+      const draw = () => (btn.innerHTML = field.value ? html(field.value, EVENT_PICTURES.find(([k]) => k === field.value)?.[1] || '') : html(fitting(), 'Fits its name'));
+      f.elements.name.addEventListener('input', draw);
+      btn.addEventListener('click', async () => {
+        const to = await openPicker(btn, { label: 'Picture', value: field.value, search: true, placeholder: 'Find a picture',
+          options: [{ value: '', label: 'Fits its name', html: html(fitting(), 'Fits its name') }, ...EVENT_PICTURES.map(([k, label]) => ({ value: k, label, html: html(k, label) }))] });
+        if (to !== undefined) (field.value = to, draw());
+      });
+      draw();
+    },
   });
   const setDialog = (t = null) => formDialog({
     title: t ? `Edit ${esc(t.name)}` : 'New set of sign-in questions', wide: true,

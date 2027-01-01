@@ -4,6 +4,8 @@
  *   node tests/eventsModules.test.mjs
  */
 import assert from 'node:assert/strict';
+import { categoryPicture, EVENT_PICTURES } from '../orders/js/events/pictures.js';
+import { ICONS } from '../shared/icons.js';
 import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
 import { threeWeeks } from '../orders/js/events/weeks.js';
@@ -49,6 +51,15 @@ test('threeWeeks: this week from its Monday; empty is no calendar; long ones on 
   assert.equal(threeWeeks([it('x', at(2027, 1, 20), null)], new Date(2027, 0, 20, 9))[2].label, 'Feb 1 to 7');
   assert.equal(threeWeeks([it('x', at(2027, 1, 12), null)], new Date(2027, 0, 12, 9))[2].label, 'Jan 25 to 31');
   assert.equal(new Set(threeWeeks([it('x', at(2027, 3, 10), null)], new Date(2027, 2, 9, 9)).flatMap((w) => w.days.map((d) => d.key))).size, 21);
+});
+
+test('the picture of a category: the one chosen, else one that fits its name', () => {
+  const by = (name, icon = '') => categoryPicture({ name, icon });
+  assert.deepEqual(['Testing day', 'Workday', 'Outreach', 'Town hall', 'Other'].map((n) => by(n)), ['flask', 'wrench', 'speaker', 'people', 'events']);
+  assert.equal(by('Testing day', 'wheel'), 'wheel');
+  assert.equal(by('Workday', 'gone'), 'wrench');
+  assert.equal(categoryPicture(undefined), 'events');
+  for (const [k] of EVENT_PICTURES) assert.ok(ICONS[k], `no icon ${k}`);
 });
 
 test('invitedPeople counts each person once, and ledSubsystems offers what somebody leads', () => {
