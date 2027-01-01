@@ -9,7 +9,8 @@ Usage: [docs/solar-evals.md](../docs/solar-evals.md). Database: [evals.md](../do
 - `pictures.js`: your own self-eval's card, an evaluator's queue, your own scores as a picture, and
   the letter an opened evaluation is shown as (`letterHTML`) and the short top while somebody writes it (`writingTopHTML`), without a page (tested by
   `tests/evalPictures.test.mjs` and the spec of the same name). The card is given nothing about an evaluation its person may not read yet.
-- It has its own top bar set-up and helpers, and doesn't load `orders/js/`. Only colours and shared parts from `shared/`.
+- It has its own top bar set-up and helpers. From `orders/js/` it takes only the database connection (`supabase.js`) and keeping
+  your place (`keepPlace.js`); the rest comes from `shared/`.
 
 ## Traps
 - **Evals are the most private thing on the site.** Who may read one is decided by row-level security from the eval's own

@@ -6,10 +6,12 @@
  *   stillFor(uid)         may the page go on with this person signed in? If not, it locks itself.
  *   personFetch           the Supabase clients' fetch: never sends the first person's page with the second one's sign-in
  *   signedOutElsewhere(fn)  the page's person signed out in another tab
+ *   dropSignIn()          this browser's sign-in goes (sign-out.js), and the other tabs hear it
  *   signingInHere(fn)     a sign-in made on this very page, which then draws itself again for whoever it is
  */
 import { SUPABASE_URL } from './config.js';
 import { browserOf } from './forget.js';
+import { signedOutOnPurpose } from './drafts.js';
 import { sawAnswer } from './groups-due.js';
 
 // Where the sign-in is kept: Supabase's own name for it, and the practice copy's (tools/fake-supabase.js).
@@ -47,8 +49,13 @@ export function stillFor(uid) {
   return !locked;
 }
 
+/** Its helpers too (KEY-user, KEY-code-verifier). */
+export function dropSignIn() {
+  try { for (const k of Object.keys(localStorage)) if (KEYS.some((key) => k.startsWith(key))) localStorage.removeItem(k); } catch { /* storage blocked: nothing was kept */ }
+}
+
 export function signedOutElsewhere(then) {
-  globalThis.addEventListener('storage', (e) => KEYS.includes(e.key) && !personKept(e.newValue) && person && !locked && then());
+  globalThis.addEventListener?.('storage', (e) => KEYS.includes(e.key) && !personKept(e.newValue) && person && !locked && then());
 }
 
 export async function signingInHere(signIn) {
@@ -98,9 +105,11 @@ function look() {
     // (On a developer's computer both can be there; the page uses one of them, and that one holds its person.)
     const kept = KEYS.map((key) => personKept(localStorage.getItem(key))).filter(Boolean);
     if (kept.length && !kept.includes(person)) stillFor(kept[0]);
-  } catch { /* storage blocked: then there's no shared sign-in either */ }
+    return kept.length > 0;
+  } catch { return true; /* storage blocked: then there's no shared sign-in either */ }
 }
 
 globalThis.addEventListener?.('storage', (e) => KEYS.includes(e.key) && stillFor(personKept(e.newValue)));
-globalThis.addEventListener?.('pageshow', (e) => e.persisted && look());
+// (Back to a page whose person signed out meanwhile: it starts again, as nobody's.)
+globalThis.addEventListener?.('pageshow', (e) => e.persisted && !look() && person && signedOutOnPurpose() && location.reload());
 globalThis.document?.addEventListener?.('visibilitychange', () => document.visibilityState === 'visible' && look());

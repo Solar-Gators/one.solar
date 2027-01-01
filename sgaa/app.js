@@ -23,6 +23,7 @@ import { closeAsking, topDialog } from '../shared/half-filled.js';
 import { guardLeaving, changedSince, releaseGuard, unsaved, askLeave } from '../orders/js/leaveGuard.js';
 import { shownMessage } from '../shared/shown-words.js';
 import { pageFor, signedOutElsewhere } from '../shared/person-lock.js';
+import { signOut } from '../shared/sign-out.js';
 import { startPush } from '../shared/push.js';
 import { esc, formatText, money, when, ago, toLocalInput, fromLocalInput, splitEvents, spotsLeft, KINDS, URGENCY, isSchoolEmail, joinProblems,
   VISIBILITY, PROFILE_FIELDS, linkedinHref, initials, directoryMatch } from './lib.js';
@@ -109,7 +110,7 @@ async function renderTop() {
   renderAccount($('#account'), {
     user, name, role, ai: hub?.viewer === 'team',
     links: [...(mayHaveCard() ? [{ label: 'My directory card', href: '#/profile' }] : []), ...(canManage() ? [{ label: 'Manage the Alumni page', href: '#/manage' }] : [])],
-    onSignOut: async () => { await sb.auth.signOut(); location.hash = '#/'; location.reload(); },
+    onSignOut: async () => { await signOut(sb); location.hash = '#/'; location.reload(); },
   });
   $('#nav-manage').hidden = !canManage();
   $('#nav-messages').hidden = !insider();

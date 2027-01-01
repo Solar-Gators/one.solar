@@ -27,7 +27,7 @@
 // for 10 minutes) gets the default sections instead of a blank page.
 import * as appList from './apps.js';
 import { cardsOf } from './cards.js';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
+import { appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from '../shared/onesolar.js';
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
@@ -55,26 +55,30 @@ import { startVersionCheck } from '../shared/version-check.js';
 import { startErrorReporter } from '../shared/error-reporter.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../orders/js/easyMoves.js';
 import { toast } from '../shared/toast.js';
-import { pageFor, personFetch, isLocked } from '../shared/person-lock.js';
+import { pageFor, isLocked } from '../shared/person-lock.js';
+import { signOut } from '../shared/sign-out.js';
+import { fromEmailLink } from '../shared/email-link.js';
 import { startPush } from '../shared/push.js';
 import { tickable, tickHTML, placeOptions, barHTML, askWhere, acceptSeveral, acceptedWords } from '../shared/accept-several.js';
 
 const SECTIONS = appList.SECTIONS || [{ id: 'apps', name: 'Team apps' }, { id: 'tools', name: 'Engineering tools' }, { id: 'links', name: 'Links' }];
 
-// npm run dev:fake: its server (tools/dev-server.mjs) puts this made-up address in place of the real database's.
-const PRACTICE = SUPABASE_URL.endsWith('.invalid');
 const FAKE = isLocal && new URLSearchParams(location.search).has('fake');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const $ = (sel, root = document) => root.querySelector(sel);
 
+document.body.dataset.code = 'here';   // index.html waits a little longer before it says that the page didn't load
+
+// Before the connection is made: that would use the link up here, where nobody is asked for a new password.
+if (fromEmailLink(location)) {
+  location.replace(appUrl(`sign-in/${location.search}${location.hash}`));
+  await new Promise(() => {});
+}
+// The one connection every app shares (npm run dev:fake puts its pretend database there).
 const sb = FAKE
   ? (await import('./fake.js')).createFakeClient(new URLSearchParams(location.search).get('fake'))
-  : PRACTICE ? (await import('../orders/js/supabase.js')).supabase   // npm run dev:fake: the pretend database every app shares
-  : (await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm')).createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: false },
-      global: { fetch: personFetch },
-    });
+  : (await import('../orders/js/supabase.js')).supabase;
 
 startVersionCheck(sb);
 startErrorReporter(sb, 'hub');
@@ -694,7 +698,7 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 
 function draw() {
   showBanner(appearance.announcement, !!me.user);
-  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOut });
+  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOutHere });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
@@ -1249,11 +1253,11 @@ addEventListener('beforeunload', (e) => {
 
 // ---- Sign out -----------------------------------------------------------------------------------
 
-async function signOut() {
-  await sb.auth.signOut();
+async function signOutHere() {
+  editing = false;
+  await signOut(sb);
   await loadMe();
   pageFor(me.user?.id);   // nobody's now: whoever signs in next, in any tab, may have it
-  editing = false;
   draw();
 }
 

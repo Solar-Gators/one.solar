@@ -102,7 +102,8 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
 - **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
-  own Supabase client passes `global: { fetch: personFetch }` and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
+  own start-up uses the one connection (`orders/js/supabase.js`) and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
+- **Sign out** is `signOut(sb)` from `shared/sign-out.js`, in every app: it also works while the server is down.
 
 ## Staying where you are
 An action doesn't mean the person is finished. After a save, a comment, an approval or a tick, the page stays: same scroll,

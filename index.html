@@ -72,9 +72,11 @@
   <script type="module" src="hub/home.js"></script>
   <script>
     // If the page hasn't drawn after a few seconds (no connection, or a half-updated copy of the site
-    // cached right after a new version went up), say so instead of showing a blank page.
-    setTimeout(function () {
+    // cached right after a new version went up), say so instead of showing a blank page. While its code is
+    // running (hub/home.js says so) it may still be asking a database that doesn't answer, up to 7 seconds.
+    setTimeout(function late(again) {
       if (document.body.classList.contains('ready')) return;
+      if (again !== true && document.body.dataset.code) return setTimeout(late, 9000, true);
       document.getElementById('apps').innerHTML = '<div class="card"><strong>one.solar didn’t finish loading.</strong>'
         + '<p class="muted">Check your connection, then reload. Right after an update, a hard refresh helps: Ctrl + Shift + R (Mac: Cmd + Shift + R).</p>'
         + '<button type="button" class="btn btn-primary" onclick="location.reload()">Reload</button></div>';

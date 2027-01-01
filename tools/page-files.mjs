@@ -19,12 +19,10 @@ import { join, posix } from 'node:path';
 
 const CDN = 'https://cdn.jsdelivr.net';
 const lib = (name) => `${CDN}/npm/${name}/+esm`;
-/** What jsDelivr's copy of each supabase-js loads in its turn, at the versions that copy names. After changing the version: `node tools/page-files.mjs --libraries`. */
+/** What jsDelivr's copy of supabase-js loads in its turn, at the versions that copy names. After changing the version: `node tools/page-files.mjs --libraries`. */
 export const LIBRARIES = {
   [lib('@supabase/supabase-js@2.119.0')]: ['@supabase/auth-js@2.119.0', '@supabase/functions-js@2.119.0', '@supabase/postgrest-js@2.119.0', '@supabase/realtime-js@2.119.0',
     '@supabase/storage-js@2.119.0', 'tslib@2.8.1', '@supabase/phoenix@0.4.5', 'iceberg-js@0.8.1'].map(lib),
-  [lib('@supabase/supabase-js@2.45.4')]: ['@supabase/auth-js@2.65.0', '@supabase/functions-js@2.4.1', '@supabase/node-fetch@2.6.15', '@supabase/postgrest-js@1.16.1',
-    '@supabase/realtime-js@2.10.2', '@supabase/storage-js@2.7.0'].map(lib),
 };
 
 /** Fetched by themselves a moment after the page starts, on every visit. [app, address of the page or null for all of them, file] */
@@ -37,7 +35,7 @@ export const SOON = [
   ['projects', /^\/projects\/p\/[^/]+\/overview(?:\/|$)/, 'orders/js/views/projects/overview.js'],
 ];
 const OTHER_APP = { deleted: 'inbox' };   // a first word of an address that isn't its app's own (appMode.js, appOf)
-const ALSO = { 'sgaa/index.html': ['orders/js/supabase.js'] };   // asked for by import(…) before anything else can happen
+const ALSO = { 'index.html': ['orders/js/supabase.js'], 'evals/index.html': ['orders/js/supabase.js'], 'sgaa/index.html': ['orders/js/supabase.js'] };   // asked for by import(…) before anything else can happen
 const NO_LIST = ['gatorwire/index.html'];
 
 /** The files and libraries a module's own import lines name (not import(…): those wait until they're needed). */
@@ -61,8 +59,8 @@ export function allFrom(roots, read) {
   return [...seen];
 }
 
-/** What a page's scripts start with: its <script type="module"> files, what inline ones import, and a library fetched by address. */
-function startOf(page, html, read) {
+/** What a page's scripts start with: its <script type="module"> files, what inline ones import, and ALSO. */
+function startOf(page, html) {
   const dir = posix.dirname(page), out = [];
   for (const [, attrs, code] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     if (!/type="module"/.test(attrs)) continue;
@@ -70,10 +68,7 @@ function startOf(page, html, read) {
     if (src) out.push(posix.normalize(posix.join(dir, src)));
     out.push(...importsIn(code, dir));
   }
-  out.push(...(ALSO[page] || []));
-  // The home screen asks for its library this way because a practice copy needs another one.
-  for (const f of out.filter((x) => !/^https:/.test(x))) for (const m of read(f).matchAll(/await import\('(https:[^']+)'\)/g)) out.push(m[1]);
-  return out;
+  return [...out, ...(ALSO[page] || [])];
 }
 
 /** router.js's pages: [{ pattern, file }], in its order (the first that fits wins). */
@@ -111,7 +106,7 @@ function stylesFrom(page, html, read) {
 
 /** What one page fetches: { always: [files], byAddress: [{ pattern, files }] (only what isn't in `always`), home } */
 export function pageFiles(page, html, read) {
-  const start = startOf(page, html, read);
+  const start = startOf(page, html);
   if (NO_LIST.includes(page) || !start.length) return { always: [], byAddress: [], home: '' };
   const always = allFrom(start, read);
   const app = start.includes('orders/js/main.js') ? html.match(/<body\b[^>]*\sdata-app="(\w+)"/)?.[1] || 'orders' : null;

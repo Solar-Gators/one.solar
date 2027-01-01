@@ -135,9 +135,8 @@ export async function turnOffHere() {
 export async function forgetPush() {
   if (!kept()) return;
   const sub = supported() ? await subscribed() : null;
-  const slow = new Promise((ok) => setTimeout(ok, 3000));   // signing out never waits for a bad connection
-  if (db && sub) await Promise.race([call('push_remove_device', { p_endpoint: sub.endpoint }).catch(() => {}), slow]);
-  await Promise.race([dropHere(), slow]);
+  const slow = new Promise((ok) => setTimeout(ok, 2000));   // signing out never waits for a bad connection
+  await Promise.race([Promise.all([dropHere(), db && sub && call('push_remove_device', { p_endpoint: sub.endpoint }).catch(() => {})]), slow]);
 }
 
 /**

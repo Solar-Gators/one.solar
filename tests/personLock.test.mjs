@@ -6,6 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { siteFiles } from '../tools/build-site.mjs';
 
 let passed = 0;
 async function test(name, fn) {
@@ -146,10 +147,11 @@ await test('requests without a person (the public key, files, other sites) go ou
   assert.equal(sent.length, 3);
 });
 
-await test('every page that makes its own Supabase client uses this fetch', () => {
-  for (const f of ['orders/js/supabase.js', 'hub/home.js', 'evals/index.html', 'tools/new-app.mjs']) {
-    assert.match(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /createClient\([\s\S]{0,400}?global: ?\{ ?fetch: personFetch ?\}/, f);
-  }
+await test('there is one connection to the database, and it uses this fetch', () => {
+  const root = new URL('../', import.meta.url), read = (f) => readFileSync(new URL(f, root), 'utf8');
+  const code = ['index.html', 'sw.js', ...siteFiles().filter((f) => /\.(js|html)$/.test(f) && !f.startsWith('gatorwire/')), 'tools/new-app.mjs'];
+  assert.deepEqual([...new Set(code)].filter((f) => /supabase-js@|\bcreateClient\(/.test(read(f))), ['orders/js/supabase.js']);
+  assert.match(read('orders/js/supabase.js'), /createClient\([\s\S]{0,400}?global: ?\{ ?fetch: personFetch ?\}/);
 });
 
 console.log(`\n${passed} passed`);
