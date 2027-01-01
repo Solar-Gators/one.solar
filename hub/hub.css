@@ -28,8 +28,8 @@ main.container { max-width: 1080px; padding-top: 36px; }
 }
 .app-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .app-name { font-size: 17px; font-weight: 700; color: var(--navy); }
-.app-ext { color: var(--muted); font-weight: 400; font-size: 14px; }
-.app-blurb { color: var(--muted); font-size: 14px; }
+.app-ext { color: var(--muted); font-weight: 400; font-size: var(--fs-base); }
+.app-blurb { color: var(--muted); font-size: var(--fs-base); }
 .app-note { font-size: 12px; font-weight: 600; color: var(--orange); margin-top: 4px; }
 .app-links { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 18px 12px 80px; border-top: 1px solid var(--border); font-size: 13px; }
 .app-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
