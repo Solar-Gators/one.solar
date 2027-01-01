@@ -121,9 +121,9 @@ $storage$;
 /** The accounts of New season's last step: the team's own list, else as it comes. The same as ACCOUNTS in orders/js/seasonAccounts.js (compared in tests/adminWithoutCode.test.mjs). */
 create or replace function public.aix_season_accounts()
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select coalesce((select value -> 'list' from app_settings where key = 'accounts'),
+as $$ select case when is_member() then coalesce((select value -> 'list' from app_settings where key = 'accounts'),
   '[{"key": "supabase", "name": "Supabase", "note": "The database. At least 2 people"}, {"key": "github", "name": "GitHub", "note": "The code. At least 2 people"},
-    {"key": "email", "name": "Email flow", "note": "Add the new owner before the old UF account closes"}, {"key": "gmail", "name": "Team Gmail", "note": "In the team''s password manager"}]'::jsonb) $$;
+    {"key": "email", "name": "Email flow", "note": "Add the new owner before the old UF account closes"}, {"key": "gmail", "name": "Team Gmail", "note": "In the team''s password manager"}]'::jsonb) end $$;
 create or replace function public.aix_season_account_lines(p jsonb)
 returns text language sql immutable set search_path = public, pg_temp
 as $$ select coalesce(string_agg(concat_ws(': ', x ->> 'name', nullif(x ->> 'note', '')), E'\n' order by n), '') from jsonb_array_elements(p) with ordinality y(x, n) $$;
@@ -252,7 +252,7 @@ begin
         if not v ? k$x$),
     ('public.aix_season_step(jsonb, jsonb)', $x$v_says := v_says || (k || ' is handed over, checked by ' || aix_name(auth.uid())); else v_says := v_says || (k || ' was ticked already'); end if;$x$,
       $x$v_says := v_says || (v_id || ' is handed over, checked by ' || aix_name(auth.uid())); else v_says := v_says || (v_id || ' was ticked already'); end if;$x$),
-    ('public.aix_season_step(jsonb, jsonb)', $x$v ?& array['supabase', 'github', 'email', 'gmail']$x$, $x$v ?& array(select y ->> 'key' from jsonb_array_elements(aix_season_accounts()) y)$x$),
+    ('public.aix_season_step(jsonb, jsonb)', $x$v ?& array['supabase', 'github', 'email', 'gmail']$x$, $x$is_member() and v ?& array(select y ->> 'key' from jsonb_array_elements(aix_season_accounts()) y)$x$),
     -- how far AIs may go and what people press to connect one are on the website only; a sponsor board's stages move cards
     ('public.aix_admin_restore_settings_shows(jsonb)', $x$'appearance', 'permissions')$x$, $x$'appearance', 'permissions', 'ai', 'ai_steps', 'sponsors')$x$)) x(fn, was, becomes)
   loop
@@ -271,4 +271,4 @@ grant execute on function public.validate_first_week(jsonb), public.validate_sea
 revoke execute on function public.restore_settings_version(bigint) from public, anon;
 grant execute on function public.restore_settings_version(bigint) to authenticated;
 
-select public.migration_done(191, '190_admin_without_code.sql');
+select public.migration_done(191, '191_admin_without_code.sql');

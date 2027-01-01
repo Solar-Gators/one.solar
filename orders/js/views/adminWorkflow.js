@@ -12,7 +12,7 @@ import { auth } from '../auth.js';
 import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } from '../ui.js';
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, PUSH_TEXTS, workflowSettings } from '../workflow.js';
-import { buttonOf, fill, messageText, sampleOf } from '../messageSamples.js';
+import { buttonOf, fill, messageText, pushSampleOf, sampleOf } from '../messageSamples.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
@@ -276,10 +276,6 @@ export async function renderWorkflow(el, { config, rerender, reloadConfig }) {
 
 /** About one request in Orders: the message shows its steps by itself (supabase/functions/send-notifications). */
 const ORDERS_EVENT = (ev) => Boolean(ev) && !ev.app;
-/** Made-up words for the preview of a push notification. */
-const PUSH_SAMPLE = { ...sampleOf('approved'), title: 'Seat foam', requester: 'Owen Okafor', sponsor: 'Sunny Metals', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
-  what: "You're on a shift: Shop desk", from_kind: 'an alum' };
-
 const STATUS_TONE = { sent: 'tone-green', pending: 'tone-amber', sending: 'tone-blue', failed: 'tone-red', cancelled: 'tone-gray' };
 
 /** Failed, or waiting for its next try: what "Retry all failed" sends again. */
@@ -369,7 +365,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
 
   function pushPreview(key) {
     const bad = notAllowed(key);
-    const show = (part) => esc(fill(pushText(key, part), PUSH_SAMPLE).split('\n')[0] || '');
+    const show = (part) => esc(fill(pushText(key, part), pushSampleOf(key)).split('\n')[0] || '');
     return `<strong>${show('title') || '(no title)'}</strong>${show('body') ? `<p>${show('body')}</p>` : ''}
       ${bad.length ? `<p class="error-text" role="alert">${bad.map((w) => `{${esc(w)}}`).join(', ')} can't be used in a push notification.</p>` : ''}`;
   }

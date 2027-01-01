@@ -21,6 +21,9 @@ const SAMPLES = {
   sgaa_message: { ...event('Carbon fiber prepreg', 'Happy to help with layups.'), from_name: 'Alex Alum', from_kind: 'an alum', need: 'Carbon fiber prepreg' },
 };
 export const sampleOf = (key) => SAMPLES[key] || REQUEST;
+/** The words a push notification of this kind may have: shorter than the email's. */
+export const pushSampleOf = (key) => ({ ...sampleOf(key), title: 'Seat foam', requester: 'Owen Okafor', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
+  ...(key === 'project_update' && { what: 'You have a new item' }) });
 
 /** What goes out until somebody writes other words, for the kinds that have none in the settings. The sender's own list (FALLBACK). */
 const GREETING = { subject: '{what}', body: 'Hi {first_name}, {details}' };

@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buttonOf, fill, messageText, sampleOf } from '../orders/js/messageSamples.js';
+import { buttonOf, fill, messageText, pushSampleOf, sampleOf } from '../orders/js/messageSamples.js';
 import { FALLBACK, render } from '../supabase/functions/send-notifications/index.ts';
 import { freshDb } from './support/supabase-stub.mjs';
 import { tests } from './support/ai-team.mjs';
@@ -37,5 +37,10 @@ await test('it is what the sender makes of it, with its button', () => {
 await test('a kind without words in the settings shows the ones that go out', () => {
   for (const key of keys.filter((k) => !templates[k])) assert.deepEqual(messageText(key), FALLBACK[key], key);
   assert.deepEqual(messageText('event_invite', { body: 'x' }), { ...FALLBACK.event_invite, body: 'x' });
+});
+await test('a push preview has an example for every word its kind may use', () => {
+  const kinds = [...source.split('export const PUSH_TEXTS = {')[1].split('\n};')[0].matchAll(/^  (\w+): .*words: (.*) \},$/gm)];
+  assert.equal(kinds.length, keys.length);
+  for (const [, key, words] of kinds) for (const w of [...words.matchAll(/'(\w+)'/g)].map((m) => m[1]).concat(words.includes('ORDER_WORDS') ? ['title', 'requester'] : [])) assert.ok(pushSampleOf(key)[w], `${key}: {${w}}`);
 });
 await done();
