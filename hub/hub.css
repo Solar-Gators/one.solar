@@ -154,10 +154,10 @@ label.waiting-who { display: flex; align-items: flex-start; gap: 10px; cursor: p
 .today-card.ld { margin: 0 0 18px; padding: 0; }
 .ld-line { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 14px; }
 .ld-line + .ld-line { border-top: 1px solid var(--border-soft, var(--border)); }
-.ld-name { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; }
+.ld-name { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; color: inherit; font-size: var(--fs-base); font-weight: 600; text-decoration: none; }
 .ld .os-tile { flex: none; }
 .ld-fig { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px; border-radius: var(--r, 6px); color: var(--muted); font-size: 13px; text-decoration: none; white-space: nowrap; }
-.ld-fig b { color: var(--text); font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ld-fig b { color: var(--text); font-size: var(--fs-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
 .ld-fig.is-late b { color: var(--st-danger-fg); }
 .ld-fig:hover { background: var(--row-hover, var(--surface-2)); }
 .inbox-n { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
