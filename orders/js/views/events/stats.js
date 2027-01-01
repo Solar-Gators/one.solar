@@ -13,7 +13,8 @@ import { esc, fmtDate } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { supabase } from '../../supabase.js';
-import { loadDivisionColors, divisionTone, dateWords, face } from '../../../../shared/look.js';
+import { loadDivisionColors, divisionTone, dateWords, face, figures } from '../../../../shared/look.js';
+import { pointAt } from '../../../../shared/point-card.js';
 import { peopleStats, eventsTable, groupStats, byMonth, bigEvents, BIG_EVENT, personHistory, countedEvents, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
 import { from } from '../../wayBack.js';
@@ -167,8 +168,8 @@ function personBar(r) {
   if (!r.invited) return '<span class="muted">Not invited to any</span>';
   const n = { ontime: r.cameInvited - r.lateInvited, late: r.lateInvited, excused: r.excused, missed: r.missed };
   const parts = PARTS.filter(([k]) => n[k]);
-  return `<span class="ev-each"><span class="ev-each-bar" role="img" aria-label="${parts.map(([k, words]) => `${n[k]} ${words}`).join(', ')}">${
-    parts.map(([k, words]) => `<i class="is-${k}" style="flex-grow:${n[k]}" title="${n[k]} ${words}">${n[k]}</i>`).join('')}</span><b>${r.rate === null ? '' : pct(r.rate)}</b></span>`;
+  return `<span class="ev-each"><b>${r.rate === null ? '' : pct(r.rate)}</b><span class="ev-each-bar" role="img" aria-label="${parts.map(([k, words]) => `${n[k]} ${words}`).join(', ')}">${
+    parts.map(([k, words]) => `<i class="is-${k}" style="flex-grow:${n[k]}">${n[k]}</i>`).join('')}</span></span>`;
 }
 const PARTS_KEY = `<p class="ev-parts-key" aria-hidden="true">${PARTS.map(([k, words]) => `<span><i class="is-${k}"></i>${words}</span>`).join('')}</p>`;
 
@@ -185,15 +186,13 @@ function eventsChart(rows) {
   const best = list.reduce((a, z) => (z.rate > a.rate ? z : a)), worst = list.reduce((a, z) => (z.rate <= a.rate ? z : a));
   const came = list.reduce((s, r) => s + r.came, 0), invited = list.reduce((s, r) => s + r.invited, 0);
   const month = (r) => teamDay(r.event.starts_at).slice(0, 7);
-  const said = (r) => `<a href="${eventHref(r.event.id)}"${from('Attendance stats')}>${esc(r.event.title)}</a>, ${shortDay(r.event.starts_at)} (${pct(r.rate)})`;
   return `<section class="card ev-time" data-time><header><h2>${pct(came / invited)} of the people invited came</h2>
       <span class="muted">to the ${rows.length > list.length ? 'last ' : ''}${list.length} events for ${BIG_EVENT} people or more</span>
       <p class="ev-parts-key" aria-hidden="true"><span><i class="is-ontime"></i>came</span><span><i class="is-excused"></i>invited</span></p></header>
-    <ol class="ev-time-bars">${list.map((r, i) => `<li>${r === best || (r === worst && best.rate !== worst.rate) ? `<b>${pct(r.rate)}</b>` : ''}
-      <a href="${eventHref(r.event.id)}"${from('Attendance stats')} style="--h:${((r.invited / most) * 100).toFixed(1)}" title="${esc(`${r.event.title}, ${shortDay(r.event.starts_at)}: ${r.came} of ${r.invited} came`)}"
+    <ol class="ev-time-bars">${list.map((r, i) => `<li>${r === best || (r === worst && best.rate !== worst.rate) ? `<b><small>${r === best ? 'Best' : 'Lowest'}</small>${pct(r.rate)}</b>` : ''}
+      <a href="${eventHref(r.event.id)}"${from('Attendance stats')} style="--h:${((r.invited / most) * 100).toFixed(1)}"${pointAt([r.event.title, shortDay(r.event.starts_at), `${pct(r.rate)} came, ${r.came} of ${r.invited}`], { side: 'right' })}
         aria-label="${esc(`${r.event.title}, ${shortDay(r.event.starts_at)}: ${r.came} of ${r.invited} came, ${pct(r.rate)}`)}"><i style="height:${(r.rate * 100).toFixed(1)}%"></i></a>
-      <span aria-hidden="true">${i && month(list[i - 1]) === month(r) ? '' : new Date(`${month(r)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' })}</span></li>`).join('')}</ol>
-    ${best.rate !== worst.rate ? `<p class="muted small">Best: ${said(best)}. Lowest: ${said(worst)}.</p>` : ''}</section>`;
+      <span aria-hidden="true">${i && month(list[i - 1]) === month(r) ? '' : new Date(`${month(r)}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'short' })}</span></li>`).join('')}</ol></section>`;
 }
 
 /** Each division's tone, the one Chief Engineers chose; one without gets a tone no other has, or gray. The same whatever is filtered. */
@@ -253,8 +252,8 @@ export async function renderEventStats(el, ctx) {
       const path = pts.map((p) => `${p.x.toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
       return `<g class="pie-${tone(d)}"><polyline class="is-edge" points="${path}"></polyline><polyline points="${path}"></polyline>${pts.map((p) => {
         const says = `${d.name}, ${label(p.m.month)}: ${pct(p.v)}`;
-        return `<a href="${esc(addressOf({ ...f, from: p.m.from, to: p.m.to }, 'events'))}"${from('Attendance stats')} aria-label="${esc(says)}"><title>${esc(says)}. Click for that month's events.</title>
-          <circle class="is-hit" cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"></circle><circle cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"></circle></a>`;
+        return `<a href="${esc(addressOf({ ...f, from: p.m.from, to: p.m.to }, 'events'))}"${from('Attendance stats')} aria-label="${esc(says)}"${pointAt([pct(p.v), `${d.name}, ${label(p.m.month)}`])}>
+          <circle class="is-hit" cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="14"></circle><circle data-point-anchor cx="${p.x.toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4.5"></circle></a>`;
       }).join('')}</g>`;
     };
     box.innerHTML = `<section class="card ev-trend"><h2>Average rate by month</h2><svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Average attendance rate by month, one line per division">
@@ -296,7 +295,10 @@ export async function renderEventStats(el, ctx) {
         { key: 'turnout', label: 'Turnout', head: 'Came', at: 2.5, value: (r) => r.turnout, html: (r) => share(r.cameInvited, r.invited, r.turnout), export: (r) => (r.turnout === null ? '' : Math.round(r.turnout * 100)) },
         { key: 'groups', label: 'By division', extra: 'By division', value: (r) => r.groups.filter((g) => g.kind === 'division' && g.invited).map((g) => `${g.name} ${g.came}/${g.invited}`).join(', ') },
       ], rows, { name: 'attendance-events', empty: 'No events match these filters.', onRow: (r) => eventHref(r.event.id) });
-      out.insertAdjacentHTML('afterbegin', `<p class="muted small ev-note">${rows.length} event${rows.length === 1 ? '' : 's'}${avg.length ? `; average turnout ${pct(avg.reduce((s, r) => s + r.turnout, 0) / avg.length)}, ${Math.round(rows.reduce((s, r) => s + r.came, 0) / rows.length)} people on average` : ''}. Turnout: invited people who came, out of everyone invited.</p>`);
+      out.insertAdjacentHTML('afterbegin', `${figures([{ label: 'Events', value: rows.length },
+        avg.length && { label: 'Average turnout', value: pct(avg.reduce((s, r) => s + r.turnout, 0) / avg.length) },
+        avg.length && { label: 'People on average', value: Math.round(rows.reduce((s, r) => s + r.came, 0) / rows.length) }], { small: true })}
+        <p class="muted small ev-note">Turnout: invited people who came, out of everyone invited.</p>`);
     } else {
       // the filter's own division or subsystem: someone in two of them shouldn't add a row for the other
       const wanted = (by) => groupStats(data, opts, by, opts.threshold).filter((g) => !f[by] || (g.id || 'none') === f[by]);
