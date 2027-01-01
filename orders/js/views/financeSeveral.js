@@ -65,7 +65,7 @@ async function plan(what, list, s) {
 }
 
 /** what: step, category, org or receipt. clear(): untick them, once it's done. */
-export async function runSeveral(what, list, s, clear) {
+export async function runSeveral(what, list, s, clear = () => {}) {
   if (!list.length) return;
   const finish = async ({ says, out }, undo) => {
     clear();

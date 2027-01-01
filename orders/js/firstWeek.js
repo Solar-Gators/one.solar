@@ -43,7 +43,7 @@ const LISTS = {
   ],
   treasurer: [
     'Order approved requests from the [Queue]({orders/#/treasurer}), and mark each one ordered with its ticket number.',
-    'Somebody paid for something themself? Once the department has paid them, mark it under Owed to people in [Finances]({finances/#/finances/purchases}).',
+    'Somebody paid for something themself? Once the department has paid them, mark it under Owed to people in the [Queue]({orders/#/treasurer?show=owed}).',
     'Keep [Finances]({finances/}) up to date: steps, budgets, and purchases made outside the site.',
   ],
   coordinator: [

@@ -2609,12 +2609,22 @@
   "returns": "numeric",
   "anon": false
  },
+ "order_waits_for": {
+  "args": "p_step text, p_ledger jsonb",
+  "returns": "text",
+  "anon": false
+ },
  "orders_link_subsystem": {
   "args": "p_choice text, p_subsystem uuid",
   "returns": "bigint",
   "anon": false
  },
  "orders_subsystem_links": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "orders_to_do": {
   "args": "",
   "returns": "jsonb",
   "anon": false

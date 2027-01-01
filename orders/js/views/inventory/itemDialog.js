@@ -145,7 +145,9 @@ export async function editItemDialog(b, id) {
           f.dataset.removed = '1';
           f.requestSubmit();
         } catch (err) {
-          f.querySelector('.inv-dialog-error').innerHTML = errorBox(err);
+          const said = f.querySelector('.inv-dialog-error');
+          said.innerHTML = errorBox(err);
+          said.scrollIntoView({ block: 'nearest' });
           remove.disabled = false;
         }
       });

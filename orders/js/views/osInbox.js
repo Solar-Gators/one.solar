@@ -10,6 +10,7 @@ import { auth } from '../auth.js';
 import { supabase } from '../supabase.js';
 import { esc, fmtDate, fmtMoney, plainText, errorBox, askText } from '../ui.js';
 import { updateRows } from '../updateRows.js';
+import { quickButton } from '../viewBar.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../easyMoves.js';
 import { ev } from '../events/api.js';
 import { appUrl } from '../../../shared/onesolar.js';
@@ -122,7 +123,7 @@ export async function renderOsInbox(el, { params }) {
   const near = updates ? null : readNear(supabase, auth.user.id);
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
   const lines = waiting.filter((r) => safeHref(r.href));
-  const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true })).rows;
+  const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true, addsPurchases: auth.can('finances.edit') })).rows;
   const tip = !updates && tipDue();
   if (!failedWait) setInboxCount(todo.length);
   // an update: the dot marks one you haven't read; everything about one thing is one row, and counts as one
@@ -153,7 +154,7 @@ export async function renderOsInbox(el, { params }) {
     const shown = visible();
     picked = Math.min(picked, Math.max(shown.length - 1, 0));
     const sel = shown[picked];
-    const chip = (key, label, n) => `<button type="button" class="os-chip" data-filter="${esc(key)}" aria-pressed="${filter === key}">${esc(label)}${n ? ` <span class="os-chip-n">${n}</span>` : ''}</button>`;
+    const chip = (key, label, n) => quickButton(label, { n: n || undefined, on: filter === key, attrs: `data-filter="${esc(key)}"`, cls: 'os-chip' });
     el.innerHTML = `
       <div class="page-header"><div><h1>Inbox</h1></div></div>
       <nav class="page-tabs" aria-label="Inbox">${tabs()}</nav>
@@ -180,7 +181,7 @@ export async function renderOsInbox(el, { params }) {
   const things = updates ? rows.filter((r) => r.single && r.thing.id).slice(0, 30) : [];
   if (things.length) {
     const asked = things.map((r) => ({ app: r.app, kind: r.href.startsWith('orders/') ? 'request' : 'item', title: r.title, note: '', href: r.href.split('?')[0] }));
-    waitingRows(supabase, auth.user.id, asked, readNear(supabase, auth.user.id), { moves: (keys) => easyMoves(rpc, { keys }), steps: true }).then(({ rows: found }) => {
+    waitingRows(supabase, auth.user.id, asked, readNear(supabase, auth.user.id), { moves: (keys) => easyMoves(rpc, { keys }), steps: true, addsPurchases: auth.can('finances.edit') }).then(({ rows: found }) => {
       for (const r of things) r.about = found.find((x) => x.href === r.href.split('?')[0]);
       const panel = el.querySelector('.os-inbox-preview');
       if (panel && !panel.contains(document.activeElement)) draw();

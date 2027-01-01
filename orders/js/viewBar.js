@@ -1,14 +1,17 @@
 /**
- * The one row above a list or a board: quick buttons, search, and one "View ▾" button with everything else that changes what
- * the page shows. The button names what is on ("View: Monday check-in", "View: only mine, 2 filters").
+ * The one row above a list or a board: on the left the quick buttons and the count, on the right search and one "View ▾" button
+ * with everything else that changes what the page shows. The button names what is on ("View: Monday check-in", "View: only mine, 2 filters").
  * Every list has it through listBar.js; Board, List, Backlog and Calendar in Workbench through workBar (views/projects/kit.js).
  *
- *   el.innerHTML = viewBar({ quickHtml, searchHtml, words: ['only mine'], parts: [['Show only', html], ['How it looks', html]] });
+ *   el.innerHTML = viewBar({ quickHtml, leftHtml, searchHtml, words: ['only mine'], parts: [['Show only', html], ['How it looks', html]] });
  *   bindViewBar(el.querySelector('.view-bar'));
  *   sayView(bar, words)      after a choice that doesn't draw the bar again
  *
+ * The quick buttons are quickButton() everywhere, also where there is no row (Inbox, CE Scope Map): one look, .quick-btn in
+ * shared/onesolar.css.
+ *
  * key: a page that draws itself again after each choice keeps the panel open for the next one, with the cursor where it was.
- * wide: two columns. attrs, cls: on the row. afterHtml: after the button (what a list has beside its filters, the count).
+ * wide: two columns. attrs, cls: on the row. leftHtml: after the quick buttons (the count, the filters in use). afterHtml: after the View button.
  * On phones shared/filter-sheet.js takes the same row apart: one Filter button, and the rest opens from the bottom.
  */
 import { esc } from './ui.js';
@@ -23,18 +26,25 @@ const hint = (words) => (words.length ? `This page is changed by: ${words.join('
 /** "2 filters" */
 export const filtersOn = (n) => (n ? [`${n} filter${n === 1 ? '' : 's'}`] : []);
 
+/**
+ * A button that filters a list in one press; on = pressed. n: how many it finds (left out when it isn't known), mark: a class on
+ * that number (is-late, is-zero), icon: html, attrs: its data-attributes, cls: what the page calls it.
+ */
+export const quickButton = (words, { n, on = false, attrs = '', cls = '', mark = '', icon = '', title = '' } = {}) =>
+  `<button type="button" class="quick-btn${cls ? ` ${cls}` : ''}" ${attrs} aria-pressed="${!!on}"${title ? ` title="${esc(title)}"` : ''}>${icon}${esc(words)}${n === undefined || n === null ? '' : ` <b${mark ? ` class="${mark}"` : ''}>${n}</b>`}</button>`;
+
 /** A control in the panel, with its name before it. */
 export const viewField = (name, controlHtml) => `<label><span>${esc(name)}</span>${controlHtml}</label>`;
 /** Less-used actions, as links: [[data-attribute, label], …] (empty ones are left out). */
 export const viewLinks = (items) => (items.some(Boolean) ? `<div class="view-links">${items.filter(Boolean).map(([attr, l]) => `<button type="button" ${attr}>${l}</button>`).join('')}</div>` : '');
 
-export function viewBar({ key = '', cls = '', attrs = '', quickHtml = '', searchHtml, words = [], parts, wide = false, afterHtml = '' }) {
+export function viewBar({ key = '', cls = '', attrs = '', quickHtml = '', leftHtml = '', searchHtml, words = [], parts, wide = false, afterHtml = '' }) {
   const shown = parts.filter((p) => p?.[1]);
   if (key && !keep) {   // the page draws itself again by itself (its data came in) while the panel is open: it stays open
     const now = [...document.querySelectorAll('.view-menu[open]')].find((m) => m.dataset.viewMenu === key && !m.closest('.fs-body'));
     if (now) keep = { key, n: [...now.querySelectorAll(`.view-panel :is(${CONTROLS})`)].indexOf(document.activeElement) };
   }
-  return `<div class="view-bar${cls ? ` ${cls}` : ''}" ${attrs}>${quickHtml}${searchHtml}
+  return `<div class="view-bar${cls ? ` ${cls}` : ''}" ${attrs}>${quickHtml || leftHtml ? `<div class="view-left">${quickHtml}${leftHtml}</div>` : ''}${searchHtml}
     ${shown.length ? `<details class="view-menu" data-view-menu="${esc(key)}"${keep && keep.key === key ? ' open' : ''}><summary class="btn btn-sm${words.length ? ' is-on' : ''}" title="${esc(hint(words))}">${label(words)}</summary>
       <div class="view-panel${wide ? ' is-wide' : ''}">${shown.map(([name, html]) => `<div class="view-part"><p>${esc(name)}</p>${html}</div>`).join('')}</div></details>` : ''}${afterHtml}</div>`;
 }

@@ -236,7 +236,7 @@ Read: only through functions
 - `ai_takes(p jsonb)` → jsonb · 173:192
 - `ai_team_only()` → bool · 177:7
 - `ai_telling_words(p text)` → TABLE(n int, word text, look text) · 186:44
-- `ai_to_buy()` → jsonb · 184:251
+- `ai_to_buy()` → jsonb · 194:37
 - `ai_tool_may(t jsonb)` → bool · 184:138 · needs `request.order` / `request.review`
 - `ai_tools()` → jsonb · 183:86 · 133's, without the tools that would refuse this person whatever they ask ("permissions" and "may" in ai_catal…
 - `ai_treasurer_line(request uuid)` → jsonb · 176:563 · needs `request.order`

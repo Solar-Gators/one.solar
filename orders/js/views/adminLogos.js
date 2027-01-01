@@ -4,6 +4,7 @@
  * database checks); on the pages themselves whoever looks after vendors, sponsors or funding can change theirs.
  */
 import { esc, errorBox, fmtDate } from '../ui.js';
+import { viewBar } from '../viewBar.js';
 import { auth } from '../auth.js';
 import { adminHeader } from './admin.js';
 import { pickDialog } from '../pickDialog.js';
@@ -42,9 +43,9 @@ export async function renderAdminLogos(el) {
   }
 
   el.innerHTML = `${head}<section class="card logo-admin">
-      <div class="list-bar"><input type="search" data-q placeholder="Search names" aria-label="Search names">
-        <div class="segmented" role="group" aria-label="Which names">${[['', 'All'], ['1', 'No picture yet']].map(([v, l]) => `<button type="button" data-bare="${v}">${l}</button>`).join('')}</div>
-        <span class="muted small" role="status" data-count></span></div>
+      ${viewBar({ quickHtml: `<div class="segmented" role="group" aria-label="Which names">${[['', 'All'], ['1', 'No picture yet']].map(([v, l]) => `<button type="button" data-bare="${v}">${l}</button>`).join('')}</div>`,
+        leftHtml: '<span class="muted small" role="status" data-count></span>',
+        searchHtml: '<input type="search" data-q placeholder="Search names" aria-label="Search names">', parts: [] })}
       <div class="table-wrap flat"><table class="table stack-mobile"><thead><tr><th>Name</th><th>Also written as</th><th>Shown for</th><th>Last changed</th><th><span class="sr-only">Change</span></th></tr></thead><tbody></tbody></table></div>
     </section>`;
   const body = el.querySelector('tbody');

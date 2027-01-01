@@ -189,7 +189,7 @@ async function loadInbox() {
   const near = readNear(sb, me.user.id);
   const { data, error } = await sb.rpc('my_inbox', {});
   inboxFailed = didNotLoad(error);
-  const { rows, requests } = await waitingRows(sb, me.user.id, !error && Array.isArray(data) ? data.filter((r) => safeHref(r.href)) : [], near, { moves: (keys) => easyMoves(rpc, { keys }) });
+  const { rows, requests } = await waitingRows(sb, me.user.id, !error && Array.isArray(data) ? data.filter((r) => safeHref(r.href)) : [], near, { moves: (keys) => easyMoves(rpc, { keys }), addsPurchases: me.perms.has('finances.edit') });
   mineOpen = requests;
   if (!error && Array.isArray(data)) inbox = rows;
 }
@@ -1115,6 +1115,7 @@ function openCardDialog(id) {
     if (problem) {
       err.textContent = problem;
       err.hidden = false;
+      err.scrollIntoView({ block: 'nearest' });
       return;
     }
     const icon = f('#cd-icon').value.trim() || '🔗';

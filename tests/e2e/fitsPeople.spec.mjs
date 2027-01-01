@@ -143,7 +143,7 @@ test('fits: People', async ({ page }) => {
   const lead = NAMES[0], member = NAMES[2];
   await each(page, [
     ['people-admin', '/people/#/people', '[data-user]'],
-    ['people-admin-az', '/people/#/people', '[data-user]', () => page.click('[data-view="az"]')],
+    ['people-admin-az', '/people/#/people?view=az', '[data-user]'],
     ['people-admin-edit', '/people/#/people', '[data-user]', async () => { await page.locator('[data-edit]').first().click(); await expect(page.locator('.ppl-panel')).toBeVisible(); }, { menus: false, window: true }],
     ['person-admin', `/people/#/people/${id[NAMES[12]]}`, '#app h1'],
     ['person-me', `/people/#/people/${id[ME.name]}`, '#app h1'],
@@ -184,7 +184,7 @@ test('fits: Evals', async ({ page }) => {
   const at = (h) => `/evals/?fake#/${h}`;
   await each(page, [
     ['evals-list', at('evals'), '#main .tb'],
-    ['evals-writing', at(`evals/${evalId(206)}`), '#main .ev-top', null, paper],
+    ['evals-writing', at(`evals/${evalId(206)}`), '#main .ev-write', null, paper],
     ['evals-finished', at(`evals/${evalId(207)}`), '#main .ev-top', null, paper],
     ['evals-self-read', at(`evals/${evalId(107)}`), '#main .ev-top'],
     ['evals-summary', at('summary'), '#main .tb', null, wide],
@@ -201,7 +201,7 @@ test('fits: Evals', async ({ page }) => {
   await become(page, shared);
   await each(page, [['evals-member-list', at('evals'), '#main .tb'], ['evals-letter', at(`evals/${evalId(212)}`), '.ev-letter', null, paper], ['evals-member-forms', at('rubrics/master'), '#main .tb', null, paper]]);
   await become(page, NAMES[2]);
-  await each(page, [['evals-self-list', at('evals'), '#main .tb'], ['evals-self-writing', at(`evals/${evalId(102)}`), '.ev-letter']]);
+  await each(page, [['evals-self-list', at('evals'), '#main .tb'], ['evals-self-writing', at(`evals/${evalId(102)}`), '#main .ev-write']]);
   await become(page, NAMES[20]);
   await each(page, [['evals-lead-list', at('evals'), '#main .tb'], ['evals-new-list', at('evals'), '#main .tb']]);
 });

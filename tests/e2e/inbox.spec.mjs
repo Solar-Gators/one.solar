@@ -94,9 +94,30 @@ test('orders on the way: the line on Today says how many are from earlier season
   await expect(wait).toContainText('5 from earlier seasons');
   await expect(page.locator('#inbox .os-next')).toContainText('to order');   // waiting for a delivery is never the thing to start on
   await wait.click();
-  await expect(page.locator('#awaiting')).toContainText('On the way 8, $0.00 · 5 from earlier seasons');
+  await expect(page.locator('#awaiting')).toContainText('On the way $0.00 · 5 from earlier seasons');
+  await expect(page.locator('.oj-quick button', { hasText: 'On the way' })).toHaveText('On the way 8');
   await expect(page.getByRole('heading', { name: 'On the way' })).toBeInViewport();
   await expect(page.locator('h1')).not.toBeInViewport();
   await expect(page).toHaveURL(/#\/treasurer$/);   // a reload starts at the top again
+  expect(problems).toEqual([]);
+});
+
+test('only purchases added in Finances to order: Today and the Inbox say so to who changes Finances, and nothing to who may not see it (194)', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia-own@ufl.edu', password: 'fake-only-today-pass-1' }, ['member', 'treasurer']);
+  const q = (text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
+  await q('delete from finance_purchases');
+  await q('delete from requests');
+  await q(`insert into finance_purchases (season, description, dept_status) select value ->> 'season', 'Glue run', 'to_submit' from app_settings where key = 'general'`);
+  for (const at of ['/', '/inbox/']) {
+    await open(page, at, 'main');
+    await expect(page.locator('main')).toContainText('1 purchase to order');
+  }
+  await q(`delete from role_permissions where role = 'treasurer' and permission in ('finances.view', 'finances.edit')`);
+  await open(page, '/', '#inbox');
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#inbox')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/purchase|to order/);
   expect(problems).toEqual([]);
 });

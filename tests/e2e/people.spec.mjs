@@ -52,13 +52,15 @@ test('People: one list, what each kind of person can do on it, and Edit saves ev
   await expect(row('Ann Early')).not.toContainText('Member');
   for (const s of ['[data-edit]', '.ppl-need', '#people-filter', '.page-header .head-more']) await expect(page.locator(s)).toHaveCount(0);
   await expect(row('Gil Guest')).toHaveCount(0);
+  await page.locator('.view-menu > summary').click();
   await page.selectOption('[data-f="subsystem"]', { label: 'Aero' });
   await expect(page.locator('[data-user]')).toHaveCount(2);
   await expect(page).toHaveURL(/subsystem=/);
   await page.reload();
   await expect(page.locator('[data-user]')).toHaveCount(2);
   await page.click('[data-clear]');
-  await page.click('[data-view="az"]');
+  await page.locator('.view-menu > summary').click();
+  await page.selectOption('[data-order]', 'az');
   await expect(page.locator('[data-user]').first()).toContainText('Ann Early');
   await page.goto('about:blank');
   await page.goto('/people/#/people?show=waiting');   // an address meant for someone else shows nothing more

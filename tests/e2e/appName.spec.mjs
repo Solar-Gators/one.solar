@@ -24,7 +24,7 @@ async function team(page) {
 /** A page of an app is open: every one is made long, so there is a place on it to come back to. */
 async function openLong(page, path) {
   await page.goto('about:blank');
-  await open(page, path, path.startsWith('/sgaa') ? '#main h1, #main h2' : path.startsWith('/evals') ? 'body.os-framed #main .tb' : 'body.os-framed #app h1');
+  await open(page, path, path.startsWith('/sgaa') ? '#main h1, #main h2' : path.startsWith('/evals') ? 'body.os-framed #main :is(.tb, .ev-write)' : 'body.os-framed #app h1');
   await page.addStyleTag({ content: 'main { min-height: 3000px !important; }' });
   await page.evaluate(() => { window.sameLoad = true; });
 }

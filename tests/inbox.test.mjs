@@ -75,7 +75,7 @@ await test('queues go to whoever works them: approvals to a Chief Engineer, orde
   const ceRows = (await by(ce, 'my_inbox')).filter((r) => r.kind === 'queue');
   assert.deepEqual(titles(ceRows), ['1 request to approve']);
   const tRows = (await by(treasurer, 'my_inbox')).filter((r) => r.kind === 'queue');
-  assert.ok(titles(tRows).includes('1 approved request to order'));
+  assert.ok(titles(tRows).includes('1 request to order'));
   assert.equal((await by(member, 'my_inbox')).filter((r) => r.kind === 'queue').length, 0);
 });
 

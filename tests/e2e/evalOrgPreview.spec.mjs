@@ -92,6 +92,8 @@ test.describe('eval divisions and the member preview', () => {
       .toEqual([{ division: 'Aero / Structures', subsystem: 'Body' }]);
 
     // changed at the top of the form: Other, typed in
+    await expect(page.locator('#evPicked')).toContainText('Aero / Structures, Body');
+    await page.getByRole('button', { name: 'Change' }).click();
     await page.locator('.qa [data-org="div"]').selectOption({ label: 'Other (not listed)…' });
     await page.locator('.qa [data-org="divOther"]').fill('Business');
     await expect.poll(async () => (await sql(page, `select division from evals where kind = 'self' and member_name = $1`, [MEMBER.name]))[0].division).toBe('Business');

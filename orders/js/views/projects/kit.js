@@ -299,7 +299,9 @@ export function formDialog({ title, body, submit = 'Save', cancel = '', onSubmit
       } catch (err) {
         btn.disabled = false;
         if (err?.stay) return void (btn.textContent === 'Saving…' && (btn.textContent = label));   // the dialog showed something (a preview) and waits for a second press
-        form.querySelector('.pm-dialog-error').innerHTML = errorBox(err);
+        const said = form.querySelector('.pm-dialog-error');
+        said.innerHTML = errorBox(err);
+        said.scrollIntoView({ block: 'nearest' });   // the button is always in view, the top may not be
         btn.textContent = label;
       }
     };

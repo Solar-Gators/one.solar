@@ -6,6 +6,7 @@
  */
 import { supabase } from '../supabase.js';
 import { esc, fmtDateTime, errorBox } from '../ui.js';
+import { quickButton } from '../viewBar.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { toast } from '../../../shared/toast.js';
 
@@ -31,7 +32,7 @@ export async function renderOsDeleted(el, { rerender }) {
   const rows = unwrap(await supabase.rpc('os_recently_deleted', {})) || [];
   const apps = [...new Set(rows.map((r) => r.app))];
   const shown = rows.filter((r) => filter === 'all' || r.app === filter);
-  const chip = (key, label, n) => `<button type="button" class="os-chip" data-filter="${esc(key)}" aria-pressed="${filter === key}">${esc(label)}${n ? ` <span class="os-chip-n">${n}</span>` : ''}</button>`;
+  const chip = (key, label, n) => quickButton(label, { n: n || undefined, on: filter === key, attrs: `data-filter="${esc(key)}"`, cls: 'os-chip' });
   el.innerHTML = `
     <span hidden data-crumb="Recently deleted"></span>
     <div class="page-header"><div><h1>Recently deleted</h1>

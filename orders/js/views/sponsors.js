@@ -35,7 +35,8 @@ import { groupSponsors, sponsorKey, tagLookalikes } from '../sponsorGroups.js';
 import { mountRecentlyDeleted } from '../recentlyDeleted.js';
 import { loadExcelJS } from '../excel.js';
 import { bindKanbanDnd } from '../kanbanDnd.js';
-import { listBar, bindListBar } from '../listBar.js';
+import { listBar, bindListBar, setListCount } from '../listBar.js';
+import { viewField } from '../viewBar.js';
 import { isInKind, stageMeans, withMeans } from '../sponsorMeans.js';
 import { from } from '../wayBack.js';
 import { loadError } from '../tryAgain.js';
@@ -211,12 +212,14 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     );
   };
 
-  // The list toolbar (listBar.js): Car and Whose sit under View; the season and the board's order stay in view.
+  // The list toolbar (listBar.js): everything sits under View, which names another season and the board's order.
   const filters = [
     ...(view.mode === 'list' ? [{ key: 'stage', label: 'Stage', all: 'Every stage', options: stages.map((s) => [s.key, s.label]) }] : []),
     ...(cars.length && !['again', 'promises'].includes(view.mode) ? [{ key: 'car', label: 'Car', all: 'Every car', options: cars.map((c) => [c, c]) }] : []),
     ...(grouped ? [] : [{ key: 'who', label: 'Whose', all: "Everyone's", options: [['mine', "I'm leading"], ['watching', "I'm watching"], ...(outreach ? [['free', "Nobody's on it yet"]] : [])] }]),
   ];
+  const otherSeason = () => (view.season === 'all' ? 'every season' : view.season === config.season ? '' : view.season);
+  const inOrder = () => (outreach && view.mode === 'board' && view.sort === 'priority' ? ['by priority'] : []);
   el.innerHTML = `
     ${takeFlash()}
     <div class="page-header">
@@ -240,15 +243,15 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
         <button type="button" role="tab" data-mode="again" aria-selected="${view.mode === 'again'}">Ask again</button>` : ''}
         ${hasPromises(config) ? `<button type="button" role="tab" data-mode="promises" aria-selected="${view.mode === 'promises'}">Promises</button>` : ''}
     </div>
-    ${listBar({ q: view.q, placeholder: view.mode === 'promises' ? 'Search promises, sponsors, people…' : 'Search names, contacts, tags, notes…', searchAttr: 'id="sp-q" data-list-q', filters, values: view, extra: `
-      ${grouped ? '' : `<select id="sp-season" class="list-bar-select" aria-label="Season">
+    ${listBar({ q: view.q, placeholder: view.mode === 'promises' ? 'Search promises, sponsors, people…' : 'Search names, contacts, tags, notes…', searchAttr: 'id="sp-q" data-list-q', filters, values: view, also: inOrder(),
+      season: grouped ? null : { name: otherSeason(), html: `<select id="sp-season" aria-label="Season">
         ${view.mode === 'list' ? `<option value="all" ${view.season === 'all' ? 'selected' : ''}>Every season</option>` : ''}
         ${seasons.map((s) => `<option value="${esc(s)}" ${s === view.season ? 'selected' : ''}>${esc(s)}</option>`).join('')}
-      </select>`}
-      ${outreach && view.mode === 'board' ? `<select id="sp-sort" class="list-bar-select" aria-label="Order">
+      </select>` },
+      look: outreach && view.mode === 'board' ? viewField('Order', `<select id="sp-sort" aria-label="Order">
         <option value="">As arranged</option>
         <option value="priority" ${view.sort === 'priority' ? 'selected' : ''}>By priority</option>
-      </select>` : ''}` })}
+      </select>`) : '' })}
     <div id="sp-errors"></div>
     <div id="sp-body"></div>
     ${canEdit() ? '<div id="sp-deleted"></div>' : ''}`;
@@ -342,6 +345,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
   const drawBoard = () => {
     const shown = cards.filter(matches);
     const fresh = freshSeason();
+    setListCount(el, shown.length, shown.length, shown.length === 1 ? 'sponsor' : 'sponsors');
     body.innerHTML = `${fresh}${followNow(shown)}${moneyLine(shown)}<div class="kanban sp-kanban">${stages
       .map((s) => {
         const list = shown.filter((c) => c.stage === s.key).sort(byOrder);
@@ -568,11 +572,15 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     if (e.target.dataset.move) return move(e.target.dataset.move, e.target.value);
     if (e.target.id === 'sp-season') {
       view.season = e.target.value;
+      e.target.closest('details').open = false;
+      say(otherSeason());
       keepAddress();
       return draw();
     }
     if (e.target.id === 'sp-sort') {
       view.sort = e.target.value;
+      e.target.closest('details').open = false;
+      say();
       return draw();
     }
     if (e.target.dataset.ask) {
@@ -597,7 +605,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     const q = new URLSearchParams(Object.fromEntries(['stage', 'season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])));
     history.replaceState(history.state, '', view.stage ? `#/sponsors?${q}` : '#/sponsors');
   };
-  bindListBar(el, { filters, values: view, onChange: () => (keepAddress(), draw()) });
+  const say = bindListBar(el, { filters, values: view, also: inOrder, onChange: () => (keepAddress(), draw()) });
   el.querySelector('#sp-q').addEventListener('input', (e) => {
     view.q = e.target.value;
     keepAddress();

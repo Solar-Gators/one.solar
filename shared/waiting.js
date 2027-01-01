@@ -60,8 +60,9 @@ async function waitFor(db, me, ids) {
 /**
  * The lines with what is around them, in order. inbox: the answer of my_inbox(); near: readNear(), started at the same time;
  * moves(keys): what can be done with my items in one press (easyMoves). steps: also their checklists (r.steps), for a page that shows them.
+ * addsPurchases: they change Finances, so the Treasurer's count has the purchases added there too.
  */
-export async function waitingRows(db, me, inbox, near, { moves, steps = false } = {}) {
+export async function waitingRows(db, me, inbox, near, { moves, steps = false, addsPurchases = false } = {}) {
   const lines = inbox.map((r) => ({ ...r }));
   const [items, mine] = await near;
   const byKey = new Map(items.map((i) => [i.key, i]));
@@ -77,7 +78,7 @@ export async function waitingRows(db, me, inbox, near, { moves, steps = false } 
     others.length ? quiet(list(db.from('requests').select(REQUEST).in('request_number', others)), []) : [],
     (mine || []).some((r) => r.status === 'Submitted') || others.length ? quiet(Promise.resolve(db.rpc('requests_waiting', {})).then(({ data }) => data || {}), {}) : {},
     steps && own.length ? quiet(list(db.from('pm_checklist').select('item_id, text, done').in('item_id', own.map((i) => i.id)).order('sort').order('id')), []) : [],
-    lines.some(isToBuy) ? quiet(toBuy(db), null) : null,
+    lines.some(isToBuy) ? quiet(toBuy(db, { own: addsPurchases }), null) : null,
   ]);
   const all = [...(mine || []), ...asked];
   const who = [...new Set(all.flatMap((r) => approverIds(r, standing[r.id])).concat(all.map((r) => r.created_by)).filter(Boolean))];

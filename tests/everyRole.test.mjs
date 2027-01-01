@@ -73,6 +73,7 @@ const FOR_EVERYONE = new Set([
   'ai_begin', 'ai_run', 'ai_end', 'ai_spending',                              // "not connected", or an empty table
   'ai_season',                                                                // the season, from the public settings
   'order_line_total',                                                         // a quantity times a price, rounded
+  'order_waits_for',                                                          // one word for a step, by the list of steps it is given
   'ai_around', 'ai_cut', 'ai_line_field', 'ai_shows', 'ai_url',               // the same: a text, a yes or no, the site's address
   'ai_may',                                                                   // the caller's own rights against the description it is given: an empty one asks for nothing
   'aix_gw_done', 'aix_gw_top',                                                // what they are given, with the site's address

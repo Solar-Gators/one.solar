@@ -286,7 +286,7 @@ test('an evaluation: words that were not saved come back after a reload or an en
   await expect(page.locator('#saveState')).toContainText('No answer from one.solar. Trying again');
   await page.reload();
   await expect(area).toHaveValue('Alpha');
-  await expect(page.locator('#saveState')).toHaveText('· All changes saved');
+  await expect(page.locator('#saveState')).toHaveText('All changes saved');
   expect(await inDatabase('Alpha')).toBe(true);
   expect(await kept()).toBe(0);   // gone once it's saved
 

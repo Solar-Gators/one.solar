@@ -171,8 +171,8 @@ changes go through a PR. Keep that file up to date when you learn something the 
   app ([`shared/toast.js`](shared/toast.js), `toast(message, 'ok' | 'bad', { undo })`; Orders' `setFlash` shows one
   on the next page). Deleting a sponsor card, a purchase or a funding source happens at once, with **Undo** on the
   toast (it restores from Recently deleted, 047) instead of an "are you sure?" box.
-- **One list toolbar.** Lists have the same bar: search, one **Filter ▾** menu, the filters in use as chips (× takes
-  one off), and the count on the right ([`orders/js/listBar.js`](orders/js/listBar.js)). It is on Orders → Requests and Archive,
+- **One list toolbar.** Lists have the same bar: on the left quick buttons, the count and the filters in use as chips (× takes
+  one off), on the right search and one **View ▾** button with the rest ([`orders/js/listBar.js`](orders/js/listBar.js)). It is on Orders → Requests and Archive,
   Finances → Purchases, Sponsors and Events → All events (Projects keeps its own filter bar with saved views). Most
   lists remember their filters in this browser; Inventory → Items keeps them in the address, so a filtered list can be shared.
 - **Peek.** On Orders → Requests, the Queue (To approve, To order) and Inventory → Items, a click on a row opens it in a panel beside the list
