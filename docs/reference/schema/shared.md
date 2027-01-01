@@ -108,7 +108,7 @@ Read: only through functions
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_form_subsystem()` → text · 179:359
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
-- `my_inbox_075()` → jsonb · 172:387 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
+- `my_inbox_075()` → jsonb · 172:387, changed later · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
@@ -126,8 +126,8 @@ Read: only through functions
 - `my_site_inbox()` → jsonb · 199:93 · needs `site.admin`
 - `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
 - `my_updates()` → jsonb · 167:102
-- `my_updates_116()` → jsonb · 116:302
-- `my_updates_read(ids text[])` → void · 113:254
+- `my_updates_116()` → jsonb · 116:302, changed later
+- `my_updates_read(ids text[])` → void · 113:254, changed later
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
@@ -147,7 +147,7 @@ Read: only through functions
 - `os_pictures_back(new text, old text)` → text · 161:137
 - `os_plain_text(text text)` → text · 161:152 · 100's, pictures as words first
 - `os_put_back_blocked(kind text, label text, season text, snapshot jsonb, children jsonb)` → text · 192:157
-- `os_recently_deleted()` → jsonb · 107:594
+- `os_recently_deleted()` → jsonb · 107:594, changed later
 - `os_ref_visible(kind text, ref uuid)` → bool · 099:256
 - `os_save_once(once uuid, what text, p jsonb)` → jsonb · 145:24
 - `os_stopped_inbox()` → jsonb · 199:71 · needs `site.admin`
@@ -231,7 +231,7 @@ Read: only through functions
 - `push_wanted(user uuid, event text)` → bool · 189:134
 - `push_when(from timestamptz, to timestamptz, tz text)` → text · 189:110
 - `push_why_not(o notification_outbox)` → text · 190:70
-- `restore_deleted_record_047(id bigint)` → jsonb · 047:188
+- `restore_deleted_record_047(id bigint)` → jsonb · 047:188, changed later
 - `restore_deleted_record_096(id bigint)` → jsonb · 147:74 · needs `Space role: delete` · Putting a deleted event back (096).
 - `restore_deleted_record_107(id bigint)` → jsonb · 107:565 · needs `seasons.manage`
 - `restore_deleted_record_111(id bigint)` → jsonb · 111:198

@@ -149,7 +149,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
 - `team_limit(p text)` → int · 192:319
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
-- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` / `evals.templates` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
+- `update_settings(key text, value jsonb)` → void · 106:151, changed later · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` / `evals.templates` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
 - `validate_first_week(p jsonb)` → void · 191:16
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
@@ -188,7 +188,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_settings_hash()` → text · 146:224
 - `os_role_title(role text, sub uuid)` → text · 110:20
 - `permission_matrix()` → jsonb · 008:244 · The permission grid as { role: [permissions] } — used for history and restore.
-- `person_details_expire()` → void · 163:810
+- `person_details_expire()` → void · 163:810, changed later
 - `person_email_expired(account uuid, email text, before timestamptz)` → bool · 155:23
 - `person_org_fill(user uuid)` → bool · 098:487 · 057's, never placing leads (an eval's text is something they can write themselves)
 - `person_org_fill_all_internal()` → int · 057:62
@@ -223,7 +223,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39
 - `validate_ledger_settings(value jsonb)` → void · 025:51
-- `validate_onesolar_settings(value jsonb)` → void · 029:15
+- `validate_onesolar_settings(value jsonb)` → void · 029:15, changed later
 - `validate_sign_in_page_settings(p jsonb)` → void · 188:19
 
 ## Trigger functions (19)

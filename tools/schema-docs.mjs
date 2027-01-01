@@ -57,6 +57,9 @@ export function definitions() {
   return at;
 }
 
+/** Is this function's code the one written there, and not in a function further down the file? */
+export const isWrittenAt = (d, src, t = d.text()) => { const i = t.indexOf(src.replace(/\r/g, '')); return i > 0 && !/\$\w*\$[^]*\$\w*\$/.test(t.slice(0, i)); };
+
 export async function build() {
   // These changed a few words inside functions written before them, so the text to look for in the older files is from just before.
   const written = new Map();
@@ -94,7 +97,7 @@ export async function build() {
   const found = new Map();
   const defOf = (f) => {
     if (!found.has(f)) {
-      const find = (src) => (at[f.name] || []).findLast((d) => { const t = d.file < '040' ? d.text().replaceAll('OneSolar', 'one.solar') : d.text(); const i = t.indexOf(src.replace(/\r/g, '')); return i > 0 && !/\$\w*\$[^]*\$\w*\$/.test(t.slice(0, i)); });
+      const find = (src) => (at[f.name] || []).findLast((d) => isWrittenAt(d, src, d.file < '040' ? d.text().replaceAll('OneSolar', 'one.solar') : d.text()));
       const before = written.get(`${f.name}(${f.args})`);
       const hit = find(f.src) || before?.map(find).findLast(Boolean);
       if (!hit) lost.push(f.name);
@@ -102,7 +105,8 @@ export async function build() {
     }
     return found.get(f);
   };
-  const where = (f) => { const d = defOf(f); return d ? `${d.file.slice(0, 3)}:${d.line}` : 'built by a migration'; };
+  // A migration can change words inside a function without writing it again: then no file has its current text.
+  const where = (f) => { const d = defOf(f); return d ? `${d.file.slice(0, 3)}:${d.line}${isWrittenAt(d, f.src) ? '' : ', changed later'}` : 'built by a migration'; };
   const noteOf = (f) => defOf(f)?.note || (at[f.name] || []).findLast((d) => d.note)?.note || '';
   const needs = (f) => [...new Set([
     ...[...f.src.matchAll(/(?:has_permission|sgaa_can|sgaa_require|require_permission)\(\s*'([\w.]+)'/g)].map((m) => m[1]),
@@ -150,7 +154,8 @@ export async function build() {
     '- **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.',
     '- **Read:** the row-level security rule: which rows a signed-in person can load. Nobody writes to a table directly.',
     '- **Functions:** arguments are sent with a `p_` in front (`p_id`), left out here. `097:120` = the current version is in migration 097, line 120.',
-    '  Older versions in earlier files no longer count.',
+    '  Older versions in earlier files no longer count. `184:251, changed later` = a later migration changed some words of it, so that file',
+    '  has an older text. `npm run function <name>` prints any function as it is now.',
     '- **needs** lists the permissions named in the function itself (`Space role: edit` = an ability of the person\'s role in that Space). A helper it calls may check more, so read the function before relying on it.', '',
     'Looking for one name? `grep -rn "name" docs/reference/schema/` finds it in one step.',
   ].join('\n')}\n`;

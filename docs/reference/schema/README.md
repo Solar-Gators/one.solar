@@ -24,7 +24,8 @@ What the database looks like now, one page per app. Generated from every file in
 - **Columns:** `name type`; `!` = always filled in; `pk` = the key; `→ table` = points at a row there.
 - **Read:** the row-level security rule: which rows a signed-in person can load. Nobody writes to a table directly.
 - **Functions:** arguments are sent with a `p_` in front (`p_id`), left out here. `097:120` = the current version is in migration 097, line 120.
-  Older versions in earlier files no longer count.
+  Older versions in earlier files no longer count. `184:251, changed later` = a later migration changed some words of it, so that file
+  has an older text. `npm run function <name>` prints any function as it is now.
 - **needs** lists the permissions named in the function itself (`Space role: edit` = an ability of the person's role in that Space). A helper it calls may check more, so read the function before relying on it.
 
 Looking for one name? `grep -rn "name" docs/reference/schema/` finds it in one step.
