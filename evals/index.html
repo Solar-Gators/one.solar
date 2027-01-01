@@ -913,6 +913,7 @@ import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js"
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
 import { appTitle } from "../shared/icons.js";
+import { pointAt } from "../shared/point-card.js";
 import { noPermission } from "../shared/commands-list.js";
 import { selfCard, queueOf, queueHTML, scoresHTML, letterTitle, letterFrom, letterHTML } from "./pictures.js";
 mountAppSwitcher(); // ⊞ next to the logo: jump to any other one.solar app; Ctrl/⌘ + K searches everything
@@ -1884,8 +1885,8 @@ const sumHref = q => "#/summary/evals?" + new URLSearchParams({type:sumView.type
 function sumCell(c, labels, q=null){
   if (!c || c.avg == null) return `<td class="c none">—</td>`;
   const few = c.n < 3, lbl = labels[Math.round(c.avg) - 1] || "";
-  const tip = `${sumFmt(c.avg)} (${lbl}) from ${plural(c.n, "eval")}${few ? ". Few evals: one person moves this a lot." : ""}`;
-  return `<td class="c${few ? " few" : ""}" style="${sumHeat(c.avg)}" title="${esc(tip)}">${q ? `<a href="${esc(sumHref(q))}">` : ""}<b>${sumFmt(c.avg)}</b><small>${plural(c.n, "eval")}</small>${q ? "</a>" : ""}</td>`;
+  const said = pointAt([lbl, few && "Few evals: one person moves this a lot."]);   // the score and how many evals stand in the cell
+  return `<td class="c${few ? " few" : ""}" style="${sumHeat(c.avg)}"${q ? "" : said}>${q ? `<a href="${esc(sumHref(q))}"${said}>` : ""}<b>${sumFmt(c.avg)}</b><small>${plural(c.n, "eval")}</small>${q ? "</a>" : ""}</td>`;;
 }
 function sumDelta(d){
   if (d == null) return '<span class="dl">—</span>';
