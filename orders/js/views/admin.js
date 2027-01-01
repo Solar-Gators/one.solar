@@ -25,12 +25,13 @@ import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 import { appTitle } from '../../../shared/icons.js';
+import { enhance } from '../../../shared/rich-text.js';
+import { firstWeekOf, hasFirstWeek, standardFirstWeek, toWrite, withFirstWeek } from '../firstWeek.js';
 
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
   'one.solar': 'Applies to every one.solar app.',
   Orders: 'Only the Orders app: purchase requests. Settings for every app are in Admin.',
-  'Other apps': 'Orders (its Settings tab), Sponsors, Finances, Solar Evals, Inventory, Workbench and Events keep their own settings inside each app.',
 };
 /** Where a hidden page lives. */
 const PARENT = { lists: 'display', page: 'display', exports: 'display' };
@@ -38,7 +39,7 @@ const PARENT = { lists: 'display', page: 'display', exports: 'display' };
 const HISTORY_KEYS = {
   roles: 'permissions', season: 'general', fields: 'form', dropdowns: 'form',
   display: 'lists,layout,exports', lists: 'lists', page: 'layout', exports: 'exports',
-  appearance: 'appearance', brand: 'appearance', text: 'appearance', intros: 'appearance', workflow: 'workflow', notifications: 'notifications',
+  appearance: 'appearance', brand: 'appearance', text: 'appearance', workflow: 'workflow', notifications: 'notifications',
 };
 
 /**
@@ -92,7 +93,7 @@ export { about };
 
 // ---- Roles --------------------------------------------------------------------
 
-export async function renderRoles(el, { rerender }) {
+export async function renderRoles(el, { config, rerender, reloadConfig }) {
   const roles = auth.roles;
   const people = (await api.listProfiles()).filter((p) => !isDeleted(p));   // 142: only the name is left of a deleted account
   // 035: only "Edit roles & permissions" changes roles themselves.
@@ -104,6 +105,7 @@ export async function renderRoles(el, { rerender }) {
   const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><strong>${esc(r.label)}</strong>
     <span class="muted">${count(r.key) ? `${count(r.key)} ${count(r.key) === 1 ? 'person' : 'people'}` : 'Nobody'}</span>
     ${canEditRoles ? moreMenu([`<button type="button" data-rename="${esc(r.key)}">Rename</button>`,
+      hasFirstWeek(r.key) && Number(config.schemaVersion) >= 191 && `<button type="button" data-first-week="${esc(r.key)}">First week…</button>`,
       !BUILT_IN.has(r.key) && `<button type="button" class="danger-link" data-delete-role="${esc(r.key)}">Delete…</button>`], `Change the ${r.label} role`) : ''}</li>`;
   const rolesPart = `
     ${whoCanCard()}
@@ -162,6 +164,34 @@ export async function renderRoles(el, { rerender }) {
     })
   );
 
+  // What somebody with the role does first, in Help. Empty, or the standard text: nothing is kept.
+  el.querySelectorAll('[data-first-week]').forEach((button) => button.addEventListener('click', async () => {
+    const role = button.dataset.firstWeek;
+    const standard = toWrite(standardFirstWeek(role));
+    const text = await askText({ title: `First week: ${label(role)}`, label: 'Shown in Help', multiline: true, required: false, value: toWrite(firstWeekOf(role, config.firstWeek)),
+      check: (t) => (t.length > 5000 ? 'Keep it to 5,000 letters.' : ''),
+      onOpen: (box) => {
+        box.closest('dialog').classList.add('is-wide');
+        box.rows = 12;
+        enhance(box);
+        box.closest('.rt').querySelector('.rt-area').focus();
+        if (!standard) return;
+        const back = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn', textContent: 'Use the standard one' });
+        back.onclick = () => { box.value = standard; };
+        box.closest('.field').append(back);
+      } });
+    if (text === null) return;
+    roleErrors.innerHTML = '';
+    try {
+      await api.updateSettings('first_week', withFirstWeek(config.firstWeek, role, text, roles));
+      await reloadConfig();
+      setFlash(`Saved the first week of ${label(role)}.`);
+      await rerender();
+    } catch (err) {
+      roleErrors.innerHTML = errorBox(err);
+    }
+  }));
+
   el.querySelector('#add-role')?.addEventListener('click', () =>
     saveRole({ title: 'Add a role', placeholder: 'e.g. Faculty Advisor', ok: 'Add role' },
       (name) => api.createRole(name), (name) => `Added the "${name}" role. Choose what it can do under Permissions.`));
@@ -188,7 +218,7 @@ async function renderPermissions(box, { rerender, canEditRoles = true }) {
   box.innerHTML = `
     <section class="card" id="permissions">
       <h2>Permissions</h2>
-      <p class="muted small">Choose what each role can do. Everyone signed in can always submit requests, see all requests,
+      <p class="muted small">Choose what each role can do. Everyone on the team can always submit requests, see all requests,
         search the Archive, and export. Changes apply to everyone with that role as soon as you save.</p>
       <div id="perm-errors"></div>
       <div class="table-wrap flat">
@@ -321,7 +351,7 @@ async function renderSettings(el, { rerender, reloadConfig }, part) {
   const domainsLocked = Number(general.schemaVersion) >= 43 && !auth.hasRole('admin');
   const adminOnly = domainsLocked ? ' Only an Admin can change this.' : '';
   const teamRows = [
-    setRow({ id: 's-team', name: 'Team name', line: 'The name people see on one.solar',
+    setRow({ id: 's-team', name: 'Team name', line: 'Used in emails and Excel files',
       control: `<input id="s-team" name="teamName" type="text" value="${esc(general.teamName || '')}">` }),
     setRow({ id: 's-prefix', name: 'Request numbers', line: `New requests are ${esc(currentPrefix)}-001, ${esc(currentPrefix)}-002…`,
       help: `The letters in front of every request's number in Orders. Each new season adds its year: ${esc(general.requestIdPrefix || 'SG')} becomes ${esc(nextPrefix)}-001 for ${esc(nextSeason)}.`,

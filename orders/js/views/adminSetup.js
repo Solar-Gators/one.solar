@@ -14,6 +14,9 @@ import { LISTS, availableColumns, availableFilters, listSettings } from '../list
 import { requestFields, itemFields, fieldOptions } from '../formFields.js';
 import { adminHeader, adminTop } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { permissionChanges, staysAsNow } from '../restoreWords.js';
+import { EVENTS } from '../workflow.js';
+import { addLogoForMail } from '../logoForMail.js';
 import { ask } from '../../../shared/ask.js';
 import { shownStatus } from '../../../shared/shown-words.js';
 
@@ -238,7 +241,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
                 <button type="button" class="btn btn-sm btn-ghost" id="logo-reset" ${a.logo ? '' : 'hidden'}>Use the standard logo</button>
               </div>
             </div>
-            <div class="hint">Top left of every app and on the sign-in page. The standard logo has a light and a dark version; your own logo is used in both.</div>
+            <div class="hint">Top left of every app, on the sign-in page, and in emails and Teams messages. The standard logo has a light and a dark version; your own logo is used in both.</div>
           </div>
           <div class="field">
             <label for="accent">Accent color <span class="muted">(buttons, highlights, the line under the top bar)</span></label>
@@ -407,6 +410,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
     if (brand) {
       const accent = form.querySelector('#accent').value.toLowerCase();
       Object.assign(value, { logo, accent: accent === STANDARD_ACCENT ? '' : accent });
+      if (!logo) delete value.logoMail;
     } else {
       Object.assign(value, {
         statuses: Object.fromEntries(
@@ -428,6 +432,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
+      if (brand && logo && Number(config.schemaVersion) >= 191 && (logo !== a.logo || !a.logoMail)) value.logoMail = await addLogoForMail(logo);   // the one messages show
       await api.updateSettings('appearance', value);
       await reloadConfig();
       setFlash(brand ? 'Logo & accent saved.' : 'Statuses & colors saved.');
@@ -460,11 +465,16 @@ const WHAT = {
   sgaa: 'Alumni page',
   gatorwire: 'GatorWire',
   ai: 'AI connections',
+  first_week: "Each role's first week",
+  accounts: 'Accounts to hand over',
+  ai_steps: 'How to connect each AI',
 };
 // Which permission restoring each kind of version needs (the database checks it too).
 const RESTORE_PERM = {
   general: 'settings.edit', form: 'settings.edit', lists: 'site.customize', appearance: 'site.customize', layout: 'site.customize',
-  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'users.manage',
+  exports: 'site.customize', workflow: 'workflow.edit', notifications: 'site.admin', ledger: 'finances.edit', permissions: 'roles.edit',
+  onesolar: 'site.customize', sponsors: 'sponsors.edit', inventory: 'inventory.manage', sgaa: 'sgaa.edit', gatorwire: 'site.admin', ai: 'site.admin',
+  first_week: 'roles.edit', accounts: 'seasons.manage', ai_steps: 'site.admin',
 };
 
 const PART = {
@@ -475,7 +485,7 @@ const PART = {
   requestIdPrefix: 'request ID prefix', allowedEmailDomains: 'allowed email domains', statuses: 'status labels & colors',
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
-  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', accent: 'accent color', optionColors: 'dropdown colors',
+  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', push: 'push notifications', pushTexts: 'push wording', accent: 'accent color', optionColors: 'dropdown colors',
   announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers',
 };
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */
@@ -542,7 +552,7 @@ function detail(doc, key, before, after) {
   return '';
 }
 
-export async function renderHistory(el, { rerender, reloadConfig, params }) {
+export async function renderHistory(el, { config, rerender, reloadConfig, params }) {
   let rows;
   let names = [];   // permissions, for what a role gained or lost
   try {
@@ -617,17 +627,42 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
     history.back();
   });
 
+  /** The question's text: who gains and loses what, and what stays as it is now. */
+  const whatHappens = async (row) => {
+    const undo = 'You can undo this from this page.';
+    if (Number(config.schemaVersion) < 191) return undo;
+    const change = await api.settingsVersionChange(row.id);
+    if (row.key === 'permissions') {
+      const lines = permissionChanges(change, auth.roles, permission);
+      return `${lines.length ? lines.map((l) => `• ${l}`).join('\n') : 'Every role already has what it had then.'}\n\n${undo}`;
+    }
+    const stays = [...new Set(staysAsNow(row.value, change).filter((path) => path !== 'push').map((path) => {
+      const [part, one] = path.split('.');
+      return one ? EVENTS.find((e) => e.key === one)?.label || words(one) : PART[part] || words(part);
+    }))];
+    return [
+      row.key === 'sponsors' && 'Sponsors in a stage that version doesn\'t have move to its first stage.',
+      row.key === 'workflow' && 'Budgets stay as they are today.',
+      row.key === 'notifications' && change.then.push && `Push notifications stay ${change.then.push.on ? 'on' : 'off'}.`,
+      row.key === 'ai' && `AI access stays ${change.then.on ? 'on' : 'off'}.`,
+      stays.length && `Newer than that version, so it stays as it is now: ${stays.join(', ')}.`,
+      undo,
+    ].filter(Boolean).join('\n\n');
+  };
+
   el.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-restore]');
     if (!btn) return;
     const row = rows.find((r) => String(r.id) === btn.dataset.restore);
-    if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: 'You can undo this from this page.', ok: 'Restore' }))) return;
+    const name = row.key === 'workflow' ? 'Approval rules' : WHAT[row.key] || row.key;
     btn.disabled = true;
     try {
+      const words = await whatHappens(row);
+      if (!(await ask({ title: `Restore ${name} to how it was on ${fmtDateTime(row.changed_at)}?`, text: words, ok: 'Restore' }))) return void (btn.disabled = false);
       await api.restoreSettingsVersion(row.id);
       await auth.refresh();
       await reloadConfig();
-      setFlash(`${WHAT[row.key] || row.key} restored.`);
+      setFlash(`${name} restored.`);
       await rerender();
     } catch (err) {
       el.querySelector('#history-errors').innerHTML = errorBox(err);

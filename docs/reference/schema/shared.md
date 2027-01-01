@@ -97,10 +97,9 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (70)
+## Functions the website calls (69)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
-- `my_first_week()` → jsonb · 118:34
 - `my_form_subsystem()` → text · 179:359
 - `my_inbox()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 172:387 · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.

@@ -220,7 +220,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     <div class="page-header">
       <div>
         <h1>${appTitle('sponsors', 'Sponsors')}</h1>
-        <p class="subtitle">${introText('sponsors', 'Sponsorships and donations, from first contact to thank-you. Every season stays here for the next team.')}</p>
+        ${introText('sponsors') ? `<p class="subtitle">${introText('sponsors')}</p>` : ''}
       </div>
       <div class="card-actions">
         ${canEdit() ? '<button type="button" class="btn" id="new-card" data-shortcut="create" data-main="New sponsor">+ New sponsor</button>' : ''}

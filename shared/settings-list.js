@@ -66,6 +66,7 @@ export const SETTINGS = [
       { line: 'Who can do this? Type what, or a name', spot: 'who-can', words: ['who can', 'who is allowed', 'what can someone do', 'who has access'] },
       { line: 'Add, rename or delete a role', spot: 'roles', words: ['add a role', 'delete a role', 'create a position'], need: ['roles.edit'] },
       { line: 'Tick what each role may do', spot: 'permissions', words: ['give access', 'take away access', 'change permissions'], need: ['roles.edit'] },
+      { line: "What each role does in its first week", spot: 'roles', words: ['first week', 'onboarding', 'help for new members', 'getting started'], need: ['roles.edit'] },
     ] },
 
   // ---- Season & car ----
@@ -80,7 +81,8 @@ export const SETTINGS = [
       { line: 'When this season started', spot: 'season-card', words: ['season start', 'start date', 'season started'] },
     ] },
   { id: 'new-season', name: 'New season', line: 'The seven steps, once a year', group: 'season', app: 'Admin', href: 'admin/#/admin/new-season', need: ['seasons.manage'],
-    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'] },
+    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'],
+    spots: [{ line: 'The accounts to hand over', href: 'admin/#/admin/new-season/7', words: ['accounts to hand over', 'supabase account', 'github account', 'team gmail', 'passwords of the team'] }] },
   { id: 'cars', name: 'Car cycles', line: 'Add the next car', group: 'season', app: 'Workbench', href: 'projects/#/projects/all', need: ['projects.create', 'projects.manage'],
     words: ['car', 'cars', 'new car', 'add a car', 'vehicle', 'next car', 'which car'] },
 
@@ -104,6 +106,7 @@ export const SETTINGS = [
       { line: 'The title, text and links on the sign-in page', spot: 'signin-title', words: ['login page text', 'sign in page', 'login page', 'words under the picture', 'links at the bottom'] },
       { line: 'The message on the sign-in page', spot: 'signin-msg', words: ['welcome message', 'sign in message'] },
       { line: "Your team's own words on the Help page", spot: 'help-text', words: ['help page', 'instructions', 'guide', 'faq'] },
+      { line: "A line under a page's title", spot: 'intros', words: ['page intro', 'subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
     ] },
   { id: 'home', name: 'Home screen', line: 'Cards, links and their order', group: 'look', app: 'Admin', href: 'admin/#/admin/home', need: ['site.customize'],
     words: ['front page', 'add a link', 'add an app', 'cards', 'start page', 'sidebar', 'menu', 'hide an app', 'app order', 'drive folder', 'landing page', 'dashboard'] },
@@ -115,8 +118,6 @@ export const SETTINGS = [
     ] },
   { id: 'logos', name: 'Logos and icons', line: 'Pictures of vendors, sponsors and funding', group: 'look', app: 'Admin', href: 'admin/#/admin/logos', need: ['site.admin'],
     words: ['vendor logo', 'sponsor logo', 'company logo', 'shop picture', 'vendor icon', 'funding icon', 'piggy bank', 'add a logo', 'change a logo', 'spelling of a vendor'] },
-  { id: 'intros', name: 'Page intros', line: 'The line under a page title', group: 'look', app: 'Admin', href: 'admin/#/admin/intros', need: ['site.customize'],
-    words: ['subtitle', 'description', 'text under the title', 'page text', 'explanation'] },
 
   // ---- Orders ----
   { id: 'fields', name: 'Request form', line: 'The questions people fill in', group: 'orders', app: 'Orders', href: 'orders/#/settings/fields', need: ['settings.edit'],
@@ -192,6 +193,8 @@ export const SETTINGS = [
     words: ['alumni', 'alumni page', 'sgaa', 'alumni needs', 'alumni news', 'alumni contacts'] },
   { id: 'sgaa-alumni', name: 'Approve alumni', line: 'People who signed up as an alum', group: 'apps', app: 'Alumni', href: 'sgaa/#/manage/alumni', need: ['sgaa.alumni'],
     words: ['alumni', 'accept an alum', 'alumni waiting', 'graduates'] },
+  { id: 'gatorwire', name: 'Who can edit the wiring', line: 'The divisions that may change GatorWire', group: 'apps', app: 'GatorWire', href: 'gatorwire/#access', need: ['site.admin'],
+    words: ['gatorwire', 'wiring', 'who can edit', 'wire diagram', 'harness', 'electrical'] },
 
   // ---- Behind the scenes ----
   { id: 'diagnostics', name: 'Diagnostics', line: 'Errors and problem reports', group: 'behind', app: 'Admin', href: 'admin/#/admin/diagnostics', need: ['site.admin'],
@@ -205,6 +208,7 @@ export const SETTINGS = [
       { line: 'The most any AI may do', spot: 'ai-limit', words: ['ai limits', 'read only ai'] },
       { line: 'Which apps an AI may use', spot: 'ai-apps', words: ['ai apps', 'hide finances from ai'] },
       { line: 'Who has connected an AI', spot: 'ai-who', words: ['who uses ai', 'connected ais', 'disconnect ai'] },
+      { line: 'How to connect each AI', spot: 'ai-steps', words: ['ai steps', 'connect chatgpt', 'connect claude', 'add an ai', 'ai instructions'] },
     ] },
   { id: 'history', name: 'History', line: 'Earlier versions of every setting', group: 'behind', app: 'Admin', href: 'admin/#/admin/history', need: ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'],
     words: ['undo', 'go back', 'restore', 'earlier version', 'who changed', 'revert', 'log', 'previous settings', 'audit'] },

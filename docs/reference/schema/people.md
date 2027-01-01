@@ -95,9 +95,9 @@ Read: only through functions
 ### settings_history
 id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_name text!, changed_at timestamptz!, note text!
 
-Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
+Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)) AND ((key <> 'accounts'::text) OR ( SELECT ha…`
 
-## Functions the website calls (47)
+## Functions the website calls (53)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -114,6 +114,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_undo(id uuid)` → jsonb · 150:452
 - `has_permission(permission text)` → bool · 096:12
 - `is_member(user uuid)` → bool · 044:24
+- `my_first_week()` → jsonb · 118:34
 - `my_role_notes()` → jsonb · 116:130
 - `org_add_subsystems(division uuid, names text[])` → int · 050:1008 · needs `inventory.manage` / `settings.edit`
 - `org_archive_division(id uuid, archived bool)` → void · 050:891 · needs `inventory.manage` / `settings.edit`
@@ -129,7 +130,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
-- `restore_settings_version(id bigint)` → void · 008:275 · Put a saved version back. Uses the same checks as a normal save.
+- `restore_settings_version(id bigint)` → void · 191:162 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
 - `role_notes_left(role text, sub uuid)` → int · 116:118
 - `role_notes_of(role text, sub uuid)` → jsonb · 116:154
@@ -139,15 +140,20 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `settings_before_update(at timestamptz, update text)` → bool · 191:81
+- `settings_over(now jsonb, old jsonb)` → jsonb · 191:75
+- `settings_version_change(id bigint)` → jsonb · 191:149
+- `settings_version_value(h settings_history)` → jsonb · 191:90
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
-- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
+- `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
+- `validate_first_week(p jsonb)` → void · 191:16
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 - `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`
 
-## Helpers, only used inside the database (66)
+## Helpers, only used inside the database (67)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
@@ -210,6 +216,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_person_org_116(user uuid, items jsonb)` → void · 116:290 · 056's, with the check on leads
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `set_user_roles_044(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `settings_rule_without_category()` → text · 191:129
 - `user_has_permission(user uuid, permission text)` → bool · 096:24
 - `users_with_permission(permission text)` → uuid[] · 096:39
 - `validate_ledger_settings(value jsonb)` → void · 025:51

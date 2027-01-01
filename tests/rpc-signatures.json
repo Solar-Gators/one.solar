@@ -3639,6 +3639,26 @@
   "returns": "void",
   "anon": false
  },
+ "settings_before_update": {
+  "args": "p_at timestamp with time zone, p_update text",
+  "returns": "boolean",
+  "anon": false
+ },
+ "settings_over": {
+  "args": "p_now jsonb, p_old jsonb",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "settings_version_change": {
+  "args": "p_id bigint",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "settings_version_value": {
+  "args": "h settings_history",
+  "returns": "jsonb",
+  "anon": false
+ },
  "sgaa_alumni_queue": {
   "args": "",
   "returns": "TABLE(user_id uuid, full_name text, email text, grad_year integer, team_roles text, note text, requested_at timestamp with time zone, confirmed boolean)",
@@ -3972,6 +3992,16 @@
  "update_settings_checked": {
   "args": "p_key text, p_value jsonb, p_expected_updated_at timestamp with time zone",
   "returns": "timestamp with time zone",
+  "anon": false
+ },
+ "validate_first_week": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "validate_season_accounts": {
+  "args": "p jsonb",
+  "returns": "void",
   "anon": false
  },
  "vault_add_file": {

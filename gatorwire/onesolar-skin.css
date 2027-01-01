@@ -93,3 +93,18 @@ a.os-app:hover { text-decoration: underline; }
 :root .studio-shell button.save-state.sync-local { background: var(--uf-orange); color: #fff; }
 :root .studio-shell button.save-state.sync-local::after { color: #fff; }
 :root .studio-shell button.save-state.sync-local i { background: #fff; }
+
+/* The announcement banner (shared/banner.js), as in shared/onesolar.css */
+.announcement { flex: none; padding: 8px 20px; border-bottom: 1px solid; font-size: 14px; line-height: 1.5; }
+.announcement[hidden] { display: none; }
+.announcement :is(p, ul, ol) { margin: 0 0 4px; }
+.announcement :is(p, ul, ol):last-child { margin-bottom: 0; }
+.announcement a { color: inherit; text-decoration: underline; }
+.announcement-info { background: #eef4ff; border-color: #cbdcfb; color: #1e3a78; }
+.announcement-warning { background: #fff7e0; border-color: #f3d98c; color: #6b4304; }
+.announcement-success { background: #e6f6ec; border-color: #b8e2c7; color: #145c2e; }
+.announcement-error { background: #fdecea; border-color: #f5c2bd; color: #7a1a12; }
+[data-theme="dark"] .announcement-info { background: #1d2a3f; border-color: #35507a; color: #b9d2ff; }
+[data-theme="dark"] .announcement-warning { background: #2a2108; border-color: #6b5212; color: #ffd98a; }
+[data-theme="dark"] .announcement-success { background: #0b2e1f; border-color: #236b45; color: #9fe3b9; }
+[data-theme="dark"] .announcement-error { background: #2e0f16; border-color: #7a2a33; color: #ffb3b3; }

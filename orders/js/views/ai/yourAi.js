@@ -9,7 +9,7 @@ import { toast } from '../../../../shared/toast.js';
 import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
-import { connectSteps, bindGuides } from './guides.js';
+import { connectSteps, bindGuides, guidesOf } from './guides.js';
 import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, LEVELS, level, levelShown, within, aiName } from './core.js';
 import { againIn, loadError } from '../../tryAgain.js';
 
@@ -86,7 +86,8 @@ function changeHtml(r) {
 }
 const LOG_STEP = 5;
 
-export async function renderYourAi(el) {
+export async function renderYourAi(el, { config }) {
+  const guides = guidesOf(config.aiSteps);
   const head = `<div class="page-header"><div><h1>Your AI</h1><p class="subtitle"><a href="#/account">Back to My account</a></p></div></div>`;
   if (framed()) {
     el.innerHTML = `${head}<div class="account-page"><section class="card"><p>For your safety, this page doesn't work inside another page. Open one.solar in its own tab.</p></section></div>`;
@@ -162,7 +163,7 @@ export async function renderYourAi(el) {
           ${waiting.map(requestCard).join('')}</section>` : ''}
         ${on ? `<section class="card"><h2>Connect an AI</h2>
           ${connectSteps(`<div class="ai-address"><input id="ai-address" type="text" readonly value="${esc(AI_ADDRESS)}" aria-label="one.solar's address for an AI">
-            <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`)}
+            <button type="button" class="btn btn-primary" data-copy="${esc(AI_ADDRESS)}" data-copied-label="Copied">Copy address</button></div>`, guides)}
           ${within('act', ceiling) ? '' : `<p class="ai-limit"><strong>The team's limit is "${esc(level(ceiling).label)}".</strong> ${esc(level(ceiling).short)} ${home.admin ? 'You can change the limit in <a href="../admin/#/admin/ai">Admin, under AI access</a>.' : 'An Admin can change the limit.'}</p>`}
           ${howItWorks(`<p>What your AI looks up is sent to the company that makes it, like anything you type into it.</p>
             <p>Changes it makes show your name. For most changes, one.solar keeps which record it was, never what it said. Only you see that list, here or through your own AI. It also notes when your AI used which tool and if it worked. Admins see only how often, how often it didn't work, and when last. All this is kept for 180 days.</p>
@@ -183,7 +184,7 @@ export async function renderYourAi(el) {
   }
 
   function bind(waiting) {
-    bindGuides(el);
+    bindGuides(el, guides);
     el.querySelector('#ai-address')?.addEventListener('focus', (e) => e.target.select());
     el.querySelectorAll('[data-log]').forEach((card) => card.querySelector('[data-more-at]')?.addEventListener('click', (e) => {
       if (!e.target.closest('[data-more]')) return;
@@ -256,7 +257,7 @@ export async function renderYourAi(el) {
     await load();
   } catch (err) {
     el.innerHTML = `${head}<div class="account-page">${loadError(err)}</div>`;
-    againIn(el, () => renderYourAi(el));
+    againIn(el, () => renderYourAi(el, { config }));
     return;
   }
   if (home.open === false) return closed();   // the role went since this page was opened

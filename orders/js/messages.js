@@ -61,6 +61,12 @@ export function rolesWith(keys, rolePermissions, roles) {
   return roles.filter((r) => holders.has(r.key) && r.key !== 'guest' && r.key !== 'alumni').map((r) => r.label);
 }
 
+/** Who can give somebody a role, for "ask …": 'a Chief Engineer or an Admin', from Roles & permissions. */
+export function whoGivesRoles(rolePermissions = [], roles = []) {
+  const names = rolesWith(['users.manage'], rolePermissions, roles).map((n) => `${/^[aeiou]/i.test(n) ? 'an' : 'a'} ${n}`);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] || 'an Admin';
+}
+
 /** 'This page needs “Approve requests”. People with it: Chief Engineer, Admin.' */
 export function needsText(keys, { permissions = [], rolePermissions = [], roles = [] } = {}) {
   const what = permissionNames(keys, permissions);

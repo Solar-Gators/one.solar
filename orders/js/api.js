@@ -1163,6 +1163,10 @@ export const api = {
   async listSettingsHistory(limit = 150) {
     return unwrap(await supabase.from('settings_history').select('*').order('id', { ascending: false }).range(0, limit - 1));
   },
+  /** 191: { now, then }: what a version would put back. */
+  async settingsVersionChange(id) {
+    return unwrap(await supabase.rpc('settings_version_change', { p_id: id }));
+  },
   async restoreSettingsVersion(id) {
     unwrap(await supabase.rpc('restore_settings_version', { p_id: id }));
   },

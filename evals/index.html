@@ -901,6 +901,7 @@ import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
 import { askEarly } from "../shared/my-groups.js";
 import { showWayBack } from "../shared/way-back.js";
+import { startBanner } from "../shared/banner.js";
 import { arriveAtSpot } from "../shared/spot.js";
 import { howItWorks as helpBox } from "../shared/help.js";
 import { moreMenu } from "../shared/more-menu.js";
@@ -1352,6 +1353,7 @@ async function boot(session){
       pageFor(me.id);
       if (me.guest) { showGuest(); return; }
       askEarly(sb, me.id);   // your groups, for the side menu: not waited for
+      startBanner(sb);       // the announcement: not waited for either
       await Promise.all([loadTeam(), loadRubrics(), loadEvals(), loadQuestions(), loadSetup(), loadSubsystems(), loadPersonOrg()]);
       $("#tabQ").hidden = !(can("evals.write") || can("evals.templates"));
       $("#tabSetup").hidden = !can("evals.types");

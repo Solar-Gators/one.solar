@@ -257,19 +257,20 @@ Admin opens on **All settings**: everything you may change, in every app, in sev
 
 - **one.solar**: applies to every app (accounts, positions, the season, the logo, the banner, notifications, the home screen).
 - **Orders**: only the Orders app (the request form, approvals, how requests are shown).
-- **Other apps**: Sponsors, Finances and Solar Evals keep their own settings inside each app, next to what they change; this tab says where.
 
-On a phone, one menu lists every page, grouped the same way. Each page appears only for people whose roles allow it, and each has a **History** link (top right) listing earlier versions of its settings, with who changed what and when. **Restore** puts back any earlier version, and a restore can itself be undone; if something looks wrong after a change, that's the first place to go.
+What the other apps keep inside themselves is on Admin's front page, **All settings**, under the app's name.
+
+On a phone, one menu lists every page, grouped the same way. Each page appears only for people whose roles allow it, and each has a **History** link (top right) listing earlier versions of its settings, with who changed what and when. What an earlier version didn't have yet (say, push notifications) stays as it is now, and for permissions the question says who gains and loses what. Approval rules come back without their budgets, which have a history of their own in Finances. AI access is never turned on or off by it. **Restore** puts back any earlier version, and a restore can itself be undone; if something looks wrong after a change, that's the first place to go.
 
 **one.solar** (every app)
 - **People** opens the one list of everyone (see [People, divisions and subsystems](#divisions--subsystems-for-people-056)): **Edit** on a line sets someone's roles and subsystems. One account works in every app. Only an Admin can give or take the Admin role or change an Admin's roles.
   - **Deactivate…** (in Edit; for Admins also under **⋯** on the person's page) is for someone who left the team. They become a **Former member**: they can't sign in or see anything of the team's, and their requests, approvals and evals keep their name. You can add why (e.g. "Graduated"). **Reactivate** brings them back; **Show → Former members** lists them, and their own page says **Former member** (or **Alum**) where the role was. Whether somebody graduated shows to people who manage people, and to the rest of the team for alums in the alumni directory. Only an Admin can delete an account for good, and only a former member's or a guest's; **⋯ → Removed people** keeps who was deleted, when and by whom.
   - If someone who was removed signs up again with the same email, their new account is flagged in People (and in a line under the top bar for everyone who manages people) with **Let them back in** or **Remove again**.
 - **Who can do this?** (top of Roles & permissions): type what, in your own words ("approve", "who buys stuff", "edit budget"), or a person's or role's name. It lists who may do it and the role or approval rule that lets them; a name shows what that person may do. Where the answer depends on one eval, event or private Space, it says so.
-- **Roles & permissions:** add your own roles, rename any role, or delete custom ones, and a checkbox grid of what each role can do in every app (Orders, Finances, Sponsors, Solar Evals, Admin). Only Admins change these ("Edit roles & permissions"); others who manage people see them read-only. Safety rules: at least one person must always keep **Manage people**, the Admin role always keeps **Edit roles & permissions**, and the last Admin can't stop being one, so the team can't lock itself out.
+- **Roles & permissions:** add your own roles, rename any role, or delete custom ones, and a checkbox grid of what each role can do in every app (Orders, Finances, Sponsors, Solar Evals, Admin). Only Admins change these ("Edit roles & permissions"); others who manage people see them read-only. **⋯ → First week…** changes what Help shows that role as "Your first week"; "Use the standard one" goes back. Safety rules: at least one person must always keep **Manage people**, the Admin role always keeps **Edit roles & permissions**, and the last Admin can't stop being one, so the team can't lock itself out.
 - **Team & season:** the team name, who can make a one.solar account (allowed email domains), the request ID prefix (Orders' request numbers), and **Open New season** (see *Starting a new season*). The season is shared: Orders numbers and archives by it, and Finances and the Sponsors board open on it. Solar Evals goes by semester instead.
-- **Logo & accent:** upload the logo and pick the accent color. Every app shows them (the top bar, buttons, the line under the top bar) and so does the sign-in page, where a light logo with a see-through background stands on the navy instead of a white tile. A logo that doesn't load there is replaced by the standard one.
-- **Banner & messages:** an announcement banner at the top of the home screen and every app (with an optional end date), the sign-in page, and the team's own **Help** page (it appears in the menu under your name once it has text).
+- **Logo & accent:** upload the logo and pick the accent color. Every app shows them (the top bar, buttons, the line under the top bar) and so does the sign-in page, where a light logo with a see-through background stands on the navy instead of a white tile. A logo that doesn't load there is replaced by the standard one. Emails and Teams messages have it too: saving keeps a copy of it as a picture with an address of its own, which anybody can open.
+- **Banner & messages:** an announcement banner at the top of every app for everyone signed in (with an optional end date), the sign-in page, and the team's own text at the bottom of **Help**, and a line of your own under the title of a page in Orders, Finances or Sponsors (empty: no line).
   - **Sign-in page:** the picture (choose, drop or paste one; click the part that must stay in view), a description of it for people who can't see it, the title, the text, up to six links, and a message under the box. The preview shows the page on a laptop or a phone, light or dark. **Use the standard one** takes any of them back. The Alumni page has the same picture. Who may change the logo may change this.
   - Anybody can read this page without signing in, and a picture stays on the site's public storage after it is replaced, so an earlier version can be restored. Links can go to a web address or a page here (`sgaa/`). If a picture doesn't load, the standard one shows. In the code: `shared/sign-in-page.js`.
 - **Notifications:** email and Microsoft Teams messages from every app, grouped by app: Orders' request updates, Sponsors' watched cards, and Solar Evals (see below).
@@ -305,7 +306,6 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
     A company that is both a vendor and a sponsor can be changed by either. The window says who changed it last, and the notice after saving has **Undo**.
   - **Add many at once:** choose the pictures and a `list.csv` together. It shows what it will do with each line, and changes nothing until you confirm.
   - **Who sees them:** everyone on the team sees vendors' pictures. A company that is only a sponsor or a funding source shows its picture only to people who can open that page.
-- **Page intros** (one.solar section): your own intro line under the title of each Orders page (including Home), and of Finances and Sponsors.
 - **Import old orders:**
   - A **past season** goes into the Archive with every column kept.
   - **This season's** sheet becomes real requests. When an **Admin** imports it, they keep their approvals, order status, ticket numbers and shipping. When anyone else does, orders marked Approved, Ordered or Received come in as **Submitted** and wait for a Chief Engineer; what the sheet said (status, approver, ticket, where it is) stays on the request, under Details and in its History. If the orders were really placed already, ask an Admin to import the sheet.
@@ -317,10 +317,10 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
   - Imported requests are linked to people's accounts by the Requester name ("Bella N" → Bella Nguyen, or "Josh" when there's only one Josh), so they show under **My requests** and their requester gets notifications. This also happens when someone signs up later or fixes their name on My account. If a match is wrong or missing, a lead can pick the right person under **Account → Change** on the request's page.
   - You see a preview before anything is saved, with a checkbox per request. Orders already on the site (same person, day and total) start unticked, so you can re-import an updated copy of the sheet to add just the new rows. The same person, items and prices under another day (a date added since) is marked “Maybe the same as” and starts unticked too.
 
-**Other apps** (settings kept in each app)
+**Settings kept in each app**
 - **Sponsors:** **⋯ → Settings…** (the board's stages, sponsor types, and which Finances funding line received money goes to) and **⋯ → Tags** (rename or merge tags), both on the Sponsors board.
 - **Finances:** **⋯ → Edit purchase steps…** (the department's purchasing steps) and the **Budget** tab.
-- **Solar Evals:** the **Rubrics** and **Questions** tabs.
+- **Solar Evals:** the **Forms**, **Questionnaires** and **Settings** tabs.
 - **CE Scope Map** (open a topic, then **Edit**; [scope-map.md](scope-map.md)) and **GatorWire** (**Who can edit**, under the Saved button).
 
 ---
@@ -368,7 +368,7 @@ Once a year, a Chief Engineer, the Treasurer or an Admin opens **Admin → one.s
 4. **Work not finished:** each Space's lead decides, here or from their Inbox: carry on without the old dates, archive (can be restored), or leave as it is.
 5. **Start the season:** what will happen, what isn't finished, and one button. It always offers the season right after this one, so a year can't be skipped, and a second person pressing it is told who already did.
 6. **Money** (the Treasurer; also in their Inbox until it's done): copy last season's budgets, bring in what was left over (or the shortfall), and put past sponsors back on the board.
-7. **Outside one.solar:** Supabase, GitHub, the email flow and the team Gmail, each ticked by someone.
+7. **Outside one.solar:** the accounts to hand over (Supabase, GitHub, the email flow and the team Gmail), each ticked by someone. **Edit the list** adds, renames, moves and removes them.
 
 Starting a season also:
 - **Numbering:** restarts request numbers with the new year (**SG27-001**, **SG27-002**, …). A moved request gets a new number; links with the old one still open it.

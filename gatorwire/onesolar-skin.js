@@ -8,6 +8,7 @@ import { setTheme } from '../shared/onesolar.js';
 import { syncLogo, linkAppName } from '../shared/account-menu.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import { appIcon } from '../shared/icons.js';
+import { startBanner } from '../shared/banner.js';
 
 let signedIn = false;
 try { signedIn = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$|^sg-orders-fake-session$/.test(k)); } catch { /* storage blocked */ }
@@ -23,6 +24,7 @@ bar.innerHTML = `
   <div class="os-end">${signedIn ? '' : '<a class="os-signin" href="../sign-in/?next=/gatorwire/">Sign in</a>'}<button type="button" class="os-theme"></button></div>`;
 document.body.prepend(bar);
 syncLogo();
+if (signedIn) import('../orders/js/supabase.js').then(({ supabase }) => startBanner(supabase), () => {});   // the team's announcement, under the bar
 mountAppSwitcher({ after: bar.querySelector('.os-brand') }); // ⊞: jump to any other one.solar app (Ctrl + K)
 linkAppName(bar.querySelector('.os-app'));   // the name isn't part of the logo's link: that one goes to Today
 

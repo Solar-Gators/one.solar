@@ -129,7 +129,6 @@ test('an Admin changes the picture and words of the sign-in page, and takes them
   await page.locator('#text-form [type="submit"]').click();
   await expect(page.locator('.os-toast').last()).toContainText('saved');
   expect((await sql(page, `select value ? 'signIn' as s from app_settings where key = 'appearance'`))[0].s).toBe(false);
-  // (the preview runs no scripts, Playwright's recorder tries one in every frame: with trace off there is none of these)
   expect(problems).toEqual([]);
 });
 

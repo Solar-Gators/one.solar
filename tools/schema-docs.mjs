@@ -15,7 +15,7 @@ export const OUT = new URL('../docs/reference/schema/', import.meta.url);
 
 /** Which app a table or function belongs to: the first line that matches. A new table must match one (the test checks). */
 const APPS = [
-  ['ai', 'People\'s own AI', /^aix?_/],
+  ['ai', 'People\'s own AI', /^aix?_|^validate_ai_/],
   ['vault', 'PLM Vault', /^vaultx?_|^subsystem_around$/],
   ['gatorwire', 'GatorWire', /^gwx?_/],
   ['scope', 'CE Scope Map', /^scopex?_|^division_colors$/],
@@ -26,7 +26,7 @@ const APPS = [
   ['alumni', 'Alumni hub', /^sgaa_|graduate_person|alumni/],
   ['sponsors', 'Sponsors', /sponsor/],
   ['finances', 'Finances', /finance|budget|fund|purchase|paid_back|already_paid|^owed_back$|_receipts?(_|$)|^ledger|^trips?_|_trip$|workflow_open|workflow_without|old_pages|late_money/],
-  ['people', 'People, roles and settings', /^hand_over|^(profiles?|profile_roles|roles?|role_|permissions|person_org|org_|removed_people|app_settings|settings_)|person|member|guest|people|_role|permission|settings|my_profile|new_user|admin|domains|manage_users|clear_removed_flag|set_sign_in_blocked|sync_profile_email|link_after_profile|first_last_key|leave_led|subsystem_leads|^waiting_/],
+  ['people', 'People, roles and settings', /^hand_over|^(profiles?|profile_roles|roles?|role_|permissions|person_org|org_|removed_people|app_settings|settings_)|person|member|guest|people|_role|permission|settings|first_week|my_profile|new_user|admin|domains|manage_users|clear_removed_flag|set_sign_in_blocked|sync_profile_email|link_after_profile|first_last_key|leave_led|subsystem_leads|^waiting_/],
   ['orders', 'Orders', /request|order|approval|^cancel_|archive|attachment|^cost_|item_cost|received|import_batches|season|category|items_arrived|form_field|form_value|field_visible|custom_fields|repeat_import|plan_approvers|^approver_|rule_matches|wording_field|step_label|fix_refs/],
   ['shared', 'Shared by every app', /^(os|osx)_|^push_|_push$|^my_|^search_|sharepoint|^schema_|^migration_|client_error|diagnostic|notif|deleted_records|deleted_record|outbox|^(assert_unchanged|fmt_money|is_valid_date|keep_deleted|name_key|rows_as_json|touch_updated_at)$/],
 ];

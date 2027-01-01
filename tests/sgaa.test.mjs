@@ -347,7 +347,7 @@ await test('an alum messages a contact: logged, emailed with reply-to the alum, 
   // Admin → Notifications lists it with an editable message, like the other events.
   const notif = (await one(`select value from app_settings where key = 'notifications'`)).value;
   assert.deepEqual(notif.events.sgaa_message, { email: true, teams: false });
-  assert.equal(notif.templates.sgaa_message.subject, 'Alumni hub: {what}');
+  assert.equal(notif.templates.sgaa_message.subject, 'Alumni page: {what}');
   assert.match(notif.templates.sgaa_message.body, /\{details\}\nReply to this email/);
 
   assert.equal((await rowsAs(senior, `select * from sgaa_messages`)).length, 1, 'the sender');

@@ -216,7 +216,7 @@ export async function renderRequestForm(el, ctx) {
   const span = (f) => (f.type === 'textarea' ? 'span-full' : f.key === 'title' ? 'span-2' : '');
 
   const subtitle = () => (paid ? 'Say what you bought. Once it’s approved, the Treasurer gets the department to pay you back. The department takes a while.'
-    : introText('new', ''));
+    : introText('new'));
   // It's rare, so it isn't a question at the top: one quiet line under the details turns the form into the paid-back one, and back.
   const paidNote = `<div class="alert alert-info paid-note" data-paid-note${paid ? '' : ' hidden'}><span id="paid-note">You’re asking to be paid back for something you already bought.</span>
       <button type="button" class="link-btn" data-paid="">Not a refund? Go back to a normal request</button></div>`;

@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail } from '../supabase/functions/send-notifications/index.ts';
+import { fill, render, requestSteps, emailHtml, emailText, flowPayload, placeholders, caller, plainEmail, ownLogoUrl } from '../supabase/functions/send-notifications/index.ts';
 
 let passed = 0;
 function test(name, fn) {
@@ -182,7 +182,7 @@ test('alumni hub messages: replies go to the alum, the sender name says who, the
   const row = { event: 'sgaa_message', payload: { recipient_name: 'Cory Coordinator', from_name: 'Alex Alum', from_kind: 'an alum',
     reply_to: 'alex.alum@gmail.com', what: 'Carbon fiber prepreg', need: 'Carbon fiber prepreg', details: 'I can help.\nCall me.', app_path: 'sgaa/#/messages' } };
   const m = render(row, { siteUrl: 'https://one.ufsolargators.org/orders/' });
-  assert.equal(m.subject, 'Alumni: Carbon fiber prepreg');
+  assert.equal(m.subject, 'Alumni page: Carbon fiber prepreg');
   assert.deepEqual(m.lines, ['Hi Cory, Alex Alum (an alum) sent you a message on the Alumni page.', 'About: Carbon fiber prepreg', 'I can help.', 'Call me.',
     'Reply to this email to answer Alex Alum directly.']);
   assert.equal(m.link, 'https://one.ufsolargators.org/sgaa/#/messages');
@@ -215,6 +215,11 @@ test('the team logo sits under the email and the Teams card (when the website ad
   const live = render({ event: 'approved', payload }, { ...settings, siteUrl: 'https://one.ufsolargators.org/orders/' }).logo;
   assert.equal(live, 'https://one.ufsolargators.org/shared/assets/solar-gators-logo.png');
   assert.ok(existsSync(new URL(`..${new URL(live).pathname}`, import.meta.url)), 'the site has no such file');
+  // the team's own, from Logo & accent: only ever a file of ours (191)
+  const own = ownLogoUrl('https://db.example.test', '11111111-2222-3333-4444-555555555555.png');
+  assert.equal(own, 'https://db.example.test/storage/v1/object/public/site-pictures/11111111-2222-3333-4444-555555555555.png');
+  assert.equal(render({ event: 'approved', payload }, { ...settings, ownLogo: own }).logo, own);
+  for (const bad of ['', null, '../x.png', 'https://evil.test/a.png', '11111111-2222-3333-4444-555555555555.jpg']) assert.equal(ownLogoUrl('https://db.example.test', bad), '');
   const bare = render({ event: 'approved', payload }, { templates: settings.templates }); // no website address yet
   assert.equal(bare.logo, '');
   assert.doesNotMatch(emailHtml(bare), /<img/);

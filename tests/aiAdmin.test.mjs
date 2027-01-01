@@ -40,12 +40,12 @@ await test('settings and their history: read as the page allows, back to a versi
   await t.refused(/on the website only/, admin, 'admin_restore_settings', { id: (await one('select max(id)::int as id from settings_history')).id });
   const kept = async (key, v) => (await one('insert into settings_history (key, value) values ($1, $2) returning id::int as id', [key, JSON.stringify(v)])).id;
   await t.refused(/on the website only/, admin, 'admin_restore_settings', { id: await kept('permissions', { treasurer: ['site.admin'] }) });
-  // whatever is different is on the page: the order, 5 and "5", empty ones, a line with a comma in it
+  // whatever is different is on the page (what the version didn't have yet stays, 191): the order, 5 and "5", empty ones, a line with a comma in it
   const put = (v) => db.query("insert into app_settings (key, value) values ('inventory', $1) on conflict (key) do update set value = excluded.value", [JSON.stringify(v)]);
   const inventory = await value('inventory');
   await put({ a: ['x', 'y'], b: 5, c: true, d: ['one, two'], e: 'same', 'f.g': 1, h: [1, 2] });
   const shown = await t.raw(admin, 'admin_restore_settings_shows', { id: await kept('inventory', { a: ['y', 'x'], b: '5', c: 'true', d: ['one', 'two'], e: 'same', f: { g: 1 }, h: [2, 1], i: null, j: [], k: {}, l: '' }) });
-  assert.deepEqual(shown.rows.sort(), [['a', 'x, y', 'y, x'], ['b', '5', '"5"'], ['c', 'true', '"true"'], ['d', '["one, two"]', 'one, two'], ['f.g', '', '1'], ['f.g', '1', ''], ['h', '[1, 2]', '[2, 1]'], ['i', '', 'null'], ['j', '', '[]'], ['k', '', '{}'], ['l', '', '""']].sort());
+  assert.deepEqual(shown.rows.sort(), [['a', 'x, y', 'y, x'], ['b', '5', '"5"'], ['c', 'true', '"true"'], ['d', '["one, two"]', 'one, two'], ['f.g', '', '1'], ['h', '[1, 2]', '[2, 1]'], ['i', '', 'null'], ['j', '', '[]'], ['k', '', '{}'], ['l', '', '""']].sort());
   await db.query("update app_settings set value = coalesce($1::jsonb, '{}') where key = 'inventory'", [inventory ? JSON.stringify(inventory) : null]);
   // an app that is left out is left out here too
   const ledger = await kept('ledger', { ...await value('ledger'), showStepsInOrders: 'requester' });
@@ -132,6 +132,36 @@ await test('SharePoint folders', async () => {
   await t.does(admin, 'admin_set_sharepoint', { folder: 'Zeta stuff', goes_to: 'Zeta One' });
   await t.confirm(admin);
   assert.equal((await t.look(admin, 'admin_sharepoint')).folders.find((f) => f.folder === 'Zeta stuff').goes_to, 'Zeta One');
+});
+await test("a role's first week, and the accounts to hand over (191)", async () => {
+  await t.does(admin, 'admin_first_week', { role: 'Member', text: '- Look at [Events](https://one.ufsolargators.org/events/)', note: 'x' }, { other: { role: 'Treasurer' } });
+  await t.confirm(admin);
+  assert.deepEqual(await value('first_week'), { member: '- Look at [Events]({events/})' });
+  await t.refused(/like that already/, admin, 'admin_first_week', { role: 'Treasurer', text: '' });
+  await t.refused(/no first week/, admin, 'admin_first_week', { role: 'Guest', text: 'x' });
+  await t.does(admin, 'admin_first_week', { role: 'member', text: '' });
+  await t.confirm(admin);
+  assert.deepEqual(await value('first_week'), {});
+  const names = async () => (await one('select aix_season_accounts() as a')).a.map((x) => x.name);
+  await t.does(admin, 'admin_season_accounts', { action: 'add', name: 'Domain', about: 'The address of the site', after: 'GitHub', note: 'x' }, { other: { after: 'Supabase' } });
+  await t.confirm(admin);
+  assert.deepEqual(await names(), ['Supabase', 'GitHub', 'Domain', 'Email flow', 'Team Gmail']);
+  await t.does(admin, 'admin_season_accounts', { action: 'change', which: 'domain', name: 'Web address', about: '', after: '' }, { other: { which: 'GitHub' } });
+  await t.confirm(admin);
+  assert.equal((await names())[0], 'Web address');
+  await t.does(admin, 'admin_season_accounts', { action: 'remove', which: 'Supabase' });
+  await t.confirm(admin);
+  await t.refused(/same name/, admin, 'admin_season_accounts', { action: 'add', name: 'github' });
+  await t.refused(/isn't used with remove/, admin, 'admin_season_accounts', { action: 'remove', which: 'GitHub', name: 'x' });
+  await t.does(admin, 'admin_season_accounts', { action: 'standard' });
+  await t.confirm(admin);
+  assert.deepEqual(await names(), ['Supabase', 'GitHub', 'Email flow', 'Team Gmail']);
+  for (const [name, args] of [['admin_first_week', { role: 'Member', text: 'x' }], ['admin_season_accounts', { action: 'add', name: 'x' }]]) await t.refused(/./, mel, name, args);
+  // who may connect an AI, what people press to do it, and a board whose stages move cards: on the website only
+  for (const [key, v] of [['ai', { on: false }], ['ai_steps', { list: ['claude'] }], ['sponsors', { stages: [{ key: 'a', label: 'A' }] }]]) {
+    const id = (await one('insert into settings_history (key, value) values ($1, $2) returning id::int as id', [key, JSON.stringify(v)])).id;
+    await t.refused(/on the website only/, admin, 'admin_restore_settings', { id });
+  }
 });
 await test('the cards of the home screen', async () => {
   const { APPS, SECTIONS } = await import('../hub/apps.js');

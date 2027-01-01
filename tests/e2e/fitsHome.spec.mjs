@@ -357,7 +357,7 @@ test('Admin: every settings page', async ({ page }) => {
     ['admin', '/admin/#/admin', '.set-find'],
     ...['roles', 'season', 'new-season', 'new-season/3', 'org', 'notifications', 'diagnostics'].map((t) => [`admin-${t.replace('/', '-')}`, `/admin/#/admin/${t}`, '.admin-main']),
     ['admin-history', '/admin/#/admin/history', '.history-table'],
-    ...['brand', 'intros', 'home', 'apps', 'text', 'sharepoint', 'ai'].map((t) => [`admin-${t}`, `/admin/#/admin/${t}`, t === 'apps' ? '.card' : '.admin-main', null, EDGES]),
+    ...['brand', 'home', 'text', 'sharepoint', 'ai'].map((t) => [`admin-${t}`, `/admin/#/admin/${t}`, '.admin-main', null, EDGES]),
   ]);
 });
 

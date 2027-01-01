@@ -190,4 +190,5 @@ export const MIGRATIONS = [
   '188_sign_in_page.sql',
   '189_push_notifications.sql',
   '190_mail_still_true.sql',
+  '191_admin_without_code.sql',
 ];
