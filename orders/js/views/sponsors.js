@@ -23,6 +23,7 @@ import { api } from '../api.js';
 import { auth } from '../auth.js';
 import { esc, fmtMoney, fmtDate, errorBox, setFlash, takeFlash, askText, introText, about, moreMenu, todayISO, sortRows, sortSelect, bindSorting } from '../ui.js';
 import { dateChip, daysTo, face, kindTile, noOwner, statusShape, stepFills, track, vendorTile, companyName } from '../../../shared/look.js';
+import { pointAt } from '../../../shared/point-card.js';
 import { suggestNames } from '../suggestNames.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { whole } from './financeParts.js';
@@ -320,8 +321,8 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
       .map(([k, words, hint]) => ({ k, words, hint, n: sum(cash.filter((c) => moneyPart(c) === k)) })).filter((x) => x.n > 0);
     const gifts = sum(live.filter((c) => isInKind(c.kind)));
     if (!parts.length && !gifts) return '';
-    return `<section class="card sp-money" aria-label="This season's money">${parts.length ? `<ul>${parts.map((x) => `<li style="flex-grow:${x.n}" title="${esc(`${fmtMoney(x.n)}. ${x.hint}`)}"><i class="is-${x.k}" aria-hidden="true"></i><span><strong>${whole(x.n)}</strong> ${x.words}</span></li>`).join('')}</ul>` : ''}
-      ${gifts ? `<span class="sp-money-gifts" title="${esc(`${fmtMoney(gifts)} in donated parts and discounts, received or promised. Not money, so not in the bar.`)}">${icon('gift', 14)} ${parts.length ? '+ ' : ''}${whole(gifts)} in parts</span>` : ''}</section>`;
+    return `<section class="card sp-money" aria-label="This season's money">${parts.length ? `<ul>${parts.map((x) => `<li style="flex-grow:${x.n}" tabindex="0"${pointAt([x.hint])}><i class="is-${x.k}" aria-hidden="true"></i><span><strong>${whole(x.n)}</strong> ${x.words}</span></li>`).join('')}</ul>` : ''}
+      ${gifts ? `<span class="sp-money-gifts" tabindex="0"${pointAt(['Donated parts and discounts, received or promised.', 'Not money, so not in the bar.'])}>${icon('gift', 14)} ${parts.length ? '+ ' : ''}${whole(gifts)} in parts</span>` : ''}</section>`;
   };
   /** The list of one stage's sponsors, with the filters that are on. */
   const stageHref = (key) => `#/sponsors?${new URLSearchParams({ stage: key, ...Object.fromEntries(['season', 'car', 'who', 'q'].filter((k) => view[k]).map((k) => [k, view[k]])) })}`;
