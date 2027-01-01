@@ -898,7 +898,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .inline-check input { width: auto; }
 
 /* ---- Dialogs ---- */
-.calc-dialog, .sheet-dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow: auto; border: 1px solid var(--border); padding: 20px; margin: auto; /* not .card's bottom margin: that pushes it off center */ }
+.calc-dialog, .sheet-dialog { width: min(560px, calc(100vw - 32px)); border: 1px solid var(--border); padding: 20px; margin: auto; /* not .card's bottom margin: that pushes it off center */ }
 .calc-dialog::backdrop, .sheet-dialog::backdrop { background: rgba(11, 37, 69, .35); }
 /* Inventory's stock dialogs, here because a Workbench item opens "Use" too */
 .inv-dialog [hidden] { display: none !important; }
@@ -1177,7 +1177,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 }
 
 /* ---- Importing a parts list; long lists as one line per item (New Request) ---- */
-.import-dialog { width: min(720px, calc(100vw - 32px)); max-height: 88vh; }
+.import-dialog { width: min(720px, calc(100vw - 32px)); }
 .import-dialog h2 .small { font-weight: 400; }
 .import-drop.is-over { border-color: var(--orange); background: #fff4ec; }
 .import-sub { font-size: 14px; margin: 16px 0 6px; }
@@ -1281,8 +1281,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .steps-table input[data-label] { min-width: 150px; }
 .steps-table .step-select { max-width: 130px; }
 #step-add { margin: 8px 0; }
-.steps-dialog .form-actions { position: sticky; bottom: -20px; margin: 10px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--border-soft); background: inherit; }
-.steps-dialog form { background: inherit; }
+.steps-dialog .form-actions { margin-top: 22px; }
 .steps-shown-to { display: block; }
 .tag-table + #tag-errors + .form-actions { margin-top: 12px; }
 /* On a phone the steps and the tags are rows of two lines: their last columns were off to the side. */
@@ -1419,7 +1418,7 @@ button.budget-chev:hover { background: var(--surface-2); color: var(--text); }
 .budget-tools { margin-bottom: 10px; }
 
 /* "It arrived" (inventory/arrive.js): the button on an ordered request, and its window (Orders and Inventory) */
-.arrive-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow: auto; }
+.arrive-dialog { width: min(720px, calc(100vw - 24px)); }
 .arrive-lines { list-style: none; margin: 0 0 14px; padding: 0; border: 1px solid var(--border-soft); border-radius: var(--radius); }
 .arrive-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border-soft); }
 .arrive-line:first-child { border-top: 0; }

@@ -77,6 +77,8 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   `renderRichText()` in a box with class `rt-text`; in table cells, exports and notices use `plainText()`. Never show the
   saved text as it is ([`shared/rich-text.js`](../../shared/rich-text.js)).
 - **"@" in a text box** picks a person: `bindMentions` in [`mentions.js`](../../orders/js/mentions.js).
+- **A long pop-up** scrolls between its title and its buttons, which stay in view: by itself (`shared/onesolar.css`, "A pop-up that is longer") for
+  `dialog > form > h2 … .form-actions`. Save comes last, at the right.
 - **A pop-up form** in Workbench and Events: `formDialog` in Workbench's `kit.js`.
 - **"Are you sure?":** `await ask({ title, text, ok, danger })` in [`shared/ask.js`](../../shared/ask.js), never the browser's own
   `confirm()`, `alert()` or `prompt()` (`tests/askPopups.test.mjs` refuses them).

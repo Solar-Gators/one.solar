@@ -1115,6 +1115,7 @@ function openCardDialog(id) {
     if (problem) {
       err.textContent = problem;
       err.hidden = false;
+      err.scrollIntoView({ block: 'nearest' });
       return;
     }
     const icon = f('#cd-icon').value.trim() || '🔗';

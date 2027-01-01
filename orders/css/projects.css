@@ -41,7 +41,7 @@
 .pm-rich p:last-child { margin-bottom: 0; }
 
 /* Dialogs and forms */
-.pm-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.pm-dialog { width: min(560px, calc(100vw - 32px)); }
 .pm-dialog-wide { width: min(820px, calc(100vw - 32px)); }
 .pm-dialog select[size] { width: 100%; margin-top: 6px; }
 .pm-section { border: 0; padding: 0; margin: 14px 0; min-width: 0; }
