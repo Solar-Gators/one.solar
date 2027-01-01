@@ -511,6 +511,13 @@ export const api = {
   async markPaidBack(id, on, amount) {
     return unwrap(await supabase.rpc('mark_paid_back', { p_id: id, p_on: on, p_amount: amount }));
   },
+  /** 196: what people paid for themselves was handed in to the department: all of them or none. */
+  async markHandedIn(ids, on) {
+    return unwrap(await supabase.rpc('mark_handed_in', { p_ids: ids, p_on: on }));
+  },
+  async undoHandedIn(ids) {
+    unwrap(await supabase.rpc('undo_handed_in', { p_ids: ids }));
+  },
   async undoPaidBack(id) {
     unwrap(await supabase.rpc('undo_paid_back', { p_id: id }));
   },

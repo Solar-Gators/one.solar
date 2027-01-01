@@ -288,6 +288,9 @@ export const pm = {
   saveResource: (id, p) => call('pm_save_resource', { p_id: id, p }),
   removeResourceLink: (id) => call('pm_remove_resource_link', { p_id: id }),
   addRef: (itemId, kind, refId, note) => call('pm_add_ref', { p_item: itemId, p_kind: kind, p_ref: refId, p_note: note }),
+  /** The Inventory parts linked to an item, in order, and the subsystem of a Space: for the New request form (orderForItem.js). */
+  partRefs: async (itemId) => unwrap(await supabase.from('pm_refs').select('ref_id, label, qty').eq('item_id', itemId).eq('kind', 'inventory').order('created_at')),
+  projectSubsystem: async (id) => unwrap(await supabase.from('pm_projects').select('subsystem_id').eq('id', id).maybeSingle())?.subsystem_id || '',
   removeRef: (id) => call('pm_remove_ref', { p_id: id }),
   /** 061: how many of a linked Inventory part the item needs (null: none reserved). */
   setRefQty: (id, qty) => call('pm_set_ref_qty', { p_ref: id, p_qty: qty }),

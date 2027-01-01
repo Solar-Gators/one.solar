@@ -32,6 +32,7 @@ import { arrivals, hereCard, itemLines, bindLines } from '../arriving.js';
 import { confetti } from '../confetti.js';
 import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { waitsFor } from '../../../shared/open-requests.js';
 import { ask } from '../../../shared/ask.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
@@ -324,6 +325,7 @@ function propsList(r, config, deciders = '') {
     r.already_paid && row('Paid on', r.paid_on ? fmtDate(r.paid_on) : '—'),
     r.trip_id && row('Bought at', `${esc(r.trip?.name || 'A competition')}${r.trip_kind ? ` <span class="muted">${esc(r.trip_kind)}</span>` : ''}`),   // 172
     r.trip_id && row('Paid with', r.team_card ? 'The team card' : 'Their own money'),
+    isPaidAlready(r) && !r.team_card && r.handed_in_on && row('Handed in', fmtDate(r.handed_in_on)),   // 196
     isPaidAlready(r) && !r.team_card && row('Paid back', r.paid_back_on ? fmtDate(r.paid_back_on) : 'Not yet'),
     o.department_order_number && row('Ticket #', `<span class="copy-wrap">${esc(o.department_order_number)}${showCopy() ? copyButton(o.department_order_number, 'ticket number', { keep: true }) : ''}</span>`),
     o.received_date && row('Received', fmtDate(o.received_date)),
@@ -367,6 +369,11 @@ function historyEntries(r) {
       // 149: the department paid the person back, or that was a mistake
       events.push({ when: e.created_at, text: `<strong>${e.kind === 'paid_back' ? 'Paid back' : 'Paid back undone'}</strong> · ${e.kind === 'paid_back' ? 'marked by' : 'by'} ${esc(e.actor_name || 'unknown')}`,
         comment: e.note || '', kind: e.kind === 'paid_back' ? 'received' : 'restored' });
+      continue;
+    }
+    if (e.kind === 'handed_in' || e.kind === 'handed_in_undone') {   // 196
+      events.push({ when: e.created_at, text: `<strong>${e.kind === 'handed_in' ? 'Handed in to the department' : 'Handed in undone'}</strong> · ${e.kind === 'handed_in' ? 'marked by' : 'by'} ${esc(e.actor_name || 'unknown')}`,
+        comment: e.note || '', kind: e.kind === 'handed_in' ? 'ordered' : 'restored' });
       continue;
     }
     if (e.kind === 'moved') {
@@ -747,11 +754,15 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
         ${marks ? '<button type="button" class="btn btn-block" id="undo-paid-back">Undo</button>' : ''}</section>`;
     }
     if (owed === 0) return `<section class="card action-card" data-record-next id="pay-card"><h2>Nothing to pay back</h2><p class="muted small">The shop refunded all of it.</p><div id="action-errors"></div>${cancelBox(r, config, facts)}</section>`;
-    return `<section class="card action-card" data-record-next id="pay-card"><h2>Waiting to be paid back</h2>
+    // 196: first it is handed in to the department, which can be skipped. Both buttons use the day above them.
+    const toHand = r.handed_in_on === null;
+    const payBtn = (id, label, main) => `<button type="submit" name="${id}" class="btn btn-block${main ? ' btn-primary' : ''}">${label}</button>`;
+    return `<section class="card action-card" data-record-next id="pay-card"><h2>${r.handed_in_on ? 'With the department' : 'Waiting to be paid back'}</h2>
       <p>${owed === null ? `To ${name}` : `<strong>${fmtMoney(owed)}</strong> to ${name}`}</p>
-      ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">The department paid them on</label>
+      ${r.handed_in_on ? `<p class="muted small">Since ${fmtDate(r.handed_in_on)}${marks ? ' <button type="button" class="link-btn" id="undo-handed-in">Undo</button>' : ''}</p>` : ''}
+      ${marks ? `<form id="pay-form" novalidate><div class="field"><label for="pay-on">${toHand ? 'Handed in, or paid back, on' : 'The department paid them on'}</label>
           <input id="pay-on" name="on" type="date" value="${todayISO()}" min="${esc(r.paid_on || '')}" max="${todayISO()}"></div>
-        <div id="action-errors"></div><button type="submit" class="btn btn-primary btn-block">Mark paid back</button></form>`
+        <div id="action-errors"></div>${toHand ? payBtn('hand', 'Mark handed in', true) : ''}${payBtn('paid', 'Mark paid back', !toHand)}</form>`
         : `<p class="muted small">It’s approved. ${mine ? 'You see it here once the Treasurer marks it as paid.' : 'The Treasurer marks it here when the department has paid them.'}</p>${changeIt}<div id="action-errors"></div>`}
       ${cancelBox(r, config, facts)}</section>`;
   }
@@ -884,6 +895,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
     r.trip_id ? load(api.tripOf(r), null, 'the competition it was bought at') : null,   // 172
   ]);
   r.trip = trip;
+  if (r.status === STATUS.APPROVED && purchase?.sent_on && waitsFor(purchase.dept_status, config.ledger) === 'dept') r.sent = purchase.sent_on;   // 196
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const { people, names } = who;
   // The long fields (Justification, …); "Fix wording" swaps them for the editor.
@@ -1059,11 +1071,18 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   // ---- 149: the department paid the person back ----
   el.querySelector('#pay-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (e.submitter?.name === 'hand') {
+      return void run(e.target, async () => {
+        await api.markHandedIn([r.id], e.target.on.value || todayISO());
+        toast('Handed in to the department.', 'ok', { undo: () => api.undoHandedIn([r.id]).then(rerender).catch((err) => toast(err.message, 'bad')) });
+      }, '');
+    }
     run(e.target, async () => {
       const done = await api.markPaidBack(r.id, e.target.on.value || todayISO(), owed);
       toast(`${done.name || 'They'} ${done.name ? 'was' : 'were'} paid back ${fmtMoney(done.amount)}`, 'ok', { undo: () => api.undoPaidBack(r.id).then(rerender).catch((err) => toast(err.message, 'bad')) });
     }, '');
   });
+  el.querySelector('#undo-handed-in')?.addEventListener('click', (e) => run(e.target.closest('section'), () => api.undoHandedIn([r.id]), 'Undone: it isn\'t handed in yet.'));
   el.querySelector('#undo-paid-back')?.addEventListener('click', (e) => run(e.target.closest('section'), () => api.undoPaidBack(r.id), 'Undone: it\'s still to be paid back.'));
 
   el.querySelector('#review-form')?.addEventListener('submit', (e) => {

@@ -42,11 +42,11 @@ export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || 
 
 /**
  * What somebody who paid themself reads until the money is back: who to ask, and that it takes a while. The same words everywhere.
- * start: as a sentence of its own ("Camila Castellano, the Treasurer, gets…"), else to go on with. done: nothing is left for them to do.
+ * handed: the department has all of it already (196). start: as a sentence of its own ("Camila Castellano, the Treasurer, gets…"), else to go on with. done: nothing is left for them to do.
  */
-export function paidBackWords(who = NOBODY, { start = false, done = false } = {}) {
+export function paidBackWords(who = NOBODY, { start = false, done = false, handed = false } = {}) {
   const name = firstName(who.buyer);
-  return `${who.buyer ? `${who.buyer}, the Treasurer,` : start ? 'The Treasurer' : 'the Treasurer'} gets the department to pay you back. The department takes a while.${
+  return `${handed ? `${start ? 'The' : 'the'} department pays you back.` : `${who.buyer ? `${who.buyer}, the Treasurer,` : start ? 'The Treasurer' : 'the Treasurer'} gets the department to pay you back. The department takes a while.`}${
     done ? ' You have nothing else to do.' : ''} Questions? Ask ${name || 'the Treasurer'}.`;
 }
 
@@ -134,12 +134,17 @@ export function whereNow(r, who = NOBODY) {
     }
     case STATUS.RECEIVED:
       if (r.team_card) return { done: 3, of, icon: 'check', text: 'Paid with the team card' };   // 172
-      if (r.already_paid) return r.paid_back_on ? { done: 3, of, icon: 'check', text: `Paid back ${day(r.paid_back_on)}` } : { done: 2, of, icon: 'finances', text: 'To be paid back' };
+      if (r.already_paid) return r.paid_back_on ? { done: 3, of, icon: 'check', text: `Paid back ${day(r.paid_back_on)}` } : { done: 2, of, icon: 'finances', text: r.handed_in_on ? `With the department since ${day(r.handed_in_on)}` : 'To be paid back' };
       return { done: 4, of, icon: 'check', text: r.order?.received_date ? `Here since ${day(r.order.received_date)}` : 'Here' };
     default: return { done: r.status === STATUS.REJECTED ? 1 : r.order && !r.already_paid ? 3 : 2, of, stopped: true, icon: 'stop', text: r.status };
   }
 }
 
+/** 196: for who sees its line in Finances: since when the department has it, amber once that is too long. r.sent: the day. */
+const sentWords = (r) => {
+  const step = stepTag(r).trim();
+  return r.sent ? `${step}${sub([], `${step ? 'since' : 'sent'} ${day(r.sent)}`, -daysTo(r.sent) > limit('dept_late') ? 'is-late' : '')}` : '';
+};
 // ---- The steps on its own page ------------------------------------------------------------------------------------
 
 const facesOf = (names) => [...new Set(names.filter(Boolean))].map((n) => face(n, { size: 'sm' })).join('');
@@ -161,6 +166,7 @@ export function steps(r, who = NOBODY) {
   const bought = { id: 'ordered', name: 'Ordered', subHtml: ordered ? sub([by('ordered')], day(r.order.order_date)) : '' };
   const here = { id: 'here', name: 'Arrived', category: 'done', subHtml: '' };
   const paidBack = { id: 'here', name: 'Paid back', category: 'done', subHtml: r.paid_back_on ? sub([], day(r.paid_back_on)) : '' };
+  const there = { id: 'dept', name: 'With the department', subHtml: r.handed_in_on ? sub([], day(r.handed_in_on)) : '' };   // 196: its receipt was handed in
   const card = { id: 'here', name: 'Team card', category: 'done', subHtml: '' };   // 172: it owes nobody
   const end = r.team_card ? [card] : r.already_paid ? [paidBack] : [bought, here];
   const all = [sent, approved, ...end];
@@ -190,7 +196,7 @@ export function steps(r, who = NOBODY) {
       return { now: 'approved', steps: [sent, { ...approved, name: 'Approval', subHtml: sub(s.needAll ? said.map((x) => x.approver) : [a.name], n) }, ...end] };
     }
     case STATUS.APPROVED:
-      return { now: 'ordered', steps: [sent, approved, { ...bought, name: 'Buying', subHtml: stepTag(r).trim() || (who.buyer ? sub([who.buyer], firstName(who.buyer)) : sub([], 'Treasurer')) }, here] };
+      return { now: 'ordered', steps: [sent, approved, { ...bought, name: 'Buying', subHtml: sentWords(r) || stepTag(r).trim() || (who.buyer ? sub([who.buyer], firstName(who.buyer)) : sub([], 'Treasurer')) }, here] };
     case STATUS.ORDERED: {
       const n = daysOnTheWay(r), got = arrivedItems(r);
       return { now: 'here', steps: [sent, approved, bought, { ...here, name: got ? 'Partly here' : 'On the way', fill: 0.75,
@@ -198,7 +204,9 @@ export function steps(r, who = NOBODY) {
     }
     default:   // Received
       if (isPaidAlready(r) && r.team_card) return { now: 'here', steps: [sent, approved, card] };
-      if (isPaidAlready(r)) return { now: 'here', steps: [sent, approved, r.paid_back_on ? paidBack : { ...paidBack, fill: 0.5, subHtml: sub([], 'not yet') }] };
+      if (isPaidAlready(r) && r.paid_back_on) return { now: 'here', steps: [sent, approved, ...(r.handed_in_on ? [there] : []), paidBack] };
+      if (isPaidAlready(r) && r.handed_in_on) return { now: 'dept', steps: [sent, approved, { ...there, fill: 0.5, subHtml: sub([], `since ${day(r.handed_in_on)}`) }, paidBack] };
+      if (isPaidAlready(r)) return { now: 'here', steps: [sent, approved, { ...paidBack, fill: 0.5, subHtml: sub([], 'not yet') }] };
       return { now: 'here', steps: [...all.slice(0, 3), { ...here, subHtml: r.order?.received_date ? sub([by('received')], day(r.order.received_date)) : '' }] };
   }
 }
@@ -236,7 +244,7 @@ export function nextWords(r, who = NOBODY, { owed = null } = {}) {
     case STATUS.ORDERED: return next(arrivedItems(r) ? 'the rest comes to the receiving room. Whoever picks it up marks it received.' : 'it comes to the receiving room. Whoever picks it up marks it received.', 'orders');
     case STATUS.RECEIVED:
       if (!r.already_paid || r.paid_back_on || r.team_card || owed === 0) return null;
-      if (mine) return next(esc(r.trip?.receipt === false ? `add a photo of the receipt. Then ${paidBackWords(who)}` : paidBackWords(who, { done: true })), 'finances');
+      if (mine) return next(esc(r.trip?.receipt === false ? `add a photo of the receipt. Then ${paidBackWords(who)}` : paidBackWords(who, { done: true, handed: !!r.handed_in_on })), 'finances');
       return next(`${pays} ${asker} back. The Treasurer marks it here.`, 'finances');
     case STATUS.REJECTED: {
       const a = r.latest_approval;

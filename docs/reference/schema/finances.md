@@ -22,10 +22,10 @@ Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( S
 Triggers: require_member_write, season_closed_guard
 
 ### finance_purchases
-id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, refund_of uuid, refund_of_purchase uuid
+id uuid pk, season text!, request_id uuid → requests, description text!, amount numeric(12,2), category text!, dept text!, dept_status text!, order_number text!, purchased_on date, notes text!, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, vendor text, division_id uuid → org_divisions, subsystem_id uuid → org_subsystems, refund_of uuid, refund_of_purchase uuid, sent_on date
 
 Read: `(( SELECT has_permission('finances.view'::text) AS has_permission) OR ( SELECT has_permission('finances.edit'::text) AS has_permission))`
-Triggers: notify_purchase_step, require_member_write, season_closed_guard, touch_updated_at
+Triggers: keep_sent_day, notify_purchase_step, require_member_write, season_closed_guard, touch_updated_at
 
 ### finance_rows
 id uuid pk, sheet_id uuid! → finance_sheets, position float8!, data jsonb!, request_id uuid → requests, created_at timestamptz!, updated_at timestamptz!, updated_by uuid → profiles, sponsor_card_id uuid → sponsor_cards
@@ -55,7 +55,7 @@ season text pk, budgets jsonb!, saved_at timestamptz!
 
 Read: `( SELECT sees_finances() AS sees_finances)`
 
-## Functions the website calls (45)
+## Functions the website calls (47)
 
 - `add_finance_rows(sheet uuid, rows jsonb)` → jsonb · 014:117 · needs `finances.edit`
 - `add_fund_payment(fund uuid, amount text, on text, note text)` → uuid · 104:42 · needs `finances.edit`
@@ -71,6 +71,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `delete_purchase(id uuid)` → void · 047:122 · needs `finances.edit`
 - `delete_trip(id uuid)` → void · 172:682 · needs `finances.edit`
 - `finance_refunds()` → jsonb · 144:51 · The same for Finances (and what an AI reads for someone who sees Finances): [{ id, request_id, number, status…
+- `mark_handed_in(ids uuid[], on date)` → jsonb · 196:44 · needs `finances.edit`
 - `mark_paid_back(id uuid, on date, amount numeric)` → jsonb · 172:184 · needs `finances.edit`
 - `move_budget(from text, to text, amount numeric, note text)` → void · 125:251 · needs `request.order` / `workflow.edit`
 - `move_finance_row(row uuid, position float8)` → void · 014:162 · needs `finances.edit`
@@ -101,9 +102,10 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trip_put_back(id uuid)` → jsonb · 172:921
 - `trip_remove(id uuid)` → void · 172:903
 - `trips_open()` → jsonb · 172:712
+- `undo_handed_in(ids uuid[])` → void · 196:76 · needs `finances.edit`
 - `undo_paid_back(id uuid)` → void · 172:1084 · needs `finances.edit`
 
-## Helpers, only used inside the database (26)
+## Helpers, only used inside the database (27)
 
 - `budget_above(parents jsonb, name text)` → TABLE(name text, depth int) · 058:36
 - `budget_below(parents jsonb, name text)` → SETOF text · 058:21
@@ -118,6 +120,7 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `org_budget_line_of(name text)` → text · 146:164
 - `org_budget_line_renamed(old text, new text, both bool, kept jsonb)` → text · 172:1529
 - `os_budget_names(season text)` → SETOF text · 192:102
+- `purchase_waits_for(step text)` → text · 196:12
 - `refund_orders()` → TABLE(id uuid, request_id uuid, request_number text, status… · 144:21 · Every refund of an order: its line, the order, and the order's status now ('gone' when it was deleted). Lines…
 - `save_fund_018(id uuid, fields jsonb)` → uuid · 018:157 · needs `finances.edit`
 - `save_fund_085(id uuid, fields jsonb)` → uuid · 085:17
@@ -132,10 +135,11 @@ Read: `( SELECT sees_finances() AS sees_finances)`
 - `trip_write(id uuid, p jsonb, new bool)` → jsonb · 172:742
 - `workflow_without_amounts(value jsonb)` → jsonb · 125:46
 
-## Trigger functions (8)
+## Trigger functions (9)
 
 - `already_paid_is_here` · 149:24
 - `budgets_keep` · 125:83 · 095, plus: someone who can't see the amounts saves the approval rules; the budgets stay as they are
+- `keep_sent_day` · 196:16
 - `keep_workflow_open` · 125:56
 - `notify_purchase_step` · 049:65 · "Purchasing step changed": tell the requester and watchers (when they're allowed to see steps).
 - `requests_fill_budget_line` · 079:188

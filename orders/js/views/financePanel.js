@@ -5,7 +5,9 @@
 import { api } from '../api.js';
 import { esc, fmtMoney, fmtDate, setFlash, selfApprovedTag, todayISO, refundedSoFar, tooMuchBack } from '../ui.js';
 import { toast } from '../../../shared/toast.js';
-import { STEPS, COMMITTED, SPENT, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundOf, refundText } from '../ledger.js';
+import { STEPS, COMMITTED, SPENT, atDeptSince, findCategory, countsIn, stepChoices, STANDARD_STEPS, refundLeft, refundOf, refundText } from '../ledger.js';
+import { lateThere } from '../queue.js';
+import { day } from '../journey.js';
 import { pickDialog } from '../pickDialog.js';
 import { openAttachmentsDialog } from '../attachments.js';
 import { at, track, showBoxError, stepChip, rowMenu, toAmount } from './financeState.js';
@@ -14,7 +16,7 @@ import { orgOptions, orgFields } from './financeAdd.js';
 import { suggestNames } from '../suggestNames.js';
 import { wholeDay } from '../dayBox.js';
 import { endedBand } from '../seasonMenu.js';
-import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack } from './financePurchases.js';
+import { saveLine, moveTo, addReceipt, cancelLine, nextButton, mayAttach, vendorOf, lineName, payBack, undoPayBack, handIn, undoHandIn } from './financePurchases.js';
 import { companyName, vendorTile } from '../../../shared/look.js';
 
 const SHORT = { sent: 'Sent', dept_approved: 'Approved' };
@@ -23,8 +25,9 @@ const input = (f, value, attrs = '') => `<input data-f="${f}" value="${esc(value
 /** The steps it goes through, with the one it's at. */
 function progress(l) {
   if (l.pay && !['none', 'card'].includes(l.pay)) {   // 149: somebody's own money
-    const at = l.pay === 'owed' ? 1 : 2;
-    return `<ol class="fin-steps" aria-label="How far along it is">${['Approved', 'Owed', 'Paid back'].map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${x}</li>`).join('')}</ol>`;
+    const names = ['Approved', 'Owed', ...(l.handedOn || (l.handedOn === null && l.pay === 'owed') ? ['Handed in'] : []), 'Paid back'];   // 196: the step between can be skipped
+    const at = l.pay === 'owed' ? (l.handedOn ? 2 : 1) : names.length - 1;
+    return `<ol class="fin-steps" aria-label="How far along it is">${names.map((x, i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"${i === at ? ' aria-current="step"' : ''}>${x}</li>`).join('')}</ol>`;
   }
   // Cancelled, Paid, or a step of the team's own that counts as bought: nothing comes before or after it
   if (l.status === 'cancelled' || (SPENT.has(l.status) && !['ordered', 'received'].includes(l.status))) return `<p>${stepChip(l.status)}</p>`;
@@ -40,8 +43,11 @@ function payRow(l, s) {
   if (l.pay === 'none') return `<p class="muted small">The shop refunded all of it, so ${who} isn't owed anything.</p>`;
   if (l.pay === 'back') return `<div class="fin-row"><span>The department paid ${who} back on <strong>${fmtDate(l.request.paid_back_on)}</strong>.</span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-paid>Undo</button>' : ''}</div>`;
   const less = l.refunded ? `<p class="muted small">${fmtMoney(l.owed)} is owed: the shop refunded the rest.</p>` : '';
-  return s.mayPay ? `<div class="fin-row fin-pay"><label class="field"><span>The department paid them on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-pay-back>Mark paid back</button></div>${less}`
-    : `<p class="muted small">${who[0].toUpperCase()}${who.slice(1)} isn't paid back yet.</p>${less}`;
+  // 196: first it is handed in to the department; that can be skipped
+  if (l.handedOn === null && s.mayPay) return `<div class="fin-row fin-pay"><label class="field"><span>Handed in, or paid back, on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-hand-in>Mark handed in</button><button type="button" class="btn btn-ghost" data-pay-back>Mark paid back</button></div>${less}`;
+  const handed = l.handedOn ? `<div class="fin-row"><span${lateThere(l, s.today) ? ' class="is-late"' : ''}>With the department since <strong>${esc(day(l.handedOn))}</strong></span>${s.mayPay ? '<button type="button" class="link-btn" data-undo-handed>Undo</button>' : ''}</div>` : '';
+  return handed + (s.mayPay ? `<div class="fin-row fin-pay"><label class="field"><span>The department paid them on</span><input type="date" data-paid-on value="${todayISO()}" min="${esc(l.request.paid_on || '')}" max="${todayISO()}"></label><button type="button" class="btn" data-pay-back>Mark paid back</button></div>${less}`
+    : `<p class="muted small">${who[0].toUpperCase()}${who.slice(1)} isn't paid back yet.</p>${less}`);
 }
 /** What it does to its category's budget. */
 function effect(l, s) {
@@ -83,6 +89,7 @@ export function panelHTML(l, s) {
       ${line('Vendor', mine && schema >= 137 ? `<span class="os-tile-in">${l.vendor ? vendorTile(l.vendor, { size: 'sm', name: '' }) : ''}${input('vendor', l.vendor, 'maxlength="120" placeholder="Who sold it" aria-label="Vendor"')}</span>` : companyName(l.kind === 'request' ? l.request.vendors?.[0] : l.vendor, esc(vendorOf(l))))}
       ${own ? '' : line(l.pay ? 'Paid by' : 'Asked by', esc((l.pay && l.request.paid_by_name) || l.request.requester || ''))}
       ${line(l.pay ? 'Paid on' : 'Date', mine ? input('purchased_on', l.date, 'type="date" aria-label="Date"') : l.date ? fmtDate(l.date) : 'None')}
+      ${l.pay || !atDeptSince(l) ? '' : line('Sent', `<span${lateThere(l, s.today) ? ' class="is-late"' : ''}>${esc(day(l.sentOn))}</span>`)}
       ${l.pay ? '' : line('Order #', mine ? input('order_number', l.orderNumber, `aria-label="Order #" maxlength="60"${countsIn(l) === 'pipeline' ? ' placeholder="Comes when it\'s ordered"' : ''}`) : esc(l.orderNumber))}
       ${line('M/E', esc(l.dept))}
       ${line('Notes', canEdit ? `<textarea data-f="notes" rows="2" maxlength="2000" aria-label="Notes">${esc(l.notes || '')}</textarea>` : esc(l.notes))}
@@ -200,6 +207,14 @@ export function bindPanel(box, s, { lineOf, redraw, close }) {
     if (b.hasAttribute('data-undo-paid')) {
       b.disabled = true;
       return void undoPayBack(l, s);
+    }
+    if (b.hasAttribute('data-undo-handed')) {
+      b.disabled = true;
+      return void undoHandIn([l.request.id], s);
+    }
+    if (b.hasAttribute('data-hand-in')) {
+      b.disabled = true;
+      return void handIn([l], s, side.querySelector('[data-paid-on]').value || todayISO()).finally(() => { b.disabled = false; });
     }
     if (b.hasAttribute('data-pay-back')) {
       b.disabled = true;

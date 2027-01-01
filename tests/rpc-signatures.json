@@ -2479,6 +2479,11 @@
   "returns": "void",
   "anon": false
  },
+ "mark_handed_in": {
+  "args": "p_ids uuid[], p_on date",
+  "returns": "jsonb",
+  "anon": false
+ },
  "mark_ordered": {
   "args": "p_id uuid, p_order_date date, p_order_number text, p_notes text",
   "returns": "void",
@@ -4022,6 +4027,11 @@
  "trips_open": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "undo_handed_in": {
+  "args": "p_ids uuid[]",
+  "returns": "void",
   "anon": false
  },
  "undo_new_season": {

@@ -2553,6 +2553,7 @@ button.here-circle:hover > span { border-color: var(--green); background: var(--
 }
 
 /* New request: the total, who decides and who buys it stay in view (views/requestForm.js drawSide) */
+.rf-for { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 0; }   /* "For Weld modules 5 to 8": the work item it is for */
 .rf-wrap { container-type: inline-size; }
 .rf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 18px; align-items: start; }
 .rf-main { min-width: 0; }

@@ -24,6 +24,7 @@ import { quickAdd, bindQuickAdd } from './quick.js';
 import { noteRecentItem } from './command.js';
 import { openPalette } from '../../../../shared/command-palette.js';
 import { itemFiles, addBox } from './itemFiles.js';
+import { partNeeds } from '../../orderForItem.js';
 import { filesIn } from '../../attachments.js';
 import { forText, choosePictures } from '../../textPictures.js';
 import { answerHtml, answerBox, answersOf, giveFiles, isAnswer } from '../../answers.js';
@@ -95,24 +96,20 @@ export async function renderItem(el, { config, params, rerender }) {
   const otherDocs = x.links.filter((l) => !isSpDoc(x.resources.find((q) => q.id === l.resource_id)));
   const kindLabel = (kind) => esc(linkKinds.find((k) => k.key === kind)?.label || kind);
   const mayUseParts = !item.archived_at && (auth.can('inventory.use') || auth.can('inventory.manage'));
-  /** What this item still needs of a part: what it said it needs, less what was used for it (122); null when it didn't say. */
-  const partNeeds = (r) => {
-    const need = r.qty === null || r.qty === undefined ? null : Number(r.qty);
-    const used = Number(partsUsed[r.ref_id]) || 0;
-    return { need, used, still: need === null ? null : Math.max(0, need - used) };
-  };
+  const needsOf = (r, o) => partNeeds(item, r, { available: Number(o?.available) || 0, reserved: Number(reserved[r.ref_id]?.total) || 0, used: Number(partsUsed[r.ref_id]) || 0 });
+  /** The New request form, for this item (orderForItem.js). Anybody on the team may ask for parts; who can change the item can link them to it. */
+  const mayOrder = mayEdit && linkKinds.length > 0 && item.category !== 'done';
+  const orderHref = (part = '') => appUrl(`orders/#/new?item=${encodeURIComponent(item.key)}${part ? `&part=${encodeURIComponent(part)}` : ''}`);
   /** 061: an Inventory part's stock for this item: what it needs, and whether what's left after other open items is enough. */
   const partLine = (r, o) => {
     if (!o) return '<span class="muted small">(open Inventory to see stock)</span>';
     const unit = esc(o.unit || '');
-    const { need, used, still } = partNeeds(r);
-    const others = (Number(reserved[r.ref_id]?.total) || 0) - (item.category !== 'done' && !item.archived_at ? still || 0 : 0);
-    const free = Number(o.available) - others;
-    const short = still && item.category !== 'done' ? still - free : 0;
+    const { need, used, still, others, short } = needsOf(r, o);
     return `<span class="chip-tone tone-${short > 0 ? 'red' : Number(o.available) > 0 ? 'green' : 'amber'}">${esc(Number(o.available))} ${unit} available</span>`
       + (others > 0 ? ` <span class="muted small" title="${esc((reserved[r.ref_id]?.items || []).filter((q) => q.key !== item.key).map((q) => `${q.qty} for ${q.key ? `${q.key} ${q.title}` : q.project}`).join('\n'))}">${esc(others)} reserved for other items</span>` : '')
       + (used ? ` · <span class="chip-tone tone-${still === 0 ? 'green' : 'gray'}">Used ${esc(used)}${need === null ? ` ${unit}` : ` of ${esc(need)}`}</span>` : '')
       + (still !== null && !(used && !still) ? ` · needs <strong>${esc(still)}</strong> ${used ? 'more ' : ''}${unit}${short > 0 ? ` <span class="chip-tone tone-red">short by ${esc(short)}</span>` : ''}` : '')
+      + (short > 0 && mayOrder ? ` <a class="btn btn-sm" href="${esc(orderHref(r.ref_id))}" aria-label="${esc(`Order ${short} ${o.name}`)}">Order ${esc(short)}</a>` : '')
       + (mayUseParts && Number(o.available) > 0 && (item.category !== 'done' || still) ? ` <button type="button" class="btn btn-sm${still ? '' : ' btn-ghost'}" data-use-part="${esc(r.id)}" aria-label="Use ${esc(o.name)}">Use</button>` : '')
       + (mayEdit ? ` <button type="button" class="btn btn-sm btn-ghost" data-ref-qty="${esc(r.id)}" data-qty="${esc(need ?? '')}">${need === null ? 'How many?' : 'Change'}</button>` : '');
   };
@@ -277,7 +274,7 @@ export async function renderItem(el, { config, params, rerender }) {
     files: x.refs.length + x.hiddenRefs.length + relatedFrom.length + x.links.length > 0 || cardOpen('files'),
   };
   const adds = !all ? [] : [mayEdit && !shows.checklist && ['checklist', 'Checklist'], may('create') && !item.archived_at && !shows.related && ['related', 'Sub-item'],
-    may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link']].filter(Boolean);
+    may('plan') && !item.archived_at && !shows.related && ['dependency', 'Dependency'], (mayEdit || (may('create') && !item.archived_at)) && !shows.files && ['files', 'File or link'], mayOrder && !shows.files && ['order', 'Order a part']].filter(Boolean);
 
   // with dependencies and nothing under it yet, adding something under it is one button beside "+ Dependency"
   const under = x.children.length > 0 || cardOpen('related') || !linked;
@@ -348,9 +345,9 @@ export async function renderItem(el, { config, params, rerender }) {
           }).join('')}</ul>` : ''}
           <div data-files></div>
           <div class="sp-files" data-sp-body></div>
-          ${mayEdit || may('create') ? addBox({ mayEdit, records: linkKinds.length }) : ''}</section>
+          ${mayEdit || may('create') ? addBox({ mayEdit, records: linkKinds.length, order: mayOrder ? orderHref() : '' }) : ''}</section>
 
-        ${adds.length ? `<div class="pm-add-row" data-add-row><span class="muted small">Add</span> ${adds.map(([k, label]) => `<button type="button" class="btn btn-sm" data-open-card="${k}">+ ${label}</button>`).join('')}</div>` : ''}
+        ${adds.length ? `<div class="pm-add-row" data-add-row><span class="muted small">Add</span> ${adds.map(([k, label]) => (k === 'order' ? `<a class="btn btn-sm" data-order-part href="${esc(orderHref())}">${label}</a>` : `<button type="button" class="btn btn-sm" data-open-card="${k}">+ ${label}</button>`)).join('')}</div>` : ''}
 
         <section class="card pm-activity-card" data-activity data-record-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
@@ -750,7 +747,7 @@ export async function renderItem(el, { config, params, rerender }) {
       const r = x.refs.find((q) => q.id === d.usePart);
       t.disabled = true;   // a second tap doesn't open a second one
       const { usePartFor, qty, newOpId } = await import('../inventory/kit.js');
-      const done = await attempt(() => usePartFor(r.ref_id, { id: item.id, key: item.key, title: item.title, still: partNeeds(r).still }).then((v) => v || 'cancelled'));
+      const done = await attempt(() => usePartFor(r.ref_id, { id: item.id, key: item.key, title: item.title, still: needsOf(r).still }).then((v) => v || 'cancelled'));
       t.disabled = false;
       if (!done || done === 'cancelled') return;
       await again();
