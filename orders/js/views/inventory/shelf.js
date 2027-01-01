@@ -106,7 +106,7 @@ export async function renderInvShelf(el, ctx) {
     if (!batches.length) return '';
     const row = (l) => {
       const i = b.itemById.get(l.item_id);
-      return `<li><div><strong><a href="${itemHref(l.item_id)}">${esc(i?.name || 'Item')}</a></strong><div class="muted small">${esc(plainQty(l.qty, i?.unit))}</div></div>
+      return `<li><div><strong><a href="${itemHref(l.item_id)}">${esc(i?.name || 'Item')}</a></strong><div class="muted small">${esc(plainQty(l.qty, i?.unit))} left</div></div>
         <span class="chip chip-tone tone-${l.problem ? 'red' : 'amber'}">${esc(l.problem ? l.problem.replace(/\d{4}-\d\d-\d\d/, fmtDate) : `${l.expires_on ? 'expires' : 'test again by'} ${fmtDate(l.expires_on || l.retest_on)}`)}</span></li>`;
     };
     const head = `<h2>Batches to check <span>${batches.length}</span></h2>`, list = `<ul>${batches.map(row).join('')}</ul>`;

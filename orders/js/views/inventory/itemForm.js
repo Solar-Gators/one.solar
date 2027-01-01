@@ -48,7 +48,7 @@ export async function renderInvItemForm(el, ctx) {
         ${field('i-cat', 'Category', `<select id="i-cat" name="category_id"><option value="">None</option>${newCategory ? `<option value="new" selected>${esc(newCategory)}</option>` : ''}${b.categories.filter((c) => !c.archived_at || c.id === it.category_id).map((c) => `<option value="${esc(c.id)}" ${c.id === it.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
         ${field('i-mfr', 'Manufacturer', `<input id="i-mfr" name="manufacturer" maxlength="120" value="${esc(it.manufacturer)}">`)}
         ${field('i-mpn', 'Manufacturer part number', `<input id="i-mpn" name="mpn" maxlength="80" value="${esc(it.mpn)}" class="mono" autocomplete="off">`)}
-        ${field('i-unit', 'Unit', `<select id="i-unit" name="unit">${units.map((u) => `<option value="${esc(u.code)}" ${u.code === it.unit ? 'selected' : ''}>${esc(u.code)} · ${esc(u.name)}</option>`).join('')}</select>`,
+        ${field('i-unit', 'Unit', `<select id="i-unit" name="unit">${units.map((u) => `<option value="${esc(u.code)}" ${u.code === it.unit ? 'selected' : ''}>${esc(u.label)}</option>`).join('')}</select>`,
           id ? 'Fixed once it has history.' : 'How you count it: each, meters, grams…')}
         ${field('i-dec', 'Decimal places', `<input id="i-dec" name="decimals" type="number" min="0" max="4" value="${esc(it.decimals)}">`, '0 for things you count whole.')}
         ${field('i-loc', 'Usual place', `<select id="i-loc" name="default_location_id">${newPlace ? `<option value="new" selected>${esc(newPlace)}</option>` : ''}${locationOptions(b, it.default_location_id || '', { blank: 'None' })}</select>`)}

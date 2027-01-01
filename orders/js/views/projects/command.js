@@ -225,7 +225,7 @@ function workbenchFirst() {
         ['Do', [...(add ? [{ title: add, keywords: 'add create', icon: 'plus', hint: 'C', run: newItem, covers: appUrl(WORK_ITEM) }] : []),
           { title: 'Keyboard shortcuts', keywords: 'keys help', icon: 'help', hint: '?', run: helpDialog }], 2],
         ...(here ? [[here.name, TABS.map(([l, tab]) => ({ title: l, keywords: `${here.name} ${here.key}`, icon: 'arrow', hint: here.key, href: projectHref(here.key, tab) })), TABS.length]] : []),
-        ['Go to', PAGES.filter(([, , k]) => k !== 'i').map(([title, href, k]) => ({ title, icon: 'arrow', hint: `G ${k.toUpperCase()}`, href })), PAGES.length - 1]   // Inbox is in the whole site's list,
+        ['Go to', PAGES.filter(([, , k]) => k !== 'i').map(([title, href, k]) => ({ title, icon: 'arrow', hint: `G ${k.toUpperCase()}`, href })), PAGES.length - 1],   // Inbox is in the whole site's list
         ['Spaces', (b?.projects || []).filter((p) => !p.archived_at).map(space), typed ? 8 : 6],
       ];
     },
