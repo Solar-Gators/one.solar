@@ -104,7 +104,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 Triggers: deleted_person_stays
 
 ### pm_notifications
-id bigint pk, user_id uuid! → profiles, project_id uuid → pm_projects, item_id uuid → pm_items, kind text!, title text!, body text!, actor_name text!, created_at timestamptz!, read_at timestamptz
+id bigint pk, user_id uuid! → profiles, project_id uuid → pm_projects, item_id uuid → pm_items, kind text!, title text!, body text!, actor_name text!, created_at timestamptz!, read_at timestamptz, batch bigint
 
 Read: `(user_id = auth.uid())`
 

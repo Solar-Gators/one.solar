@@ -30,6 +30,10 @@ export const viewLinks = (items) => (items.some(Boolean) ? `<div class="view-lin
 
 export function viewBar({ key = '', cls = '', attrs = '', quickHtml = '', searchHtml, words = [], parts, wide = false, afterHtml = '' }) {
   const shown = parts.filter((p) => p?.[1]);
+  if (key && !keep) {   // the page draws itself again by itself (its data came in) while the panel is open: it stays open
+    const now = [...document.querySelectorAll('.view-menu[open]')].find((m) => m.dataset.viewMenu === key && !m.closest('.fs-body'));
+    if (now) keep = { key, n: [...now.querySelectorAll(`.view-panel :is(${CONTROLS})`)].indexOf(document.activeElement) };
+  }
   return `<div class="view-bar${cls ? ` ${cls}` : ''}" ${attrs}>${quickHtml}${searchHtml}
     ${shown.length ? `<details class="view-menu" data-view-menu="${esc(key)}"${keep && keep.key === key ? ' open' : ''}><summary class="btn btn-sm${words.length ? ' is-on' : ''}" title="${esc(hint(words))}">${label(words)}</summary>
       <div class="view-panel${wide ? ' is-wide' : ''}">${shown.map(([name, html]) => `<div class="view-part"><p>${esc(name)}</p>${html}</div>`).join('')}</div></details>` : ''}${afterHtml}</div>`;
@@ -70,7 +74,7 @@ export function bindViewBar(bar) {
   // A choice in it draws the page again: open for the next one. Not after another saved view, which is a page of its own.
   if (key) {
     const stay = (e) => { if (menu.open && !e.target.matches('[data-view-pick]')) keep = { key, n: nth(e.target) }; };
-    panel.addEventListener('input', (e) => e.target.matches('select, input[type="checkbox"]') && stay(e), true);
+    panel.addEventListener('input', (e) => (e.target.matches('[data-view-pick]') ? (menu.open = false) : e.target.matches('select, input[type="checkbox"]') && stay(e)), true);
     panel.addEventListener('click', (e) => e.target.closest('[data-clear-filters]') && stay(e), true);
   }
   panel.addEventListener('click', (e) => { if (e.target.closest('button') && !e.target.closest('[data-clear-filters], [data-unfilter]')) menu.open = false; });
