@@ -121,7 +121,7 @@ season text pk, choices jsonb!, done jsonb!, updated_at timestamptz!
 Read: `(is_member() AND has_permission('seasons.manage'::text))`
 Triggers: season_plan_money
 
-## Functions the website calls (58)
+## Functions the website calls (60)
 
 - `add_attachment(kind text, owner uuid, path text, url text, file_name text, size bigint, mime text, label text)` → uuid · 080:68
 - `answer_request(id uuid, answer text, question uuid)` → text · 179:253
@@ -149,8 +149,10 @@ Triggers: season_plan_money
 - `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 013:241 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84 · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
 - `order_line_total(quantity numeric, price numeric)` → numeric · 143:19 · One line's cost, exactly as the pages work it out (itemTotal in orders/js/ui.js): double precision, half a ce…
+- `order_waits_for(step text, ledger jsonb)` → text · 194:8
 - `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:502 · needs `settings.edit`
 - `orders_subsystem_links()` → jsonb · 146:569 · needs `settings.edit`
+- `orders_to_do()` → jsonb · 194:22 · needs `finances.edit`
 - `orders_unlink_subsystem(change bigint)` → void · 146:534 · needs `settings.edit`
 - `purge_request(id uuid, reason text)` → text[] · 192:51 · needs `request.order`
 - `rename_category(from text, to text, drop_budget bool)` → int · 172:1451 · needs `request.order` / `workflow.edit` · 079's rename_category, earlier seasons included
