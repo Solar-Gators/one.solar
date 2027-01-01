@@ -138,3 +138,29 @@ test('old links to the intros and to Other apps open what replaced them', async 
   await expect(page).toHaveURL(/#\/admin$/);
   await shot(page, 'admin');
 });
+
+test('before permissions go back, the question says who gains and loses what', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, ADMIN, ['member', 'admin']);
+  const q = (s, p) => sql(page, s, p);
+  await q("delete from role_permissions where role = 'ce' and permission = 'request.review'");
+  await q("insert into role_permissions (role, permission) values ('treasurer', 'request.review'), ('treasurer', 'evals.templates') on conflict do nothing");
+  await open(page, '/admin/#/admin/history', '#history-kind');
+  const row = page.locator('tr[data-kind="permissions"]:has([data-restore])').last();
+  const dialog = page.locator('.ask-dialog');
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await expect(dialog).toContainText('Chief Engineer gains: Approve requests');
+  await expect(dialog).toContainText(/Treasurer loses: .*Approve requests/);
+  await shot(page, '19-permissions-question');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await shot(page, '19-permissions-question-dark');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect((await q("select 1 from role_permissions where role = 'ce' and permission = 'request.review'")).length).toBe(0);
+  await expect(row.getByRole('button', { name: 'Restore' })).toBeEnabled();
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await dialog.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Permissions restored.')).toBeVisible();
+  expect((await q("select 1 from role_permissions where role = 'ce' and permission = 'request.review'")).length).toBe(1);
+  expect(problems).toEqual([]);
+});

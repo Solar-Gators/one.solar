@@ -14,6 +14,8 @@ import { LISTS, availableColumns, availableFilters, listSettings } from '../list
 import { requestFields, itemFields, fieldOptions } from '../formFields.js';
 import { adminHeader, adminTop } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
+import { permissionChanges, staysAsNow } from '../restoreWords.js';
+import { EVENTS } from '../workflow.js';
 import { addLogoForMail } from '../logoForMail.js';
 import { ask } from '../../../shared/ask.js';
 import { shownStatus } from '../../../shared/shown-words.js';
@@ -483,7 +485,7 @@ const PART = {
   requestIdPrefix: 'request ID prefix', allowedEmailDomains: 'allowed email domains', statuses: 'status labels & colors',
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
-  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', accent: 'accent color', optionColors: 'dropdown colors',
+  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', push: 'push notifications', pushTexts: 'push wording', accent: 'accent color', optionColors: 'dropdown colors',
   announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers',
 };
 /** Any other setting name, in words: approvalDelayMinutes → approval delay minutes. */
@@ -550,7 +552,7 @@ function detail(doc, key, before, after) {
   return '';
 }
 
-export async function renderHistory(el, { rerender, reloadConfig, params }) {
+export async function renderHistory(el, { config, rerender, reloadConfig, params }) {
   let rows;
   let names = [];   // permissions, for what a role gained or lost
   try {
@@ -625,13 +627,35 @@ export async function renderHistory(el, { rerender, reloadConfig, params }) {
     history.back();
   });
 
+  /** The question's text: who gains and loses what, and what stays as it is now. */
+  const whatHappens = async (row) => {
+    const undo = 'You can undo this from this page.';
+    if (Number(config.schemaVersion) < 191) return undo;
+    const change = await api.settingsVersionChange(row.id);
+    if (row.key === 'permissions') {
+      const lines = permissionChanges(change, auth.roles, permission);
+      return `${lines.length ? lines.map((l) => `• ${l}`).join('\n') : 'Every role already has what it had then.'}\n\n${undo}`;
+    }
+    const stays = [...new Set(staysAsNow(row.value, change).map((path) => {
+      const [part, one] = path.split('.');
+      return one ? EVENTS.find((e) => e.key === one)?.label || words(one) : PART[part] || words(part);
+    }))];
+    return [
+      row.key === 'sponsors' && 'Sponsors in a stage that version doesn\'t have move to its first stage.',
+      row.key === 'ai' && `AI access stays ${change.then.on ? 'on' : 'off'}.`,
+      stays.length && `Newer than that version, so it stays as it is now: ${stays.join(', ')}.`,
+      undo,
+    ].filter(Boolean).join('\n\n');
+  };
+
   el.addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-restore]');
     if (!btn) return;
     const row = rows.find((r) => String(r.id) === btn.dataset.restore);
-    if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: `${row.key === 'sponsors' ? 'Sponsors in a stage that version doesn\'t have move to its first stage. ' : ''}You can undo this from this page.`, ok: 'Restore' }))) return;
     btn.disabled = true;
     try {
+      const words = await whatHappens(row);
+      if (!(await ask({ title: `Restore ${WHAT[row.key] || row.key} to how it was on ${fmtDateTime(row.changed_at)}?`, text: words, ok: 'Restore' }))) return void (btn.disabled = false);
       await api.restoreSettingsVersion(row.id);
       await auth.refresh();
       await reloadConfig();

@@ -71,7 +71,70 @@ $$;
 
 -- ---- Putting an earlier version back -----------------------------------------------------------------------------------
 
-/** 008's, and: settings with a save of their own go through it. Uses the same checks as a normal save. */
+/** p_old over p_now: what only p_now has stays, at every level. */
+create or replace function public.jsonb_over(p_now jsonb, p_old jsonb)
+returns jsonb language sql immutable set search_path = public, pg_temp
+as $$ select case when jsonb_typeof(p_now) = 'object' and jsonb_typeof(p_old) = 'object'
+  then p_now || coalesce((select jsonb_object_agg(k, case when p_now ? k then jsonb_over(p_now -> k, v) else v end) from jsonb_each(p_old) e(k, v)), '{}') else p_old end $$;
+
+/** Was this version saved before that update? p_update: its file's name without the number. */
+create or replace function public.version_before_update(p_at timestamptz, p_update text)
+returns boolean language sql stable set search_path = public, pg_temp
+as $$ select coalesce((select p_at < applied_at from schema_migrations where name ~ ('^\d+_' || p_update || '\.sql$')), false) $$;
+
+/** What a version of the settings puts back, as it would be saved now. What it doesn't have yet stays as it is now:
+      - a part of the settings (in Notifications also one message, or one way to send it), and the order form's Budget line;
+      - a permission nobody had in any version up to it: whoever has it today keeps it. Roles made since then keep theirs too.
+    Where empty means standard (the version is empty, or one of the kinds below) it is standard again. AI access itself stays on or off. */
+create or replace function public.settings_version_value(h settings_history)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare v jsonb := h.value; n jsonb; f jsonb;
+begin
+  if h.key = 'permissions' then
+    return (select coalesce(jsonb_object_agg(r.key, (select coalesce(jsonb_agg(p.key order by p.key), '[]') from permissions p
+        where v -> r.key ? p.key or (exists (select 1 from role_permissions t where t.role = r.key and t.permission = p.key)
+          and not exists (select 1 from settings_history o, jsonb_each(o.value) e where o.key = 'permissions' and o.id <= h.id and e.value ? p.key)))), '{}')
+      from roles r where v ? r.key);
+  end if;
+  n := coalesce((select value from app_settings where key = h.key), '{}');
+  if h.key in ('first_week', 'accounts', 'ai_steps', 'gatorwire') then return v;
+  elsif h.key = 'notifications' then
+    return n || v || (select coalesce(jsonb_object_agg(k, jsonb_over(n -> k, v -> k)), '{}') from unnest('{events,templates,push}'::text[]) k where n ? k and v ? k);
+  elsif h.key = 'ai' then return n || v || jsonb_build_object('on', coalesce(n -> 'on', 'false'));
+  elsif h.key = 'appearance' then
+    if not v ? 'signIn' and n ? 'signIn' and version_before_update(h.changed_at, 'sign_in_page') then v := v || jsonb_build_object('signIn', n -> 'signIn'); end if;
+    if h.value = '{}' then return v; end if;
+    return (n - '{signIn,logoMail}'::text[]) || v   -- the picture for messages belongs to its logo
+      || case when not v ? 'logoMail' and n ? 'logoMail' and v -> 'logo' = n -> 'logo' then jsonb_build_object('logoMail', n -> 'logoMail') else '{}' end;
+  elsif v = '{}' then return v;
+  end if;
+  if h.key = 'form' and version_before_update(h.changed_at, 'budget_line') and not coalesce(v -> 'requestFields' @> '[{"key": "budget_line"}]', true) then
+    select x into f from jsonb_array_elements(n -> 'requestFields') x where x ->> 'key' = 'budget_line';
+    if f is not null then
+      v := jsonb_set(v, '{requestFields}', (select jsonb_agg(x order by i, second) from (
+        select x, i, 0 as second from jsonb_array_elements(v -> 'requestFields') with ordinality y(x, i)
+        union all select f, i, 1 from jsonb_array_elements(v -> 'requestFields') with ordinality y(x, i) where x ->> 'key' = 'subsystem') z));
+    end if;
+  end if;
+  return n || v;
+end;
+$$;
+
+/** For the question before it is put back: { now, then }. Only a version the person may read. */
+create or replace function public.settings_version_change(p_id bigint)
+returns jsonb language plpgsql stable set search_path = public, pg_temp
+as $$
+declare h settings_history;
+begin
+  if not is_member() then raise exception 'Only people on the team can do that.' using errcode = 'OS403'; end if;
+  select * into h from settings_history where id = p_id;
+  if not found then raise exception 'That version no longer exists.'; end if;
+  return jsonb_build_object('now', aix_settings_now(h.key), 'then', settings_version_value(h));
+end;
+$$;
+
+/** 008's, and: what that version didn't have yet stays, and settings with a save of their own go through it. Uses the same checks as a normal save. */
 create or replace function public.restore_settings_version(p_id bigint)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -79,23 +142,22 @@ as $$
 declare
   v_row    settings_history;
   v_before bigint := (select coalesce(max(id), 0) from settings_history);
+  v_value  jsonb;
 begin
   if not is_member() then raise exception 'Only people on the team can do that.' using errcode = 'OS403'; end if;
   select * into v_row from settings_history where id = p_id;
   if not found then raise exception 'That version no longer exists.'; end if;
+  v_value := settings_version_value(v_row);
   case v_row.key
     when 'permissions' then
-      -- Only roles that still exist; roles created since then keep their permissions.
-      perform set_permission_matrix(
-        (select coalesce(jsonb_object_agg(k, v), '{}') from jsonb_each(v_row.value) e(k, v) where k in (select key from roles)));
-    when 'sponsors' then perform save_sponsor_settings(v_row.value);
-    when 'inventory' then perform inventory_save_settings(v_row.value);
-    when 'sgaa' then   -- it only changes the fields it gets: what that version didn't have becomes empty
-      perform sgaa_save_settings('{"title": "", "intro": "", "howToHelp": "", "giveUrl": "", "giveLabel": ""}'::jsonb || v_row.value);
+      perform set_permission_matrix(v_value);
+    when 'sponsors' then perform save_sponsor_settings(v_value);
+    when 'inventory' then perform inventory_save_settings(v_value);
+    when 'sgaa' then perform sgaa_save_settings(v_value);
     when 'gatorwire' then   -- a division that is gone stays gone
-      perform gw_set_divisions(array(select x::uuid from jsonb_array_elements_text(coalesce(v_row.value -> 'divisions', '[]')) x));
-    when 'ai' then perform ai_save_team(v_row.value);
-    else perform update_settings(v_row.key, v_row.value);
+      perform gw_set_divisions(array(select x::uuid from jsonb_array_elements_text(coalesce(v_value -> 'divisions', '[]')) x));
+    when 'ai' then perform ai_save_team(v_value);
+    else perform update_settings(v_row.key, v_value);
   end case;
   -- Label the new version (if anything actually changed).
   update settings_history
@@ -103,6 +165,15 @@ begin
    where id = (select max(id) from settings_history where key = v_row.key) and id > v_before;
 end;
 $$;
+
+-- ---- The accounts are for whoever may start a season ---------------------------------------------------------------------
+
+alter policy "signed-in read" on public.app_settings using (
+  key in ('general', 'appearance', 'onesolar')
+  or ((select is_member()) and (key <> 'workflow' or (select sees_finances()) or (select old_pages_still_open()))
+    and (key <> 'accounts' or (select has_permission('seasons.manage')))));
+alter policy "signed-in read" on public.settings_history using ((select is_member()) and (key <> 'workflow' or (select sees_finances()))
+  and (key <> 'accounts' or (select has_permission('seasons.manage'))));
 
 -- ---- The team's logo in messages -----------------------------------------------------------------------------------------
 -- The bucket of 188 takes PNGs too, for a logo with a see-through background. The same people may add one; nobody changes or deletes one.
@@ -121,7 +192,7 @@ $storage$;
 /** The accounts of New season's last step: the team's own list, else as it comes. The same as ACCOUNTS in orders/js/seasonAccounts.js (compared in tests/adminWithoutCode.test.mjs). */
 create or replace function public.aix_season_accounts()
 returns jsonb language sql stable set search_path = public, pg_temp
-as $$ select case when is_member() then coalesce((select value -> 'list' from app_settings where key = 'accounts'),
+as $$ select case when is_member() and has_permission('seasons.manage') then coalesce((select value -> 'list' from app_settings where key = 'accounts'),
   '[{"key": "supabase", "name": "Supabase", "note": "The database. At least 2 people"}, {"key": "github", "name": "GitHub", "note": "The code. At least 2 people"},
     {"key": "email", "name": "Email flow", "note": "Add the new owner before the old UF account closes"}, {"key": "gmail", "name": "Team Gmail", "note": "In the team''s password manager"}]'::jsonb) end $$;
 create or replace function public.aix_season_account_lines(p jsonb)
@@ -219,7 +290,7 @@ update public.ai_abilities set takes = jsonb_set(takes, '{props,accounts_done,de
 do $patch$
 declare p record; v text;
 begin
-  for p in select * from (values
+  for p in select fn, replace(was, E'\r', '') as was, replace(becomes, E'\r', '') as becomes from (values   -- (Windows line ends in this file don't matter)
     ('public.aix_home_apps()', $x$Semester member reviews: CE rubrics and evaluations, filled out online.$x$, $x$Semester reviews of members, filled out online.$x$),
     -- three more groups, and their checks; also for going back to an earlier version
     ('public.update_settings(text, jsonb)', $x$  elsif p_key = 'ledger' then
@@ -252,9 +323,10 @@ begin
         if not v ? k$x$),
     ('public.aix_season_step(jsonb, jsonb)', $x$v_says := v_says || (k || ' is handed over, checked by ' || aix_name(auth.uid())); else v_says := v_says || (k || ' was ticked already'); end if;$x$,
       $x$v_says := v_says || (v_id || ' is handed over, checked by ' || aix_name(auth.uid())); else v_says := v_says || (v_id || ' was ticked already'); end if;$x$),
-    ('public.aix_season_step(jsonb, jsonb)', $x$v ?& array['supabase', 'github', 'email', 'gmail']$x$, $x$is_member() and v ?& array(select y ->> 'key' from jsonb_array_elements(aix_season_accounts()) y)$x$),
+    ('public.aix_season_step(jsonb, jsonb)', $x$v ?& array['supabase', 'github', 'email', 'gmail']$x$, $x$has_permission('seasons.manage') and v ?& array(select y ->> 'key' from jsonb_array_elements(aix_season_accounts()) y)$x$),
     -- how far AIs may go and what people press to connect one are on the website only; a sponsor board's stages move cards
-    ('public.aix_admin_restore_settings_shows(jsonb)', $x$'appearance', 'permissions')$x$, $x$'appearance', 'permissions', 'ai', 'ai_steps', 'sponsors')$x$)) x(fn, was, becomes)
+    ('public.aix_admin_restore_settings_shows(jsonb)', $x$'appearance', 'permissions')$x$, $x$'appearance', 'permissions', 'ai', 'ai_steps', 'sponsors')$x$),
+    ('public.aix_admin_restore_settings_shows(jsonb)', $x$aix_settings_diff(h.key, h.value)$x$, $x$aix_settings_diff(h.key, settings_version_value(h))$x$)) x(fn, was, becomes)
   loop
     v := replace(pg_get_functiondef(p.fn::regprocedure), E'\r', '');
     if (length(v) - length(replace(v, p.was, ''))) / length(p.was) <> 1 then raise exception '%: this isn''t there once: %', p.fn, p.was; end if;
@@ -268,7 +340,8 @@ update public.permissions set description = 'Change the eval forms.' where key =
 
 revoke execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb), public.validate_ai_steps(jsonb) from public, anon, authenticated;
 grant execute on function public.validate_first_week(jsonb), public.validate_season_accounts(jsonb) to authenticated;   -- an AI's change is checked before the person is asked
-revoke execute on function public.restore_settings_version(bigint) from public, anon;
+revoke execute on function public.jsonb_over(jsonb, jsonb), public.version_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint), public.restore_settings_version(bigint) from public, anon;
+grant execute on function public.jsonb_over(jsonb, jsonb), public.version_before_update(timestamptz, text), public.settings_version_value(settings_history), public.settings_version_change(bigint) to authenticated;
 grant execute on function public.restore_settings_version(bigint) to authenticated;
 
 select public.migration_done(191, '191_admin_without_code.sql');

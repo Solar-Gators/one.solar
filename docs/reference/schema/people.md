@@ -95,9 +95,9 @@ Read: only through functions
 ### settings_history
 id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_name text!, changed_at timestamptz!, note text!
 
-Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)))`
+Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)) AND ((key <> 'accounts'::text) OR ( SELECT ha…`
 
-## Functions the website calls (49)
+## Functions the website calls (51)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
@@ -130,7 +130,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
-- `restore_settings_version(id bigint)` → void · 191:75 · Put a saved version back. Uses the same checks as a normal save.
+- `restore_settings_version(id bigint)` → void · 191:138 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
 - `role_notes_left(role text, sub uuid)` → int · 116:118
 - `role_notes_of(role text, sub uuid)` → jsonb · 116:154
@@ -140,6 +140,8 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
 - `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `settings_version_change(id bigint)` → jsonb · 191:125
+- `settings_version_value(h settings_history)` → jsonb · 191:89
 - `subsystem_leads(sub uuid)` → uuid[] · 118:22
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…

@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { aiTeam, tests } from './support/ai-team.mjs';
 import { ACCOUNTS, accountsOf, accountsProblem, accountSettings } from '../orders/js/seasonAccounts.js';
 import { APPS } from '../hub/apps.js';
+import { permissionChanges, staysAsNow } from '../orders/js/restoreWords.js';
 
 const nothing = () => null;
 Object.assign(globalThis, { window: globalThis, localStorage: { getItem: nothing, setItem: nothing, removeItem: nothing }, matchMedia: () => ({ matches: false }), addEventListener: nothing,
@@ -68,6 +69,13 @@ await test('Help lists the apps by the names the home screen has', () => {
   assert.ok(cardsOf(s).some((a) => a.id === 'l1') && !cardsOf(s).some((a) => APPS.find((x) => x.id === a.id)?.access === 'nobody'));
 });
 
+await test('before an earlier version goes back: who gains and loses what, and what stays', () => {
+  const change = { now: { ce: ['a', 'b'], member: ['c'], camera: ['a'] }, then: { ce: ['b', 'c', 'd'], member: ['c'] } };
+  assert.deepEqual(permissionChanges(change, ROLES, (p) => `May ${p}`), ['Chief gains: May c, May d', 'Chief loses: May a']);
+  const now = { push: { on: true }, on: 1, events: { a: 1, poll: 1 } };
+  assert.deepEqual(staysAsNow({ on: 2, events: { a: 2 } }, { now, then: { ...now, on: 2, events: { a: 2, poll: 1 } } }), ['push', 'events.poll']);
+});
+
 // guides.js loads the page's own code, so its list is read without it
 const source = readFileSync(new URL('../orders/js/views/ai/guides.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const { GUIDES, guidesOf, guideSettings, guideHtml, standardGuide } = new Function('esc', `${source}; return { GUIDES, guidesOf, guideSettings, guideHtml, standardGuide };`)((s) => String(s ?? '').replace(/</g, '&lt;'));
@@ -114,7 +122,8 @@ await test('what does not fit is refused, whoever sends it', async () => {
 });
 await test('the standard accounts are the same on the page and for an AI', async () => assert.deepEqual((await one('select aix_season_accounts() as a')).a, ACCOUNTS));
 
-const version = async (key, v) => (await one('insert into settings_history (key, value) values ($1, $2) returning id::int as id', [key, JSON.stringify(v)])).id;
+const version = async (key, v, at = new Date()) => (await one('insert into settings_history (key, value, changed_at) values ($1, $2, $3) returning id::int as id', [key, JSON.stringify(v), at])).id;
+const OLD = new Date('2026-11-20');   // before the updates that brought push, the sign-in page and the Budget line
 const back = (who, id) => t.by(who, 'restore_settings_version', id);
 await test('every kind of settings goes back, for whoever may save it and nobody else', async () => {
   const division = (await one("insert into org_divisions (name, sort) values ('Zeta', 91) returning id")).id;
@@ -124,11 +133,11 @@ await test('every kind of settings goes back, for whoever may save it and nobody
   await one("insert into sponsor_cards (name, stage) values ('Sunny Metals', 'gone') returning id");
   for (const [key, v, perm, then = v] of [
     ['onesolar', { cards: {}, links: [], order: ['events'] }, 'site.customize'],
-    ['sponsors', stages, 'sponsors.edit'],
-    ['inventory', inventory, 'inventory.manage'],
-    ['sgaa', { title: 'Old' }, 'sgaa.edit', { title: 'Old', intro: '', howToHelp: '', giveUrl: '', giveLabel: '' }],
+    ['sponsors', { kinds: [], ...stages, income: {} }, 'sponsors.edit'],
+    ['inventory', inventory, 'inventory.manage', { ...inventory, blindCounts: false }],
+    ['sgaa', { title: 'Old' }, 'sgaa.edit', { title: 'Old', intro: 'Later' }],
     ['gatorwire', { divisions: [division, '00000000-0000-4000-8000-000000000000'] }, 'site.admin', { divisions: [division] }],
-    ['ai', { on: false, ceiling: 'read', apps_off: ['finances'] }, 'site.admin'],
+    ['ai', { on: false, ceiling: 'read', apps_off: ['finances'] }, 'site.admin', { on: true, ceiling: 'read', apps_off: ['finances'] }],
     ['first_week', { member: 'Hello' }, 'roles.edit'], ['accounts', { list: [{ key: 'x', name: 'X', note: '' }] }, 'seasons.manage'], ['ai_steps', { list: ['claude'] }, 'site.admin'],
   ]) {
     const id = await version(key, v), before = await value(key);
@@ -139,6 +148,81 @@ await test('every kind of settings goes back, for whoever may save it and nobody
     assert.match((await one('select note from settings_history where key = $1 order by id desc limit 1', [key])).note, /^Restored the version from/);
   }
   assert.equal((await one("select stage from sponsor_cards where name = 'Sunny Metals'")).stage, 'one');   // its stage isn't there: the first one
-  await back(admin, await version('ai', { on: false, ceiling: 'act', apps_off: [] }));
+});
+const set = (key, v) => t.db.query('insert into app_settings (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value', [key, JSON.stringify(v)]);
+const change = (who, id) => t.by(who, 'settings_version_change', id);
+await test('a version from before push keeps push, its words and the messages that came later as they are now', async () => {
+  const now = { ...(await value('notifications')), enabled: true, push: { on: true }, pushTexts: { approved: { title: 'Yes', body: '' } } };
+  now.events = { ...now.events, submitted: { email: true, teams: true, push: true }, event_poll: { email: false, teams: false } };
+  await set('notifications', now);
+  const events = Object.fromEntries(Object.entries(now.events).filter(([k]) => k !== 'event_poll').map(([k, { push, ...e }]) => [k, { ...e, teams: false }]));
+  const { event_poll, ...templates } = now.templates;
+  const id = await version('notifications', { enabled: false, siteUrl: '', events, templates: { ...templates, approved: { subject: 'Old', body: 'Old' } } }, OLD);
+  const then = (await change(admin, id)).then;
+  await back(admin, id);
+  const v = await value('notifications');
+  assert.deepEqual(v, then);
+  assert.deepEqual([v.enabled, v.push, v.pushTexts, v.events.event_poll, v.events.submitted, v.templates.event_poll, v.templates.approved.subject],
+    [false, { on: true }, now.pushTexts, { email: false, teams: false }, { email: true, teams: false, push: true }, event_poll, 'Old']);
+});
+await test('parts that came later stay; parts taken out on purpose, and the empty start, are standard again', async () => {
+  const signIn = { title: 'Hello' }, mail = '11111111-2222-3333-4444-555555555555.png';
+  const now = { accent: '#112233', logo: 'data:a', logoMail: mail, signIn, helpText: 'Help' };
+  const after = async (v, at) => { await set('appearance', now); await back(admin, await version('appearance', v, at)); return value('appearance'); };
+  assert.deepEqual(await after({ accent: '', logo: 'data:a' }, OLD), { accent: '', logo: 'data:a', logoMail: mail, signIn, helpText: 'Help' });
+  assert.deepEqual(await after({ accent: '', logo: 'data:b' }), { accent: '', logo: 'data:b', helpText: 'Help' });   // the standard sign-in page; another logo's picture goes
+  assert.deepEqual([await after({}, OLD), await after({})], [{ signIn }, {}]);
+  const form = await value('form'), line = form.requestFields.findIndex((f) => f.key === 'budget_line');
+  const without = { ...form, requestFields: form.requestFields.filter((f) => f.key !== 'budget_line') };
+  delete without.defaultPriority;
+  await back(admin, await version('form', without, OLD));
+  const f = await value('form');
+  assert.equal(f.requestFields[f.requestFields.findIndex((x) => x.key === 'subsystem') + 1].key, 'budget_line');
+  assert.deepEqual([f.requestFields.length, f.defaultPriority, line > 0], [form.requestFields.length, form.defaultPriority, true]);
+  await back(admin, await version('form', without));
+  assert.ok(!(await value('form')).requestFields.some((x) => x.key === 'budget_line'), 'taken out since then: out again');
+  await set('form', form);
+  const general = { ...(await value('general')), formerMembersCanSignIn: true };
+  await set('general', general);
+  await back(admin, await version('general', { teamName: 'Old', requestIdPrefix: 'SG', allowedEmailDomains: general.allowedEmailDomains }));
+  assert.deepEqual(await value('general'), { ...general, teamName: 'Old' });
+});
+await test('permissions: what did not exist yet stays with the roles that have it; the answer before says the same as what happens', async () => {
+  const matrix = async () => Object.fromEntries((await t.db.query('select r.key, array(select permission from role_permissions where role = r.key order by 1) as p from roles r')).rows.map((r) => [r.key, r.p]));
+  const first = (await one("select id::int as id, value from settings_history where key = 'permissions' order by id limit 1"));
+  const known = new Set(Object.values(first.value).flat()), before = await matrix();
+  const later = before.treasurer.filter((p) => !known.has(p));
+  assert.ok(later.length && first.value.treasurer, 'the Treasurer has one that came later');
+  const c = await change(admin, first.id);
+  assert.deepEqual(c.now, before);
+  await back(admin, first.id);
+  const after = await matrix();
+  assert.deepEqual({ ...c.now, ...c.then }, after);
+  for (const p of later) assert.ok(after.treasurer.includes(p), p);
+  for (const r of Object.keys(before).filter((k) => !(k in first.value))) assert.deepEqual(after[r], before[r], `${r} came later`);
+  await back(admin, await version('permissions', before));
+  assert.deepEqual(await matrix(), before);
+});
+await test('going back never turns AI access on or off', async () => {
+  for (const on of [false, true]) {
+    await set('ai', { on, ceiling: 'read', apps_off: [] });
+    await back(admin, await version('ai', { on: !on, ceiling: 'act', apps_off: ['finances'] }));
+    assert.deepEqual(await value('ai'), { on, ceiling: 'act', apps_off: ['finances'] });
+  }
+  await set('ai', { on: false, ceiling: 'act', apps_off: [] });
+});
+await test('the accounts and their history: only for whoever may open New season', async () => {
+  await set('accounts', { list: [{ key: 'x', name: 'Secret place', note: '' }] });
+  const id = (await one("select max(id)::int as id from settings_history where key = 'accounts'")).id;
+  for (const who of [admin, tia, cleo, mel, gus]) {
+    const yes = await may(who, 'seasons.manage') && who !== gus;
+    assert.equal(yes, who !== mel && who !== gus);
+    const seen = await t.as(who, async () => [(await db.query("select 1 from app_settings where key = 'accounts'")).rows.length, (await db.query('select 1 from settings_history where id = $1', [id])).rows.length,
+      (await db.query('select aix_season_accounts() as a')).rows[0].a?.[0].name ?? null]);
+    assert.deepEqual(seen, yes ? [1, 1, 'Secret place'] : [0, 0, null]);
+    if (yes) assert.equal((await change(who, id)).then.list[0].name, 'Secret place'); else await assert.rejects(change(who, id));
+    if (who === mel) assert.ok(await t.as(who, async () => (await db.query("select 1 from app_settings where key = 'first_week'")).rows.length), 'the other settings stay open to the team');
+  }
+  await save(admin, 'accounts', {});
 });
 await done();

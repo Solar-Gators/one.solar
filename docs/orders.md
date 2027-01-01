@@ -260,7 +260,7 @@ Admin opens on **All settings**: everything you may change, in every app, in sev
 
 What the other apps keep inside themselves is on Admin's front page, **All settings**, under the app's name.
 
-On a phone, one menu lists every page, grouped the same way. Each page appears only for people whose roles allow it, and each has a **History** link (top right) listing earlier versions of its settings, with who changed what and when. **Restore** puts back any earlier version, and a restore can itself be undone; if something looks wrong after a change, that's the first place to go.
+On a phone, one menu lists every page, grouped the same way. Each page appears only for people whose roles allow it, and each has a **History** link (top right) listing earlier versions of its settings, with who changed what and when. What an earlier version didn't have yet (say, push notifications) stays as it is now, and for permissions the question says who gains and loses what. AI access is never turned on or off by it. **Restore** puts back any earlier version, and a restore can itself be undone; if something looks wrong after a change, that's the first place to go.
 
 **one.solar** (every app)
 - **People** opens the one list of everyone (see [People, divisions and subsystems](#divisions--subsystems-for-people-056)): **Edit** on a line sets someone's roles and subsystems. One account works in every app. Only an Admin can give or take the Admin role or change an Admin's roles.
