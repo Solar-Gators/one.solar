@@ -59,7 +59,7 @@ export async function renderProject(el, ctx) {
   carsAt(b, project.id);
   if (['list', 'board'].includes(tab)) loadViews().catch(() => {});   // it asks for these next: with the rest, one wait less (it says so if they don't load)
   const cfg = await loadConfig(b, project.id);
-  const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, fields: cfg.fields, projectIds: [project.id],
+  const scope = { b, project, cfg, cfgOf: () => cfg, statuses: cfg.statuses, types: cfg.types, transitions: cfg.transitions, roles: cfg.roles, fields: cfg.fields, projectIds: [project.id],
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
   const work = !['settings', 'docs', 'files'].includes(tab);
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Files)
@@ -85,7 +85,7 @@ export async function renderAcross(el, ctx) {
   const projectIds = b.projects.filter((p) => !p.archived_at).map((p) => p.id);   // 074: every space; the car filters the work
   if (['list', 'boards'].includes(which)) loadViews().catch(() => {});   // as above
   const shapes = await shapesFor(b, projectIds);
-  const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, fields: [], projectIds,
+  const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, transitions: shapes.all.transitions, roles: shapes.all.roles, fields: [], projectIds,
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
   const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every Space on one timeline, with the dependencies between them.'],
     calendar: ['Calendar', 'Deadlines, milestones and Space events.'], list: ['All work', 'Search every item you can see.'] };

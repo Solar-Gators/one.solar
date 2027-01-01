@@ -45,7 +45,7 @@ export const pm = {
   programs: () => rows(() => supabase.from('pm_programs').select('*').order('sort').order('name').order('id')),
   myCaps: () => call('pm_my_caps'),
   /** Where I am on the team (056): my divisions and subsystems, my main one first. Empty before 056 or for guests. */
-  myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main').eq('user_id', userId).order('main', { ascending: false })) : []),
+  myOrg: async (userId) => (userId ? unwrap(await supabase.from('person_org').select('division_id, subsystem_id, main, leads').eq('user_id', userId).order('main', { ascending: false })) : []),
   /** Who is in which division and subsystem, and who leads it (056, 115). Everybody on the team can read it. */
   peopleOrg: () => rows(() => supabase.from('person_org').select('user_id, division_id, subsystem_id, main, leads').order('user_id').order('division_id')),
   prefs: () => rows(() => supabase.from('pm_prefs').select('*').order('user_id')),

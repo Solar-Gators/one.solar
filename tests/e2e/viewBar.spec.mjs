@@ -24,7 +24,7 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
     await expect(panel).toBeHidden();
     await expect(button).toBeFocused();
   };
-  const QUICK = ['[data-quick=mine]', '[data-quick=week]', '[data-quick=late]', '[data-quick=blocked]', '[data-quick=noowner]'];
+  const QUICK = ['[data-quick=mine]', '[data-quick=week]', '[data-quick=late]', '[data-quick=blocked]', '[data-quick=noowner]', '[data-quick=review]'];
   const FILTERS = ['[data-f=owner]', '[data-f=category]', '[data-f=type]', '[data-f=priority]', '[data-more-filters]'];
   const VIEWS = ['[data-view-pick]', '[data-view-new]'];
 
