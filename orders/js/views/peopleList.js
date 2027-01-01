@@ -14,6 +14,7 @@ import { supabase } from '../supabase.js';
 import { about, esc, errorBox, fmtDate, initials, isDeleted, moreMenu, setFlash, softReads, takeFlash } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
+import { bindViewBar, filtersOn, quickButton, sayView, viewBar, viewField } from '../viewBar.js';
 import { ceRole, editableFor, formerWord, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
 import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
@@ -225,7 +226,7 @@ export async function renderPeople(el, ctx) {
       ${shown.length > shownMax ? `<p class="ppl-moreline"><button type="button" class="btn" data-more>Show ${Math.min(PAGE, shown.length - shownMax)} more</button> <span class="muted small">${shownMax} of ${shown.length}</span></p>` : ''}`;
   };
 
-  // ---- The parts behind "Needs attention" and "⋯" ----
+  // ---- The parts behind the quick buttons and "⋯" ----
   const back = '<button type="button" class="link-btn" data-show="">Show everyone</button>';
   const table = (heads, rows) => `<div class="table-wrap"><table class="table stack-mobile"><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const NOTES = {
@@ -259,18 +260,17 @@ export async function renderPeople(el, ctx) {
       ])}</div>` : ''}</div>
     ${!manage && mayPlace && !scope.size ? `<p class="alert alert-info">Put yourself in your division first (<a href="${esc(appUrl('account/'))}">My account</a>): then you can move people within it.</p>` : ''}
     <div data-errors role="alert"></div>
-    <div class="list-bar ppl-bar">
-      <input type="search" class="os-people-q" id="people-q" placeholder="Name, email, subsystem or role" aria-label="Search people" value="${esc(query)}">
-      <select data-f="division" aria-label="Division">${option('', 'Every division', S.division)}${liveDivs.map((d) => option(d.id, d.name, S.division)).join('')}${option('none', 'Not in a division yet', S.division)}</select>
-      <select data-f="subsystem" aria-label="Subsystem"></select>
-      <select data-f="role" aria-label="Role">${option('', 'Every role', S.role)}${option('any', 'Anyone with a role', S.role)}${roles.map((r) => option(r.key, r.label, S.role)).join('')}</select>
-      <select data-f="joined" aria-label="Joined">${option('', 'Joined any year', S.joined)}${years.map((y) => option(y, `Joined ${y}`, S.joined)).join('')}</select>
-      ${manage ? `<select data-f="who" id="people-filter" aria-label="Show">${option('', 'On the team', S.who)}${option('former', `Former members (${former.length})`, S.who)}</select>` : ''}
-    </div>
-    <div class="ppl-line"><span class="muted small" data-people-count role="status"></span>
-      ${attention.length ? `<span class="muted small">Needs attention</span>${attention.map(([k, label, n]) => `<button type="button" class="ppl-need" data-show="${k}" aria-pressed="false">${label} ${n}</button>`).join('')}` : ''}
-      <button type="button" class="link-btn small" data-clear hidden>Clear filters</button>
-      <div class="segmented ppl-view" role="group" aria-label="Order"><button type="button" data-view="az">A to Z</button><button type="button" data-view="">By subsystem</button></div></div>
+    ${viewBar({ cls: 'ppl-bar',
+      quickHtml: attention.length ? `<div class="list-views" role="group" aria-label="Needs attention">${attention.map(([k, label, n]) => quickButton(label, { n, attrs: `data-show="${k}"`, cls: 'ppl-need is-need' })).join('')}</div>` : '',
+      leftHtml: '<span class="muted small" data-people-count role="status"></span><button type="button" class="link-btn small" data-clear hidden>Clear filters</button>',
+      searchHtml: `<input type="search" id="people-q" placeholder="Name, email, subsystem or role" aria-label="Search people" value="${esc(query)}">`,
+      parts: [['Show only', `<div class="view-fields">
+        ${viewField('Division', `<select data-f="division" aria-label="Division">${option('', 'Every division', S.division)}${liveDivs.map((d) => option(d.id, d.name, S.division)).join('')}${option('none', 'Not in a division yet', S.division)}</select>`)}
+        ${viewField('Subsystem', '<select data-f="subsystem" aria-label="Subsystem"></select>')}
+        ${viewField('Role', `<select data-f="role" aria-label="Role">${option('', 'Every role', S.role)}${option('any', 'Anyone with a role', S.role)}${roles.map((r) => option(r.key, r.label, S.role)).join('')}</select>`)}
+        ${viewField('Joined', `<select data-f="joined" aria-label="Joined">${option('', 'Joined any year', S.joined)}${years.map((y) => option(y, `Joined ${y}`, S.joined)).join('')}</select>`)}
+        ${manage ? viewField('People', `<select data-f="who" id="people-filter" aria-label="Show">${option('', 'On the team', S.who)}${option('former', `Former members (${former.length})`, S.who)}</select>`) : ''}</div>`],
+      ['How it looks', `<div class="view-fields">${viewField('Order', `<select data-order aria-label="Order">${option('', 'By subsystem', S.view)}${option('az', 'A to Z', S.view)}</select>`)}</div>`]] })}
     <div data-note class="ppl-note" hidden></div>
     <div data-people-list></div>
     ${manage ? about(`New people make their own account and start as <strong>Guest</strong>: they see only the public tools until someone accepts them, which makes them a <strong>Member</strong>.
@@ -282,6 +282,7 @@ export async function renderPeople(el, ctx) {
       Only an Admin can delete an account for good, and only a former member's or a guest's.`) : ''}`;
 
   const $ = (s) => el.querySelector(s);
+  bindViewBar($('.ppl-bar'));
   const sheet = filterSheet($('.ppl-bar'), { key: 'people', clear: () => clear() });
   const draw = () => {
     remember();
@@ -291,8 +292,9 @@ export async function renderPeople(el, ctx) {
     $('[data-f="subsystem"]').innerHTML = option('', 'Every subsystem', S.subsystem) + subOptions();
     for (const k of ['division', 'role', 'joined', 'who']) { const s = $(`[data-f="${k}"]`); if (s) s.value = S[k]; }
     el.querySelectorAll('.ppl-need').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.show === S.show)));
-    el.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
-    $('.ppl-view').hidden = whole || !!S.show || S.who === 'former';
+    const order = $('[data-order]');
+    order.value = S.view;
+    order.closest('.view-part').hidden = whole || !!S.show || S.who === 'former';
     $('[data-clear]').hidden = !on && !query;
     $('[data-people-count]').textContent = whole ? '' : many(found.length);
     const note = NOTES[S.show]?.() || '';
@@ -302,6 +304,7 @@ export async function renderPeople(el, ctx) {
     $('[data-people-list]').innerHTML = S.show === 'removed' ? removedHTML() : S.show === 'changes' ? changesHTML()
       : !found.length ? `<div class="empty">${query || on ? 'Nobody matches.' : 'Nobody here.'}</div>`
         : flat ? azHTML(found, S.view === 'az' && !S.show) : groupsHTML(found);
+    sayView($('.ppl-bar'), [...filtersOn(on), ...(S.view === 'az' && !order.closest('.view-part').hidden ? ['A to Z'] : [])]);
     sheet?.set({ n: on, done: `Show ${many(found.length)}` });
   };
   const clear = () => {
@@ -330,6 +333,7 @@ export async function renderPeople(el, ctx) {
   el.addEventListener('change', (e) => {
     const id = e.target.dataset?.tickPerson;
     if (id) return ticked[e.target.checked ? 'add' : 'delete'](id), drawBar();
+    if ('order' in (e.target.dataset || {})) { S.view = e.target.value; S.letter = ''; shownMax = PAGE; return draw(); }
     const f = e.target.dataset?.f;
     if (!f) return;
     S[f] = e.target.value;
@@ -362,7 +366,6 @@ export async function renderPeople(el, ctx) {
     if ('edit' in d) return edit(p);
     if (d.do) { $('[data-errors]').innerHTML = ''; return (d.do === 'accept' ? accept : acts[d.do])(p, b, config); }
     if ('clear' in d) return clear(), $('#people-q').focus();
-    if (d.view != null) { S.view = d.view; S.letter = ''; shownMax = PAGE; return draw(); }
     if (d.letter) { S.letter = S.letter === d.letter ? '' : d.letter; shownMax = PAGE; draw(); return $(`[data-letter="${CSS.escape(d.letter)}"]`)?.focus(); }
     if ('more' in d) {
       const next = shownMax;

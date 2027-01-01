@@ -529,8 +529,26 @@ a.brand-app:hover { text-decoration: underline; }
 /* Dialogs */
 dialog { border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); }
 dialog::backdrop { background: #0b254566; }
+/* A pop-up that is longer than the screen scrolls between its title and its buttons: both stay in view. In every app, by itself, for
+   dialog > form > h2 … .form-actions (or the same without the form). A short one looks as if this weren't here: the strip behind
+   the title and the buttons has the pop-up's own color, and the line above the buttons shows only while there is something to scroll.
+   --pop-y and --pop-x: the space around the words; --pop-in: how much of it is the dialog's own padding. */
+dialog { --pop-y: 20px; --pop-x: 20px; --pop-in: 20px; max-height: calc(100dvh - 32px); overflow: auto; scroll-padding: 60px 0 76px; }
+:is(dialog, dialog > form, dialog > .dlg) > :is(:is(h2, h3):first-child, .form-actions, .dlg-a, .os-report-actions) { position: sticky; z-index: 5; }
+:is(dialog, dialog > form, dialog > .dlg) > :is(h2, h3):first-child { top: calc(var(--pop-y) - var(--pop-in)); }
+:is(dialog, dialog > form, dialog > .dlg) > :is(.form-actions, .dlg-a, .os-report-actions) { bottom: calc(var(--pop-y) - var(--pop-in)); }
+:is(dialog, dialog > form, dialog > .dlg) > :is(:is(h2, h3):first-child, .form-actions, .dlg-a, .os-report-actions)::before { content: ""; position: absolute; z-index: -1; background: var(--surface); }
+:is(dialog, dialog > form, dialog > .dlg) > :is(h2, h3):first-child::before { inset: calc(-1 * var(--pop-y)) calc(-1 * var(--pop-x)) 0; }
+:is(dialog, dialog > form, dialog > .dlg) > :is(.form-actions, .dlg-a, .os-report-actions)::before { inset: 0 calc(-1 * var(--pop-x)) calc(-1 * var(--pop-y)); border-top: 1px solid transparent; }
+@supports (animation-timeline: scroll()) {   /* nothing to scroll: none of this runs */
+  :is(dialog, dialog > form, dialog > .dlg) > :is(h2, h3):first-child::before { animation: pop-title 1s linear both; animation-timeline: scroll(nearest); }
+  :is(dialog, dialog > form, dialog > .dlg) > :is(.form-actions, .dlg-a, .os-report-actions)::before { animation: pop-buttons 1s linear both; animation-timeline: scroll(nearest); }
+}
+@supports not (animation-timeline: scroll()) { :is(dialog, dialog > form, dialog > .dlg) > :is(.form-actions, .dlg-a, .os-report-actions)::before { border-top-color: var(--border); } }
+@keyframes pop-title { from { bottom: 0; } 5%, to { bottom: -6px; } }
+@keyframes pop-buttons { from, 92% { top: -12px; border-top-color: var(--border); } to { top: 0; border-top-color: transparent; } }   /* at the end: nothing is covered */
 /* Questions: ask() and askText() in shared/ask.js, in every app (some give <dialog> other sizes, so all of it is here). */
-.ask-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; padding: 20px; }
+.ask-dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 20px; }
 .ask-dialog.is-wide { width: min(680px, calc(100vw - 32px)); }
 .ask-dialog h2 { margin: 0 0 12px; font-size: 19px; line-height: 1.3; color: var(--navy); overflow-wrap: anywhere; }
 .ask-words { margin-bottom: 18px; overflow-wrap: anywhere; }
@@ -603,11 +621,24 @@ dialog::backdrop { background: #0b254566; }
 .os-report-msg { margin: 10px 0 0; font-weight: 600; }
 .os-report-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
-/* The one row above every list and board (orders/js/viewBar.js): quick buttons, search, "View ▾" with the rest; on a list (listBar.js)
-   then the filters in use as chips, and the count. */
+/* A button that filters a list in one press (quickButton in orders/js/viewBar.js), the same in every app: framed, with a dark
+   frame when it is on. Each page keeps its own text size. */
+.quick-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; min-height: 0; margin: 0; padding: 0 11px; border: 1px solid var(--control-border); border-radius: var(--r);
+  background: var(--surface); color: var(--text); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
+.quick-btn:hover { background: var(--surface-2); }
+.quick-btn b { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.quick-btn.is-red b:not(.is-zero) { color: var(--st-danger-fg); }
+.quick-btn.is-need b { color: var(--st-warning-fg); }
+.quick-btn[aria-pressed="true"] { border-color: var(--navy); background: var(--nav-active); color: var(--navy); font-weight: 600; box-shadow: inset 0 0 0 1px var(--navy); }
+.quick-btn[aria-pressed="true"] b { color: inherit; }
+
+/* The one row above every list and board (orders/js/viewBar.js): quick buttons and the count on the left (.view-left), then
+   the filters in use as chips (listBar.js); search and "View ▾" with the rest on the right. */
 .view-bar, .list-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 .list-bar input[type="search"] { flex: 1 1 240px; min-width: 0; max-width: 380px; }
-.view-bar > :is(.pm-quick, .list-views) { flex: 0 1 auto; margin: 0; }
+.view-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.view-left.view-left > * { margin: 0; }
+.view-left:not(:has(> :not(:empty))) { display: none; }
 .view-bar > .btn { flex: none; }
 .view-menu { position: relative; flex: none; }
 .view-menu > summary { max-width: 270px; height: 32px; list-style: none; white-space: nowrap; cursor: pointer; user-select: none; }
@@ -633,18 +664,17 @@ dialog::backdrop { background: #0b254566; }
 .is-on-view .list-chips { display: none; }   /* the view that's marked says it */
 @media (min-width: 761px) {
   .view-bar > input[type="search"] { flex: 1 1 130px; min-width: 110px; max-width: 240px; }
-  .view-bar > * + input[type="search"] { margin-left: auto; }
-  .view-bar .list-count { margin-left: 0; }
+  .view-bar > input[type="search"] { margin-left: auto; }
+  .view-bar:not(:has(> .list-chips)) { flex-wrap: nowrap; }   /* (where the chips come last, they may take a second line) */
 }
 /* Workbench's six quick buttons stay in that one row: on a laptop the buttons have no icons, and the words on "View" are cut shorter only when it is still too narrow. */
 @media (min-width: 1200px) {
-  .view-bar:has(> .pm-quick) { flex-wrap: nowrap; }
-  .view-bar:has(> .pm-quick) > .pm-quick { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
-  .view-bar:has(> .pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
-  .view-bar:has(> .pm-quick) > input[type="search"] { flex-shrink: 1000; }
-  .view-bar:has(> .pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
+  .view-bar:has(.pm-quick) > .view-left { flex-shrink: .001; }   /* (only when nothing else can give way: then it takes two rows) */
+  .view-bar:has(.pm-quick) > .view-menu { flex: 0 1000 auto; min-width: 84px; }
+  .view-bar:has(.pm-quick) > input[type="search"] { flex-shrink: 1000; }
+  .view-bar:has(.pm-quick) > .view-menu > summary { max-width: min(270px, 100%); }
 }
-@media (min-width: 761px) and (max-width: 1450px) { .view-bar > .pm-quick svg { display: none; } }
+@media (min-width: 761px) and (max-width: 1450px) { .view-bar .pm-quick svg { display: none; } }
 .list-bar-select { width: auto; }
 .list-filter, .list-display { position: relative; }
 :is(.list-filter, .list-display) > summary { list-style: none; cursor: pointer; user-select: none; }
@@ -660,9 +690,9 @@ dialog::backdrop { background: #0b254566; }
   background: var(--st-info-bg); color: var(--st-info-fg); border: 1px solid var(--st-info-bd); }
 .list-chip button { border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; min-height: 0; opacity: .7; }
 .list-chip button:hover { opacity: 1; }
-.list-count { margin-left: auto; font-size: var(--fs-sm); white-space: nowrap; }
+.list-count { font-size: var(--fs-sm); white-space: nowrap; }
 @media (max-width: 760px) {
-  .list-bar input[type="search"] { flex-basis: 100%; max-width: none; }
+  :is(.list-bar, .view-bar) > input[type="search"] { flex: 1 1 100%; max-width: none; }
   :is(.list-filter-pop, .view-panel) { position: fixed; left: 12px; right: 12px; top: auto; }
   .view-panel.view-panel { display: block; width: auto; }
 }
@@ -673,6 +703,7 @@ dialog::backdrop { background: #0b254566; }
 .fs-f > span { display: none; }
 @media (max-width: 760px) {
   .fs-row { display: flex; gap: 8px; margin: 0 0 10px; }
+  .view-left:has(+ .fs-row) { margin-bottom: 8px; }
   .fs-row input[type="search"] { flex: 1; width: 100%; min-width: 0; max-width: none; }
   .fs-row .fs-open { flex: none; }
   .fs-row .fs-open.is-on { border-color: var(--blue); color: var(--blue); }
@@ -1020,10 +1051,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .os-inbox-list ul { list-style: none; margin: 0; padding: 0; }
 .os-inbox-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--border-soft); }
-.os-chip { height: 28px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--r); background: transparent; color: var(--side-row); font: 500 12px var(--font); cursor: pointer; min-height: 0; }
-.os-chip[aria-pressed="true"] { border-color: var(--control-border); background: var(--nav-active); color: var(--navy); }
-.os-chip-n { font-family: var(--font-mono); color: var(--muted); margin-left: 2px; }
-.os-chip[aria-pressed="true"] .os-chip-n, .list-view > [aria-pressed="true"] .list-view-n { color: inherit; }
+.os-chip { padding: 0 10px; font-size: 12px; }
 .os-tab-n { margin-left: 4px; color: var(--muted); font-weight: 500; }
 .os-inbox-group { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-bottom: 1px solid var(--border-soft); background: var(--surface-2); color: var(--navy); font-size: 13px; font-weight: 600; }
 .os-inbox-group.is-late { color: var(--st-danger-fg); }
@@ -1135,21 +1163,16 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 @media (max-width: 1023px) { .os-collapse { display: none; } }
 
 /* ---- Lists (approved list layout): view tabs, Display menu, groups, people ---- */
-.list-views { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin: 0 0 10px; }
-.list-view { display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: var(--r, 6px); }
-.list-view > button[data-view] { height: 28px; padding: 0 10px; border: 0; background: none; border-radius: var(--r, 6px); color: var(--text);
-  font: 500 var(--fs-sm, 12.5px) var(--font); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 0; }
-.list-view > button[data-view]:hover { background: var(--row-hover, var(--surface-2)); }
-.list-view:has(> [aria-pressed="true"]) { border-color: var(--border); background: var(--nav-active); }
-.list-view > [aria-pressed="true"] { color: var(--navy); font-weight: 600; }
-.list-view-n { font: 500 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-.list-view-x { border: 0; background: none; color: var(--muted); padding: 0 6px 0 0; cursor: pointer; font-size: 14px; min-height: 0; }
+.list-views { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; }
+.list-view { display: inline-flex; align-items: center; }
+.list-view > .quick-btn { font-size: var(--fs-sm, 12.5px); }
+.list-view-x { border: 0; background: none; color: var(--muted); padding: 0 4px; cursor: pointer; font-size: 14px; min-height: 0; }
 .list-view-x:hover { color: var(--text); }
-.list-view-save { height: 28px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--r, 6px); background: none; color: var(--muted);
+.list-view-save { height: 32px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--r, 6px); background: none; color: var(--muted);
   font: 500 var(--fs-sm, 12.5px) var(--font); cursor: pointer; min-height: 0; }
 .list-view-save:hover { color: var(--text); border-color: var(--muted); }
 .list-view-form { display: inline-flex; gap: 6px; align-items: center; }
-.list-view-form input { height: 28px; width: 170px; padding: 0 8px; font-size: var(--fs-sm, 12.5px); }
+.list-view-form input { height: 32px; width: 170px; padding: 0 8px; font-size: var(--fs-sm, 12.5px); }
 .list-display .list-filter-pop { left: auto; right: 0; }
 .table tr.list-group th { padding: 7px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border-soft); text-transform: none; letter-spacing: 0;
   font-size: 13px; font-weight: 600; color: var(--text); text-align: left; }
@@ -1546,7 +1569,7 @@ textarea.rt-src.rt-src { position: absolute; left: 0; bottom: 0; width: 100%; he
 /* Fingers: small buttons are easier to hit. Chips grow; small icons look the same but answer to a tap just around them. */
 @media (pointer: coarse) {
   .rt-bar button { min-width: 38px; height: 38px; }
-  .os-chip, .list-view > button[data-view], .list-view-save { height: 36px; }
+  .quick-btn, .list-view-save { height: 38px; }
   :where(.icon-btn, .copy-btn, .fav, .os-prop-edit, .os-rel-add, .org-x) { position: relative; }
   :where(.icon-btn, .copy-btn:not(.copied), .fav, .os-prop-edit, .os-rel-add, .org-x)::after {
     content: ""; position: absolute; inset: min(0px, (100% - var(--tap, 38px)) / 2); }

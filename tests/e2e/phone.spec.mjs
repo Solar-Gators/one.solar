@@ -142,8 +142,8 @@ test('on a phone: one Filter button opens the filters from the bottom, in all th
   // on a wider screen the toolbar is back as it was
   await page.setViewportSize({ width: 1200, height: 800 });
   await expect(button).toBeHidden();
-  await expect(page.locator('.filters #fSt')).toBeVisible();
-  await expect(page.locator('.filters #fQ')).toBeVisible();
+  await expect(page.locator('.view-bar .view-menu > summary')).toContainText('View: 1 filter');
+  await expect(page.locator('.view-bar #fQ')).toBeVisible();
   expect(problems).toEqual([]);
 });
 

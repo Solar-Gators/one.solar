@@ -142,6 +142,7 @@ test('alumni accounts: join with any email, approval, Graduated, switching email
   await page.fill('#ask-text', 'Spring 2027');
   await page.click('.ask-dialog [type=submit]');
   await expect(page.locator('.os-toast')).toContainText(`${GRAD.name} is now an alum`);
+  await page.locator('.view-menu > summary').click();
   await page.selectOption('#people-filter', 'former');
   await expect(page.locator(`[data-user]:has-text("${GRAD.name}")`)).toContainText('Alum');
   await expect(page.locator(`[data-user]:has-text("${ALUM.name}")`)).toContainText('Alum');

@@ -67,7 +67,9 @@ test('All sponsors: how far along, how much, who has it; a heading sorts; Ask ag
   await expect(names.first()).toHaveText(/Prairie (Bank|Plastics)/);
   await expect(page.locator('th[aria-sort=descending]')).toHaveText(/Amount/);
   await page.locator('[data-sort=far]').click();
+  await page.locator('.view-menu > summary').click();
   await page.locator('#sp-season').selectOption('all');
+  await expect(page.locator('.view-menu > summary')).toContainText('View: every season');
   await expect(names).toHaveCount(12);
   await expect(row('Old Friend')).toContainText('Donation · 2020-2021');
   await page.getByRole('tab', { name: 'Ask again' }).click();

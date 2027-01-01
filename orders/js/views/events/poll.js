@@ -6,6 +6,7 @@
  */
 import { auth } from '../../auth.js';
 import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText, todayISO } from '../../ui.js';
+import { quickButton } from '../../viewBar.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, whenText } from '../../events/core.js';
 import {
@@ -355,7 +356,7 @@ export async function renderPoll(el, ctx) {
     const subs = [...new Set(b.org.filter((o) => ids.has(o.user_id) && o.subsystem_id).map((o) => o.subsystem_id))].filter((s) => b.names.subsystem.get(s));
     el.querySelector('[data-filters]').innerHTML = [['all', 'All'], ...(p.required.length ? [['required', 'Must attend']] : []),
       ...divs.map((d) => [`division:${d}`, b.names.division.get(d)]), ...subs.map((s) => [`subsystem:${s}`, b.names.subsystem.get(s)])]
-      .map(([k, l]) => `<button type="button" class="ev-chip${k === 'all' ? ' is-on' : ''}" data-filter="${esc(k)}" aria-pressed="${k === 'all'}">${esc(l)}</button>`).join('');
+      .map(([k, l]) => quickButton(l, { on: k === 'all', attrs: `data-filter="${esc(k)}"` })).join('');
   }
   /** Who can at a slot, a line each: "3 free: Ada, Ben (must attend), You"; only how many when names aren't shown. */
   const whoAt = (rows, d, i) => {
@@ -403,7 +404,7 @@ export async function renderPoll(el, ctx) {
     const f = e.target.closest('[data-filter]');
     if (f) {
       filter = f.dataset.filter;
-      el.querySelectorAll('[data-filter]').forEach((x) => { x.classList.toggle('is-on', x === f); x.setAttribute('aria-pressed', String(x === f)); });
+      el.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === f)));
       drawHeat();
     }
     const s = e.target.closest('[data-show]');

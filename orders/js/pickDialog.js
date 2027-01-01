@@ -26,7 +26,9 @@ export function pickDialog({ title, body, ok = 'Save', read, onOpen = null }) {
         answer = await read(form);
         close();
       } catch (err) {
-        form.querySelector('[data-pick-errors]').innerHTML = errorBox(err);
+        const said = form.querySelector('[data-pick-errors]');
+        said.innerHTML = errorBox(err);
+        said.scrollIntoView({ block: 'nearest' });
         btn.disabled = false;
       }
     });

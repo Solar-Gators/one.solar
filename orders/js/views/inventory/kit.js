@@ -199,7 +199,9 @@ export function formDialog({ title, body, submit = 'Save', cancel = 'Cancel', on
         result = (await onSubmit(form, opId)) ?? true;
         dialog.close();
       } catch (err) {
-        form.querySelector('.inv-dialog-error').innerHTML = errorBox(err);
+        const said = form.querySelector('.inv-dialog-error');
+        said.innerHTML = errorBox(err);
+        said.scrollIntoView({ block: 'nearest' });   // the button is always in view, the top may not be
         btn.disabled = false;
         btn.textContent = label;
       }

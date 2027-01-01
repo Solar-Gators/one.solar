@@ -445,7 +445,6 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
 .ev-plain > li > span:last-child:not(:first-child) { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .ev-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ev-chip { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: var(--r-pill); padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
-.ev-chip.is-on { background: var(--navy); border-color: var(--navy); color: var(--surface); }
 .row-fields { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 6px 0; }
 .row-fields label { display: inline-flex; align-items: center; gap: 6px; }
 .form-grid .span-1 { grid-column: span 1; }

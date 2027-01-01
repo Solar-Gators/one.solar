@@ -235,7 +235,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
       ${former ? '' : `<h3>Subsystems</h3><div data-places></div><h3>Roles</h3><div data-role-part>${rolesHTML()}</div>`}
       ${leavingHTML()}
       <footer class="ppl-foot">${former ? '<button type="button" class="btn" data-cancel>Close</button>'
-        : '<button type="button" class="btn btn-primary" data-save>Save</button><button type="button" class="btn" data-cancel>Cancel</button>'}</footer>
+        : '<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" data-save>Save</button>'}</footer>
     </form>`;
   const $ = (s) => box.querySelector(s);
   const errors = $('[data-errors]');
