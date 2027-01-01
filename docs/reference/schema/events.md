@@ -121,7 +121,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 
 - `ev_answer_assignment(id uuid, yes bool, note text)` → jsonb · 075:1537
 - `ev_answer_swap(swap uuid, yes bool)` → jsonb · 075:1682
-- `ev_ask_again(event uuid)` → int · 158:105
+- `ev_ask_again(event uuid)` → int · 187:99 · 158's; new: the card.
 - `ev_assign(role uuid, user uuid, proposed bool)` → jsonb · 075:1418
 - `ev_cancel_commitment(id uuid, reason text)` → jsonb · 075:1372
 - `ev_check_in(event uuid, code text, answers jsonb)` → jsonb · 064:569
@@ -181,15 +181,16 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_when_where(e ev_events)` → text · 158:22
 - `search_events_extra(q text, limit int)` → jsonb · 075:2002 · Search: events (not each shift), schedules and polls.
 
-## Helpers, only used inside the database (49)
+## Helpers, only used inside the database (52)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
-- `ev_run_scheduled(force bool)` → int · 153:306 · 075's timed work; new: the hour reminders, and the shift reminder goes through evx_remind (with the Teams lin…
+- `ev_run_scheduled(force bool)` → int · 187:286 · 153's; new: the reminder the day before a shift goes to Teams too.
 - `ev_sync_or_later()` → void · 118:69
 - `events_link_describe(ids uuid[])` → SETOF os_link_row · 075:1967 · Workbench links: a shift is an event (its link says which schedule); a schedule can be linked too.
 - `events_link_search(q text, limit int)` → SETOF os_link_row · 069:201
 - `evx_answers(questions jsonb, answers jsonb)` → jsonb · 064:330
 - `evx_apply_roles(event uuid, roles jsonb, replace bool)` → void · 075:864
+- `evx_card(e ev_events, said text, tz text)` → jsonb · 187:38
 - `evx_check_place(role ev_shift_roles, user uuid, for_self bool)` → void · 075:1285
 - `evx_clean_invite(p jsonb, lists bool)` → jsonb · 076:51
 - `evx_clock(local timestamp without time zone, tz text)` → timestamptz · 141:10
@@ -200,16 +201,16 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_eligible(eligible jsonb, user uuid)` → bool · 075:403
 - `evx_generate_series(series uuid, from date, was jsonb)` → int · 141:27
 - `evx_going(event uuid)` → jsonb · 177:134 · Who else is going: one body, two doors. The page's own door keeps refusing an AI; ai_going checks the person…
-- `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 158:32
+- `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 187:49
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
 - `evx_log(event uuid, action text, user uuid, details jsonb)` → void · 064:224
 - `evx_log_about(event uuid, poll uuid, schedule uuid, action text, user uuid, details jsonb)` → void · 075:377
 - `evx_not_a_shift(event uuid)` → void · 075:1937 · ev_save_event and ev_delete_event refuse shifts (064's versions, with that one check added first).
-- `evx_notify(users uuid[], what text, details text, path text)` → void · 075:414
+- `evx_notify(users uuid[], what text, details text, path text)` → void · 187:242
 - `evx_promote(role uuid)` → int · 075:1250
 - `evx_questions(p jsonb)` → jsonb · 064:295
-- `evx_remind(event uuid, users uuid[], kind text, channels text[], what text, details text, path text)` → void · 153:250
+- `evx_remind(event uuid, users uuid[], kind text, channels text[], what text, details text, path text)` → void · 187:259 · 153's; new: a shift's reminder on Teams has a card.
 - `evx_remind_hour(now timestamptz)` → int · 153:276
 - `evx_require_creator()` → void · 075:342 · needs `events.create`
 - `evx_require_member()` → void · 064:202
@@ -217,16 +218,18 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_require_runs_poll(poll uuid)` → ev_polls · 075:364
 - `evx_require_runs_schedule(schedule uuid)` → ev_schedules · 075:352
 - `evx_rule_dates(rule jsonb)` → SETOF date · 075:1028
-- `evx_save_event_064(id uuid, p jsonb)` → jsonb · 153:51 · needs `events.create` · 103's event save; new: teams_link and remind_hour.
+- `evx_save_event_064(id uuid, p jsonb)` → jsonb · 187:147 · needs `events.create` · 153's; new: the invitations go through evx_invite_mail, so Teams too.
 - `evx_save_poll_075(id uuid, p jsonb)` → jsonb · 075:520
 - `evx_save_schedule_075(id uuid, p jsonb)` → jsonb · 075:741
+- `evx_sends(kind text, channel text)` → bool · 187:23
 - `evx_shift_changed(event uuid, moved bool, cancelled bool, why text)` → void · 075:905
 - `evx_sync_invitees(event uuid)` → uuid[] · 075:443
 - `evx_sync_poll_invitees(poll uuid)` → uuid[] · 075:491
 - `evx_sync_schedule_invitees(schedule uuid)` → uuid[] · 075:474
+- `evx_takes(p profiles, kind text, channel text)` → bool · 187:31
 - `evx_teams_link(p text)` → text · 153:32
-- `evx_tell_invited(event uuid, cancelled bool)` → void · 103:17
-- `evx_tell_moved(old ev_events, before uuid[])` → int · 158:51
+- `evx_tell_invited(event uuid, cancelled bool)` → void · 187:128 · 103's; new: through evx_invite_mail, so Teams too.
+- `evx_tell_moved(old ev_events, before uuid[])` → int · 187:67 · 158's; new: the card.
 - `evx_wants_reminder(event uuid, user uuid)` → bool · 153:230
 - `evx_when(at timestamptz, tz text)` → text · 075:437
 - `evx_where(e ev_events)` → text · 153:239

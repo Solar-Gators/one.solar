@@ -186,4 +186,5 @@ export const MIGRATIONS = [
   '184_ai_finds.sql',
   '185_ai_many.sql',
   '186_ai_closest.sql',
+  '187_events_on_teams.sql',
 ];
