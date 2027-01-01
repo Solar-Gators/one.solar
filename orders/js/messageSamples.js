@@ -19,6 +19,7 @@ const SAMPLES = {
   event_schedule: event("You're on a shift: Shop desk", "you're on the shift Shop desk on Thu, Nov 12, 4 PM to 6 PM."),
   event_poll: event('When are you free? Battery workday 4', 'say when you are free for Battery workday 4. The poll closes Fri, Nov 13.'),
   sgaa_message: { ...event('Carbon fiber prepreg', 'Happy to help with layups.'), from_name: 'Al Alum', from_kind: 'an alum', need: 'Carbon fiber prepreg' },
+  sgaa_joined: { first_name: 'Al' },
 };
 export const sampleOf = (key) => SAMPLES[key] || REQUEST;
 /** The words a push notification of this kind may have: shorter than the email's. */
@@ -27,7 +28,8 @@ export const pushSampleOf = (key) => ({ ...sampleOf(key), title: 'Seat foam', re
 
 /** What goes out until somebody writes other words, for the kinds that have none in the settings. The sender's own list (FALLBACK). */
 const GREETING = { subject: '{what}', body: 'Hi {first_name}, {details}' };
-const STANDARD = { purchase_step: { subject: '{step}: {title}', body: '**It\'s now at "{step}" with purchasing.**' }, project_update: GREETING, event_invite: GREETING, event_reminder: GREETING, event_schedule: GREETING, event_poll: GREETING };
+const STANDARD = { purchase_step: { subject: '{step}: {title}', body: '**It\'s now at "{step}" with purchasing.**' }, project_update: GREETING, event_invite: GREETING, event_reminder: GREETING, event_schedule: GREETING, event_poll: GREETING,
+  sgaa_joined: { subject: 'You\'re in: the Solar Gators Alumni page', body: 'Hi {first_name}, you can now message the team, sign up for events and find other alumni.' } };
 export const messageText = (key, saved) => ({ ...STANDARD[key], ...saved });
 
 /** The text with the example's words in it. A line whose words are all empty is left out; `known`: every {word} there is. */
@@ -41,5 +43,5 @@ export function fill(template, values, known = Object.keys(values)) {
 
 const YOURS = ['approved', 'changes_requested', 'rejected', 'cancelled', 'ordered', 'received', 'items_changed'];
 /** The message's button. */
-export const buttonOf = (key) => (key === 'sgaa_message' ? 'See your alumni messages' : key.startsWith('event_') ? 'Open in Events' : key === 'project_update' ? 'Open in Workbench' : key === 'eval_update' ? 'Open Solar Evals'
+export const buttonOf = (key) => (key === 'sgaa_message' ? 'See your alumni messages' : key === 'sgaa_joined' ? 'Open the Alumni page' : key.startsWith('event_') ? 'Open in Events' : key === 'project_update' ? 'Open in Workbench' : key === 'eval_update' ? 'Open Solar Evals'
   : key === 'sponsor_update' ? 'Open on the Sponsors board' : YOURS.includes(key) ? 'See your request' : 'See the request');

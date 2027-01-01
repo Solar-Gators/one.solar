@@ -26,7 +26,7 @@ await test('the page and the database have the same list', async () => {
 
 await test('empty is the standard; what was changed counts; back to the standard by leaving it out', () => {
   useLimits({});
-  assert.deepEqual(Object.keys(LIMITS).map(limit), [3, 14, 21, 80, 14, 14]);
+  assert.deepEqual(Object.keys(LIMITS).map(limit), [3, 14, 7, 21, 80, 14, 14, 1, 14]);
   assert.equal(dateWords('2027-01-10', { today: '2027-01-05' }).tone, '');
   assert.equal(level({ available: 5 }, { days: 25 }).label, 'Good');
   useLimits({ needed_soon: 5, stock_low: 30, budget_near: 4000, other: 3 });

@@ -83,7 +83,7 @@ async function item(title, { level = 1, at = step('todo'), ...set } = {}) {
   for (const [k, v] of Object.entries({ owner_id: lee, ...set, status_id: at.id, category: at.category })) await q(`update pm_items set ${k} = $1 where id = $2`, [v, it.id]);
   return it;
 }
-/** What Home says for this person, as { group: { review, late, noowner } }. */
+/** What Home says for this person, as { group: { review, late, blocked, noowner } }. */
 const home = async (uid) => { browserOf(uid); const c = client(uid); return leadNumbers(c, await leadWork(c, await askGroups(c, uid))); };
 const numbers = async (uid) => Object.fromEntries((await home(uid)).map((w) => [w.group.name, w.counts]));
 /** The list behind a number: what …/list?quick= asks the database, for the car a Space opens on. */
@@ -155,7 +155,7 @@ await test('who has a line: whoever was given the group to lead, or is named as 
   await q('update pm_projects set lead_id = $1 where id = $2', [nam, wheel.id]);
   const it = await rpc(admin, 'pm_create_item', { p_op: randomUUID(), p: { project_id: wheel.id, type_id: (await config(wheel)).types.find((t) => t.level === 1).id, title: 'Spokes' } });
   await q('update pm_items set owner_id = null where id = $1', [it.id]);
-  assert.deepEqual(await numbers(nam), { 'Test Wheel': { review: 0, late: 0, noowner: 1 } });
+  assert.deepEqual(await numbers(nam), { 'Test Wheel': { review: 0, late: 0, blocked: 0, noowner: 1 } });
   // somebody who stops being a lead (the role goes) has none
   await q('delete from profile_roles where user_id = $1', [lee]); await q(`insert into profile_roles (user_id, role) values ($1, 'member')`, [lee]);
   assert.deepEqual(await numbers(lee), {});
@@ -190,8 +190,9 @@ await test('more groups than one question takes; an answer that fails says so', 
   await assert.rejects(leadNumbers({ rpc: async () => ({ error: new Error('Failed to fetch') }) }, work), /Failed to fetch/);
 });
 await test('the line: zero is left out, each number opens its list and says the whole of it out loud; nothing at all, no line', () => {
-  const html = leadHtml([{ group: { key: 'BP', name: 'Battery <Pack>', icon: 'bolt', division, tone: 3 }, counts: { review: 1, late: 0, noowner: 3 } }]);
-  assert.equal(html.match(/class="ld-fig/g).length, 2);
+  const html = leadHtml([{ group: { key: 'BP', name: 'Battery <Pack>', icon: 'bolt', division, tone: 3 }, counts: { review: 1, late: 0, blocked: 2, noowner: 3 } }]);
+  assert.equal(html.match(/class="ld-fig/g).length, 3);
+  assert.match(html, /quick=blocked" aria-label="[^"]*: 2 stuck"/);
   assert.match(html, /href="[^"]*projects\/#\/projects\/p\/BP\/list\?quick=review" aria-label="Battery &lt;Pack&gt;: 1 to review"/);
   assert.match(html, /quick=noowner" aria-label="[^"]*: 3 free to take"/);
   assert.doesNotMatch(html, /title=|<Pack>|class="btn/);

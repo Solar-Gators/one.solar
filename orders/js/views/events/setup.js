@@ -9,6 +9,7 @@ import { ev } from '../../events/api.js';
 import { showsLine } from '../../setRows.js';
 import { ask } from '../../../../shared/ask.js';
 import { loadBase, needsDatabase, header, mayCreate, invalidate, attempt, formDialog, personName, CATEGORY_TONES, categoryTone } from './kit.js';
+import { hasDay } from './dayRows.js';
 import { questionsEditor, bindQuestions, readQuestions, peoplePicker, bindPeoplePicker } from './form.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 
@@ -41,8 +42,10 @@ export async function renderEventSetup(el, ctx) {
     title: c ? `Edit ${esc(c.name)}` : 'New category',
     body: `<div class="field"><label for="cat-name">Name</label><input id="cat-name" name="name" maxlength="40" required value="${esc(c?.name || '')}" placeholder="e.g. Competition prep"></div>
       <div class="field"><label for="cat-color">Color</label><select id="cat-color" name="color">${CATEGORY_TONES.map((t) => `<option value="${t.key}" ${(c ? categoryTone(c) : 'blue') === t.key ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
-      <div class="field"><label for="cat-icon">Picture</label><button type="button" class="btn" id="cat-icon" data-cat-icon aria-haspopup="listbox"></button><input type="hidden" name="icon" value="${esc(c?.icon || '')}"></div>`,
-    onSubmit: (f) => ev.saveCategory(c?.id || null, { name: f.elements.name.value.trim(), color: f.elements.color.value, icon: f.elements.icon.value }),
+      <div class="field"><label for="cat-icon">Picture</label><button type="button" class="btn" id="cat-icon" data-cat-icon aria-haspopup="listbox"></button><input type="hidden" name="icon" value="${esc(c?.icon || '')}"></div>
+      ${hasDay(b) ? `<fieldset class="field pm-checks"><legend>On its events</legend>${[['agreed', 'What we agreed', c?.agreed ?? true], ['jobs', 'Jobs for this day', !!c?.jobs]].map(([k, l, on]) => `<label class="pm-check"><input type="checkbox" name="${k}" ${on ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>` : ''}`,
+    onSubmit: (f) => ev.saveCategory(c?.id || null, { name: f.elements.name.value.trim(), color: f.elements.color.value, icon: f.elements.icon.value,
+      ...(hasDay(b) ? { agreed: f.elements.agreed.checked, jobs: f.elements.jobs.checked } : {}) }),
     onOpen: (f) => {
       const btn = f.querySelector('[data-cat-icon]'), field = f.elements.icon;
       const fitting = () => categoryPicture({ name: f.elements.name.value });
