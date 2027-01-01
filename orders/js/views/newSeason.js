@@ -489,7 +489,7 @@ export async function renderNewSeason(el, ctx) {
     const mine = auth.displayName || 'you';
     box.innerHTML = `<p class="muted">The site can't check these, so each one needs a name and a tick.</p>
       ${accounts.map(({ key, name, note }) => row(esc(name), esc(note), select(`data-out="${key}"`, [['', 'Not done'], ['yes', `Done, checked by ${ticks[key]?.by || mine}`]], ticks[key] ? 'yes' : '', name))).join('')}
-      ${Number(config.schemaVersion) >= 190 ? '<p><button type="button" class="link-btn" id="ns-edit">Edit the list</button></p>' : ''}
+      ${Number(config.schemaVersion) >= 191 ? '<p><button type="button" class="link-btn" id="ns-edit">Edit the list</button></p>' : ''}
       ${go('ns-save', 'Save')}`;
     $('#ns-edit')?.addEventListener('click', editAccounts);
     const label = () => $('#ns-save') && ($('#ns-save').textContent = [...box.querySelectorAll('[data-out]')].every((s) => s.value) ? 'Finish' : 'Save');

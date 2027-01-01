@@ -215,7 +215,7 @@ test('the team logo sits under the email and the Teams card (when the website ad
   const live = render({ event: 'approved', payload }, { ...settings, siteUrl: 'https://one.ufsolargators.org/orders/' }).logo;
   assert.equal(live, 'https://one.ufsolargators.org/shared/assets/solar-gators-logo.png');
   assert.ok(existsSync(new URL(`..${new URL(live).pathname}`, import.meta.url)), 'the site has no such file');
-  // the team's own, from Logo & accent: only ever a file of ours (190)
+  // the team's own, from Logo & accent: only ever a file of ours (191)
   const own = ownLogoUrl('https://db.example.test', '11111111-2222-3333-4444-555555555555.png');
   assert.equal(own, 'https://db.example.test/storage/v1/object/public/site-pictures/11111111-2222-3333-4444-555555555555.png');
   assert.equal(render({ event: 'approved', payload }, { ...settings, ownLogo: own }).logo, own);

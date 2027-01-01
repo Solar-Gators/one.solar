@@ -105,7 +105,7 @@ export async function renderRoles(el, { config, rerender, reloadConfig }) {
   const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><strong>${esc(r.label)}</strong>
     <span class="muted">${count(r.key) ? `${count(r.key)} ${count(r.key) === 1 ? 'person' : 'people'}` : 'Nobody'}</span>
     ${canEditRoles ? moreMenu([`<button type="button" data-rename="${esc(r.key)}">Rename</button>`,
-      hasFirstWeek(r.key) && Number(config.schemaVersion) >= 190 && `<button type="button" data-first-week="${esc(r.key)}">First week…</button>`,
+      hasFirstWeek(r.key) && Number(config.schemaVersion) >= 191 && `<button type="button" data-first-week="${esc(r.key)}">First week…</button>`,
       !BUILT_IN.has(r.key) && `<button type="button" class="danger-link" data-delete-role="${esc(r.key)}">Delete…</button>`], `Change the ${r.label} role`) : ''}</li>`;
   const rolesPart = `
     ${whoCanCard()}

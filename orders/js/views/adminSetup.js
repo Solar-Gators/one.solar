@@ -430,7 +430,7 @@ export async function renderAppearance(el, { config, rerender, reloadConfig }, p
     const button = form.querySelector('button[type=submit]');
     button.disabled = true;
     try {
-      if (brand && logo && Number(config.schemaVersion) >= 190 && (logo !== a.logo || !a.logoMail)) value.logoMail = await addLogoForMail(logo);   // the one messages show
+      if (brand && logo && Number(config.schemaVersion) >= 191 && (logo !== a.logo || !a.logoMail)) value.logoMail = await addLogoForMail(logo);   // the one messages show
       await api.updateSettings('appearance', value);
       await reloadConfig();
       setFlash(brand ? 'Logo & accent saved.' : 'Statuses & colors saved.');

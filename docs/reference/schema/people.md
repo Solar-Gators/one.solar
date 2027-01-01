@@ -130,7 +130,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
-- `restore_settings_version(id bigint)` → void · 190:75 · Put a saved version back. Uses the same checks as a normal save.
+- `restore_settings_version(id bigint)` → void · 191:75 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
 - `role_notes_left(role text, sub uuid)` → int · 116:118
 - `role_notes_of(role text, sub uuid)` → jsonb · 116:154
@@ -144,7 +144,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `update_my_profile(full_name text)` → void · 142:216 · 001, and 142: the limits, and the history.
 - `update_settings(key text, value jsonb)` → void · 106:151 · needs `settings.edit` / `site.customize` / `workflow.edit` / `site.admin` / `finances.edit` / `roles.edit` / `seasons.manage` · The day a season started is kept like the season itself: saving the team settings can't change it (077 otherw…
 - `update_settings_checked(key text, value jsonb, expected_updated_at timestamptz)` → timestamptz · 045:96
-- `validate_first_week(p jsonb)` → void · 190:16
+- `validate_first_week(p jsonb)` → void · 191:16
 - `waiting_guests()` → TABLE(id uuid, full_name text, email text, created_at times… · 044:282 · needs `people.accept`
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 - `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`

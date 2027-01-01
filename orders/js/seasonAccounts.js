@@ -1,6 +1,6 @@
 /**
  * New season, last step: the accounts outside one.solar that get a new owner. The team changes the list on that page: app_settings "accounts",
- * { list: [{ key, name, note }] } (190). Empty is standard. A tick is kept under the key, so a new name keeps it. aix_season_accounts has the same list.
+ * { list: [{ key, name, note }] } (191). Empty is standard. A tick is kept under the key, so a new name keeps it. aix_season_accounts has the same list.
  */
 export const ACCOUNTS = [
   { key: 'supabase', name: 'Supabase', note: 'The database. At least 2 people' },

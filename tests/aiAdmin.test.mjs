@@ -133,7 +133,7 @@ await test('SharePoint folders', async () => {
   await t.confirm(admin);
   assert.equal((await t.look(admin, 'admin_sharepoint')).folders.find((f) => f.folder === 'Zeta stuff').goes_to, 'Zeta One');
 });
-await test("a role's first week, and the accounts to hand over (190)", async () => {
+await test("a role's first week, and the accounts to hand over (191)", async () => {
   await t.does(admin, 'admin_first_week', { role: 'Member', text: '- Look at [Events](https://one.ufsolargators.org/events/)', note: 'x' }, { other: { role: 'Treasurer' } });
   await t.confirm(admin);
   assert.deepEqual(await value('first_week'), { member: '- Look at [Events]({events/})' });

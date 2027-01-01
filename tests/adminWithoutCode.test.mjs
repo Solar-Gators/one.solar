@@ -1,5 +1,5 @@
 /**
- * What an Admin changes without code (190): each role's first week, the accounts to hand over, how to connect each AI, the line under a page's
+ * What an Admin changes without code (191): each role's first week, the accounts to hand over, how to connect each AI, the line under a page's
  * title, the banner; and History, which puts back every kind of settings for whoever may save them, and nobody else.
  * Through an AI: aiAdmin.test.mjs.
  *

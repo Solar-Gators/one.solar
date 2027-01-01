@@ -1,4 +1,4 @@
-select public.migration_begin(190);
+select public.migration_begin(191);
 
 -- =============================================================================
 -- More of Admin without code, and History can put back every kind of settings
@@ -271,4 +271,4 @@ grant execute on function public.validate_first_week(jsonb), public.validate_sea
 revoke execute on function public.restore_settings_version(bigint) from public, anon;
 grant execute on function public.restore_settings_version(bigint) to authenticated;
 
-select public.migration_done(190, '190_admin_without_code.sql');
+select public.migration_done(191, '190_admin_without_code.sql');

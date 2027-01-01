@@ -178,7 +178,7 @@ Triggers: season_plan_money
 - `undo_new_season()` → text · 138:510 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 149:513 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
-- `validate_season_accounts(p jsonb)` → void · 190:28
+- `validate_season_accounts(p jsonb)` → void · 191:28
 - `withdraw_request(id uuid)` → void · 172:1256 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
 ## Helpers, only used inside the database (64)

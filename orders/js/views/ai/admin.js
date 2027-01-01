@@ -47,7 +47,7 @@ export async function renderAdminAi(el, { config, reloadConfig }) {
     <section class="card" data-spot="ai-who"><h2>Who has connected one</h2>
       ${peopleTable(log?.team)}</section>`;
 
-  if (Number(config.schemaVersion) >= 190) renderGuides(el.querySelector('#ai-guides'), { saved: config.aiSteps, reload: reloadConfig });
+  if (Number(config.schemaVersion) >= 191) renderGuides(el.querySelector('#ai-guides'), { saved: config.aiSteps, reload: reloadConfig });
 
   // Each choice saves at once. A save that fails puts the page back to what's true.
   const controls = () => [...el.querySelectorAll('#ai-on, [name="ceiling"], [data-app]')];

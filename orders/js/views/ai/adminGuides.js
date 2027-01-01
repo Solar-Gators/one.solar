@@ -1,6 +1,6 @@
 /**
  * Admin → AI access → "How to connect each AI": the steps people see on Your AI (guides.js). Each AI is saved by itself; saving the
- * standard text keeps nothing. Needs site.admin; update_settings checks it (190).
+ * standard text keeps nothing. Needs site.admin; update_settings checks it (191).
  */
 import { api } from '../../api.js';
 import { esc, errorBox } from '../../ui.js';

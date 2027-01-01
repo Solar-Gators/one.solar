@@ -1,5 +1,5 @@
 /**
- * What an Admin changes without code (190): a role's first week, the accounts to hand over, how to connect an AI, the logo in messages, the
+ * What an Admin changes without code (191): a role's first week, the accounts to hand over, how to connect an AI, the logo in messages, the
  * banner in every app; and what a message's preview shows. The rules are in tests/adminWithoutCode.test.mjs and messageSamples.test.mjs.
  */
 import { test, expect } from '@playwright/test';

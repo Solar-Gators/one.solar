@@ -1,6 +1,6 @@
 /**
  * The team's own logo, for emails and Teams messages: those can't show the one in the settings, so it is also kept as a picture with an address
- * (the public bucket of the sign-in page's picture), and the settings have its name ("logoMail", 190). The sender puts it under every message.
+ * (the public bucket of the sign-in page's picture), and the settings have its name ("logoMail", 191). The sender puts it under every message.
  */
 import { supabase } from './supabase.js';
 import { PICTURES } from '../../shared/sign-in-page.js';

@@ -108,7 +108,7 @@ The first app behind them. Every rule about who may look, change, give access or
 
 **The sign-in page** (`admin_sign_in_page`): its title, text, links and the picture's description are prepared, and the person confirms them. The picture itself is chosen on the website, like the logo.
 
-**A role's first week and the accounts to hand over** (`admin_first_week`, `admin_season_accounts`, 190) are prepared the same way. How to connect an AI can only be changed on the website.
+**A role's first week and the accounts to hand over** (`admin_first_week`, `admin_season_accounts`, 191) are prepared the same way. How to connect an AI can only be changed on the website.
 
 **At which level preparing is open** is decided by one function, `ai_prepare_level()`: `act`, so every AI with "Everyday changes" may prepare, where its person could do the same. A team limit of `read` closes it.
 

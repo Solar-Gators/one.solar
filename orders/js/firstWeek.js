@@ -1,6 +1,6 @@
 /**
  * "Your first week" (Help): what each role does first. Every role's list can be changed in Admin → Roles & permissions, and a role the team added gets one
- * there too: app_settings "first_week", { role: text } (190). A role without a text of its own has the standard one below; empty is standard.
+ * there too: app_settings "first_week", { role: text } (191). A role without a text of its own has the standard one below; empty is standard.
  * Written like every text with marks (shared/rich-text.js); a link to a page here is [its name]({path}), so it works wherever the site is.
  */
 import { appUrl, ROOT } from '../../shared/onesolar.js';

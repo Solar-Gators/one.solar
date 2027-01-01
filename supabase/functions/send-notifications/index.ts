@@ -71,7 +71,7 @@ export const teamsLink = (s: unknown) => {
     || /^https:\/\/(teams\.microsoft\.com|teams\.cloud\.microsoft)\/l\/meetup-join\/19(:|%3a)[a-z0-9%@._~-]+\/[0-9]+(\?[a-z0-9%=&:@._~-]*)?$/i.test(v)) ? v : '';
 };
 
-/** The team's own logo, from Admin → Logo & accent: a file in the public bucket (190), or ''. */
+/** The team's own logo, from Admin → Logo & accent: a file in the public bucket (191), or ''. */
 export const ownLogoUrl = (supabaseUrl: string, name: unknown) => (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/.test(String(name ?? '')) ? `${supabaseUrl}/storage/v1/object/public/site-pictures/${name}` : '');
 
 /** The team logo under every message: the copy the website itself serves (needs Website address in Admin, which is the

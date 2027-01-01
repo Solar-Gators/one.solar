@@ -2,7 +2,7 @@
  * Your AI: how to add one.solar's address in each of the big AI apps, in that app's own button names. They come from each
  * company's help page (docs/ai-access.md → "Connecting your AI" lists them, with the date). These menus change often, so an Admin
  * can rewrite a guide, add an AI or take one out on Admin → AI access: app_settings "ai_steps", { list: [a key from GUIDES, as it comes |
- * { key, name, open, steps, use, note }] } (190). Nothing there: GUIDES.
+ * { key, name, open, steps, use, note }] } (191). Nothing there: GUIDES.
  */
 import { esc } from '../../ui.js';
 
