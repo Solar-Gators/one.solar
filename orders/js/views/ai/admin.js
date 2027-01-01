@@ -9,13 +9,14 @@ import { toast } from '../../../../shared/toast.js';
 import { adminHeader } from '../admin.js';
 import { ai, level, levelChoices, levelShown } from './core.js';
 import { againIn, loadError } from '../../tryAgain.js';
+import { renderGuides } from './adminGuides.js';
 
 /** The apps an AI's tools belong to (ai_tools in migration 130). */
 export const AI_APPS = [['projects', 'Workbench'], ['events', 'Events'], ['orders', 'Orders'], ['finances', 'Finances'],
   ['sponsors', 'Sponsors'], ['inventory', 'Inventory'], ['people', 'People'], ['files', 'Team files'], ['evals', 'Solar Evals'],
   ['gatorwire', 'GatorWire'], ['sgaa', 'Alumni hub']];
 
-export async function renderAdminAi(el) {
+export async function renderAdminAi(el, { config, reloadConfig }) {
   const head = adminHeader('ai', 'Everyone on the team can connect their own AI, like ChatGPT, Claude or Gemini. It signs in as them and never gets more than they have.');
   let home;
   let log;
@@ -23,7 +24,7 @@ export async function renderAdminAi(el) {
     [home, log] = await Promise.all([ai.home(), ai.log()]);
   } catch (err) {
     el.innerHTML = `${head}${loadError(err)}`;
-    againIn(el, () => renderAdminAi(el));
+    againIn(el, () => renderAdminAi(el, { config, reloadConfig }));
     return;
   }
   const team = { on: !!home.on, ceiling: home.ceiling, apps_off: home.apps_off || [] };
@@ -41,10 +42,12 @@ export async function renderAdminAi(el) {
           control: `<div class="ai-choices" role="radiogroup" aria-label="The most any AI may do">${levelChoices('ceiling', team.ceiling)}</div>` }),
         setRow({ name: 'Apps an AI may use', line: "Untick an app to leave it out for everyone's AI", wide: true, spot: 'ai-apps',
           control: `<div class="ai-apps" role="group" aria-label="Apps an AI may use">${AI_APPS.map(([key, label]) => `<label><input type="checkbox" data-app="${key}" ${team.apps_off.includes(key) ? '' : 'checked'}> ${esc(label)}</label>`).join('')}</div>` }),
-      ])}</div>
+      ])}<div id="ai-guides"></div></div>
     <div id="ai-errors"></div>
     <section class="card" data-spot="ai-who"><h2>Who has connected one</h2>
       ${peopleTable(log?.team)}</section>`;
+
+  if (Number(config.schemaVersion) >= 190) renderGuides(el.querySelector('#ai-guides'), { saved: config.aiSteps, reload: reloadConfig });
 
   // Each choice saves at once. A save that fails puts the page back to what's true.
   const controls = () => [...el.querySelectorAll('#ai-on, [name="ceiling"], [data-app]')];

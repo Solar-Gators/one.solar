@@ -71,9 +71,9 @@ export const toWrite = (text, url = appUrl) => text.replace(/\]\(\{([^}]*)\}\)/g
 export const toKeep = (text, root = ROOT.href) => text.trim().replaceAll(`](${root}`, '](\u0000').replace(/\(\u0000([^)]*)\)/g, '({$1})');
 
 /** The settings after one role's text was saved: what is empty or as it comes isn't kept, and neither is a role that is gone. */
-export function withFirstWeek(saved, role, text, roles) {
+export function withFirstWeek(saved, role, text, roles, root = ROOT.href) {
   const next = Object.fromEntries(Object.entries(saved || {}).filter(([k]) => k !== role && roles.some((r) => r.key === k)));
-  const kept = toKeep(text);
+  const kept = toKeep(text, root);
   return !kept || kept === standardFirstWeek(role) ? next : { ...next, [role]: kept };
 }
 

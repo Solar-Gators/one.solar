@@ -102,3 +102,10 @@
   .ai-pick span { padding: 11px 14px; }
   .ai-consent { margin: 0; }
 }
+
+/* Admin: how to connect each AI, one fold-out each */
+.ai-guide { padding: 0 16px; border-top: 1px solid var(--border-soft); }
+.ai-guide summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+.ai-guide .field { margin-bottom: 12px; }
+.ai-guide .card-actions { padding-bottom: 14px; }
+.ai-guide-more { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border-soft); }

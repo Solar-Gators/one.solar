@@ -133,6 +133,36 @@ await test('SharePoint folders', async () => {
   await t.confirm(admin);
   assert.equal((await t.look(admin, 'admin_sharepoint')).folders.find((f) => f.folder === 'Zeta stuff').goes_to, 'Zeta One');
 });
+await test("a role's first week, and the accounts to hand over (190)", async () => {
+  await t.does(admin, 'admin_first_week', { role: 'Member', text: '- Look at [Events](https://one.ufsolargators.org/events/)', note: 'x' }, { other: { role: 'Treasurer' } });
+  await t.confirm(admin);
+  assert.deepEqual(await value('first_week'), { member: '- Look at [Events]({events/})' });
+  await t.refused(/like that already/, admin, 'admin_first_week', { role: 'Treasurer', text: '' });
+  await t.refused(/no first week/, admin, 'admin_first_week', { role: 'Guest', text: 'x' });
+  await t.does(admin, 'admin_first_week', { role: 'member', text: '' });
+  await t.confirm(admin);
+  assert.deepEqual(await value('first_week'), {});
+  const names = async () => (await one('select aix_season_accounts() as a')).a.map((x) => x.name);
+  await t.does(admin, 'admin_season_accounts', { action: 'add', name: 'Domain', about: 'The address of the site', after: 'GitHub', note: 'x' }, { other: { after: 'Supabase' } });
+  await t.confirm(admin);
+  assert.deepEqual(await names(), ['Supabase', 'GitHub', 'Domain', 'Email flow', 'Team Gmail']);
+  await t.does(admin, 'admin_season_accounts', { action: 'change', which: 'domain', name: 'Web address', about: '', after: '' }, { other: { which: 'GitHub' } });
+  await t.confirm(admin);
+  assert.equal((await names())[0], 'Web address');
+  await t.does(admin, 'admin_season_accounts', { action: 'remove', which: 'Supabase' });
+  await t.confirm(admin);
+  await t.refused(/same name/, admin, 'admin_season_accounts', { action: 'add', name: 'github' });
+  await t.refused(/isn't used with remove/, admin, 'admin_season_accounts', { action: 'remove', which: 'GitHub', name: 'x' });
+  await t.does(admin, 'admin_season_accounts', { action: 'standard' });
+  await t.confirm(admin);
+  assert.deepEqual(await names(), ['Supabase', 'GitHub', 'Email flow', 'Team Gmail']);
+  for (const [name, args] of [['admin_first_week', { role: 'Member', text: 'x' }], ['admin_season_accounts', { action: 'add', name: 'x' }]]) await t.refused(/./, mel, name, args);
+  // who may connect an AI, what people press to do it, and a board whose stages move cards: on the website only
+  for (const [key, v] of [['ai', { on: false }], ['ai_steps', { list: ['claude'] }], ['sponsors', { stages: [{ key: 'a', label: 'A' }] }]]) {
+    const id = (await one('insert into settings_history (key, value) values ($1, $2) returning id::int as id', [key, JSON.stringify(v)])).id;
+    await t.refused(/on the website only/, admin, 'admin_restore_settings', { id });
+  }
+});
 await test('the cards of the home screen', async () => {
   const { APPS, SECTIONS } = await import('../hub/apps.js');
   assert.deepEqual((await all('select id, name, blurb, icon, section from aix_home_apps() order by n')), APPS.map(({ id, name, blurb, icon, section }) => ({ id, name, blurb, icon, section: section || 'apps' })));

@@ -25,6 +25,8 @@ import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 import { appTitle } from '../../../shared/icons.js';
+import { enhance } from '../../../shared/rich-text.js';
+import { firstWeekOf, hasFirstWeek, standardFirstWeek, toWrite, withFirstWeek } from '../firstWeek.js';
 
 /** One line under the tabs: where this group's settings apply. */
 const GROUP_SCOPE = {
@@ -91,7 +93,7 @@ export { about };
 
 // ---- Roles --------------------------------------------------------------------
 
-export async function renderRoles(el, { rerender }) {
+export async function renderRoles(el, { config, rerender, reloadConfig }) {
   const roles = auth.roles;
   const people = (await api.listProfiles()).filter((p) => !isDeleted(p));   // 142: only the name is left of a deleted account
   // 035: only "Edit roles & permissions" changes roles themselves.
@@ -103,6 +105,7 @@ export async function renderRoles(el, { rerender }) {
   const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><strong>${esc(r.label)}</strong>
     <span class="muted">${count(r.key) ? `${count(r.key)} ${count(r.key) === 1 ? 'person' : 'people'}` : 'Nobody'}</span>
     ${canEditRoles ? moreMenu([`<button type="button" data-rename="${esc(r.key)}">Rename</button>`,
+      hasFirstWeek(r.key) && Number(config.schemaVersion) >= 190 && `<button type="button" data-first-week="${esc(r.key)}">First week…</button>`,
       !BUILT_IN.has(r.key) && `<button type="button" class="danger-link" data-delete-role="${esc(r.key)}">Delete…</button>`], `Change the ${r.label} role`) : ''}</li>`;
   const rolesPart = `
     ${whoCanCard()}
@@ -160,6 +163,34 @@ export async function renderRoles(el, { rerender }) {
       }
     })
   );
+
+  // What somebody with the role does first, in Help. Empty, or the standard text: nothing is kept.
+  el.querySelectorAll('[data-first-week]').forEach((button) => button.addEventListener('click', async () => {
+    const role = button.dataset.firstWeek;
+    const standard = toWrite(standardFirstWeek(role));
+    const text = await askText({ title: `First week: ${label(role)}`, label: 'Shown in Help', multiline: true, required: false, value: toWrite(firstWeekOf(role, config.firstWeek)),
+      check: (t) => (t.length > 5000 ? 'Keep it to 5,000 letters.' : ''),
+      onOpen: (box) => {
+        box.closest('dialog').classList.add('is-wide');
+        box.rows = 12;
+        enhance(box);
+        box.closest('.rt').querySelector('.rt-area').focus();
+        if (!standard) return;
+        const back = Object.assign(document.createElement('button'), { type: 'button', className: 'link-btn', textContent: 'Use the standard one' });
+        back.onclick = () => { box.value = standard; };
+        box.closest('.field').append(back);
+      } });
+    if (text === null) return;
+    roleErrors.innerHTML = '';
+    try {
+      await api.updateSettings('first_week', withFirstWeek(config.firstWeek, role, text, roles));
+      await reloadConfig();
+      setFlash(`Saved the first week of ${label(role)}.`);
+      await rerender();
+    } catch (err) {
+      roleErrors.innerHTML = errorBox(err);
+    }
+  }));
 
   el.querySelector('#add-role')?.addEventListener('click', () =>
     saveRole({ title: 'Add a role', placeholder: 'e.g. Faculty Advisor', ok: 'Add role' },

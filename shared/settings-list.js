@@ -66,6 +66,7 @@ export const SETTINGS = [
       { line: 'Who can do this? Type what, or a name', spot: 'who-can', words: ['who can', 'who is allowed', 'what can someone do', 'who has access'] },
       { line: 'Add, rename or delete a role', spot: 'roles', words: ['add a role', 'delete a role', 'create a position'], need: ['roles.edit'] },
       { line: 'Tick what each role may do', spot: 'permissions', words: ['give access', 'take away access', 'change permissions'], need: ['roles.edit'] },
+      { line: "What each role does in its first week", spot: 'roles', words: ['first week', 'onboarding', 'help for new members', 'getting started'], need: ['roles.edit'] },
     ] },
 
   // ---- Season & car ----
@@ -80,7 +81,8 @@ export const SETTINGS = [
       { line: 'When this season started', spot: 'season-card', words: ['season start', 'start date', 'season started'] },
     ] },
   { id: 'new-season', name: 'New season', line: 'The seven steps, once a year', group: 'season', app: 'Admin', href: 'admin/#/admin/new-season', need: ['seasons.manage'],
-    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'] },
+    words: ['next year', 'start a season', 'season', 'end the season', 'rollover', 'new year', 'handover', 'who is coming back', 'undo new season', 'graduation'],
+    spots: [{ line: 'The accounts to hand over', href: 'admin/#/admin/new-season/7', words: ['accounts to hand over', 'supabase account', 'github account', 'team gmail', 'passwords of the team'] }] },
   { id: 'cars', name: 'Car cycles', line: 'Add the next car', group: 'season', app: 'Workbench', href: 'projects/#/projects/all', need: ['projects.create', 'projects.manage'],
     words: ['car', 'cars', 'new car', 'add a car', 'vehicle', 'next car', 'which car'] },
 
@@ -206,6 +208,7 @@ export const SETTINGS = [
       { line: 'The most any AI may do', spot: 'ai-limit', words: ['ai limits', 'read only ai'] },
       { line: 'Which apps an AI may use', spot: 'ai-apps', words: ['ai apps', 'hide finances from ai'] },
       { line: 'Who has connected an AI', spot: 'ai-who', words: ['who uses ai', 'connected ais', 'disconnect ai'] },
+      { line: 'How to connect each AI', spot: 'ai-steps', words: ['ai steps', 'connect chatgpt', 'connect claude', 'add an ai', 'ai instructions'] },
     ] },
   { id: 'history', name: 'History', line: 'Earlier versions of every setting', group: 'behind', app: 'Admin', href: 'admin/#/admin/history', need: ['users.manage', 'settings.edit', 'site.customize', 'workflow.edit', 'site.admin'],
     words: ['undo', 'go back', 'restore', 'earlier version', 'who changed', 'revert', 'log', 'previous settings', 'audit'] },

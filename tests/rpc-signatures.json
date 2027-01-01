@@ -3974,6 +3974,16 @@
   "returns": "timestamp with time zone",
   "anon": false
  },
+ "validate_first_week": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
+ "validate_season_accounts": {
+  "args": "p jsonb",
+  "returns": "void",
+  "anon": false
+ },
  "vault_add_file": {
   "args": "p_parent uuid, p_name text, p_file jsonb",
   "returns": "uuid",

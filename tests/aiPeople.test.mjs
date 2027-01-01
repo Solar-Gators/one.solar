@@ -291,7 +291,10 @@ await test('New season: answers, the plan and its steps', async () => {
   await t.by(admin, 'ai_request_decide', (await t.waiting(admin))[0].id, false);
   await t.does(admin, 'season_save_step', { step: 'orders', orders: { drafts: 'move', approved: 'keep', ordered: 'ask', submitted: 'leave' } });
   await t.confirm(admin);
-  await t.does(admin, 'season_save_step', { step: 'accounts', accounts_done: ['github'] }, { other: { 'accounts_done.0': 'supabase' } });
+  // the accounts are the team's own list (190), by the name the page shows
+  await t.db.exec(`insert into app_settings (key, value) values ('accounts', '{"list": [{"key": "github", "name": "Code", "note": ""}, {"key": "d1", "name": "Domain", "note": ""}]}')`);
+  await t.refused(/no account called "supabase". There are: Code, Domain/, admin, 'season_save_step', { step: 'accounts', accounts_done: ['supabase'] });
+  await t.does(admin, 'season_save_step', { step: 'accounts', accounts_done: ['code'] }, { other: { 'accounts_done.0': 'Domain' } });
   await t.confirm(admin);
   const c = (await one('select choices, done from season_plans'));
   assert.deepEqual([c.choices.leavers, c.choices.orders, Object.keys(c.choices.outside), Object.keys(c.done)], [{ [lee]: mel }, { drafts: 'move', approved: 'keep', ordered: 'ask', submitted: 'leave' }, ['github'], ['1']]);
