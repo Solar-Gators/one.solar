@@ -99,8 +99,9 @@ onStep((state) => {
     }
   } else if (state?.panel) return state.panel === panel?.href || openMarked();   // (the same one: a dialog was closed instead)
   return !!share;
-}, () => {   // after a page is drawn: back from a record's full page, or loaded again, the panel is as it was
-  if (history.state?.panel && !panel && !closing && !isLocked()) openMarked();
+}, () => {   // after a page is drawn: back from a record's full page, or loaded again, the panel is as it was. And one that was
+  // opened while the page was being drawn belongs to the list that's gone: it goes on with the new one
+  if (history.state?.panel && !panel?.list.isConnected && !closing && !isLocked()) openMarked();
 });
 
 function rowsOf(list) {
