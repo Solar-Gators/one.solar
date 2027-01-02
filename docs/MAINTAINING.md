@@ -174,7 +174,7 @@ Ask for the **address** of the page and what they expected to see. Go down this 
 | **Two accounts?** (UF and personal email) | Search their name in People | Use the one with their history |
 | **Role doesn't allow it?** | Their roles in People, then the grid in Roles & permissions | Give them a role, or change what the role can do (for everyone who has it) |
 | **A filter, or last season?** Often it's this | The chips above the list; lists remember filters | × on the chip, or look in the Archive |
-| **Only the home card is missing?** | Home → ✎ Edit home screen → the card | Choose who sees it. The page itself may open from its address |
+| **Only the home card is missing?** | Admin → Home screen → the card | Choose who sees it. The page itself may open from its address |
 
 Then, by app:
 - **Orders:** a draft is seen only by its author and by people who approve or order.

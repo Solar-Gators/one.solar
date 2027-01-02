@@ -279,7 +279,7 @@ On a phone, one menu lists every page, grouped the same way. Each page appears o
   - **Sign-in page:** the picture (choose, drop or paste one; click the part that must stay in view), a description of it for people who can't see it, the title, the text, up to six links, and a message under the box. The preview shows the page on a laptop or a phone, light or dark. **Use the standard one** takes any of them back. The Alumni page has the same picture. Who may change the logo may change this.
   - Anybody can read this page without signing in, and a picture stays on the site's public storage after it is replaced, so an earlier version can be restored. Links can go to a web address or a page here (`sgaa/`). If a picture doesn't load, the standard one shows. In the code: `shared/sign-in-page.js`.
 - **Notifications:** email and Microsoft Teams messages from every app, grouped by app: Orders' request updates, Sponsors' watched cards, and Solar Evals (see below).
-- **Home screen:** what's customized on the one.solar home screen (sections, added links, who sees which card), and a button that opens the home screen in **✎ Edit home screen**, where all of it is changed.
+- **Home screen:** opens the one.solar home screen ready to change: sections, added links, and who sees which card.
 
 **Orders** (only the Orders app)
 - **Request form:** change the request form without touching code. Each question is one line; open one to change it. Move it by dragging its handle, or with **Move up** and **Move down**.
