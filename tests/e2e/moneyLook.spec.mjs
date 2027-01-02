@@ -91,7 +91,7 @@ test('Sponsors: who to write to now, the longest late first, and the season\'s m
   await open(page, '/sponsors/', '.sp-now');
   const rows = page.locator('.sp-now li');
   await expect(rows).toHaveText([/Magnolia Robotics.*Contacted.*\$1,000.*13 days late/s, /Prairie Metals.*In talks.*\$2,500.*6 days late/s, /Gator Tools.*Committed.*\$3,000.*Today/s]);
-  expect(await oranges(page)).toEqual(['New sponsor']);   // one orange button, and it's that one
+  expect(await oranges(page)).toEqual(['New sponsor', '']);   // one orange button, with its ▾, and it's that one
   await expect(page.locator('.sp-money li')).toHaveText([/\$10,000 in$/, /\$3,000 promised/, /\$7,500 in talks/, /\$1,000 asked or to ask/]);
   await expect(page.locator('.sp-money')).toContainText('+ $2,500 in parts');
   await page.getByRole('button', { name: 'Mine', exact: true }).click();
