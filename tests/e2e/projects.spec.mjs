@@ -1095,7 +1095,7 @@ test.describe('projects', () => {
     await expect(page.locator('h1')).toHaveText('Kinds of work');
     await expect(page.locator('[data-new-kind]')).toHaveCount(0);
     await signIn(page, ADMIN);
-    await open(page, '/projects/#/projects/kinds', '.pm-kinds');
+    await open(page, '/projects/#/projects/kinds', 'h1');
     await page.locator('.os-create-btn', { hasText: 'New kind of work' }).click();
     await dialog(page).locator('#kd-name').fill('Calc');
     await dialog(page).locator('#kd-icon').fill('∑');

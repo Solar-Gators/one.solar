@@ -94,7 +94,7 @@ export async function renderScope(el, ctx) {
       + `.sm-dot.is-all{background:conic-gradient(${data.divisions.map((d, i) => `${toneOf(d.color) ? `var(--tone-${toneOf(d.color)})` : d.color} ${i * 25}% ${i * 25 + 25}%`).join(',')})}`;
     const checked = data.topics.filter((t) => t.checked).length, copy = old();
     $('[data-head]').innerHTML = `<div class="page-header"><div><h1${view === 'map' ? '' : ` data-crumb="${{ list: 'List', rules: 'Where two meet', changes: 'Changes', old: 'The old copy' }[view]}"`}>${appTitle('scope', 'CE Scope Map')}</h1></div>
-      <div class="card-actions">${data.edit ? (checked < data.topics.length ? `<button type="button" class="btn${S.quick === 'unchecked' ? ' is-on' : ''}" data-main="Check topics" data-main-plain data-do="check">Check topics</button><button type="button" class="btn" data-main-also="New topic" data-do="new">+ New topic</button>`
+      <div class="card-actions">${data.edit ? (checked < data.topics.length ? `<button type="button" class="btn${S.quick === 'unchecked' ? ' is-on' : ''}" data-main="Check topics" data-main-plain data-do="toCheck">Check topics</button><button type="button" class="btn" data-main-also="New topic" data-do="new">+ New topic</button>`
         : '<button type="button" class="btn" data-main="New topic" data-do="new">+ New topic</button>') : ''}${moreMenu([
         data.edit && '<button type="button" data-do="move">Move labels on the map</button>', data.edit && '<button type="button" data-do="tidy">Tidy up all labels</button>',
         '<button type="button" data-do="who">Who can change it</button>', '<button type="button" data-do="print">Print or save as PDF</button>'])}</div></div>
@@ -343,7 +343,7 @@ export async function renderScope(el, ctx) {
   const DO = {
     close: () => close(),
     new: () => show('topic', 'new', newForm()),
-    check: () => { S.quick = 'unchecked'; if (['map', 'list'].includes(view)) draw(); else location.hash = href(phone() ? 'list' : 'map'); },   // the topics nobody checked yet
+    toCheck: () => { S.quick = 'unchecked'; if (['map', 'list'].includes(view)) draw(); else location.hash = href(phone() ? 'list' : 'map'); },   // the topics nobody checked yet
     edit: () => { S.form = { id: open.id, kind: open.kind, base: M[open.kind === 'division' ? 'ce' : open.kind](open.id), set: {} }; drawPanel({ focus: true }); },
     async cancel() { if (!(await mayLeave())) return; if (!S.form.id || open.kind === 'rule') return close(true); S.form = null; drawPanel({ focus: true }); },
     save: () => once(async () => S.form && save(), 'save'),
