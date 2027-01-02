@@ -10,6 +10,7 @@ import { useLimits } from '../shared/limits.js';
 import { ledgerLines, nextStep, setLedgerSettings } from '../orders/js/ledger.js';
 import { lateThere, queueOf, reminderText, waiting } from '../orders/js/queue.js';
 
+process.env.TZ = 'America/New_York';   // GitHub's computers are on UTC: in the evening that is already tomorrow
 const t = await aiTeam();
 const { db, one, all, by } = t;
 const { test, done } = tests('With the department (197)');
