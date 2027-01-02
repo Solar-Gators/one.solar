@@ -16,13 +16,14 @@ import { appUrl } from '../../../shared/onesolar.js';
 import { filterSheet } from '../../../shared/filter-sheet.js';
 import { bindViewBar, filtersOn, quickButton, sayView, viewBar, viewField } from '../viewBar.js';
 import { ceRole, editableFor, formerWord, leadRole, loadOrg, saveOrg } from './peopleOrg.js';
-import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel } from './personEdit.js';
+import { describeRoleChange, givenRoles, isFormer, isGuest, mayEdit, nameOf, openPersonEdit, personActions, roleLabel, rolesShown } from './personEdit.js';
 import { rejoinedFlag } from '../access.js';
 import { face, kindTile, loadDivisionColors, subsystemIcon } from '../../../shared/look.js';
 import { appTitle, icon } from '../../../shared/icons.js';
 import { toast } from '../../../shared/toast.js';
 import { takeAhead } from '../ahead.js';
 import { limit } from '../../../shared/limits.js';
+import { shownRoles } from '../../../shared/positions.js';
 import { askLimit, limitsReady } from '../limitRows.js';
 import { seasonOn } from '../financeMath.js';
 import { friendlyMessage } from '../messages.js';
@@ -103,7 +104,7 @@ export async function renderPeople(el, ctx) {
   const anyToTick = () => guests.some((p) => canTick?.get(p.id) === true);
   const acceptBar = () => barHTML({ people: tickedPeople(), place: putIn, mayPlace: places_.length > 1 });
 
-  const roles = givenRoles();
+  const roles = auth.roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key));   // the E-board too: here it is a group to look for
   const years = [...new Set(team.map(yearOf))].sort().reverse();
   const liveDivs = org.divs.filter((d) => !d.archived_at || d.id === S.division);
   const subOptions = () => liveDivs.filter((d) => !S.division || S.division === 'none' || d.id === S.division).map((d) => {
@@ -119,7 +120,7 @@ export async function renderPeople(el, ctx) {
     if (S.role && !(S.role === 'any' ? p.roles.some((k) => roles.some((r) => r.key === k)) : p.roles.includes(S.role))) return false;
     if (S.joined && yearOf(p) !== S.joined) return false;
     const about_ = [p.full_name, p.email, ...places(p).flatMap((r) => [placeOf(r).division?.name, placeOf(r).subsystem?.name, r.leads ? 'lead' : '']),
-      ...p.roles.filter((k) => k !== 'member' && k !== 'guest').map(roleLabel)].join(' ').toLowerCase();
+      ...rolesShown(p).filter((k) => k !== 'member' && k !== 'guest').map(roleLabel)].join(' ').toLowerCase();
     return words.every((w) => about_.includes(w));
   };
   /** Who the list is about, before the filters. A search finds former members too. */
@@ -139,11 +140,11 @@ export async function renderPeople(el, ctx) {
   const tags = (p) => {
     if (isFormer(p)) return tag(formerWord(alums[p.id] === 'alum'));
     if (asked(p)) return `${tag('Asked to join as an alum')} <a class="ppl-above" href="${esc(appUrl('sgaa/#/manage/alumni'))}">Review</a>`;
-    const mine = roles.filter((r) => p.roles.includes(r.key) && !(r.key === lead && led(p).length));
+    const mine = roles.filter((r) => rolesShown(p).includes(r.key) && !(r.key === lead && led(p).length));
     return `${mine.sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => tag(r.label, r.key === ce)).join('')}`;
   };
   /** The same in words, for under a name. */
-  const rolesOf = (p) => roles.filter((r) => p.roles.includes(r.key) && !(r.key === lead && led(p).length)).sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => r.label);
+  const rolesOf = (p) => roles.filter((r) => rolesShown(p).includes(r.key) && !(r.key === lead && led(p).length)).sort((a, b) => (b.key === ce) - (a.key === ce)).map((r) => r.label);
   const elsewhere = (p, here) => places(p).filter((r) => r !== here).map((r) => {
     const { division, subsystem } = placeOf(r);
     return `also ${r.leads ? 'leads ' : ''}${subsystem?.name || division?.name || 'a removed subsystem'}`;
@@ -239,7 +240,7 @@ export async function renderPeople(el, ctx) {
   };
   const removedHTML = () => `<h2 class="section-title">Removed people</h2><p>${back}</p>${removed.length ? table(['Name', 'Email', 'Had', 'Removed'], removed.map((r) => `<tr>
       <td class="cell-primary" data-label="">${esc(r.full_name || '—')}</td><td data-label="Email">${r.email ? esc(r.email) : '<span class="muted">Cleared after a year</span>'}</td>
-      <td data-label="Had">${esc((r.roles || []).map(roleLabel).join(', ') || 'Member')}</td>
+      <td data-label="Had">${esc(shownRoles(r.roles || [], auth.roles).map(roleLabel).join(', ') || 'Member')}</td>
       <td data-label="Removed">${esc(removedWhen(r))}${r.cleared_at ? `<div class="muted small">Signed up again; let back in by ${esc(r.cleared_by_name || 'someone')} ${fmtDate(r.cleared_at)}</div>` : ''}</td></tr>`)) : '<div class="empty">Nobody has been removed.</div>'}`;
   const changesHTML = () => `<h2 class="section-title">Role changes${changes.length === 200 ? ' <span class="muted">latest 200</span>' : ''}</h2><p>${back}</p>${changes.length ? `<div id="role-changes">${table(['When', 'Person', 'Change', 'By'], changes.map((c) => `<tr>
       <td class="nowrap" data-label="When">${fmtDate(c.changed_at)}</td><td class="cell-primary" data-label="">${esc(c.target_name || c.target_email || '—')}</td>

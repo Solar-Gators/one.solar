@@ -1019,7 +1019,7 @@ function semesterNow(){
    ========================================================= */
 let me = null;              // {id, name, email, perms:Set}
 let people = [];            // every Order Form account: {id, full_name, email}
-let roleRows = [];          // who has which position: [{user_id, role}]
+let roleRows = [], allRoleRows = [];   // who has which position, as the rules here count it, and all of them, for what somebody may do: [{user_id, role, auto}]
 let permRows = [];          // which position has which permission: [{role, permission}]
 let roleList = [];          // positions: [{key, label}]
 let permList = [];          // permissions: [{key, label}]
@@ -1032,7 +1032,7 @@ async function loadMe(session){
   const id = session.user.id;
   // Asked at once: which roles are theirs isn't known yet, so every role's permissions (the same list as in orders/js/auth.js).
   const [profs, mine, all, labels] = await Promise.all([rows(sb.from("profiles").select("*").eq("id", id)), rows(sb.from("profile_roles").select("role").eq("user_id", id)),
-    sb.from("role_permissions").select("role, permission", {count:"exact"}), rows(sb.from("roles").select("key, label, sort")).catch(() => [])]);
+    sb.from("role_permissions").select("role, permission", {count:"exact"}), rows(sb.from("roles").select("*")).catch(() => [])]);
   const prof = profs[0];
   if (!prof) throw new Error("This account has no one.solar profile yet. Sign in on the one.solar sign-in page once first.");
   let roles = mine.map(r => r.role);
@@ -1051,9 +1051,9 @@ async function loadMe(session){
 /** Everyone else and their roles. Not for a guest, who can't read anyone else. */
 async function loadTeam(){
   [people, roleRows, permRows, permList] = await Promise.all([rows(sb.from("profiles").select("id, full_name, email").order("full_name")),
-    rows(sb.from("profile_roles").select("user_id, role")), permRows.length ? permRows : rows(sb.from("role_permissions").select("role, permission")),
+    rows(sb.from("profile_roles").select("*")), permRows.length ? permRows : rows(sb.from("role_permissions").select("role, permission")),
     rows(sb.from("permissions").select("key, label").order("sort")).catch(() => [])]);
-  permList = permList.map(shownPermission);
+  permList = permList.map(shownPermission); allRoleRows = roleRows; roleRows = roleRows.filter(r => r.in_evals !== false);   // 200: somebody who is only Chief Engineer has their own eval, so here they aren't E-board
 }
 
 /* =========================================================
@@ -1208,7 +1208,7 @@ const low = s => String(s || "").toLowerCase();
 const lc = s => String(s || "").replace(/[^\s]+/g, w => /^[A-Z]{2,}('s)?$/.test(w) ? w : w.toLowerCase());
 const typeName = e => typeById(e?.type_id)?.name || "Member eval";
 const stageOk = (status, need) => need === "draft" ? true : need === "final" ? status === "final" || status === "shared" : need === "shared" ? status === "shared" : false;
-function userPerms(uid){ const rs = roleRows.filter(r => r.user_id === uid).map(r => r.role); if (rs.some(r => r !== "guest" && r !== "alumni")) rs.push("member"); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
+function userPerms(uid){ const rs = allRoleRows.filter(r => r.user_id === uid).map(r => r.role); if (rs.some(r => r !== "guest" && r !== "alumni")) rs.push("member"); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
 /** Does this person fit a "who" rule? The database checks the same rule (eval_rule_match). */
 /** 065: the positions this person holds that the evaluation chart puts under another eval type (one that's on). */
 function otherPositions(typeId, uid){
@@ -1314,7 +1314,7 @@ function sendQueued(){ try { sb.functions?.invoke("send-notifications", {body:{}
 function showSignIn(msg=""){
   pageFor(null);
   dropUnsaved(evalState); $("#main").inert = false;
-  me = null; people = []; roleRows = []; permRows = []; evals = []; inbox = []; selfDrafts = new Map(); oldOpen = false; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
+  me = null; people = []; roleRows = []; allRoleRows = []; permRows = []; evals = []; inbox = []; selfDrafts = new Map(); oldOpen = false; evalState = null; qsets = []; qDraft = null; qDirty = false; sumRows = null;   // nothing from the last person stays in memory
   types = []; groups = []; qnaires = []; setupView = {id:null, draft:null, dirty:false}; groupDrafts = {};
   // One sign-in for all of one.solar (sign-in/), which comes back here. The local fake backend keeps its own form.
   if (!FAKE) { location.replace(signInUrl(location.pathname + location.hash)); return; }
@@ -1816,7 +1816,7 @@ function renderAssign(){
   const body = subjects.map(p => {
     const a = assignedTo(ty.id, p.id), fits = a.filter(id => ruleMatch(s.evaluators, id)), off = a.filter(id => !fits.includes(id));
     if (!a.length) missing++;
-    const pos = roleRows.filter(r => r.user_id === p.id && r.role !== "member").map(r => roleLabel(r.role)).join(", ");
+    const pos = roleRows.filter(r => r.user_id === p.id && r.role !== "member" && !r.auto).map(r => roleLabel(r.role)).join(", ");
     return `<tr><td><b>${esc(p.full_name || p.email)}</b>${pos ? `<div class="asg-m asg-s">${esc(pos)}</div>` : ""}</td>
       <td>${a.length ? esc(listText(fits.map(personName))) || "—" : `<span class="asg-m">Not on the chart: picks from everyone who fits “Who evaluates”</span>`}
         ${(() => { const fb = (typeAssigned(ty.id) ? chartBoxes(ty.id, p.id) : []).flatMap(c => (c.feedback || []).flatMap(holders)).filter((x, i, arr) => x !== p.id && arr.indexOf(x) === i && !a.includes(x));
@@ -2066,7 +2066,7 @@ function sumMakeupHTML(allSems){
 
   // Positions (roles), as they are now.
   const holders = new Map();
-  for (const r of roleRows) if (r.role !== "guest" && people.some(p => p.id === r.user_id)) holders.set(r.role, (holders.get(r.role) || []).concat(r.user_id));
+  for (const r of roleRows) if (r.role !== "guest" && !r.auto && people.some(p => p.id === r.user_id)) holders.set(r.role, (holders.get(r.role) || []).concat(r.user_id));
   const pos = [...holders].sort((a, b) => b[1].length - a[1].length || roleLabel(a[0]).localeCompare(roleLabel(b[0])));
   if (pos.length) {
     const max = Math.max(...pos.map(([, ids]) => ids.length));

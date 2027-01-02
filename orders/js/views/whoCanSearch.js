@@ -14,6 +14,7 @@ import { ruleCondition } from './adminWorkflow.js';
 import { loadOrg } from './peopleOrg.js';
 import { personHref } from './people.js';
 import { appUrl } from '../../../shared/onesolar.js';
+import { shownRoles } from '../../../shared/positions.js';
 import { findIn, markWords } from '../../../shared/find-words.js';
 
 const MANY = 12;   // people shown before "Show all"
@@ -34,7 +35,9 @@ async function load(people) {
     supabase.from('requests').select('request_number, approval_plan').eq('status', 'Submitted').then((r) => (r.error ? null : r.data)),
   ]);
   const fields = requestFields(settings.form || {});
-  return { people: people.map((p) => ({ ...p, roles: p.roles || [] })), roles: auth.roles, permissions, grants, org, spaces: spaces || [], seesAllSpaces: Boolean(spaces) && auth.can('projects.manage'), waiting,
+  // 200: a position with the tick gives what the E-board may do, so that is said as through the position
+  const board = grants.filter((g) => g.role === 'eboard').flatMap((g) => auth.roles.filter((r) => r.in_eboard).map((r) => ({ ...g, role: r.key })));
+  return { people: people.map((p) => ({ ...p, roles: shownRoles(p.roles || [], auth.roles), onBoard: (p.roles || []).includes('eboard') })), roles: auth.roles, permissions, grants: [...grants, ...board], org, spaces: spaces || [], seesAllSpaces: Boolean(spaces) && auth.can('projects.manage'), waiting,
     rules: (settings.workflow?.rules || []).map((r) => ({ ...r, text: ruleCondition(r, fields) })) };
 }
 
@@ -105,7 +108,7 @@ function personAnswer(id) {
 function roleAnswer(key) {
   const role = data.roles.find((r) => r.key === key);
   if (!role) return '';
-  const people = data.people.filter((p) => (key === 'member' ? p.roles.some((r) => !['guest', 'alumni'].includes(r)) : p.roles.includes(key)));
+  const people = data.people.filter((p) => (key === 'member' ? p.roles.some((r) => !['guest', 'alumni'].includes(r)) : key === 'eboard' ? p.onBoard : p.roles.includes(key)));
   // someone who only has this role, in no subsystem and named in no rule: what the role by itself gives
   const nobody = { id: 'role', full_name: role.label, roles: [key] };
   const w = whatCan({ ...data, people: [nobody], rules: [], waiting: [] }, 'role');

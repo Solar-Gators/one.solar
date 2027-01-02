@@ -10,6 +10,7 @@
  */
 import { handOver, mayHandOver } from './handOver.js';
 import { formerWord } from './peopleOrg.js';
+import { shownRoles } from '../../../shared/positions.js';
 import { supabase } from '../supabase.js';
 import { api } from '../api.js';
 import { auth } from '../auth.js';
@@ -32,7 +33,8 @@ const tryRead = (p) => Promise.resolve(p).then(ok).catch(() => null);
 const memberRoles = (roles) => roles.filter((r) => r !== 'guest' && r !== 'alumni');
 /** Who left the team (044), in the same words as the list of people. Somebody who was never accepted isn't one. */
 const leftWord = (roles, alum) => (roles.includes('alumni') ? formerWord(alum) : '');
-const roleLabels = (keys) => {
+const roleLabels = (all) => {
+  const keys = shownRoles(all, auth.roles);
   const shown = keys.length > 1 ? keys.filter((k) => k !== 'member') : keys;
   return shown.map((k) => auth.roles.find((r) => r.key === k)?.label || k);
 };

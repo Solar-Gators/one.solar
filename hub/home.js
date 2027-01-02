@@ -147,7 +147,7 @@ async function loadMe() {
   }
   const [{ data: perms, error: noPerms }, { data: labels }] = await Promise.all([
     sb.from('role_permissions').select('permission').in('role', me.roles.some((r) => r !== 'guest' && r !== 'alumni') ? [...me.roles, 'member'] : me.roles),   // 096: everyone on the team has Member's
-    sb.from('roles').select('key, label, sort').in('key', me.roles),
+    sb.from('roles').select('*').in('key', me.roles),
   ]);
   if (noPerms) return void (me.failed = true);
   me.perms = new Set((perms || []).map((p) => p.permission));

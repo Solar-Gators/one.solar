@@ -11,6 +11,7 @@ import { draftsFor, signedOutOnPurpose } from '../../shared/drafts.js';
 import { signOut } from '../../shared/sign-out.js';
 import { pageFor, stillFor, signingInHere, signedOutElsewhere } from '../../shared/person-lock.js';
 import { personIs, askWith } from './whoAsked.js';
+import { shownRoles } from '../../shared/positions.js';
 
 const state = {
   session: null,
@@ -86,7 +87,7 @@ export const auth = {
   },
   /** e.g. "Treasurer · Admin" (Member is only shown when it's the only role). */
   get roleLabel() {
-    const mine = state.profile?.roles || [];
+    const mine = shownRoles(state.profile?.roles || [], state.roles);
     const labels = state.roles.filter((r) => mine.includes(r.key)).map((r) => r.label);
     const shown = labels.length > 1 ? state.roles.filter((r) => mine.includes(r.key) && r.key !== 'member').map((r) => r.label) : labels;
     return shown.join(' · ') || 'Member';
