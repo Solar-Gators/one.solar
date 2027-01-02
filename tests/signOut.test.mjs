@@ -23,8 +23,11 @@ globalThis.removeEventListener = page.removeEventListener.bind(page);
 let reloads = 0;
 globalThis.location = { pathname: '/evals/', hash: '', origin: 'https://one.example', reload: () => { reloads++; } };
 globalThis.history = { replaceState() {} };
+const element = () => ({ innerHTML: '', classList: { add() {} }, querySelector: () => ({ focus() {} }), replaceChildren(box) { this.shows = box.innerHTML; } });
+globalThis.document = { createElement: element, documentElement: element(), body: element(), addEventListener() {} };
 const { SUPABASE_URL } = await import('../shared/config.js');
 const { signOut } = await import('../shared/sign-out.js');
+const { signedOutElsewhere } = await import('../shared/person-lock.js');
 const KEY = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
 
 const never = new Promise(() => {});
@@ -42,6 +45,11 @@ async function press({ session = async () => ({ data: { session: { access_token:
 
 console.log('Signing out');
 
+await test('the page says so at once, before the server answers', async () => {
+  press({ tell: () => never });
+  assert.match(document.body.shows, /You signed out/);
+  await new Promise((ok) => setTimeout(ok, 2600));
+});
 await test('the server is told, on every device; the computer\'s own settings stay', async () => {
   const r = await press();
   assert.deepEqual([r.how, r.told, r.left], ['goes on', [['theirs', 'global']], ['theme']]);
@@ -59,7 +67,10 @@ await test('a server that never answers: signed out here within 3 seconds', asyn
   assert.deepEqual([r.how, r.left], ['goes on', ['theme']]);
   assert.ok(r.ms < 3000, `${r.ms} ms`);
 });
-await test('even the client is stuck (an old sign-in being renewed): the page starts again, signed out', async () => {
+await test('even the client is stuck (an old sign-in being renewed): signed out here; a public page starts again', async () => {
+  const own = await press({ session: () => never, client: () => never });
+  assert.deepEqual([own.how, own.left], ['goes on', ['theme']]);
+  signedOutElsewhere(() => {});
   const r = await press({ session: () => never, client: () => never });
   assert.deepEqual([r.how, r.left], ['starts again', ['theme']]);
   assert.ok(r.ms < 3000, `${r.ms} ms`);

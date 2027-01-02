@@ -139,3 +139,4 @@
 .os-lock-card { max-width: 440px; padding: 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
 .os-lock-card h1 { margin: 0 0 8px; font-size: 20px; color: var(--text); }
 .os-lock-card p { margin: 0 0 16px; }
+.os-lock-card .btn { font-weight: 600; text-decoration: none; }

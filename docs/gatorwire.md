@@ -12,6 +12,7 @@ Sign in to one.solar and open GatorWire: the current car is there. No token, no 
 - **Without access** the page is for looking: details are plain text and the controls for changing things aren't there. **Asking:** click anything on the drawing, then **Ask for access** under its details; the Chief Engineers and leads get it in their Inbox, with **Allow** and **Not now**, and the answer comes to yours. After a "not now" you can ask again three days later.
 - **It saves by itself** a few seconds after a change. The button says who saved last. What a teammate saves shows on your screen within about half a minute. If you both changed the same thing, GatorWire asks which to keep. While you're typing in a box, it waits with a teammate's changes until you leave the box.
 - **Not saved?** The button says so, your changes stay in this browser, and it keeps trying, also the next time you open the page.
+- **You signed out** in another tab: the car goes from the screen and from this browser. Changes that weren't saved yet wait under your name in this browser, and are saved when you open GatorWire again.
 
 **The name at the top left** switches between cars, and **On my own**. Chief Engineers, leads and Admins also find there:
 - **Start a new car:** empty, or a copy of another car with its drawing, connectors and part details. In a copy, every wire length becomes *To be decided* (untick it to keep them) and the old length goes in the wire's notes; **Parts & wires** then lists what's left to measure.
