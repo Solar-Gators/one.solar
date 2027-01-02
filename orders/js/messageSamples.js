@@ -18,17 +18,19 @@ const SAMPLES = {
   event_reminder: event('In an hour: Battery workday 3', 'Battery workday 3 starts at 4 PM in the shop.'),
   event_schedule: event("You're on a shift: Shop desk", "you're on the shift Shop desk on Thu, Nov 12, 4 PM to 6 PM."),
   event_poll: event('When are you free? Battery workday 4', 'say when you are free for Battery workday 4. The poll closes Fri, Nov 13.'),
+  event_date_late: event('Late: Team photo', '"Team photo" was due Thu, Nov 12. Mark it done once it is.'),
   sgaa_message: { ...event('Carbon fiber prepreg', 'Happy to help with layups.'), from_name: 'Al Alum', from_kind: 'an alum', need: 'Carbon fiber prepreg' },
   sgaa_joined: { first_name: 'Al' },
 };
 export const sampleOf = (key) => SAMPLES[key] || REQUEST;
 /** The words a push notification of this kind may have: shorter than the email's. */
 export const pushSampleOf = (key) => ({ ...sampleOf(key), title: 'Seat foam', requester: 'Ona Other', key: 'BAT-12', event: 'Battery workday 3', time: '10 AM', when: 'Thu, Nov 12, 4 PM to 6 PM', where: 'Shop',
+  ...(key === 'event_date_late' && { what: 'Late: Team photo', when: 'It was due Thu, Nov 12.' }),
   ...(key === 'project_update' && { what: 'You have a new item' }) });
 
 /** What goes out until somebody writes other words, for the kinds that have none in the settings. The sender's own list (FALLBACK). */
 const GREETING = { subject: '{what}', body: 'Hi {first_name}, {details}' };
-const STANDARD = { purchase_step: { subject: '{step}: {title}', body: '**It\'s now at "{step}" with purchasing.**' }, project_update: GREETING, event_invite: GREETING, event_reminder: GREETING, event_schedule: GREETING, event_poll: GREETING,
+const STANDARD = { purchase_step: { subject: '{step}: {title}', body: '**It\'s now at "{step}" with purchasing.**' }, project_update: GREETING, event_invite: GREETING, event_reminder: GREETING, event_schedule: GREETING, event_poll: GREETING, event_date_late: GREETING,
   sgaa_joined: { subject: 'You\'re in: the Solar Gators Alumni page', body: 'Hi {first_name}, you can now message the team, sign up for events and find other alumni.' } };
 export const messageText = (key, saved) => ({ ...STANDARD[key], ...saved });
 

@@ -91,6 +91,7 @@ const { renderEvent } = pageCode(() => import('./views/events/event.js'));
 const { renderCheckin, renderCheckinScreen } = pageCode(() => import('./views/events/checkin.js'));
 const { renderEventStats, renderPersonStats } = pageCode(() => import('./views/events/stats.js'));
 const { renderEventSetup } = pageCode(() => import('./views/events/setup.js'));
+const { renderTeamDates, renderTeamDate } = pageCode(() => import('./views/events/dates.js'));
 const { renderPollForm, renderPoll } = pageCode(() => import('./views/events/poll.js'));
 const { renderScheduleForm, renderSchedule } = pageCode(() => import('./views/events/schedule.js'));
 const { renderJoin } = pageCode(() => import('./views/events/linkbox.js'));
@@ -255,6 +256,8 @@ const ROUTES = [
   { pattern: /^\/scope(?:\/(map|list|rules|changes|old))?$/, nav: 'scope', view: renderScope },
   // Events (064). Every member: their invitations, RSVPs, check-in. Leads: create, run check-in, stats.
   { pattern: /^\/events$/, nav: 'ev-mine', view: renderEventsHome },
+  { pattern: /^\/events\/dates$/, nav: 'ev-dates', view: renderTeamDates },   // 201
+  { pattern: /^\/events\/dates\/([^/]+)$/, nav: 'ev-dates', view: renderTeamDate },
   { pattern: /^\/events\/all$/, nav: 'ev-all', view: renderEventList },
   { pattern: /^\/events\/new$/, nav: 'ev-new', view: renderEventForm, perm: ['events.create'] },
   { pattern: /^\/events\/e\/([^/]+)\/edit$/, nav: 'ev-all', view: renderEventForm },

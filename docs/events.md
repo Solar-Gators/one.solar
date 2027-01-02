@@ -17,11 +17,30 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 | **An event → Attendance** | its hosts, and leads with *See attendance* | Until two hours before the start: who hasn't answered, **Remind**, and everyone's answer as one bar with their faces. From then on, or once check-in is open: the numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
+| **Team dates** | the E-board, Admins, and whoever has the role of a date | See [Team dates](#team-dates-201). |
 | **All** | leads | Tabs: **Events** (every event you can see, by category: upcoming ones by week, with everyone's answers as a bar for whoever may see them; past ones as a table with who came), **Find a time** (polls) and **Shift schedules**. |
 | **Stats** | *See attendance* | **People**, **Events** and **Divisions & subsystems** (below). **Count** picks Events (the default), Shifts, or both. |
 | **Settings** | *Create events* | The categories (Town hall, Testing day, Workday, Outreach, Social, Other; add, rename, recolor, choose the picture, retire; green, amber, orange and red aren't offered, because they say how something is going), saved sets of sign-in questions, and **lists of people** (e.g. trained machinists) a shift role can be limited to. |
 | **Find a time** | *Create events* to make one; anyone asked answers | See [Finding a time and shift schedules](#finding-a-time-and-shift-schedules-075). |
 | **Shift schedules** | *Create events* to make one; anyone asked signs up | The same. |
+
+### Team dates (201)
+
+What the team does every year, and the role that does it: **+ New date** asks what, who does it (a role, not a person), the kind, the day
+(it may stay empty), how many days before it shows in their Inbox, how it's done, whether it comes back every year, and **Show to everyone
+on the team** (off to begin with).
+
+- **Who sees one:** the E-board and Admins (*Change every team date*) and whoever has its role. Everyone on the team only when it's shown
+  to everyone. Without one to see there is no Team dates in the menu. Races and reviews of the Workbench timeline are listed too, for
+  whoever sees them there; they are changed there.
+- **Who changes one:** the E-board and Admins every one, a role's holder those of their role (*Keep the dates of this role*). Both are
+  permissions in Admin → Roles. Who has the role sees it and can mark it done either way.
+- **The Inbox** has it from that many days before until it's **marked done**. Nobody has the role: the E-board and the Admins get it. A role
+  handed over takes its dates along, and the new holder sees them in the update that says so.
+- **Late:** one message the morning after, to the same people (`event_date_late`; words and ways in Admin → Notifications, each person's own
+  choice in My account). Marked done, moved, deleted or handed over before it goes: it doesn't go.
+- **A new season** moves the dates that are over by a year and asks the E-board to check the days; how the years before went stays on
+  the date. Putting the season back puts the dates back.
 
 ### Making an event
 
@@ -341,6 +360,9 @@ minutes there; the emails all go at once. One that stopped being true while it w
 - **Easier events** (`157_easier_events.sql`): `ev_save_event` takes `tell_moved` and says how many were `told`; `ev_ask_again`
   reminds (`ev_events.rsvp_asked_at` keeps it to once a day); `ev_save_repeat` saves the same event at several times. All send
   `event_invite` messages and `os_notices` lines (`event_moved`, `event_ask`), which `my_notice_updates` shows only while they're true.
+- **Team dates** (`200_team_dates.sql`): `ev_team_dates` with `ev_team_date_years` for the years before. `ev_team_dates()` reads, `ev_save_team_date`,
+  `ev_start_team_dates`, `ev_team_date_done` and `ev_delete_team_date` change; `evx_dates_new_season` runs on the season's own row, `ev_dates_inbox`
+  is a part of `my_inbox`, and `evx_late_dates` a part of `ev_run_scheduled`. Who may see one is the table's read rule.
 - **Who else is going** (`166_whos_going.sql`): `ev_going(event)` gives the names of the others whose answer is `yes`, to someone in
   `ev_invitees`. Who may read `ev_rsvps` didn't change.
 - **What we agreed and Jobs for this day** (`meeting_work.sql`): `ev_decisions`, and `pm_refs.what` = `agreed` or `job` on the link between an item and the event.

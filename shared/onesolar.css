@@ -1114,7 +1114,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-answer { display: flex; gap: 8px; margin: 0 0 14px; }
 .os-inbox-answer input { flex: 1; min-width: 0; min-height: 38px; }
 .os-inbox-many { list-style: none; margin: 0 0 12px; padding: 0; }
-.os-inbox-many li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.os-inbox-many li { display: flex; gap: 10px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }
 .os-inbox-preview { position: sticky; top: 68px; }
 .os-inbox-preview h2 { font-size: 20px; line-height: 1.25; color: var(--navy); margin: 0; overflow-wrap: anywhere; }

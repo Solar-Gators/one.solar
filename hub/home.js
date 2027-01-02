@@ -276,7 +276,7 @@ async function loadToday() {
   }
 }
 
-const ACTION = { join: 'Review', alum_join: 'Review', queue: 'Review', approval: 'Decide', approve: 'Decide', rsvp: 'Reply', poll: 'Answer', shift: 'Confirm', swap: 'Answer', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', season_orders: 'Answer', ai_request: 'Decide', wiring_access: 'Decide', space_access: 'Decide', offer: 'Answer', stuck: 'Answer', unstuck: 'Open', self_evals: 'See them' };
+const ACTION = { join: 'Review', alum_join: 'Review', queue: 'Review', approval: 'Decide', approve: 'Decide', rsvp: 'Reply', poll: 'Answer', shift: 'Confirm', swap: 'Answer', eval: 'Continue', follow_up: 'Follow up', season_question: 'Answer', season_work: 'Choose', season_orders: 'Answer', ai_request: 'Decide', wiring_access: 'Decide', space_access: 'Decide', offer: 'Answer', stuck: 'Answer', unstuck: 'Open', self_evals: 'See them', team_date_check: 'Check them' };
 /** What its button says, and where it goes: a request to change opens in the form. */
 const goOf = (r) => {
   if (r.kind === 'join') return ['Review', '#waiting'];
@@ -630,7 +630,7 @@ const PERM_WORDS = {
   'users.manage': 'manage people', 'settings.edit': 'edit settings', 'site.customize': 'customize the site', 'seasons.manage': 'manage seasons', 'workflow.edit': 'edit approval rules', 'site.admin': 'run one.solar',
   'inventory.view': 'see Inventory', 'inventory.use': 'use parts', 'inventory.receive': 'receive stock', 'inventory.count': 'count stock', 'inventory.manage': 'manage Inventory',
   'projects.view': 'see Workbench', 'projects.create': 'create projects', 'projects.manage': 'manage all projects',
-  'events.create': 'create events', 'events.attendance': 'see attendance',
+  'events.create': 'create events', 'events.attendance': 'see attendance', 'dates.manage': 'change every team date', 'dates.own': 'keep the dates of their role',
 };
 const defaultWords = (access = 'public') =>
   access === 'public' ? 'everyone' : access === 'signedIn' ? 'anyone signed in' : `people who can ${access.map((p) => PERM_WORDS[p] || p).join(' or ')}`;
