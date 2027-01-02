@@ -3,7 +3,7 @@
 Who owns what on the car, and what happens where Chief Engineers meet: 53 topics in four circles, one for each division.
 Address: **`/scope-map/`**. Needs [`162_scope_map.sql`](../supabase/migrations/162_scope_map.sql).
 
-The words came from the old page, unchanged. They are **preliminary**: the page says so until a Chief Engineer or an Admin
+The words came from the old page, unchanged. They are **not checked yet**, and the page says so, with **Check topics** as its button, until a Chief Engineer or an Admin
 has marked every topic as checked.
 
 ## Who can do what
