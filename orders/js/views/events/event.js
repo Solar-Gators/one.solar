@@ -12,12 +12,11 @@ import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '
 import { face, kindTile } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
 import { ask } from '../../../../shared/ask.js';
-import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
 import { phase, checkInFrom, checkInTime, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, answersOf, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
-import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingChip, inviteWords, personName,
+import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, copyAddress, standingChip, inviteWords, personName,
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
 import { rsvpButtons, bindRsvp, SAID } from './home.js';
 import { offerPush } from '../../../../shared/push.js';
@@ -278,17 +277,7 @@ function bindHostActions(el, e, ctx) {
     else btn.disabled = false;
   });
   // The plain address: it lets nobody in who isn't invited. (Events with an invite link have their own box.)
-  el.querySelector('[data-copy-link]')?.addEventListener('click', async () => {
-    const url = `${appUrl('events/')}${eventHref(e.id)}`;
-    el.querySelector('.ev-more').open = false;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: e.title, url }).catch(() => {});   // closed without sharing: fine
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Link copied. Only people who can already see the event can open it.');
-    } catch {
-      askText({ title: 'Copy this link', label: 'Only people who can already see the event can open it', value: url, readonly: true, ok: 'Close' });
-    }
-  });
+  el.querySelector('[data-copy-link]')?.addEventListener('click', () => copyAddress(e.title, eventHref(e.id), 'Only people who can already see the event'));
   el.querySelector('[data-close-checkin]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(e.id, false), 'Check-in closed')) ctx.rerender();
   });

@@ -4,7 +4,8 @@
  */
 import { auth } from '../../auth.js';
 import { api } from '../../api.js';
-import { esc, todayISO, COLOR_TONES } from '../../ui.js';
+import { esc, todayISO, COLOR_TONES, askText } from '../../ui.js';
+import { appUrl } from '../../../../shared/onesolar.js';
 import { pct } from '../../events/stats.js';
 import { ev } from '../../events/api.js';
 import { phase, inviteText, dayKey, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
@@ -69,6 +70,17 @@ export const header = (title, subtitle = '', actions = '') => `<div class="page-
 /** "+ New event" for the top bar (shared/main-action.js); on a phone it's in the + menu. Nothing for who may not make one. */
 export const newEventAction = () => (auth.can('events.create') ? '<a hidden href="#/events/new" data-main="New event" data-main-without="events/#/events/new">New event</a>' : '');
 export const eventHref = (id, tab = '') => `#/events/e/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
+/** "Copy link": the plain address, which lets nobody in who can't see it already; who says who can. On a phone it's shared. */
+export async function copyAddress(title, href, who) {
+  const url = `${appUrl('events/')}${href}`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title, url }).catch(() => {});   // closed without sharing: fine
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(`Link copied. ${who} can open it.`);
+  } catch {
+    askText({ title: 'Copy this link', label: `${who} can open it`, value: url, readonly: true, ok: 'Close' });
+  }
+}
 export const pollHref = (id, tab = '') => `#/events/poll/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
 export const scheduleHref = (id, tab = '') => `#/events/s/${encodeURIComponent(id)}${tab ? `/${tab}` : ''}`;
 /** Runs this poll or schedule: an organizer (host or co-host) or an Admin. */

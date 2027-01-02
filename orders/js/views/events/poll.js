@@ -5,7 +5,7 @@
  * A shift poll (a schedule asking "which of these shifts can you do?") shows a list of shifts instead of a grid.
  */
 import { auth } from '../../auth.js';
-import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText, todayISO } from '../../ui.js';
+import { esc, setFlash, errorBox, takeFlash, fmtDateTime, renderRichText, todayISO, moreMenu } from '../../ui.js';
 import { quickButton } from '../../viewBar.js';
 import { ev } from '../../events/api.js';
 import { toLocalInput, fromLocalInput, whenText } from '../../events/core.js';
@@ -15,7 +15,7 @@ import {
 } from '../../events/slots.js';
 import { guardLeaving, releaseGuard } from '../../leaveGuard.js';
 import { keptForm } from './kept.js';
-import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, scheduleHref, eventHref, personName, attempt,
+import { loadBase, needsDatabase, header, mayCreate, organizes, pollHref, copyAddress, scheduleHref, eventHref, personName, attempt,
   toast, formDialog, tone, dayText, spanText } from './kit.js';
 import { inviteFields, bindInvite, readInvite, pickedPeople, startInvite, reachText } from './pickers.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
@@ -304,9 +304,10 @@ export async function renderPoll(el, ctx) {
   const names = res.names;
   const range = p.dates.length === 1 ? dayText(`${p.dates[0]}T12:00:00`) : `${dayText(`${p.dates[0]}T12:00:00`)} – ${dayText(`${p.dates[p.dates.length - 1]}T12:00:00`)}`;
 
-  const actions = runs ? `<a class="btn" href="${pollHref(id, 'edit')}">Edit</a>
-    ${!p.event_id ? `<button type="button" class="btn" data-open-toggle>${p.closed_at ? 'Reopen' : 'Close poll'}</button>` : ''}
-    <button type="button" class="btn btn-ghost text-danger" data-delete>Delete</button>` : '';
+  const actions = runs ? `<a class="btn" href="${pollHref(id, 'edit')}">Edit</a>${moreMenu([
+    !p.invite?.link && '<button type="button" data-copy-link>Copy link</button>',
+    !p.event_id && `<button type="button" data-open-toggle>${p.closed_at ? 'Reopen' : 'Close poll'}</button>`,
+    '<button type="button" class="danger-link" data-delete>Delete</button>'])}` : '';
 
   el.innerHTML = `${takeFlash()}${header(esc(p.title), `${tone(stateTone, state)} <span>${esc(range)} · ${esc(minuteLabel(p.day_start))} – ${esc(minuteLabel(p.day_end))} Eastern · ${esc(lengthWords(p.length_min))}${p.deadline ? ` · answer by ${esc(fmtDateTime(p.deadline))}` : ''} · asked by ${esc(personName(b, p.host_id))}</span>`, actions)}
     ${decided ? `<div class="alert alert-success" role="status"><strong>Decided:</strong> <a href="${eventHref(decided.id)}">${esc(decided.title)}</a>, ${esc(whenText(decided))}.</div>` : ''}
@@ -505,6 +506,7 @@ export async function renderPoll(el, ctx) {
 
   // ---- organizer ----
   bindLinkBox(el);
+  el.querySelector('[data-copy-link]')?.addEventListener('click', () => copyAddress(p.title, pollHref(id), 'Only the people asked'));
   el.querySelector('[data-open-toggle]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setPollOpen(id, !!p.closed_at), p.closed_at ? 'Reopened' : 'Closed')) ctx.rerender();
   });
