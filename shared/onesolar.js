@@ -31,7 +31,7 @@ export function registerServiceWorker() {
 }
 
 /** Is ?next= (where to go after signing in) a page on this site? See safe-next.js. */
-export { isSafeNext } from './safe-next.js';
+export { afterSignIn, isSafeNext } from './safe-next.js';
 
 /** Light / dark: 'auto' follows the device. Same setting in every app (localStorage "theme"). */
 export function getTheme() {
