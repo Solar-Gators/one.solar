@@ -415,6 +415,16 @@ test('team dates: by month, no day last, and each quick button shows its own', (
   assert.deepEqual([near(d('x', '2026-11-01', { done_on: '2026-10-30' }), '2026-11-10'), near(d('x', '2026-11-01', { workbench: true }), '2026-11-10')], ['done', null]);
 });
 
+test('a day is counted and named the same across a clock change and a leap year', () => {
+  const at = (day, today) => near({ day, remind_days: 14 }, today);
+  for (const [day, first, before] of [['2027-03-15', '2027-03-01', '2027-02-28'], ['2027-11-08', '2027-10-25', '2027-10-24'], ['2028-03-01', '2028-02-16', '2028-02-15'], ['2028-01-01', '2027-12-18', '2027-12-17']]) {
+    assert.deepEqual([at(day, before), at(day, first), at(day, day)], [null, 'soon', 'soon'], day);
+  }
+  const months = datesByMonth({ dates: ['2028-01-01', '2028-02-29', '2028-03-01', '2028-12-31'].map((day) => ({ name: day, day, people: [] })) }).map(([m]) => m);
+  assert.deepEqual(months, ['January 2028', 'February 2028', 'March 2028', 'December 2028']);
+  assert.deepEqual(firstList([{ key: 'eboard' }], '2028-02-29').map((x) => x.day), ['2028-03-01', '2028-04-01']);
+});
+
 test('the first list is only the team photo in April and the elections in March, the next time they come', () => {
   const roles = [{ key: 'eboard' }, { key: 'coordinator' }];
   assert.deepEqual(firstList(roles, '2026-11-10'), [{ name: 'Elections', role: 'eboard', day: '2027-03-01' }, { name: 'Team photo', role: 'coordinator', day: '2027-04-01' }]);

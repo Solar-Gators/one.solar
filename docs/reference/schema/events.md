@@ -145,7 +145,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `ev_checkin_info(event uuid)` → jsonb · 064:547
 - `ev_clear_proposals(schedule uuid)` → int · 075:1524
 - `ev_copy_schedule(schedule uuid, start date, title text, template bool)` → jsonb · 141:188
-- `ev_dates_inbox()` → jsonb · 200:242 · needs `dates.manage`
+- `ev_dates_inbox()` → jsonb · 200:244 · needs `dates.manage`
 - `ev_decide_poll(poll uuid, event uuid)` → jsonb · 075:713
 - `ev_decide_signup(id uuid, yes bool)` → jsonb · 075:1569
 - `ev_delete_decision(id uuid)` → void · 196:88
@@ -212,7 +212,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 ## Helpers, only used inside the database (58)
 
 - `ev_invite_people(invite jsonb)` → SETOF uuid · 076:30
-- `ev_run_scheduled(force bool)` → int · 200:312 · 153's; new: the reminder the day before a shift goes to Teams too.
+- `ev_run_scheduled(force bool)` → int · 200:314 · 153's; new: the reminder the day before a shift goes to Teams too.
 - `ev_sync_or_later()` → void · 118:69
 - `events_link_describe(ids uuid[])` → SETOF os_link_row · 075:1967 · Workbench links: a shift is an event (its link says which schedule); a schedule can be linked too.
 - `events_link_search(q text, limit int)` → SETOF os_link_row · 069:201
@@ -235,7 +235,7 @@ Read: `(( SELECT is_member() AS is_member) AND (( SELECT has_permission('events.
 - `evx_invite_mail(users uuid[], what text, details text, path text, more jsonb)` → void · 189:506
 - `evx_is_teams_link(p text)` → bool · 153:23
 - `evx_keep_joined(p jsonb, old jsonb)` → jsonb · 076:71
-- `evx_late_dates(now timestamptz)` → int · 200:280
+- `evx_late_dates(now timestamptz)` → int · 200:282
 - `evx_log(event uuid, action text, user uuid, details jsonb)` → void · 064:224
 - `evx_log_about(event uuid, poll uuid, schedule uuid, action text, user uuid, details jsonb)` → void · 075:377
 - `evx_not_a_shift(event uuid)` → void · 075:1937 · ev_save_event and ev_delete_event refuse shifts (064's versions, with that one check added first).

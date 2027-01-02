@@ -218,7 +218,9 @@ begin
     insert into ev_team_date_years (date_id, day, done_at, done_by, change_id)
     select id, day, done_at, done_by, new.id from ev_team_dates where yearly and (done_at is not null or day < os_today());
     update ev_team_dates set rolled = jsonb_build_object('change', new.id, 'day', day, 'done_at', done_at, 'done_by', done_by, 'check', to_check, 'told', late_told),
-      day = (day + make_interval(years => case when day < os_today() then extract(year from age(os_today(), day))::int + 1 else 1 end))::date,
+      -- the same day and month, the next time it comes (today counts); 29 February is the 28th in a year without it
+      day = (day + make_interval(years => (select greatest(1, y.n + case when (day + make_interval(years => y.n))::date < os_today() then 1 else 0 end)
+        from (select extract(year from age(os_today(), day))::int as n) y)))::date,
       done_at = null, done_by = null, late_told = null, to_check = day is not null, updated_at = now()
     where yearly and (done_at is not null or day < os_today());
   else

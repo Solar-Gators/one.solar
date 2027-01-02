@@ -287,6 +287,37 @@ await test('a new season: what is done or over goes on by a year and is checked 
   for (const id of Object.values(made)) await by(elle, 'ev_delete_team_date', id);
 });
 
+await test('a year on is the same day and month, whatever the year, the clock or the time zone of the connection', async () => {
+  await clear();
+  const real = (await one(`select pg_get_functiondef('public.os_today()'::regprocedure) as def`)).def;
+  const names = { mar: '03-01', feb: '02-29', dec: '12-31', jan: '01-01', spring: '03-14', autumn: '11-07' };   // the clock changes on the last two in 2027
+  const has29 = (y) => new Date(Date.UTC(y, 1, 29)).getUTCMonth() === 1;
+  const on = (md, y) => `${y}-${md === '02-29' && !has29(y) ? '02-28' : md}`;
+  let n = 0;
+  try {
+    for (const zone of ['UTC', 'America/New_York', 'Pacific/Auckland']) for (const from of [2026, 2027, 2028, 2031]) for (const gap of [0, 1, 3]) {
+      await sql(`select set_config('timezone', $1, false)`, [zone]);
+      // today is the first of January after them, or one or three years later
+      await sql(`create or replace function public.os_today() returns date language sql stable set search_path = public, pg_temp as $f$ select date '${from + gap}-12-31' + 1 $f$`);
+      await sql('delete from ev_team_dates');
+      for (const [name, md] of Object.entries(names)) await sql(`insert into ev_team_dates (name, kind, role, day) values ($1, 'deadline', 'eboard', $2::date)`, [name, on(md, from)]);
+      await sql(`insert into season_changes (from_season, to_season, started_by_name) values ('2026-2027', '2027-2028', 'Ada')`);
+      const got = Object.fromEntries((await all(`select name, day::text, rolled ->> 'day' as last from ev_team_dates`)).map((r) => [r.name, r]));
+      for (const [name, md] of Object.entries(names)) {
+        // moved from 29 to 28 February when it began in a year without one: it stays on the 28th
+        const start = on(md, from), next = on(start.slice(5), from + gap + 1);
+        assert.deepEqual([got[name].day, got[name].last], [next, start], `${start}, ${gap + 1} years on, ${zone}`);
+        n++;
+      }
+    }
+    assert.equal(n, 216);
+  } finally {
+    await sql(real);
+    await sql(`select set_config('timezone', 'UTC', false)`);
+    await sql('delete from ev_team_dates');
+  }
+});
+
 await test('the first list comes in one go, or not at all', async () => {
   const n = async () => (await one('select count(*)::int as n from ev_team_dates')).n;
   const had = await n();
