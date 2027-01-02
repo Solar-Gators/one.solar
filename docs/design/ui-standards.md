@@ -23,6 +23,8 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
 - **Sizes:** text `--fs-xs` to `--fs-xl`, corners `--r-sm` / `--r` / `--r-lg`, controls `--h-control`.
 
 ## A page
+- **Width:** a page is as wide as the window beside the side bar, open or closed, up to 2000 px (`--page-max` in `shared/onesolar.css`). A page to fill in,
+  set up or read stays at 1280: add its address to `FORM_PAGE` in `orders/js/router.js`. Running text and comment boxes stay readable by themselves.
 - **Header:** `.page-header`: the name on the left; on the right **one** main button, then `moreMenu([...])` ("⋯") with
   the rest.
 - **One orange button on the screen.** Mark the page's main button `data-main="New request"` and leave it a plain `.btn`: the

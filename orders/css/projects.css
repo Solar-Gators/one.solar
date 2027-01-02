@@ -413,7 +413,7 @@ a.pm-project:hover { border-color: var(--orange); }
 }
 
 /* Settings */
-.pm-settings { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; }
+.pm-settings { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 24px; align-items: start; max-width: 1240px; }
 .pm-settings .card h2 { font-size: 17px; }
 .pm-set-part { min-width: 0; }
 .pm-set-nav { position: sticky; top: 72px; }
@@ -1253,7 +1253,7 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 .pm-cycle-chip.is-now { border-color: var(--navy); }
 
 /* the timeline is read on a laptop: it gets the whole width of the window */
-.container:has(.pm-gantt-wrap) { max-width: none; }
+.container:has(.pm-gantt-wrap) { --page-max: none; max-width: none; }
 @media (max-width: 700px) {
   .container:has(.pm-gantt-wrap) { padding-inline: 12px; }
   .pm-g-label .pm-pickbox, .pm-g-label .pm-g-grip { display: none; }
@@ -1579,8 +1579,9 @@ button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; f
 button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 /* The 3D car on the first page, what lies over it, and the Spaces under it (views/projects/car.js). The picture fills the window from
    what's above it (--car-top) down to a strip where My work begins, so it's plain that the page goes on. */
-main:has(.pm-car-stage) { --gut: 20px; max-width: none; padding: 0 var(--gut) 40px; }
-main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: 1240px; }
+main:has(.pm-car-stage) { --gut: 20px; padding: 0 var(--gut) 40px; }
+body main.container:has(.pm-car-stage) { max-width: none; }   /* the picture; what is under it is as wide as any page */
+main:has(.pm-car-stage) > * > :not(.pm-car) { max-width: calc(var(--page-max) - 2 * var(--gut)); }
 .pm-car { position: relative; margin: 0 0 24px; border: 1px solid var(--border); border-radius: var(--r-lg, 12px); overflow: hidden; background: var(--surface); }
 .pm-car:has(> .pm-car-stage) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 96px)); margin: 0 calc(-1 * var(--gut)) 10px; border-width: 0 0 1px; border-radius: 0; }
 .pm-car:has(> .pm-car-stage):has(+ .os-next) { --car-h: max(190px, calc(100svh - var(--car-top, 53px) - 134px)); }   /* the card to start with is in the strip under it */

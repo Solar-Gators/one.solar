@@ -367,6 +367,9 @@ const pageOf = (path) => path.replace(/^\/finances\/.*/, '/finances');   // (its
  * main column, side panel of properties), a board (columns of cards), or a list (title, toolbar, rows).
  */
 const RECORD_PAGE = /^\/(requests\/(?!new$)[^/]+|inventory\/items\/[0-9a-f-]{36}|projects\/item\/[^/]+|events\/e\/[0-9a-f-]{36}|sponsors\/[0-9a-f-]{36}|people\/[0-9a-f-]{36})$/;
+/** Pages to fill in, set up or read keep a width you can read (onesolar.css .is-form); every other page takes what the window has. */
+const FORM_PAGE = /^\/(new|export|bought|requests\/[^/]+\/(edit|again)|inventory\/(items\/(new\/details|[^/]+\/edit)|setup|labels|scan|first-count)|events\/(new|setup|(poll|schedule)\/new|(e|poll)\/[^/]+\/edit|s\/[^/]+\/settings)|(admin|settings|account)|help|inbox\/season|reset-password)(\/|$)/;
+const showIn = (app, path, el) => { app.classList.toggle('is-form', FORM_PAGE.test(path)); app.replaceChildren(el); };
 function placeholder(path) {
   const sk = (cls = '', w = '') => `<span class="sk${cls ? ` ${cls}` : ''}"${w ? ` style="width:${w}"` : ''}></span>`;
   const div = document.createElement('div');
@@ -402,7 +405,7 @@ export function startRouter(ctx, { onRender } = {}) {
     const slow = setTimeout(() => token === renderToken && document.body.classList.add('is-loading'), 250);
     const path = (location.hash.replace(/^#/, '') || '').split('?')[0];
     const sk = auth.signedIn && pageOf(path) !== shownPath
-      ? setTimeout(() => token === renderToken && document.getElementById('app')?.replaceChildren(placeholder(path)), 300) : null;
+      ? setTimeout(() => token === renderToken && showIn(document.getElementById('app'), path, placeholder(path)), 300) : null;
     try {
       // `quiet`: the view is waiting for the person, not loading, so no bar
       await renderPage(token, () => (clearTimeout(slow), token === renderToken && document.body.classList.remove('is-loading')));
@@ -491,7 +494,7 @@ export function startRouter(ctx, { onRender } = {}) {
     shownAt = here;
     const stayOn = keepSections(app, el, same);
     if (same) keepHeight();   // the same page drawn again stays where it is
-    app.replaceChildren(el);
+    showIn(app, path, el);
     pageShownTo(who);
     pageFor(auth.user?.id);
     typeOn();

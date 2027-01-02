@@ -235,7 +235,8 @@ table.rub td.lv::after{content:"";position:absolute;top:calc(9*var(--u));right:c
 /* ---------- header tabs, account ---------- */
 .layout.nosb{grid-template-columns:minmax(0,1fr)}
 .layout.nosb aside.side{display:none}
-.layout.nosb main{max-width:1180px;width:100%}
+.layout.nosb main{max-width:var(--page-max);width:100%}
+.layout.nosb main:has(.qe,.rv,.sheets,.ev-open){max-width:1180px}   /* one eval, or its questions: to read and write */
 
 
 /* ---------- sign in ---------- */
@@ -414,7 +415,6 @@ table.rub td.lv.on::after{background:var(--navy);border-color:var(--navy);box-sh
 .ch,.ch ul{display:flex;justify-content:center;margin:0;padding:18px 0 0;position:relative}
 .ch{padding-top:0;width:max-content;min-width:100%}
 .setup.ch-page{max-width:none}
-.layout.nosb main:has(.ch-page){max-width:1500px}
 .ch li{list-style:none;position:relative;padding:18px 6px 0;display:flex;flex-direction:column;align-items:center}
 .ch > li{padding-top:0}
 .ch li::before,.ch li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:18px;border-top:2px solid var(--orange)}
@@ -524,7 +524,6 @@ table.list.asg-t{min-width:0}
   .editing .page [data-path]{outline:0!important;background:none!important}
 }
 /* ---- Summary (#/summary): scores and team makeup ---- */
-.sum{max-width:1120px}
 .sum-bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 16px}
 .sum-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:var(--r-lg);background:var(--nav-active)}
 .sum-tabs button{border:0;border-radius:var(--r);background:none;color:var(--muted);padding:8px 16px;font-weight:800;font-size:14px;cursor:pointer}
@@ -572,7 +571,7 @@ table.heat td.delta{min-width:70px}
 .legend button{cursor:pointer}
 .legend button.off{opacity:.4;text-decoration:line-through}
 .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
-svg.trend{width:100%;min-width:560px;height:auto;display:block}
+svg.trend{width:100%;min-width:560px;max-width:1240px;height:auto;display:block}
 svg.trend text{fill:var(--muted);font-size:12px;font-family:inherit}
 svg.trend .grid{stroke:var(--line);stroke-width:1}
 .keyscale{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--ink);flex-wrap:wrap;margin-top:12px}

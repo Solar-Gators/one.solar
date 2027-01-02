@@ -908,7 +908,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 
 /* ---- Sponsors board ------------------------------------------------------------------- */
 .kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
-.kanban-col { flex: 1 0 168px; max-width: 300px; background: var(--well); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 75vh; }
+.kanban-col { flex: 1 0 168px; max-width: max(300px, 33.33% - 8px); background: var(--well); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; max-height: 75vh; }
 .kanban-col header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 4px; }
 .kanban-col h2 { font-size: 13px; margin: 0; color: var(--navy); }
 .kanban-col.kind-received header h2 { color: var(--green); }
