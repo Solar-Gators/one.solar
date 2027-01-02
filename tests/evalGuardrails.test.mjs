@@ -107,9 +107,11 @@ await test('"except" only takes positions that exist (and not Guest or Alumni)',
 
 await test('"except" on who evaluates: someone left out can\'t write one', async () => {
   await saveType('member', (s) => ({ ...s, evaluators: { ...s.evaluators, except: ['eboard'] } }));
-  await db.query(`insert into profile_roles (user_id, role) values ($1, 'eboard')`, [ce2]);
+  assert.ok(await one(`select 1 from profile_roles where user_id = $1 and role = 'eboard'`, [ce2]));
+  await by(ce2, 'eval_save', null, { type_id: 'member', template_id: tid, subject_id: kid });   // on the E-board only as Chief Engineer: not left out (200)
+  await db.query(`insert into profile_roles (user_id, role) values ($1, 'president')`, [ce2]);
   await rejects(by(ce2, 'eval_save', null, { type_id: 'member', template_id: tid, subject_id: kid }), /don't write/);
-  await db.query(`delete from profile_roles where user_id = $1 and role = 'eboard'`, [ce2]);
+  await db.query(`delete from profile_roles where user_id = $1 and role = 'president'`, [ce2]);
   await saveType('member', (s) => { delete s.evaluators.except; return s; });
 });
 

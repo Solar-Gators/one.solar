@@ -443,6 +443,7 @@ const WHAT = {
   limits: 'When a warning shows',
   evals: 'Standard self-eval questions',
   permissions: 'Permissions',
+  eboard: 'Part of the E-board',
   onesolar: 'Home screen',
   inventory: 'Inventory',
   sgaa: 'Alumni page',
@@ -495,6 +496,11 @@ function describe(entry, previous, roleLabel, permission) {
         lines.push(`${roleLabel(role)}: ${[...added.map((p) => `+${permission(p)}`), ...removed.map((p) => `−${permission(p)}`)].join(', ')}`);
     }
     return lines.join('; ') || 'No visible change';
+  }
+  if (entry.key === 'eboard') {
+    const names = (a, b) => Object.keys(a).filter((k) => !b[k]).map(roleLabel).join(', ');
+    const [on, off] = [names(entry.value, previous.value), names(previous.value, entry.value)];
+    return [on && `On: ${on}`, off && `Off: ${off}`].filter(Boolean).join('; ') || 'No visible change';
   }
   const keys = new Set([...Object.keys(entry.value), ...Object.keys(previous.value)]);
   const changed = [...keys].filter((k) => JSON.stringify(entry.value[k]) !== JSON.stringify(previous.value[k]));

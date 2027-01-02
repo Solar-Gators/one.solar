@@ -5,6 +5,7 @@
  */
 import { appUrl, ROOT } from '../../shared/onesolar.js';
 import { formatText } from '../../shared/rich-text.js';
+import { shownRoles } from '../../shared/positions.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -81,7 +82,11 @@ export function withFirstWeek(saved, role, text, roles, root = ROOT.href) {
 export const firstWeekText = (text, url = appUrl) => formatText(toWrite(text, url))
   .replace(/<a href="([^"]*)" target="_blank" rel="noopener noreferrer">/g, (link, href) => (href.startsWith(esc(url(''))) ? `<a href="${href}">` : link));
 
-/** For Help: everyone on the team has Member's list, then their other roles', under the names the roles have now. mine: role keys; roles: [{ key, label }]. */
-export const firstWeekHTML = (mine, { saved = {}, roles = [], url = appUrl } = {}) => ['member', ...mine.filter((r) => r !== 'member' && hasFirstWeek(r))]
-  .map((role) => [role, firstWeekOf(role, saved)]).filter(([, text]) => text)
-  .map(([role, text]) => `<h3>${esc(roles.find((r) => r.key === role)?.label || role)}</h3>${firstWeekText(text, url)}`).join('');
+/** For Help: everyone on the team has Member's list, then their other roles', under the names the roles have now. What the E-board does is under the position it came with. mine: role keys; roles: [{ key, label, in_eboard }]. */
+export const firstWeekHTML = (mine, { saved = {}, roles = [], url = appUrl } = {}) => {
+  const shown = shownRoles(mine, roles);
+  const withBoard = shown.length < mine.length && shown.find((r) => roles.some((x) => x.key === r && x.in_eboard));
+  return ['member', ...shown.filter((r) => r !== 'member' && hasFirstWeek(r))]
+    .map((role) => [role, [firstWeekOf(role, saved), role === withBoard ? firstWeekOf('eboard', saved) : ''].filter(Boolean).join('\n')]).filter(([, text]) => text)
+    .map(([role, text]) => `<h3>${esc(roles.find((r) => r.key === role)?.label || role)}</h3>${firstWeekText(text, url)}`).join('');
+};

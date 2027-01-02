@@ -131,7 +131,7 @@ await test('one line for all who wait, only for who may approve alumni, and only
   assert.deepEqual(await told('alum_join'), []);
   everyone.daria = await asks('Daria Diaz');
   assert.deepEqual((await mayApprove()).filter((r) => ['subsystem_lead', 'member', 'treasurer', 'guest', 'alumni'].includes(r)), []);
-  assert.deepEqual(await told('alum_join'), ['ada', 'bea', 'cam']);
+  assert.deepEqual(await told('alum_join'), ['ada', 'bea', 'tia', 'cam']);   // the Treasurer is on the E-board (200)
   assert.equal((await lines(cam, 'alum_join'))[0].title, '1 alum wants to join the Alumni page');
   everyone.eli = await asks('Eli Evans');
   const [r, ...more] = await lines(cam, 'alum_join');

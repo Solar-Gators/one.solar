@@ -21,12 +21,15 @@ import { loadOrg } from './peopleOrg.js';
 import { setGroup, setRow, setSwitch, showsLine } from '../setRows.js';
 import { bindLimits, limitRows, limitsReady } from '../limitRows.js';
 import { startWhoCan, whoCanCard } from './whoCanSearch.js';
+import { eboardWould, setRoleEboard } from '../eboard.js';
+import { personHref } from './people.js';
 import { settingsSearch } from './settingsSearch.js';
 import {
   FIELD_TYPES, LOCKED, LIST_FIELDS, CONDITION_OPS, requestFields, itemFields, typeLabel, makeKey, fieldOptions, describeCondition,
 } from '../formFields.js';
 import { appTitle } from '../../../shared/icons.js';
 import { enhance } from '../../../shared/rich-text.js';
+import { boardByHand, canBeOnBoard } from '../../../shared/positions.js';
 import { firstWeekOf, hasFirstWeek, standardFirstWeek, toWrite, withFirstWeek } from '../firstWeek.js';
 
 /** One line under the tabs: where this group's settings apply. */
@@ -103,7 +106,10 @@ export async function renderRoles(el, { config, rerender, reloadConfig }) {
   const count = (key) => people.filter((p) => (key === 'member' ? !p.roles.some((r) => r !== 'member') : p.roles.includes(key))).length;
   const ownRoles = roles.filter((r) => !BUILT_IN.has(r.key));
   const builtIn = roles.filter((r) => BUILT_IN.has(r.key));
-  const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><strong>${esc(r.label)}</strong>
+  const byHand = people.filter((p) => boardByHand(p));   // on the E-board without a position that is part of it
+  const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><span><strong>${esc(r.label)}</strong>${r.key === 'eboard' && canBeOnBoard({ ...r, key: '' }) && byHand.length
+      ? ` <span class="muted">Given by hand: ${byHand.map((p) => `<a href="${esc(personHref(p.id))}">${esc(p.full_name || p.email)}</a>`).join(', ')}</span>` : ''}</span>
+    ${canBeOnBoard(r) ? `<label class="muted role-board"><input type="checkbox" data-eboard="${esc(r.key)}" ${r.in_eboard ? 'checked' : ''} ${canEditRoles ? '' : 'disabled'} aria-label="${esc(r.label)}: part of the E-board"> Part of the E-board</label>` : '<span></span>'}
     <span class="muted">${count(r.key) ? `${count(r.key)} ${count(r.key) === 1 ? 'person' : 'people'}` : 'Nobody'}</span>
     ${canEditRoles ? moreMenu([`<button type="button" data-rename="${esc(r.key)}">Rename</button>`,
       hasFirstWeek(r.key) && Number(config.schemaVersion) >= 191 && `<button type="button" data-first-week="${esc(r.key)}">First week…</button>`,
@@ -148,6 +154,28 @@ export async function renderRoles(el, { config, rerender, reloadConfig }) {
   el.querySelectorAll('[data-rename]').forEach((button) => button.addEventListener('click', () =>
     saveRole({ title: `Rename the ${label(button.dataset.rename)} role`, value: label(button.dataset.rename), ok: 'Rename' },
       (name) => api.renameRole(button.dataset.rename, name), (name) => `Renamed to "${name}".`)));
+
+  // Who joins or leaves is said before it is saved. Until then the box stays as it was.
+  el.querySelectorAll('[data-eboard]').forEach((box) => box.addEventListener('change', async () => {
+    const key = box.dataset.eboard;
+    const on = box.checked;
+    box.checked = !on;
+    roleErrors.innerHTML = '';
+    try {
+      const who = await eboardWould(key, on);
+      const names = people.filter((p) => who.includes(p.id)).map((p) => p.full_name || p.email);
+      const n = who.length;
+      const text = !n ? (on ? 'Nobody joins the E-board now.' : 'Nobody leaves the E-board now.')
+        : `${n} ${n === 1 ? 'person' : 'people'} ${on ? `${n === 1 ? 'joins' : 'join'} the E-board and can do what it can` : `${n === 1 ? 'leaves' : 'leave'} the E-board and can't do what it can any more`}:\n\n${names.map((x) => `• ${x}`).join('\n')}`;
+      if (!(await ask({ title: on ? `Make ${label(key)} part of the E-board?` : `Take ${label(key)} off the E-board?`, text, ok: on ? 'Make it part' : 'Take it off', danger: !on && n > 0 }))) return;
+      await setRoleEboard(key, on, who);
+      await auth.refresh();
+      setFlash(`${label(key)} is ${on ? 'part of' : 'off'} the E-board.`);
+      await rerender();
+    } catch (err) {
+      roleErrors.innerHTML = errorBox(err);
+    }
+  }));
 
   el.querySelectorAll('[data-delete-role]').forEach((button) =>
     button.addEventListener('click', async () => {

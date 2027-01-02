@@ -354,7 +354,8 @@ await test('an alum messages a contact: logged, emailed with reply-to the alum, 
 
   assert.equal((await rowsAs(senior, `select * from sgaa_messages`)).length, 1, 'the sender');
   assert.equal((await rowsAs(coord, `select * from sgaa_messages`)).length, 1, 'the recipient');
-  assert.equal((await rowsAs(ce, `select * from sgaa_messages`)).length, 0, 'an editor without "See alumni messages"');
+  assert.equal((await rowsAs(member, `select * from sgaa_messages`)).length, 0, 'without "See alumni messages"');
+  assert.equal((await rowsAs(ce, `select * from sgaa_messages`)).length, 1, 'a Chief Engineer is on the E-board (200), which reads them');
   assert.equal((await rowsAs(admin, `select * from sgaa_messages`)).length, 1, 'with "See alumni messages"');
   assert.equal((await rowsAs(oldAlum, `select * from sgaa_messages`)).length, 0, 'another alum');
 });

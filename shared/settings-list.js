@@ -66,6 +66,7 @@ export const SETTINGS = [
     spots: [
       { line: 'Who can do this? Type what, or a name', spot: 'who-can', words: ['who can', 'who is allowed', 'what can someone do', 'who has access'] },
       { line: 'Add, rename or delete a role', spot: 'roles', words: ['add a role', 'delete a role', 'create a position'], need: ['roles.edit'] },
+      { line: 'Which positions are part of the E-board', spot: 'roles', words: ['e-board', 'eboard', 'board member', 'officers'], need: ['roles.edit'] },
       { line: 'Tick what each role may do', spot: 'permissions', words: ['give access', 'take away access', 'change permissions'], need: ['roles.edit'] },
       { line: "What each role does in its first week", spot: 'roles', words: ['first week', 'onboarding', 'help for new members', 'getting started'], need: ['roles.edit'] },
     ] },

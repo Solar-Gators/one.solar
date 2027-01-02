@@ -45,7 +45,7 @@ async function person(name, ...roles) {
   const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
   await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, `tp-${n}@ufl.edu`, { full_name: `${name} Tester` }]);
   await db.query(`delete from profile_roles where user_id = $1`, [id]);
-  for (const r of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2)`, [id, r]);
+  for (const r of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2) on conflict do nothing`, [id, r]);
   return id;
 }
 const ada = await person('Ada', 'member', 'admin'), lea = await person('Lea', 'member'), mel = await person('Mel', 'member');
@@ -219,7 +219,7 @@ await test('notes for a role: whoever wrote them, whoever has the role, Admins',
   assert.equal(await opens(b), 'ada tia');
   await db.query(`insert into profile_roles (user_id, role) values ($1, 'treasurer')`, [lea]);
   assert.equal(await opens(a), 'ada tia lea');
-  await db.query(`update profile_roles set role = 'member' where user_id = $1`, [tia]);
+  await db.query(`update profile_roles set role = 'member' where user_id = $1 and not auto`, [tia]);
   assert.equal(await opens(a), 'ada tia lea', 'the writer keeps their own');
 });
 await test('the Help page: everyone signed in, never someone signed out', async () => {
