@@ -3,7 +3,7 @@
  * expired (event form, sponsor note, work description). One double click saves one note.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, sql, answer } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, answer, addTo } from './helpers.mjs';
 
 const password = 'fake-only-typing-pass-1';
 const rows = async (page, q, p) => { const r = await sql(page, q, p); return r.rows || r; };
@@ -41,8 +41,8 @@ async function item(page) {
     return it.key;
   });
   await page.goto('about:blank');
-  await open(page, `/projects/#/projects/item/${key}`, '[data-open-card="checklist"]');
-  await page.locator('[data-open-card="checklist"]').click();   // an empty checklist is a button until it's opened
+  await open(page, `/projects/#/projects/item/${key}`, '[data-add-row] > summary');
+  await addTo(page, 'checklist');
   return key;
 }
 
@@ -106,7 +106,7 @@ test('Workbench: a description, a comment and a title typed while something else
   await item(page);
   const saveOther = async () => {   // "Watch": saves, then draws the page again
     await mark(page);
-    await page.click('button[data-watch]');
+    await page.click('[data-watch-me]');
   };
   await saveOther();
   await page.locator('[data-edit-desc]').first().click();

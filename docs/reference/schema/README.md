@@ -5,11 +5,11 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [People's own AI](ai.md) | 5 | 1023 |
+| [People's own AI](ai.md) | 5 | 1024 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 38 |
 | [CE Scope Map](scope.md) | 2 | 31 |
-| [Workbench](workbench.md) | 41 | 195 |
+| [Workbench](workbench.md) | 41 | 196 |
 | [Events](events.md) | 25 | 133 |
 | [Solar Evals](evals.md) | 14 | 84 |
 | [Inventory](inventory.md) | 17 | 61 |
@@ -17,7 +17,7 @@ What the database looks like now, one page per app. Generated from every file in
 | [Sponsors](sponsors.md) | 4 | 37 |
 | [Finances](finances.md) | 9 | 83 |
 | [People, roles and settings](people.md) | 17 | 150 |
-| [Orders](orders.md) | 21 | 137 |
+| [Orders](orders.md) | 22 | 144 |
 | [Shared by every app](shared.md) | 19 | 152 |
 
 **How to read a page**

@@ -16,7 +16,7 @@ import { resourceIcon, fileTypeLabel, recognise } from '../../projects/links.js'
 import { sp, previewUrl, whereIn, uidOf, channelFolderUrl, roomForPreview } from '../../sharepoint.js';
 import { auth } from '../../auth.js';
 import { formDialog, attempt, toast } from './kit.js';
-import { addDocDialog, renderDocs } from './docs.js';
+import { addDocDialog, renderLinks } from './docs.js';
 import { againIn, TRY_AGAIN } from '../../tryAgain.js';
 
 /** Documents that live in SharePoint / Teams show in the Files panel (with a preview). */
@@ -198,6 +198,16 @@ async function linkFileDialog(b, project, item, siteUrl) {
 
 /** A Space's Files tab: the recent files of its channel(s), a search, and a button to the folder in SharePoint. */
 export async function renderSpaceFiles(el, scope) {
+  el.innerHTML = '<div data-sp></div><div data-links></div>';
+  const links = el.querySelector('[data-links]');
+  const draw = () => renderLinks(links, scope).catch((err) => (console.error(err), void (links.innerHTML = `<section class="card"><p class="muted" role="alert">The links couldn't be loaded. ${TRY_AGAIN}</p></section>`)));
+  againIn(links, draw);
+  await Promise.all([channelFiles(el.querySelector('[data-sp]'), scope), draw()]);
+  if (scope.toLinks) requestAnimationFrame(() => links.scrollIntoView({ block: 'nearest' }));   // from an address of the Links page there was (…/docs)
+}
+
+/** The files of the Space's own SharePoint channels. */
+async function channelFiles(el, scope) {
   const { project } = scope;
   el.innerHTML = '<p class="muted">Loading files…</p>';
   let channels;
@@ -208,10 +218,8 @@ export async function renderSpaceFiles(el, scope) {
     return;
   }
   if (!channels.length) {
-    // no channel: the links are what there is, so show them right here
-    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this Space yet.</strong></p>
-      <p>Once ${project.subsystem_id ? 'this subsystem' : 'this division'}'s Teams channel is linked, its files show here by themselves. ${auth.can('site.admin') ? '<a href="../admin/#/admin/sharepoint">Link it in Admin</a>.' : 'Ask a site admin to link it.'} Until then, keep links to them here.</p></section><div data-links></div>`;
-    return renderDocs(el.querySelector('[data-links]'), scope);
+    el.innerHTML = `<section class="card pm-nochannel"><p><strong>No SharePoint channel for this Space yet.</strong> ${auth.can('site.admin') ? '<a href="../admin/#/admin/sharepoint">Link it in Admin</a>' : 'A site admin can link it.'}</p></section>`;
+    return;
   }
   const [counts, sample] = await Promise.all([Promise.all(channels.map((c) => sp.count(c).catch(() => null))), sp.search('', { channels, limit: 1 }).catch(() => [])]);
   const total = counts.includes(null) ? null : counts.reduce((a, c) => a + c, 0);   // null: it couldn't be counted
@@ -221,8 +229,7 @@ export async function renderSpaceFiles(el, scope) {
     <div class="sp-head"><span class="muted"><span aria-hidden="true">📁</span> ${esc(channels.join(', '))}${total === null ? '' : ` · ${total.toLocaleString()} file${total === 1 ? '' : 's'}`}</span>
       ${folder ? `<a class="btn btn-sm" href="${esc(folder)}" target="_blank" rel="noopener noreferrer">Open channel folder ↗</a>` : ''}</div>
     <input type="search" data-sp-q placeholder="Search this channel's files" aria-label="Search this channel's files">
-    <div data-sp-body></div>
-    <p class="hint">The ${one ? 'channel\'s' : 'channels\''} most recently edited files, from SharePoint. Files open there with your UF sign-in; one.solar doesn't copy them.</p></section>`;
+    <div data-sp-body></div></section>`;
   const body = el.querySelector('[data-sp-body]');
   let n = 0;
   const load = async () => {

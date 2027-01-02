@@ -36,9 +36,10 @@ test('a result, a path, a photo and a reason go in, and are found again', async 
   const toast = page.locator('.os-toast');
   const files = page.locator('[data-card="files"]');
 
-  // ---- an empty item is short: one row of buttons
+  // ---- an empty item is short: one "+ Add" list
   await expect(page.locator('h1')).toContainText('Busbar test');
-  await expect(page.locator('[data-open-card]:visible')).toHaveText(['+ Checklist', '+ Sub-item', '+ Dependency', '+ File or link']);
+  await page.locator('[data-add-row] > summary').click();
+  await expect(page.locator('[data-open-card]:visible')).toHaveText(['Checklist', 'Sub-item', 'Dependency', 'File or link']);
   for (const c of ['checklist', 'related', 'files']) await expect(page.locator(`[data-card="${c}"]`)).toBeHidden();
   await page.locator('[data-open-card="files"]').click();
   await expect(files.locator('[name="what"]')).toBeFocused();

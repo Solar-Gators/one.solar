@@ -117,6 +117,7 @@ onStep((state) => {
  *  while the page was being drawn belongs to the list that's gone: it goes on with the new one. */
 export function reopen() {
   if (history.state?.panel && !panel?.list.isConnected && !closing && !isLocked()) openMarked();
+  else if (panel?.list.isConnected) relisted(panel.list);   // the list is on screen only now: ↑ ↓ find their place in it
 }
 
 function rowsOf(list) {

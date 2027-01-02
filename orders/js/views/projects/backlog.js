@@ -1,7 +1,7 @@
 /**
  * Projects → List → Backlog (a tab of its own where sprints are on): unfinished work in priority order. Drag rows (or use the arrows / "Move to" menu) to
  * reorder; estimate and assign in place. Sprints are optional: a project that works as a continuous board never
- * needs them; one that plans in cycles turns them on here and moves items from the backlog into a sprint.
+ * needs them; one that plans in cycles turns them on in its Settings and moves items from the backlog into a sprint.
  */
 import { esc, fmtDate } from '../../ui.js';
 import { pm } from '../../projects/api.js';
@@ -67,9 +67,9 @@ export async function renderBacklog(el, scope) {
   };
   const backlog = inList('');
 
-  el.innerHTML = `${sprintsOn ? '' : '<p class="muted small pm-bl-hint">What to do first is at the top. Drag a row, or use its arrows, to change the order.</p>'}${workBar(b, st.f, { key: 'backlog', types: cfg.types, last: [st.group && 'by parent'],
+  el.innerHTML = `${workBar(b, st.f, { key: 'backlog', types: cfg.types, last: [st.group && 'by parent'],
       look: viewField('Group by', `<select data-group aria-label="Group by"><option value="">Nothing</option><option value="parent" ${st.group === 'parent' ? 'selected' : ''}>Parent (project)</option></select>`),
-      afterHtml: plan ? (sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '<button type="button" class="btn btn-sm" data-sprints-on title="Plan work in cycles of a week or two. Optional.">Use sprints</button>') : '' })}
+      afterHtml: plan && sprintsOn ? '<button type="button" class="btn btn-sm" data-new-sprint>New sprint</button>' : '' })}
     ${total > items.length ? `<p class="alert alert-info">Showing the first ${items.length} of ${total} open items. Narrow the filter to see the rest.</p>` : ''}
     ${sprintsOn ? open.map(sprintBox).join('') : ''}
     <section class="card"><div class="pm-sprint-head"><h2>${sprintsOn ? 'Backlog' : 'What to do next'}</h2>${sums(backlog)}</div>
@@ -107,8 +107,7 @@ export async function renderBacklog(el, scope) {
       return place(id, item.sprint_id && open.some((s) => s.id === item.sprint_id) ? item.sprint_id : '', t.dataset.up ? list[n - 1].id : list[n + 2]?.id);
     }
     const sprint = cfg.sprints.find((s) => s.id === t.closest('[data-sprint]')?.dataset.sprint);
-    if (t.dataset.sprintsOn !== undefined) (await attempt(() => pm.saveProject(project.id, { settings: { sprints: true } }), 'Sprints are on for this Space.')) && (invalidate(), again());
-    else if (t.dataset.newSprint !== undefined || t.dataset.editSprint !== undefined) (await sprintDialog(project, sprint, cfg.sprints.length)) && reload();
+    if (t.dataset.newSprint !== undefined || t.dataset.editSprint !== undefined) (await sprintDialog(project, sprint, cfg.sprints.length)) && reload();
     else if (t.dataset.startSprint !== undefined) (await attempt(() => pm.saveSprint(project.id, sprint.id, { status: 'active' }), `${sprint.name} has started.`)) && reload();
     else if (t.dataset.closeSprint !== undefined) {
       const left = inList(sprint.id);

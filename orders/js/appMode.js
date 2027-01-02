@@ -63,6 +63,9 @@ export function appOf(path) {
   return 'orders';
 }
 
+/** Is this page Workbench's? Its front page too, which opens without an address of its own (/projects/). */
+export const inWorkbench = (hash = location.hash) => appOf((hash.replace(/^#/, '') || homePath()).split('?')[0]) === 'projects';
+
 /** The folder an app lives in, when it isn't the app's key. */
 export const FOLDER = { signin: 'sign-in', scope: 'scope-map' };
 export const folderOf = (app) => FOLDER[app] || app;

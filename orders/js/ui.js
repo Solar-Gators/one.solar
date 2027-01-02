@@ -492,15 +492,15 @@ export function errorBox(err) {
 // Shown as the shared toast at the bottom of the screen (shared/toast.js), like every other "done" message.
 
 let flash = null;
-/** go: a link in the message (shared/toast.js). */
-export function setFlash(message, type = 'success', go = null) {
-  flash = { message, type, go };
+/** go: a link in the message; undo: { undo, undoFor } (shared/toast.js). */
+export function setFlash(message, type = 'success', go = null, undo = null) {
+  flash = { message, type, go, undo };
 }
 /** Called while the next page draws: shows the message once and returns '' (pages still put ${takeFlash()} in their HTML). */
 export function takeFlash() {
   const f = flash;
   flash = null;
-  if (f) setTimeout(() => toast(f.message, f.type === 'success' ? 'ok' : 'bad', { go: f.go }), 0);
+  if (f) setTimeout(() => toast(f.message, f.type === 'success' ? 'ok' : 'bad', { go: f.go, ...f.undo?.() }), 0);
   return '';
 }
 

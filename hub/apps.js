@@ -83,7 +83,7 @@ export const APPS = [
     access: ['projects.view', 'projects.create', 'projects.manage'],
     links: [
       { label: 'My work', href: 'projects/#/projects' },
-      { label: 'Dashboards', href: 'projects/#/projects/dashboards' },
+      { label: 'Dashboards', href: 'projects/#/projects/dashboards/review' },
     ],
   },
   {

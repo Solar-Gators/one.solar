@@ -11,7 +11,7 @@ const PASS = ['new', 'menu', 'only', '2208'].join('-');
 const PAGES = {
   '/': 'Create', '/inbox/': 'Create', '/account/': 'Create', '/help/': 'Report a problem', '/admin/': 'Create', '/people/': 'Create', '/vault/': 'Create',
   '/orders/#/requests': 'New request', '/orders/#/export': 'Create', '/orders/#/new': 'Create',
-  '/projects/': 'New item', '/projects/#/projects/all': 'New Space', '/finances/': 'Add a purchase', '/sponsors/': 'New sponsor', '/evals/': 'New evaluation', '/scope-map/': 'New topic',
+  '/projects/': 'New item', '/projects/#/projects/all': 'New Space', '/finances/': 'Add a purchase', '/sponsors/': 'New sponsor', '/evals/': 'New evaluation', '/scope-map/': 'Check topics',
   '/events/': 'New', '/events/#/events/all': 'New', '/events/#/events/stats': 'New', '/events/#/events/setup': 'New',
   '/inventory/': 'New', '/inventory/#/inventory/items': 'New', '/inventory/#/inventory/receive': 'New', '/inventory/#/inventory/scan': 'New', '/inventory/#/inventory/activity': 'New',
   '/inventory/#/inventory/counts': 'Start a count', '/inventory/#/inventory/setup/locations': 'Add a location',

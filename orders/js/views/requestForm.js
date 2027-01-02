@@ -1142,7 +1142,7 @@ export async function renderRequestForm(el, ctx) {
   });
 
   // ---- Unsaved changes: switching pages or closing the tab asks first ----
-  let dirty = !!source; // a copy hasn't been saved yet
+  let dirty = false;   // also for a copy ("Order again"): nobody typed anything, and it can be opened again
   form.addEventListener('input', () => (dirty = true));
   form.addEventListener('change', () => (dirty = true));
   // A new request is kept as you type, so there's nothing to ask about (unless it can't be, or a file would be lost).

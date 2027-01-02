@@ -1229,6 +1229,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_in_review": {
+  "args": "i pm_items",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_work_items": {
   "args": "p_said jsonb",
   "returns": "uuid[]",
@@ -2669,6 +2674,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_request_undos": {
+  "args": "p_ai uuid",
+  "returns": "TABLE(id uuid, number text)",
+  "anon": false
+ },
  "my_role_notes": {
   "args": "",
   "returns": "jsonb",
@@ -2936,6 +2946,11 @@
  },
  "pm_accept": {
   "args": "p_id uuid, p_accepted boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_accept_done": {
+  "args": "p_item uuid, p_transition uuid, p jsonb",
   "returns": "jsonb",
   "anon": false
  },
@@ -4162,6 +4177,11 @@
  "undo_received": {
   "args": "p_id uuid",
   "returns": "integer",
+  "anon": false
+ },
+ "undo_request_step": {
+  "args": "p_id uuid",
+  "returns": "text",
   "anon": false
  },
  "update_item_costs": {

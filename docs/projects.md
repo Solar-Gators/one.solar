@@ -22,15 +22,14 @@ can set up a completely new kind of Space without a developer.
 | **Overview** | On top a ring with the share done, the newest update and the last 12 as marks (press them to read them). Then three numbers that open what they count: late, waiting on something, free to take; one that is nought isn't shown. Then what's coming up, people (who runs it, the lead first, each with their role or what else makes them run it, in the same words as Settings → People: `orders/js/projects/whoRuns.js`), orders this season, and what changed lately. |
 | **List** | A searchable, sortable table, a page at a time. Choose columns (custom fields too), filter, save it as a view, change several items at once, download a CSV. View → *Show archived items* (092) lists what was archived, newest first, with Restore for leads and anyone who can archive. |
 | **Board** | A kanban. Columns are a saved mapping of statuses (several statuses can share a column, each column can have a limit); **Group by** puts the cards in rows. Drag a card, or press **Move** on it. **+ Owner** on a card gives it to someone. A card says what it waits on across its top (amber: another item, red: blocked), has a red edge when it's late, and leads with the first picture of its description or files (off for a board: "⋯" → Columns & cards). A Space with nothing in it yet shows one button instead, *+ Add the first item*, on its Board and its List. A request to a builder also says what is asked for, who asked and who builds it. |
-| **List → Backlog** | Unfinished work with what to do first at the top: drag (or arrows / "Move to…") to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
+| **List → Backlog** | Unfinished work with what to do first at the top: drag (or the arrows / "Move to…" on the row you point at) to reorder, estimate and assign in place. Sprints are optional (Settings → Tabs and planning); a Space that uses them has this as a **Backlog** tab of its own. |
 | **Timeline** | A Gantt chart like the team's roadmap slides: drag to plan (with Undo), click for details, draw dependencies, present or export. The forecast, baseline, critical path and what-ifs are under Plan. |
 | **Calendar** | Due dates, milestones and Space events, by month, week or agenda, each with its owner's face (a dashed "?" when nobody has it, a check when finished). It opens on five weeks from this one; the arrows go to real months. What is late from before is one line on top. Starts show with *Show scheduled work*. Drag an item to another day to change when it's due. |
-| **Files → Links** | Links to the Space's documents anywhere (Teams / SharePoint / OneDrive / GitHub / CAD…). |
-| **Files → SharePoint files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*. Without a channel, the links show here instead. |
+| **Files** | The recent files in the Space's SharePoint channel folder (Admin → SharePoint channels), a search, and *Open channel folder*; under them the links to its documents anywhere (Teams / SharePoint / OneDrive / GitHub / CAD…), with **Add a link** in the top bar. |
 | **Settings** (the gear) | One page with a list at the side. *Everyday:* About, People, Dates. *How work is set up:* Kinds of work, Statuses, Automatic rules, Who may do what, Templates, Tabs and planning, Archive or delete. Each part has its own Save, and you see only the parts you may change. |
 | **Boards / Timeline / Calendar** (top menu) | The same views across every Space you can see, for the car cycle chosen at the top. The Timeline has levels: Car → CE division → subsystem → Space → work (see below). |
 | **Kinds of work** | The team's one list of kinds of work (Design Task, Calc, Design Review…): the same name, icon and color in every Space. Leads change it. |
-| **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). It opens with what's late, blocked, free to take, being worked on and done, then *Who needs help*: each Space with how much is done and bars for late, blocked and free, by CE division, the latest first. Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload** (one square for each open thing a person has: late, due in the next 7 days, later, no date; the hours by week show under it where people estimate); **Weekly review**. |
+| **Dashboards** | A board of widgets you can add, remove, reorder and save (for yourself, or shared with the team). It opens with what's late, blocked, free to take, being worked on and done, then *Who needs help*: each Space with how much is done and bars for late, blocked and free, by CE division, the latest first. Every number and bar opens the list of items it counts, with **← Back to Dashboards** (`#/projects/list?show=overdue&subsystem=…`, so the link can be sent); **On schedule?** (one answer for the car and one per Space, from the milestones: behind, at risk, on track); **Workload** (one square for each open thing a person has: late, due in the next 7 days, later, no date; the hours by week show under it where people estimate); **Weekly review** comes first, and its button copies it as text. An item opens beside each of them. *Edit widgets* is under ⋯. |
 | **Templates** | Reusable Space set-ups: make a Space from one, save a Space as one, apply one to a running Space, export / import. |
 | **Inbox → Updates** (`inbox/`) | Notices about items you own, collaborate on or watch, with @mentions from every app, evaluations you can now read, events that were cancelled (105), roles handed over to you (110), your orders, sponsors you now lead, orders your items wait on that aren't coming (113), and parts that came for work of yours: what, how many, and where it is once it was put into Inventory (195). If the item was stuck, **I can go on** takes that away. A comment or a mention is answered right there: Enter sends the answer to the same item, order, part or event. Many items given to you or changed in one go are one line that lists them. What you're told about is chosen in My account. Everything about one thing is one row, with the face of who did it (nobody for a reminder about a date), and beside it how far that thing is (`orders/js/updateRows.js`, 167). |
 
@@ -114,8 +113,9 @@ starts or stops leading sees it within half an hour, like the side menu.
 ### Lists, numbers and Space updates (migration 101)
 
 - **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked, No owner and In review,
-  each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. The choice
-  is the same on all three, and starts fresh each time: leaving the Space or reloading turns it off. `…/list?quick=late` opens with one on, so it can be sent.
+  each with how many items it finds by itself. They add up (Mine and Late: my late items); press one again to turn it off, or *Show everything*.
+  Over every Space there is one more in front: your own subsystem. The choice is the same on all three, is kept in the address
+  (`…/list?quick=mine+late`, so it can be sent) and in a saved view (`config.quick`); leaving the Space turns it off.
   "No owner" also counts items whose owner has left the team, and leaves out Projects. An address with one on shows all it finds, whatever
   saved view the List opens with.
 - **In review** follows the Space's workflow, never a status's name (`reviewSteps` in `orders/js/projects/quickWork.js`): the last step before
@@ -126,7 +126,7 @@ starts or stops leading sees it within half an hour, like the side menu.
   aren't shown.
 - **Space updates:** On track, At risk or Off track with a few words, at the top of a Space's Overview and on its card in
   Spaces (point at it to see when it's from). Everyone who can see the Space reads them; people who can change its settings post them. Older ones are kept.
-  After 14 days without one the card says "Update missing" (**⋯ → When "Update missing" shows…** on Spaces changes the 14); nobody gets a message about it.
+  After 14 days without one the card says "Update missing" to the people who can post one (**⋯ → When "Update missing" shows…** on Spaces changes the 14); nobody gets a message about it.
 
 ### An item
 
@@ -327,8 +327,7 @@ Nothing is saved until Save. "Try it" shows which items match without doing anyt
 that fails is logged and never stops what the person was doing; rules can set each other off at most three deep; a
 rule that runs 60 times in a minute is paused; a timed rule runs once per item per date.
 
-**Templates** (top menu → More, and Settings → *Templates*): the whole set-up as one checked document. *New Space* starts
-from one. *Apply to a Space* brings chosen parts into a running Space after a preview of exactly what would be
+**Templates** (top menu → More, and Settings → *Templates*): the whole set-up as one checked document. *New Space* (⋯ on its card) starts from one. *Use in a Space…* brings chosen parts into a running Space after a preview of exactly what would be
 added or updated; it matches by name, never removes anything and never touches existing items. Templates can be
 exported and imported as a file; an imported file is tried on a scratch Space that is thrown away, and refused whole
 if any part is wrong. Four come built in: *Simple board*, *Engineering design*, *Manufacturing* and *Build (3D prints)*.
@@ -438,7 +437,7 @@ the screen, a red tag at the edge says how far away it is; click it to go there.
 
 **The timeline (062): simple by default.** It looks like the team's roadmap slides: months over season weeks
 (01, 02, … counted from the latest **Season start** team date; calendar dates if there isn't one), a "Work package"
-column, rounded bars colored by the **kind of work**, and a legend underneath. Click a legend entry to pick out
+column, rounded bars colored by the **kind of work**, and, from two kinds up, a legend underneath. Click a legend entry to pick out
 that kind; click it again to show everything. Everything else is off until someone turns it on, and each person's
 choices are remembered per Space on their own device.
 
@@ -456,17 +455,18 @@ choices are remembered per Space on their own device.
 - **Rename in place:** double-click a title. **Reorder and nest:** drag a row by its ⋮⋮ handle onto another row (the
   middle puts it under; the top or bottom edge puts it before or after; greyed out where the work types don't allow
   it). **Collapse all / Expand all** in the column header. Drag the column's edge to make it wider.
-- **"+ Add"** makes a new item with its kind, title and dates; across Spaces, "+" on a Space's row adds to it, and
-  **+ New item** in the top bar starts in the Space you've zoomed into (the form can change it). These are ordinary items: List, Board, Backlog and Calendar show them too.
+- Across Spaces, "+" on a Space's row makes a new item there with its kind, title and dates, and
+  **New item** in the top bar starts in the Space you've zoomed into (the form can change it). These are ordinary items: List, Board, Backlog and Calendar show them too.
 
-**The toolbar, for when you want more:**
+**One row above the chart:** on the left where you are (Everything › Powertrain › Battery Pack); on the right the period (*Whole season ▾*),
+**Today**, **Filter**, **View ▾** (the level, Rows, Show and Plan) and **Present** (full screen, PNG, print).
 
-- **Zoom:** **− / +**, the presets **Days / Weeks / Months / Quarters / Year**, **Ctrl + scroll** (or a trackpad pinch)
+- **The period:** its zoom has **− / +**, the presets **Days / Weeks / Months / Quarters / Year**, **Ctrl + scroll** (or a trackpad pinch)
   around the mouse, or the **−** and **+** keys. The headers follow: months over days, months over weeks, or years
-  over months. **Fit ▾** fits a span to the width: everything shown, this car cycle (when it has dates), the next 3, 6
-  or 12 months, or any from–to dates; it refits when the window changes size. "Everything shown" fits the **work**,
+  over months. Under it a span that fits the width: the whole season (everything shown), this car cycle (when it has dates), the next 3, 6
+  or 12 months, or any from–to dates; it refits when the window changes size. "Whole season" fits the **work**,
   so a plan that starts months from now isn't squeezed by the empty time before it. **Today** scrolls back to today.
-  The zoom is remembered per Space in this browser (the old Season choice became "Fit: everything shown").
+  The zoom is remembered per Space in this browser.
 - **Color:** kind of work (default), status, subsystem, owner or priority. Kind colors are the work types' colors
   (Settings → Kinds of work).
 - **Rows:** **Group by** what's under what (default), owner, kind of work, status, subsystem, or nothing (one list).
@@ -515,14 +515,14 @@ The engine ([`orders/js/projects/schedule.js`](../orders/js/projects/schedule.js
 **Warnings** say when an item is forecast to finish after its due date, when it was meant to have started and hasn't,
 and when its planned start is earlier than its dependencies allow (naming the item that's holding it up).
 
-**What-if** (Plan → What-if mode): dragging or resizing a bar, "Set dates" on a row, or "Reschedule to forecast…" changes nothing. It shows
+**What-if** (View → What-if mode): dragging or resizing a bar, "Set dates" on a row, or "Reschedule to forecast…" changes nothing. It shows
 what the forecast finish becomes, which other items move, and how the warnings change. Then **Apply to the plan**
 (one saved change with a note, in every item's history), **Keep as a what-if** (to come back to), or **Discard**.
 
 ## Documents (Smart Links)
 
 A document is linked by pasting its address: in Teams or SharePoint, *Copy link*, then paste it under
-*Files & links* on an item, or use *Link a document* in a Space's Files → Links. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
+*Files & links* on an item, or use *Add a link* in a Space's Files. one.solar reads the address to guess what it is (SharePoint / Teams / OneDrive, a file or
 a folder, the kind of file, a title, a category) and stores the address, title and category. Clicking opens the
 original in Microsoft 365.
 
@@ -563,8 +563,10 @@ original in Microsoft 365.
   - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
     the item, to remove for good (`pm_remove_picture`).
   - The other apps' texts take pictures too, kept another way: [docs/orders.md](orders.md#pictures-in-texts).
-- **Waiting on…** at the top right is "blocked" with its reason; the reason shows on the card and in lists.
-- **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
+- **Stuck?** at the top right (in a request's ⋯ menu) is "blocked" with its reason; the reason shows on the card and in lists.
+- **Empty cards** (checklist, related work, files) are in one "+ Add" list until there's something in them. *Watching* is at the side.
+- **In review** (`reviewSteps`), whoever may approve there sees **Send back** and **Accept**: it finishes the item and accepts it as one
+  (`pm_accept_done`), and Undo takes both back. Everybody else has the ordinary next move. "Finished" without an acceptance can still be accepted below it.
 - Owner and due date are in the top card, on a phone too, not in *Details*.
 
 ## SharePoint files (index 087–090)
@@ -596,7 +598,7 @@ folders and links, never the files. With it:
   priority, more conditions), the saved views, and *How it looks* (Group by, Sort by, Stand-up, columns, CSV, archived items). The button
   names what is on: "View: Monday check-in", "View: only mine, 2 filters". *Table / Backlog* is at the right end of the tabs
   (`orders/js/viewBar.js`). The Timeline keeps its own row.
-- **Timeline:** one zoom menu, Today and Fit together, *Color by* inside Show, Present under ⋯. A wider work
+- **Timeline:** a wide work
   column, titles on two lines, and phase and cycle names that stay in view while you scroll.
 - **My work:** Watching (open items that aren't yours; up to 500, latest first), Worked on, Viewed and Finished share one card with tabs.
 - **Menu:** Spaces, Boards, Timeline, Calendar, All work, Dashboards, and *More* (Kinds of work, Templates),
@@ -623,7 +625,7 @@ folders and links, never the files. With it:
   folds them, and this device remembers it. View → *Show as a flat list* turns it off; any other sort is flat.
 - **Loading:** when a page takes more than a moment, grey placeholder rows (or board columns) show where things
   will appear.
-- **Timeline → Show → Status:** an item's status, or for an item with work under it, a bar of how much is done.
+- **Timeline → View → Status:** an item's status, or for an item with work under it, a bar of how much is done.
 - **Switch Spaces** from the Space's name: recent Spaces first, and you stay on the same tab.
 - **071** puts each field in the *Engineering design* template on its own work types. Spaces made before it keep
   their fields as they are; change them in Settings → Kinds of work → All fields.

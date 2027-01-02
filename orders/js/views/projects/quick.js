@@ -22,7 +22,7 @@ export function quickAdd(b, ctx = {}, { placeholder = '+ Add an item', label = '
     last = localStorage.getItem('pm.qa.project') || '';
   } catch { /* no memory */ }
   return `<form class="pm-qa ${cls}" data-qa="${esc(JSON.stringify(ctx))}">
-    ${projects.length ? `<select data-qa-project aria-label="Space">${projects.map((p) => `<option value="${esc(p.id)}" ${p.id === last ? 'selected' : ''}>${esc(p.key)}</option>`).join('')}</select>` : ''}
+    ${projects.length ? `<select data-qa-project aria-label="Space">${projects.map((p) => `<option value="${esc(p.id)}" ${p.id === last ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>` : ''}
     <input type="text" maxlength="200"${typing ? ` data-typing="${esc(typing)}"` : ''} placeholder="${esc(placeholder)}" aria-label="${esc(label)}" enterkeyhint="done">
     <button type="button" class="btn btn-sm btn-ghost pm-qa-more" data-qa-more title="The full form (Shift+Enter)">More…</button></form>`;
 }

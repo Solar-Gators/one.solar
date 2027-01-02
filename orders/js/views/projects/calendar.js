@@ -9,8 +9,9 @@
 import { esc, fmtDate, softReads } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { occurrences, toDay, toISO, todayISO } from '../../projects/schedule.js';
-import { quickOf, quickFilter, quickCounts, quickBar, bindQuick, QUICKS } from './quickFilters.js';
+import { quickOf, quickFilter, quickCounts, quickBar, bindQuick, quickWords } from './quickFilters.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
+import { quickButton } from '../../viewBar.js';
 import { workBar, bindFilterBar, filterOf, can, formDialog, attempt, toast, itemHref, typeBadge, statusChip, avatar, personName, projectHref, spaceField, spaceLink } from './kit.js';
 import { face, kindTile } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
@@ -37,7 +38,7 @@ export async function renderCalendar(el, scope) {
   const { b, project } = scope;
   const st = stateOf(project?.id || '');
   const today = todayISO();
-  const quick = quickOf(scope);
+  const { on: quick } = quickOf(scope);
   const month = st.mode === 'month' ? st.month : '';   // a real month, or '': the weeks from this one
   const ahead = st.mode === 'month' && !month;
   let from;
@@ -48,7 +49,7 @@ export async function renderCalendar(el, scope) {
   } else if (st.mode === 'week') {
     from = sunday(st.at);
     to = from + 6;
-  } else if (quick === 'late') {   // what's late is behind today
+  } else if (quick.includes('late')) {   // what's late is behind today
     to = toDay(today) - 1;
     from = to - 365;
   } else {
@@ -56,13 +57,13 @@ export async function renderCalendar(el, scope) {
     to = from + 59;
   }
   const [fromISO, toISO_] = [toISO(from), toISO(to)];
-  const user = [filterOf(st.f), quickFilter(quick, scope)].filter(Boolean);
+  const user = [filterOf(st.f), ...quickFilter(quick, scope)].filter(Boolean);
   const counting = quickCounts(scope);
   const inRange = (f) => ({ all: [{ f, op: 'gte', v: fromISO }, { f, op: 'lte', v: toISO_ }] });
   const side = st.mode !== 'agenda';   // V6: open items with no due date, for the month and week
   // late from before these weeks: one line that opens them in the List, so only while the List can show the same ones
-  const owner = quick === 'mine' && !st.f.owner ? 'me' : st.f.owner;
-  const told = ahead && (!quick || (quick === 'mine' && owner === 'me')) && !st.f.q && !st.f.category && !st.f.priority && !st.f.type && !st.f.more;
+  const owner = quick.join() === 'mine' && !st.f.owner ? 'me' : st.f.owner;
+  const told = ahead && (!quick.length || (quick.join() === 'mine' && owner === 'me')) && !st.f.q && !st.f.category && !st.f.priority && !st.f.type && !st.f.more;
   const load = softReads();
   const [{ items }, events, keyDates, undated, before] = await Promise.all([
     pm.searchAll({ project: project?.id, cars: scope.only, q: st.f.q, sort: 'due',
@@ -129,7 +130,7 @@ export async function renderCalendar(el, scope) {
         : `<li>${typeBadge(scope.cfgOf(e.item)?.typeById.get(e.item.type_id))} <a href="${itemHref(e.item.key)}">${esc(e.item.title)}</a>
             <span class="chip">${e.kind === 'start' ? 'Starts' : e.kind === 'ms' ? 'Milestone' : 'Due'}</span> ${statusChip(scope.cfgOf(e.item)?.statusById.get(e.item.status_id))} ${avatar(b, e.item.owner_id)}
             ${e.kind !== 'start' && mayMove(e.item) ? `<button type="button" class="btn btn-sm btn-ghost" data-redate="${esc(e.item.id)}">Change date</button>` : ''}</li>`)).join('')}</ul></section>`).join('')}</div>`
-      : `<div class="empty"><p><strong>${quick === 'late' ? 'Nothing is late.' : 'Nothing in these 60 days.'}</strong></p></div>`;
+      : `<div class="empty"><p><strong>${quick.includes('late') ? 'Nothing is late.' : 'Nothing in these 60 days.'}</strong></p></div>`;
   } else {
     const weeks = (to - from + 1) / 7;
     body = `<div class="pm-cal is-${st.mode}"><div class="pm-cal-dow">${DOW.map((d) => `<span>${d}</span>`).join('')}</div>
@@ -142,9 +143,8 @@ export async function renderCalendar(el, scope) {
         ${mayMove(i) ? `<button type="button" class="btn btn-sm btn-ghost" data-redate="${esc(i.id)}">Pick a date</button>` : ''}</li>`).join('')}</ul>
       ${undated.length > shown.length ? `<button type="button" class="pm-cal-more" data-all-undated>Show all ${undated.length}</button>` : ''}</section></div>`;
   }
-  const title = month ? noon(`${month}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    : ahead ? `${monthDay(fromISO)} to ${monthDay(toISO_)}`
-    : st.mode === 'agenda' && quick === 'late' ? 'Everything late' : `${fmtDate(fromISO)} – ${fmtDate(toISO_)}`;
+  const title = st.mode === 'month' ? noon(`${month || today.slice(0, 7)}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    : st.mode === 'agenda' && quick.includes('late') ? 'Everything late' : `${fmtDate(fromISO)} – ${fmtDate(toISO_)}`;
   const listHref = project ? projectHref(project.key, 'list') : '#/projects/list';
   const lateLine = before?.total ? `<div class="pm-cal-late">${icon('clock', 17)}<strong>${before.total} from before this week ${before.total === 1 ? 'is' : 'are'} still open</strong>
       <span>${before.total === 1 ? 'It' : 'The oldest'} was due ${esc(before.items[0].due_date.slice(0, 4) === today.slice(0, 4) ? monthDay(before.items[0].due_date) : fmtDate(before.items[0].due_date))}</span>
@@ -153,21 +153,20 @@ export async function renderCalendar(el, scope) {
   const counts = await counting;
   const inDays = (d) => d && d >= fromISO && d <= toISO_;
   const here = new Set([...items.filter((i) => i.category !== 'done' && (inDays(i.due_date) || (st.work && inDays(i.start_date)))), ...(st.sideOpen ? undated : [])].map((i) => i.id)).size;
-  const more = quick ? Math.max(0, (counts[quick] || 0) - here) : 0;
+  const more = quick.length === 1 ? Math.max(0, (counts[quick[0]] || 0) - here) : 0;
   const planIn = scope.projectIds.filter((id) => can(b, id, 'plan'));
 
-  el.innerHTML = `${load.note()}${workBar(b, st.f, { key: 'calendar', types: scope.types, quickHtml: quickBar(scope, quick, counts), last: [st.work && 'scheduled work'],
+  el.innerHTML = `${load.note()}${workBar(b, st.f, { key: 'calendar', types: scope.types, quickHtml: quickBar(scope, quick, counts, side && undated.length ? quickButton('No date yet', { n: undated.length >= 500 ? '500+' : undated.length, on: !!st.sideOpen, attrs: 'data-no-date', title: 'Open items without a due date' }) : ''), last: [st.work && 'scheduled work'],
       look: `<label class="pm-check" title="Also show when items start, and every day between their start and due date"><input type="checkbox" data-work ${st.work ? 'checked' : ''}> Show scheduled work</label>` })}
-    ${more ? `<p class="muted small">${more} more ${esc(QUICKS.find(([k]) => k === quick)[4])} ${more === 1 ? 'isn\'t' : 'aren\'t'} on these days. <a href="${listHref}">See them all in the List</a></p>` : ''}<div class="pm-toolbar pm-cal-bar"><div class="card-actions">
-        <button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>
-        <strong class="pm-cal-title">${esc(title)}</strong></div>
-      <div class="card-actions"><span role="tablist" class="pm-seg">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${st.mode === k}">${l}</button>`).join('')}</span>
-        ${side && undated.length ? `<button type="button" class="btn btn-sm" data-no-date aria-expanded="${!!st.sideOpen}" title="Open items without a due date">No date yet <span class="pm-cal-n">${undated.length >= 500 ? '500+' : undated.length}</span></button>` : ''}
-        ${planIn.length ? '<button type="button" class="btn btn-sm" data-new-event>New event</button>' : ''}</div></div>
+    ${more ? `<p class="muted small">${more} more ${esc(quickWords(scope, quick))} ${more === 1 ? 'isn\'t' : 'aren\'t'} on these days. <a href="${listHref}">See them all in the List</a></p>` : ''}${planIn.length ? '<button type="button" class="btn btn-sm" data-new-event data-main-also="Event in a Space">New event</button>' : ''}
     ${lateLine}
     ${body}
     <p class="hint">Drag an item to another day to change when it's due (or use Agenda, then "Change date").</p>`;
 
+  // the month and its arrows stand beside the page's name
+  scope.head.innerHTML = `<div class="pm-cal-nav"><button type="button" class="btn btn-sm" data-step="-1" aria-label="Earlier">←</button><button type="button" class="btn btn-sm" data-step="0">Today</button><button type="button" class="btn btn-sm" data-step="1" aria-label="Later">→</button>
+    <strong class="pm-cal-title">${esc(title)}</strong>
+    <span role="tablist" class="pm-seg">${[['month', 'Month'], ['week', 'Week'], ['agenda', 'Agenda']].map(([k, l]) => `<button type="button" role="tab" data-mode="${k}" aria-selected="${st.mode === k}">${l}</button>`).join('')}</span></div>`;
   const again = () => scope.rerender();
   bindQuick(el, scope, quick);
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-calendar', done: 'Show the calendar', n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more].filter(Boolean).length,
@@ -192,7 +191,7 @@ export async function renderCalendar(el, scope) {
     if (zone && id) (e.preventDefault(), redate(id, zone.dataset.drop));
   });
   el.addEventListener('change', (e) => e.target.matches('[data-work]') && ((st.work = e.target.checked), again()));
-  el.addEventListener('click', async (e) => {
+  const press = async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
     const d = t.dataset;
@@ -239,5 +238,7 @@ export async function renderCalendar(el, scope) {
           : { title: f.elements.title.value.trim(), starts_on: f.elements.start.value, ends_on: f.elements.end.value, repeat: f.elements.repeat.value, repeat_until: f.elements.until.value, notes: f.elements.notes.value }).then((r) => r ?? true) });
       if (res) again();
     }
-  });
+  };
+  el.addEventListener('click', press);
+  scope.head.onclick = press;
 }

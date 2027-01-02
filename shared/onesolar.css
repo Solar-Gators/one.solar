@@ -879,13 +879,13 @@ body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-de
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
 /* "+ New" opens the list of what this app makes; its arrow is part of the button */
-.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create.is-quiet .os-create-btn > .os-ico { display: none; }
+.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create:is(.is-plain, .is-quiet) .os-create-btn > .os-ico { display: none; }
 /* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
 .os-create.is-split { display: flex; gap: 2px; }
-.os-create.is-split .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
+.os-create.is-split:not(.is-alone) .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
 /* One orange button on the screen (main-action.js). A page's own main button is in the top bar, so it's only on the page on
    phones; and a page with an orange button of its own (Save, Submit) keeps it, and the top bar's turns white. "+ Create" always is. */
-@media (min-width: 760px) { body.os-framed:has(.os-create:is(.is-split, .is-new)) main [data-main] { display: none; } }
+@media (min-width: 760px) { body.os-framed:has(.os-create:is(.is-split, .is-new)) main :is([data-main], [data-main-also]) { display: none; } }
 body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary, .os-create:is(:not(.is-split, .is-new), .is-quiet) .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
 body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary:hover, .os-create:is(:not(.is-split, .is-new), .is-quiet) .btn-primary:hover { background: var(--btn-hover); }
 .os-create-more { width: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 0 var(--r) var(--r) 0; }

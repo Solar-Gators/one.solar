@@ -30,7 +30,6 @@
   .pm-tabs-row a { flex: 1 0 auto; padding: 11px 4px; font-size: 13px; text-align: center; }
   .pm-tabs-row .pm-tab-gear { font-size: 16px; }
 }
-.pm-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 
 /* Small pieces */
 .pm-type { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 12px; font-weight: 700; border: 1px solid transparent; vertical-align: middle; flex: none; }
@@ -158,9 +157,9 @@
 }
 /* A List on a phone: two lines an item. Title; then status, due date and owner. Anything in its way or linked goes between. */
 .pm-pick-on { display: none; }
+@media (min-width: 761px) { .pm-list-count.is-quiet { position: absolute; opacity: 0; pointer-events: none; } }   /* read out, not shown */
 @media (max-width: 760px) {
   .pm-list-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .pm-list-count .pm-tip { display: none; }
   .pm-pick-on { display: inline-block; padding: 6px 0; }
   .pm-rows thead { display: none; }
   .pm-rows, .pm-rows tbody { display: block; }
@@ -512,6 +511,7 @@ a.pm-project:hover { border-color: var(--orange); }
 }
 .pm-bl-move { display: inline-flex; gap: 2px; flex: none; align-items: center; }
 .pm-bl-move select { width: 104px; padding: 4px 6px; font-size: 12.5px; }
+@media (hover: hover) and (min-width: 761px) { .pm-bl-row:not(:hover, :focus, :focus-within) .pm-bl-move { opacity: 0; } }   /* on the row you point at, or reach with Tab */
 .pm-bl-group { font-weight: 700; padding: 8px 6px 2px; color: var(--muted); font-size: 13px; }
 .pm-bl-empty { padding: 8px 6px; }
 .pm-sprint-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
@@ -520,6 +520,13 @@ a.pm-project:hover { border-color: var(--orange); }
 
 /* Timeline (Gantt), 062: simple by default; bar colors come from each bar's --c */
 .pm-g-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pm-g-toolbar .pm-g-crumbs { margin: 0; }
+.pm-pop[data-pop="view"] .pm-pop-body { grid-template-columns: repeat(2, minmax(250px, max-content)); gap: 16px 24px; max-height: min(70vh, 560px); overflow: auto; }
+.pm-pop-part { display: grid; gap: 8px; align-content: start; }
+.pm-pop-part:nth-child(2) { grid-area: 1 / 2 / 3; }
+.pm-pop-part h3 { margin: 0; font-size: 12.5px; color: var(--muted); }
+.pm-pop-part .pm-seg { justify-self: start; }
+@media (max-width: 760px) { .pm-pop[data-pop="view"] .pm-pop-body { grid-template-columns: minmax(250px, 1fr); } .pm-pop-part:nth-child(2) { grid-area: auto; } }
 .pm-g-toolbar .btn.is-on { border-color: var(--navy); color: var(--navy); }
 .pm-g-spacer { flex: 1; }
 .pm-pop { position: relative; }
@@ -552,7 +559,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-g-wk { position: absolute; bottom: 5px; font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; color: var(--g-muted); }
 .pm-g-wk.is-day { font-size: 12px; font-weight: 500; }
 .pm-g-wk.is-weekend { opacity: .55; }
-/* Zoom: − [Days Weeks Months Quarters Year] +, then Fit ▾ */
 .pm-g-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .pm-g-zoom > .btn { min-width: 32px; padding: 0 8px; font-size: 16px; line-height: 1; }
 .pm-pop-note { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
@@ -708,7 +714,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-cal-mark.is-none { border: 1px dashed var(--muted); color: var(--muted); font-size: 11px; font-weight: 600; }
 .pm-cal-mark:is(.is-event, .is-team) { border-radius: 6px; background: var(--st-info-bg); color: var(--st-info-fg); }
 .pm-cal-more { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; text-align: left; cursor: pointer; }
-.pm-cal-n { color: var(--muted); }
 .pm-cal-late { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 12px; padding: 9px 14px; border: 1px solid var(--st-danger-bd); border-radius: var(--r-lg); background: var(--st-danger-bg); color: var(--st-danger-fg); font-size: 14px; }
 .pm-cal-late > span { flex: 1; font-size: 13px; }
 @media (max-width: 760px) {   /* a day is as wide as two faces: the name is in the month's agenda, and said aloud */
@@ -727,7 +732,8 @@ a.pm-project:hover { border-color: var(--orange); }
   .pm-cal-late > strong { flex: 1 1 0; min-width: 0; }
   .pm-cal-late > span { flex: 1 0 100%; order: 1; }
 }
-.pm-cal-title { margin-left: 8px; }
+.pm-cal-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pm-cal-title { margin: 0 2px 0 8px; }
 .pm-seg button { padding: 6px 12px; font-size: 13.5px; font-weight: 400; }
 .pm-agenda h3 { font-size: 14px; margin: 16px 0 4px; }
 .pm-mini li > .os-tile + a:not(.pm-list-space) { max-width: calc(100% - 34px); }   /* beside its icon, not under it */
@@ -791,7 +797,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-ie-ro.is-ask:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
 td .pm-ie { margin: -3px -6px; }
 @media (pointer: coarse) { .pm-ie { min-height: 36px; } }
-.pm-tip { margin-left: 8px; color: var(--muted); }
 @keyframes pm-spin { to { transform: rotate(360deg); } }
 
 /* the picker */
@@ -817,7 +822,7 @@ body:has(.pm-bulkbar:not([hidden])) .pm-toast { bottom: 84px; }
 .pm-qa input[type="text"] { flex: 1; min-width: 0; padding: 7px 10px; border: 1px dashed var(--border); background: transparent; font-size: 14px; }
 .pm-qa input[type="text"]:placeholder-shown { text-overflow: ellipsis; }
 .pm-qa input[type="text"]:focus { border-style: solid; background: var(--surface); }
-.pm-qa select { width: auto; flex: none; padding: 6px 8px; font-size: 13.5px; }
+.pm-qa select { width: auto; max-width: 45%; flex: 0 1 auto; text-overflow: ellipsis; padding: 6px 8px; font-size: 13.5px; }
 .pm-qa-more { opacity: 0; transition: opacity .1s; }
 .pm-qa:focus-within .pm-qa-more, .pm-qa:hover .pm-qa-more { opacity: 1; }
 .pm-qa.is-saving input { opacity: .6; cursor: progress; }
@@ -1056,9 +1061,6 @@ li.pm-add-under-row { list-style: none; padding: 4px 0 4px 28px; }
 .pm-status-btn .pm-ie { border-color: var(--border); background: var(--surface); padding: 4px 8px; border-radius: 8px; font-weight: 600; }
 .pm-status-btn .pm-ie:hover { background: var(--surface-2); }
 .pm-caret { color: var(--muted); font-size: 12px; }
-.pm-watch { font-variant-numeric: tabular-nums; }
-.pm-watch.is-on { color: var(--blue); }
-@media (max-width: 640px) { .page-header .card-actions > .pm-watch { flex: 0 0 auto; width: auto; margin-left: auto; } }
 .pm-key-copy { cursor: pointer; font: inherit; font-family: var(--font-mono); font-size: .82em; }
 .pm-key-copy:hover { border-color: var(--border); color: var(--text); }
 .pm-activity-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -1347,7 +1349,6 @@ td > .pm-list-space { min-width: 124px; font-weight: inherit; text-align: left; 
 .pm-t-under .is-amber { color: var(--st-warning-fg); }
 .pm-t-under .is-dead { text-decoration: line-through; }
 .pm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.pm-bl-hint { margin: 0 0 8px; }
 .pm-nochannel p { margin: 0; }
 .pm-quick-clear { height: 32px; min-height: 0; padding: 0 12px; border: 0; background: none; color: var(--blue); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
 .pm-nums a.is-late { color: var(--st-danger-fg); }
@@ -1461,6 +1462,8 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
 .pm-top-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .pm-top-row .os-path { flex: 1 1 auto; }
 .pm-top-do { display: inline-flex; max-width: 100%; margin-left: auto; }
+.pm-send-back { margin-left: auto; }
+.pm-send-back + .pm-top-do { margin-left: -10px; }
 .pm-top-do > .btn { min-width: 0; white-space: normal; }   /* a move can have a long name */
 .pm-top-do .pm-ie { justify-content: center; margin: 0; padding: 6px 12px; border: 1px solid var(--control-border); border-radius: var(--r); background: var(--btn-bg); font-weight: 600; }
 .pm-top-do .pm-ie:hover { background: var(--btn-hover); }
@@ -1490,6 +1493,8 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
   .pm-top-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .pm-fact:first-child { grid-column: 1 / -1; }   /* the owner: a long name needs the whole width */
   .pm-top-do { flex: 1 0 100%; margin: 0; }
+  .pm-send-back { flex: 1 0 100%; justify-content: center; min-height: 40px; order: 1; }
+  .pm-send-back + .pm-top-do { margin: 0; }
   .pm-top-row .os-path.is-line { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 0; }
   .pm-top-row .os-path.is-line .os-step + .os-step::before { width: 10px; }
   .pm-top-do > :first-child { flex: 1; justify-content: center; min-height: 40px; }
@@ -1560,7 +1565,10 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
 .pm-file-pick input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .pm-file-pick:focus-within { outline: 2px solid var(--blue); outline-offset: 1px; }
 .pm-item.is-dropping { outline: 2px dashed var(--orange); outline-offset: 6px; border-radius: var(--radius); }
-.pm-add-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 18px 14px; }
+.pm-add-row { width: fit-content; margin: 0 18px 14px; }
+.pm-add-row .pm-more-pop { left: 0; right: auto; }
+.pm-more-pop > a { padding: 9px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
+.pm-more-pop > a:hover { background: var(--surface-2); }
 button.pm-fv-add { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 14px; color: var(--muted); cursor: pointer; }
 button.pm-fv-add:hover { color: var(--text); text-decoration: underline; }
 /* The 3D car on the first page, what lies over it, and the Spaces under it (views/projects/car.js). The picture fills the window from

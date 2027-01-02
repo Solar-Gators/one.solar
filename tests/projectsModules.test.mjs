@@ -11,6 +11,7 @@ import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/fo
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { likelySpaces, inZoom } from '../orders/js/views/projects/whichSpace.js';
 import { setPlan, trying, withTried, tryOn } from '../orders/js/views/projects/whatIf.js';
+import { spaceLine } from '../orders/js/views/projects/spaceWords.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
 import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, linksToWiring, asksFor, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
@@ -31,6 +32,25 @@ const TODAY = '2027-01-04';
 const item = (id, start, due, extra = {}) => ({ id, key: id, start_date: start, due_date: due, category: 'todo', ...extra });
 const plan = (items, deps, opts = {}, settings = {}) => schedule(items, deps, settings, { today: TODAY, ...opts });
 const dep = (from_item, to_item, kind = 'FS', lag_days = 0) => ({ from_item, to_item, kind, lag_days });
+
+console.log('The line under a Space\'s name');
+
+test('the ready-made sentence shows on the first visit to a Space, for each person; words somebody wrote always do', () => {
+  const box = new Map(), kept = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => void box.set(k, v) };
+  const made = (key, holds = 'projects') => ({ id: `id-${key}`, key, description: `The Battery Pack subsystem's Space (Powertrain). Its ${holds} hold the work; people in the subsystem can add to it.` });
+  const [a, c] = [made('AA'), { ...made('CC', 'epics') }];
+  assert.ok(spaceLine('mel', a, kept));
+  assert.ok(spaceLine('mel', a, kept), 'its other pages on the same visit');
+  assert.ok(spaceLine('mel', c, kept), 'another Space, from before "projects"');
+  assert.equal(spaceLine('mel', a, kept), '', 'back again');
+  assert.ok(spaceLine('sam', a, kept), 'somebody else\'s first visit');
+  const own = { ...a, description: 'Notes: [Cell data](https://example.com/cells)\nmore' };
+  for (let n = 0; n < 3; n++) assert.equal(spaceLine('mel', own, kept), 'Notes: [Cell data](https://example.com/cells)');
+  const added = { ...a, description: `${a.description} Ask Mel first.` };
+  assert.equal(spaceLine('mel', added, kept), added.description, 'the sentence with something added is somebody\'s own');
+  const shut = { getItem: () => { throw new Error('private'); } };
+  assert.equal(spaceLine('zoe', c, shut), '');
+});
 
 console.log('The update the stand-up writes');
 

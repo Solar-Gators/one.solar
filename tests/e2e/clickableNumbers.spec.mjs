@@ -53,9 +53,10 @@ test('Workbench: a dashboard number, a status and a person open exactly those it
   await expect(back(page)).toHaveCount(0);
 
   // a division, then its subsystems under it, each number with its own list (a widget people can add)
+  await page.locator('.page-header .head-more > summary').click();
   await page.locator('[data-edit-widgets]').click();
   await page.locator('[data-add-widget]').selectOption('subsystems');
-  await page.locator('[data-edit-widgets]').click();
+  await page.locator('[data-edit-done]').click();
   const tree = page.locator('.os-tree');
   await expect(tree.locator('tr.is-main').first()).toContainText(sub.division);
   await expect(tree.locator('tr.is-sub td:first-child')).toHaveText([sub.name, 'Whole division']);
@@ -69,7 +70,8 @@ test('Workbench: a dashboard number, a status and a person open exactly those it
   await back(page).click();
   await page.locator('.pm-widget', { hasText: 'Workload by member' }).locator('a', { hasText: 'Ada Admin' }).click();
   await expect(rows).toHaveCount(2);
-  await page.locator('[data-nav="pm-dashboards"], a[href$="#/projects/dashboards"]').first().click();
+  await page.locator('[data-nav="pm-dash"]').first().click();
+  await page.locator('.pm-tabs a', { hasText: /^Dashboard$/ }).click();
   await page.locator('.pm-vbars a').last().click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Finished');

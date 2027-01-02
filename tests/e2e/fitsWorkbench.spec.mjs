@@ -108,7 +108,7 @@ test('menus stay on the screen, and a List keeps its columns beside a long reaso
   await page.locator('[data-os-collapse]').click();
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/projects/#/projects/timeline', '.pm-g-label');
-  for (const pop of ['rows', 'show', 'more']) {
+  for (const pop of ['fit', 'view']) {
     await page.locator(`details[data-pop="${pop}"] > summary`).click();
     await inside(page.locator(`details[data-pop="${pop}"] > .pm-pop-body`));
     await page.locator(`details[data-pop="${pop}"] > summary`).click();

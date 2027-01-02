@@ -12,14 +12,16 @@ import { builderRole } from '../../projects/core.js';
 import { loadBase, loadConfig, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
 import { likelySpaces, inZoom } from './whichSpace.js';
 import { createItemDialog } from './newItem.js';
+import { inWorkbench } from '../../appMode.js';
 import { setMainAction } from '../../../../shared/frame.js';
+import { pageAction, alsoHere } from '../../../../shared/main-action.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { openPalette, putFirst } from '../../../../shared/command-palette.js';
 
 
 const PAGES = [
   ['My work', '#/projects', 'm'], ['All Spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
-  ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
+  ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards/review', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
 const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links', 'docs'], ['Overview', 'overview']];
 const RECENT = 'pm.recentItems';
@@ -40,7 +42,6 @@ export const recentItems = () => {
     return [];
   }
 };
-const inProjects = () => /^#\/projects(\/|$)/.test(location.hash);
 const currentProjectKey = () => (location.hash.match(/^#\/projects\/p\/([^/?]+)/) || [])[1] || null;
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
 
@@ -61,7 +62,7 @@ export function installCommands() {
   const underMouse = () => (!hovered || hovered.isConnected ? hovered : mouse && document.elementFromPoint(...mouse)?.closest(ROW)) || null;
   let g = 0;
   document.addEventListener('keydown', (e) => {
-    if (!inProjects()) return;
+    if (!inWorkbench()) return;
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('dialog[open], .pm-pick, .pm-cmd, .os-pal:not([hidden])')) return;
     const k = e.key;
     if (Date.now() - g < 1200) {
@@ -112,6 +113,10 @@ export async function mainButton() {
   const at = location.hash;
   const b = await loadBase().catch(() => null);
   if (!b || at !== location.hash) return;
+  const page = document.getElementById('app');
+  const own = pageAction(page);   // a page with something of its own to do first (data-main); New item is in the list under it
+  if (own) return setMainAction(own);
+  const also = alsoHere(page);
   const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
   if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New Space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
   const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
@@ -119,10 +124,10 @@ export async function mainButton() {
     return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Use "Ask to work here" at the top. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
   }
   if (!mine.length) return setMainAction({ note: "You can't add items to any Space yet. Open one and press Ask to work here. You can still create:", without: [WORK_ITEM] });
-  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM] });
+  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM], also });
   // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
-  if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM] });
+  if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM], also });
 }
 
 /** "+ New space": from a template, then opens it. */
@@ -139,13 +144,15 @@ async function newSpace() {
 
 /** The Space page that's open redraws after a new item, so you stay where you were: project.js sets it. */
 let stay = null;
-export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: location.hash });
+/** The page in the address, without what is on there (?quick=, ?item=); a Space's bare address is its Board's. */
+const pageNow = () => location.hash.split('?')[0].replace(/^(#\/projects\/p\/[^/]+)\/?$/, '$1/board');
+export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: pageNow() });
 /** The same for the Timeline over every Space: what it is zoomed into, the ids of the Spaces shown, and redraw(the Space it went to, is that outside the zoom?). */
-export const newOnTimeline = (focus, shown, redraw) => (stay = { timeline: { focus, shown }, redraw, at: location.hash });
+export const newOnTimeline = (focus, shown, redraw) => (stay = { timeline: { focus, shown }, redraw, at: pageNow() });
 
 /** "C" (and one.solar's "+ Create → Work item"): a new item in the project I'm looking at, or pick the project first. */
 export async function newItem() {
-  const at = location.hash;
+  const at = pageNow();
   const b = await loadBase();
   const key = currentProjectKey();
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
@@ -164,7 +171,7 @@ export async function newItem() {
   }
   if (!project) return;
   const made = await createItemDialog(b, await loadConfig(b, project.id));
-  if (!made || location.hash !== at) return;   // gone somewhere else meanwhile: leave them there
+  if (!made || pageNow() !== at) return;   // gone somewhere else meanwhile: leave them there
   if (stay?.at === at) {   // still on the page it was made from
     if (!timeline) return made.project_id === stay.projectId && stay.redraw();
     const p = b.projectById.get(made.project_id);
@@ -229,7 +236,7 @@ function workbenchFirst() {
   let b = null;   // the Spaces, once they are here
   const space = (p) => ({ title: p.name, keywords: p.key, tile: spaceTile(b, p, 'md'), hint: p.key, href: projectHref(p.key) });
   return {
-    when: inProjects, app: 'projects', failed: "Items couldn't be searched. Type again to retry.",
+    when: () => inWorkbench(), app: 'projects', failed: "Items couldn't be searched. Type again to retry.",
     ready: async () => (b = await loadBase()),
     groups(typed) {
       const here = currentProjectKey() ? b?.projectByKey.get(currentProjectKey().toUpperCase()) : null;

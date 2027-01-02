@@ -15,7 +15,7 @@ import { appTitle, icon } from '../../../../shared/icons.js';
 import { easyMoves, press, stuck, unstick, undoMove, notSaved } from '../../easyMoves.js';
 import { supabase } from '../../supabase.js';
 import { carsAt, carFilter } from './cycles.js';
-import { askText, moreMenu, softReads } from '../../ui.js';
+import { askText, softReads } from '../../ui.js';
 import { rememberedGroup, rememberGroup } from '../../listBar.js';
 import { bindInline } from './inline.js';
 import { bindSelection, pickBox, stopWatchingThem } from './select.js';
@@ -133,8 +133,7 @@ export async function renderMyWork(el, { config, rerender }) {
   // On a phone the list of Spaces is under the work. Under the 3D car is a strip of the page: the card sits in it.
   const below = !drawn && matchMedia('(max-width: 760px)').matches;
   el.innerHTML = `${below ? '' : spaces}${drawn ? nextUp() : ''}${header(appTitle('projects', 'My work'), open.length ? `${open.length} open${lateN ? `, ${lateN === open.length ? (lateN === 1 ? 'and it is' : 'all') : `${lateN} of them`} late` : ''}` : '',
-    `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length || watching.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Done' : 'Select'}</button>` : ''}
-     ${moreMenu(['<a href="#/projects/list">Search all work</a>', '<a href="#/projects/all">All Spaces</a>'])}`)}
+    `<label class="inline-field">Group by <select id="mw-group">${GROUPS.map(([k, l]) => `<option value="${k}" ${group === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>${open.length || watching.length ? `<button type="button" class="btn" data-picking aria-pressed="${view.picking}">${view.picking ? 'Stop selecting' : 'Select'}</button>` : ''}`)}
     ${load.note()}
     ${quickAdd(b, {}, { placeholder: '+ Add something to do (it\'s yours; Enter to add)', label: 'Add an item for yourself', cls: 'pm-qa-mine' })}
     ${drawn ? '' : nextUp()}
@@ -148,7 +147,7 @@ export async function renderMyWork(el, { config, rerender }) {
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {
     view.picking = !view.picking;
     el.classList.toggle('is-picking', view.picking);
-    e.target.textContent = view.picking ? 'Done' : 'Select';
+    e.target.textContent = view.picking ? 'Stop selecting' : 'Select';
     e.target.setAttribute('aria-pressed', String(view.picking));
     if (!view.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
   });

@@ -5,7 +5,7 @@
  *   PW_PORT=5180 npx playwright test itemStays
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, undoStays } from './helpers.mjs';
+import { watch, open, signUp, sql, undoStays, addTo } from './helpers.mjs';
 
 const ADA = { name: 'Ada Admin', email: 'stay-ada@ufl.edu', password: ['stay', 'fake', 'e2e', '1'].join('-') };
 
@@ -29,7 +29,7 @@ async function setUp(page) {
 /** Do something, wait until the item was drawn again, and see that it's still there with the half-typed step. */
 async function stays(page, root, act, { drawn = true } = {}) {
   const step = root.locator('[data-check-add] input');
-  if (await root.locator('[data-open-card="checklist"]:visible').count()) await root.locator('[data-open-card="checklist"]').click();
+  if (await root.locator('[data-open-card="checklist"]:not([hidden])').count()) await addTo(root, 'checklist');
   await step.fill('half a step');
   await root.evaluate((n) => (n.querySelector('.pm-item').dataset.old = '1'));
   await act();
@@ -68,7 +68,7 @@ async function everything(page, root) {
       await page.keyboard.type('It fits.');
       await root.locator('.pm-ief [type=submit]').click();
     });
-    await stays(page, root, () => root.locator('[data-watch]').first().click());
+    await stays(page, root, () => root.locator('[data-watch-me]').click());
     await expect(comment).toHaveText('half a comment');
   });
   await test.step('undo', async () => {
@@ -258,7 +258,7 @@ test('left from the panel ("Open full page", another item, a request): the addre
   await page.locator('.pm-pick-opt:not(.is-current):not([aria-disabled])').first().click();
   await expect(now).not.toHaveText(was);
   await stillOn(it.key);
-  if (await app.locator('[data-open-card="checklist"]:visible').count()) await app.locator('[data-open-card="checklist"]').click();
+  if (await app.locator('[data-open-card="checklist"]:not([hidden])').count()) await addTo(app, 'checklist');
   await app.locator('[data-check-add] input').fill('Measure twice');
   await app.locator('[data-check-add] input').press('Enter');
   await app.locator('[data-step]', { hasText: 'Measure twice' }).locator('[data-check]').check();

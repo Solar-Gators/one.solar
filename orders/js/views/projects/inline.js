@@ -6,7 +6,7 @@
  */
 import { pm } from '../../projects/api.js';
 import { movesFor } from '../../projects/core.js';
-import { ieInner, can, runMove, toast, refused, openAsk, personName } from './kit.js';
+import { ieInner, attempt, can, runMove, toast, refused, openAsk, personName } from './kit.js';
 import { trying, withTried } from './whatIf.js';
 import { pickPerson, pickDate, pickPriority, pickKind, pickMove, pickNumber, closePicker, VIEW_WORKFLOW } from './pick.js';
 
@@ -142,8 +142,8 @@ async function changeStatus(btn, { b, item, cfg, root, after }) {
   return makeMove(btn, { b, item, cfg, root, after }, moves.find((t) => t.id === id));
 }
 
-/** Make a move: shown at once, then saved (it may ask for fields, a comment or an approval first). Not while another one is being saved. */
-export async function makeMove(btn, { b, item, cfg, root = document, after = null }, tr) {
+/** accept: accept the work with it, as one. Make a move: shown at once, then saved (it may ask for fields, a comment or an approval first). Not while another one is being saved. */
+export async function makeMove(btn, { b, item, cfg, root = document, after = null }, tr, { accept = false } = {}) {
   if (!tr || moving.has(item.id)) return;
   await saving.get(item.id);
   const before = { status_id: item.status_id, category: item.category };
@@ -155,7 +155,13 @@ export async function makeMove(btn, { b, item, cfg, root = document, after = nul
     Object.assign(item, { status_id: to.id, category: to.category });
     redrawItem(root, b, cfg, item);
     btn.classList.add('is-saving');
-    const res = await runMove(b, cfg, { ...item, ...before }, tr);
+    const res = await runMove(b, cfg, { ...item, ...before }, tr, accept && { undo: async () => {
+      const back = await attempt(() => pm.undoMove(item.id), `${item.key} is back in "${cfg.statusById.get(before.status_id)?.name}".`);
+      if (!back) return;
+      Object.assign(item, back);
+      redrawItem(root, b, cfg, item);
+      await after?.(item, ['status_id']);
+    } });
     btn.classList.remove('is-saving');
     if (!res || res.pending) Object.assign(item, before);
     else if (res.id) Object.assign(item, (saved = res));

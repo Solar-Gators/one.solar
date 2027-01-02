@@ -18,7 +18,7 @@ import { face, loadDivisionColors } from '../../../../shared/look.js';
 import { supabase } from '../../supabase.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
 import { quickAdd, addUnderButton, bindAddUnder } from './quick.js';
-import { quickOf, quickFilter, quickCounts, recount, quickBar, quickEmpty, bindQuick, setQuick } from './quickFilters.js';
+import { quickOf, quickFilter, quickCounts, recount, quickBar, quickEmpty, bindQuick, setQuick, quickList } from './quickFilters.js';
 
 const PAGE = 50;
 const states = new Map();
@@ -101,13 +101,15 @@ export async function renderList(el, scope) {
   const { b, project, cfg } = scope;
   if (!project) loadDivisionColors(supabase);   // each row's Space has its division's color
   const st = stateOf(project?.id || '');
-  const byLink = !!scope.params?.query?.get?.('quick');
-  const on = quickOf(scope);   // first: it tidies ?quick= out of the address
+  const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
+  if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));
+  const { on, link: byLink } = quickOf(scope, st.quick);
   const query = scope.params?.query;
   const want = fromAddress(query, b);
   // which choice this is: a plain ?show= by its name (the filters above the list compare it), anything longer by its address
   const asked = new URLSearchParams(query || '');
   asked.delete('item');
+  asked.delete('quick');
   const show = [...asked.keys()].join() === 'show' ? asked.get('show') : asked.toString();
   if (want && st.shown !== show) {
     // keep what the List showed before, to go back to it when the List is opened without ?show=
@@ -126,11 +128,11 @@ export async function renderList(el, scope) {
   st.shown = want ? show : '';
   // …/list?quick=late shows all of them, whatever the list was narrowed to: whoever pressed a number sees what it counted. Then back as it was
   if (want) st.linked = false;
-  else if (byLink && on) {
+  else if (byLink && on.length) {
     if (!st.linked) st.before = { f: { ...st.f }, view: st.view, dirty: st.dirty, sort: st.sort, dir: st.dir, page: st.page };
     Object.assign(st, { linked: true, view: 'none', dirty: false, page: 0, sort: 'due', dir: 'asc', archived: false });
     Object.assign(st.f, BLANK, { category: 'open' });
-  } else if (st.linked && !on) {
+  } else if (st.linked && !on.length) {
     const { f, ...rest } = st.before;
     Object.assign(st, rest, { linked: false, before: null });
     Object.assign(st.f, f);
@@ -138,14 +140,13 @@ export async function renderList(el, scope) {
   // the car the link was about, instead of the one chosen at the top; every Space that isn't archived, like the Dashboards
   const only = !want?.car ? scope.only : want.car === 'all' ? null : { f: 'program', op: 'in', v: [want.car] };
   const within = want && !project ? { f: 'project', op: 'in', v: scope.projectIds } : null;
-  const quick = want ? SAME[Object.keys(SAME).find((k) => sameFilter(st.f, SHOW[k]))] || '' : on;   // an address says what it wants by itself
-  const filter = (f = st.f, button = on) => {
-    const all = [...(filterOf(f)?.all || []), ...(within ? [within] : []), ...(!want && button ? [quickFilter(button, scope)] : [])];
+  const same = want ? SAME[Object.keys(SAME).find((k) => sameFilter(st.f, SHOW[k]))] : null;
+  const quick = !want ? on : same ? [same] : [];   // an address says what it wants by itself
+  const filter = (f = st.f, buttons = on) => {
+    const all = [...(filterOf(f)?.all || []), ...(within ? [within] : []), ...(want ? [] : quickFilter(buttons, scope))];
     return all.length ? { all } : null;
   };
   if (st.archived) return renderArchived(el, scope, st);
-  const views = [...readySearches(recentItems().map((r) => r.key)), ...viewsFor(await loadViews(), 'list', project?.id)];
-  if (st.view === undefined) applyView(st, pickView(views.filter((v) => !v.ready), null, b.me));
   const current = views.find((v) => v.id === st.view) || null;
   const defaults = project ? ['title', 'status', 'owner', 'priority', 'due_date'] : ['title', 'project', 'status', 'owner', 'due_date'];
   const columns = st.columns || defaults;
@@ -154,7 +155,7 @@ export async function renderList(el, scope) {
   let page;
   const counting = quickCounts(scope);
   // a search looks at open work only; say when finished items match too
-  const alsoDone = st.f.q && st.f.category === 'open' ? pm.search({ project: project?.id, cars: only, filter: filter({ ...st.f, category: 'done' }, ''), q: st.f.q, limit: 1 }).then((r) => r.total, () => 0) : 0;
+  const alsoDone = st.f.q && st.f.category === 'open' ? pm.search({ project: project?.id, cars: only, filter: filter({ ...st.f, category: 'done' }, []), q: st.f.q, limit: 1 }).then((r) => r.total, () => 0) : 0;
   try {
     page = await pm.search({ project: project?.id, cars: only, filter: filter(), q: st.f.q, sort: st.sort, dir: st.dir, limit: PAGE, offset: st.page * PAGE });
   } catch (err) {
@@ -180,13 +181,11 @@ export async function renderList(el, scope) {
       look: `${viewField('Sort by', `<select data-sort aria-label="Sort">${SORTS.flatMap(([k, l]) => ['asc', 'desc'].map((d) => `<option value="${k}:${d}" ${st.sort === k && st.dir === d ? 'selected' : ''}>${l} ${d === 'asc' ? '↑' : '↓'}</option>`)).join('')}</select>`)}
         ${viewLinks([['data-tree', st.tree ? 'Show as a flat list' : 'Show as a tree (parents with the items under them)'], ['data-columns', 'Columns…'], ['data-csv', 'Download (CSV)'], ['data-show-archived', 'Show archived items']])}` })}
     ${linked}
-    <p class="muted small pm-list-count" aria-live="polite">${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}
-      ${page.items.length && (project ? can(b, project.id, 'edit') : b.projects.some((p) => can(b, p.id, 'edit'))) ? '<span class="pm-tip">Click a status, owner, priority or date to change it.</span>' : ''}
-      ${st.tree && !treeOn && page.items.length ? '<span class="pm-tip">Sorted this way the list is flat; Backlog order shows items under their parents.</span>' : ''}
+    <p class="muted small pm-list-count${pages > 1 || doneToo ? '' : ' is-quiet'}" aria-live="polite"><span>${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}</span>
       ${doneToo}
-      ${canPick && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
+      ${canPick && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Stop selecting' : 'Select'}</button>` : ''}</p>
     ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canPick, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
-      empty: quick && !want ? quickEmpty(quick, !!st.f.q) : Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
+      empty: quick.length && !want ? quickEmpty(scope, quick, !!st.f.q) : Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
         : project ? '<p><strong>No open items in this Space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
           : '<p><strong>Nothing open that you can see.</strong></p><p>Items show here once they\'re added to a Space.</p>',
       foot: project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter to add, Shift+Enter for the full form)', cls: 'pm-qa-table' }) : '' })}
@@ -199,27 +198,31 @@ export async function renderList(el, scope) {
     scope.rerender();
   };
   // a button takes over from whatever the address asked for
-  bindQuick(el, scope, quick, () => {
-    if (!want) return ((st.page = 0), scope.rerender());
-    location.hash = scope.base;
+  bindQuick(el, scope, quick, (next) => {
+    st.page = 0;
+    if (current) st.dirty = true;
+    if (!want) return scope.rerender();
+    if (!next.length) return void (location.hash = scope.base);
+    history.pushState({ quick: true }, '', `${scope.base}?${new URLSearchParams({ quick: next.join(' ') })}`);
+    scope.rerender();
   });
-  el.querySelector('[data-done-too]')?.addEventListener('click', () => ((st.f.category = ''), setQuick(scope, ''), changed()));
+  el.querySelector('[data-done-too]')?.addEventListener('click', () => ((st.f.category = ''), setQuick(scope, []), changed()));
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints, layouts: cfg?.layouts });
   // phones: the bar opens from one Filter button; what a button above the list set isn't counted on it
   const { f } = st;
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-list', done: `Show ${page.total} item${page.total === 1 ? '' : 's'}`,
-    n: want && (quick || sameFilter(f, SHOW.open)) ? 0 : [f.owner, f.category && f.category !== 'open', f.type, f.priority, f.more].filter(Boolean).length,
+    n: want && (quick.length || sameFilter(f, SHOW.open)) ? 0 : [f.owner, f.category && f.category !== 'open', f.type, f.priority, f.more].filter(Boolean).length,
     clear: () => el.querySelector('.pm-tbar [data-clear-filters]')?.click() });
   el.classList.toggle('is-picking', !!st.picking);
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {   // phones: tick boxes only while picking
     st.picking = !st.picking;
     el.classList.toggle('is-picking', st.picking);
-    e.target.textContent = st.picking ? 'Done' : 'Select';
+    e.target.textContent = st.picking ? 'Stop selecting' : 'Select';
     e.target.setAttribute('aria-pressed', String(st.picking));
     if (!st.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
   });
-  bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns: st.columns, tree: st.tree }),
-    onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
+  bindViewPicker(el, { b, kind: 'list', projectId: project?.id, views, current, getConfig: () => ({ filter_state: st.f, sort: st.sort, dir: st.dir, columns: st.columns, tree: st.tree, quick: want ? [] : on }),
+    onPick: (v, id) => (applyView(st, v, id), setQuick(scope, st.quick), scope.rerender()) });
   el.querySelector('[data-sort]').onchange = (e) => (([st.sort, st.dir] = e.target.value.split(':')), changed());
   el.querySelectorAll('[data-page]').forEach((n) => (n.onclick = () => ((st.page = Number(n.dataset.page)), scope.rerender())));
   el.querySelector('[data-columns]').onclick = async () => {
@@ -332,6 +335,7 @@ function applyView(st, v, id = null) {
   st.view = v?.id || id || 'none';
   st.dirty = false;
   st.page = 0;
+  st.quick = quickList(v?.config.quick || []);
   if (!v) return;
   Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }, v.config.filter_state || {});
   st.sort = v.config.sort || 'rank';

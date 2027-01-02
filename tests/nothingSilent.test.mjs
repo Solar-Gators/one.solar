@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { freshDb } from './support/supabase-stub.mjs';
 
 const db = await freshDb();
+await db.query(`insert into app_settings (key, value) values ('notifications', '{"undoSeconds": 0}') on conflict (key) do update set value = app_settings.value || excluded.value`);   // the wait for an Undo is in undoSteps.test.mjs
 
 let passed = 0;
 async function test(name, fn) {

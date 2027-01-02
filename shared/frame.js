@@ -161,6 +161,9 @@ function createMenuHTML(items, app) {
  *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
  * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
  * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.
+ *   also: [{ label: 'New topic', act: () => … }]   more this page makes, in the list under the button's own
+ *   alone: true                                  the only thing to do here: no plus, and no list beside it (a phone's + still has it)
+ *   plain: true                                  it makes nothing new: no plus
  *   report: true                                 this page's button is "Report a problem", in white: it isn't a next step (Help)
  *   note: "You can't add items here."           a line on top of the menu
  */
@@ -364,19 +367,28 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     isNew = mine.length > 1 && (!main?.label || mine.some((a) => main.without?.some((h) => appUrl(h) === a.href)));
     const own = !!main?.label && !isNew;
     // The page drew itself again (saved something, came back online): a list that says the same stays open.
-    const says = isNew ? 'new' : JSON.stringify([main?.label, main?.where, main?.note, main?.without]);
+    const says = isNew ? 'new' : JSON.stringify([main?.label, main?.where, main?.note, main?.without, main?.also?.map((x) => x.label)]);
     if (says === said) return;
     said = says;
     setCreate(false);
     createBox.classList.toggle('is-new', isNew);
     createBox.classList.toggle('is-split', own);
+    createBox.classList.toggle('is-alone', own && !!main.alone);
+    createBox.classList.toggle('is-plain', own && !!(main.alone || main.plain));
     createBox.classList.toggle('is-quiet', own && !!main.report);   // (its last row goes: the button says it already)
-    moreBtn.hidden = !own;
+    moreBtn.hidden = !own || !!main.alone;
     mainBtn.querySelector('span').textContent = own ? main.label : isNew ? 'New' : 'Create';
     for (const k of ['aria-haspopup', 'aria-expanded']) own ? mainBtn.removeAttribute(k) : mainBtn.setAttribute(k, k === 'aria-expanded' ? 'false' : 'true');
     const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
     first.hidden = !own;
-    first.innerHTML = own ? createRow(main.ico || 'plus', main.label, main.where || '') : '';
+    first.innerHTML = own ? createRow(main.ico || (main.plain ? 'check' : 'plus'), main.label, main.where || '') : '';
+    createBox.querySelectorAll('[data-os-also]').forEach((n) => n.remove());
+    if (!isNew) for (const [n, x] of (main?.also || []).entries()) {
+      const row = Object.assign(document.createElement('button'), { type: 'button', innerHTML: createRow('plus', x.label, main.where || ''), onclick: () => (setCreate(false), main.also[n].act()) });
+      row.setAttribute('role', 'menuitem');
+      row.dataset.osAlso = '';
+      (createBox.querySelector('[data-os-also]:last-of-type') || first).after(row);
+    }
     const note = createBox.querySelector('[data-os-create-note]');
     note.hidden = !main?.note;
     note.textContent = main?.note || '';

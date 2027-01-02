@@ -201,4 +201,6 @@ export const MIGRATIONS = [
   '199_rules_and_stopped.sql',
   '200_eboard_by_position.sql',
   '201_team_dates.sql',
+  '202_undo_approve_and_ordered.sql',
+  '203_accept_finishes.sql',
 ];

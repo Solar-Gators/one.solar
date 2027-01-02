@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { auth } from './auth.js';
 import { clearLinkErrorFromHash } from './emailLink.js';
 import { startRouter, fetchAhead } from './router.js';
-import { APP, APPS, homePath } from './appMode.js';
+import { APP, APPS, homePath, inWorkbench } from './appMode.js';
 import { takeSettings } from './config.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
@@ -39,7 +39,7 @@ import { loadError } from './tryAgain.js';
 
 const app = document.getElementById('app');
 mountAppSwitcher({ supabase }); // ⊞ next to the logo, and the Ctrl/⌘ + K palette (finds requests, parts, sponsors…)
-installShortcuts({ skip: () => /^#\/projects(\/|$)/.test(location.hash) }); // C, /, J/K, Enter, ? (Projects has its own)
+installShortcuts({ skip: () => inWorkbench() }); // C, /, J/K, Enter, ? (Projects has its own)
 
 if (isConfigured) startErrorReporter(supabase, APP); // errors reach Admin → Diagnostics (046)
 

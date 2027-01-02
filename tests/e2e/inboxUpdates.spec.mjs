@@ -51,11 +51,10 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await quick.nth(4).click();
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.pm-table')).toContainText('Report template');
+  await expect(page).toHaveURL(/list\?quick=noowner$/);   // in the address, so a copied link shows the same
   await page.reload();
-  await expect(page.locator('.pm-table tbody tr')).toHaveCount(3);
-  await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(0);
-  await quick.nth(4).click();
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
+  await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveCount(1);
   await page.evaluate(() => { location.hash = '#/projects/all'; });
   await expect(page.locator('#app h1')).toHaveText(/Spaces/);
   await page.evaluate(() => { location.hash = '#/projects/p/VDR/list'; });
@@ -105,7 +104,7 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await open(page, '/projects/#/projects/p/VDR/overview', '.pm-acts');
   await expect(page.locator('.pm-act', { hasText: 'late' })).toContainText('oldest: Pack drawing');
   await page.locator('.pm-act', { hasText: 'late' }).click();
-  await expect(page).toHaveURL(/\/list$/);
+  await expect(page).toHaveURL(/\/list\?quick=late$/);
   await expect(page.locator('.pm-quick [aria-pressed="true"]')).toHaveText(/Late/);
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(1);
   await expect(page.locator('.pm-table')).toContainText('Pack drawing');
@@ -114,7 +113,8 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await open(page, '/projects/#/projects/p/VDR/overview', '.pm-upd');
   await expect(page.locator('.pm-upd')).toContainText('No updates yet');
   for (const [health, text] of [['On track', 'Started'], ['At risk', 'Waiting on a fuse']]) {
-    await page.locator('[data-post-update]').click();
+    await page.locator('.os-create-more').click();   // not due yet: under New item's arrow
+    await page.getByRole('menuitem', { name: 'Post update' }).click();
     const d = page.locator('dialog[open]');
     await d.getByText(health, { exact: true }).click();
     await d.getByRole('textbox', { name: 'What changed, and what do you need?' }).click();

@@ -10,7 +10,7 @@ import { auth } from '../../auth.js';
 import { askLimit, limitsReady } from '../../limitRows.js';
 import { progressOf } from '../../projects/core.js';
 import { todayISO } from '../../projects/schedule.js';
-import { needsDatabase, loadBase, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
+import { needsDatabase, loadBase, can, header, projectHref, personName, canCreateProjects, formDialog, peopleField, bindOrgPickers, attempt } from './kit.js';
 import { MAKE } from './car.js';
 import { updateChip, updateWords } from './updates.js';
 import { dateChip, divisionDot, face, loadDivisionColors, subsystemTile } from '../../../../shared/look.js';
@@ -50,14 +50,14 @@ export async function renderProjects(el, { config, rerender, reloadConfig }) {
     const lead = p.lead_id && personName(b, p.lead_id);
     // a Space without a subsystem has the icon its own name asks for
     const tile = subsystemTile(b.subsystemById.get(p.subsystem_id) || { name: p.name, division_id: divOf(p) });
-    const chips = [updateChip(p, latest[p.id]), pr.overdue && chip('events', `${pr.overdue} late`, 'red'), pr.blocked && chip('stop', `${pr.blocked} blocked`, 'red'),
+    const chips = [updateChip(p, latest[p.id], can(b, p.id, 'configure')), pr.overdue && chip('events', `${pr.overdue} late`, 'red'), pr.blocked && chip('stop', `${pr.blocked} blocked`, 'red'),
       pr.unassigned && (p.key === MAKE ? chip('me', `${pr.unassigned} without a builder`) : chip('me', `${pr.unassigned} free to take`)), pr.nextMs && `<span class="pm-with-ico pm-next-ms">${icon('flag', 13)}${dateChip(pr.nextMs, { what: 'Next milestone' })}</span>`].filter(Boolean).join('');
     return `<a class="card pm-project os-division-edge" href="${projectHref(p.key)}" data-project="${esc(p.key)}" data-division="${esc(divOf(p) || '')}">
       <div class="pm-project-top">${tile}<div><h3>${esc(p.name)}</h3><span class="muted small">${pr.total - pr.done} open${p.visibility === 'private' ? ' · Private' : ''}</span></div>${lead ? face(lead) : ''}</div>
       ${progressBar(pr)}${chips ? `<div class="pm-project-chips">${chips}</div>` : ''}${updateWords(p, latest[p.id])}</a>`;
   };
 
-  el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Spaces'), 'Every Space you can see. You can comment in all of them, and change the ones you work in.',
+  el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Spaces'), '',
     `${canCreateProjects() ? `${moreMenu([`<button type="button" id="new-program">${cycles.length ? 'Start a new car cycle' : 'Add car cycles'}</button>`,
       ...(auth.can('projects.manage') && limitsReady(config) ? ['<button type="button" data-limit="update_missing">When "Update missing" shows…</button>'] : [])])}` : ''}`)}
     ${cycles.length ? `<div class="pm-cycle-list"><span class="muted small">Car cycles</span>${cycles.map((g) => `<span class="pm-cycle-chip${g.id === now?.id ? ' is-now' : ''}" title="${esc(dates(g))}">${esc(g.name)}${g.id === now?.id ? ' <span class="pm-cycle-now">now</span>' : ''}
