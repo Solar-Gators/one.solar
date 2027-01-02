@@ -109,7 +109,7 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_questions_save(p jsonb)` → void · 036:1270 · needs `evals.write` · A CE's own questions use the same checks.
 - `eval_remove(eval uuid, note text)` → uuid · 174:348 · needs `evals.assign`
 - `eval_restore(deletion uuid)` → uuid · 174:376 · needs `evals.assign`
-- `eval_rule_check(type text)` → jsonb · 174:409 · needs `evals.types` / `evals.assign`
+- `eval_rule_check(type text)` → jsonb · 200:804 · needs `evals.types` / `evals.assign`
 - `eval_save(id uuid, p jsonb)` → uuid · 036:680 · The CE's eval: same as 028/030, but self-evals are changed only by their member, and an eval made from a self…
 - `eval_schedule_meeting(id uuid, at timestamptz, place text)` → void · 036:1053, changed later
 - `eval_self_save(id uuid, p jsonb)` → uuid · 036:890
@@ -128,8 +128,8 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 ## Helpers, only used inside the database (36)
 
 - `check_rubric(p jsonb)` → void · 036:403 · Forms: rating scales of 2 to 10 levels, with or without N/O
-- `eval_assigned_evaluators(type text, subject uuid)` → uuid[] · 054:89
-- `eval_chart_boxes(type text, user uuid)` → SETOF eval_chart · 054:78
+- `eval_assigned_evaluators(type text, subject uuid)` → uuid[] · 200:765
+- `eval_chart_boxes(type text, user uuid)` → SETOF eval_chart · 200:753
 - `eval_chart_feedback(type text, subject uuid)` → uuid[] · 054:113
 - `eval_chart_fill(s jsonb, type text)` → jsonb · 065:126 · 054's, keeping the "except" list when a chart rule is filled in, and pointing "leave out people whose positio…
 - `eval_check_inputs(s jsonb, new uuid[], old uuid[], by text, writer uuid)` → void · 054:228 · 036's input check. The limit applies to people someone adds: people already on the eval (e.g. added from the…
@@ -141,17 +141,17 @@ Triggers: eval_assignment_guard, eval_chart_inputs, eval_chart_inputs_notify, ev
 - `eval_clean_questions(p jsonb)` → jsonb · 036:1208
 - `eval_closed(e evals)` → bool · 174:32
 - `eval_default_settings()` → jsonb · 036:156
-- `eval_holders(roles text[])` → uuid[] · 054:69
+- `eval_holders(roles text[])` → uuid[] · 200:743
 - `eval_inputs_from(p jsonb)` → uuid[] · 036:630
 - `eval_is_subsystem_lead_of(lead uuid, member uuid, division text, subsystem text)` → bool · 115:92
 - `eval_latest_template(track text)` → uuid · 036:461
 - `eval_lbl(s jsonb, k text)` → text · 036:179
 - `eval_names(ids uuid[])` → text · 053:116
 - `eval_notify_inputs(eval uuid, old uuid[], new uuid[])` → void · 036:641
-- `eval_other_positions(type text, user uuid)` → text[] · 065:35
+- `eval_other_positions(type text, user uuid)` → text[] · 200:790
 - `eval_require_evaluator(s jsonb, type_name text)` → void · 065:109 · 036's, plus the "except" list (a permission rule checked the permission alone).
 - `eval_rule_except(rule jsonb)` → text[] · 065:26
-- `eval_rule_match(rule jsonb, user uuid)` → bool · 065:47 · {rule: "chart", value: <eval type id>, side: "subject" | "evaluator"}; eval_type_save fills value and side.
+- `eval_rule_match(rule jsonb, user uuid)` → bool · 200:714 · {rule: "chart", value: <eval type id>, side: "subject" | "evaluator"}; eval_type_save fills value and side.
 - `eval_seed_key(key text)` → text · 054:372 · A position may already exist under another key with the same name (e.g. a "Subsystem Lead" someone made in Ad…
 - `eval_self_visible(self uuid)` → bool · 031:39 · needs `evals.view` · Who sees a self-eval: the member always; once the CE's eval made from it is finished, also that CE, the lead…
 - `eval_slug(name text)` → text · 036:1084 · Setup (Set up Solar Evals): eval types and groups

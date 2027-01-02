@@ -1022,12 +1022,12 @@ export const api = {
 
   /** Everyone, each with `roles: [roleKey, ...]`. */
   async listProfiles() {
-    const res = await supabase.from('profiles').select('*, profile_roles(role)').order('full_name');
+    const res = await supabase.from('profiles').select('*, profile_roles(*)').order('full_name');
     if (res.error && /profile_roles/.test(res.error.message || '')) {
       // Before migration 008: one role per person.
       return unwrap(await supabase.from('profiles').select('*').order('full_name')).map((p) => ({ ...p, roles: [p.role] }));
     }
-    return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role) }));
+    return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role), board: (profile_roles || []).find((r) => r.role === 'eboard') }));
   },
 
   /** How many people signed up and wait to be accepted (for whoever can accept them). */

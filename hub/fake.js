@@ -99,7 +99,7 @@ export function createFakeClient(kind) {
     profiles: () => [{ full_name: 'Riley Tester', email: user.email, created_at: new Date(Date.now() - 2 * 864e5).toISOString() }],
     profile_roles: () => [{ role }],
     sgaa_alumni: () => (kind === 'alum' ? [{ status: 'alum' }] : []),
-    role_permissions: () => PERMS[role].map((permission) => ({ permission })),
+    role_permissions: () => PERMS[role].map((permission) => ({ role, permission })),
     org_divisions: () => [{ id: 'd1', name: 'Electrical' }, { id: 'd2', name: 'Mechanical' }],
     org_subsystems: () => firstWeek.subsystems.map((s) => ({ id: s.id, name: s.name, division_id: s.division === 'Electrical' ? 'd1' : 'd2' })),
     person_org: () => [],

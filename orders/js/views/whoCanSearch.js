@@ -8,7 +8,7 @@ import { auth } from '../auth.js';
 import { supabase } from '../supabase.js';
 import { esc, errorBox } from '../ui.js';
 import { addFinder, findBox } from '../findBox.js';
-import { abilities, whoCan, whatCan } from '../whoCan.js';
+import { abilities, whoCan, whatCan, throughPositions } from '../whoCan.js';
 import { requestFields } from '../formFields.js';
 import { ruleCondition } from './adminWorkflow.js';
 import { loadOrg } from './peopleOrg.js';
@@ -34,7 +34,7 @@ async function load(people) {
     supabase.from('requests').select('request_number, approval_plan').eq('status', 'Submitted').then((r) => (r.error ? null : r.data)),
   ]);
   const fields = requestFields(settings.form || {});
-  return { people: people.map((p) => ({ ...p, roles: p.roles || [] })), roles: auth.roles, permissions, grants, org, spaces: spaces || [], seesAllSpaces: Boolean(spaces) && auth.can('projects.manage'), waiting,
+  return { ...throughPositions({ people, grants, roles: auth.roles }), permissions, org, spaces: spaces || [], seesAllSpaces: Boolean(spaces) && auth.can('projects.manage'), waiting,
     rules: (settings.workflow?.rules || []).map((r) => ({ ...r, text: ruleCondition(r, fields) })) };
 }
 
@@ -105,7 +105,7 @@ function personAnswer(id) {
 function roleAnswer(key) {
   const role = data.roles.find((r) => r.key === key);
   if (!role) return '';
-  const people = data.people.filter((p) => (key === 'member' ? p.roles.some((r) => !['guest', 'alumni'].includes(r)) : p.roles.includes(key)));
+  const people = data.people.filter((p) => (key === 'member' ? p.roles.some((r) => !['guest', 'alumni'].includes(r)) : key === 'eboard' ? p.onBoard : p.roles.includes(key)));
   // someone who only has this role, in no subsystem and named in no rule: what the role by itself gives
   const nobody = { id: 'role', full_name: role.label, roles: [key] };
   const w = whatCan({ ...data, people: [nobody], rules: [], waiting: [] }, 'role');
@@ -113,6 +113,7 @@ function roleAnswer(key) {
     ${key === 'member' ? '' : peopleList(people.map((p) => ({ id: p.id, name: p.full_name || p.email, through: p.roles.filter((r) => r !== key && r !== 'member').map((r) => data.roles.find((x) => x.key === r)?.label || r) })))}
     ${w.groups.length ? abilityList(w.groups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, through: [] })) }))) : '<p class="muted">By itself it gives nothing beyond what everyone on the team can do.</p>'}
     ${teamPart(w.team)}
+    ${role.in_eboard && role.eboard_evals === false ? notesHtml(['Part of the E-board, but not for evaluations.']) : ''}
     ${key === 'subsystem_lead' ? notesHtml(['In Workbench, a lead also runs the Space of each subsystem they lead.']) : key === 'ce' ? notesHtml(['In Workbench, a Chief Engineer also runs the Spaces of their own division.']) : ''}`;
 }
 

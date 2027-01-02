@@ -48,10 +48,10 @@ id uuid pk, user_id uuid! → profiles, division_id uuid! → org_divisions, sub
 Read: `( SELECT is_member() AS is_member)`
 
 ### profile_roles
-user_id uuid pk → profiles, role text pk → roles
+user_id uuid pk → profiles, role text pk → roles, auto bool!, in_evals bool!
 
 Read: `((user_id = auth.uid()) OR ( SELECT is_member() AS is_member))`
-Triggers: ai_person_left, approver_stays, deleted_person_stays, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, pm_access_person_left, push_devices_leave, sgaa_alum_rejoined
+Triggers: ai_person_left, approver_stays, deleted_person_stays, eboard_follows, guest_role_alone, gw_person_left, link_on_team_role, log_unlogged_role_change, person_lead_settle, pm_access_person_left, push_devices_leave, sgaa_alum_rejoined
 
 ### profiles
 id uuid pk, email text!, full_name text!, created_at timestamptz!, notify_email bool!, notify_teams bool!, notify_events jsonb!, accepted_at timestamptz, accepted_by_name text!, deleted_at timestamptz, notify_push bool!, push_asked bool!
@@ -82,7 +82,7 @@ Read: `true`
 Triggers: guest_no_permissions
 
 ### roles
-key text pk, label text!, sort int!
+key text pk, label text!, sort int!, in_eboard bool!, eboard_evals bool!
 
 Read: `true`
 Triggers: eval_assignments_cleanup, eval_chart_role_gone, guest_role_kept
@@ -97,14 +97,16 @@ id bigint pk, key text!, value jsonb!, changed_by uuid → profiles, changed_by_
 
 Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( SELECT sees_finances() AS sees_finances)) AND ((key <> 'accounts'::text) OR ( SELECT ha…`
 
-## Functions the website calls (56)
+## Functions the website calls (60)
 
 - `accept_member(user uuid)` → void · 118:82
 - `clear_removed_flag(email text)` → void · 035:266 · needs `users.manage`
 - `create_role(label text)` → text · 035:90 · needs `roles.edit` · Custom roles (e.g. "Subsystem Lead", "Faculty Advisor"). Returns the new key.
 - `deactivate_person(user uuid, note text)` → void · 044:154 · needs `users.manage`
 - `decline_guest(user uuid, note text)` → void · 044:333 · needs `people.accept`
-- `delete_role(key text)` → void · 035:134 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
+- `delete_role(key text)` → void · 200:342 · needs `roles.edit` · Built-in roles can't be deleted. People left with no role become Members.
+- `eboard_given(user uuid, roles text[])` → text[] · 200:84
+- `eboard_would(role text, on bool)` → uuid[] · 200:110
 - `finish_season_people()` → text[] · 107:408 · needs `seasons.manage`
 - `hand_over_list(user uuid)` → jsonb · 150:229 · needs `users.manage`
 - `hand_over_mine(id uuid)` → TABLE(kind text, id uuid) · 150:547
@@ -112,7 +114,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `hand_over_role_now(role text, sub uuid, to uuid)` → void · 116:228
 - `hand_over_save(id uuid, user uuid, lines jsonb)` → jsonb · 150:350 · needs `sponsors.edit`
 - `hand_over_undo(id uuid)` → jsonb · 150:452
-- `has_permission(permission text)` → bool · 096:12
+- `has_permission(permission text)` → bool · 200:252
 - `is_member(user uuid)` → bool · 044:24
 - `limit_rules()` → jsonb · 199:36
 - `limits_check(p jsonb)` → void · 199:41 · needs `settings.edit` / `finances.edit` / `inventory.manage` / `request.order` / `workflow.edit` / `projects.manage` / `people.subsystems` / `users.manage` / `site.admin`
@@ -129,19 +131,21 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `org_subsystem_icon(id uuid, icon text)` → void · 165:46 · needs `inventory.manage` / `settings.edit`
 - `person_org_fill_from_evals()` → int · 057:76 · needs `users.manage`
 - `person_save(user uuid, roles text[], items jsonb)` → void · 146:598
-- `reactivate_person(user uuid, roles text[])` → void · 044:196 · needs `users.manage`
+- `reactivate_person(user uuid, roles text[])` → void · 200:310 · needs `users.manage`
 - `remove_person(user_id uuid, note text)` → void · 142:171 · needs `users.manage` · Same as 044, except: only once.
 - `rename_role(key text, label text)` → void · 035:117 · needs `roles.edit`
 - `restore_settings_version(id bigint)` → void · 191:162 · Put a saved version back. Uses the same checks as a normal save.
 - `role_change_problem(role text)` → text · 115:267
+- `role_gives(all bool, permission text)` → bool · 200:35
 - `role_notes_left(role text, sub uuid)` → int · 116:118
 - `role_notes_of(role text, sub uuid)` → jsonb · 116:154
 - `save_role_note(role text, sub uuid, note jsonb, seen timestamptz)` → void · 116:186
 - `set_permission_matrix(matrix jsonb)` → void · 035:182 · needs `roles.edit` · Save the whole grid at once: { "ce": ["request.review", ...], "treasurer": [...] }. All roles change together…
 - `set_person_org(user uuid, items jsonb)` → void · 118:94 · 056's, with the check on leads
+- `set_role_eboard(role text, on bool, people uuid[])` → void · 200:143 · needs `roles.edit`
 - `set_role_permissions(role text, permissions text[])` → void · 035:153 · needs `roles.edit` · Permission grid saves: same as 005, now also recorded in the settings history.
 - `set_user_role(user_id uuid, role text)` → void · 008:128 · Older single-role call, kept for compatibility: sets exactly one role.
-- `set_user_roles(user_id uuid, roles text[])` → void · 116:273 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
+- `set_user_roles(user_id uuid, roles text[])` → void · 200:293 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `settings_before_update(at timestamptz, update text)` → bool · 191:81
 - `settings_over(now jsonb, old jsonb)` → jsonb · 191:75
 - `settings_version_change(id bigint)` → jsonb · 191:149
@@ -156,17 +160,20 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `waiting_people()` → TABLE(id uuid, full_name text, email text, created_at times… · 052:964 · needs `people.accept` · The team's "waiting to join" list (home screen, 043/044) leaves out people asking to join as an alum (or who…
 - `waiting_removed_before()` → SETOF uuid · 160:9 · needs `people.accept`
 
-## Helpers, only used inside the database (67)
+## Helpers, only used inside the database (70)
 
 - `accept_member_044(user uuid)` → void · 044:309 · needs `people.accept`
 - `assert_someone_can_manage_users()` → void · 035:44 · Refuse a change that would leave nobody able to manage users.
 - `clean_person_name(name text)` → text · 142:207
+- `eboard_hidden(roles jsonb)` → jsonb · 200:101
+- `eboard_record()` → void · 200:127
+- `eboard_settle(user uuid)` → void · 200:41
 - `first_last_key(name text)` → text · 012:29 · "austin j stang" → "austin stang"
 - `former_members_blocked()` → bool · 044:111
 - `hand_over_builds(type uuid, to uuid)` → bool · 150:190
 - `hand_over_eval_words(e evals)` → bool · 150:116
 - `hand_over_lines(user uuid)` → TABLE(kind text, id uuid, space uuid, code text, title text… · 174:471 · needs `sponsors.edit` / `evals.assign` / `request.review` / `request.order` / `settings.edit`
-- `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 115:487
+- `hand_over_role_now_109(role text, sub uuid, to uuid)` → void · 200:401
 - `hand_over_stamp(kind text, id uuid)` → text · 150:318
 - `hand_over_suggest(user uuid, kind text, space uuid, sub uuid)` → jsonb · 150:211
 - `hand_over_takes(kind text, space uuid, to uuid)` → bool · 150:198
@@ -200,17 +207,17 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `record_permissions_snapshot()` → void · 008:253
 - `require_permission(permission text)` → void · 001:239
 - `role_change_problem_for(by uuid, role text)` → text · 115:244
-- `role_holders()` → TABLE(user_id uuid, role text, sub uuid) · 116:57
-- `role_is_privileged(role text)` → bool · 077:26 · Only Admins hand out positions that can run the site.
-- `role_move_problem(by uuid, role text, from uuid, to uuid)` → text · 115:275
+- `role_holders()` → TABLE(user_id uuid, role text, sub uuid) · 200:372
+- `role_is_privileged(role text)` → bool · 200:206 · Only Admins hand out positions that can run the site.
+- `role_move_problem(by uuid, role text, from uuid, to uuid)` → text · 200:386
 - `role_note_handed(user uuid, role text, sub uuid, season text)` → void · 116:84
 - `role_note_label(role text, sub uuid)` → text · 116:75
 - `role_note_open(role text, sub uuid)` → bigint · 116:94
 - `role_note_positions()` → TABLE(role text, sub uuid) · 116:46
 - `role_notes_reader()` → bool · 116:70
 - `role_notes_tell(user uuid, had text[])` → void · 116:103
-- `role_permission_list(role text)` → text[] · 042:20
-- `roles_of(user uuid)` → text[] · 042:85
+- `role_permission_list(role text)` → text[] · 200:196
+- `roles_of(user uuid)` → text[] · 200:178
 - `season_apply_people(change bigint, season text)` → text[] · 116:247
 - `season_apply_people_109(change bigint, season text)` → text[] · 128:213
 - `season_apply_people_115(change bigint, season text)` → text[] · 115:734
@@ -220,15 +227,16 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `set_sign_in_blocked(user uuid, blocked bool)` → void · 044:119
 - `set_user_roles_044(user_id uuid, roles text[])` → void · 044:226 · needs `users.manage` · Give someone exactly these roles (empty = Member). You can change your own.
 - `settings_rule_without_category()` → text · 191:129
-- `user_has_permission(user uuid, permission text)` → bool · 096:24
-- `users_with_permission(permission text)` → uuid[] · 096:39
+- `user_has_permission(user uuid, permission text)` → bool · 200:266
+- `users_with_permission(permission text)` → uuid[] · 200:279
 - `validate_ledger_settings(value jsonb)` → void · 025:51, changed later
 - `validate_onesolar_settings(value jsonb)` → void · 029:15, changed later
 - `validate_sign_in_page_settings(p jsonb)` → void · 188:19
 
-## Trigger functions (19)
+## Trigger functions (20)
 
 - `deleted_person_stays` · 142:108
+- `eboard_follows` · 200:62
 - `guard_sign_up_domains` · 044:135 · Only an Admin changes who can sign up (043) or whether former members can sign in.
 - `guest_no_permissions` · 044:68
 - `guest_role_alone` · 044:41 · Guest and Former member are each only ever on their own: a team role replaces either; Former member replaces…
@@ -236,7 +244,7 @@ Read: `(( SELECT is_member() AS is_member) AND ((key <> 'workflow'::text) OR ( S
 - `handle_new_user` · 142:251 · 052, and 142: a name is cut to 80 letters.
 - `link_after_profile_change` · 012:123 · Someone signs up or fixes their name: pick up their old requests.
 - `link_on_team_role` · 048:159 · Someone gets a team role (accepted, reactivated, or given one by an Admin): link their requests.
-- `log_unlogged_role_change` · 042:110
+- `log_unlogged_role_change` · 200:224
 - `org_names_now` · 146:424
 - `org_subsystem_orders` · 154:24 · 146's; new: a Chief Engineer's rename.
 - `org_subsystem_renamed` · 099:573

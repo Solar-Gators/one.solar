@@ -113,8 +113,8 @@ await test('sponsors: not watching any more, not allowed any more, deleted', asy
   await then(news);
   await then(news, q('delete from sponsor_watchers where card_id = $1', c), /don't watch/);
   c = await card();
-  await then(news, q(`update profile_roles set role = 'guest' where user_id = $1`, chief), /can't see sponsors/);
-  await db.query(`update profile_roles set role = 'ce' where user_id = $1`, [chief]);
+  await then(news, q(`update profile_roles set role = 'guest' where user_id = $1 and not auto`, chief), /can't see sponsors/);
+  await db.query(`update profile_roles set role = 'ce' where user_id = $1 and not auto`, [chief]);
   await then(news, q('delete from sponsor_cards where id = $1', c), /sponsor was deleted/);
 });
 

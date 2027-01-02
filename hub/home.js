@@ -31,6 +31,7 @@ import { appUrl, isLocal, signInUrl, rememberBrand, registerServiceWorker } from
 
 registerServiceWorker(); // the installable app (manifest.webmanifest, sw.js) opens here
 import { renderAccount, syncLogo, roleLabelOf } from '../shared/account-menu.js';
+import { permissionsOf } from '../shared/positions.js';
 import { ask, askText } from '../shared/ask.js';
 import { touched } from '../shared/half-filled.js';
 import { safeHref, mountPalette } from '../shared/app-switcher.js';
@@ -130,7 +131,7 @@ async function loadMe() {
   const leading = loadLed();   // beside the questions below: no step more
   const [{ data: profile }, { data: roles, error: noRoles }] = await Promise.all([
     sb.from('profiles').select('full_name, email, created_at, accepted_at').eq('id', me.user.id).maybeSingle(),
-    sb.from('profile_roles').select('role').eq('user_id', me.user.id),
+    sb.from('profile_roles').select('*').eq('user_id', me.user.id),
   ]);
   me.name = profile?.full_name || me.user.email || '';
   if (noRoles) return void (me.failed = true);
@@ -146,11 +147,11 @@ async function loadMe() {
     me.alum = a?.status || null;   // 'alum', 'pending' (signed up on "Join as an alum") or 'declined'
   }
   const [{ data: perms, error: noPerms }, { data: labels }] = await Promise.all([
-    sb.from('role_permissions').select('permission').in('role', me.roles.some((r) => r !== 'guest' && r !== 'alumni') ? [...me.roles, 'member'] : me.roles),   // 096: everyone on the team has Member's
-    sb.from('roles').select('key, label, sort').in('key', me.roles),
+    sb.from('role_permissions').select('role, permission').in('role', me.roles.some((r) => r !== 'guest' && r !== 'alumni') ? [...me.roles, 'member'] : me.roles),   // 096: everyone on the team has Member's
+    sb.from('roles').select('*').in('key', me.roles),
   ]);
   if (noPerms) return void (me.failed = true);
-  me.perms = new Set((perms || []).map((p) => p.permission));
+  me.perms = permissionsOf(roles?.length ? roles : [{ role: 'guest' }], perms || []);
   me.roleLabel = roleLabelOf(me.roles, labels);   // same order as the other apps
   await Promise.all([loadWaiting(), loadInbox(), loadToday(), loadFirstWeek(), leading]);
   if (!me.guest) keepTrips(openTrips).then(drawTrip);

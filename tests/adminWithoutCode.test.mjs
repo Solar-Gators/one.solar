@@ -36,6 +36,12 @@ await test("a first week: the team's text, else the standard one, under the name
   for (const role of ['member', 'ce', 'treasurer', 'admin', 'subsystem_lead']) assert.equal(toKeep(toWrite(standardFirstWeek(role), url), ROOT), standardFirstWeek(role), role);
   assert.ok(!/javascript:/.test(firstWeekHTML(['camera'], { saved: { camera: '[x]({javascript:alert(1)}) [y](javascript:alert(1))' }, roles: ROLES, url }).replace(/>[^<]*</g, '><')));
 });
+await test('a first week: what the E-board does is under the position that brought it along', () => {
+  const html = (mine, tick) => firstWeekHTML(mine, { saved: { eboard: '- Board job', camera: '- Own job' }, roles: [...ROLES, { key: 'eboard', label: 'E-board' }].map((r) => ({ ...r, in_eboard: tick && r.key === 'camera' })), url });
+  assert.match(html(['camera', 'eboard'], true), /<h3>Photographer<\/h3><ul><li>Own job<\/li><li>Board job<\/li><\/ul>$/);
+  assert.match(html(['camera', 'eboard'], false), /<h3>E-board<\/h3>/);
+  assert.ok(!html(['camera'], true).includes('Board job'));
+});
 await test('a first week: empty and the standard text keep nothing', () => {
   for (const t of ['', '  ', toWrite(standardFirstWeek('ce'), undefined)]) assert.deepEqual(withFirstWeek({ ce: 'x' }, 'ce', t, ROLES), {});
   assert.equal(firstWeekOf('ce', { ce: ' ' }), standardFirstWeek('ce'));
