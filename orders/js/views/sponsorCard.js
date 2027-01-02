@@ -279,7 +279,7 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
   };
   /** The sponsors this one could be under another name ("Digikey" and "Digikey Parts Distributor"). */
   const sameAs = [...groups].filter(([k]) => k !== myKey).map(([, list]) => list[0]).sort((a, b) => a.name.localeCompare(b.name))
-    .map((c) => ({ value: c.id, label: c.name, hint: groups.get(sponsorKey(c)).map(whenOf).join(', ') }));
+    .map((c) => ({ value: c.id, label: c.name, html: companyName(c.name), hint: groups.get(sponsorKey(c)).map(whenOf).join(', ') }));
   el.innerHTML = `
     ${takeFlash()}
     <p class="sp-crumb muted"><a href="#/sponsors">Sponsors</a> / ${esc(card.name)}</p>
