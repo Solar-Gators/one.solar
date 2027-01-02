@@ -222,7 +222,8 @@ test('day-03: Orders home starts with what to fix, then what is moving and who h
   // the whole row opens the request beside the list; the button does its own thing
   await line(page, 'Isolation tester leads').click({ position: { x: 400, y: 12 } });
   await expect(page.locator('aside.peek [data-peek-full]')).toHaveAttribute('href', /requests\/SG27-803$/);
-  await open(page, '/orders/#/home', '[data-next]');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside.peek')).toHaveCount(0);
   await card(page).getByRole('link', { name: 'Fix and send again' }).click();
   await expect(page).toHaveURL(/requests\/SG27-802\/edit$/);
   expect(problems).toEqual([]);
