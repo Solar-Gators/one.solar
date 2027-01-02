@@ -22,16 +22,13 @@ export async function renderTemplates(el, { config, rerender }) {
   const configurable = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'configure'));
 
   el.innerHTML = `${takeFlash()}${header(appTitle('projects', 'Templates'), 'Reusable Space set-ups. A new Space starts from one; a running Space can take parts of one.',
-    `${configurable.length ? '<button type="button" class="btn" id="tpl-new">Save a Space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
+    `${configurable.length ? '<button type="button" class="btn" id="tpl-new" data-main="Save a Space as a template">Save a Space as a template</button>' : ''}<input type="file" id="tpl-import" accept=".json,application/json" hidden>
      ${moreMenu(['<button type="button" id="tpl-import-pick">Import a file…</button>'])}`)}
     <div class="pm-project-grid">${templates.map((t) => `<section class="card pm-template" data-template="${esc(t.id)}">
       <h3>${esc(t.name)}</h3><p>${esc(t.description || 'No description.')}</p>
       <p class="muted small">Version ${t.version}${t.created_by ? ` · by ${esc(personName(b, t.created_by))}` : ' · built in'} · changed ${esc(fmtDate(t.updated_at))}</p>
-      <div class="card-actions"><button type="button" class="btn btn-sm" data-use>New Space</button>
-        ${configurable.length ? '<button type="button" class="btn btn-sm" data-apply>Apply to a Space…</button>' : ''}
-        <button type="button" class="btn btn-sm" data-export>Export</button>
-        ${mine(t) ? '<button type="button" class="btn btn-sm btn-ghost" data-edit>Edit</button>' : ''}</div></section>`).join('')}</div>
-    <p class="hint">A template is a checked document, not code: importing one can't run anything, and a broken one is refused before it's saved.</p>`;
+      <div class="card-actions">${configurable.length ? '<button type="button" class="btn btn-sm" data-apply>Use in a Space…</button>' : ''}
+        ${moreMenu(['<button type="button" data-use>New Space</button>', '<button type="button" data-export>Export</button>', mine(t) && '<button type="button" data-edit>Edit</button>'], `More with ${t.name}`)}</div></section>`).join('')}</div>`;
 
   const byId = (node) => templates.find((t) => t.id === node.closest('[data-template]').dataset.template);
   el.addEventListener('click', async (e) => {
@@ -67,7 +64,7 @@ export async function renderTemplates(el, { config, rerender }) {
         body: `<div class="field"><label for="te-name">Name</label><input id="te-name" name="name" type="text" maxlength="80" required value="${esc(tpl.name)}"></div>
           <div class="field"><label for="te-desc">What it's for</label><textarea id="te-desc" name="description" rows="2">${esc(tpl.description)}</textarea></div>
           ${configurable.length ? `<div class="field"><label for="te-from">Replace its contents with a Space's current set-up</label><select id="te-from" name="from"><option value="">Keep as it is</option>${configurable.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
-            <div class="hint">Spaces already made from this template don't change. To bring the update into one, use "Apply to a Space…".</div></div>` : ''}
+            <div class="hint">Spaces already made from this template don't change. To bring the update into one, use "Use in a Space…".</div></div>` : ''}
           <label class="pm-check"><input type="checkbox" name="archived"> Archive this template (Spaces made from it are untouched)</label>`,
         onSubmit: (f) => pm.saveTemplate(tpl.id, { name: f.elements.name.value.trim(), description: f.elements.description.value, version: tpl.version,
           ...(f.elements.from?.value ? { from_project: f.elements.from.value } : {}), ...(f.elements.archived.checked ? { archived: true } : {}) }) });

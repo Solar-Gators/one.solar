@@ -838,6 +838,7 @@ test.describe('projects', () => {
 
     await open(page, '/projects/#/projects/templates', '.pm-template');
     await expect(page.locator('.pm-template', { hasText: 'Battery design process' })).toBeVisible();
+    await page.locator('.pm-template', { hasText: 'Battery design process' }).locator('summary').click();
     await page.locator('.pm-template', { hasText: 'Battery design process' }).locator('[data-use]').click();
     await dialog(page).locator('#np-name').fill('Battery v2');
     await dialog(page).locator('#np-key').fill('BAT2');

@@ -328,8 +328,7 @@ Nothing is saved until Save. "Try it" shows which items match without doing anyt
 that fails is logged and never stops what the person was doing; rules can set each other off at most three deep; a
 rule that runs 60 times in a minute is paused; a timed rule runs once per item per date.
 
-**Templates** (top menu → More, and Settings → *Templates*): the whole set-up as one checked document. *New Space* starts
-from one. *Apply to a Space* brings chosen parts into a running Space after a preview of exactly what would be
+**Templates** (top menu → More, and Settings → *Templates*): the whole set-up as one checked document. *Use in a Space…* brings chosen parts into a running Space after a preview of exactly what would be
 added or updated; it matches by name, never removes anything and never touches existing items. Templates can be
 exported and imported as a file; an imported file is tried on a scratch Space that is thrown away, and refused whole
 if any part is wrong. Four come built in: *Simple board*, *Engineering design*, *Manufacturing* and *Build (3D prints)*.
