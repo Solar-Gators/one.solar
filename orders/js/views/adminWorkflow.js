@@ -13,6 +13,7 @@ import { esc, isDeleted, errorBox, setFlash, takeFlash, fmtMoney, fmtDateTime } 
 import { requestFields, fieldOptions, CONDITION_OPS, describeCondition } from '../formFields.js';
 import { RULE_TYPES, EVENTS, PLACEHOLDERS, PUSH_TEXTS, workflowSettings } from '../workflow.js';
 import { buttonOf, fill, messageText, pushSampleOf, sampleOf } from '../messageSamples.js';
+import { undoSeconds } from '../undoStep.js';
 import { adminHeader, about } from './admin.js';
 import { guardLeaving } from '../leaveGuard.js';
 import { ask } from '../../../shared/ask.js';
@@ -304,6 +305,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     enabled: !!saved.enabled,
     siteUrl: saved.siteUrl || appUrl('orders/'),
     approvalDelayMinutes: saved.approvalDelayMinutes ?? 30,
+    ...(saved.undoSeconds === undefined && Number(config.schemaVersion) < 200 ? {} : { undoSeconds: undoSeconds(config) }),
     events: structuredClone(saved.events || {}),
     templates: structuredClone(saved.templates || {}),
     // Push notifications (189). Only once the database has them: saving must not bring the setting to an older one.
@@ -426,6 +428,8 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
         setRow({ id: 'n-delay', name: 'Wait before "needs your approval"', line: '0 sends it right away',
           help: 'Skipped if the request is handled before then (e.g. a CE approving their own order).',
           control: `<input type="number" id="n-delay" min="0" max="1440" step="1" value="${esc(state.approvalDelayMinutes)}" aria-describedby="n-delay-line"> <span class="muted">minutes</span>` }),
+        ...('undoSeconds' in state ? [setRow({ id: 'n-undo', name: 'Undo after Approve and Mark as Ordered', line: 'The messages about it wait this long. 0: no Undo',
+          control: `<input type="number" id="n-undo" min="0" max="60" step="1" value="${esc(state.undoSeconds)}" aria-describedby="n-undo-line"> <span class="muted">seconds</span>` })] : []),
         setRow({ id: 'n-site', name: 'Website address', line: 'Where the links in messages go',
           control: `<input type="url" id="n-site" value="${esc(state.siteUrl)}" placeholder="https://one.ufsolargators.org/orders/" aria-describedby="n-site-line">` }),
         about(`<p>Delayed messages go out the next time the sender runs, so it should be scheduled to run every 5–10 minutes in Supabase (Integrations → Cron).</p>
@@ -500,6 +504,9 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
       markDirty();
     } else if (t.id === 'n-delay') {
       state.approvalDelayMinutes = Math.max(0, Math.min(1440, Math.round(Number(t.value) || 0)));
+      markDirty();
+    } else if (t.id === 'n-undo') {
+      state.undoSeconds = Math.max(0, Math.min(60, Math.round(Number(t.value) || 0)));
       markDirty();
     } else if (t.dataset.p && editing) {
       const texts = { title: pushText(editing, 'title'), body: pushText(editing, 'body'), [t.dataset.p]: t.value };

@@ -1,0 +1,48 @@
+/**
+ * Undo after Approve and Mark as Ordered, for who just did it. The database decides (undo_request_step): only while nobody was told and nothing
+ * else happened to the request. How long is a setting (Admin → Notifications); the messages about it wait that long.
+ */
+import { supabase } from './supabase.js';
+import { deliver, unwrap } from './api.js';
+import { toast } from '../../shared/toast.js';
+
+/** How long Undo is offered, in seconds. 0: not at all. */
+export function undoSeconds(config) {
+  if (Number(config.schemaVersion) < 200) return 0;
+  const n = config.notifications?.undoSeconds;
+  return n === undefined || !/^\d{1,4}$/.test(String(n)) ? 10 : Math.min(60, Number(n));
+}
+
+/** What this person's last click did that can still be undone: [{ id, number }]. */
+export const undoable = async () => unwrap(await supabase.rpc('my_request_undos'));
+
+/**
+ * Call it right before the change; then give what it returns to setFlash() or toast(). It works out how much time is left when the message shows.
+ * done: [{ id, number }], may be filled in later. draw(): the page again.
+ */
+export function undoOf(done, config, draw) {
+  const seconds = undoSeconds(config);
+  const end = Date.now() + (seconds + 3) * 1000;   // the database waits a little longer, so a click in the last moment still counts
+  return () => {
+    // their messages wait until then: ask the sender again (with the page closed its own clock does it)
+    if (seconds && done.length) setTimeout(deliver, Math.max(0, end - Date.now()) + 3000);
+    const left = Math.min(seconds * 1000, end - Date.now());
+    return seconds && done.length && left > 1000 ? { undo: () => undoSteps(done, draw), undoFor: left } : {};
+  };
+}
+
+const AGAIN = { Submitted: 'waits for approval again', Approved: 'is still to be ordered' };
+async function undoSteps(done, draw) {
+  const back = new Map(), failed = [];
+  for (const r of done) {
+    try {
+      const to = unwrap(await supabase.rpc('undo_request_step', { p_id: r.id }));
+      back.set(to, [...(back.get(to) || []), r.number]);
+    } catch (err) {
+      failed.push(done.length > 1 ? `${r.number}: ${err.message}` : err.message);
+    }
+  }
+  await draw();
+  const words = [...back].map(([to, numbers]) => `${numbers.sort().join(', ')} ${numbers.length > 1 ? AGAIN[to]?.replace('waits', 'wait').replace('is ', 'are ') : AGAIN[to]}.`);
+  toast([words.length && `Undone: ${words.join(' ')}`, ...failed].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
+}

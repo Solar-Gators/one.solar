@@ -2619,6 +2619,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_request_undos": {
+  "args": "",
+  "returns": "TABLE(id uuid, number text)",
+  "anon": false
+ },
  "my_role_notes": {
   "args": "",
   "returns": "jsonb",
@@ -4102,6 +4107,11 @@
  "undo_received": {
   "args": "p_id uuid",
   "returns": "integer",
+  "anon": false
+ },
+ "undo_request_step": {
+  "args": "p_id uuid",
+  "returns": "text",
   "anon": false
  },
  "update_item_costs": {

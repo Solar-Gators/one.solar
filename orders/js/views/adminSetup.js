@@ -469,7 +469,7 @@ const PART = {
   requestIdPrefix: 'request ID prefix', allowedEmailDomains: 'allowed email domains', statuses: 'status labels & colors',
   showDefaultPriority: 'default priority display', requests: 'Requests list', approvals: 'Approvals list',
   treasurerToOrder: 'Treasurer "To order" list', treasurerOrdered: 'Treasurer "On the way" list',
-  approvalDelayMinutes: 'wait before sending "needs your approval"', logo: 'logo', logoMail: 'logo in messages', push: 'push notifications', pushTexts: 'push wording', accent: 'accent color', optionColors: 'dropdown colors',
+  approvalDelayMinutes: 'wait before sending "needs your approval"', undoSeconds: 'undo after Approve and Mark as Ordered', logo: 'logo', logoMail: 'logo in messages', push: 'push notifications', pushTexts: 'push wording', accent: 'accent color', optionColors: 'dropdown colors',
   announcement: 'announcement banner', intros: 'page intros', helpText: 'help page', signInMessage: 'sign-in message', signIn: 'sign-in page', season: 'season', seasonPrefix: 'request numbers', heading: 'big line',
   ...Object.fromEntries(Object.entries(LIMITS).map(([k, l]) => [k, l.name])),
 };
