@@ -4,13 +4,14 @@
  * every list go through the same row-level security as the rest of Projects, so a shared dashboard shows each
  * person only their projects. Progress is shown three ways, and each number says how it was worked out.
  */
-import { esc, fmtDate, fmtDateTime, about } from '../../ui.js';
+import { esc, fmtDate, fmtDateTime, about, moreMenu } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { progressOf, workload, PRIORITIES, relDay, saidOf } from '../../projects/core.js';
 import { schedule, toDay, toISO, todayISO } from '../../projects/schedule.js';
 import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, personName, avatar, formDialog, toast, dueChip, statusChip, filterOf, spaceLink, typeBadge } from './kit.js';
 import { progressBar } from './projects.js';
 import { fromAddress } from './list.js';
+import { peekItems } from './project.js';
 import { from } from '../../wayBack.js';
 import { viewWork } from './quickFilters.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
@@ -37,6 +38,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const tab = ['schedule', 'workload', 'review'].includes(params.id) ? params.id : 'board';
   const b = await loadBase();
   carsAt(b, 'team');
+  peekItems(el, { config, params, rerender }, `#/projects/dashboards${tab === 'board' ? '' : `/${tab}`}`);   // an item opens beside the list
   const views = viewsFor(await loadViews(), 'dashboard', null);
   if (st.view === undefined) applyView(pickView(views, null, b.me));
   const current = views.find((v) => v.id === st.view) || null;
@@ -60,16 +62,16 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const to = (q, label, cls = '', how = '') => `<a class="${cls}" href="${esc(listHref(q))}"${from('Dashboards')}${how ? ` title="${esc(how)}"` : ''}>${label}</a>`;
   const ownerOf = (i) => (b.people.some((p) => p.id === i.owner_id) ? i.owner_id : '');   // someone who left counts as no owner, like in the list
   const none = (text) => `<p class="muted">${esc(text)}</p>`;
-  const scopeBar = `<div class="pm-filters"><select data-scope="program" aria-label="Car cycle"><option value="">${cyclesOf(b).length > 1 ? 'The car chosen above' : 'Every car cycle'}</option>${cyclesOf(b).map((g) => `<option value="${esc(g.id)}" ${sc.program === g.id ? 'selected' : ''}>${esc(g.name)}${g.vehicle ? ` (${esc(g.vehicle)})` : ''}</option>`).join('')}</select>
+  const scopeBar = (more = '') => `<div class="pm-filters"><select data-scope="program" aria-label="Car cycle"><option value="">${cyclesOf(b).length > 1 ? 'The car chosen above' : 'Every car cycle'}</option>${cyclesOf(b).map((g) => `<option value="${esc(g.id)}" ${sc.program === g.id ? 'selected' : ''}>${esc(g.name)}${g.vehicle ? ` (${esc(g.vehicle)})` : ''}</option>`).join('')}</select>
     <select data-scope="project" aria-label="Space"><option value="">Every Space</option>${b.projects.filter((p) => !p.archived_at).map((p) => `<option value="${esc(p.id)}" ${sc.project === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-    <select data-scope="division" aria-label="CE division"><option value="">Every CE division</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}" ${sc.division === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></div>`;
-  const tabs = `<nav class="pm-tabs" aria-label="Dashboards"><div class="pm-tabs-row">${[['', 'Dashboard'], ['schedule', 'On schedule?'], ['workload', 'Workload'], ['review', 'Weekly review']].map(([k, l]) => `<a href="#/projects/dashboards${k ? `/${k}` : ''}" ${(k || 'board') === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div></nav>`;
+    <select data-scope="division" aria-label="CE division"><option value="">Every CE division</option>${b.divisions.filter((d) => !d.archived_at).map((d) => `<option value="${esc(d.id)}" ${sc.division === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select>${more}</div>`;
+  const tabs = `<nav class="pm-tabs" aria-label="Dashboards"><div class="pm-tabs-row">${[['review', 'Weekly review'], ['', 'Dashboard'], ['schedule', 'On schedule?'], ['workload', 'Workload']].map(([k, l]) => `<a href="#/projects/dashboards${k ? `/${k}` : ''}" ${(k || 'board') === tab ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</div></nav>`;
   const bindScope = () => (bindCycleSwitch(el, b, rerender), el.querySelectorAll('[data-scope]')).forEach((n) => (n.onchange = () => ((st.config = { ...st.config, scope: { ...sc, [n.dataset.scope]: n.value || undefined } }), (st.dirty = true), rerender())));
 
   if (tab === 'schedule') {
     const updates = await pm.latestUpdates().catch(() => ({}));
     const answer = judgeSpaces(projects.map((p) => ({ space: p, items: items.filter((i) => i.project_id === p.id), milestones: items.filter((i) => i.project_id === p.id && isMs(i)), update: updates[p.id] })), today);
-    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), 'Is the car on schedule? Worked out from the milestones in each Space.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${scheduleHtml(b, { ...answer, reached: new Map(projects.map((p) => [p.id, progressOf(groups.filter((g) => g.project_id === p.id)).byMilestones])) })}`;
+    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), '', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar()}${scheduleHtml(b, { ...answer, reached: new Map(projects.map((p) => [p.id, progressOf(groups.filter((g) => g.project_id === p.id)).byMilestones])) })}`;
     return bindScope();
   }
 
@@ -84,7 +86,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const bySub = new Map();
     for (const i of items) bySub.set(i.subsystem_id || i.division_id || '', (bySub.get(i.subsystem_id || i.division_id || '') || 0) + (Number(i.estimate_hours) || 0));
     const most = Math.max(1, ...bySub.values());
-    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), 'How the work is spread across people. Nobody has to track time: this counts open items and their due dates.', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar}${squaresHtml(b, { items, ownerOf, org, to, today })}
+    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), '', cycleSwitch(b))}${otherCarNote(b)}${tabs}${scopeBar()}${squaresHtml(b, { items, ownerOf, org, to, today })}
       ${estimated ? `<details class="card pm-hours"><summary>Hours by person and week, from the estimates</summary><h2>Open work by person and week due</h2>
         <div class="table-wrap"><table class="table pm-table pm-load"><thead><tr><th>Person</th><th>Items</th><th>Overdue</th>${w.weeks.map((x) => `<th>Week of ${esc(fmtDate(x))}</th>`).join('')}<th>No date</th><th>Total</th><th>Has (h/week)</th></tr></thead><tbody>
           ${w.rows.filter((r) => r.items).map((r) => `<tr class="${r.id ? '' : 'pm-unassigned'}"><td>${r.id ? `${avatar(b, r.id)} ${esc(personName(b, r.id))}` : '<strong>No owner</strong>'}</td><td>${to({ owner: r.id || 'none' }, r.items)}${r.unestimated ? ` <span class="muted small">(${r.unestimated} not estimated)</span>` : ''}</td>
@@ -122,8 +124,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
       ['Decisions needed', [...waiting.map((a) => li(byId.get(a.item_id), `<span class="chip-tone tone-amber">Waiting for approval since ${esc(relDay(a.requested_at))}</span>`)),
         ...items.filter((i) => (i.labels || []).includes('decision')).map((i) => li(i, '<span class="chip">decision</span>'))], 'Nothing is waiting on an approval, and nothing is labeled "decision".'],
     ];
-    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), 'A summary to walk through at the weekly meeting.', `${cycleSwitch(b)}<button type="button" class="btn" data-copy>Copy as text</button>`)}${otherCarNote(b)}${tabs}${scopeBar}
-      <div class="pm-filters"><label class="inline-field">Looking back <select data-days>${[7, 14, 30].map((n) => `<option value="${n}" ${st.days === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></label></div>
+    el.innerHTML = `${header(appTitle('projects', 'Dashboards'), '', `${cycleSwitch(b)}<button type="button" class="btn" data-copy data-main="Copy as text" data-main-plain>Copy as text</button>`)}${otherCarNote(b)}${tabs}${scopeBar(`<label class="inline-field">Looking back <select data-days>${[7, 14, 30].map((n) => `<option value="${n}" ${st.days === n ? 'selected' : ''}>${n} days</option>`).join('')}</select></label>`)}
       <div class="pm-review">${parts.map(([title, rows, empty]) => `<section class="card"><h2>${esc(title)} <span class="muted">${rows.length}</span></h2>${rows.length ? `<ul class="pm-mini">${rows.join('')}</ul>` : none(empty)}</section>`).join('')}</div>
       <p class="hint">Label an item <code>decision</code> to bring it to this list. Only Spaces you can see are included.</p>`;
     bindScope();
@@ -256,9 +257,8 @@ export async function renderDashboards(el, { config, params, rerender }) {
     }
   };
   const wide = new Set(['numbers', 'projects', 'subsystems', 'schedule']);
-  el.innerHTML = `${header(appTitle('projects', 'Dashboards'), 'Progress across the Spaces you can see. Hover a number to see how it was worked out.', cycleSwitch(b))}${otherCarNote(b)}${tabs}
-    <div class="pm-toolbar">${viewPicker(b, views, current, { noun: 'dashboard', dirty: st.dirty })}<div class="card-actions"><button type="button" class="btn btn-sm${st.edit ? ' is-on' : ''}" data-edit-widgets>${st.edit ? 'Done editing' : 'Edit widgets'}</button></div></div>
-    ${scopeBar}
+  el.innerHTML = `${header(appTitle('projects', 'Dashboards'), '', `${cycleSwitch(b)}${moreMenu([`<button type="button" data-edit-widgets>${st.edit ? 'Done editing' : 'Edit widgets'}</button>`])}`)}${otherCarNote(b)}${tabs}
+    ${scopeBar(`${viewPicker(b, views, current, { noun: 'dashboard', dirty: st.dirty })}${st.edit ? '<button type="button" class="btn btn-sm is-on" data-edit-done>Done editing</button>' : ''}`)}
     <div class="pm-dash">${widgets.map((w, n) => `<section class="card pm-widget${wide.has(w.type) ? ' pm-wide' : ''}" data-widget="${n}"><div class="pm-widget-head${w.type === 'numbers' && !w.title && !st.edit ? ' sr-only' : ''}"><h2>${esc(w.title || WIDGETS[w.type] || w.type)}</h2>
       ${st.edit ? `<span><button type="button" class="btn btn-sm btn-ghost" data-w-up ${n ? '' : 'disabled'} aria-label="Move earlier">↑</button><button type="button" class="btn btn-sm btn-ghost" data-w-down ${n < widgets.length - 1 ? '' : 'disabled'} aria-label="Move later">↓</button>
         <button type="button" class="btn btn-sm btn-ghost" data-w-edit>Rename</button><button type="button" class="btn btn-sm btn-ghost" data-w-del>Remove</button></span>` : ''}</div>${body(w)}</section>`).join('')}</div>
@@ -267,7 +267,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   bindScope();
   const set = (list) => ((st.config = { ...st.config, widgets: list }), (st.dirty = true), rerender());
   bindViewPicker(el, { b, kind: 'dashboard', views, current, noun: 'dashboard', getConfig: () => ({ scope: sc, widgets }), onPick: (v, id) => (applyView(v, id), rerender()) });
-  el.querySelector('[data-edit-widgets]').onclick = () => ((st.edit = !st.edit), rerender());
+  el.querySelectorAll('[data-edit-widgets], [data-edit-done]').forEach((n) => (n.onclick = () => ((st.edit = !st.edit), rerender())));
   el.querySelector('[data-add-widget]')?.addEventListener('change', async (e) => {
     const type = e.target.value;
     if (!type) return;

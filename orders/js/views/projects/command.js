@@ -21,7 +21,7 @@ import { openPalette, putFirst } from '../../../../shared/command-palette.js';
 
 const PAGES = [
   ['My work', '#/projects', 'm'], ['All Spaces', '#/projects/all', 'p'], ['Inbox', '#/projects/inbox', 'i'], ['Boards', '#/projects/boards', 'b'],
-  ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
+  ['Timeline (every Space)', '#/projects/timeline', 't'], ['Calendar', '#/projects/calendar', 'c'], ['All work (search)', '#/projects/list', 'l'], ['Is the car on schedule?', '#/projects/dashboards/schedule', 'o'], ['Dashboards', '#/projects/dashboards/review', 'd'], ['Kinds of work', '#/projects/kinds', 'k'],
 ];
 const TABS = [['Board', 'board'], ['Timeline', 'timeline'], ['Calendar', 'calendar'], ['List', 'list'], ['Backlog', 'backlog'], ['Files', 'files'], ['Links', 'docs'], ['Overview', 'overview']];
 const RECENT = 'pm.recentItems';

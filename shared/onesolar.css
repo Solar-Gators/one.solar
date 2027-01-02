@@ -880,7 +880,7 @@ body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-de
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
 /* "+ New" opens the list of what this app makes; its arrow is part of the button */
-.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create.is-alone .os-create-btn > .os-ico { display: none; }
+.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create.is-plain .os-create-btn > .os-ico { display: none; }
 /* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
 .os-create.is-split { display: flex; gap: 2px; }
 .os-create.is-split:not(.is-alone) .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
