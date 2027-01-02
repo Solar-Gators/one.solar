@@ -225,6 +225,9 @@ export async function sql(page, query, params = []) {
 export async function addTo(root, what) {
   await root.locator('[data-add-row] > summary:visible, [data-add-dep]:visible').first().waitFor();
   if (what === 'dependency' && await root.locator('[data-add-dep]:visible').count()) return root.locator('[data-add-dep]').click();
-  await root.locator('[data-add-row] > summary').click();
-  return root.locator(`[data-add-row] [data-open-card="${what}"]`).click();
+  const list = root.locator('[data-add-row]');
+  await expect(async () => {   // the page being drawn again closes the list
+    if (await list.getAttribute('open') === null) await list.locator('> summary').click({ timeout: 3000 });
+    await list.locator(`[data-open-card="${what}"]`).click({ timeout: 1000 });
+  }).toPass();
 }

@@ -167,7 +167,7 @@ test('in review: Accept finishes and accepts in one press, Undo takes both back,
     await expect(top.locator('.btn')).toHaveText(['Send back', 'Accept']);
     await expect(page.locator(`${root} .btn-primary:visible`).filter({ hasText: 'Accept' })).toHaveCount(1);
     await expect(page.locator(`${root} .pm-wait-btn`)).toHaveText('Stuck?');
-    await top.getByRole('button', { name: 'Accept' }).click();
+    await top.getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(page.locator('.os-toast')).toContainText('is done and accepted.');
     await expect(page.locator(`${root} .pm-accept`)).toContainText('Finished and accepted.');
     expect(await now('Seat bracket')).toEqual({ step: 'Done', accepted: true });
@@ -268,6 +268,7 @@ test('Files is one page, the Backlog moves a row by its arrows, and the weekly r
   await expect.poll(jobs).toEqual([second, first]);
 
   await page.locator('[data-nav="pm-dash"]').first().click();
+  await expect(page.locator('.pm-review')).toBeVisible();
   await expect(page.locator('.pm-tabs [aria-current="page"]')).toHaveText('Weekly review');
   await expect(top).toHaveText('Copy as text');
   await page.locator('.pm-review a', { hasText: 'First job' }).first().click();

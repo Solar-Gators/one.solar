@@ -822,7 +822,7 @@ body:has(.pm-bulkbar:not([hidden])) .pm-toast { bottom: 84px; }
 .pm-qa input[type="text"] { flex: 1; min-width: 0; padding: 7px 10px; border: 1px dashed var(--border); background: transparent; font-size: 14px; }
 .pm-qa input[type="text"]:placeholder-shown { text-overflow: ellipsis; }
 .pm-qa input[type="text"]:focus { border-style: solid; background: var(--surface); }
-.pm-qa select { width: auto; flex: none; padding: 6px 8px; font-size: 13.5px; }
+.pm-qa select { width: auto; max-width: 45%; flex: 0 1 auto; text-overflow: ellipsis; padding: 6px 8px; font-size: 13.5px; }
 .pm-qa-more { opacity: 0; transition: opacity .1s; }
 .pm-qa:focus-within .pm-qa-more, .pm-qa:hover .pm-qa-more { opacity: 1; }
 .pm-qa.is-saving input { opacity: .6; cursor: progress; }
