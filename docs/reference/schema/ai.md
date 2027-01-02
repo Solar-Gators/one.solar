@@ -251,7 +251,7 @@ Read: only through functions
 - `ai_used_by(a jsonb)` → jsonb · 176:2613
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_version(p jsonb)` → text · 173:326
-- `ai_waiting(off jsonb)` → jsonb · 200:606
+- `ai_waiting(off jsonb)` → jsonb · 200:608
 - `ai_was(old text, new text)` → text · 176:1892
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
@@ -385,8 +385,8 @@ Read: only through functions
 - `aix_change(label text, old text, new text)` → jsonb · 177:90
 - `aix_clock(p int)` → text · 177:78
 - `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 199:10
-- `aix_date_id(p text)` → uuid · 200:639
-- `aix_date_mine(p text)` → ev_team_dates · 200:697
+- `aix_date_id(p text)` → uuid · 200:641
+- `aix_date_mine(p text)` → ev_team_dates · 200:699
 - `aix_day(p text)` → date · 177:109
 - `aix_div(p text)` → uuid · 177:32
 - `aix_ev_asks(p jsonb)` → jsonb · 177:234
@@ -496,11 +496,11 @@ Read: only through functions
 - `aix_events_change_shift_shows(a jsonb)` → jsonb · 177:1100
 - `aix_events_check_in(a jsonb)` → jsonb · 177:916
 - `aix_events_copy_schedule(a jsonb)` → jsonb · 177:1118
-- `aix_events_date_done(a jsonb)` → jsonb · 200:685
+- `aix_events_date_done(a jsonb)` → jsonb · 200:687
 - `aix_events_decision(a jsonb)` → jsonb · 196:344
 - `aix_events_delete(a jsonb)` → jsonb · 177:842
-- `aix_events_delete_date(a jsonb)` → jsonb · 200:725
-- `aix_events_delete_date_shows(a jsonb)` → jsonb · 200:728
+- `aix_events_delete_date(a jsonb)` → jsonb · 200:727
+- `aix_events_delete_date_shows(a jsonb)` → jsonb · 200:730
 - `aix_events_delete_decision(a jsonb)` → jsonb · 196:357
 - `aix_events_delete_decision_shows(a jsonb)` → jsonb · 196:366
 - `aix_events_delete_shows(a jsonb)` → jsonb · 177:852
@@ -529,7 +529,7 @@ Read: only through functions
 - `aix_events_save(a jsonb)` → jsonb · 177:722
 - `aix_events_save_and_tell(a jsonb)` → jsonb · 177:742
 - `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 187:514 · 177's; new: "message", since it may be email, Teams or both.
-- `aix_events_save_date(a jsonb)` → jsonb · 200:667
+- `aix_events_save_date(a jsonb)` → jsonb · 200:669
 - `aix_events_save_poll(a jsonb)` → jsonb · 177:658
 - `aix_events_save_schedule(a jsonb)` → jsonb · 177:996
 - `aix_events_save_setup(a jsonb)` → jsonb · 177:1287, changed later
@@ -537,10 +537,10 @@ Read: only through functions
 - `aix_events_setup(a jsonb)` → jsonb · 177:1274, changed later
 - `aix_events_shift_answer(a jsonb)` → jsonb · 177:473
 - `aix_events_shifts(a jsonb)` → jsonb · 177:441, changed later
-- `aix_events_show_date(a jsonb)` → jsonb · 200:708
-- `aix_events_show_date_shows(a jsonb)` → jsonb · 200:711
+- `aix_events_show_date(a jsonb)` → jsonb · 200:710
+- `aix_events_show_date_shows(a jsonb)` → jsonb · 200:713
 - `aix_events_suggest_shifts(a jsonb)` → jsonb · 177:1200
-- `aix_events_team_dates(a jsonb)` → jsonb · 200:651
+- `aix_events_team_dates(a jsonb)` → jsonb · 200:653
 - `aix_finances_add_link(a jsonb)` → jsonb · 176:1465
 - `aix_finances_add_purchase(a jsonb)` → jsonb · 176:1280
 - `aix_finances_budget(a jsonb)` → jsonb · 176:1686
@@ -680,7 +680,7 @@ Read: only through functions
 - `aix_id(p text)` → uuid · 177:28
 - `aix_inbox_mark_read(a jsonb)` → jsonb · 175:1488
 - `aix_inbox_updates(a jsonb)` → jsonb · 175:913
-- `aix_inbox_waiting(a jsonb)` → jsonb · 200:620
+- `aix_inbox_waiting(a jsonb)` → jsonb · 200:622
 - `aix_inventory_activity(a jsonb)` → jsonb · 176:2547, changed later
 - `aix_inventory_add_link(a jsonb)` → jsonb · 176:3000
 - `aix_inventory_add_stock(a jsonb)` → jsonb · 176:2715
@@ -724,9 +724,9 @@ Read: only through functions
 - `aix_lead_role()` → text · 177:1373
 - `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
 - `aix_lead_warning(rows jsonb)` → text · 177:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 200:592 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
+- `aix_message_team(key text, channel text, default bool)` → bool · 200:594 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
 - `aix_message_words()` → text[] · 177:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 200:553 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 200:555 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
 - `aix_minutes(p text)` → int · 177:68
 - `aix_my_ai_changes(a jsonb)` → jsonb · 185:398
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
@@ -785,7 +785,7 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
 - `aix_orders_watcher(a jsonb)` → jsonb · 176:611
 - `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
-- `aix_outbox_ok(m notification_outbox)` → bool · 200:599
+- `aix_outbox_ok(m notification_outbox)` → bool · 200:601
 - `aix_people_accept(a jsonb)` → jsonb · 177:1539
 - `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
 - `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582
