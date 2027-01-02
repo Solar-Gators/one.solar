@@ -3,7 +3,7 @@
  * Inbox), then your week (hub/week.js), your open requests, and the apps, shown or hidden by who's signed in.
  *
  * The cards are hub/apps.js (the built-in apps) plus what admins change on the page itself
- * (✎ Edit home screen, needs "Customize lists & appearance", site.customize):
+ * (Admin → Home screen opens it with ?edit; needs "Customize lists & appearance", site.customize):
  *   - add a link to any other site (or a new app's folder), with its own name, icon and description,
  *   - drag cards (or use the arrows) to reorder them, and move them between sections,
  *   - add, rename, reorder and remove sections,
@@ -49,6 +49,7 @@ import { dateChip, kindTile, nextCard } from '../shared/look.js';
 import { loadLimits } from '../shared/limits.js';
 import { heldWords, inOrder, readNear, waitingRows, nextUp, isStopped, lineOf, tileOf, wayHtml } from '../shared/waiting.js';
 import { weekOf, weekHTML, hereToo } from './week.js';
+import { openBeside } from './beside.js';
 import { leadWork, leadNumbers, leadHtml } from './leadGroups.js';
 import { groupsSoon } from '../shared/my-groups.js';
 import { moreMenu } from '../shared/more-menu.js';
@@ -722,7 +723,6 @@ function draw() {
     : me.user
     ? 'Everything Solar Gators, in one place. Pick an app.'
     : 'Solar Gators\' team apps, in one place. Sign in with your one.solar account to see everything you have access to.');
-  $('#edit-open').hidden = !canCustomize() || settingsFailed || editing;
   document.body.classList.toggle('editing-home', editing);
   drawWaiting();
   drawInbox();
@@ -981,6 +981,7 @@ function startEditing() {
 }
 function stopEditing() {
   editing = false;
+  history.replaceState(history.state, '', location.pathname);   // without ?edit: loaded again, it's Today
   draft = null;
   draw();
 }
@@ -1163,11 +1164,6 @@ document.addEventListener('click', async (e) => {
   if (t.closest('[data-accept]')) return accept(t.closest('[data-accept]'));
   if (t.closest('[data-decline]')) return decline(t.closest('[data-decline]'));
   if (t.closest('[data-resend]')) return resendConfirm(t.closest('[data-resend]'));
-  if (t.closest('#edit-open')) {
-    await loadPositions();
-    startEditing();
-    return $('#apps').scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
   if (!editing || t.closest('dialog')) return;
   if (t.closest('#edit-cancel')) {
     if (unsaved() && !(await ask({ title: 'Throw away your changes to the home screen?', ok: 'Throw them away', cancel: 'Keep editing', danger: true }))) return;
@@ -1261,11 +1257,18 @@ try {
 draw();
 places.shown();
 window.addEventListener('hashchange', () => { places.heard(); places.shown(); });
+if (!FAKE && me.user && !me.guest) openBeside($('main'), async () => {
+  await loadMe().catch(() => {});
+  if (!editing && !isLocked()) draw();
+});
 if (location.hash === '#waiting') $('#waiting').scrollIntoView({ block: 'center' });   // from the Inbox (102)
-// Admin → Home screen → "Open the home screen editor" comes here with ?edit.
-if (new URLSearchParams(location.search).has('edit') && canCustomize() && !settingsFailed) {
-  await loadPositions();
-  startEditing();
+// Admin → Home screen comes here with ?edit: the only way in.
+if (new URLSearchParams(location.search).has('edit') && canCustomize()) {
+  if (settingsFailed) toast("Couldn't load the home screen to change it. Check your connection, then reload.", 'bad');
+  else {
+    await loadPositions();
+    startEditing();
+  }
 }
 // Signing in or out in another tab (e.g. Orders) updates this one. (Somebody else instead: person-lock.js locked it.)
 window.addEventListener('storage', async (e) => {

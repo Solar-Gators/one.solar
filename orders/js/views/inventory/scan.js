@@ -5,7 +5,7 @@
  */
 import { esc } from '../../ui.js';
 import { parseInventoryLink } from '../../inventory/core.js';
-import { loadBase, header, needsDatabase, itemHref, locHref } from './kit.js';
+import { loadBase, ownHeader, needsDatabase, itemHref, locHref } from './kit.js';
 
 /** A scanned or typed text → the page to open, or null. */
 export function resolveCode(text, b) {
@@ -29,7 +29,7 @@ export async function renderInvScan(el, ctx) {
   stopCamera();
   const b = await loadBase();
   const hasDetector = 'BarcodeDetector' in window && navigator.mediaDevices?.getUserMedia;
-  el.innerHTML = `${header('Scan a label', 'Point the camera at a QR label, or type the code printed under it.')}
+  el.innerHTML = `${ownHeader('Scan a label', 'Point the camera at a QR label, or type the code printed under it.')}
     <section class="card inv-scan">
       ${hasDetector ? `<div class="inv-scan-view"><video data-video playsinline muted aria-label="Camera"></video><div class="inv-scan-frame" aria-hidden="true"></div></div>
         <div class="form-actions"><button type="button" class="btn btn-primary" data-start>Start the camera</button></div>`

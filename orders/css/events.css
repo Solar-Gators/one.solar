@@ -243,6 +243,8 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-more-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .12); padding: 6px; display: grid; min-width: 220px; }
 .ev-more-pop .btn { justify-content: flex-start; }
+.ev-list-more .ev-cols > .pm-check { display: flex; padding: 2px 12px; }
+.ev-list-more select { margin: 2px 0; }
 
 .ev-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0 0 14px; }
 .ev-tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
@@ -251,6 +253,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-tile.is-good strong { color: var(--green); }
 .ev-tile.is-bad strong { color: var(--red); }
 
+.ev-missing { margin: 0 0 14px; }
 .ev-add-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ev-add-form label { font-weight: 600; }
 .ev-add-form select { flex: 1 1 220px; min-width: 0; max-width: 420px; }

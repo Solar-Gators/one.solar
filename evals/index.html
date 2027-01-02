@@ -2840,17 +2840,18 @@ function renderList(){
   if (own) Object.assign(filt, {q:"", semester:"", status:"", type:"", mine:false});
   const unfinished = evals.filter(e => e.kind === "self" && e.evaluator_id === me.id && e.status === "draft").length;
   const sent = !!card.id && !unfinished;   // it's in: another one is possible, but not the next thing to do
-  const acts = (subject && unfinished < subjectTypes().length ? `<button class="btn" data-act="newSelf"${writer || sent ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
+  const start = !evals.length && !writer && subject && !queue;   // one thing to do: it's said once, in the middle
+  const acts = start ? "" : (subject && unfinished < subjectTypes().length ? `<button class="btn" data-act="newSelf"${writer || sent ? "" : ' data-main="Fill out my self-eval"'}>${writer ? "My self-eval" : "Fill out my self-eval"}</button>` : "")
     + (writer ? `<button class="btn" data-act="newEval" data-main="New evaluation">New evaluation</button>` : "");
-  let h = toolbarHTML("Evaluations", `<div class="meta">${who}</div>`, acts, "var(--orange)", true) + queue + card.html;
+  let h = toolbarHTML("Evaluations", start ? "" : `<div class="meta">${who}</div>`, acts, "var(--orange)", true) + queue + card.html;
   if (!setupReady && can("evals.types")) h += `<div class="banner"><span class="bt">The database doesn't have the eval-types update yet (036_eval_types.sql), so only the Member eval works. Run it in Supabase.</span></div>`;
   if (!evals.length) {
     h += writer ? `<div class="empty"><h3>No evaluations yet</h3><p>Self-evals sent to you show up above. You can also start an eval yourself; it's a draft until you mark it finished.</p>
         <div class="row"><button class="btn" data-act="newEval">New evaluation</button></div></div>`
       : subject ? `<div class="empty"><h3>Start with your self-evaluation</h3><p>Answer a few questions about your semester and submit them. Your evaluator writes their eval of you next, and you'll be told when it's ready.</p>
-        <div class="row"><button class="btn" data-act="newSelf">Fill out my self-eval</button></div></div>`
+        <div class="row"><button class="btn${start ? " btn-primary" : ""}" data-act="newSelf">Fill out my self-eval</button></div></div>`
       : `<div class="empty"><h3>Nothing here yet</h3><p>Evals you're allowed to see, or asked to give input on, will show up here.</p></div>`;
-    m.innerHTML = h + rest + deletedHTML(); bindDeleted(); return;
+    m.innerHTML = h + (start ? "" : rest) + deletedHTML(); bindDeleted(); return;
   }
   if (own) {
     const list = shown.filter(e => e.id !== card.id), from = card.id ? personName(evals.find(e => e.id === card.id)?.ce_id).split(" ")[0] : "";

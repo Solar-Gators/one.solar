@@ -89,6 +89,9 @@ export const header = (title, subtitle = '', actions = '') => `<div class="page-
   <div><h1>${title}</h1>${subtitle ? `<p class="subtitle">${subtitle}</p>` : ''}</div>
   ${actions ? `<div class="card-actions">${actions}</div>` : ''}</div>`;
 
+/** The header of a page that stands on its own: above it is only "Inventory" ("Inventory / CAB-B · Cabinet B"), not a page of the side menu. */
+export const ownHeader = (...args) => header(...args).replace('<div><h1>', '<div data-crumb="" data-crumb-up="" data-crumb-href=""><h1>');
+
 /** <option>s of locations, indented like a tree. */
 export function locationOptions(b, selected = '', { blank = 'Pick a location', only = null } = {}) {
   return `${blank ? `<option value="">${esc(blank)}</option>` : ''}${b.tree
@@ -432,7 +435,7 @@ export async function stockDialog(kind, b, ctx) {
           <div class="field span-2"><label for="a-source">Where it came from</label><input id="a-source" name="source" maxlength="200" placeholder="e.g. donation, leftover from the old car"></div>
           <div class="field span-2"><label for="a-cost">Cost per ${esc(item.unit)} <span class="muted">(optional)</span></label><input id="a-cost" name="unit_cost" type="number" min="0" step="any" inputmode="decimal"></div>
         </div>
-        <p class="hint">Bought through Orders? Receive it from the order instead (More tools → Receive part of an order), so Orders knows it arrived.</p>
+        <p class="hint">Bought through Orders? Receive it from the order instead (Inventory → ⋯ → Receive part of an order), so Orders knows it arrived.</p>
         <label class="inline-check"><input type="checkbox" name="quarantine"> Set it aside on arrival (to be checked before anyone uses it)</label>
         ${dateField}${note}`,
       open: toggleNewLot,

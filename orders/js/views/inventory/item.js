@@ -16,7 +16,7 @@ import { pace, ticks, inDays, dayBefore, PACE_DAYS } from '../../inventory/pace.
 import { supabase } from '../../supabase.js';
 import { icon } from '../../../../shared/icons.js';
 import { dateChip, divisionDot, figures, loadDivisionColors, teamToday, companyName } from '../../../../shared/look.js';
-import { loadBase, invalidate, header, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
+import { loadBase, invalidate, ownHeader, needsDatabase, stateChip, hazardChips, qty, locHref, locLabel, can, actionsFor, stockDialog,
   formDialog, lotLabel, lotProblem, firstExpiringFirst, myStart } from './kit.js';
 import { loadHistory, itemHistory, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
@@ -87,7 +87,7 @@ export async function renderInvItem(el, ctx) {
   const lastCount = totals.last_counted ? fmtDate(totals.last_counted) : 'never';
 
   noteVisit({ id: item.sku, title: item.name, href: `inventory/#/inventory/items/${id}`, app: 'inventory' });
-  el.innerHTML = `${takeFlash()}<div data-result></div>${header(`<span class="os-tile is-lg tone-teal" aria-hidden="true">${icon(pictureOf(item, category?.name), 22)}</span><span>${esc(item.name)}</span>`,
+  el.innerHTML = `${takeFlash()}<div data-result></div>${ownHeader(`<span class="os-tile is-lg tone-teal" aria-hidden="true">${icon(pictureOf(item, category?.name), 22)}</span><span>${esc(item.name)}</span>`,
     `<span class="mono">${esc(item.sku)}</span>${item.mpn ? ` · ${esc(item.manufacturer)} ${esc(item.mpn)}` : ''}${place ? ` <a class="part-place" href="${locHref(place)}">${icon('orders', 14)} ${esc(placeName)}</a>` : here.length > 1 ? ` · ${here.length} places` : ''}
      ${item.status !== 'active' ? ` <span class="chip chip-tone tone-gray">${esc(item.status)}</span>` : ''}`,
     moreMenu([...others.map(([k, l]) => `<button type="button" data-act="${k}">${esc(l)}</button>`), can.manage() && `<a href="#/inventory/items/${esc(id)}/edit">Edit</a>`, '<button type="button" data-print-label>Print label</button>']))}

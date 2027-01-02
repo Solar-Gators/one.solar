@@ -41,11 +41,16 @@ test('the places in the shop: what is low or out there, one press shows only tha
   await page.reload();   // it is in the address
   await expect(rows).toHaveText(['Epoxy', 'Acetone']);
   await rows.first().click();
+  await expect(page.locator('.peek h1')).toContainText('Epoxy');   // beside the list
+  await page.locator('[data-peek-full]').click();
   await expect(page).toHaveURL(/inventory\/items\//);
   await quiet(page);
   await page.goBack();
   await quiet(page);   // the list is drawn anew: before that it is still the one from before, and what is typed there is gone
   await expect(rows).toHaveText(['Epoxy', 'Acetone']);
+  await expect(page.locator('.peek h1')).toContainText('Epoxy');
+  await page.locator('[data-peek-close]').click();
+  await expect(page.locator('.peek')).toHaveCount(0);
   await places.nth(0).click();
   await expect(rows).toHaveCount(4);
   await expect(page.locator('[data-view="all"]')).toHaveAttribute('aria-pressed', 'true');

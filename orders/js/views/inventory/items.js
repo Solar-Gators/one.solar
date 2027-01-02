@@ -5,7 +5,7 @@
 import { esc, takeFlash, moreMenu } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { locationAndChildren } from '../../inventory/core.js';
-import { loadBase, header, needsDatabase, stateChip, qty, itemHref, can, hazardChips } from './kit.js';
+import { loadBase, ownHeader, needsDatabase, stateChip, qty, itemHref, can, hazardChips } from './kit.js';
 import { listBar, bindListBar, setListCount } from '../../listBar.js';
 import { bindPeek } from '../../peek.js';
 import { downloadWorkbook, catalogSheet, stockSheet, lowStockSheet, fileDate } from './exporting.js';
@@ -41,7 +41,7 @@ export async function renderInvItems(el, ctx) {
     { key: 'show', label: 'Show', all: 'Current items', options: [['low', 'Low or out'], ['aside', 'Has set-aside stock'], ['lots', 'Batches to check'], ['hazard', 'Hazardous'], ['due', 'Due for a count'], ['all', 'Everything, with archived']] },
   ];
   const values = { category: state.category, location: state.location, show: state.show === 'active' ? '' : state.show };
-  el.innerHTML = `${takeFlash()}${header('Items', 'Everything the shop keeps, and how much of it there is.',
+  el.innerHTML = `${takeFlash()}${ownHeader('Items', 'Everything the shop keeps, and how much of it there is.',
     `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}
      ${moreMenu(['<button type="button" data-download>Download Excel</button>', '<button type="button" data-labels>Print labels</button>'])}`)}
     ${listBar({ q: state.q, placeholder: 'Search name, code, part number…', filters, values })}

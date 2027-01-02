@@ -157,9 +157,10 @@ test.describe('scheduling', () => {
     // The Saturday before the second Sunday of next March: the clocks go forward that night.
     const sat = await page.evaluate(() => { const y = new Date().getFullYear() + 1; const d = new Date(Date.UTC(y, 2, 1)); return new Date(Date.UTC(y, 2, 1 + ((7 - d.getUTCDay()) % 7) + 7 - 1)).toISOString().slice(0, 10); });
     const add = async (date, start, end, label) => {
-      await page.click('[data-add-shift]');
+      await page.click('[data-add-series]');
       const dlg = page.locator('dialog');
-      await dlg.locator('[name=date]').fill(date);
+      await dlg.locator('[data-freq=once]').click();   // just one
+      await dlg.locator('[name=from]').fill(date);
       await dlg.locator('[name=start]').selectOption(String(start));
       await dlg.locator('[name=end]').selectOption(String(end));
       await dlg.locator('[name=label]').fill(label);

@@ -13,26 +13,30 @@
  *
  *   bindPeek(listContainer, { ctx: { config, rerender } });        // rows: <tr data-href="#/requests/SG27-104">
  *   bindPeekLinks(container, { ctx, share });                       // any <a href="#/projects/item/BAT-8"> in it
+ *   bindPeekLists(app, { config, rerender });                       // every other list a request or a part stands in (main.js), also by
+ *                                                                     its address in its own app: "…/orders/#/requests/SG27-104"
  *   share(href) gives the address to show while that record is open (share(null) when it closes), so the view
  *   with the record open can be copied and sent; openPeek(container, href, opts) opens one from such an address.
  */
 import { esc } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { keepSections, onStep } from './keepPlace.js';
-import { closePicker } from './views/projects/pick.js';
 import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
 import { isLocked } from '../../shared/person-lock.js';
 import { closeAsking, topDialog } from '../../shared/half-filled.js';
 import { againIn, loadError } from './tryAgain.js';
+import { appUrl } from '../../shared/onesolar.js';
+import { inList, ownRecord } from './ownRecord.js';
 
 // Which pages can be peeked, by their address: the record's id from the address, and how to draw its page.
 const KINDS = [
-  { re: /^#\/requests\/([^/?]+)$/, label: 'Request', view: async () => (await import('./views/requestDetail.js')).renderRequestDetail },
-  { re: /^#\/inventory\/items\/([^/?]+)$/, label: 'Item', view: async () => (await import('./views/inventory/item.js')).renderInvItem, skip: (id) => id === 'new' },
-  { re: /^#\/projects\/item\/([^/?]+)$/, label: 'Work item', wide: true, view: async () => (await import('./views/projects/item.js')).renderItem },
+  { re: /^#\/requests\/([^/?]+)$/, label: 'Request', app: 'orders', view: async () => (await import('./views/requestDetail.js')).renderRequestDetail },
+  { re: /^#\/inventory\/items\/([^/?]+)$/, label: 'Item', app: 'inventory', css: 'inventory.css', view: async () => (await import('./views/inventory/item.js')).renderInvItem, skip: (id) => id === 'new' },
+  { re: /^#\/projects\/item\/([^/?]+)$/, label: 'Work item', app: 'projects', wide: true, view: async () => (await import('./views/projects/item.js')).renderItem },
 ];
-const hrefOf = (node) => node?.dataset?.href || node?.getAttribute?.('href') || '';
+const LINKS = 'a[href*="#/"]';
+const hrefOf = (node) => ownRecord(node?.dataset?.href || node?.getAttribute?.('href') || '');
 const markOf = (node) => node.closest?.('.kcard, .pm-g-label, tr, li, .pm-cal-item') || node;
 const kindOf = (href) => {
   for (const k of KINDS) {
@@ -41,6 +45,12 @@ const kindOf = (href) => {
   }
   return null;
 };
+/** "Open full page": in the record's own app. */
+const fullOf = (kind, href) => (kind.app === document.body.dataset.app ? href : appUrl(`${kind.app}/${href}`));
+/** A page of another app is drawn with that app's styles. */
+const styled = (name) => !name || document.querySelector(`link[href$="css/${name}"]`) || new Promise((ok) => {
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: appUrl(`orders/css/${name}`), onload: ok, onerror: ok }));
+});
 const narrow = () => matchMedia('(max-width: 760px)').matches;
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
 
@@ -51,7 +61,8 @@ const focusRow = (row) => (row?.matches('tr:not([tabindex])') ? row.querySelecto
 
 let panel = null;   // the one panel on the page: { el, body, list, href, changed, ctx, seq }
 let closing = null;   // × or Esc is on its way back to the list's own step: { p, done (a promise) }
-const bound = new WeakMap();   // the lists that open records beside them ([data-peeks]): { ctx, share }
+const bound = new WeakMap();   // the lists that open records beside them ([data-peeks]): { ctx, share, only }
+let wide = null;   // the whole page (bindPeekLists): for what stands in no list of its own
 
 /** The address and history.state for the open record: a new step when the panel opens over its list, else the one there is. */
 function mark(href, share, opened) {
@@ -79,13 +90,14 @@ async function unmark(p, gone) {
 function openMarked() {
   const { panel: href, who, over, ...list } = history.state;
   if (who !== draftOwner()) return void history.replaceState(list, '');   // someone else had it open
-  const lists = [...document.querySelectorAll('[data-peeks]')];
+  const lists = [...document.querySelectorAll('[data-peeks]'), ...(wide ? [wide] : [])];
   const at = lists.find((l) => rowsOf(l).some((r) => hrefOf(r) === href)) || lists[0];
   return !!at && openPeek(at, href, bound.get(at)) && !!bound.get(at).share;
 }
 
 onStep((state) => {
   if (isLocked()) return true;
+  if (!closing && !panel && !state?.panel) return null;   // not about the panel
   const { share } = closing?.p || panel || {};
   if (closing) share && history.replaceState(state, '', share(null));
   else if (panel && !state?.panel) {
@@ -94,22 +106,24 @@ onStep((state) => {
       history.forward();
       closeAsking(dialog);
     } else {
-      closePicker();
+      if (document.querySelector('.pm-pick')) import('./views/projects/pick.js').then((p) => p.closePicker());   // it's there already when one is open
       close({ stepped: true });
     }
   } else if (state?.panel) return state.panel === panel?.href || openMarked();   // (the same one: a dialog was closed instead)
   return !!share;
-}, () => {   // after a page is drawn: back from a record's full page, or loaded again, the panel is as it was. And one that was
-  // opened while the page was being drawn belongs to the list that's gone: it goes on with the new one
+}, reopen);
+/** After a page is drawn: back from a record's full page, or loaded again, the panel is as it was. And one that was opened
+ *  while the page was being drawn belongs to the list that's gone: it goes on with the new one. */
+export function reopen() {
   if (history.state?.panel && !panel?.list.isConnected && !closing && !isLocked()) openMarked();
-});
+}
 
 function rowsOf(list) {
   // rows with data-href, or (W1) links to records: one per record, in page order
-  const seen = new Set();
-  return [...list.querySelectorAll('tr[data-href], a[href^="#/"]')].filter((r) => {
+  const seen = new Set(), { only } = bound.get(list) || {};
+  return [...list.querySelectorAll(`:is(tr, li)[data-href], ${LINKS}`)].filter((r) => {
     const h = hrefOf(r);
-    if ((r.matches('a') && r.closest('tr[data-href]')) || !kindOf(h) || r.offsetParent === null || seen.has(h)) return false;
+    if ((r.matches('a') && r.closest('tr[data-href]')) || !kindOf(h) || r.offsetParent === null || seen.has(h) || (only && !only(r, h))) return false;
     return seen.add(h), true;
   });
 }
@@ -216,7 +230,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
   if (row.isConnected) (markOf(row).classList.add('is-peeked'), row.scrollIntoView({ block: 'nearest' }));
   mark(href, panel.share, opened);
   panel.el.querySelector('.peek-title').textContent = found.kind.label;
-  panel.el.querySelector('[data-peek-full]').setAttribute('href', href);
+  panel.el.querySelector('[data-peek-full]').setAttribute('href', fullOf(found.kind, href));
   panel.at = -1;
   steps();
   tell(list, href);
@@ -234,7 +248,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
     const target = document.createElement('div'), who = draftOwner(), again = !!p.body.querySelector('.peek-page');
     target.className = 'peek-page';
     try {
-      const view = await found.kind.view();
+      const [view] = await Promise.all([found.kind.view(), styled(found.kind.css)]);
       await view(target, { ...ctx, params: { id: found.id, query: new URLSearchParams(), parts: [found.id] }, rerender: () => ((p.changed = true), draw().then(() => refreshList(p))) });
     } catch (err) {
       if (again && panel === p && p.seq === seq) return void toast('It\'s saved, but the newest version didn\'t load. Close it and open it again.', 'bad');
@@ -311,23 +325,29 @@ export function bindPeek(list, { ctx }) {
  * W1: links to records anywhere in a container (cards, list rows, timeline names, calendar entries) open in the
  * panel. A plain left click only: Ctrl / ⌘ / Shift / middle click and phones still go to the full page.
  */
-export function bindPeekLinks(list, { ctx, share = null }) {
+export function bindPeekLinks(list, { ctx, share = null, only = null }) {
   if (!list) return;
-  binds(list, { ctx, share });
+  only ? bound.set(list, { ctx, share, only }) : binds(list, { ctx, share });
   list.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || narrow()) return;
-    const a = e.target.closest('a[href^="#/"]');
-    if (!a || a.closest('tr[data-href]') || !kindOf(a.getAttribute('href'))) return;
+    const a = e.target.closest(LINKS);
+    if (!a || a.closest('tr[data-href]') || !kindOf(hrefOf(a)) || (only && !only(a, hrefOf(a)))) return;
     e.preventDefault();
     e.stopPropagation();
     show(list, (markOf(a) === a && rowsOf(list).find((r) => hrefOf(r) === hrefOf(a))) || a, ctx, share, byKeyboard(e));   // (from a menu: its row)
   });
 }
 
+/** A request or a part in any list of the page; lists with a way of their own (above) answer first. */
+export function bindPeekLists(app, ctx) {
+  wide = app;
+  bindPeekLinks(app, { ctx, only: inList });
+}
+
 /** W1: open one record in the panel by its address (e.g. from ?item= in a shared link). */
 export function openPeek(list, href, { ctx, share = null }) {
   if (!kindOf(href) || narrow()) return false;
-  const a = (list && rowsOf(list).find((r) => hrefOf(r) === href)) || [...(list?.querySelectorAll('a[href^="#/"]') || [])].find((x) => x.getAttribute('href') === href) || Object.assign(document.createElement('a'), { href });
+  const a = (list && rowsOf(list).find((r) => hrefOf(r) === href)) || [...(list?.querySelectorAll(LINKS) || [])].find((x) => hrefOf(x) === href) || Object.assign(document.createElement('a'), { href });
   if (!a.isConnected) a.setAttribute('href', href);
   if (panel?.href === href) {   // it's open already: only the list behind it is new
     Object.assign(panel, { list: list || document.body, ctx, share, lastRow: a });

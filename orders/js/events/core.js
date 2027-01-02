@@ -2,6 +2,7 @@
  * Events (064): small pure helpers shared by the pages and the stats. No DOM, no database: tested in
  * tests/eventsModules.test.mjs.
  */
+import { teamDay, zonedToUtc } from './slots.js';
 
 /** A local calendar day key ("2026-12-08") for grouping. */
 export const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -16,6 +17,11 @@ export function phase(e, now = new Date()) {
   if (hasStarted(e, now)) return 'now';
   return 'upcoming';
 }
+
+/** From when an event's page has the check-in things on it (ms): its day, and six hours before it starts for one just after midnight. */
+export const checkInFrom = (e) => Math.min(zonedToUtc(teamDay(e.starts_at), 0), Date.parse(e.starts_at) - 6 * 3600e3);
+/** It's that time; or people are being let in early: check-in is open, or somebody is in already. */
+export const checkInTime = (e, { now = new Date(), anyoneIn = false } = {}) => !!e.checkin_open || anyoneIn || Number(now) >= checkInFrom(e);
 
 /** The database can tell people an event moved, remind who hasn't answered, and save an event on several dates (158). */
 export const EASIER_SINCE = 158;

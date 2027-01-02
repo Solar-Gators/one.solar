@@ -228,6 +228,7 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-btn b { font-size: 22px; font-weight: 500; }
 .shelf-more [data-gone] { color: var(--muted); font-weight: 400; text-decoration: none; }
 .shelf-more [data-gone]:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+@media (hover: hover) { .shelf-row:not(:hover, :focus-within) .shelf-more [data-gone] { opacity: 0; } }   /* one slip takes them all: it waits until the row is pointed at, or reached with Tab */
 .shelf-more { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .shelf-more .link-btn { min-height: 24px; white-space: nowrap; }
 .shelf-more .link-btn:disabled { opacity: .4; cursor: default; }
@@ -262,9 +263,6 @@ tr.is-bad td { background: color-mix(in srgb, var(--red) 8%, transparent); }
 .shelf-set { color: var(--muted); font-size: 12px; }
 .x-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .x-more { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; }
-.inv-tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.inv-tools .card { display: flex; flex-direction: column; gap: 4px; height: 100%; margin: 0; color: var(--text); text-decoration: none; }
-.inv-tools .card:hover { background: var(--surface-2); }
 
 /* Count a shelf: the places, how far, and one line per thing */
 .shelf-counting, .first-count { max-width: 760px; }

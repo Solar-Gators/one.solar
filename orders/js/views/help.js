@@ -6,6 +6,7 @@ import { auth } from '../auth.js';
 import { esc, renderRichText } from '../ui.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { appIcon } from '../../../shared/icons.js';
+import { setMainAction } from '../../../shared/frame.js';
 import { openApps } from '../../../hub/cards.js';
 import { firstWeekHTML } from '../firstWeek.js';
 import '../textPictures.js';   // pictures in its texts
@@ -30,6 +31,7 @@ const WHERE = [
 
 export async function renderHelp(el, { config }) {
   const own = String(config.appearance?.helpText || '').trim();
+  setMainAction({ label: 'Report a problem', report: true });
   el.innerHTML = `
     <div class="page-header"><div><h1>Help</h1></div></div>
     ${auth.isFormer ? `<section class="card help-page" id="help-former">
@@ -46,7 +48,6 @@ export async function renderHelp(el, { config }) {
     </section>` : `<section class="card help-page first-week" id="first-week">
       <h2>Your first week</h2>
       ${firstWeekHTML(auth.user?.roles || [], { saved: config.firstWeek, roles: auth.roles })}
-      <p class="muted small">Something not working? Use <strong>Report a problem</strong> in your account menu.</p>
     </section>
     ${auth.isGuest ? '' : `<section class="card help-page" id="help-where">
       <h2>Where do I put…?</h2>

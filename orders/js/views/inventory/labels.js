@@ -7,7 +7,7 @@ import { esc } from '../../ui.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { inventoryLink, locationTree } from '../../inventory/core.js';
 import { qrSvg } from '../../inventory/qr.js';
-import { loadBase, header, needsDatabase } from './kit.js';
+import { loadBase, ownHeader, needsDatabase } from './kit.js';
 
 const KEY = 'inv-labels';
 /** Which labels the Labels page should show: { items: [ids], locations: [ids] }. */
@@ -44,7 +44,7 @@ export async function renderInvLabels(el, ctx) {
   const sel = getSelection();
   const state = { size: 'medium', desc: true, items: new Set(sel.items || []), locations: new Set(sel.locations || []) };
 
-  el.innerHTML = `${header('Print labels', 'QR codes open the item or location in one.solar from any phone camera. Print on plain paper or label sheets, then cut.',
+  el.innerHTML = `${ownHeader('Print labels', 'QR codes open the item or location in one.solar from any phone camera. Print on plain paper or label sheets, then cut.',
     '<button type="button" class="btn btn-primary" data-print>Print</button>')}
     <div class="card no-print inv-label-setup">
       <div class="form-grid">
