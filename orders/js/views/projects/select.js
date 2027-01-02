@@ -12,7 +12,8 @@ import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
 import { planUndo, planUnarchive } from '../../projects/bulkUndo.js';
 import { stopWatching, watchAgain, saysStopped, saysAgain } from '../../projects/stopWatching.js';
-import { toast, friendly, refused, formDialog, personName } from './kit.js';
+import { toast, friendly, refused, formDialog, personName, mayDateItem } from './kit.js';
+import { trying, tryOn } from './whatIf.js';
 
 const REVIEW_AT = 5;
 /**
@@ -194,7 +195,16 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [], chang
     if (location.hash === here) done();
   };
   const prio = (k) => PRIORITIES.find(([x]) => x === k)?.[1] || k || '';
-  const bulk = async (patch) => {
+  const bulk = async (given) => {
+    let patch = given;
+    const plan = trying(), { start_date, due_date, ...rest } = given;
+    if (plan && (start_date || due_date)) {   // What-if on the Timeline: dates are only tried out; anything else is saved as always
+      const { tried, failed } = tryOn(chosen(), { start_date, due_date }, (i) => mayDateItem(b, i));
+      plan.changeAll(tried);
+      if (failed.length || !Object.keys(rest).length) toast(`${tried.length ? `Tried out on ${tried.length} item${tried.length === 1 ? '' : 's'}. Nothing is saved yet.` : 'Nothing was tried out.'}${failed.length ? ` Left out: ${failed.slice(0, 3).map((f) => `${f.key} (${f.error})`).join('; ')}${failed.length > 3 ? '…' : ''}` : ''}`, failed.length ? 'bad' : 'ok');
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
     const list = chosen();
     const [change, now, after] = patch.owner_id !== undefined ? ['Owner', (i) => personName(b, i.owner_id) || 'No owner', () => personName(b, patch.owner_id) || 'No owner']
       : patch.archived ? ['Archive them (and what\'s under them)', () => 'Open', () => 'Archived']

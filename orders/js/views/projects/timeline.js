@@ -1047,13 +1047,14 @@ export async function renderTimeline(el, scope) {
     } else again();
   }
   // an item open beside the chart shows and changes the tried dates too, never the real ones
-  setPlan(!st.plan.whatIf ? null : { dates: (id) => st.overrides[id], change: (id, s, z) => byId.has(id) && (tryDates(id, s, z), true) });
+  setPlan(!st.plan.whatIf ? null : { dates: (id) => st.overrides[id], change: (id, s, z) => byId.has(id) && (tryDates(id, s, z), true),
+    changeAll: (rows) => (rows.forEach((r) => setTried(r.id, r.start, r.due)), again()) });
   /** Try out new target dates for an item (kept in the page only, until "Apply"). */
-  function tryDates(id, start, due) {
+  const tryDates = (id, start, due) => (setTried(id, start, due), again());
+  function setTried(id, start, due) {
     const i = byId.get(id);
     if ((start || null) === (i.start_date || null) && (due || null) === (i.due_date || null)) delete st.overrides[id];
     else st.overrides[id] = { start: start || null, due: due || null };
-    again();
   }
 
   /** An item beside the chart, as on a board: its row's link does it (peek.js; Ctrl opens a new tab, a phone its page). */

@@ -10,7 +10,7 @@ import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
 import { likelySpaces, inZoom } from '../orders/js/views/projects/whichSpace.js';
-import { setPlan, trying, withTried } from '../orders/js/views/projects/whatIf.js';
+import { setPlan, trying, withTried, tryOn } from '../orders/js/views/projects/whatIf.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
 import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, linksToWiring, asksFor, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
@@ -478,6 +478,15 @@ await test('New item on the Timeline: the Space zoomed into, when that is only o
   assert.ok(inZoom(b, aero, null) && inZoom(b, bat, div) && !inZoom(b, aero, div));
 });
 
+await test('What-if: a date for several ticked items is tried on each, over dates tried before; not where they may not, or start would pass due', () => {
+  globalThis.location = { hash: '#/projects/timeline' };
+  setPlan({ dates: (id) => (id === 'a' ? { start: '2027-02-01', due: '2027-02-10' } : null) });
+  const items = [{ id: 'a', key: 'X-1', start_date: null, due_date: '2027-01-05' }, { id: 'b', key: 'X-2', start_date: '2027-03-01', due_date: '2027-03-05' }, { id: 'c', key: 'X-3' }, { id: 'd', key: 'X-4' }];
+  const r = tryOn(items, { due_date: '2027-02-20' }, (i) => i.id !== 'd');
+  assert.deepEqual(r.tried, [{ id: 'a', start: '2027-02-01', due: '2027-02-20' }, { id: 'c', start: null, due: '2027-02-20' }]);
+  assert.deepEqual(r.failed.map((f) => f.key), ['X-2', 'X-4']);
+  setPlan(null);
+});
 await test('What-if: an item shows its tried dates on that timeline only', () => {
   globalThis.location = { hash: '#/projects/timeline' };
   const i = { id: 'x', start_date: '2027-01-04', due_date: '2027-01-08' };

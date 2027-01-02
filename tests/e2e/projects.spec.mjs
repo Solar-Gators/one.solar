@@ -536,6 +536,15 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-whatif')).toContainText('Nothing is saved yet');
     expect(await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`)).toEqual(real);
     await page.locator('[data-peek-close]').click();
+    // and so does the bar for ticked rows
+    await page.locator('.pm-g-label', { hasText: 'Pack assembly' }).hover();
+    await page.locator(`[data-select="${pack}"]`).check();
+    await page.locator('.pm-bulkbar [data-b="due"]').click();
+    await page.locator('.pm-pick button', { hasText: 'In a week' }).click();
+    await expect(page.locator('.os-toast')).toContainText('Tried out on 1 item. Nothing is saved yet.');
+    expect(await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`)).toEqual(real);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.pm-bulkbar')).toBeHidden();
     await tap(page, '[data-discard]');
     await openPop(page, 'plan');
     await page.locator('[data-plan="whatIf"]').uncheck();
