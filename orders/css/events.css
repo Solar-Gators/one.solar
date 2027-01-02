@@ -680,42 +680,42 @@ html[data-theme="dark"] .ev-screen { background: var(--surface); border: 1px sol
 
 /* ---- Team dates (200) ---- */
 .ev-date-quick:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.ev-date-month { margin: 0 0 8px; font-size: 16px; }
+.ev-date-month { margin: 0 0 8px; font-size: var(--fs-md); }
 .ev-date-rows { list-style: none; margin: 0 0 18px; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
 .ev-date { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) 220px 120px 132px; gap: 14px; align-items: center; min-height: 64px; padding: 10px 14px; border-top: 1px solid var(--border); }
 .ev-date:first-child { border-top: 0; }
 .ev-date.is-peeked { background: var(--row-hover); }
 .ev-date.is-check { grid-template-columns: 40px minmax(0, 1fr) 190px 200px 110px; }
-.ev-date small, .ev-date-one small { display: block; color: var(--muted); font-size: 13px; }
-.ev-date-name a, .ev-date-name strong { color: var(--text); font-size: 15px; font-weight: 600; }
+.ev-date small, .ev-date-one small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+.ev-date-name a, .ev-date-name strong { color: var(--text); font-size: var(--fs-md); font-weight: 600; }
 .ev-date-name a { text-decoration: none; }
 .ev-date-name a::after { content: ''; position: absolute; inset: 0; }
 .ev-date-name a:hover { text-decoration: underline; }
 .ev-date .btn, .ev-date input { position: relative; z-index: 1; }
 .ev-date.is-done .ev-date-name a { color: var(--muted); }
-.ev-date-none { width: 40px; text-align: center; color: var(--muted); font-size: 20px; }
-.ev-date-who { display: flex; gap: 9px; align-items: center; min-width: 0; font-size: 14px; line-height: 1.35; }
+.ev-date-none { width: 40px; text-align: center; color: var(--muted); font-size: var(--fs-xl); }
+.ev-date-who { display: flex; gap: 9px; align-items: center; min-width: 0; font-size: var(--fs-base); line-height: 1.35; }
 .ev-date-act { justify-self: end; }
 .ev-date input[type="date"], .ev-date-pick input[type="date"] { width: 100%; margin: 0; }
 .card.ev-date-first { padding: 0; }
-.ev-date-first h2 { margin: 0; padding: 18px 18px 8px; font-size: 18px; }
+.ev-date-first h2 { margin: 0; padding: 18px 18px 8px; font-size: var(--fs-lg); }
 .ev-date-pick { display: grid; grid-template-columns: 22px minmax(0, 1fr) 230px 190px; gap: 16px; align-items: center; padding: 9px 18px; border-top: 1px solid var(--border); }
-.ev-date-pick.is-head { border-top: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.ev-date-pick.is-head { border-top: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
 .ev-date-pick input[type="checkbox"] { width: 17px; height: 17px; margin: 0; }
 .ev-date-pick.is-off b { font-weight: 400; }
 .ev-date-foot { display: flex; gap: 10px; justify-content: flex-end; padding: 14px 18px; border-top: 1px solid var(--border); }
 .ev-date-switch { display: flex; align-items: center; gap: 10px; }
 label.ev-date-switch:last-child { margin-bottom: 14px; }
 .ev-date-delete { margin-right: auto; }
-.ev-date-one h1 { margin: 4px 0 0; font-size: 22px; }
-.ev-date-one h2 { margin: 22px 0 6px; font-size: 15px; }
+.ev-date-one h1 { margin: 4px 0 0; font-size: var(--fs-xl); }
+.ev-date-one h2 { margin: 22px 0 6px; font-size: var(--fs-md); }
 .ev-date-do { display: flex; flex-wrap: wrap; gap: 8px; }
-.ev-date-one dl { display: grid; grid-template-columns: 130px 1fr; gap: 10px 14px; align-items: center; margin: 18px 0; font-size: 14px; }
+.ev-date-one dl { display: grid; grid-template-columns: 130px 1fr; gap: 10px 14px; align-items: center; margin: 18px 0; font-size: var(--fs-base); }
 .ev-date-one dt { color: var(--muted); }
 .ev-date-one dd { margin: 0; }
 .ev-date-how { margin: 0; white-space: pre-line; }
 .ev-date-before { list-style: none; margin: 0; padding: 0; }
-.ev-date-before li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; }
+.ev-date-before li { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); font-size: var(--fs-base); }
 .ev-date-before li span:last-child { margin-left: auto; color: var(--muted); }
 @media (max-width: 760px) {
   .ev-date, .ev-date.is-check { grid-template-columns: 40px minmax(0, 1fr); }
