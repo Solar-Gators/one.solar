@@ -1,5 +1,5 @@
 /**
- * Projects: change a field right where it shows (a list cell, a card, the item page, the timeline's panel).
+ * Projects: change a field right where it shows (a list cell, a card, the item page, the panel beside a list).
  * Click it (or press its letter: S status, A owner, D due date, P priority, E estimate), pick, and it's saved:
  * the page shows the new value at once, the save happens behind it, and a notice offers Undo. If the save is
  * refused, the old value comes back and the notice says why. The buttons come from kit.js → ie().
@@ -7,6 +7,7 @@
 import { pm } from '../../projects/api.js';
 import { movesFor } from '../../projects/core.js';
 import { ieInner, can, runMove, toast, refused, openAsk, personName } from './kit.js';
+import { trying, withTried } from './whatIf.js';
 import { pickPerson, pickDate, pickPriority, pickKind, pickMove, pickNumber, closePicker, VIEW_WORKFLOW } from './pick.js';
 
 const NAMES = { owner_id: 'owner', due_date: 'due date', start_date: 'start date', priority: 'priority', type_id: 'kind', estimate_hours: 'estimate', progress: 'progress' };
@@ -51,9 +52,10 @@ export function redrawItem(root, b, cfg, item) {
 }
 
 /** Open the picker for one field and save what's picked. */
-export async function editField(btn, { b, item, cfg, root = document, after = null }) {
+export async function editField(btn, { b, item: saved, cfg, root = document, after = null }) {
   const field = btn.dataset.ie;
-  if (field === 'status') return changeStatus(btn, { b, item, cfg, root, after });
+  const item = withTried(saved);
+  if (field === 'status') return changeStatus(btn, { b, item: saved, cfg, root, after });
   const col = COLUMN[field];
   let v;
   if (field === 'owner') v = await pickPerson(btn, b, item.owner_id, { onlyMe: !can(b, item.project_id, 'assign') });
@@ -65,7 +67,7 @@ export async function editField(btn, { b, item, cfg, root = document, after = nu
   if (v === undefined) return;
   const value = v === '' ? (field === 'progress' ? 0 : null) : v;
   if (String(value ?? '') === String(item[col] ?? '')) return;
-  return saveField({ b, item, cfg, root, after }, { [col]: value });
+  return saveField({ b, item: saved, cfg, root, after }, { [col]: value });
 }
 
 /**
@@ -73,11 +75,19 @@ export async function editField(btn, { b, item, cfg, root = document, after = nu
  * null if it was refused (and the old value is back on the page).
  */
 export async function saveField(ctx, patch) {
+  if (trying() && ctx.undo !== false && ('due_date' in patch || 'start_date' in patch)) return tryIt(ctx, patch);
   const save = saveNow(ctx, patch);
   saving.set(ctx.item.id, save);
   const saved = await save;
   if (saving.get(ctx.item.id) === save) saving.delete(ctx.item.id);
   return saved;
+}
+/** The Timeline's What-if is on: a date is only tried out there (whatIf.js). */
+function tryIt({ b, item, cfg, root = document }, patch) {
+  const { start_date: start, due_date: due } = { ...withTried(item), ...patch };
+  if (start && due && start > due) return toast('The start date is after the due date.', 'bad');
+  if (!trying().change(item.id, start, due)) return toast(`${item.key} isn't on this timeline, so its dates can't be tried out here.`, 'bad');
+  redrawItem(root, b, cfg, item);
 }
 const saving = new Map();   // item id → the change on its way: a move right after it waits, or it would be refused as made on an older item
 async function saveNow({ b, item, cfg, root = document, after = null, undo = true }, patch) {

@@ -27,7 +27,7 @@ function peekItems(body, ctx, base) {
     else q.delete('item');
     return `${base}${q.toString() ? `?${q}` : ''}`;
   };
-  const opts = { ctx: { config: ctx.config, rerender: ctx.rerender }, share };
+  const opts = { ctx: { config: ctx.config, rerender: ctx.rerender, slim: /\/timeline$/.test(base) }, share };   // slim: room for the chart
   bindPeekLinks(body, opts);
   // the address as it is now: an item may have been opened or closed while this was being drawn
   const key = new URLSearchParams(location.hash.split('?')[1]).get('item');
