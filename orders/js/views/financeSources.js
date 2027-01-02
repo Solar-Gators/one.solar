@@ -83,7 +83,7 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
         draw();
       },
       body: `<div class="form-grid fin-add-form">${pick ? `<div class="field span-2"><label for="mi-from">From</label><select id="mi-from" name="from">${from.map((x) => `<option value="${esc(x.id)}"${x.id === f?.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="">A new source…</option></select></div>
-        <div class="field span-2" data-new-source><label for="mi-source">Who it came from <span class="req">*</span></label><input id="mi-source" name="source" maxlength="120" autocomplete="off"></div>` : ''}<div class="field"><label for="mi-amount">How much ($) <span class="req">*</span></label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
+        <div class="field span-2" data-new-source><label for="mi-source">Who it came from <span class="req">*</span></label><input id="mi-source" name="source" maxlength="120" autocomplete="off" required></div>` : ''}<div class="field"><label for="mi-amount">How much ($) <span class="req">*</span></label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
         <div class="field"><label for="mi-on">Came in on <span class="req">*</span></label><input id="mi-on" name="on" type="date" required value="${today}"></div>
         <div class="field span-2"><label for="mi-note">Note</label><input id="mi-note" name="note" maxlength="300" placeholder="e.g. Second half of the allocation"></div></div>`,
       read: async (form) => {
