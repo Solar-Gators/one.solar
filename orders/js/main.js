@@ -119,6 +119,21 @@ function yourAiLine() {
   line.hidden = !auth.signedIn || auth.isGuest || !(Number(config.schemaVersion) >= 130);
 }
 
+let datesFor = {};   // { who, any }: asked once for each person
+/** "Team dates" in the Events menu (201): for who keeps them, and for everybody else once there is one they may see. */
+async function teamDatesLink() {
+  const line = document.querySelector('[data-nav="ev-dates"]');
+  if (!line) return;
+  const who = auth.signedIn && !auth.isGuest && Number(config.schemaVersion) >= 201 ? auth.user.id : '';
+  line.hidden = !who || !(auth.can('dates.manage') || auth.can('dates.own') || (datesFor.who === who && datesFor.any));
+  if (!who || !line.hidden || datesFor.who === who) return;
+  datesFor = { who, any: false };
+  const any = await supabase.from('ev_team_dates').select('id').limit(1).then(({ data }) => !!data?.length, () => false);
+  if (datesFor.who !== who || !any) return;
+  datesFor.any = true;
+  line.hidden = auth.user?.id !== who;
+}
+
 /** Show/hide nav links by permission and fill in the account menu. */
 function updateChrome() {
   if (!auth.signedIn) setAccess(null); // nobody's settings are offered any more
@@ -126,6 +141,7 @@ function updateChrome() {
   document.querySelectorAll('.topbar [data-perm]').forEach((node) => {
     node.hidden = !auth.signedIn || !node.dataset.perm.split(' ').some((p) => auth.can(p));
   });
+  teamDatesLink();
   // 040: Guests (not accepted yet) only get the waiting page, so no Requests / New Request.
   const guest = auth.signedIn && auth.isGuest;
   document.querySelectorAll('[data-nav="requests"], [data-nav="new"]').forEach((node) => (node.hidden = guest));
@@ -219,7 +235,9 @@ function bindMenu() {
     const pop = e.target.closest('details.new-menu, details.ev-more');
     closePops(pop && !e.target.closest('a, button:not(summary)') ? pop : null);
   });
-  window.addEventListener('hashchange', () => closePops());
+  // Leaving the page closes them, not the next one being drawn: a menu opened meanwhile stays open. So does one on a page that's only drawn again.
+  let at = location.hash;
+  window.addEventListener('hashchange', () => (closePops(), at !== location.hash && closeMenus(), (at = location.hash)));
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
 }
 
@@ -386,11 +404,8 @@ async function main() {
   followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  // Going to another page closes the menus. The same page drawn again, or for the first time, leaves one that was just opened.
-  let drawn = '';
-  const leaving = () => { const was = drawn; drawn = location.hash; if (was && was !== drawn) closeMenus(); };
   const peek = await beside;
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
   peek?.bindPeekLists(app, { config, rerender: render });   // a request or a part in a list opens beside it (without this code: its own page)
 }
 
