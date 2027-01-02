@@ -180,7 +180,7 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
 test('Log contact is there once: in the card when a follow-up is due, otherwise at the top; Same sponsor as… is in the menu', async ({ page }) => {
   test.setTimeout(180_000);
   const problems = await watch(page);
-  await signUp(page, { name: 'Bea Once', email: 'bea-once@ufl.edu', password }, ['member', 'coordinator']);
+  await signUp(page, { name: 'Bea Once', email: 'bea-once@ufl.edu', password: 'fake-only-sponsor-pass-3' }, ['member', 'coordinator']);
   const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season, owner_id, follow_up, position) values ('Osprey Energy', 'talks', current_season(), (select id from profiles where email = 'bea-once@ufl.edu'), current_date - 3, 0) returning id`);
   await sql(page, `insert into sponsor_cards (name, stage, season, position) values ('Osprey Holdings', 'talks', current_season(), 1)`);
   await open(page, `/sponsors/#/sponsors/${id}`, '.sp-page');
