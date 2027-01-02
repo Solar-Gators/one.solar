@@ -113,7 +113,8 @@ test('lists with counts, linked orders and files, Space updates, one Inbox, choi
   await open(page, '/projects/#/projects/p/VDR/overview', '.pm-upd');
   await expect(page.locator('.pm-upd')).toContainText('No updates yet');
   for (const [health, text] of [['On track', 'Started'], ['At risk', 'Waiting on a fuse']]) {
-    await page.locator('[data-post-update]').click();
+    await page.locator('.os-create-more').click();   // not due yet: under New item's arrow
+    await page.getByRole('menuitem', { name: 'Post update' }).click();
     const d = page.locator('dialog[open]');
     await d.getByText(health, { exact: true }).click();
     await d.getByRole('textbox', { name: 'What changed, and what do you need?' }).click();

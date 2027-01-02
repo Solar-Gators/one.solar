@@ -11,6 +11,7 @@ import { runsBecause, leadFirst } from '../../projects/whoRuns.js';
 import { projectHref, itemHref, personName, whoAt, can, rich, ie, dueChip, attempt, invalidate } from './kit.js';
 import { bindInline } from './inline.js';
 import { howCard, bindUpdateCard } from './updates.js';
+import { isReadyMade } from './spaceWords.js';
 import { quickCounts } from './quickFilters.js';
 import { spaceAlumniCard, bindSpaceAlumni } from './alumni.js';
 import { from } from '../../wayBack.js';
@@ -41,7 +42,7 @@ export async function renderOverview(el, scope) {
     ${whoIsHere(b, project, cfg, people.people)}
     ${spendCard(b, project, spend, late, whole)}
     ${alumniCard}
-    ${project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
+    ${isReadyMade(project.description) ? '' : project.description.includes('\n') || project.description.length > 160 || project.description.includes('](picture:') ? `<section class="card"><h2>About</h2><div class="pm-rich rt-text">${rich(project.description, `space:${project.id}`)}</div></section>` : ''}
     <details class="card pm-wide pm-latest"><summary><strong>What changed lately</strong></summary>
       ${latest.length ? `<ul class="pm-activity">${latest.join('')}</ul>` : '<p class="muted">Nothing has happened yet.</p>'}</details></div>`;
 

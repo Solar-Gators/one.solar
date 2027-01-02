@@ -73,7 +73,8 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   await expect(how).toContainText('No updates yet');
   await expect(how.locator('summary')).toHaveCount(0);   // no empty row of marks
   const post = async (health, words) => {
-    await how.locator('[data-post-update]').click();
+    await page.locator('.os-create-more').click();   // not due yet: under New item's arrow
+    await page.getByRole('menuitem', { name: 'Post update' }).click();
     const d = page.locator('dialog[open]');
     await d.getByText(health, { exact: true }).click();
     await d.getByRole('textbox', { name: 'What changed, and what do you need?' }).click();
@@ -81,7 +82,6 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
     await d.getByRole('button', { name: 'Post' }).click();
     await expect(how.locator('.rt-text').first()).toHaveText(words);
   };
-  await expect(how.locator('[data-post-update]')).toHaveText('Post the first update');
   await post('On track', 'We started');
   await expect(how.locator('summary')).toHaveCount(0);
   await post('Off track', 'Two people are out sick');
@@ -116,7 +116,7 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   // someone who only works here reads the same and can't post
   await signIn(page, MEL, `/projects/#/projects/p/${key}/overview`, '.pm-how');
   await expect(how).toContainText('Two people are out sick');
-  await expect(how.locator('[data-post-update]')).toHaveCount(0);
+  await expect(page.locator('[data-post-update]')).toHaveCount(0);
   await expect(page.locator('.pm-here li', { has: page.locator('small') })).toHaveText([/Sam Example\s+Subsystem Lead$/, /Lee Example\s+Space lead$/]);
   await expect(page.locator('.pm-here').getByRole('link', { name: 'Add people' })).toHaveCount(0);
   await expect(page.locator('.pm-here').getByRole('link', { name: 'Sam Example' })).toHaveAttribute('href', new RegExp(`/people/#/people/${id.sam}$`));

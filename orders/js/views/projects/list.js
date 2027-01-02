@@ -183,7 +183,7 @@ export async function renderList(el, scope) {
     ${linked}
     <p class="muted small pm-list-count${pages > 1 || doneToo ? '' : ' is-quiet'}" aria-live="polite"><span>${page.total} item${page.total === 1 ? '' : 's'}${page.total > PAGE ? `, showing ${st.page * PAGE + 1}–${Math.min(page.total, (st.page + 1) * PAGE)}` : ''}</span>
       ${doneToo}
-      ${canPick && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Done' : 'Select'}</button>` : ''}</p>
+      ${canPick && page.items.length ? `<button type="button" class="link-btn pm-pick-on" data-picking aria-pressed="${!!st.picking}">${st.picking ? 'Stop selecting' : 'Select'}</button>` : ''}</p>
     ${itemTable(b, shown, scope.cfgOf, { columns, cls: 'pm-rows', due: matchMedia('(max-width: 760px)').matches ? 'days' : 'short', select: canPick, tree, under, addUnder: (c, i) => addUnderButton(b, c, i),
       empty: quick.length && !want ? quickEmpty(scope, quick, !!st.f.q) : Object.values(st.f).some((v) => v && v !== 'open') ? '<p><strong>No items match.</strong></p><p><button type="button" class="btn btn-sm" data-clear-filters>Clear the filter</button></p>'
         : project ? '<p><strong>No open items in this Space yet.</strong></p><p>Type a title below and press Enter. You can fill in the rest later, right in the list.</p>'
@@ -217,7 +217,7 @@ export async function renderList(el, scope) {
   el.querySelector('[data-picking]')?.addEventListener('click', (e) => {   // phones: tick boxes only while picking
     st.picking = !st.picking;
     el.classList.toggle('is-picking', st.picking);
-    e.target.textContent = st.picking ? 'Done' : 'Select';
+    e.target.textContent = st.picking ? 'Stop selecting' : 'Select';
     e.target.setAttribute('aria-pressed', String(st.picking));
     if (!st.picking) document.querySelector('.pm-bulkbar [data-b="clear"]')?.click();
   });

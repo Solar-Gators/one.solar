@@ -28,6 +28,8 @@ import { forText, givePictures, isPicture } from '../../textPictures.js';   // 1
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 import { pictureAsk, bindPictureAsk } from './pictureAsk.js';
 import { withTried } from './whatIf.js';
+import { spaceLine } from './spaceWords.js';
+import { toast } from '../../../../shared/toast.js';
 import { kindTiles, bindKindTiles, soonButtons } from './kindTiles.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
@@ -182,7 +184,7 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const both = active === 'list' ? pairSwitch(project, page, cfg, 'span role="group"') : '';
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
-    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${esc(plainText(project.description).split('\n')[0] || '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${linksToWiring(project, b.subsystemById.get(project.subsystem_id)?.name) ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
+    `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${rich(spaceLine(b.me, project), `space:${project.id}`).replace(/^<p>|<\/p>$/g, '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-main="Ask to work here" data-main-alone data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${linksToWiring(project, b.subsystemById.get(project.subsystem_id)?.name) ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map((t) => (t[0] === 'settings' ? both + link(t) : link(t))).join('')}${settings ? '' : both}</div></nav>`;
 }
 /** On List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). List's stands at the right end of the tabs, Files' under them. */
@@ -196,8 +198,7 @@ export function pairSwitch(project, page, cfg = null, tag = 'nav') {
 export const rich = (text, of = '') => renderRichText(text, { pictures: of }).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
 
 /** A short notice at the bottom of the screen, with optional Undo: the one every app uses (shared/toast.js). */
-export { toast } from '../../../../shared/toast.js';
-import { toast } from '../../../../shared/toast.js';
+export { toast };
 /** An error in plain words: what happened and what to do, without database codes. */
 export function friendly(err, item = null) {
   const m = String(err?.message || err || '');

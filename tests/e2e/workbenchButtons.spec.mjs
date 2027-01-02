@@ -3,7 +3,7 @@
  * review's dates, and quick buttons that add up. Fake backend only.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql } from './helpers.mjs';
 
 const PASS = ['buttons', 'fake', 'mode', 'only'].join('-');
 const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
@@ -179,5 +179,50 @@ test('in review: Accept finishes and accepts in one press, Undo takes both back,
   await page.locator('.pm-send-back').click();
   await expect(page.locator('.pm-top [data-move-to]')).toHaveCount(1);
   expect(await now('Nose mount')).toEqual({ step: 'In Progress', accepted: false });
+  expect(problems).toEqual([]);
+});
+
+test('a Space: an update that is due is the top button, somebody who doesn\'t work there asks in one place, and its ready-made line is read once', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const me = { name: 'Una Update', email: 'una-update@ufl.edu', password: PASS };
+  await signUp(page, me, ['admin']);
+  await space(page, [['Pack drawing', { owner: true }]], me.email);
+  const top = page.locator('.os-create-btn'), line = page.locator('#app .pm-head .subtitle');
+  const ready = "The VDR reports subsystem's Space. Its projects hold the work; people in the subsystem can add to it.";
+  await sql(page, `update pm_projects set created_at = now() - interval '60 days', description = $1 where key = 'VDR'`, [ready]);
+  await page.reload();
+  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-how');
+  await expect(line).toHaveText(ready);
+  await expect(top).toHaveText('Post update');
+  await expect(page.locator('.pm-how [data-post-update]')).toBeHidden();
+  await page.locator('.os-create-more').click();
+  await expect(page.locator('.os-create-pop').getByText('Work item').or(page.locator('.os-create-pop').getByText('New item')).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await top.click();
+  await page.locator('dialog[open]').getByText('On track', { exact: true }).click();
+  await page.locator('dialog[open]').getByRole('textbox').first().click();
+  await page.keyboard.type('We started');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Post' }).click();
+  await expect(page.locator('.pm-how')).toContainText('We started');
+  await expect(top).toHaveText('New item');
+  await expect(line).toHaveText(ready);   // the same visit
+  await page.evaluate(() => { location.hash = '#/projects/all'; });
+  await expect(page.locator('.pm-how')).toHaveCount(0);
+  await page.evaluate(() => { location.hash = '#/projects/p/VDR/overview'; });
+  await expect(page.locator('.pm-how')).toBeVisible();
+  await expect(line).toHaveCount(0);
+  await sql(page, `update pm_projects set description = 'Notes: [Cell data](https://example.com/cells)' where key = 'VDR'`);
+  await page.reload();
+  await open(page, '/projects/#/projects/p/VDR/overview', '.pm-how');
+  await expect(line.locator('a')).toHaveAttribute('href', 'https://example.com/cells');
+
+  await signOut(page);
+  await signUp(page, { name: 'Lou Looker', email: 'lou-looker@ufl.edu', password: PASS }, ['member']);
+  await open(page, '/projects/#/projects/p/VDR/list', '.pm-table');
+  await expect(top).toHaveText('Ask to work here');
+  await expect(page.locator('.os-create-more')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ask to work here' })).toHaveCount(1);
+  await expect(line.locator('a')).toHaveText('Cell data');
   expect(problems).toEqual([]);
 });
