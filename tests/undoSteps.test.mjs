@@ -182,6 +182,17 @@ await test('"needs your approval" still reaches the others if it was dropped mea
   assert.deepEqual(about(await out(), 'submitted'), [], 'it was approved, so they needn\'t');
   await undo(cam, a.id);
   assert.equal(about(await out(), 'submitted').length, had);
+  // not to somebody who left the team in between
+  await empty();
+  const b = await order();
+  await approve(cam, b.id);
+  await out();
+  await t.setRoles(cora, ['alumni']);
+  await undo(cam, b.id);
+  await out();
+  const to = await all(`select distinct recipient_id from notification_outbox where request_id = $1 and event = 'submitted' and status in ('sending', 'sent')`, [b.id]);
+  await t.setRoles(cora, ['ce']);
+  assert.ok(to.length > 0 && !to.some((m) => m.recipient_id === cora));
 });
 
 await test('ordered and undone: what was dropped while it was ordered still goes out, and nothing goes twice', async () => {

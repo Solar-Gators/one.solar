@@ -130,7 +130,8 @@ begin
   -- What was still to go out before this step, and the sender dropped because of it ("needs your approval", a push that it can be ordered): true
   -- again. Never one that went out, or that somebody called off; the sender looks at each once more before it goes.
   update notification_outbox set status = 'pending', error = '' where u.before -> 'unsent' @> to_jsonb(id) and request_id = p_id and status = 'cancelled'
-    and (error like 'Not sent: %' or error like 'Not sent again: %' or error = 'No longer waiting for approval when it was due.');
+    and (error like 'Not sent: %' or error like 'Not sent again: %' or error = 'No longer waiting for approval when it was due.')
+    and is_member(recipient_id);   -- not to somebody who left the team meanwhile
 
   delete from approvals where id = u.approval and request_id = p_id;
   delete from request_events where request_id = p_id and created_at = u.done_at and kind in ('ordered', 'by_ai');

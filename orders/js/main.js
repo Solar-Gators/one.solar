@@ -235,7 +235,9 @@ function bindMenu() {
     const pop = e.target.closest('details.new-menu, details.ev-more');
     closePops(pop && !e.target.closest('a, button:not(summary)') ? pop : null);
   });
-  window.addEventListener('hashchange', () => closePops());
+  // Leaving the page closes them, not the next one being drawn: a menu opened meanwhile stays open. So does one on a page that's only drawn again.
+  let at = location.hash;
+  window.addEventListener('hashchange', () => (closePops(), at !== location.hash && closeMenus(), (at = location.hash)));
   document.addEventListener('keydown', (e) => e.key === 'Escape' && closeMenus());
 }
 
@@ -402,11 +404,8 @@ async function main() {
   followMainAction(app);   // the page's main button goes in the top bar
   startRichText(); // long text boxes get a formatting toolbar (textarea data-rich)
   startVersionCheck(supabase); // "one.solar was updated. Reload." / "being updated" (shared/version-check.js)
-  // Going to another page closes the menus. The same page drawn again, or for the first time, leaves one that was just opened.
-  let drawn = '';
-  const leaving = () => { const was = drawn; drawn = location.hash; if (was && was !== drawn) closeMenus(); };
   const peek = await beside;
-  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
   peek?.bindPeekLists(app, { config, rerender: render });   // a request or a part in a list opens beside it (without this code: its own page)
 }
 

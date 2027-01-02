@@ -151,9 +151,9 @@ Triggers: season_plan_money
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
 - `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
 - `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 142:565 · needs `seasons.manage` · Same as 048, plus: the file's name for the history.
-- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 202:233 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
+- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 202:234 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84, changed later · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
-- `my_request_undos(ai uuid)` → TABLE(id uuid, number text) · 202:153
+- `my_request_undos(ai uuid)` → TABLE(id uuid, number text) · 202:154
 - `order_line_total(quantity numeric, price numeric)` → numeric · 143:19 · One line's cost, exactly as the pages work it out (itemTotal in orders/js/ui.js): double precision, half a ce…
 - `order_waits_for(step text, ledger jsonb)` → text · 194:8
 - `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:502 · needs `settings.edit`
@@ -167,7 +167,7 @@ Triggers: season_plan_money
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
 - `requests_waiting()` → jsonb · 172:82
 - `restore_request(id uuid)` → text · 172:1039 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
-- `review_request(id uuid, decision text, comment text)` → void · 202:169 · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
+- `review_request(id uuid, decision text, comment text)` → void · 202:170 · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 172:1325
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 172:365 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
