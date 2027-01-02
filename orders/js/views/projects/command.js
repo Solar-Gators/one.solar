@@ -144,13 +144,15 @@ async function newSpace() {
 
 /** The Space page that's open redraws after a new item, so you stay where you were: project.js sets it. */
 let stay = null;
-export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: location.hash });
+/** The page in the address, without what is on there (?quick=, ?item=); a Space's bare address is its Board's. */
+const pageNow = () => location.hash.split('?')[0].replace(/^(#\/projects\/p\/[^/]+)\/?$/, '$1/board');
+export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: pageNow() });
 /** The same for the Timeline over every Space: what it is zoomed into, the ids of the Spaces shown, and redraw(the Space it went to, is that outside the zoom?). */
-export const newOnTimeline = (focus, shown, redraw) => (stay = { timeline: { focus, shown }, redraw, at: location.hash });
+export const newOnTimeline = (focus, shown, redraw) => (stay = { timeline: { focus, shown }, redraw, at: pageNow() });
 
 /** "C" (and one.solar's "+ Create → Work item"): a new item in the project I'm looking at, or pick the project first. */
 export async function newItem() {
-  const at = location.hash;
+  const at = pageNow();
   const b = await loadBase();
   const key = currentProjectKey();
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
@@ -169,7 +171,7 @@ export async function newItem() {
   }
   if (!project) return;
   const made = await createItemDialog(b, await loadConfig(b, project.id));
-  if (!made || location.hash !== at) return;   // gone somewhere else meanwhile: leave them there
+  if (!made || pageNow() !== at) return;   // gone somewhere else meanwhile: leave them there
   if (stay?.at === at) {   // still on the page it was made from
     if (!timeline) return made.project_id === stay.projectId && stay.redraw();
     const p = b.projectById.get(made.project_id);

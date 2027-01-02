@@ -40,7 +40,7 @@ function write(scope) {
   if (chosen.on.length) query.set('quick', chosen.on.join(' '));
   else query.delete('quick');
   const rest = query.toString();
-  history.replaceState({ ...history.state, quick: chosen.on.length > 0 }, '', `${scope.base}${rest ? `?${rest}` : ''}`);
+  history.replaceState({ ...history.state, quick: chosen.on.length > 0 }, '', `${location.hash.split('?')[0]}${rest ? `?${rest}` : ''}`);
 }
 /**
  * What is on: { on: ['mine', 'late'], link: somebody followed a link that asks for it }. The address comes first, then what was

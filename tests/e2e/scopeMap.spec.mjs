@@ -91,7 +91,8 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   // the top bar's button shows the topics nobody checked yet, also from another tab of the page; New topic is under its arrow
   await page.keyboard.press('Escape');
   await page.evaluate(() => { location.hash = '#/scope/rules'; });
-  await expect(page.locator('.sm-chip')).toHaveCount(0);
+  await expect(page.locator('.sm-rule').first()).toBeVisible();
+  await quiet(page);
   await page.locator('.os-create-btn', { hasText: 'Check topics' }).click();
   await expect(page.locator('.sm-chip:not(.is-dim)')).toHaveCount(52);
   await expect(chip(page, 'motor')).toHaveClass(/is-dim/);

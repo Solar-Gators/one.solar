@@ -41,7 +41,7 @@ async function item(page) {
     return it.key;
   });
   await page.goto('about:blank');
-  await open(page, `/projects/#/projects/item/${key}`, '[data-open-card="checklist"]');
+  await open(page, `/projects/#/projects/item/${key}`, '[data-add-row] > summary');
   await addTo(page, 'checklist');
   return key;
 }

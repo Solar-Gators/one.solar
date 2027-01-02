@@ -107,7 +107,7 @@ test('wb-12: the Overview says how a Space is going, and its numbers open what t
   await expect(act('free to take')).toHaveCount(0);   // nothing to say, so it isn't there
 
   await act('late').click();
-  await expect(page).toHaveURL(/\/list$/);
+  await expect(page).toHaveURL(/\/list\?quick=late$/);
   await expect(page.locator('.pm-table tbody tr')).toHaveCount(2);
 
   // Sam leads the subsystem now: first under "Run it", each with why they run it

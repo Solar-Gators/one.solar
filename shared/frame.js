@@ -382,7 +382,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     first.innerHTML = own ? createRow(main.plain ? 'check' : 'plus', main.label, main.where || '') : '';
     createBox.querySelectorAll('[data-os-also]').forEach((n) => n.remove());
     if (!isNew) for (const [n, x] of (main?.also || []).entries()) {
-      const row = Object.assign(document.createElement('button'), { type: 'button', innerHTML: createRow('plus', x.label, '', main.where || ''), onclick: () => (setCreate(false), main.also[n].act()) });
+      const row = Object.assign(document.createElement('button'), { type: 'button', innerHTML: createRow('plus', x.label, main.where || ''), onclick: () => (setCreate(false), main.also[n].act()) });
       row.setAttribute('role', 'menuitem');
       row.dataset.osAlso = '';
       (createBox.querySelector('[data-os-also]:last-of-type') || first).after(row);
