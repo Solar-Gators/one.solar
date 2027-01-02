@@ -159,10 +159,12 @@ export async function renderEvent(el, ctx) {
   const code = (cls) => (e.cancelled_at ? '' : e.checkin_open ? `<a class="btn ${cls || 'btn-primary'}" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>`
     : `<button type="button" class="btn ${cls || (early || p === 'over' ? '' : 'btn-primary')}" data-open-screen title="Opens check-in and shows the code">${icon('people', 16)} Check-in code</button>`);
   const edit = (cls) => (shift ? `<a class="btn ${cls}" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn ${cls}" href="${eventHref(id, 'edit')}">Edit</a>`);
-  const actions = host ? `${ready ? code('') : edit('')}
+  const again = (cls, words) => (!shift && mayCreate() ? `<a class="btn ${cls}" href="#/events/new?copy=${esc(id)}">${words}</a>` : '');
+  // in front: change it until its day, check-in on the day, and once it's over, plan the next one. The rest is in "⋯".
+  const first = p === 'over' ? (shift ? 'edit' : mayCreate() ? 'again' : 'code') : ready ? 'code' : 'edit';
+  const actions = host ? `${{ edit: () => edit(''), code: () => code(''), again: () => again('btn-primary', 'Plan it again') }[first]()}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
-        ${ready ? edit('btn-ghost') : code('btn-ghost')}
-        ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
+        ${first === 'edit' ? '' : edit('btn-ghost')}${first === 'code' ? '' : code('btn-ghost')}${first === 'again' ? '' : again('btn-ghost', 'Duplicate')}
         ${e.invite?.link ? '' : '<button type="button" class="btn btn-ghost" data-copy-link title="Only people who can already see the event can open it">Copy link</button>'}
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
@@ -384,6 +386,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
   const free = b.people.filter((x) => !attOf.has(x.id));   // who can still be checked in by hand
   const acts = host || seesAll();   // a column of buttons, and "Excuse everyone"
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
+  const adds = phase(e) !== 'over' || mine.adds || !!mine.add?.length;   // once it's over the box is behind a link, and stays once opened
   const columnBoxes = `${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
           ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}`;
   const savedViews = '<select data-view aria-label="Saved views"><option value="">Saved views…</option></select>';
@@ -393,7 +396,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
       ${tile(s.came, 'came', ' is-good')}${s.walkIns ? tile(s.walkIns, 'walk-ins') : ''}${s.late ? tile(s.late, 'late') : ''}
       ${tile(s.excused, 'excused')}${phase(e) === 'over' ? tile(s.missed, 'missed', s.missed ? ' is-bad' : '') : ''}
       ${tile(pct(s.turnout), 'turnout')}</section>`}
-    ${host && ready && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
+    ${host && ready && !e.cancelled_at ? `${adds ? '' : '<p class="ev-missing"><button type="button" class="link-btn" data-show-add>+ Somebody missing? Add them</button></p>'}<section class="card ev-add"${adds ? '' : ' hidden'}><form class="ev-add-form" data-add>
       <label for="ev-add-person">Check people in by hand</label>
       ${peoplePicker({ ...b, people: free }, 'person', mine.add, { id: 'ev-add-person' })}
       ${asksLate(e) ? wereHtml(mine.late) : ''}
@@ -537,6 +540,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
     return downloadXlsx(`${name}.xlsx`, e.title, head, body);
   }));
   const add = box.querySelector('[data-add]');
+  box.querySelector('[data-show-add]')?.addEventListener('click', (x) => {
+    mine.adds = true;
+    x.currentTarget.parentElement.remove();
+    add.parentElement.hidden = false;
+    add.querySelector('button, input').focus();
+  });
   if (add) {
     bindPeoplePicker(add, { ...b, people: free }, { hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
     const go = add.querySelector('[data-add-go]');

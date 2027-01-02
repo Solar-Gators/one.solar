@@ -253,6 +253,7 @@ main:has(.ev-head-event .card-actions > .btn-primary) :is([data-event-comments],
 .ev-tile.is-good strong { color: var(--green); }
 .ev-tile.is-bad strong { color: var(--red); }
 
+.ev-missing { margin: 0 0 14px; }
 .ev-add-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ev-add-form label { font-weight: 600; }
 .ev-add-form select { flex: 1 1 220px; min-width: 0; max-width: 420px; }
