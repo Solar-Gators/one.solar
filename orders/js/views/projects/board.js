@@ -25,7 +25,7 @@ import { bindSelection } from './select.js';
 import { emptySpace } from './emptySpace.js';
 import { itemCard, cardExtras, showPictures, saidOnCard } from './card.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
-import { quickOf, quickFilter, quickCounts, quickBar, quickEmpty, bindQuick } from './quickFilters.js';
+import { quickOf, quickFilter, quickCounts, quickBar, quickEmpty, bindQuick, setQuick, quickList } from './quickFilters.js';
 import { statusShape, stepFills } from '../../../../shared/look.js';
 import { filterSheet } from '../../../../shared/filter-sheet.js';
 
@@ -48,9 +48,9 @@ export async function renderBoard(el, scope) {
   // Open work, plus what was finished in the last 30 days (so "Done" doesn't grow for ever).
   const recent = { any: [{ f: 'category', op: 'ne', v: 'done' }, { f: 'completed', op: 'last', v: 30 }] };
   const user = filterOf(st.f);
-  const quick = quickOf(scope);
+  const { on: quick } = quickOf(scope, st.quick);
   const counting = quickCounts(scope);
-  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...(quick ? [quickFilter(quick, scope)] : []), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
+  const { items: found, total } = await pm.searchAll({ project: project?.id, cars: scope.only, filter: { all: [recent, ...quickFilter(quick, scope), ...(user ? [user] : []), ...(st.config.filter ? [st.config.filter] : [])] }, q: st.f.q, sort: 'rank' }, 2000);
   if (!found.length && (await emptySpace(el, scope, { setUp: () => renderBoard(el, scope) }))) return;
   const byId = new Map(found.map((i) => [i.id, i]));
   const topLevel = (i) => scope.cfgOf(i)?.typeById.get(i.type_id)?.level === 0;
@@ -139,7 +139,7 @@ export async function renderBoard(el, scope) {
     ${stray.length ? `<details class="card"><summary>${stray.length} item${stray.length === 1 ? ' is' : 's are'} in a status that no column shows</summary>
       <ul class="pm-mini">${stray.map((i) => `<li><a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> <span class="muted">${esc(scope.statuses.find((s) => s.id === i.status_id)?.name || '')}</span></li>`).join('')}</ul>
       <p class="hint">Add the status to a column in "Columns &amp; cards".</p></details>` : ''}
-    ${items.length ? '' : quick ? `<div class="empty">${quickEmpty(quick, !!st.f.q)}</div>` : st.f.q ? `<div class="empty"><p><strong>Nothing on this board matches "${esc(st.f.q)}".</strong></p><p>It looks in titles and in everything written in the items. Work finished more than 30 days ago is in the List. <button type="button" class="btn btn-sm" data-clear-all>Clear the filters</button></p></div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a Space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
+    ${items.length ? '' : quick.length ? `<div class="empty">${quickEmpty(scope, quick, !!st.f.q)}</div>` : st.f.q ? `<div class="empty"><p><strong>Nothing on this board matches "${esc(st.f.q)}".</strong></p><p>It looks in titles and in everything written in the items. Work finished more than 30 days ago is in the List. <button type="button" class="btn btn-sm" data-clear-all>Clear the filters</button></p></div>` : `<div class="empty"><p><strong>No items on this board.</strong></p><p>${project ? 'Type a title under a column and press Enter to add one there.' : 'Items show here once they\'re added to a Space.'}${Object.values(st.f).some(Boolean) ? ' Or change the filter.' : ''}</p></div>`}`;
 
   const changed = () => ((st.dirty = true), scope.rerender());
   // V9: the stand-up's clock, and Esc / arrow keys while it runs
@@ -172,13 +172,13 @@ export async function renderBoard(el, scope) {
   } : null;
   if (standupKeys) document.addEventListener('keydown', standupKeys);
 
-  bindQuick(el, scope, quick);
+  bindQuick(el, scope, quick, () => (current ? changed() : scope.rerender()));
   filterSheet(el.querySelector('.pm-tbar'), { key: 'pm-board', done: `Show ${items.length} card${items.length === 1 ? '' : 's'}`, n: [st.f.owner, st.f.category, st.f.type, st.f.priority, st.f.more, lane].filter(Boolean).length,
     clear: () => ((st.config = { ...st.config, swimlane: '' }), Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }), changed()) });
   el.querySelector('[data-clear-all]')?.addEventListener('click', () => el.querySelector('.pm-tbar [data-clear-filters]')?.click());
   bindFilterBar(el, b, st.f, changed, { fields: cfg?.fields, statuses: scope.statuses, sprints: cfg?.sprints, layouts: cfg?.layouts });
-  bindViewPicker(el, { b, kind: 'board', projectId: project?.id, views, current, noun: 'board', getConfig: () => ({ ...st.config, columns, filter_state: st.f }),
-    onPick: (v, id) => (applyView(st, v, id), scope.rerender()) });
+  bindViewPicker(el, { b, kind: 'board', projectId: project?.id, views, current, noun: 'board', getConfig: () => ({ ...st.config, columns, filter_state: st.f, quick }),
+    onPick: (v, id) => (applyView(st, v, id), setQuick(scope, st.quick), scope.rerender()) });
   el.querySelector('[data-lane]').onchange = (e) => ((st.config = { ...st.config, swimlane: e.target.value }), changed());
   el.querySelectorAll('.pm-lane').forEach((d) => d.addEventListener('toggle', () => st.closed[d.open ? 'delete' : 'add'](d.dataset.laneId)));
 
@@ -321,6 +321,7 @@ function applyView(st, v, id = null) {
   st.view = v?.id || id || 'none';
   st.dirty = false;
   st.config = v ? { ...v.config } : {};
+  st.quick = quickList(st.config.quick || []);
   Object.assign(st.f, { q: '', owner: '', category: '', priority: '', type: '', more: null }, v?.config.filter_state || {});
 }
 

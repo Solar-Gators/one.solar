@@ -54,7 +54,7 @@ const one = async (page, query, params = []) => (await sql(page, query, params))
 const save = (page, name = 'Save') => dialog(page).getByRole('button', { name, exact: true }).click();
 /** PM_SHOTS=1 keeps pictures of the main pages in test-results/pm-shots (for looking at, not compared). */
 const shot = (page, name) => (process.env.PM_SHOTS ? page.screenshot({ path: `test-results/pm-shots/${name}.png`, fullPage: true }) : null);
-/** Opens a toolbar menu on the timeline (Show, Plan) if it isn't open already. */
+/** Opens a toolbar menu on the timeline (the period, View) if it isn't open already. */
 const openPop = async (page, name) => {
   await quiet(page);   // a menu closes when the page is drawn anew, as it is after something was saved
   const d = page.locator(`details.pm-pop[data-pop="${name}"]`);
@@ -472,9 +472,9 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-g-today')).toHaveCount(1);
     // simple by default: no forecast or critical path until they're turned on under Plan
     await expect(page.locator('.pm-g-bar.is-critical')).toHaveCount(0);
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="forecast"]').check();
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="critical"]').check();
     // Cell selection is late, so everything after it is pushed: warnings, and the chain is the critical path
     const warnings = page.locator('.pm-summary .card', { hasText: 'Schedule warnings' });
@@ -487,7 +487,7 @@ test.describe('projects', () => {
     await shot(page, 'timeline');
     // a what-if: give Module design two more weeks; the plan shows the effect but nothing is saved
     const before = await one(page, `select due_date::text d from pm_items where title = 'Module design'`);
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="whatIf"]').check();
     await rowMenu(page, 'Module design', '[data-dates]');
     await dialog(page).locator('#gd-due').fill(day(19));
@@ -497,7 +497,7 @@ test.describe('projects', () => {
     expect((await one(page, `select due_date::text d from pm_items where title = 'Module design'`)).d).toBe(before.d);
     // a baseline, then apply the what-if: now it's saved, with history, and the baseline still shows the old plan
     await tap(page, '[data-discard]');
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await tap(page, '[data-save-baseline]');
     await dialog(page).locator('#ask-text').fill('Plan of record');
     await dialog(page).getByRole('button', { name: 'Save' }).click();
@@ -510,10 +510,10 @@ test.describe('projects', () => {
     await dialog(page).getByRole('button', { name: 'Apply to the plan' }).click();
     await expect(toast(page)).toContainText('Rescheduled 1 item');
     expect((await one(page, `select due_date::text d from pm_items where title = 'Module design'`)).d).toBe(day(19));
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-baseline]').selectOption({ index: 1 });
     await expect(page.locator('.pm-g-baseline')).toHaveCount(4);
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="whatIf"]').uncheck();
     // one click on a bar opens the item beside the chart, as on a board; each field saves when it's changed
     const pack = (await one(page, `select id from pm_items where title = 'Pack assembly'`)).id;
@@ -527,7 +527,7 @@ test.describe('projects', () => {
     await page.keyboard.press('Escape');
     await expect(beside).toHaveCount(0);
     // in What-if the same panel only tries a date out
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="whatIf"]').check();
     const real = await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`);
     await page.locator(`.pm-g-bar[data-bar="${pack}"]`).click();
@@ -546,7 +546,7 @@ test.describe('projects', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.pm-bulkbar')).toBeHidden();
     await tap(page, '[data-discard]');
-    await openPop(page, 'plan');
+    await openPop(page, 'view');
     await page.locator('[data-plan="whatIf"]').uncheck();
     // present: the chart as a slide
     await tap(page, '[data-present]');
@@ -568,11 +568,12 @@ test.describe('projects', () => {
     // Zoom: the chart fills the page's width; presets, − / +, and Fit
     const chart = () => page.locator('[data-scroll]').evaluate((n) => ({ w: n.clientWidth, full: n.scrollWidth, left: n.scrollLeft }));
     const pane = await page.locator('.pm-gantt').evaluate((n) => n.clientWidth);
+    await openPop(page, 'fit');
     await page.selectOption('[data-zoom-pick]', '0.9');
     await expect(page.locator('[data-zoom-pick] option:checked')).toHaveText('Year');
     await expect(page.locator('.pm-g-right .pm-g-month').first()).toHaveText(/^20\d\d$/);   // years over months
     // names that don't fit in their bar sit beside it, in the same row and inside the chart
-    await openPop(page, 'show');
+    await openPop(page, 'view');
     await page.check('[data-show="labels"]');
     await expect.poll(() => page.locator('.pm-g-right .pm-g-barlabel.is-out').count()).toBeGreaterThan(0);
     const outside = await page.locator('.pm-g-right .pm-g-barlabel.is-out').evaluateAll((ls) => ls.map((l) => {
@@ -583,48 +584,51 @@ test.describe('projects', () => {
     }));
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.filter((o) => !o.inRow || !o.inChart)).toEqual([]);
-    await openPop(page, 'show');
+    await openPop(page, 'view');
     await page.uncheck('[data-show="labels"]');
     await expect(page.locator('.pm-g-right .pm-g-barlabel.is-out')).toHaveCount(0);   // names now only inside bars they fit in
     expect(await page.locator('.pm-g-right .pm-g-barlabel').evaluateAll((ls) => ls.filter((l) => l.scrollWidth > l.clientWidth + 1).length)).toBe(0);
     await expect.poll(async () => (await chart()).w).toBeGreaterThan(pane - 400);   // not the old 900-pixel guess
+    await openPop(page, 'fit');
     await tap(page, '[data-zoom-step="1"]');
     await expect(page.locator('[data-zoom-pick] option:checked')).toHaveText(/Custom|Fitted/);   // between presets
+    await openPop(page, 'fit');
     await page.selectOption('[data-zoom-pick]', '40');
     await expect(page.locator('[data-zoom-pick] option:checked')).toHaveText('Days');
     await expect(page.locator('.pm-g-wk.is-day').first()).toBeVisible();
-    await tap(page, '[data-pop=fit] summary');
+    await openPop(page, 'fit');
     await tap(page, '[data-fit="all"]');
-    await expect(page.locator('[data-pop=fit] summary')).toContainText('Everything shown');
+    await expect(page.locator('[data-pop=fit] summary')).toContainText('Whole season');
     await expect.poll(async () => { const c = await chart(); return c.full - c.w - c.left; }).toBeLessThanOrEqual(2);   // the work, to its end, with no scrolling
-    await tap(page, '[data-pop=fit] summary');
+    await openPop(page, 'fit');
     await page.fill('[data-fit-from]', '2027-01-01');
     await page.fill('[data-fit-to]', '2027-03-31');
     await tap(page, '[data-fit-custom]');
-    await expect(page.locator('[data-pop=fit] summary')).toContainText('Fit:');
+    await expect(page.locator('[data-pop=fit] summary')).toContainText('Jan 1, 2027');
+    await openPop(page, 'fit');
     await page.selectOption('[data-zoom-pick]', '18');   // back to Weeks for the tests after this one
     await expect(page.locator('[data-zoom-pick] option:checked')).toHaveText('Weeks');
 
     // Rows: group by status, order by start date, pack rows; the row under the mouse lights up on both sides
     const rowCount = () => page.locator('.pm-g-left .pm-g-label').count();
     const rowsBefore = await rowCount();
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.selectOption('[data-group-by]', 'status');
     await expect(page.locator('.pm-g-label.is-group-by').first()).toBeVisible();
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.selectOption('[data-sort-by]', 'start');
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.check('[data-row-opt="pack"]');
-    await expect(page.locator('[data-pop=rows] summary')).toContainText('•');
+    await expect(page.locator('[data-pop=view] summary')).toContainText('•');
     expect(await rowCount()).toBeLessThanOrEqual(rowsBefore + 3);   // a header per status, fewer rows of work
     await shot(page, 'timeline-rows');
     await page.locator('.pm-g-left [data-ri="1"]').hover();
     await expect(page.locator('.pm-g-body [data-ri="1"]')).toHaveClass(/is-hover/);
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.uncheck('[data-row-opt="pack"]');
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.selectOption('[data-sort-by]', 'rank');
-    await openPop(page, 'rows');
+    await openPop(page, 'view');
     await page.selectOption('[data-group-by]', 'structure');
     await expect(page.locator('.pm-g-label.is-group-by')).toHaveCount(0);
     await expect.poll(rowCount).toBe(rowsBefore);
@@ -1016,12 +1020,13 @@ test.describe('projects', () => {
     const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     await signIn(page, ADMIN);
     await open(page, '/projects/#/projects/p/AERO/timeline', '.pm-g-toolbar');
-    await page.locator('.pm-g-toolbar [data-add-root]').click();
-    await dialog(page).locator('#ga-kind').selectOption({ index: 0 });   // the highest level first
-    await dialog(page).locator('#ga-title').fill('Wind tunnel campaign');
-    await dialog(page).locator('#ga-start').fill(day(2));
-    await dialog(page).locator('#ga-due').fill(day(30));
-    await save(page, 'Add');
+    // the line under the chart adds one; here it becomes the highest kind, with dates
+    await page.locator('.pm-qa-gantt input').fill('Wind tunnel campaign');
+    await page.locator('.pm-qa-gantt input').press('Enter');
+    await expect(page.locator('.pm-g-label', { hasText: 'Wind tunnel campaign' })).toBeVisible();
+    await sql(page, `update pm_items i set start_date = $1, due_date = $2, type_id = (select id from pm_types t where t.project_id = i.project_id and level = 0 order by sort limit 1) where title = 'Wind tunnel campaign'`, [day(2), day(30)]);
+    await open(page, '/projects/#/projects/p/AERO/list', '.pm-rows');
+    await open(page, '/projects/#/projects/p/AERO/timeline', '.pm-g-toolbar');
     const top = page.locator('.pm-g-label', { hasText: 'Wind tunnel campaign' });
     await expect(top).toBeVisible();
     for (const [title, a, z] of [['Scale model', 2, 10], ['Test runs', 11, 20]]) {
@@ -1046,11 +1051,8 @@ test.describe('projects', () => {
     await page.locator('.pm-g-rename').press('Enter');
     await expect(toast(page)).toContainText('Renamed');
     await expect(page.locator('.pm-g-label', { hasText: 'Test runs (tunnel)' })).toBeVisible();
-    await page.locator('.pm-g-toolbar [data-add-root]').click();
-    await dialog(page).locator('#ga-title').fill('Data review');
-    await dialog(page).locator('#ga-start').fill('');
-    await dialog(page).locator('#ga-due').fill('');
-    await save(page, 'Add');
+    await page.locator('.pm-qa-gantt input').fill('Data review');
+    await page.locator('.pm-qa-gantt input').press('Enter');
     await expect(page.locator('.pm-g-label', { hasText: 'Data review' })).toBeVisible();
     await tap(page, '[data-filters-open]');
     await page.locator('[data-opt="undated"]').check();
@@ -1176,14 +1178,17 @@ test.describe('projects', () => {
     await page.locator('.pm-g-crumbs [data-focus=""]').click();
     await expect(page.locator('.pm-g-crumbs [aria-current]')).toHaveText('Everything');
     await expect(page.locator('.pm-g-label.is-division', { hasText: 'Electrical' }).first()).toBeVisible();
+    await openPop(page, 'view');
     await page.locator('[data-level="project"]').click();
     await expect(page.locator('[data-level="project"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.pm-g-label:not(.is-header)')).toHaveCount(0);   // folded down to projects: no work rows
     await page.locator('.pm-g-crumbs .pm-g-crumb-mine').click();
     await expect(page.locator('.pm-g-crumbs [aria-current]')).toHaveText('Battery');
     await shot(page, 'timeline-levels');
-    // the legend offers a new kind to leads
+    // coloring by kind offers a new kind to leads
+    await openPop(page, 'view');
     await page.locator('[data-level="work"]').click();
+    await openPop(page, 'view');
     await expect(page.locator('[data-new-kind]')).toBeVisible();
     await noOverflow(page);
   });

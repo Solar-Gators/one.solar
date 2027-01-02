@@ -733,7 +733,7 @@ function bindPops() {
   document.addEventListener('toggle', (e) => e.target.matches?.('details.pm-pop') && popInView(e.target), true);   // toggle doesn't bubble
   document.addEventListener('click', (e) => {
     document.querySelectorAll('details.pm-pop[open]').forEach((d) => {
-      if (!d.contains(e.target) || (e.target.closest('button') && !e.target.closest('summary') && !d.classList.contains('pm-filter-pop'))) d.removeAttribute('open');
+      if (!d.contains(e.target) || (e.target.closest('button') && !e.target.closest('summary, .pm-g-zoom') && !d.classList.contains('pm-filter-pop'))) d.removeAttribute('open');
     });
   });
 }

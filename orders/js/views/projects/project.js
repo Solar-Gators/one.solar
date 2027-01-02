@@ -87,8 +87,8 @@ export async function renderAcross(el, ctx) {
   const shapes = await shapesFor(b, projectIds);
   const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, transitions: shapes.all.transitions, roles: shapes.all.roles, fields: [], projectIds,
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
-  const titles = { boards: ['Boards', 'Boards across spaces: statuses with the same name share a column.'], timeline: ['Timeline', 'Every Space on one timeline, with the dependencies between them.'],
-    calendar: ['Calendar', 'Deadlines, milestones and Space events.'], list: ['All work', 'Search every item you can see.'] };
+  const titles = { boards: ['Boards', ''], timeline: ['Timeline', ''],
+    calendar: ['Calendar', ''], list: ['All work', ''] };
   el.innerHTML = `${takeFlash()}${header(appTitle('projects', titles[which][0]), titles[which][1], cycleSwitch(b))}${otherCarNote(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   const body = el.querySelector('[data-body]');

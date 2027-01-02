@@ -66,7 +66,7 @@ const PX_MIN = 0.4;
 const PX_MAX = 80;
 const clampPx = (n) => Math.min(PX_MAX, Math.max(PX_MIN, Number(n) || 18));
 /** Fit: a span of dates made to fill the width (it's chosen again as the window changes size). */
-const FITS = { all: 'Everything shown', cycle: 'This car cycle', '3m': 'Next 3 months', '6m': 'Next 6 months', '12m': 'Next 12 months' };
+const FITS = { all: 'Whole season', cycle: 'This car cycle', '3m': 'Next 3 months', '6m': 'Next 6 months', '12m': 'Next 12 months' };
 let resizeTimer = 0;
 let onResize = null;
 let onPageScroll = null;
@@ -77,7 +77,7 @@ window.addEventListener('resize', () => {
 });
 const DENSITY = { comfortable: { row: 40, bar: 22 }, compact: { row: 30, bar: 16 } };
 const SHOW = { empty: 'Empty Spaces', deps: 'Dependencies', progress: 'Progress', labels: 'Names beside bars', sums: 'Dates on summary bars', keys: 'Item keys', status: 'Status', owners: 'Owners', team: 'Team dates', cycles: 'Car cycles' };
-/** What a bar's label says (Show → Labels on bars). */
+/** What a bar's label says (View → Labels on bars). */
 const BAR_TEXT = { name: 'Name', dates: 'Dates', both: 'Name and dates', owner: 'Owner', progress: 'Progress' };
 /** Rows, top to bottom: what they're grouped by, and the order inside a group. */
 const GROUP_BY = { structure: 'What\'s under what', owner: 'Owner', type: 'Kind of work', status: 'Status', subsystem: 'Subsystem', none: 'Nothing (one list)' };
@@ -223,7 +223,7 @@ export async function renderTimeline(el, scope) {
     return any;
   };
   const rows = [];
-  // Rows → Order: siblings as planned (backlog order), by start or end date, or what waits on what (then by start)
+  // View → Order: siblings as planned (backlog order), by start or end date, or what waits on what (then by start)
   const startOf = (i) => {
     const s = merge(own(i), spanUnder(i));
     return s ? toDay(s[st.sortBy === 'end' ? 1 : 0]) : Infinity;
@@ -250,7 +250,7 @@ export async function renderTimeline(el, scope) {
     return out;
   };
   const hasKids = (i) => (kids.get(i.id) || []).some((c) => visible.has(c.id));
-  // Rows → Pack rows: siblings with dates and nothing under them share a row when they don't overlap in time
+  // View → Pack rows: siblings with dates and nothing under them share a row when they don't overlap in time
   const place = (list, depth, flat = false) => {
     list = sortList(list);
     if (!st.pack) return list.forEach((c) => (flat ? rows.push({ item: c, depth, children: 0 }) : walk(c, depth)));
@@ -342,7 +342,7 @@ export async function renderTimeline(el, scope) {
       if (!st.closed.has(key)) emit(ns, at + 1, depth + 1);
     }
   };
-  // Rows → Group by something other than the structure: one row per piece of work (what has dates, or nothing under it)
+  // View → Group by something other than the structure: one row per piece of work (what has dates, or nothing under it)
   const grouped = st.groupBy !== 'structure' && !!GROUP_BY[st.groupBy];
   const GROUP_OF = {
     owner: (i) => (i.owner_id ? [i.owner_id, personName(b, i.owner_id) || 'Someone'] : ['', 'No owner']),
@@ -586,7 +586,7 @@ export async function renderTimeline(el, scope) {
   rows.forEach((r, n) => (r.item ? [r.item] : r.lane || []).forEach((i) => rowIndex.set(i.id, n)));
   const shortDate = (iso) => new Date(toDay(iso) * 864e5).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const shortRange = (a, z) => (a === z ? shortDate(a) : `${shortDate(a)} – ${shortDate(z)}`);
-  /** What a bar's label says (Show → Labels on bars → says). */
+  /** What a bar's label says (View → Labels say). */
   const barWords = (i, a, z) => ({ name: i.title, dates: shortRange(a, z), both: `${i.title} · ${shortRange(a, z)}`,
     owner: i.owner_id ? personName(b, i.owner_id) || 'Someone' : 'No owner', progress: `${i.category === 'done' ? 100 : Number(i.progress) || 0}%` })[st.barText] || i.title;
   const span = (i) => {
@@ -744,7 +744,7 @@ export async function renderTimeline(el, scope) {
     return s ? `<span class="pm-g-chip ${s > 0 ? 'is-warn' : 'is-good'}" title="${s > 0 ? 'Later' : 'Earlier'} than the baseline by ${Math.abs(s)} day${Math.abs(s) === 1 ? '' : 's'}">${s > 0 ? '+' : '−'}${Math.abs(s)}d</span>` : '';
   };
   const slipped = baseline ? items.map((i) => ({ i, s: slipOf(i) })).filter((v) => v.s).sort((a, z) => z.s - a.s) : [];
-  // W8: Show → Status: an item's status, or for one with items under it, how much of that is done
+  // W8: View → Status: an item's status, or for one with items under it, how much of that is done
   const statusCell = (i, r) => {
     if (r.children) {
       const inf = infoOf((kids.get(i.id) || []).flatMap(leavesOf));
@@ -762,7 +762,7 @@ export async function renderTimeline(el, scope) {
     if (r.lane) {
       return `<div class="pm-g-label is-lane" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))"><span class="pm-g-grip is-empty"></span><span class="pm-g-toggle"></span>
         <span class="pm-g-name pm-g-lane">${r.lane.map((i) => `<a class="pm-g-lane-item${dim(i)}" href="${itemHref(i.key)}" draggable="false" title="${esc(`${i.key} ${i.title}`)}"><span class="pm-g-dot${i.is_milestone ? ' is-ms' : ''}" style="--c:${col.get(i.id).hex}"></span>${esc(i.title)}</a>`).join('')}</span>
-        <span class="pm-g-label-end"><span class="muted small" title="These don't overlap in time, so they share a row (Rows → Pack rows)">${r.lane.length} in a row</span></span></div>`;
+        <span class="pm-g-label-end"><span class="muted small" title="These don't overlap in time, so they share a row (View → Pack rows)">${r.lane.length} in a row</span></span></div>`;
     }
     if (r.header) {
       const h = r.header;
@@ -801,49 +801,44 @@ export async function renderTimeline(el, scope) {
   const pop = (name, labelHtml, body) => `<details class="pm-pop" data-pop="${name}" ${st.pop === name ? 'open' : ''}><summary class="btn btn-sm">${labelHtml}</summary><div class="pm-pop-body">${body}</div></details>`;
   const check = (attr, k, label, on, hint = '') => `<label class="pm-pop-check" ${hint ? `title="${esc(hint)}"` : ''}><input type="checkbox" ${attr}="${k}" ${on ? 'checked' : ''}> ${esc(label)}</label>`;
   const pick = (attr, map, v, label) => `<div class="pm-pop-row"><span>${esc(label)}</span><select ${attr} aria-label="${esc(label)}">${Object.entries(map).map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
-  const showMenu = pop('show', 'Show ▾', `${pick('data-color-by', COLOR_BY, st.colorBy, 'Color by')}
+  const showPart = `${pick('data-color-by', COLOR_BY, st.colorBy, 'Color by')}${st.colorBy === 'type' && canEditKinds() ? '<button type="button" class="pm-pop-item" data-new-kind>+ New kind of work</button>' : ''}
     ${Object.entries(SHOW).map(([k, l]) => check('data-show', k, l, st.show[k])).join('')}
     ${pick('data-bar-text', BAR_TEXT, st.barText, 'Labels say')}
-    <div class="pm-pop-row"><span>Rows</span><select data-density aria-label="Row size"><option value="comfortable" ${st.density === 'comfortable' ? 'selected' : ''}>Comfortable</option><option value="compact" ${st.density === 'compact' ? 'selected' : ''}>Compact</option></select></div>`);
-  const rowsMenu = pop('rows', `Rows${grouped || st.sortBy !== 'rank' || st.pack || hiding ? ' •' : ''} ▾`, `<p class="pm-pop-note">How the rows are arranged, top to bottom.</p>
+    <div class="pm-pop-row"><span>Rows</span><select data-density aria-label="Row size"><option value="comfortable" ${st.density === 'comfortable' ? 'selected' : ''}>Comfortable</option><option value="compact" ${st.density === 'compact' ? 'selected' : ''}>Compact</option></select></div>`;
+  const rowsPart = `${!project && nodes.length && !grouped ? `<div class="pm-seg" role="group" aria-label="Level">${LEVELS.map(([k, l]) => `<button type="button" data-level="${k}" class="${st.level === k ? 'is-on' : ''}" aria-pressed="${st.level === k}" title="Fold the rows down to ${l.toLowerCase()}">${l}</button>`).join('')}</div>` : ''}
     ${pick('data-group-by', GROUP_BY, st.groupBy, 'Group by')}
     ${pick('data-sort-by', SORT_BY, st.sortBy, 'Order')}
     ${check('data-row-opt', 'pack', 'Pack rows', st.pack, 'Things side by side in time share a row, so the chart is shorter')}
     ${!project && !grouped ? check('data-row-opt', 'merge', 'One row for a Space with one item', st.merge, '"Battery Pack › Cell Selection" on one row instead of two') : ''}
-    <label class="pm-pop-check" title="${fixedWindow ? 'Only rows with something between the dates in Fit' : 'Pick dates under Fit first (e.g. Next 3 months)'}"><input type="checkbox" data-row-opt="hideOutside" ${st.hideOutside ? 'checked' : ''} ${fixedWindow ? '' : 'disabled'}> Hide rows outside the fitted dates</label>`);
-  const planMenu = pop('plan', `Plan${trying || st.plan.forecast || st.plan.critical || st.plan.baseline || st.plan.whatIf ? ' •' : ''} ▾`, `
-    ${check('data-plan', 'forecast', 'Forecast', st.plan.forecast, 'Dashed outlines: where the scheduling engine expects each item to really fall, from dependencies, working days and what has happened')}
+    <label class="pm-pop-check" title="${fixedWindow ? 'Only rows with something between the dates you picked' : 'Pick the dates first (e.g. Next 3 months)'}"><input type="checkbox" data-row-opt="hideOutside" ${st.hideOutside ? 'checked' : ''} ${fixedWindow ? '' : 'disabled'}> Hide rows outside these dates</label>`;
+  const planPart = `${check('data-plan', 'forecast', 'Forecast', st.plan.forecast, 'Dashed outlines: where the scheduling engine expects each item to really fall, from dependencies, working days and what has happened')}
     ${check('data-plan', 'critical', 'Critical path', st.plan.critical, 'Red: the chain of items with no slack, which decides the finish date')}
     ${mayPlanAny ? check('data-plan', 'whatIf', 'What-if mode', st.plan.whatIf, 'Moving bars only tries the change out and shows what else moves; "Apply" saves it') : ''}
     ${project ? `<div class="pm-pop-row"><span>Baseline</span><select data-baseline aria-label="Baseline"><option value="">None</option>${baselines.map((v) => `<option value="${esc(v.id)}" ${st.plan.baseline === v.id ? 'selected' : ''}>${esc(v.name)} (${esc(fmtDate(v.created_at))})</option>`).join('')}</select></div>` : ''}
     ${project && can(b, project.id, 'plan') ? `<button type="button" class="btn btn-sm" data-save-baseline>Save a baseline</button>
       ${scenarios.length ? `<div class="pm-pop-row"><span>What-ifs</span><select data-scenario aria-label="Saved what-ifs"><option value="">Saved what-ifs…</option>${scenarios.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}${s.applied_at ? ' (applied)' : ''}</option>`).join('')}</select></div>` : ''}
       <button type="button" class="btn btn-sm" data-to-forecast title="Try out moving every unfinished item's dates to where the forecast says they'll really be">Reschedule to forecast…</button>` : ''}
-    ${auth.can('projects.manage') ? '<button type="button" class="btn btn-sm" data-key-dates>Team dates…</button>' : ''}`);
+    ${auth.can('projects.manage') ? '<button type="button" class="btn btn-sm" data-key-dates>Team dates…</button>' : ''}`;
+  const changed = grouped || st.sortBy !== 'rank' || st.pack || hiding || trying || st.plan.forecast || st.plan.critical || st.plan.baseline || st.plan.whatIf;
+  const viewMenu = pop('view', `View${changed ? ' •' : ''} ▾`, [['Rows', rowsPart], ['Show', showPart], ['Plan', planPart]].map(([n, html]) => `<section class="pm-pop-part" aria-label="${n}"><h3>${n}</h3>${html}</section>`).join(''));
   const zoomName = st.fit ? '' : ZOOMS.find(([, , p]) => Math.abs(Math.log(px / p)) < 0.15)?.[0] || '';
   const ZOOM_TIPS = { day: 'Each day', week: 'Week by week', month: 'Month by month', quarter: 'About a season on the screen', year: 'A year or more on the screen' };
   const fitWords = !st.fit ? '' : typeof st.fit === 'object' ? `${fmtDate(st.fit.from)} – ${fmtDate(st.fit.to)}` : FITS[st.fit];
-  const fitMenu = pop('fit', st.fit ? `Fit: ${esc(fitWords)} ▾` : 'Fit ▾', `<p class="pm-pop-note">Fit a span of dates to the width of the screen.</p>
+  const fitMenu = pop('fit', `${esc(fitWords || ZOOMS.find(([k]) => k === zoomName)?.[1] || 'Own zoom')} ▾`, `<div class="pm-g-zoom" role="group" aria-label="Zoom">
+        <button type="button" class="btn btn-sm" data-zoom-step="-1" title="Zoom out (Ctrl + scroll, a pinch, or the − key)" aria-label="Zoom out" ${px <= PX_MIN ? 'disabled' : ''}>−</button>
+        <select data-zoom-pick aria-label="Zoom" title="Zoom (Ctrl + scroll or a pinch works too)">${zoomName ? '' : `<option value="" selected>${st.fit ? 'Fitted' : 'Custom'}</option>`}${ZOOMS.map(([k, l, p]) => `<option value="${p}" ${zoomName === k ? 'selected' : ''} title="${esc(ZOOM_TIPS[k])}">${l}</option>`).join('')}</select>
+        <button type="button" class="btn btn-sm" data-zoom-step="1" title="Zoom in (Ctrl + scroll, a pinch, or the + key)" aria-label="Zoom in" ${px >= PX_MAX ? 'disabled' : ''}>+</button>
+      </div>
     ${Object.entries(FITS).filter(([k]) => k !== 'cycle' || cycleSpan()).map(([k, l]) => `<button type="button" class="pm-pop-item${st.fit === k ? ' is-on' : ''}" data-fit="${k}">${esc(l)}${k === 'cycle' ? ` <span class="muted small">${esc(rangeText(toISO(cycleSpan()[0]), toISO(cycleSpan()[1])).split(' · ')[0])}</span>` : ''}</button>`).join('')}
     <div class="pm-pop-row pm-fit-range"><input type="date" data-fit-from aria-label="From" value="${esc(typeof st.fit === 'object' && st.fit ? st.fit.from : toISO(tday))}">
       <span>to</span><input type="date" data-fit-to aria-label="To" value="${esc(typeof st.fit === 'object' && st.fit ? st.fit.to : toISO(tday + 120))}">
       <button type="button" class="btn btn-sm" data-fit-custom>Show</button></div>
     ${st.fit ? '<button type="button" class="pm-pop-item" data-fit="">Stop fitting (keep this zoom)</button>' : ''}`);
-  const toolbar = `<div class="pm-g-toolbar">
-      <div class="pm-g-zoom" role="group" aria-label="Zoom">
-        <button type="button" class="btn btn-sm" data-zoom-step="-1" title="Zoom out (Ctrl + scroll, a pinch, or the − key)" aria-label="Zoom out" ${px <= PX_MIN ? 'disabled' : ''}>−</button>
-        <select data-zoom-pick aria-label="Zoom" title="Zoom (Ctrl + scroll or a pinch works too)">${zoomName ? '' : `<option value="" selected>${st.fit ? 'Fitted' : 'Custom'}</option>`}${ZOOMS.map(([k, l, p]) => `<option value="${p}" ${zoomName === k ? 'selected' : ''} title="${esc(ZOOM_TIPS[k])}">${l}</option>`).join('')}</select>
-        <button type="button" class="btn btn-sm" data-zoom-step="1" title="Zoom in (Ctrl + scroll, a pinch, or the + key)" aria-label="Zoom in" ${px >= PX_MAX ? 'disabled' : ''}>+</button>
-      </div>
-      <span class="pm-g-when"><button type="button" class="btn btn-sm" data-today>Today</button><button type="button" class="pm-g-offtoday" data-today hidden></button>${fitMenu}</span>
-      ${!project && nodes.length && !grouped ? `<div class="pm-seg" role="group" aria-label="Level">${LEVELS.map(([k, l]) => `<button type="button" data-level="${k}" class="${st.level === k ? 'is-on' : ''}" aria-pressed="${st.level === k}" title="Fold the rows down to ${l.toLowerCase()}">${l}</button>`).join('')}</div>` : ''}
-      ${rowsMenu}
-      ${showMenu}
+  const toolbar = `<div class="pm-g-toolbar">${crumbs()}<span class="pm-g-spacer"></span>
+      ${fitMenu}<span class="pm-g-when"><button type="button" class="btn btn-sm" data-today>Today</button><button type="button" class="pm-g-offtoday" data-today hidden></button></span>
       <button type="button" class="btn btn-sm${st.filters || filterCount ? ' is-on' : ''}" data-filters-open aria-expanded="${st.filters}">Filter${filterCount ? ` · ${filterCount}` : ''}</button>
-      ${planMenu}
-      <span class="pm-g-spacer"></span>
-      ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
-      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}</div>
+      ${viewMenu}
+      ${rows.length ? '<button type="button" class="btn btn-sm" data-present title="Full screen, PNG, print">Present</button>' : ''}</div>
     ${st.filters ? `<div class="pm-g-filters">${filterBar(b, st.f, { types: scope.types })}
       <label class="pm-check" title="Only items without a start or due date (and what they're under)"><input type="checkbox" data-opt="undated" ${st.undated ? 'checked' : ''}> Only undated${undatedCount ? ` (${undatedCount})` : ''}</label></div>` : ''}`;
 
@@ -852,7 +847,6 @@ export async function renderTimeline(el, scope) {
     .map(([id, p]) => ({ item: byId.get(id), from: base.byId.get(id).finish, to: p.finish })) : [];
   const warnings = st.plan.forecast || st.plan.critical ? plan.warnings.filter((w) => byId.has(w.id)) : [];
   const legendHtml = [...legend].map(([name, tone]) => `<button type="button" class="pm-g-leg${st.only === name ? ' is-on' : ''}${st.only && st.only !== name ? ' is-off' : ''}" data-legend="${esc(name)}" title="${st.only === name ? 'Show everything' : `Highlight ${esc(name)}`}"><span class="pm-g-dot" style="--c:${TONE[tone]}"></span>${esc(name)}</button>`).join('');
-  const seasonNote = season !== null ? `Weeks count from ${esc(seasonRow.name)} (${esc(fmtDate(seasonRow.day))})` : auth.can('projects.manage') ? 'Add a "Season start" team date (Plan → Team dates) to number the weeks' : '';
 
   const again = () => (persist(), scope.rerender());
   // the top bar's New item: in the Space you've zoomed into, and it stays on the Timeline
@@ -869,7 +863,6 @@ export async function renderTimeline(el, scope) {
         <div>Forecast finish: ${esc(fmtDate(base.finish))} → <strong>${esc(fmtDate(plan.finish))}</strong>${plan.finish === base.finish ? ' (no change)' : ''}. Warnings: ${base.warnings.length} → <strong>${plan.warnings.length}</strong>.
           ${moved.length ? `Also moves ${moved.length} other item${moved.length === 1 ? '' : 's'}: ${moved.slice(0, 6).map((m) => `${esc(m.item.key)} (${esc(fmtDate(m.from))} → ${esc(fmtDate(m.to))})`).join(', ')}${moved.length > 6 ? '…' : ''}.` : 'No other item\'s forecast moves.'}</div>
         <div class="card-actions"><button type="button" class="btn btn-sm btn-primary" data-apply>Apply to the plan</button>${project ? '<button type="button" class="btn btn-sm" data-save-scenario>Keep as a what-if</button>' : ''}<button type="button" class="btn btn-sm btn-ghost" data-discard>Discard</button></div></div>` : ''}
-    ${crumbs()}
     ${total > all.length ? `<p class="alert alert-info">Showing the first ${all.length} of ${total} items.</p>` : ''}
     ${plan.loop.length ? `<p class="alert alert-error">Some items depend on each other in a loop, so they can't be scheduled: ${plan.loop.map((id) => esc(byId.get(id)?.key || '')).join(', ')}.</p>` : ''}
     ${rows.length ? `<div class="pm-gantt-wrap${st.density === 'compact' ? ' is-compact' : ''}" style="--label-w:${labelW}px;--row:${ROW}px;--head-h:${headRows === 2 ? 82 : 64}px">
@@ -890,7 +883,7 @@ export async function renderTimeline(el, scope) {
               <marker id="pm-g-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker>
               <marker id="pm-g-tip-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>${arrows()}</svg>
           </div></div></div>
-      <div class="pm-g-legend">${legendHtml}${hiddenOutside ? `<button type="button" class="pm-g-leg pm-g-leg-add" data-show-outside title="Rows → Hide rows outside the fitted dates">${hiddenOutside} outside these dates · show them</button>` : ''}${st.colorBy === 'type' && canEditKinds() ? '<button type="button" class="pm-g-leg pm-g-leg-add" data-new-kind title="Add a kind of work to every Space (Calc, Test plan…)">+ New kind</button>' : ''}<span class="pm-g-spacer"></span><span class="muted small">${seasonNote}${st.plan.forecast ? `${seasonNote ? ' · ' : ''}Forecast finish: <strong>${esc(fmtDate(plan.finish))}</strong>` : ''}</span></div>
+      ${legend.size > 1 || hiddenOutside || st.only || st.plan.forecast ? `<div class="pm-g-legend">${legend.size > 1 || st.only ? legendHtml : ''}${hiddenOutside ? `<button type="button" class="pm-g-leg pm-g-leg-add" data-show-outside title="View → Hide rows outside these dates">${hiddenOutside} outside these dates · show them</button>` : ''}<span class="pm-g-spacer"></span>${st.plan.forecast ? `<span class="muted small">Forecast finish: <strong>${esc(fmtDate(plan.finish))}</strong></span>` : ''}</div>` : ''}
       ${project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter; then drag across its row to give it dates)', cls: 'pm-qa-gantt' }) : ''}
       </div>`
       : st.undated ? '<div class="empty"><p><strong>Every open item has dates.</strong></p></div>'
@@ -1270,7 +1263,7 @@ export async function renderTimeline(el, scope) {
       if (name && (await attempt(() => pm.saveBaseline(project.id, name), 'Baseline saved.'))) again();
     } else if (d.saveScenario !== undefined) {
       const name = await askText({ title: 'Keep this what-if', label: 'Name', placeholder: 'If the cells arrive a week late', ok: 'Keep it' });
-      if (name && (await attempt(() => pm.saveScenario(project.id, null, { name, changes: st.overrides }), 'Kept. Find it under Plan → What-ifs.'))) again();
+      if (name && (await attempt(() => pm.saveScenario(project.id, null, { name, changes: st.overrides }), 'Kept. Find it under View → What-ifs.'))) again();
     } else if (d.apply !== undefined) {
       const n = Object.keys(st.overrides).length;
       const note = await askText({ title: `Change the dates of ${n} item${n === 1 ? '' : 's'}`, label: 'Why (shown in the history)', required: false, ok: 'Apply to the plan', multiline: true });

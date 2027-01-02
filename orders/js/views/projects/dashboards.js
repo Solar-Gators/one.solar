@@ -12,6 +12,7 @@ import { needsDatabase, loadBase, shapesFor, header, itemHref, projectHref, pers
 import { progressBar } from './projects.js';
 import { fromAddress } from './list.js';
 import { from } from '../../wayBack.js';
+import { viewWork } from './quickFilters.js';
 import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './saved.js';
 import { judgeSpaces, scheduleHtml } from './onSchedule.js';
 import { factsHtml, needsHelpHtml } from './needsHelp.js';
@@ -152,7 +153,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   for (const w of widgets.filter((x) => x.type === 'filter' && x.view_id)) {
     const v = allViews.find((x) => x.id === w.view_id);
     if (v) filterResults.set(w.view_id, await pm.search({ project: v.project_id, limit: 10, sort: v.config.sort, dir: v.config.dir, q: v.config.filter_state?.q,
-      filter: filterOf(v.config.filter_state || {}) }).then((r) => ({ view: v, ...r }), () => null));
+      filter: viewWork(v, { ...shapes.all, b, project: b.projectById.get(v.project_id) || null }) }).then((r) => ({ view: v, ...r }), () => null));
   }
   /** Each division, then its subsystems under it. Open, overdue and blocked are for the car shown; progress is for all of them. */
   const subsystemRows = (keys) => {

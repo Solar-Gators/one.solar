@@ -5,7 +5,7 @@
  */
 import { isProcess } from './core.js';
 
-const OPEN = { f: 'category', op: 'ne', v: 'done' };
+export const OPEN = { f: 'category', op: 'ne', v: 'done' };
 const some = (ids) => Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) => ({ f: 'status', op: 'in', v: ids.slice(i * 200, (i + 1) * 200) }));   // 200: the most one condition takes
 
 /**

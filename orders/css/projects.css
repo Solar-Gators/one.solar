@@ -158,9 +158,9 @@
 }
 /* A List on a phone: two lines an item. Title; then status, due date and owner. Anything in its way or linked goes between. */
 .pm-pick-on { display: none; }
+@media (min-width: 761px) { .pm-list-count.is-quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 @media (max-width: 760px) {
   .pm-list-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .pm-list-count .pm-tip { display: none; }
   .pm-pick-on { display: inline-block; padding: 6px 0; }
   .pm-rows thead { display: none; }
   .pm-rows, .pm-rows tbody { display: block; }
@@ -520,6 +520,13 @@ a.pm-project:hover { border-color: var(--orange); }
 
 /* Timeline (Gantt), 062: simple by default; bar colors come from each bar's --c */
 .pm-g-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.pm-g-toolbar .pm-g-crumbs { margin: 0; }
+.pm-pop[data-pop="view"] .pm-pop-body { grid-template-columns: repeat(2, minmax(250px, max-content)); gap: 16px 24px; max-height: min(70vh, 560px); overflow: auto; }
+.pm-pop-part { display: grid; gap: 8px; align-content: start; }
+.pm-pop-part:nth-child(2) { grid-area: 1 / 2 / 3; }
+.pm-pop-part h3 { margin: 0; font-size: 12.5px; color: var(--muted); }
+.pm-pop-part .pm-seg { justify-self: start; }
+@media (max-width: 760px) { .pm-pop[data-pop="view"] .pm-pop-body { grid-template-columns: minmax(250px, 1fr); } .pm-pop-part:nth-child(2) { grid-area: auto; } }
 .pm-g-toolbar .btn.is-on { border-color: var(--navy); color: var(--navy); }
 .pm-g-spacer { flex: 1; }
 .pm-pop { position: relative; }
@@ -552,7 +559,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-g-wk { position: absolute; bottom: 5px; font-size: 12px; font-weight: 600; text-align: center; white-space: nowrap; overflow: hidden; color: var(--g-muted); }
 .pm-g-wk.is-day { font-size: 12px; font-weight: 500; }
 .pm-g-wk.is-weekend { opacity: .55; }
-/* Zoom: − [Days Weeks Months Quarters Year] +, then Fit ▾ */
 .pm-g-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .pm-g-zoom > .btn { min-width: 32px; padding: 0 8px; font-size: 16px; line-height: 1; }
 .pm-pop-note { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); }
@@ -791,7 +797,6 @@ a.pm-project:hover { border-color: var(--orange); }
 .pm-ie-ro.is-ask:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 4px; }
 td .pm-ie { margin: -3px -6px; }
 @media (pointer: coarse) { .pm-ie { min-height: 36px; } }
-.pm-tip { margin-left: 8px; color: var(--muted); }
 @keyframes pm-spin { to { transform: rotate(360deg); } }
 
 /* the picker */

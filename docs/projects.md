@@ -114,8 +114,9 @@ starts or stops leading sees it within half an hour, like the side menu.
 ### Lists, numbers and Space updates (migration 101)
 
 - **Quick buttons above Board, Calendar and List:** Mine, Due this week (the next 7 days), Late, Blocked, No owner and In review,
-  each with how many items it finds. One is on at a time; press it again, or *Show everything*, to turn it off. The choice
-  is the same on all three, and starts fresh each time: leaving the Space or reloading turns it off. `…/list?quick=late` opens with one on, so it can be sent.
+  each with how many items it finds by itself. They add up (Mine and Late: my late items); press one again to turn it off, or *Show everything*.
+  Over every Space there is one more in front: your own subsystem. The choice is the same on all three, is kept in the address
+  (`…/list?quick=mine+late`, so it can be sent) and in a saved view (`config.quick`); leaving the Space turns it off.
   "No owner" also counts items whose owner has left the team, and leaves out Projects. An address with one on shows all it finds, whatever
   saved view the List opens with.
 - **In review** follows the Space's workflow, never a status's name (`reviewSteps` in `orders/js/projects/quickWork.js`): the last step before
@@ -438,7 +439,7 @@ the screen, a red tag at the edge says how far away it is; click it to go there.
 
 **The timeline (062): simple by default.** It looks like the team's roadmap slides: months over season weeks
 (01, 02, … counted from the latest **Season start** team date; calendar dates if there isn't one), a "Work package"
-column, rounded bars colored by the **kind of work**, and a legend underneath. Click a legend entry to pick out
+column, rounded bars colored by the **kind of work**, and, from two kinds up, a legend underneath. Click a legend entry to pick out
 that kind; click it again to show everything. Everything else is off until someone turns it on, and each person's
 choices are remembered per Space on their own device.
 
@@ -456,17 +457,18 @@ choices are remembered per Space on their own device.
 - **Rename in place:** double-click a title. **Reorder and nest:** drag a row by its ⋮⋮ handle onto another row (the
   middle puts it under; the top or bottom edge puts it before or after; greyed out where the work types don't allow
   it). **Collapse all / Expand all** in the column header. Drag the column's edge to make it wider.
-- **"+ Add"** makes a new item with its kind, title and dates; across Spaces, "+" on a Space's row adds to it, and
-  **+ New item** in the top bar starts in the Space you've zoomed into (the form can change it). These are ordinary items: List, Board, Backlog and Calendar show them too.
+- Across Spaces, "+" on a Space's row makes a new item there with its kind, title and dates, and
+  **New item** in the top bar starts in the Space you've zoomed into (the form can change it). These are ordinary items: List, Board, Backlog and Calendar show them too.
 
-**The toolbar, for when you want more:**
+**One row above the chart:** on the left where you are (Everything › Powertrain › Battery Pack); on the right the period (*Whole season ▾*),
+**Today**, **Filter**, **View ▾** (the level, Rows, Show and Plan) and **Present** (full screen, PNG, print).
 
-- **Zoom:** **− / +**, the presets **Days / Weeks / Months / Quarters / Year**, **Ctrl + scroll** (or a trackpad pinch)
+- **The period:** its zoom has **− / +**, the presets **Days / Weeks / Months / Quarters / Year**, **Ctrl + scroll** (or a trackpad pinch)
   around the mouse, or the **−** and **+** keys. The headers follow: months over days, months over weeks, or years
-  over months. **Fit ▾** fits a span to the width: everything shown, this car cycle (when it has dates), the next 3, 6
-  or 12 months, or any from–to dates; it refits when the window changes size. "Everything shown" fits the **work**,
+  over months. Under it a span that fits the width: the whole season (everything shown), this car cycle (when it has dates), the next 3, 6
+  or 12 months, or any from–to dates; it refits when the window changes size. "Whole season" fits the **work**,
   so a plan that starts months from now isn't squeezed by the empty time before it. **Today** scrolls back to today.
-  The zoom is remembered per Space in this browser (the old Season choice became "Fit: everything shown").
+  The zoom is remembered per Space in this browser.
 - **Color:** kind of work (default), status, subsystem, owner or priority. Kind colors are the work types' colors
   (Settings → Kinds of work).
 - **Rows:** **Group by** what's under what (default), owner, kind of work, status, subsystem, or nothing (one list).
@@ -515,7 +517,7 @@ The engine ([`orders/js/projects/schedule.js`](../orders/js/projects/schedule.js
 **Warnings** say when an item is forecast to finish after its due date, when it was meant to have started and hasn't,
 and when its planned start is earlier than its dependencies allow (naming the item that's holding it up).
 
-**What-if** (Plan → What-if mode): dragging or resizing a bar, "Set dates" on a row, or "Reschedule to forecast…" changes nothing. It shows
+**What-if** (View → What-if mode): dragging or resizing a bar, "Set dates" on a row, or "Reschedule to forecast…" changes nothing. It shows
 what the forecast finish becomes, which other items move, and how the warnings change. Then **Apply to the plan**
 (one saved change with a note, in every item's history), **Keep as a what-if** (to come back to), or **Discard**.
 
@@ -596,7 +598,7 @@ folders and links, never the files. With it:
   priority, more conditions), the saved views, and *How it looks* (Group by, Sort by, Stand-up, columns, CSV, archived items). The button
   names what is on: "View: Monday check-in", "View: only mine, 2 filters". *Table / Backlog* is at the right end of the tabs
   (`orders/js/viewBar.js`). The Timeline keeps its own row.
-- **Timeline:** one zoom menu, Today and Fit together, *Color by* inside Show, Present under ⋯. A wider work
+- **Timeline:** a wide work
   column, titles on two lines, and phase and cycle names that stay in view while you scroll.
 - **My work:** Watching (open items that aren't yours; up to 500, latest first), Worked on, Viewed and Finished share one card with tabs.
 - **Menu:** Spaces, Boards, Timeline, Calendar, All work, Dashboards, and *More* (Kinds of work, Templates),
@@ -623,7 +625,7 @@ folders and links, never the files. With it:
   folds them, and this device remembers it. View → *Show as a flat list* turns it off; any other sort is flat.
 - **Loading:** when a page takes more than a moment, grey placeholder rows (or board columns) show where things
   will appear.
-- **Timeline → Show → Status:** an item's status, or for an item with work under it, a bar of how much is done.
+- **Timeline → View → Status:** an item's status, or for an item with work under it, a bar of how much is done.
 - **Switch Spaces** from the Space's name: recent Spaces first, and you stay on the same tab.
 - **071** puts each field in the *Engineering design* template on its own work types. Spaces made before it keep
   their fields as they are; change them in Settings → Kinds of work → All fields.
