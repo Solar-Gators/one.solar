@@ -77,7 +77,7 @@ test.describe('eval divisions and the member preview', () => {
     await signUp(page, MEMBER, ['member']);
     await sql(page, `update profiles set accepted_at = now() where email = $1`, [MEMBER.email]);
     await open(page, '/evals/?fake', '#tabs');
-    await page.locator('.os-create-btn', { hasText: 'Fill out my self-eval' }).click();
+    await page.locator('.empty [data-act="newSelf"]').click();
     const dlg = page.locator('#dSelf');
     await expect(dlg).toBeVisible();
     await expect(dlg.locator('#sfPreview')).toBeHidden();
