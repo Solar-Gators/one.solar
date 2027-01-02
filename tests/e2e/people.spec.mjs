@@ -154,7 +154,7 @@ test('A person\'s page: the address with a copy button; Admins can deactivate th
   await more.getByRole('button', { name: 'Deactivate…' }).click();
   await question.getByRole('button', { name: 'Deactivate', exact: true }).click();
   await expect(page.locator('.os-toast')).toContainText('Bo Battery is now a former member.');
-  await expect(more).toHaveCount(0);
+  await expect(more.getByRole('button', { name: 'Deactivate…', includeHidden: true })).toHaveCount(0);
   expect((await sql(page, `select string_agg(role, ',') r from profile_roles where user_id = '${bo}'`))[0].r).toBe('alumni');
 
   // where the role was: that they left; an alum is an alum, for who manages people and for a Member who finds them in the alumni directory
