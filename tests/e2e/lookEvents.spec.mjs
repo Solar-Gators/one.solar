@@ -171,8 +171,13 @@ test.describe('the look of Events', () => {
 
   test('mp-08: a member sees All events without the answers, a lead with them, by week', async () => {
     await signIn(KOFI);
+    await sql(page, 'delete from ev_rsvps where user_id = $1 and event_id = $2', [id[KOFI.name], workday]);
     await open(page, '/events/#/events/all', '.ev-row');
     await expect(page.locator('.ev-row')).toHaveCount(3);
+    const mine = page.locator(`[data-event="${workday}"]`);
+    await mine.locator('[data-rsvp=yes]').click();
+    await expect(mine.locator('[data-said]')).toHaveText('✓ You\'re going');
+    await expect(mine.locator('[data-rsvp]')).toHaveCount(0);
     await expect(page.locator('.ev-row-says')).toHaveCount(0);
     await signIn(LEAD);
     await open(page, '/events/#/events/all', '.ev-row');

@@ -19,7 +19,7 @@ import { eventStats, answersOf, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
 import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingChip, inviteWords, personName,
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
-import { rsvpButtons, bindRsvp } from './home.js';
+import { rsvpButtons, bindRsvp, SAID } from './home.js';
 import { offerPush } from '../../../../shared/push.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { eventTile, eventFacts, memberFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
@@ -84,7 +84,6 @@ function hostLine(b, ids, more = ['', '']) {
   if (!names.length) return '';
   return `<p class="ev-coming-host">${face(names[0], { alone: false })}<span>${esc(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])} ${names.length > 1 ? `are hosting${more[1]}` : `is hosting${more[0]}`}</span></p>`;
 }
-const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
 /**
  * The one thing someone invited does here: say if they're coming; once check-in is open, check in. Highlighted while it waits for
  * them, and a plain card with their answer after that. notes: what the host wrote, to read before answering. hosts: said here for whoever doesn't see them at the top.

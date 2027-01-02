@@ -30,6 +30,7 @@ export function rsvpButtons(e, mine, { tick = '' } = {}) {
     `<button type="button" class="btn btn-sm${mine?.answer === k ? ' is-on' : ''}" data-rsvp="${k}" data-id="${esc(e.id)}" aria-pressed="${mine?.answer === k}">${k === 'yes' ? tick : ''}${label}</button>`).join('')}
     ${mine?.answer === 'no' && mine.note ? `<span class="muted small">(${esc(mine.note)})</span>` : ''}</div>`;
 }
+export const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
 /** Wire the RSVP buttons: "Can't" asks why (optional). */
 export function bindRsvp(el, mineOf, after) {
   el.querySelectorAll('[data-rsvp]').forEach((b) => b.addEventListener('click', async () => {
