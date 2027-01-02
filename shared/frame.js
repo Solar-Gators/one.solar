@@ -157,7 +157,7 @@ function createMenuHTML(items, app) {
 
 /**
  * The orange button in the top bar, as this page's own: setMainAction({ label: 'New item', act: () => … }) (or href).
- * One click does it; the arrow beside it opens the list with everything else. setMainAction() is the plain "+ Create".
+ * One click does it; the arrow beside it opens the list with everything else. setMainAction() is the plain "+ Create", in white.
  *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
  * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
  * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.

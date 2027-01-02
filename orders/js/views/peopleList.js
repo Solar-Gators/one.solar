@@ -251,7 +251,7 @@ export async function renderPeople(el, ctx) {
   const attention = [['waiting', 'Waiting to join', guests.length], ['again', 'Signed up again', flagged.length], ['unplaced', 'No subsystem yet', unplaced.length], ['leads', 'Leads to check', several.length + leadless.length]].filter(([, , n]) => n);
   if (['waiting', 'again', 'unplaced', 'leads'].includes(S.show) && !attention.some(([k]) => k === S.show)) S.show = '';
   el.innerHTML = `${takeFlash()}${load.note()}
-    <div class="page-header"><div><h1>${appTitle('people', 'People')}</h1><p class="subtitle">Everyone on the team. Open someone to see what they're working on.</p></div>
+    <div class="page-header"><div><h1>${appTitle('people', 'People')}</h1></div>
       ${manage ? `<div class="card-actions">${moreMenu([
         `<button type="button" data-show="changes">Role changes</button>`,
         `<button type="button" data-show="removed">Removed people${removed.length ? ` (${removed.length})` : ''}</button>`,

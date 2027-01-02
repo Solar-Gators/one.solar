@@ -1,7 +1,7 @@
 /**
  * The list behind the top bar's orange button (shared/frame.js). An app with several things to make says "+ New" and lists its own
  * first, the other apps one step further; every other page keeps "+ Create" or its own button, with the same kind of list. Every app is
- * looked at here, so none keeps an old one by accident. White only when something orange is really on the page. SHOTS=folder saves pictures.
+ * looked at here, so none keeps an old one by accident. "+ Create" is always white; the others only when something orange is really on the page. SHOTS=folder saves pictures.
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql, pause } from './helpers.mjs';
@@ -150,14 +150,14 @@ test('every app has the same kind of list, and says what it should', async ({ pa
   expect(problems).toEqual([]);
 });
 
-test('a member: only what they may make, and orange unless the page has its own', async ({ page }) => {
+test('a member: only what they may make, and Create stays white', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Mo New', email: 'nm-mo@ufl.edu', password: PASS }, ['member']);
   const event = await ask(page, 'nm-mo@ufl.edu', 'Shop cleanup');
   const { btn, rows } = parts(page);
   await open(page, '/events/', '.ev-needs');
   await expect(btn).toHaveText('Create');
-  expect(await isOrange(page)).toBe(true);
+  expect(await isOrange(page)).toBe(false);
   await btn.click();
   for (const no of ['Event', 'Find a time', 'Shift schedule']) expect(await names(page)).not.toContain(no);
   await expect(rows.first()).toContainText('New request');
@@ -166,10 +166,7 @@ test('a member: only what they may make, and orange unless the page has its own'
   // the event itself: three white answers, and Comment is white while they wait
   await open(page, `/events/#/events/e/${event}`, '.ev-coming.os-next [data-rsvp]');
   await expect(page.locator('[data-event-comments] .btn-primary')).toBeVisible();
-  await expect.poll(() => isOrange(page)).toBe(true);
-  await page.locator('[data-rsvp=yes]').click();
-  await expect(page.locator('.ev-coming')).not.toHaveClass(/os-next/);
-  await expect.poll(() => isOrange(page)).toBe(false);   // now Comment is the orange one
+  expect(await isOrange(page)).toBe(false);
   await signOut(page);
   expect(problems).toEqual([]);
 });
