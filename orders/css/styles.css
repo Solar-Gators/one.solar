@@ -300,8 +300,6 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 .readonly-value { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface-2); font-weight: 600; }
 #awaiting { scroll-margin-top: 80px; }
 .season-card { margin-top: 16px; scroll-margin-top: 80px; }
-.season-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.season-row input { width: 160px; }
 .export-season { margin: 0; min-width: 190px; }
 
 /* ---- One vendor per request ------------------------------------------------ */
