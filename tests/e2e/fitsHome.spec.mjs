@@ -280,7 +280,8 @@ test('the side bar stays where it was on the next page', async ({ page }) => {
   await page.locator('.os-app[data-app-id="events"] > .os-row').click();
   await page.waitForSelector('.os-app.open[data-app-id="events"]');
   await pause(page, 600);
-  const after = await y('events'), room = await list.evaluate((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  // (unless the list would have to scroll past its top or its end for that)
+  const after = await y('events'), room = await list.evaluate((e, moved) => e.scrollTop + moved >= 0 && e.scrollTop + moved <= e.scrollHeight - e.clientHeight, after - before);
   if (room) expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(sideState)).toEqual([]);
 });
