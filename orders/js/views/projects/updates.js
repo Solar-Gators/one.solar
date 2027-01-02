@@ -21,11 +21,11 @@ const old = (at) => Date.now() - Date.parse(at) > limit('update_missing') * 864e
 /** Is it time for one? Never for a while (limits.js): then its card says "Update missing", and its Overview asks for it. */
 export const updateDue = (space, u) => !space.archived_at && old((u || space).created_at);
 
-/** On a Space's card: how it's going, from its newest update; "Update missing" when there was none for a while (limits.js). */
-export function updateChip(space, u) {
+/** On a Space's card: how it's going, from its newest update; "Update missing" when there was none for a while (limits.js), for the people who can post one. */
+export function updateChip(space, u, mayPost = true) {
   if (space.archived_at) return '';
   if (u && !old(u.created_at)) return `<span class="chip-tone tone-${HEALTH[u.health][1]} pm-with-ico" title="${esc(`Update from ${relDay(localDay(u.created_at))}`)}">${icon(HEALTH[u.health][2], 13)}${HEALTH[u.health][0]}</span>`;
-  return u || old(space.created_at) ? `<span class="chip pm-with-ico" title="${esc(u ? `The last one was ${relDay(localDay(u.created_at))}` : 'None yet')}">${icon('clock', 13)}Update missing</span>` : '';
+  return mayPost && (u || old(space.created_at)) ? `<span class="chip pm-with-ico" title="${esc(u ? `The last one was ${relDay(localDay(u.created_at))}` : 'None yet')}">${icon('clock', 13)}Update missing</span>` : '';
 }
 /** … and its words. */
 export function updateWords(space, u) {
