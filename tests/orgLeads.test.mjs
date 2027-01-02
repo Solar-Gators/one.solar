@@ -84,7 +84,7 @@ await test('a Chief Engineer: only when they may give the role, and never themse
   await choose(ce, chassis, [mia]);
   assert.deepEqual([await leads(mia), await has(mia)], ['Chassis', true]);
   await rejects(choose(ce, aero, [ce]), /your own roles|yourself/);
-  await db.query(`delete from role_permissions where role = 'ce' and permission = 'evals.view'`);
+  await db.query(`delete from role_permissions where role in ('ce', 'eboard') and permission = 'evals.view'`);
   await rejects(choose(ce, aero, [mia]), /./);
   assert.equal(await leads(mia), 'Chassis');
 });

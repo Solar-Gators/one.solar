@@ -65,11 +65,11 @@ await test('a decision: the host, a co-host and an Admin write, change and remov
 await test('who reads it: whoever can see the event, on its page, in the table and in Search', async () => {
   const table = (uid) => t.as(uid, () => all('select text from ev_decisions'));
   const found = async (uid) => (await t.as(uid, () => one(`select search_everything('m6 bolts', 5) as r`))).r.filter((x) => x.kind === 'decision');
-  for (const who of [mel, lead, ce, admin]) {
+  for (const who of [mel, lead, ce, admin, tia]) {   // the Treasurer is on the E-board (200), which sees every event
     assert.equal((await table(who)).length, 1);
     assert.equal((await found(who))[0].event, second);
   }
-  for (const who of [oz, tia, guest, alum]) {
+  for (const who of [oz, guest, alum]) {
     assert.deepEqual(await table(who), []);
     assert.deepEqual(await found(who), []);
     await no(work(who, second), /doesn't exist|invited/);
@@ -228,9 +228,9 @@ await test('what was deleted before these updates can be put back after them', a
   for (const f of migrationFiles().filter((x) => migrationNumber(x) > 194)) await old.db.exec(readFileSync(new URL(f, MIGRATIONS_DIR), 'utf8'));
   await old.by(boss, 'restore_deleted_record', (await old.one(`select id from deleted_records where kind = 'work_item' order by id desc limit 1`)).id);
   assert.deepEqual(await old.all('select kind, what from pm_refs where item_id = $1', [i.id]), [{ kind: 'event', what: '' }]);
-  // a column that must have a value and is new in a table that was there: old copies don't have it. Categories are never deleted, so they have no copies.
+  // a column that must have a value and is new in a table that was there: old copies don't have it. Categories and roles are never in the copies.
   const added = (await columns()).map((c) => c.name).filter((c) => !before.has(c) && tables.has(c.split('.')[0]));
-  assert.deepEqual(added.filter((c) => !/^ev_categories\.(agreed|jobs)$/.test(c)), ['pm_refs.what']);
+  assert.deepEqual(added.filter((c) => !/^(ev_categories\.(agreed|jobs)|roles\.in_eboard|profile_roles\.(auto|in_evals))$/.test(c)), ['pm_refs.what']);
 });
 
 done();

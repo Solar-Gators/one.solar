@@ -55,7 +55,7 @@ async function person(email, name, roles) {
   const id = `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`;
   await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)`, [id, email, { full_name: name }]);
   await db.query(`delete from profile_roles where user_id = $1`, [id]);
-  for (const r of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2)`, [id, r]);
+  for (const r of roles) await db.query(`insert into profile_roles (user_id, role) values ($1, $2) on conflict do nothing`, [id, r]);
   return id;
 }
 
@@ -114,7 +114,7 @@ await test('only Admin or the President edit it; no loops; removing a box moves 
 });
 
 await test('"Use the chart": Admin or the President switch an eval type over, and back to its old rules', async () => {
-  await rejects(by(ce1, 'eval_chart_use', 'member', true), /does not allow/);   // (E-board can: they "Set up Solar Evals")
+  await rejects(by(lead, 'eval_chart_use', 'member', true), /does not allow/);   // (E-board can, and so can Chief Engineers since 200: they "Set up Solar Evals")
   await by(pres, 'eval_chart_use', 'member', true);
   const s = (await one(`select settings from eval_types where id = 'member'`)).settings;
   assert.deepEqual(s.evaluators, { rule: 'chart', value: 'member', side: 'evaluator' });

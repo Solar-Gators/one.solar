@@ -125,7 +125,7 @@ Read: only through functions
 - `my_notice_updates_171()` → jsonb · 163:998
 - `my_notice_updates_194()` → jsonb · 172:1027
 - `my_notice_updates_before_scope()` → jsonb · 159:578
-- `my_positions()` → jsonb · 115:573
+- `my_positions()` → jsonb · 200:425
 - `my_site_inbox()` → jsonb · 199:94 · needs `site.admin`
 - `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
 - `my_updates()` → jsonb · 167:102, changed later

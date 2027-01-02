@@ -1569,6 +1569,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "eboard_given": {
+  "args": "p_user uuid, p_roles text[]",
+  "returns": "text[]",
+  "anon": false
+ },
+ "eboard_would": {
+  "args": "p_role text, p_on boolean",
+  "returns": "uuid[]",
+  "anon": false
+ },
  "edit_request_items": {
   "args": "p_id uuid, p_items jsonb, p_reason text",
   "returns": "jsonb",
@@ -3721,6 +3731,11 @@
  },
  "set_request_watch": {
   "args": "p_request uuid, p_user uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "set_role_eboard": {
+  "args": "p_role text, p_on boolean, p_people uuid[]",
   "returns": "void",
   "anon": false
  },

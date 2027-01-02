@@ -90,7 +90,7 @@ const setRole = (uid, role) =>
   db.exec(`delete from profile_roles where user_id = '${uid}'; insert into profile_roles (user_id, role) values ('${uid}', '${role}');`);
 /** Someone's roles, comma-separated and sorted, e.g. "admin,treasurer". */
 const roleOf = async (uid) =>
-  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1`, [uid])).rows[0].r;
+  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1 and not auto`, [uid])).rows[0].r;
 const rpc = (fn, args) => db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as result`, args);
 const statusOf = async (number) => (await db.query(`select status from requests where request_number = $1`, [number])).rows[0].status;
 
@@ -2230,10 +2230,10 @@ console.log('Solar Evals (028)');
   });
 
   await test('only "Set up Solar Evals" makes eval types and groups; incomplete settings are refused', async () => {
-    await as(evalCe, () => rejects(rpc('eval_group_save', [null, 'Leads', [lead, lead2]]), /does not allow/));
+    await as(lead, () => rejects(rpc('eval_group_save', [null, 'Leads', [lead, lead2]]), /does not allow/));
     leadsGroup = (await as(eboard, () => rpc('eval_group_save', [null, 'Leads', [lead, lead2, lead]]))).rows[0].result;
     assert.deepEqual((await sel(kid, `select members from eval_groups where id = $1`, [leadsGroup]))[0].members.sort(), [lead, lead2].sort());
-    await as(evalCe, () => rejects(rpc('eval_type_save', [null, 'CE eval', '', true, ceSettings(), '']), /does not allow/));
+    await as(lead, () => rejects(rpc('eval_type_save', [null, 'CE eval', '', true, ceSettings(), '']), /does not allow/));
     const noPerson = ceSettings(); noPerson.evaluators = { rule: 'person' };
     await as(eboard, () => rejects(rpc('eval_type_save', [null, 'CE eval', '', true, noPerson, '']), /pick the person/));
     const noWho = ceSettings(); noWho.visibility.extraWho = { rule: 'none' };
@@ -2298,7 +2298,7 @@ console.log('Solar Evals (028)');
   await test('changing a type changes new evals; "Apply to evals in progress" updates the open ones', async () => {
     const open = (await as(prez, () => rpc('eval_save', [null, { type_id: ceType, template_id: formV, subject_id: evalCe }]))).rows[0].result;
     const wider = ceSettings(); wider.visibility.eval.viewers = 'final';
-    await as(evalCe, () => rejects(rpc('eval_type_apply', [ceType]), /does not allow/));
+    await as(lead, () => rejects(rpc('eval_type_apply', [ceType]), /does not allow/));
     await as(eboard, () => rpc('eval_type_save', [ceType, 'CE eval', 'The President reviews each CE.', true, wider, 'Let CEs read finished CE evals']));
     assert.ok(!(await visible(evalCe)).includes(ceEval)); // still the settings it started with
     assert.equal((await as(eboard, () => rpc('eval_type_apply', [ceType]))).rows[0].result, 2);
@@ -2612,7 +2612,7 @@ console.log('Accepting people: who, and only confirmed accounts (043)');
   const ceA = await signUp('acc.ce@ufl.edu', 'Ari Accept');
   await setRole(ceA, 'ce');
   const tres = await signUp('acc.tres@ufl.edu', 'Tara Tres');
-  await setRole(tres, 'treasurer');
+  await setRole(tres, 'inventory_manager');   // the Treasurer is on the E-board since 200, and may accept
   const fresh = await signUpGuest('acc.unconfirmed@ufl.edu', 'Una Unconfirmed');
   await db.query(`update auth.users set email_confirmed_at = null where id = $1`, [fresh]);
   const ok = await signUpGuest('acc.confirmed@ufl.edu', 'Cole Confirmed');
