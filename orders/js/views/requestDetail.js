@@ -14,10 +14,11 @@ import { renderAttachments } from '../attachments.js';
 import { openPicker } from './projects/pick.js';
 import { auth } from '../auth.js';
 import { typed } from '../keepTyping.js';
-import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, todayISO, isPaidAlready, selfApprovedTag, priorityTag, showPriorityInLists, seasonTag, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, personChip, renderRichText, plainText } from '../ui.js';
+import { STATUS, DECISION_LABELS, esc, isDeleted, fmtMoney, totalSoFar, fmtDate, todayISO, isPaidAlready, selfApprovedTag, priorityTag, showPriorityInLists, seasonTag, errorBox, softReads, cancelNotes, setFlash, takeFlash, copyButton, bindCopyButtons, moreMenu, personChip, renderRichText, plainText } from '../ui.js';
 import { getValue, displayValue, isVisible, MONEY_FIELDS, shippingPerRequest, requestFields, itemFields, budgetPath, budgetChoices } from '../formFields.js';
 import { pageLayout, copyAllowed, detailFieldList, itemColumnList } from '../pageLayout.js';
-import { nextWaiting } from '../nextWaiting.js';
+import { nextToOrder, nextWaiting } from '../nextWaiting.js';
+import { undoOf } from '../undoStep.js';
 import { team, steps, nextWords } from '../journey.js';
 import { dateChip, daysTo, stepPath, vendorTile } from '../../../shared/look.js';
 import { budgetBar } from '../budgetBar.js';
@@ -34,6 +35,7 @@ import { toast } from '../../../shared/toast.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { waitsFor } from '../../../shared/open-requests.js';
 import { ask } from '../../../shared/ask.js';
+import { pickDialog } from '../pickDialog.js';
 import { relatedPanel, requestRelated } from '../related.js';
 import { watchPanel } from '../watch.js';
 import { activityFeed } from '../activity.js';
@@ -514,7 +516,7 @@ const answerBox = (r) => `<form id="answer-form" class="oj-answer" novalidate>
       <textarea id="a-text" data-typing="request:${esc(r.id)}:answer" name="answer" rows="2" required maxlength="4000"></textarea>
       <div data-errors></div>
       <div class="oj-answer-do"><button type="submit" class="btn btn-primary">Answer and send again</button>
-        <span class="muted small">Something has to change? <a href="#/requests/${esc(r.request_number)}/edit">Edit the request</a> instead.</span></div>
+        <a class="btn" href="#/requests/${esc(r.request_number)}/edit">Edit request</a></div>
     </form>`;
 
 /** CE or Treasurer: sees every queue, so explain which role can act. */
@@ -683,12 +685,11 @@ function actionPanel(r, config, { names = {}, budget = null, purchase = null, fa
   if (config.editableStatuses.includes(r.status)) {
     const heading = r.status === STATUS.DRAFT ? 'Draft' : 'Changes requested';
     if (!isOwner) return `<section class="card action-card" data-record-next><h2>${heading}</h2><p class="muted">Waiting on ${esc(r.requester || 'the requester')} to finish and submit.</p></section>`;
+    if (canAnswer(r, config)) return '';   // the answer, and "Edit request", are under the question
     return `<section class="card action-card" data-record-next>
       <h2>${heading}</h2>
-      <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : canAnswer(r, config) ? 'Answer the question, or change the request and send it again.' : 'Update the request and resubmit it for approval.'}</p>
-      <a class="btn${canAnswer(r, config) ? '' : ' btn-primary'}" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
-      <div id="action-errors"></div>
-      <button type="button" class="btn btn-ghost btn-sm danger-link" id="delete-request">Delete this request</button>
+      <p class="muted">${r.status === STATUS.DRAFT ? 'This request has not been submitted yet.' : 'Update the request and resubmit it for approval.'}</p>
+      <a class="btn btn-primary" href="#/requests/${esc(r.request_number)}/edit">Edit request</a>
     </section>`;
   }
 
@@ -822,23 +823,28 @@ function treasurerNotesCard(r, purchase) {
   </section>`;
 }
 
-/** The Treasurer: delete a request entirely, e.g. an accidental duplicate (025). */
-function deleteCard(r, config, purchase) {
-  if (!auth.can('request.order') || Number(config.schemaVersion) < 25) return '';
-  const counted = purchase || [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED, STATUS.CANCELLED].includes(r.status);
-  if (counted && /^\d{4}-\d{4}$/.test(r.season) && r.season < config.season) return `<section class="card delete-card"><p class="muted small">${esc(`${r.request_number} counts in ${r.season}, which has ended, so it can't be deleted.`)}</p></section>`;
-  return `<section class="card delete-card">
-    <details>
-      <summary class="danger-link">Delete this request…</summary>
-      <p class="muted small">For duplicates and requests made by mistake. It goes to <a href="${esc(appUrl('inbox/#/deleted'))}">Recently deleted</a>, where you can put it back for 90 days.</p>
-      <form id="purge-form" novalidate>
-        <div class="field"><label for="p-reason">Why? <span class="req">*</span></label>
-          <input id="p-reason" data-typing="~${esc(r.id)}:p-reason" name="reason" maxlength="500" placeholder="e.g. Duplicate of SG-014"></div>
-        <div id="purge-errors"></div>
-        <button type="submit" class="btn btn-danger btn-block">Delete ${esc(r.request_number)}</button>
-      </form>
-    </details>
-  </section>`;
+/** The requester deletes one that wasn't sent, or was sent back; the Treasurer any, e.g. an accidental duplicate (025). */
+const deletesOwn = (r, config) => !r.trip_id && r.created_by === auth.user.id && config.editableStatuses.includes(r.status);
+const purges = (config) => auth.can('request.order') && Number(config.schemaVersion) >= 25;
+/** "⋯" beside the title, the same in every state: what this person can do besides the next step. */
+const headMenu = (r, config) => {
+  const again = r.items.length && !r.trip_id && `<a href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>`;
+  const fix = canFixWording(r, config) && '<button type="button" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button>';
+  const own = deletesOwn(r, config);
+  const gone = (own || purges(config)) && `<button type="button" class="danger-link" id="${own ? 'delete-request' : 'purge-request'}">Delete this request${own ? '' : '…'}</button>`;
+  return moreMenu([again, fix, (again || fix) && gone && '<hr>', gone]);
+};
+
+/** The Treasurer's delete: says why, in a window. Resolves to true once it's deleted. */
+function purgeDialog(r) {
+  return pickDialog({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}"?`, ok: 'Delete request', danger: true,
+    body: `<p class="muted small">For duplicates and requests made by mistake. It disappears for everyone and goes to <a href="${esc(appUrl('inbox/#/deleted'))}">Recently deleted</a>, where you can put it back for 90 days.</p>
+      <div class="field"><label for="p-reason">Why? <span class="req">*</span></label><input id="p-reason" name="reason" maxlength="500" placeholder="e.g. Duplicate of SG-014"></div>`,
+    read: async (f) => {
+      if (!f.elements.reason.value.trim()) throw new Error('Say why it\'s being deleted (e.g. "Duplicate of SG-014").');
+      await api.purgeRequest(r.id, f.elements.reason.value);
+      return true;
+    } });
 }
 
 /**
@@ -898,8 +904,8 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   if (r.status === STATUS.APPROVED && purchase?.sent_on && waitsFor(purchase.dept_status, config.ledger) === 'dept') r.sent = purchase.sent_on;   // 197
   const budget = !summary ? { unknown: true } : budgetFor(config, r, summary);   // unknown: it couldn't be worked out, and the page says so
   const { people, names } = who;
-  // The long fields (Justification, …); "Fix wording" swaps them for the editor.
-  const detailsCard = `<div id="details-card">${canFixWording(r, config) ? '<div class="os-record-tools"><button type="button" class="btn btn-sm" id="fix-wording" title="Fix a typo in the title, description or item names">Fix wording</button></div>' : ''}<div id="details-body">${longFields(r, config)}</div></div>`;
+  // The long fields (Justification, …); "Fix wording" (in the ⋯) swaps them for the editor.
+  const detailsCard = `<div id="details-card"><div id="details-body">${longFields(r, config)}</div></div>`;
 
   const deciding = decides(r);
 
@@ -911,7 +917,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       <header class="os-record-head">
         <div class="os-record-meta"><span class="os-record-id muted small copy-wrap mono">${esc(r.request_number)}${showCopy() ? copyButton(r.request_number, 'request ID', { keep: true }) : ''}</span>${
           r.already_paid || !showPriorityInLists(r.priority) ? '' : priorityTag(r.priority)}${selfApprovedTag(r)}${seasonTag(r)}</div>
-        <h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>
+        <div class="oj-name"><h1 data-crumb="${esc(r.request_number)}">${esc(r.title || 'Untitled request')}</h1>${headMenu(r, config)}</div>
         ${journeyHead(r, who, owed, config)}
       </header>
       <div class="os-record-main" data-record-main>
@@ -926,7 +932,6 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
                 title="Copies every item as a table — paste into Excel, Sheets, or a form">Copy all items</button>` : ''}
               ${canEditItems(r, config) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-items" title="Out of stock? Remove, swap or add items">Edit items</button>' : ''}
               ${canEditCosts(r) && r.items.length ? '<button type="button" class="btn btn-sm" id="edit-costs">Edit costs</button>' : ''}
-              ${r.items.length && !r.trip_id ? `<a class="here-again" href="#/requests/${esc(r.request_number)}/again" title="Start a new request with these items. You can change anything before submitting.">Order again</a>` : ''}
             </div>
           </div>
           <div id="items-body">${itemsTable(r, config)}</div>
@@ -945,7 +950,6 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
         <div id="request-files"></div>
         ${ledgerViewer() && notesShown(r) && Number(config.schemaVersion) >= 18 ? treasurerNotesCard(r, purchase) : ''}
         ${isLead() && !r.trip_id ? ownerCard(r, people, names) : ''}
-        ${deleteCard(r, config, purchase)}
       </aside>
     </div>`;
 
@@ -976,7 +980,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
   const commentBox = el.querySelector('#r-comment');
   if (refused && commentBox) commentBox.value = refused.comment;   // what they typed isn't lost
   // `message` may be a function, worked out after the action (e.g. "still waiting on Cara").
-  const run = async (form, fn, message, next = () => null) => {
+  const run = async (form, fn, message, next = () => null, undo = null) => {
     form.querySelectorAll('button').forEach((b) => (b.disabled = true));
     const said = form.querySelector('[data-errors]') || errors;   // beside the button that was pressed
     said.innerHTML = '';
@@ -984,7 +988,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       await fn();
       form.querySelectorAll('[data-typing]').forEach((b) => typed(b.dataset.typing));
       const words = typeof message === 'function' ? await message() : message;
-      if (words) setFlash(words, 'success', await next());
+      if (words) setFlash(words, 'success', await next(), undo);
       await rerender();
     } catch (err) {
       // Someone else acted first (this page was out of date): show the latest instead.
@@ -1037,7 +1041,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       setFlash(`${r.request_number} deleted.`);
       location.hash = '#/requests';
     } catch (err) {
-      errors.innerHTML = errorBox(err);
+      toast(err.message, 'bad');
       e.target.disabled = false;
     }
   });
@@ -1098,6 +1102,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       return;
     }
     let next = null;
+    const undo = decision === 'approve' ? undoOf([{ id: r.id, number: r.request_number }], config, rerender) : null;
     run(e.target, async () => {
       await api.review(r.id, decision, comment, r.updated_at);
       next = nextWaiting(r, config).catch(() => null);   // it's saved whatever happens here
@@ -1108,7 +1113,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       if (now?.status !== STATUS.SUBMITTED) return `${r.request_number} approved.`;
       const waiting = approvalState(now).waitingOn || [];
       return `Your approval is recorded. ${r.request_number} is still waiting on ${waiting.map((id) => names[id] || 'another approver').join(', ')}.`;
-    }, () => next);
+    }, () => next, undo);
   });
 
   el.querySelector('#order-form')?.addEventListener('submit', (e) => {
@@ -1120,7 +1125,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       ticket.focus();
       return;
     }
-    run(e.target, () => api.markOrdered(r.id, Object.fromEntries(new FormData(e.target))), `${r.request_number} marked as ordered.`);
+    let next = null;
+    const undo = undoOf([{ id: r.id, number: r.request_number }], config, rerender);
+    run(e.target, async () => {
+      await api.markOrdered(r.id, Object.fromEntries(new FormData(e.target)));
+      next = nextToOrder(r, config).catch(() => null);   // it's saved whatever happens here
+    }, `${r.request_number} marked as ordered.`, () => next, undo);
   });
 
   el.querySelector('#cancel-form')?.addEventListener('submit', async (e) => {
@@ -1163,25 +1173,12 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
       status.innerHTML = errorBox(err);
     }
   });
-  el.querySelector('#purge-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const reason = e.target.reason;
-    const errs = el.querySelector('#purge-errors');
-    if (!reason.value.trim()) {
-      errs.innerHTML = errorBox(new Error('Say why it\'s being deleted (e.g. "Duplicate of SG-014").'));
-      reason.classList.add('is-invalid');
-      return reason.focus();
-    }
-    if (!(await ask({ title: `Delete ${r.request_number} "${r.title || 'Untitled'}"?`, text: 'It disappears for everyone. You can put it back for 90 days.', ok: 'Delete request', danger: true }))) return;
-    e.target.querySelector('button').disabled = true;
-    try {
-      await api.purgeRequest(r.id, reason.value);
-      setFlash(`${r.request_number} was deleted.`);
-      location.hash = auth.can('request.order') ? '#/treasurer' : '#/requests';
-    } catch (err) {
-      errs.innerHTML = errorBox(err);
-      e.target.querySelector('button').disabled = false;
-    }
+  el.querySelector('#purge-request')?.addEventListener('click', async () => {
+    const counted = purchase || [STATUS.APPROVED, STATUS.ORDERED, STATUS.RECEIVED, STATUS.CANCELLED].includes(r.status);
+    if (counted && /^\d{4}-\d{4}$/.test(r.season) && r.season < config.season) return void toast(`${r.request_number} counts in ${r.season}, which has ended, so it can't be deleted.`, 'bad');
+    if (!(await purgeDialog(r))) return;
+    setFlash(`${r.request_number} was deleted.`);
+    location.hash = auth.can('request.order') ? '#/treasurer' : '#/requests';
   });
 
   // ---- Is it here? The circles, and the card's buttons (arriving.js) ----
@@ -1247,7 +1244,7 @@ export async function renderRequestDetail(el, { config, params, rerender }) {
 
   // ---- Fix wording after submitting (019) -------------------------------------------
   el.querySelector('#fix-wording')?.addEventListener('click', (e) => {
-    e.target.hidden = true;
+    e.target.disabled = true;   // (in the ⋯)
     const body = el.querySelector('#details-body');
     body.innerHTML = wordingEditor(r, config);
     body.querySelector('input, textarea')?.focus();
