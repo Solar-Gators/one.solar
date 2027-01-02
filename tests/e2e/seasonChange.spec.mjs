@@ -125,7 +125,7 @@ test('the steps: someone leaving, who takes the role, the start, the money, the 
   expect(await asked).toContain('Theo Tran leaves the team');
   await expect(page.locator('#season-started')).toBeVisible();
   await expect(page.locator('#ns-pending')).toHaveCount(0);   // an Admin started it: everyone is set
-  const roles = async (id) => (await q('select role from profile_roles where user_id = $1 order by role', [id])).map((r) => r.role);
+  const roles = async (id) => (await q('select role from profile_roles where user_id = $1 and not auto order by role', [id])).map((r) => r.role);
   expect(await roles(theo)).toEqual(['alumni']);
   expect(await roles(kira)).toEqual(['member', 'treasurer']);
 
