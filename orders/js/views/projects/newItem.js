@@ -16,7 +16,7 @@ const KEEP = ['title', 'kind', 'description', 'owner_id', 'priority', 'start_dat
 function spaceList(b, on) {
   const sort = (p) => b.divisionById.get(divisionOf(b, p))?.sort ?? 1e9;
   return b.projects.filter((p) => !p.archived_at || p.id === on).sort((x, y) => sort(x) - sort(y) || x.name.localeCompare(y.name))
-    .map((p) => ({ value: p.id, label: p.name, group: b.divisionById.get(divisionOf(b, p))?.name || 'Other Spaces', html: `${spaceTile(b, p)}<span>${esc(p.name)}</span>`, hint: can(b, p.id, 'create') ? '' : 'Ask to work here' }));
+    .map((p) => ({ value: p.id, label: p.name, group: b.divisionById.get(divisionOf(b, p))?.name || 'Other Spaces', html: `${spaceTile(b, p)}<span>${esc(p.name)}</span>`, hint: can(b, p.id, 'create') ? '' : 'Ask first' }));
 }
 
 function spaceChoice(b, project) {

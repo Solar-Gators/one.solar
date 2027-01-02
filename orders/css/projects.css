@@ -1202,6 +1202,8 @@ html .pm-wf-tones .pm-wf-dot { background: currentColor; }
 
 /* W1: a work item opened over the view */
 .peek.peek-wide { width: min(920px, 94vw); }
+@media (min-width: 761px) { .peek.peek-slim { width: clamp(440px, 45vw, 620px); } }   /* beside the Timeline: its bar stays in view */
+@media (max-width: 1240px) { .peek-slim .pm-item { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1024px) { .peek.peek-wide { width: min(920px, 94vw, calc(100vw - var(--side-w, 0px))); } }   /* the side bar lies over it */
 .kcard.is-peeked, .pm-g-label.is-peeked, .pm-cal-item.is-peeked, .pm-bl-row.is-peeked { outline: 2px solid var(--orange); outline-offset: 1px; }
 
@@ -1488,6 +1490,8 @@ a.pm-money:hover small { text-decoration: underline; text-underline-offset: 3px;
   .pm-top-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .pm-fact:first-child { grid-column: 1 / -1; }   /* the owner: a long name needs the whole width */
   .pm-top-do { flex: 1 0 100%; margin: 0; }
+  .pm-top-row .os-path.is-line { flex: 1 0 100%; flex-wrap: wrap; gap: 6px 0; }
+  .pm-top-row .os-path.is-line .os-step + .os-step::before { width: 10px; }
   .pm-top-do > :first-child { flex: 1; justify-content: center; min-height: 40px; }
   .pm-top-do.is-split .pm-ie { min-width: 44px; }
 }

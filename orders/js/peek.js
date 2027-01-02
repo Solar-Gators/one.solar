@@ -210,6 +210,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
   panel.href = href;
   panel.lastRow = row;
   panel.el.classList.toggle('peek-wide', !!found.kind.wide && !ctx.slim);
+  panel.el.classList.toggle('peek-slim', !!ctx.slim);
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   if (row.isConnected) (markOf(row).classList.add('is-peeked'), row.scrollIntoView({ block: 'nearest' }));
   mark(href, panel.share, opened);
