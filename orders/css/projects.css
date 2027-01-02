@@ -157,7 +157,7 @@
 }
 /* A List on a phone: two lines an item. Title; then status, due date and owner. Anything in its way or linked goes between. */
 .pm-pick-on { display: none; }
-@media (min-width: 761px) { .pm-list-count.is-quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (min-width: 761px) { .pm-list-count.is-quiet { position: absolute; opacity: 0; pointer-events: none; } }   /* read out, not shown */
 @media (max-width: 760px) {
   .pm-list-count { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .pm-pick-on { display: inline-block; padding: 6px 0; }
