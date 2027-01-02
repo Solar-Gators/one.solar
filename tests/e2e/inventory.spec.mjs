@@ -211,6 +211,21 @@ test.describe('inventory', () => {
     expect(await stockOf(page)).toEqual({ total: 126, byLocation: { 'CAB-A': 98, 'CAB-B': 28 } });
   });
 
+  test('a cabinet\'s page counts that cabinet: pressed again, the same count goes on', async () => {
+    const [{ id }] = await sql(page, `select id from inventory_locations where code = 'CAB-B'`);
+    await open(page, `/inventory/#/inventory/locations/${id}`, '[data-count-here]');
+    await expect(page.locator('[data-count-here]')).toHaveText('Count this cabinet');
+    await page.click('[data-count-here]');
+    await expect(page.locator('[data-count]')).toHaveCount(1);
+    const at = page.url();
+    await open(page, `/inventory/#/inventory/locations/${id}`, '[data-count-here]');
+    await page.click('[data-count-here]');
+    await expect(page).toHaveURL(at);
+    await page.click('[data-cancel]');
+    await dialog(page).getByRole('button', { name: 'Cancel the count' }).click();
+    await expect(page.locator('[data-cancel]')).toHaveCount(0);
+  });
+
   test('counting: "Same" fills in the expected number for one line, stock stays as it is, and a blind count has no such button', async () => {
     const start = async (name) => {
       await open(page, '/inventory/#/inventory/counts', '.os-create.is-split');
@@ -305,7 +320,17 @@ test.describe('inventory', () => {
     await expect(head).toHaveCount(0);   // said in its row: no heading either
     await lot('Low glue', 11);
     await lot('Plenty glue', 9);
-    await open(page, '/inventory/#/inventory/tools', '.inv-tools');
+    // the page of tools is gone: its address leads to Inventory, and what it listed is in the side menu and behind "⋯"
+    await open(page, '/inventory/#/inventory/tools', '.shelf-row');
+    await expect(page).toHaveURL(/#\/inventory$/);
+    await expect(page.locator('#main-nav a')).toHaveText(['What we have', 'Counts', 'History', 'Reports', 'Settings', /All one\.solar apps/]);
+    await page.click('.inv-head .head-more > summary');
+    await expect(page.locator('.inv-head .head-more-pop > *')).toHaveText(['Scan a label', 'Receive part of an order', 'As a table, with codes', 'Download spreadsheet']);
+    await page.click('.inv-head .head-more-pop a[href="#/inventory/items"]');
+    await expect(page.locator('.inv-items')).toBeVisible();
+    await open(page, '/inventory/#/inventory/counts', '.inv-head');
+    await page.click('.inv-head a[href="#/inventory/first-count"]');
+    await expect(page.locator('[data-more]')).toBeVisible();
     await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
     await expect(page.locator('.shelf > :first-child')).toContainText('Running low or out');
     await expect(page.locator('.shelf-group:has-text("Batches to check") + .shelf-row')).toContainText('Plenty glue');
@@ -474,7 +499,10 @@ test.describe('inventory', () => {
     await expect(member.locator('h1')).toContainText(ITEM);
     await expect(member.locator('.inv-actions [data-act="use"]')).toBeVisible();
     for (const act of ['receive', 'correct', 'release']) await expect(member.locator(`.inv-actions [data-act="${act}"]`)).toHaveCount(0);
-    await expect(member.locator('#main-nav [data-nav="inv-first"]')).toBeHidden();
+   await member.goto('/inventory/#/inventory');
+    await member.click('.inv-head .head-more > summary');
+    await expect(member.locator('.inv-head .head-more-pop > *')).toHaveText(['Scan a label', 'As a table, with codes', 'Download spreadsheet']);
+    await member.keyboard.press('Escape');
     await member.goto('/inventory/#/inventory');
     await expect(member.locator('.shelf-minus').first()).toBeVisible();
     await expect(member.locator('[data-new], [data-edit], [data-arrived]')).toHaveCount(0);

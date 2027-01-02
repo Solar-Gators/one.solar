@@ -12,9 +12,9 @@ Events is not connected to Solar Evals, and nothing in it weighs attendance: the
 
 | Page | Who | What it's for |
 | --- | --- | --- |
-| **My schedule** | every member | A **Check in now** card while check-in is open. **Your next three weeks**, this one from its Monday (on a phone the next seven days): filled is going, dashed is not answered, crossed out is can't make it; press a day to open what's on it, or to pick when there are several. It isn't there when the three weeks are empty; anything cancelled is only in the lists, and polls have no day yet. **Are you coming?**: every question that waits for you in one card, soonest first: events, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), polls, shifts to confirm and shifts offered to you. It's gone once everything is answered. Then what you answered, with **Change**, and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and this semester: how many events you came to, a square for each, and **Show the list** (shifts counted apart). |
+| **My schedule** | every member | A **Check in now** card while check-in is open. **Your next three weeks**, this one from its Monday (on a phone the next seven days): filled is going, dashed is not answered, crossed out is can't make it; press a day to open what's on it, or to pick when there are several. It isn't there when the three weeks are empty; anything cancelled is only in the lists, and polls have no day yet. **Are you coming?**: every question that waits for you in one card, soonest first: events, with **Going / Maybe / Can't make it** (a reason is optional and only the hosts see it), polls, shifts to confirm and shifts offered to you. It's gone once everything is answered. Then what you answered, with **Change**, and your shifts, with clashes flagged; **Open sign-ups**; what you're running; and this semester: how many events you came to, a square for each, and **Show the list** (shifts counted apart). At the top: **All events**, and **Add to my calendar** in the **⋯** menu. |
 | **An event** | anyone invited | Its day as a page of a calendar, the time, the place, who's hosting, who's invited, the notes (in **Are you coming?** while that's asked), your RSVP and whether you checked in, and the names of the others who are going. |
-| **An event → Attendance** | its hosts, and leads with *See attendance* | Until two hours before the start: who hasn't answered, **Remind**, and everyone's answer as one bar with their faces. From then on, or once check-in is open: the numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). |
+| **An event → Attendance** | its hosts, and leads with *See attendance* | Until two hours before the start: who hasn't answered, **Remind**, and everyone's answer as one bar with their faces. From then on, or once check-in is open: the numbers (invited, RSVPs, came, walk-ins, late, excused, missed, turnout) and the list. Hosts check someone in by hand, **Undo** a check-in (with Undo on the notice), mark late / on time, and **Excuse** someone (with a note). What a host finds at the top follows the event: **Edit** until its day; from that day (midnight, or six hours before the start for one just after midnight), or as soon as check-in is open or somebody is in, **Check-in code**, with the box to check people in by hand; once it's over, **Plan it again**, and the box is behind **+ Somebody missing? Add them**. The rest is always in **⋯**. |
 | **An event → Log** | the same | Every change: created, edited, check-in opened / closed, who checked in (scanned or by hand, and by whom), undone, excused. |
 | **Check-in screen** | hosts | Full screen for a projector or a laptop at the door: a QR code that changes every 30 seconds, the same code in big letters to type, a countdown, how many are in and the last few names. **Close check-in** when everyone's in. |
 | **Team dates** | the E-board, Admins, and whoever has the role of a date | See [Team dates](#team-dates-201). |
@@ -81,7 +81,7 @@ Changing one later doesn't change the others.
 **Copy link** (⋯ menu; on a phone, the phone's own share window) gives the event's address. Only people who can already see the
 event can open it; to let others in, use [Anyone with the link](#anyone-with-the-link-076).
 
-**Duplicate** (on an event) opens the form with the same set-up a week later. **Cancel the event** (⋯ menu) keeps
+**Duplicate** (in an event's **⋯**; **Plan it again** once it's over) opens the form with the same set-up a week later. **Cancel the event** (⋯ menu) keeps
 it and its attendance but marks it cancelled for everyone; **Bring it back** undoes that. **Delete** removes it and
 everything about it.
 
@@ -163,7 +163,7 @@ knows the real one.
 On an event's Attendance tab: **Everyone / Came / Late / Not here / Excused / Walk-ins**, find a name, click a
 column to sort, **Columns** to choose what's shown (name, division / subsystem, position, status, RSVP and its note,
 check-in time, how, walk-in, why excused, email, and each sign-in question's answer), **Saved views** to keep a
-set-up under a name, and **CSV** / **Excel** to download exactly what's shown. **Excuse everyone** excuses all the people
+set-up under a name, and **CSV** / **Excel** to download exactly what's shown (before the event's day these are all behind one **⋯**). **Excuse everyone** excuses all the people
 invited who haven't checked in, with one reason and one Undo; with a filter or a name typed it's **Excuse these 5**. Columns, sort and saved views are
 remembered in this browser.
 
@@ -190,7 +190,7 @@ The same names are on Home, in **Your week** (167): seven squares with a mark fo
 
 Filters (remembered in this browser): semester (Spring = January–April, Summer = May–July, Fall = August–December),
 from / to dates, categories, division, subsystem, position, and whether **"Can't" counts as excused** (on by
-default). Every table sorts by any column and downloads as CSV or Excel. The page shows what answers "who comes?": each person as
+default). Every table sorts by any column and downloads as CSV or Excel (**⋯** at the top, with **Copy link**). The page shows what answers "who comes?": each person as
 one bar (on time, late, excused, missed, with the numbers in it), their rate and the last time. The rest is behind **Columns**,
 remembered in this browser. The files always have every column.
 
@@ -263,11 +263,11 @@ people asked.
 Rules: approve sign-ups, assignments need confirming, waitlist, swaps, no double-booking, sign-up opens / closes,
 cancel cut-off (hours before; after that, ask an organizer or give the shift away), at least / at most shifts each,
 late after N minutes, and sign-in questions. A schedule starts as a **draft** (organizers only) and is **published**
-to the people asked; **Close sign-up** stops new sign-ups.
+to the people asked; **Close sign-up** (in **⋯**) stops new sign-ups.
 
 Shifts: **+ Add shifts** makes them from a repeat (once / daily / weekly on chosen days, every 1–4, from–until,
 start time and length, optionally split into shorter shifts, skipping the team's breaks from Workbench key dates)
-with a preview of how many; **+ One shift** adds one. Each shift has **roles** (Helper, Machinist, Driver…) with at
+with a preview of how many; **Once** adds just one, with a start, an end, notes and a Teams link. Each shift has **roles** (Helper, Machinist, Driver…) with at
 least / at most, and who may take them (anyone asked, a list, a division, a subsystem or a position). Repeats keep
 wall-clock time, start and end (6 pm stays 6 pm, and 10 pm to 6 am still ends at 6 am, when the clocks change). Changing a repeat changes all its shifts still to come (their times only if you change its start, length or split),
 or only from a date on; a shift changed by itself leaves the repeat. People on a shift that moves are asked to

@@ -277,6 +277,9 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         `<button type="button" class="btn btn-sm" data-follow="${key}" aria-pressed="${f?.key === key}">${key === 'pick' && f?.key === 'pick' ? esc(shortDate(f.date)) : label}</button>`).join('')}</div>
       <p class="muted small" role="status">${[was, then].filter(Boolean).join(' ')}</p>`;
   };
+  /** The sponsors this one could be under another name ("Digikey" and "Digikey Parts Distributor"). */
+  const sameAs = [...groups].filter(([k]) => k !== myKey).map(([, list]) => list[0]).sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => ({ value: c.id, label: c.name, html: companyName(c.name), hint: groups.get(sponsorKey(c)).map(whenOf).join(', ') }));
   el.innerHTML = `
     ${takeFlash()}
     <p class="sp-crumb muted"><a href="#/sponsors">Sponsors</a> / ${esc(card.name)}</p>
@@ -290,11 +293,12 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
       </div></div>
       <div class="card-actions">
         ${editable && nextSeason && finished && !renewals.some((r) => r.season === nextSeason) ? `<button type="button" class="btn" id="renew">Renew for ${esc(nextSeason)}</button>` : ''}
-        ${mayLog ? `<button type="button" class="btn${thank ? '' : ' btn-primary'}" id="log-contact">Log contact</button>` : ''}
+        ${mayLog && !next.includes(' data-log>') ? `<button type="button" class="btn${thank ? '' : ' btn-primary'}" id="log-contact">Log contact</button>` : ''}
         ${moreMenu([
           editable && '<button type="button" id="change-stage">Change stage…</button>',
           editable && owed && `<button type="button" data-promise-edit="${esc(owed.id)}">Change the late promise…</button>`,
           editable && '<button type="button" id="rename-card">Rename</button>',
+          editable && sameAs.length && '<button type="button" id="same-sponsor">Same sponsor as…</button>',
           isLead && working && '<button type="button" id="unclaim">Stop reaching out</button>',
           editable && '<button type="button" class="danger-link" id="delete-card">Delete</button>',
         ])}
@@ -363,13 +367,6 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
                 </li>`)
                 .join('')}</ul>`
             : '<p class="muted small">Not on any other car or season yet.</p>'}
-          ${editable ? `<select id="link-sponsor" aria-label="Same sponsor as another card"><option value="">+ Same sponsor as…</option>${[...groups]
-            .filter(([k]) => k !== myKey)
-            .map(([, list]) => list[0])
-            .sort((a, b) => a.name.localeCompare(b.name))
-            .map((c) => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(groups.get(sponsorKey(c)).map(whenOf).join(', '))})</option>`)
-            .join('')}</select>
-            <p class="hint">For the same sponsor under another name, e.g. "Digikey" and "Digikey Parts Distributor".</p>` : ''}
         </section>` : ''}
         <div id="card-watch" class="card"></div>
         <div id="card-files"></div>
@@ -639,17 +636,6 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
     return true;
   });
 
-  el.querySelector('#link-sponsor')?.addEventListener('change', async (e) => {
-    if (!e.target.value) return;
-    const key = sponsorKey(cards.find((c) => c.id === e.target.value));
-    try {
-      await api.setSponsorKey([...group, ...groups.get(key)].map((c) => c.id), key);
-      rerender();
-    } catch (err) {
-      fail(err);
-    }
-  });
-
   el.addEventListener('click', async (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
@@ -669,6 +655,13 @@ export async function renderSponsorCard(el, { config, params, rerender: redraw }
         return redrawFollow();
       }
       if (btn.dataset.step) return await moveTo(btn.dataset.step);
+      if (btn.id === 'same-sponsor') {
+        const same = await openPicker(el.querySelector('.sp-head .head-more > summary'), { label: 'Same sponsor as', options: sameAs, search: true, placeholder: 'Find a sponsor…', width: 300 });
+        if (!same) return;
+        const key = sponsorKey(cards.find((c) => c.id === same));
+        await api.setSponsorKey([...group, ...groups.get(key)].map((c) => c.id), key);
+        return void rerender();
+      }
       if (btn.id === 'change-stage') {
         const more = btn.closest('details');
         if (more) more.open = false;

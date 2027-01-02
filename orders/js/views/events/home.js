@@ -6,7 +6,7 @@
  *   (events, polls, schedules); and how many of this semester's I came to (the list is folded away).
  */
 import { auth } from '../../auth.js';
-import { esc, fmtDate, askText, takeFlash, softReads } from '../../ui.js';
+import { esc, fmtDate, askText, takeFlash, softReads, moreMenu } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { appTitle, icon } from '../../../../shared/icons.js';
 import { kindTile, ring } from '../../../../shared/look.js';
@@ -30,6 +30,7 @@ export function rsvpButtons(e, mine, { tick = '' } = {}) {
     `<button type="button" class="btn btn-sm${mine?.answer === k ? ' is-on' : ''}" data-rsvp="${k}" data-id="${esc(e.id)}" aria-pressed="${mine?.answer === k}">${k === 'yes' ? tick : ''}${label}</button>`).join('')}
     ${mine?.answer === 'no' && mine.note ? `<span class="muted small">(${esc(mine.note)})</span>` : ''}</div>`;
 }
+export const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
 /** Wire the RSVP buttons: "Can't" asks why (optional). */
 export function bindRsvp(el, mineOf, after) {
   el.querySelectorAll('[data-rsvp]').forEach((b) => b.addEventListener('click', async () => {
@@ -192,7 +193,7 @@ export async function renderEventsHome(el, ctx) {
     .map(({ looks: [look, words], shift, ...m }) => ({ ...(shift ? { title: schById.get(shift)?.title || m.e.title, href: schById.has(shift) ? scheduleHref(shift, 'sheet') : eventHref(m.e.id) } : {}), ...m, look, words }));
   const weeks = weeksCard(b, inWeeks, now);
   el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'My schedule'), '',
-    forCalendar.length ? '<button type="button" class="btn" data-calendar>Add to my calendar</button>' : '')}
+    `<a class="btn" href="#/events/all">All events</a>${moreMenu([forCalendar.length && '<button type="button" data-calendar>Add to my calendar</button>'])}`)}
     ${load.note()}
     ${checkInNow.length ? `<section class="card ev-now os-next" data-next><h2>Check in now</h2>
       <ul class="ev-rows">${checkInNow.map((e) => eventLine(b, e, { actions: `<a class="btn btn-primary" href="#/events/checkin/${esc(e.id)}" data-check-in="${esc(e.id)}">I'm here</a>` })).join('')}</ul></section>` : ''}

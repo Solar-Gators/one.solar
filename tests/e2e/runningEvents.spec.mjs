@@ -93,7 +93,30 @@ test.describe('running events is easier', () => {
     await expect(page.locator('main svg').first()).toBeVisible();
     expect((await sql(page, 'select checkin_open from ev_events where id = $1', [id]))[0].checkin_open).toBe(true);
     const later = await add('Next week', 170);
-    await open(page, `/events/#/events/e/${later}`, '.ev-head');
+    await open(page, `/events/#/events/e/${later}`, '[data-table]');
+    // before its day: Edit in front; check-in only in the menu, nobody can be checked in by hand, the list's own tools behind "⋯"
+    await expect(page.locator('.ev-head .card-actions > .btn')).toHaveText('Edit');
+    await expect(page.locator('[data-add], [data-act=in]')).toHaveCount(0);
+    await expect(page.locator('[data-act=excuse]').first()).toBeVisible();
+    await expect(page.locator('[data-csv]')).toBeHidden();
+    await page.click('.ev-list-more > summary');
+    await page.click('.ev-list-more .ev-cols > summary');
+    await page.locator('[data-col=email]').check();
+    await expect(page.locator('[data-table] th').filter({ hasText: 'Email' })).toBeVisible();
+    await page.locator('[data-col=email]').uncheck();
+    await expect(page.locator('.ev-list-more')).toContainText('Excuse everyone');
+    // somebody is let in early: check-in is there
+    await page.evaluate(async (e) => {
+      const { auth } = await import('/orders/js/auth.js'), { ev } = await import('/orders/js/events/api.js');
+      await ev.hostCheckIn(e, auth.user.id);
+    }, later);
+    await page.reload();
+    await expect(page.locator('[data-add]')).toBeVisible();
+    await expect(page.locator('.ev-head .card-actions > .btn')).toHaveText('Check-in code');
+    await sql(page, 'delete from ev_attendance where event_id = $1', [later]);
+    await page.reload();
+    await expect(page.locator('[data-table]')).toBeVisible();
+    await page.click('.ev-head .ev-more > summary');
     await page.click('[data-open-screen]');
     await expect(page.locator('dialog[open]')).toContainText('Open check-in now?');
     await page.locator('dialog[open] [data-ask-cancel], dialog[open] [data-cancel]').first().click();

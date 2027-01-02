@@ -201,7 +201,7 @@ export function updateCrumbs() {
   const heading = main?.querySelector('h1, .tb-t h2')?.textContent.trim() || '';
   const at = isHome(location.hash, appHome()) ? appHome() : location.hash.split('?')[0];
   const linkHash = entry ? (entry.getAttribute('href') || '').replace(/^.*#/, '#') : '';
-  // A page under that entry, also when its address doesn't say so ("#/inventory/items/…" is under More tools). The Queue is its two tabs.
+  // A page under that entry, also when its address doesn't say so ("#/requests/SG-044"). The Queue is its two tabs.
   const deeper = linkHash && at !== linkHash && !(linkHash === '#/queue' && /^#\/(approvals|treasurer)$/.test(at));
   const last = named || (deeper && heading && heading !== nameOf(entry) ? heading : '');
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';

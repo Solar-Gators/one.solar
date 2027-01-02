@@ -42,7 +42,7 @@ test('every app: from a page deep in it to its first page and back to the same s
     ['Orders', '/orders/#/requests/SG27-501', '#/home', ['Requests', '#/requests'], 'SG27-501'],
     ['Orders', '/orders/#/export', '#/home', ['Requests', '#/requests'], 'Download Excel'],
     ['Orders', '/orders/#/approvals', '#/home', null, 'Queue'],
-    ['Inventory', `/inventory/#/inventory/items/${id(5)}`, '#/inventory', ['More tools', '#/inventory/tools'], 'Zinc washer'],
+    ['Inventory', `/inventory/#/inventory/items/${id(5)}`, '#/inventory', null, 'Zinc washer'],
     ['Sponsors', SPONSOR, '#/sponsors', null, 'Northwind Bearings'],
     ['Finances', '/finances/#/finances/edit-budgets', /^#\/finances\/(purchases|budget|funding)$/, null, null],
     ['Workbench', '/projects/#/projects/dashboards', '#/projects', null, 'Dashboards'],

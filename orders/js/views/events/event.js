@@ -12,14 +12,13 @@ import { esc, fmtDateTime, renderRichText, takeFlash, setFlash, askText } from '
 import { face, kindTile } from '../../../../shared/look.js';
 import { icon } from '../../../../shared/icons.js';
 import { ask } from '../../../../shared/ask.js';
-import { appUrl } from '../../../../shared/onesolar.js';
 import { ev } from '../../events/api.js';
-import { phase, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
+import { phase, checkInFrom, checkInTime, whenText, standing, answerText, toCsv, peopleWords, EASIER_SINCE, STANDING_LABELS } from '../../events/core.js';
 import { eventStats, answersOf, pct } from '../../events/stats.js';
 import { teamDay } from '../../events/slots.js';
-import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, standingChip, inviteWords, personName,
+import { loadBase, needsDatabase, mayCreate, seesAll, runs, eventHref, copyAddress, standingChip, inviteWords, personName,
   placeOf, attempt, oneByOne, toast, formDialog, remember, downloadFile, downloadXlsx, safeName, invalidate, scheduleHref } from './kit.js';
-import { rsvpButtons, bindRsvp } from './home.js';
+import { rsvpButtons, bindRsvp, SAID } from './home.js';
 import { offerPush } from '../../../../shared/push.js';
 import { linkBox, bindLinkBox } from './linkbox.js';
 import { eventTile, eventFacts, memberFacts, whenChip, fact, ANSWERS, answersBar } from './row.js';
@@ -85,7 +84,6 @@ function hostLine(b, ids, more = ['', '']) {
   if (!names.length) return '';
   return `<p class="ev-coming-host">${face(names[0], { alone: false })}<span>${esc(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])} ${names.length > 1 ? `are hosting${more[1]}` : `is hosting${more[0]}`}</span></p>`;
 }
-const SAID = { yes: 'You\'re going', maybe: 'You said maybe', no: 'You can\'t make it' };
 /**
  * The one thing someone invited does here: say if they're coming; once check-in is open, check in. Highlighted while it waits for
  * them, and a plain card with their answer after that. notes: what the host wrote, to read before answering. hosts: said here for whoever doesn't see them at the top.
@@ -153,14 +151,19 @@ export async function renderEvent(el, ctx) {
   const myAtt = attendance.find((a) => a.user_id === me);
   const p = phase(e);
   const early = isEarly(e);
+  const ready = checkInTime(e, { anyoneIn: attendance.length > 0 });   // the check-in things show; before that they're in "⋯"
   const answers = lead && early && e.ask_rsvp ? answersOf(e, invitees, rsvps) : null;
 
   const shift = e.kind === 'shift';
-  const actions = host ? `${!e.cancelled_at ? (e.checkin_open ? `<a class="btn btn-primary" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>`
-    : `<button type="button" class="btn${early || p === 'over' ? '' : ' btn-primary'}" data-open-screen title="Opens check-in and shows the code">${icon('people', 16)} Check-in code</button>`) : ''}
+  const code = (cls) => (e.cancelled_at ? '' : e.checkin_open ? `<a class="btn ${cls || 'btn-primary'}" href="${eventHref(id, 'screen')}" data-screen>Check-in screen</a>`
+    : `<button type="button" class="btn ${cls || (early || p === 'over' ? '' : 'btn-primary')}" data-open-screen title="Opens check-in and shows the code">${icon('people', 16)} Check-in code</button>`);
+  const edit = (cls) => (shift ? `<a class="btn ${cls}" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn ${cls}" href="${eventHref(id, 'edit')}">Edit</a>`);
+  const again = (cls, words) => (!shift && mayCreate() ? `<a class="btn ${cls}" href="#/events/new?copy=${esc(id)}">${words}</a>` : '');
+  // in front: change it until its day, check-in on the day, and once it's over, plan the next one. The rest is in "⋯".
+  const first = p === 'over' ? (shift ? 'edit' : mayCreate() ? 'again' : 'code') : ready ? 'code' : 'edit';
+  const actions = host ? `${{ edit: () => edit(''), code: () => code(''), again: () => again('btn-primary', 'Plan it again') }[first]()}
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
-        ${shift ? `<a class="btn btn-ghost" href="${scheduleHref(e.schedule_id)}">Its schedule</a>` : `<a class="btn btn-ghost" href="${eventHref(id, 'edit')}">Edit</a>`}
-        ${!shift && mayCreate() ? `<a class="btn btn-ghost" href="#/events/new?copy=${esc(id)}">Duplicate</a>` : ''}
+        ${first === 'edit' ? '' : edit('btn-ghost')}${first === 'code' ? '' : code('btn-ghost')}${first === 'again' ? '' : again('btn-ghost', 'Duplicate')}
         ${e.invite?.link ? '' : '<button type="button" class="btn btn-ghost" data-copy-link title="Only people who can already see the event can open it">Copy link</button>'}
         ${!e.cancelled_at ? `<button type="button" class="btn btn-ghost" data-checkin-toggle>${e.checkin_open ? 'Close check-in' : 'Open check-in (no screen)'}</button>` : ''}
         <button type="button" class="btn btn-ghost" data-cancel-event>${e.cancelled_at ? 'Bring it back' : shift ? 'Cancel this shift' : 'Cancel the event'}</button>
@@ -237,8 +240,20 @@ export async function renderEvent(el, ctx) {
   if (host) bindHostActions(el, e, ctx);
   if (!lead) return;
   const box = el.querySelector('[data-lead]');
+  if (host && !ready) whenReady(box, e, ctx);
   if (tab === 'log') return void (box.innerHTML = logHtml(b, log));
-  attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx });
+  attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ready, ctx });
+}
+
+/** The page left open until the event's day: check-in comes onto it by itself, but not under someone who is typing. */
+function whenReady(box, e, ctx) {
+  const left = checkInFrom(e) - Date.now();
+  if (left > 2 * 864e5) return;   // nobody leaves it open that long
+  setTimeout(() => {
+    if (!box.isConnected) return;
+    if (!document.activeElement?.matches('input, textarea, select, [contenteditable="true"]') && !document.querySelector('dialog[open]')) ctx.rerender();
+    else whenReady(box, e, ctx);
+  }, Math.max(left, 3e4));
 }
 
 /** Jobs for this day and What we agreed: read with the page. When they didn't come, it says so. */
@@ -263,17 +278,7 @@ function bindHostActions(el, e, ctx) {
     else btn.disabled = false;
   });
   // The plain address: it lets nobody in who isn't invited. (Events with an invite link have their own box.)
-  el.querySelector('[data-copy-link]')?.addEventListener('click', async () => {
-    const url = `${appUrl('events/')}${eventHref(e.id)}`;
-    el.querySelector('.ev-more').open = false;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) return void navigator.share({ title: e.title, url }).catch(() => {});   // closed without sharing: fine
-    try {
-      await navigator.clipboard.writeText(url);
-      toast('Link copied. Only people who can already see the event can open it.');
-    } catch {
-      askText({ title: 'Copy this link', label: 'Only people who can already see the event can open it', value: url, readonly: true, ok: 'Close' });
-    }
-  });
+  el.querySelector('[data-copy-link]')?.addEventListener('click', () => copyAddress(e.title, eventHref(e.id), 'Only people who can already see the event'));
   el.querySelector('[data-close-checkin]')?.addEventListener('click', async () => {
     if (await attempt(() => ev.setCheckin(e.id, false), 'Check-in closed')) ctx.rerender();
   });
@@ -324,8 +329,8 @@ const wereHtml = (late = false) => `<fieldset class="ev-were"><legend>This event
 /** What to save as late: during the event the database works it out (null). */
 const wasLate = (e, form) => (phase(e) !== 'over' ? null : asksLate(e) && form?.elements.were.value === 'late');
 
-/** early: before check-in the answers are the card above, and the numbers of who came would all be 0. */
-function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ctx }) {
+/** early: before check-in the answers are the card above, and the numbers of who came would all be 0. ready: the day has come (checkInTime). */
+function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early, ready, ctx }) {
   const s = eventStats({ events: [e], invitees, rsvps, attendance, org: b.org, divisions: b.divisions, subsystems: b.subsystems }, e);
   const questions = e.questions || [];
   const allColumns = [...BASE_COLUMNS, ...questions.map((q) => [`q:${q.id}`, q.label])];
@@ -370,13 +375,17 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
   const free = b.people.filter((x) => !attOf.has(x.id));   // who can still be checked in by hand
   const acts = host || seesAll();   // a column of buttons, and "Excuse everyone"
   const tile = (n, label, extra = '') => `<div class="ev-tile${extra}"><strong>${n}</strong><span>${label}</span></div>`;
+  const adds = phase(e) !== 'over' || mine.adds || !!mine.add?.length;   // once it's over the box is behind a link, and stays once opened
+  const columnBoxes = `${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
+          ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}`;
+  const savedViews = '<select data-view aria-label="Saved views"><option value="">Saved views…</option></select>';
   box.innerHTML = `${early ? '' : `<section class="ev-tiles" data-tiles>
       ${tile(s.invited, 'invited')}
       ${e.ask_rsvp ? tile(s.yes, 'said going') + (s.maybe ? tile(s.maybe, 'said maybe') : '') + (s.no ? tile(s.no, 'said can\'t') : '') : ''}
       ${tile(s.came, 'came', ' is-good')}${s.walkIns ? tile(s.walkIns, 'walk-ins') : ''}${s.late ? tile(s.late, 'late') : ''}
       ${tile(s.excused, 'excused')}${phase(e) === 'over' ? tile(s.missed, 'missed', s.missed ? ' is-bad' : '') : ''}
       ${tile(pct(s.turnout), 'turnout')}</section>`}
-    ${host && !e.cancelled_at ? `<section class="card ev-add"><form class="ev-add-form" data-add>
+    ${host && ready && !e.cancelled_at ? `${adds ? '' : '<p class="ev-missing"><button type="button" class="link-btn" data-show-add>+ Somebody missing? Add them</button></p>'}<section class="card ev-add"${adds ? '' : ' hidden'}><form class="ev-add-form" data-add>
       <label for="ev-add-person">Check people in by hand</label>
       ${peoplePicker({ ...b, people: free }, 'person', mine.add, { id: 'ev-add-person' })}
       ${asksLate(e) ? wereHtml(mine.late) : ''}
@@ -385,12 +394,15 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
       <div class="ev-list-bar">
         <div class="pm-seg" role="group" aria-label="Show">${filters.map(([k, l]) => `<button type="button" data-filter="${k}" aria-pressed="${state.filter === k}" class="${state.filter === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
         <input type="search" data-find value="${esc(state.typed || '')}" placeholder="Find a name…" aria-label="Find a name">
-        <details class="ev-cols"><summary class="btn btn-sm">Columns</summary><div class="ev-cols-pop">
-          ${allColumns.map(([k, l]) => `<label class="pm-check"><input type="checkbox" data-col="${esc(k)}" ${state.columns.includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}
-          ${questions.length ? '<p class="hint">Sign-in questions are at the end.</p>' : ''}</div></details>
-        <select data-view aria-label="Saved views"><option value="">Saved views…</option></select>
+        ${ready ? `<details class="ev-cols"><summary class="btn btn-sm">Columns</summary><div class="ev-cols-pop">${columnBoxes}</div></details>
+        ${savedViews}
         ${acts ? '<button type="button" class="btn btn-sm" data-excuse-all hidden></button>' : ''}
-        <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button>
+        <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button>`
+    : `<details class="ev-more ev-list-more"><summary class="btn btn-sm" aria-label="More for this list">⋯</summary><div class="ev-more-pop ev-cols-pop">
+          <details class="ev-cols"><summary class="btn btn-ghost">Columns</summary>${columnBoxes}</details>
+          ${savedViews}
+          <button type="button" class="btn btn-ghost" data-csv>Download (.csv)</button><button type="button" class="btn btn-ghost" data-xlsx>Download (.xlsx)</button>
+          ${acts ? '<button type="button" class="btn btn-ghost" data-excuse-all hidden></button>' : ''}</div></details>`}
       </div>
       <div class="ev-silent" data-silent hidden><button type="button" class="btn btn-sm" data-copy-list="name">Copy names</button>
         <button type="button" class="btn btn-sm" data-copy-list="email">Copy emails</button>${early ? '' : remindButton(e, silent, host, ctx)}</div>
@@ -434,7 +446,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
       ${acts ? '<th><span class="visually-hidden">Actions</span></th>' : ''}</tr></thead><tbody>
       ${list.map((r) => `<tr data-row="${esc(r.uid)}">${c.map(([k, l]) => `<td data-label="${esc(l)}"${k === 'name' ? ' class="cell-primary"' : ''}>${k === 'status' ? standingChip(r.st) || '<span class="muted">—</span>'
         : k === 'name' && seesAll() ? `<a href="#/events/stats/person/${esc(r.uid)}" class="ev-person">${esc(r.value.name)}</a>` : esc(r.value[k] || '')}</td>`).join('')}
-        ${acts ? `<td class="ev-row-actions" data-label="">${rowActions(e, r, host)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+        ${acts ? `<td class="ev-row-actions" data-label="">${rowActions(e, r, host, ready)}</td>` : ''}</tr>`).join('')}</tbody></table></div>
       <p class="muted small" data-count>${list.length} of ${rows.length}</p>`
       : `<p class="empty">${rows.length ? (state.filter === 'silent' && !state.q ? 'Everyone has answered.' : 'Nobody matches.') : 'Nobody is invited yet.'}</p>`;
   };
@@ -517,6 +529,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
     return downloadXlsx(`${name}.xlsx`, e.title, head, body);
   }));
   const add = box.querySelector('[data-add]');
+  box.querySelector('[data-show-add]')?.addEventListener('click', (x) => {
+    mine.adds = true;
+    x.currentTarget.parentElement.remove();
+    add.parentElement.hidden = false;
+    add.querySelector('button, input').focus();
+  });
   if (add) {
     bindPeoplePicker(add, { ...b, people: free }, { hint: (x) => (invOf.has(x.id) ? '' : 'not invited') });
     const go = add.querySelector('[data-add-go]');
@@ -540,12 +558,12 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
   draw();
 }
 
-/** Hosts: check in / undo / late / excuse. Leads who aren't hosting: excuse only. */
-function rowActions(e, r, host) {
+/** Hosts: check in (from the event's day) / undo / late / excuse. Leads who aren't hosting: excuse only. */
+function rowActions(e, r, host, ready) {
   const btn = (act, label, title = '') => `<button type="button" class="btn btn-ghost btn-sm" data-act="${act}"${title ? ` title="${esc(title)}"` : ''}>${label}</button>`;
   if (!host) return r.inv && !r.att ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : '';
   if (r.att) return `${btn(r.att.late ? 'ontime' : 'late', r.att.late ? 'On time' : 'Late')}${btn('undo', 'Undo check-in')}`;
-  return `${!e.cancelled_at ? btn('in', 'Check in') : ''}${r.inv ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : ''}`;
+  return `${ready && !e.cancelled_at ? btn('in', 'Check in') : ''}${r.inv ? btn(r.inv.excused ? 'unexcuse' : 'excuse', r.inv.excused ? 'Not excused' : 'Excuse') : ''}`;
 }
 
 /** Everyone in the list at once, with one reason and one Undo (157). */

@@ -2,12 +2,16 @@
  * One location (a scanned cabinet or bin label lands here): what's in it and in the places inside it, with Use /
  * Move buttons per line, its sub-locations, and its history.
  */
-import { esc, takeFlash, setFlash, moreMenu } from '../../ui.js';
+import { esc, fmtDate, takeFlash, setFlash, moreMenu } from '../../ui.js';
+import { toast } from '../../../../shared/toast.js';
 import { inv } from '../../inventory/api.js';
 import { locationAndChildren } from '../../inventory/core.js';
-import { loadBase, invalidate, header, needsDatabase, qty, itemHref, locHref, locLabel, can, stockDialog, lotLabel, lotProblem, myStart } from './kit.js';
+import { loadBase, invalidate, ownHeader, needsDatabase, qty, itemHref, locHref, locLabel, can, stockDialog, lotLabel, lotProblem, myStart } from './kit.js';
 import { loadHistory, historyList, bindUndo } from './history.js';
 import { labelHtml, setLabelSelection } from './labels.js';
+
+/** "Count this cabinet": a kind that says nothing ("other") is a place. */
+const placeWord = (loc) => (!loc.kind || loc.kind === 'other' ? 'place' : loc.kind);
 
 export async function renderInvLocation(el, ctx) {
   const missing = needsDatabase(ctx.config);
@@ -33,9 +37,11 @@ export async function renderInvLocation(el, ctx) {
   const parentChain = [];
   for (let p = b.locById.get(loc.parent_id); p; p = b.locById.get(p.parent_id)) parentChain.unshift(p);
 
-  el.innerHTML = `${takeFlash()}${header(`${esc(loc.code)}${loc.name !== loc.code ? ` · ${esc(loc.name)}` : ''}`,
+  const asList = (cls) => `<a class="${cls}" href="#/inventory/items?location=${esc(id)}">As a list</a>`;
+  el.innerHTML = `${takeFlash()}${ownHeader(`${esc(loc.code)}${loc.name !== loc.code ? ` · ${esc(loc.name)}` : ''}`,
     `${parentChain.map((p) => `<a href="${locHref(p.id)}">${esc(p.code)}</a> › `).join('')}${esc(loc.kind)}${loc.archived_at ? ' · <span class="chip chip-tone tone-gray">archived</span>' : ''}`,
-    `<a class="btn" href="#/inventory/items?location=${esc(id)}">As a list</a>${moreMenu(['<button type="button" data-print-label>Print label</button>', can.manage() ? '<a href="#/inventory/setup/locations">Edit locations</a>' : ''])}`)}
+    `${can.count() && !loc.archived_at ? `<button type="button" class="btn btn-primary" data-count-here>Count this ${esc(placeWord(loc))}</button>` : asList('btn')}${moreMenu([
+      can.count() && !loc.archived_at ? asList('') : '', '<button type="button" data-print-label>Print label</button>', can.manage() ? '<a href="#/inventory/setup/locations">Edit locations</a>' : ''])}`)}
     ${loc.restrictions ? `<div class="alert alert-warning"><strong>Only for:</strong> ${esc(loc.restrictions)}</div>` : ''}
     ${loc.description ? `<p>${esc(loc.description)}</p>` : ''}
     ${children.length ? `<p class="inv-children">Inside: ${children.map((c) => `<a class="chip" href="${locHref(c.id)}">${esc(c.code)}</a>`).join(' ')}</p>` : ''}
@@ -57,6 +63,19 @@ export async function renderInvLocation(el, ctx) {
       ${historyList(history.groups, b, { showItem: true })}</section>
     <div class="inv-label-preview">${labelHtml({ kind: 'location', id, title: loc.name || loc.code, code: loc.code }, 'small')}</div>`;
 
+  el.querySelector('[data-count-here]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      // one that was started here and isn't finished goes on
+      const open = (await inv.counts()).find((c) => c.status === 'open' && String(c.scope?.location_ids) === id && !c.scope.category_id && !c.scope.count_class && !c.scope.due_only);
+      const count = open?.id || await inv.startCount({ name: `${loc.name || loc.code}, ${fmtDate(new Date().toISOString())}`, location_ids: [id] });
+      location.hash = `#/inventory/counts/${count}`;
+    } catch (err) {
+      btn.disabled = false;
+      toast(err.message, 'bad');
+    }
+  });
   el.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]');
     if (act) {

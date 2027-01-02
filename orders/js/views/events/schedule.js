@@ -183,11 +183,13 @@ const timeOptions = (sel, from = 0, to = 1410, step = 15) => {
 const LENGTHS = [30, 60, 90, 120, 150, 180, 240, 300, 360, 480, 600, 720];
 const lenWords = (m) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
 
-/** Add or change repeating shifts. */
+/** Add shifts (one, or repeating ones) or change repeating ones. A single one also takes notes and a Teams link. Gives { added } when they're new. */
 async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
   const r = series?.rule || { freq: 'weekly', every: 1, days: [2, 4], from: todayISO(), until: '', start: '18:00', length_min: 180, split_min: null };
   const [hh, mm] = String(r.start || '18:00').split(':').map(Number);
   const startMin = hh * 60 + mm;
+  const once = (freq) => !series && freq === 'once';   // one day: from when to when, instead of how long
+  let teamsWrong = () => '';
   return formDialog({
     title: series ? 'Change repeating shifts' : 'Add shifts', wide: true, submit: series ? 'Save' : 'Add shifts',
     body: `<div class="ev-series-form">
@@ -199,11 +201,14 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
       <div class="row-fields"><label><span data-from-label>${r.freq === 'once' ? 'Day' : 'From'}</span> <input type="date" name="from" required value="${esc(r.from || todayISO())}"></label>
         <label data-until ${r.freq === 'once' ? 'hidden' : ''}>until <input type="date" name="until" value="${esc(r.until || '')}"></label></div>
       <div class="row-fields"><label>Starts <select name="start">${timeOptions(startMin)}</select></label>
-        <label>for <select name="shift_length">${LENGTHS.map((m) => opt(m, lenWords(m), m === (r.length_min || 180))).join('')}</select></label>
+        <label data-to hidden>to <select name="end">${timeOptions(21 * 60, 15, 1440)}</select></label>
+        <label data-for>for <select name="shift_length">${LENGTHS.map((m) => opt(m, lenWords(m), m === (r.length_min || 180))).join('')}</select></label>
         <label>split into <select name="split">${opt('', 'one shift', !r.split_min)}${[60, 90, 120, 180, 240].map((m) => opt(m, `${lenWords(m)} shifts`, m === r.split_min)).join('')}</select></label></div>
       <p class="hint">Times are Eastern (the team's time); 6 pm stays 6 pm when the clocks change.</p>
       <div class="form-grid"><div class="field span-2"><label for="sr-label">Label <span class="muted">(optional)</span></label><input id="sr-label" name="label" maxlength="80" value="${esc(series?.label || '')}" placeholder="e.g. Layup"></div>
         <div class="field span-2"><label for="sr-loc">Where <span class="muted">(empty: the schedule's)</span></label><input id="sr-loc" name="location" maxlength="200" value="${esc(series?.location || '')}"></div></div>
+      ${series ? '' : `<div class="form-grid" data-one hidden>${teamsToo ? teamsField('', { id: 'sr-teams' }) : ''}
+        <div class="field span-4"><label for="sr-notes">Notes</label><textarea id="sr-notes" data-rich data-pictures="text" name="notes" rows="2" maxlength="5000"></textarea></div></div>`}
       ${rolesEditor(b, lists, series?.roles || [{ name: 'Anyone', min: 1, max: null }])}
       ${keyBreaks.length && !series ? `<label class="pm-check"><input type="checkbox" name="skip_breaks" checked> Skip the team's breaks (${keyBreaks.map((k) => esc(k.name)).join(', ')})</label>` : ''}
       ${series ? `<div class="field"><span class="label">Change</span><label class="pm-check"><input type="radio" name="scope" value="all" checked> All its shifts still to come</label>
@@ -213,14 +218,20 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
     onOpen: (f) => {
       let freq = r.freq || 'once';
       bindRoles(f, b, lists);
+      teamsWrong = bindTeamsField(f, 'shift');
+      const minutes = () => {
+        const [from, to] = [Number(f.elements.start.value), Number(f.elements.end.value)];
+        return once(freq) ? (to > from ? to - from : to - from + 1440) : Number(f.elements.shift_length.value);
+      };
       const read = () => ({
         freq, every: Number(f.elements.every.value), days: [...f.querySelectorAll('[name=day]:checked')].map((x) => Number(x.value)),
         from: f.elements.from.value, until: freq === 'once' ? f.elements.from.value : f.elements.until.value,
         start: `${String(Math.floor(f.elements.start.value / 60)).padStart(2, '0')}:${String(f.elements.start.value % 60).padStart(2, '0')}`,
-        length_min: Number(f.elements.shift_length.value), split_min: f.elements.split.value ? Number(f.elements.split.value) : null,
+        length_min: minutes(), split_min: f.elements.split.value ? Number(f.elements.split.value) : null,
       });
       const preview = () => {
         const rule = read();
+        if (!series) f.querySelector('[data-one]').hidden = !(once(freq) && !rule.split_min);
         const skip = f.elements.skip_breaks?.checked ? breakDays(keyBreaks) : (series?.skip_dates || []);
         const n = rule.from && (freq === 'once' || rule.until) ? ruleShiftCount(rule, skip) : 0;
         f.querySelector('[data-preview]').textContent = n ? `${ruleText(rule)}: ${n} shift${n === 1 ? '' : 's'}${n > 200 ? ' (too many: at most 200)' : ''}.` : freq !== 'once' && rule.from && !rule.until ? 'Say until which date they repeat.' : 'Pick the days.';
@@ -231,6 +242,8 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
         f.querySelector('[data-weekly]').hidden = freq !== 'weekly';
         f.querySelector('[data-every]').hidden = freq === 'once';
         f.querySelector('[data-until]').hidden = freq === 'once';
+        f.querySelector('[data-to]').hidden = !once(freq);
+        f.querySelector('[data-for]').hidden = once(freq);
         f.querySelector('[data-from-label]').textContent = freq === 'once' ? 'Day' : 'From';
         preview();
       }));
@@ -239,10 +252,18 @@ async function seriesDialog(b, lists, s, series = null, keyBreaks = []) {
       f._read = read;
       preview();
     },
-    onSubmit: (f) => {
+    onSubmit: async (f) => {
       const rule = f._read();
       const roles = readRoles(f);
       if (!roles.length) throw new Error('Give each shift at least one role.');
+      if (once(rule.freq) && !rule.split_min) {
+        const wrong = teamsWrong();
+        if (wrong) throw new Error(wrong);
+        const e = f.elements;
+        await ev.saveShift(null, { ...oneShift(rule.from, Number(e.start.value), Number(e.end.value)), schedule_id: s.id, roles, label: e.label.value.trim(),
+          location: e.location.value.trim() || s.location || '', notes: e.notes.value, ...(e.teams_link ? { teams_link: e.teams_link.value.trim() } : {}) });
+        return { added: 1 };
+      }
       const p = { rule, roles, label: f.elements.label.value.trim(), location: f.elements.location.value.trim() };
       if (!series) {
         p.schedule_id = s.id;
@@ -259,26 +280,39 @@ const breakDays = (breaks) => breaks.flatMap((k) => {
   return out;
 });
 
+/** The team's breaks still to come, to skip. */
+const breaksToCome = async () => {
+  try {
+    const { supabase } = await import('../../supabase.js');
+    const { data: rows } = await supabase.from('pm_key_dates').select('day, end_day, name, kind').eq('kind', 'break').gte('day', todayISO()).order('day');
+    return rows || [];
+  } catch { return []; }
+};
+
 let teamsToo = false;   // the database can keep a shift's Teams link (153)
-/** Add or change one shift (team time). */
-function shiftDialog(b, lists, s, shift = null) {
+/** When one shift is, team time. */
+function oneShift(date, from, to, was = null) {
+  const at = shiftTimes(date, from, to, TZ, was);
+  if (Date.parse(at.ends_at) <= Date.parse(at.starts_at)) throw new Error('The clocks go forward that night, so 2 AM to 3 AM doesn\'t exist. Pick a later end.');
+  return at;
+}
+/** Change one shift (team time). */
+function shiftDialog(s, shift) {
   let teamsWrong = () => '';
-  const at = shift ? utcToZoned(Date.parse(shift.starts_at), TZ) : { date: todayISO(), minutes: 18 * 60 };
-  const end = shift ? utcToZoned(Date.parse(shift.ends_at), TZ) : { minutes: 21 * 60 };
+  const at = utcToZoned(Date.parse(shift.starts_at), TZ);
+  const end = utcToZoned(Date.parse(shift.ends_at), TZ);
   const endMin = end.minutes || 1440;   // midnight is the end of the day here, the last choice
   return formDialog({
-    title: shift ? 'Change this shift' : 'Add one shift', wide: !shift, submit: shift ? 'Save' : 'Add it',
+    title: 'Change this shift', submit: 'Save',
     body: `<div class="row-fields"><label>Day <input type="date" name="date" required value="${esc(at.date)}"></label>
         <label>from <select name="start">${timeOptions(at.minutes)}</select></label><label>to <select name="end">${timeOptions(endMin, 15, 1440)}</select></label></div>
-      <p class="hint">Eastern time.${shift?.series_id ? ' Changing the time or label means the repeat won\'t change this shift any more.' : ''}${shift ? ' People on it are told; if the time moves they confirm again.' : ''}</p>
-      <div class="form-grid"><div class="field span-2"><label for="sh-label">Label <span class="muted">(optional)</span></label><input id="sh-label" name="label" maxlength="80" value="${esc(shift?.shift_label || '')}" placeholder="e.g. Molds"></div>
-      <div class="field span-2"><label for="sh-loc">Where</label><input id="sh-loc" name="location" maxlength="200" value="${esc(shift?.location ?? s.location ?? '')}"></div>
-      ${teamsToo ? teamsField(shift?.teams_link, { id: 'sh-teams' }) : ''}
-      <div class="field span-4"><label for="sh-notes">Notes</label><textarea id="sh-notes" data-rich data-pictures="text" name="notes" rows="2" maxlength="5000">${esc(shift?.notes || '')}</textarea></div></div>
-      ${shift ? '' : rolesEditor(b, lists)}`,
+      <p class="hint">Eastern time.${shift.series_id ? ' Changing the time or label means the repeat won\'t change this shift any more.' : ''} People on it are told; if the time moves they confirm again.</p>
+      <div class="form-grid"><div class="field span-2"><label for="sh-label">Label <span class="muted">(optional)</span></label><input id="sh-label" name="label" maxlength="80" value="${esc(shift.shift_label || '')}" placeholder="e.g. Molds"></div>
+      <div class="field span-2"><label for="sh-loc">Where</label><input id="sh-loc" name="location" maxlength="200" value="${esc(shift.location ?? s.location ?? '')}"></div>
+      ${teamsToo ? teamsField(shift.teams_link, { id: 'sh-teams' }) : ''}
+      <div class="field span-4"><label for="sh-notes">Notes</label><textarea id="sh-notes" data-rich data-pictures="text" name="notes" rows="2" maxlength="5000">${esc(shift.notes || '')}</textarea></div></div>`,
     onOpen: (f) => {
       teamsWrong = bindTeamsField(f, 'shift');
-      if (!shift) bindRoles(f, b, lists);
     },
     onSubmit: (f) => {
       const e = f.elements;
@@ -286,15 +320,10 @@ function shiftDialog(b, lists, s, shift = null) {
       if (wrong) throw new Error(wrong);
       const p = { label: e.label.value.trim(), location: e.location.value.trim(), notes: e.notes.value, ...(e.teams_link ? { teams_link: e.teams_link.value.trim() } : {}) };
       // Only a time that was changed is sent, so changing a label or a note never moves a shift.
-      if (!shift || e.date.value !== at.date || Number(e.start.value) !== at.minutes || Number(e.end.value) !== endMin) {
-        Object.assign(p, shiftTimes(e.date.value, Number(e.start.value), Number(e.end.value), TZ, shift));
-        if (Date.parse(p.ends_at) <= Date.parse(p.starts_at)) throw new Error('The clocks go forward that night, so 2 AM to 3 AM doesn\'t exist. Pick a later end.');
+      if (e.date.value !== at.date || Number(e.start.value) !== at.minutes || Number(e.end.value) !== endMin) {
+        Object.assign(p, oneShift(e.date.value, Number(e.start.value), Number(e.end.value), shift));
       }
-      if (!shift) {
-        p.schedule_id = s.id;
-        p.roles = readRoles(f);
-      }
-      return ev.saveShift(shift?.id || null, p);
+      return ev.saveShift(shift.id, p);
     },
   });
 }
@@ -397,11 +426,14 @@ export async function renderSchedule(el, ctx) {
   }
   const tab = ctx.params.parts[1] || (runs ? 'coverage' : 'sheet');
   const stateChip = s.is_template ? tone('purple', 'Template') : tone({ draft: 'gray', published: 'green', closed: 'amber' }[s.status], { draft: 'Draft', published: 'Published', closed: 'Sign-up closed' }[s.status]);
-  const actions = runs ? `${s.status === 'draft' && !s.is_template ? '<button type="button" class="btn btn-primary" data-publish>Publish</button>' : ''}
-      ${s.status === 'published' ? '<button type="button" class="btn" data-close>Close sign-up</button>' : ''}
-      ${s.status === 'closed' ? '<button type="button" class="btn" data-reopen>Reopen sign-up</button>' : ''}
+  // One orange button: publishing a draft that has shifts, or what waits on the Coverage tab, comes before adding more.
+  const publish = s.status === 'draft' && !s.is_template;
+  const waits = (publish && data.shifts.length) || (tab === 'coverage' && data.commitments.some((c) => ['requested', 'proposed'].includes(c.status)));
+  const actions = runs ? `${publish ? `<button type="button" class="btn${data.shifts.length ? ' btn-primary' : ''}" data-publish>Publish</button>` : ''}
+      <button type="button" class="btn${waits ? '' : ' btn-primary'}" data-add-series>+ Add shifts</button>
       <details class="ev-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="ev-more-pop">
         <a class="btn btn-ghost" href="${scheduleHref(id, 'settings')}">Settings</a>
+        ${s.status === 'published' ? '<button type="button" class="btn btn-ghost" data-close>Close sign-up</button>' : ''}${s.status === 'closed' ? '<button type="button" class="btn btn-ghost" data-reopen>Reopen sign-up</button>' : ''}
         <button type="button" class="btn btn-ghost" data-copy>Copy to new dates</button>
         <button type="button" class="btn btn-ghost" data-template>Save as a template</button>
         <button type="button" class="btn btn-ghost text-danger" data-delete>Delete</button></div></details>` : '';
@@ -418,12 +450,19 @@ export async function renderSchedule(el, ctx) {
   else if (tab === 'coverage' && runs) coverageTab(body, data, ctx);
   else sheetTab(body, data, ctx);
   if (runs) {
-    bindTop(el, data, ctx);
+    bindTop(el, data, ctx, tab);
     bindLinkBox(el);
   }
 }
 
-function bindTop(el, { s }, ctx) {
+function bindTop(el, { b, s, lists }, ctx, tab) {
+  el.querySelector('[data-add-series]').addEventListener('click', async () => {
+    const r = await seriesDialog(b, lists, s, null, await breaksToCome());
+    if (!r) return;
+    toast(`Added ${r.added} shift${r.added === 1 ? '' : 's'}`);
+    if (tab === 'coverage') ctx.rerender();
+    else location.hash = scheduleHref(s.id);   // where they're seen
+  });
   const publish = async () => {
     const ok = await formDialog({ title: `Publish ${esc(s.title)}?`, submit: 'Publish',
       body: `<p>The people asked can see its shifts${s.mode === 'self' ? ' and sign up' : ''}.</p><label class="pm-check"><input type="checkbox" name="notify" checked> Message them</label>`,
@@ -491,10 +530,7 @@ function coverageTab(box, data, ctx) {
   box.innerHTML = `<section class="card ev-cov-top">
       <div class="ev-cov-stats">${tone(needN ? 'red' : 'gray', `${needN} need people`)} ${tone(underN ? 'amber' : 'gray', `${underN} below minimum`)} ${tone('gray', `${pendingN} waiting to confirm`)}
         ${requests.length ? tone('amber', `${requests.length} sign-up${requests.length === 1 ? '' : 's'} to approve`) : ''} ${proposals.length ? tone('orange', `${proposals.length} suggested (only you see them)`) : ''}</div>
-      <div class="ev-cov-tools">
-        <button type="button" class="btn btn-sm" data-add-series>+ Add shifts</button>
-        <button type="button" class="btn btn-sm" data-add-shift>+ One shift</button>
-        ${usesPoll || poll ? (poll ? `<a class="btn btn-sm" href="${pollHref(poll.id)}">Availability: ${results?.answered ?? 0} of ${results?.invited ?? 0} answered${pollOpen(poll) ? '' : ' (closed)'}</a>` : '<button type="button" class="btn btn-sm" data-ask>Ask which shifts people can do</button>') : ''}
+      <div class="ev-cov-tools">${usesPoll || poll ? (poll ? `<a class="btn btn-sm" href="${pollHref(poll.id)}">Availability: ${results?.answered ?? 0} of ${results?.invited ?? 0} answered${pollOpen(poll) ? '' : ' (closed)'}</a>` : '<button type="button" class="btn btn-sm" data-ask>Ask which shifts people can do</button>') : ''}
         ${s.mode === 'poll_suggest' || proposals.length ? '<button type="button" class="btn btn-sm" data-suggest>Suggest</button>' : ''}
         ${proposals.length ? `<button type="button" class="btn btn-sm btn-primary" data-send-proposals>Send out ${proposals.length} suggestion${proposals.length === 1 ? '' : 's'}</button><button type="button" class="btn btn-sm btn-ghost" data-clear-proposals>Clear suggestions</button>` : ''}
       </div>
@@ -542,21 +578,6 @@ function coverageTab(box, data, ctx) {
     remember.set('coverage', x.dataset.show);
     reload();
   }));
-  const breaks = async () => {
-    try {
-      const { supabase } = await import('../../supabase.js');
-      const { data: rows } = await supabase.from('pm_key_dates').select('day, end_day, name, kind').eq('kind', 'break').gte('day', todayISO()).order('day');
-      return rows || [];
-    } catch { return []; }
-  };
-  box.querySelector('[data-add-series]').addEventListener('click', async () => {
-    const r = await seriesDialog(b, data.lists, s, null, await breaks());
-    if (r) {
-      toast(`Added ${r.added} shift${r.added === 1 ? '' : 's'}`);
-      reload();
-    }
-  });
-  box.querySelector('[data-add-shift]').addEventListener('click', async () => (await shiftDialog(b, data.lists, s)) && reload());
   box.querySelector('[data-ask]')?.addEventListener('click', async () => {
     const p = await askAvailability(s);
     if (p) reload();
@@ -618,7 +639,7 @@ function coverageTab(box, data, ctx) {
     }
     const chip = e.target.closest('.ev-person[data-c]');
     if (chip) return personMenu(data, commitments.find((c) => c.id === chip.dataset.c), reload);
-    if (e.target.closest('[data-edit-shift]') && (await shiftDialog(b, data.lists, s, x))) return reload();
+    if (e.target.closest('[data-edit-shift]') && (await shiftDialog(s, x))) return reload();
     if (e.target.closest('[data-edit-roles]') && (await rolesDialog(b, data.lists, x, roles.filter((r) => r.event_id === x.id)))) return reload();
     if (e.target.closest('[data-cancel-shift]')) {
       if (x.cancelled_at) return (await attempt(() => ev.saveShift(x.id, { cancelled: false }), 'It\'s back on')) && reload();

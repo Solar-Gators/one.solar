@@ -95,6 +95,13 @@ test('the shelves: a bar with the amount to keep, Order all for what is low; a m
     await sql(page, `with i as (insert into inventory_items (sku, name, unit, reorder_point, default_location_id) select 'LH-' || upper(replace($1, ' ', '-')), $1, 'ea', $3::numeric, id from inventory_locations where code = 'LH-A' returning id)
       insert into inventory_stock (item_id, location_id, qty) select i.id, l.id, $2::numeric from i, inventory_locations l where l.code = 'LH-A'`, [name, qty, low]);
   }
+  // the first time it opens on Everything; after that on the list picked last
+  await page.reload();
+  await expect(page.locator('.shelf-row').first()).toBeVisible();
+  await expect(page.locator('.shelf-tabs [aria-pressed="true"]')).toContainText('Everything');
+  await page.click('[data-view="low"]');
+  await page.reload();
+  await expect(page.locator('.shelf-tabs [aria-pressed="true"]')).toContainText('Running low');
   await open(page, '/inventory/#/inventory?show=all', '.shelf-row');
   const row = (name) => page.locator('.shelf-row', { hasText: name });
   await expect(row('Gloves').locator('.shelf-state')).toContainText('Out · keep 4');
@@ -103,12 +110,13 @@ test('the shelves: a bar with the amount to keep, Order all for what is low; a m
   await expect(row('Cable ties').locator('.os-level-bar')).toBeVisible();
   await expect(row('Tape').locator('.os-level-bar')).toHaveCount(0);
   await expect(page.locator('.shelf-group').first()).toContainText('Running low or out');
-  await expect(page.locator('main .btn-primary')).toHaveText(['Order all 2']);
+  await expect(page.locator('[data-order-all]')).toHaveText('Order all 2');
+  await expect(page.locator('main .btn-primary')).toHaveCount(0);
   await row('Tape').getByRole('button', { name: /Set when this counts as low/ }).click();
   await page.locator('dialog #x-low').fill('10');
   await page.locator('dialog').getByRole('button', { name: 'Save' }).click();
   await expect(row('Tape').locator('.shelf-state')).toContainText('Low · keep 10');
-  await expect(page.locator('main .btn-primary')).toHaveText(['Order all 3']);
+  await expect(page.locator('[data-order-all]')).toHaveText('Order all 3');
 
   await be(page, MEL);
   await page.goto('about:blank');

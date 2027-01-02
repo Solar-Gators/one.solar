@@ -103,13 +103,14 @@ export async function renderInvShelf(el, ctx) {
 
   let view = ctx.params.query?.get('show') || '';
   if (!['chem', 'low', 'all'].includes(view)) { try { view = localStorage.getItem(VIEW) || ''; } catch { view = ''; } }
-  if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = chem.size ? 'chem' : 'all';
+  if (!['chem', 'low', 'all'].includes(view) || (view === 'chem' && !chem.size)) view = 'all';   // until they pick another one
   let q = ctx.params.query?.get('q') || '';
   const places = placesOf(items, stock, b.locations, (i) => putInto(i, stock));   // also kept while they tap
   let shownPlace = q ? null : places.find((p) => p.id === ctx.params.query?.get('place')) || null;
 
   el.innerHTML = `${takeFlash()}<div data-made></div>${header(appTitle('inventory', 'Inventory'), '',
-    `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<button type="button" data-download>Download spreadsheet</button>'])}`)}
+    `${can.receive() ? '<button type="button" class="btn" data-new data-shortcut="create" data-main="Add item" data-main-without="inventory/#/inventory/items/new">+ Add item</button>' : ''}${moreMenu(['<a href="#/inventory/scan">Scan a label</a>',
+      can.receive() && '<a href="#/inventory/receive">Receive part of an order</a>', '<a href="#/inventory/items">As a table, with codes</a>', '<button type="button" data-download>Download spreadsheet</button>'])}`)}
     ${load.note()}
     ${orders.size ? `<div class="shelf-orders">${arrivedBox()}${comingBox()}</div>` : ''}
     ${!items.length && can.receive() ? `<section class="card shelf-start"><h2>Set up the inventory</h2>
@@ -118,7 +119,7 @@ export async function renderInvShelf(el, ctx) {
     <div class="shelf-bar">
       <input type="search" data-q placeholder="Find something…" aria-label="Find something in inventory" value="${esc(q)}" autocomplete="off">
       <div class="segmented shelf-tabs" role="group" aria-label="Show">
-        ${[['chem', 'Chemicals'], ['low', 'Running low'], ['all', 'Everything']].map(([k, l]) => `<button type="button" data-view="${k}">${l} <span data-n="${k}"></span></button>`).join('')}
+        ${[['all', 'Everything'], ['chem', 'Chemicals'], ['low', 'Running low']].map(([k, l]) => `<button type="button" data-view="${k}">${l} <span data-n="${k}"></span></button>`).join('')}
       </div>
     </div>
     ${places.length ? `<section class="card shop-places${orders.size ? ' is-small' : ''}" role="group" aria-label="Places in the shop" data-places>${places.map((p) => `<button type="button" class="shop-place" data-place="${esc(p.id)}" title="${esc(p.name)}"></button>`).join('')}</section>` : ''}
@@ -212,7 +213,7 @@ export async function renderInvShelf(el, ctx) {
   };
   /** What is low here and not on its way yet. */
   const toOrder = () => shown().filter((i) => isLow(i) && !levelOf(i).coming);
-  const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}${g === LOW ? ' <span data-low-n></span>' : ''}</h2>${g === LOW ? '<button type="button" class="btn btn-primary" data-order-all></button>' : ''}</li>`;
+  const headHtml = (g) => `<li class="shelf-group"><h2>${esc(g)}${g === LOW ? ' <span data-low-n></span>' : ''}</h2>${g === LOW ? '<button type="button" class="btn" data-order-all></button>' : ''}</li>`;
   const draw = () => {
     askComing();
     const rows = shown();
