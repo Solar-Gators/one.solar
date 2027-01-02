@@ -36,11 +36,12 @@ import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '..
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
 import { picturesReady } from '../../textPictures.js';
-import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
+import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
 import { bindInline, saveField } from './inline.js';
 import { pointAt } from '../../../../shared/point-card.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
+import { newOnTimeline } from './command.js';
 import { cyclesInView, cyclesOf } from './cycles.js';
 
 /** Kinds of item that can go under `parent` (an item) or at the top (null), highest level first. */
@@ -841,8 +842,7 @@ export async function renderTimeline(el, scope) {
       ${planMenu}
       <span class="pm-g-spacer"></span>
       ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
-      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}
-      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm" data-new-project>+ New Space</button>' : ''}</div>
+      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}</div>
     ${st.filters ? `<div class="pm-g-filters">${filterBar(b, st.f, { types: scope.types })}
       <label class="pm-check" title="Only items without a start or due date (and what they're under)"><input type="checkbox" data-opt="undated" ${st.undated ? 'checked' : ''}> Only undated${undatedCount ? ` (${undatedCount})` : ''}</label></div>` : ''}`;
 
@@ -854,6 +854,12 @@ export async function renderTimeline(el, scope) {
   const seasonNote = season !== null ? `Weeks count from ${esc(seasonRow.name)} (${esc(fmtDate(seasonRow.day))})` : auth.can('projects.manage') ? 'Add a "Season start" team date (Plan → Team dates) to number the weeks' : '';
 
   const again = () => (persist(), scope.rerender());
+  // the top bar's New item: in the Space you've zoomed into, and it stays on the Timeline
+  if (!project) newOnTimeline(focus, inFocus.map((n) => n.pid), (pid, outside) => {
+    if (outside) st.focus = null;
+    st.closed.delete(pid);
+    again();
+  });
   if (st.present) return renderPresent();
 
   const headHtml = rows.length ? head() : '';
@@ -1275,13 +1281,6 @@ export async function renderTimeline(el, scope) {
       if (await attempt(() => pm.updateItem(i.id, i.version, { parent_id: parentId }), d.indent ? `${i.key} is under ${to.key} now.` : `${i.key} moved out a level.`)) {
         if (d.indent) st.closed.delete(to.id);
         again();
-      }
-    } else if (d.newProject !== undefined) {
-      const { createProjectDialog } = await import('./projects.js');
-      const p = await createProjectDialog(b);
-      if (p) {
-        invalidate();
-        location.hash = projectHref(p.key, 'timeline');
       }
     } else if (d.dates) {
       const i = byId.get(d.dates);

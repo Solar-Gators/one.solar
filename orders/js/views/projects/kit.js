@@ -485,7 +485,7 @@ export const loadParents = async (projectId) => (await pm.search({ project: proj
 
 /**
  * "New item" dialog: pick the type, and the form follows that type's "create" layout. defaults: fields already
- * decided by where it was opened (a board column's status, a parent, a sprint…). Resolves with the new item or null.
+ * decided by where it was opened (a board column's status, a parent, a sprint…); `choice` = a line on top with something more to choose, { html, bind }: the Space (whichSpace.js). Resolves with the new item or null.
  */
 /** What a new item starts with: me as its owner, and the project's subsystem (or mine). `given` wins. */
 export const smartDefaults = (b, project, given = {}) => {
@@ -496,12 +496,12 @@ export const smartDefaults = (b, project, given = {}) => {
 };
 /** 148: nobody has a new request for a process yet: a builder takes it. */
 export const unclaimed = (cfg, typeId, given = {}) => (isProcess(cfg, cfg.typeById.get(typeId)) ? { owner_id: given.owner_id ?? null } : {});
-export async function createItemDialog(b, cfg, given = {}) {
+export async function createItemDialog(b, cfg, { kind = '', ...given } = {}, choice = null) {
   const defaults = smartDefaults(b, cfg.project, given);
   const types = cfg.types.filter((t) => !t.archived_at);
   if (!types.length) return toast('This Space has no kinds of work yet. Add one in Settings → Kinds of work.', 'bad');
   const parents = await loadParents(cfg.project.id).catch(() => []);
-  let typeId = defaults.type_id || (types.find((t) => t.level === 1) || types[0]).id;
+  let typeId = defaults.type_id || (types.find((t) => t.name === kind) || types.find((t) => t.level === 1) || types[0]).id;   // `kind`: its name in the Space it was chosen in
   let last = null;
   /*
    * W4: a short form, like Jira's. Title, then the description, then one row of the everyday fields (owner, priority,
@@ -535,8 +535,8 @@ export async function createItemDialog(b, cfg, given = {}) {
   const listening = new AbortController();
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
-    title: `New ${request ? 'request' : 'item'} in ${esc(cfg.project.name)}`, submit: request ? 'Send request' : 'Create', wide: true,
-    body: `${request ? '' : kindTiles(types, typeId)}<div class="pm-create-head">${request ? `<label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>` : ''}
+    title: `New ${request ? 'request' : 'item'}${choice ? '' : ` in ${esc(cfg.project.name)}`}`, submit: request ? 'Send request' : 'Create', wide: true,
+    body: `${choice?.html || ''}${request ? '' : kindTiles(types, typeId)}<div class="pm-create-head">${request ? `<label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>` : ''}
         <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="${request ? 'What do you need made?' : 'Title'}" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
       <label class="pm-check pm-create-again"><input type="checkbox" name="again"> Create another <span class="muted small">(keeps the kind and parent)</span></label>`,
@@ -553,7 +553,7 @@ export async function createItemDialog(b, cfg, given = {}) {
       drawFields();
       const choose = (id) => ((typeId = id), drawFields());
       form.querySelector('#pm-new-type')?.addEventListener('change', (e) => choose(e.target.value));
-      bindKindTiles(form, choose);
+      bindKindTiles(form, choose), choice?.bind(form, () => ({ ...readFields(form, cfg), title: form.elements.title.value, kind: cfg.typeById.get(typeId).name }));
       form.addEventListener('click', (e) => {   // "Friday", "In a week"
         const when = e.target.closest('[data-when]');
         if (!when) return;
