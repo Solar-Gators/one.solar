@@ -9,7 +9,7 @@
  * Filter by semester, dates, category, division, subsystem and position; download any table. A person's name
  * opens every event they were invited to. Nothing is weighted: the team decides what the numbers mean.
  */
-import { esc, fmtDate } from '../../ui.js';
+import { esc, fmtDate, moreMenu } from '../../ui.js';
 import { ev } from '../../events/api.js';
 import { semesterOf, semestersIn, toCsv, whenText } from '../../events/core.js';
 import { supabase } from '../../supabase.js';
@@ -112,7 +112,7 @@ function readFilters(form, f) {
 const extrasOf = (cols) => [...new Set(cols.filter((c) => c.extra).map((c) => c.extra))];
 
 /**
- * A sortable table with download buttons. cols: [{ key, label, num, html(row), value(row) }], in the order the files have
+ * A sortable table; box.downloadCsv() and box.downloadXlsx() save what it shows (the page's "⋯" menu). cols: [{ key, label, num, html(row), value(row) }], in the order the files have
  * them (always all of them). On the page a column can have another heading (head), another place (at), or be one of
  * those behind "Columns ▾" (extra: what it's called there); the column it's sorted by always shows.
  */
@@ -141,7 +141,7 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
   box.innerHTML =`<div class="ev-table-tools"><span class="muted small">${sorted.length} ${sorted.length === 1 ? 'row' : 'rows'}</span>
       ${extras.length ? `<details class="list-display" data-cols${wasOpen ? ' open' : ''}><summary class="btn btn-sm btn-ghost">Columns${picked.filter((x) => extras.includes(x)).length ? ` · ${picked.filter((x) => extras.includes(x)).length}` : ''} <span aria-hidden="true">▾</span></summary>
         <div class="list-filter-pop">${extras.map((x) => `<label class="pm-check"><input type="checkbox" value="${esc(x)}" ${picked.includes(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div></details>` : ''}
-      <button type="button" class="btn btn-sm" data-csv>CSV</button><button type="button" class="btn btn-sm" data-xlsx>Excel</button></div>
+</div>
     ${rows.length ? `<div class="table-wrap"><table class="table stack-mobile request-cards ev-table ev-sortable ev-stats-table${tree ? ' os-tree' : ''}"><thead><tr>${shown.map((c) => `<th class="${c.num ? 'num' : ''}" aria-sort="${c === sortCol ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}">
       <button type="button" class="ev-sort" data-sort="${esc(c.key)}">${esc(c.head || c.label)}${c === sortCol ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
       <tbody>${sorted.map((r) => `<tr ${tree ? `class="${r.parent ? 'is-sub' : 'is-main'}"` : ''} ${onRow ? `data-href="${esc(onRow(r))}"` : ''}>${shown.map((c, i) => `<td data-label="${esc(c.head || c.label)}" class="${c.num ? 'num' : ''}${zero(c, r)}${i ? '' : ' cell-primary'}">${c.html ? c.html(r) : esc(c.value(r) ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
@@ -152,8 +152,8 @@ function table(box, f, cols, rows, { name, empty, onRow }) {
     remember.set(`stats-cols-${name}`, [...box.querySelectorAll('[data-cols] input:checked')].map((x) => x.value));
     box.dispatchEvent(new CustomEvent('ev-columns'));
   });
-  box.querySelector('[data-csv]').onclick = () => downloadFile(`${name}-${fileDate()}.csv`, toCsv(plain()));
-  box.querySelector('[data-xlsx]').onclick = () => attempt(() => {
+  box.downloadCsv = () => downloadFile(`${name}-${fileDate()}.csv`, toCsv(plain()));
+  box.downloadXlsx = () => attempt(() => {
     const [head, ...body] = plain();
     return downloadXlsx(`${name}-${fileDate()}.xlsx`, name, head, body);
   });
@@ -209,8 +209,8 @@ export async function renderEventStats(el, ctx) {
   const [{ b, data }] = await Promise.all([loadAll(), loadDivisionColors(supabase)]);
   const toneOf = divisionTones(b.divisions);
   const f = filtersOf(data.events, ctx.params.query);
-  el.innerHTML = `${header(appTitle('events', 'Attendance stats'), 'Who came to what, and how many came to what. Only events that have started count; cancelled ones don\'t.',
-    '<button type="button" class="btn" data-copy-link>Copy link</button>')}
+  el.innerHTML = `${header(appTitle('events', 'Attendance stats'), '', moreMenu(['<button type="button" data-xlsx>Download (.xlsx)</button>', '<button type="button" data-csv>Download (.csv)</button>',
+    '<button type="button" data-copy-link>Copy link</button>']))}
     <nav class="page-tabs" aria-label="Stats">${TABS.map(([k, l]) => `<a href="${esc(addressOf({ ...f, rate: '' }, k))}" data-stats-tab="${k}" class="${k === tab ? 'active' : ''}">${l}</a>`).join('')}</nav>
     <div data-bar></div><div data-chart></div><section class="card" data-out></section>`;
   const out = el.querySelector('[data-out]');
@@ -218,6 +218,8 @@ export async function renderEventStats(el, ctx) {
     remember.set('stats', { ...f, rate: '' });
     history.replaceState(history.state, '', addressOf(f, tab));
   };
+  el.querySelector('[data-csv]').onclick = () => out.downloadCsv();
+  el.querySelector('[data-xlsx]').onclick = () => out.downloadXlsx();
   el.querySelector('[data-copy-link]').onclick = () => {
     history.replaceState(history.state, '', addressOf(f, tab));
     navigator.clipboard.writeText(location.href).then(() => toast('Link copied. It opens this table with these filters.'), () => toast('Couldn\'t copy. The link is in the address bar.', 'bad'));

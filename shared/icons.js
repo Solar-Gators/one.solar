@@ -94,7 +94,7 @@ const PEOPLE = '🧑‍🤝‍🧑';   // a place in the menu, not a card on the
 const chosen = (id) => { try { return JSON.parse(localStorage.getItem('onesolar:apps'))?.apps?.find((a) => a.id === id)?.icon; } catch { return ''; } };
 /**
  * An app's emoji, the one on its home screen card: in the menu, beside page titles, in search, everywhere. app: its id, or its card
- * ({ id, icon }). '' for a link without one. Change it in Edit home screen, or in hub/apps.js.
+ * ({ id, icon }). '' for a link without one. Change it in Admin → Home screen, or in hub/apps.js.
  */
 export const appEmoji = (app) => {
   const { id, icon: own } = typeof app === 'string' ? { id: app } : app;

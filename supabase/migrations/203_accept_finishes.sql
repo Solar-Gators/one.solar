@@ -1,4 +1,4 @@
-select public.migration_begin(200);
+select public.migration_begin(203);
 
 -- "Accept" on work in review finishes it and accepts it in one press, and Undo takes both back. The rules are pm_transition's and
 -- pm_accept's own; an item can still be finished and accepted in two steps. Nobody may do more than before.
@@ -157,4 +157,4 @@ select public.ai_abilities_add($a$[
  {"name": "workbench_accept", "app": "projects", "kind": "prepare", "title": "Accept finished work", "description": "Prepare accepting work: what is in review is finished and accepted with one yes, what is done is accepted. Or taking an acceptance back.", "words": "review sign off build ready finish", "props": {"item": {"type": "string", "maxLength": 60}, "accepted": {"type": "boolean"}}, "required": ["item"]}
 ]$a$);
 
-select public.migration_done(200, '200_accept_finishes.sql');
+select public.migration_done(203, '203_accept_finishes.sql');

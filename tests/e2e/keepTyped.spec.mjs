@@ -165,7 +165,7 @@ test('Solar Evals: "New evaluation" and a self-eval stay open with every choice 
   await sql(page, `update profiles set accepted_at = now()`);
   await sql(page, `with d as (insert into org_divisions (name, sort) values ('Electrical', 1) returning id) insert into org_subsystems (division_id, name, sort) select id, 'BMS', 1 from d`);
   await open(page, '/evals/?fake', '#tabs');
-  await page.locator('.os-create-btn', { hasText: 'Fill out my self-eval' }).click();
+  await page.locator('.empty [data-act="newSelf"]').click();
   const self = page.locator('#dSelf');
   await self.locator('#sfSem').fill('Spring 2032');
   await self.locator('[data-org="div"]').selectOption({ label: 'Electrical' });

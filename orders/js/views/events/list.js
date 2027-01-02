@@ -1,6 +1,7 @@
 /**
  * Events → All events: every event I can see (leads with "See attendance": all of them; hosts: theirs). Upcoming ones as a
- * calendar: this week, next week, later, with who's coming for whoever sees the answers. Past ones as a table, with who came.
+ * calendar: this week, next week, later, with my answer (or the buttons to give it) and who's coming for whoever sees the answers.
+ * Past ones as a table, with who came.
  */
 import { esc, fmtDate, takeFlash } from '../../ui.js';
 import { listBar, bindListBar, rememberedFilters, setListCount } from '../../listBar.js';
@@ -12,6 +13,7 @@ import { face } from '../../../../shared/look.js';
 import { loadBase, needsDatabase, header, eventHref, phaseChip, personName, remember, newEventAction, seesAll, runs, share, dayKey } from './kit.js';
 import { eventRow, eventTile, eventFacts, kindFact, whenChip, ANSWERS, answersBar } from './row.js';
 import { appTitle } from '../../../../shared/icons.js';
+import { rsvpButtons, bindRsvp, SAID } from './home.js';
 
 const TABS = [['events', 'Events'], ['polls', 'Find a time'], ['schedules', 'Shift schedules']];
 const tabsNav = (tab) => `<nav class="page-tabs" aria-label="Show">${TABS.map(([k, l]) => `<a href="#/events/all${k === 'events' ? '' : `?tab=${k}`}" class="${tab === k ? 'active' : ''}">${l}</a>`).join('')}</nav>`;
@@ -35,6 +37,15 @@ export async function renderEventList(el, ctx) {
   const byEvent = (rows) => rows.reduce((m, r) => (m.get(r.event_id)?.push(r) || m.set(r.event_id, [r]), m), new Map());
   const of = { invitees: byEvent(invitees), rsvps: byEvent(rsvps), attendance: byEvent(attendance) };
   const rowsOf = (e) => ({ invitees: of.invitees.get(e.id) || [], rsvps: of.rsvps.get(e.id) || [], attendance: of.attendance.get(e.id) || [] });
+  const me = auth.user?.id;
+  /** My answer, or Going, Maybe and Can't while it's asked of me: what My schedule asks too. */
+  const myPart = (e) => {
+    const { invitees: inv, rsvps: said, attendance: came } = rowsOf(e);
+    const mine = inv.find((i) => i.user_id === me);
+    if (!mine || mine.excused || !e.ask_rsvp || e.cancelled_at || came.some((a) => a.user_id === me) || e.host_id === me || (e.cohosts || []).includes(me)) return '';
+    const answer = said.find((r) => r.user_id === me)?.answer;
+    return answer ? `<span class="muted ev-said" data-said="${esc(answer)}">${answer === 'yes' ? '✓ ' : ''}${SAID[answer]}</span>` : rsvpButtons(e, null);
+  };
   const seesAnswers = (e) => seesAll() || runs(e);   // anyone else has only their own rows, which would read "1 invited"
   const filters = [{ key: 'category', label: 'Category', all: 'Every category', options: b.categories.filter((c) => !c.archived_at).map((c) => [c.id, c.name]) }];
   const values = rememberedFilters('events', filters);
@@ -42,7 +53,7 @@ export async function renderEventList(el, ctx) {
   const seg = `<div class="pm-seg" role="group" aria-label="When">${[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'Everything']]
     .map(([k, l]) => `<button type="button" data-when="${k}" class="${state.when === k ? 'is-on' : ''}" aria-pressed="${state.when === k}">${l}</button>`).join('')}</div>`;
 
-  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'All events'), 'Every event you can see.')}
+  el.innerHTML = `${takeFlash()}${newEventAction()}${header(appTitle('events', 'All events'))}
     ${tabsNav('events')}
     ${listBar({ placeholder: 'Find an event…', filters, values, quick: seg })}
     <div data-list></div>`;
@@ -54,7 +65,7 @@ export async function renderEventList(el, ctx) {
       ? `<div class="ev-row-says">${answersBar(a)}<p>${ANSWERS.map(([k, words]) => `<span${k === 'yes' ? ' class="is-main"' : ''}><b>${a[k].length}</b> ${words}</span>`).join('')}</p></div>`
       : `<div class="ev-row-says"><p><span><b>${rows.invitees.length}</b> invited</span></p></div>`;
     return eventRow({ tile: eventTile(e), title: e.title, href: eventHref(e.id), facts: eventFacts(b, e, { startOnly: true }),
-      actions: `${whenChip(e)}${says}${e.host_id ? face(personName(b, e.host_id), { size: 'lg' }) : ''}`, attrs: `data-event="${esc(e.id)}"` });
+      actions: `${myPart(e)}${whenChip(e)}${says}${e.host_id ? face(personName(b, e.host_id), { size: 'lg' }) : ''}`, attrs: `data-event="${esc(e.id)}"` });
   };
   const calendar = (list, now) => WEEKS.map((words, w) => {
     const those = list.filter((e) => weekOf(e, now) === w);
@@ -84,6 +95,10 @@ export async function renderEventList(el, ctx) {
     list.sort((a, z) => (state.when === 'upcoming' ? (a.starts_at < z.starts_at ? -1 : 1) : (a.starts_at < z.starts_at ? 1 : -1)));
     el.querySelector('[data-list]').innerHTML = !list.length ? `<section class="card"><p class="empty">${state.when === 'upcoming' ? 'Nothing coming up.' : 'No events here.'}</p></section>`
       : state.when === 'upcoming' ? calendar(list, now) : table(list);
+    bindRsvp(el.querySelector('[data-list]'), () => null, async () => {
+      of.rsvps = byEvent(await ev.rsvps());
+      draw();
+    });
   };
   el.addEventListener('click', (x) => {
     const w = x.target.closest('[data-when]');

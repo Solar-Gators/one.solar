@@ -280,7 +280,8 @@ test('the side bar stays where it was on the next page', async ({ page }) => {
   await page.locator('.os-app[data-app-id="events"] > .os-row').click();
   await page.waitForSelector('.os-app.open[data-app-id="events"]');
   await pause(page, 600);
-  const after = await y('events'), room = await list.evaluate((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight < e.scrollHeight - 1);
+  // (unless the list would have to scroll past its top or its end for that)
+  const after = await y('events'), room = await list.evaluate((e, moved) => e.scrollTop + moved >= 0 && e.scrollTop + moved <= e.scrollHeight - e.clientHeight, after - before);
   if (room) expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
   expect(await page.evaluate(sideState)).toEqual([]);
 });
@@ -317,7 +318,6 @@ test('Inventory: the shop, a part, counting, receiving and the settings', async 
   await each(page, [
     ['shop', '/inventory/#/inventory?show=all', '.shelf-row'],
     ['count-a-shelf', '/inventory/#/inventory/first-count', '.count-shelves'],
-    ['more-tools', '/inventory/#/inventory/tools', 'a.card', null, EDGES],
     ['items', '/inventory/#/inventory/items', '.inv-items'],
     ['part', `/inventory/#/inventory/items/${id}`, '.part-now'],
     ['part-edit', `/inventory/#/inventory/items/${id}/edit`, 'form', null, EDGES],
@@ -338,7 +338,7 @@ test('the windows: several at once, the tables, receiving, using, adding, handin
   const W = { widths: [1280, 1024, 375], menus: false, window: true };
   const press = (name) => async () => { await page.getByRole('button', { name }).filter({ visible: true }).first().click(); await pause(page, 500); };
   await each(page, [
-    ['several-at-once', '/orders/#/treasurer', '#batch-open', press(/Bought several/), { ...EDGES, widths: WIDTHS }],
+    ['several-at-once', '/orders/#/treasurer', '#to-order .head-more > summary', async () => { await page.click('#to-order .head-more > summary'); await press(/Bought several/)(); }, { ...EDGES, widths: WIDTHS }],
     ['window-receive-a-line', '/inventory/#/inventory/receive', '[data-receive]', () => page.locator('[data-receive]').first().click(), W],
     ['window-receive-else', '/inventory/#/inventory/receive', '[data-manual]', () => page.click('[data-manual]'), W],
     ['window-use', `/inventory/#/inventory/items/${id}`, '.part-now', press(/^(Use|Take)/), W],

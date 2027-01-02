@@ -199,5 +199,8 @@ export const MIGRATIONS = [
   '197_with_the_department.sql',
   '198_thank_and_let_in.sql',
   '199_rules_and_stopped.sql',
-  '200_accept_finishes.sql',
+  '200_eboard_by_position.sql',
+  '201_team_dates.sql',
+  '202_undo_approve_and_ordered.sql',
+  '203_accept_finishes.sql',
 ];

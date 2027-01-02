@@ -38,7 +38,7 @@ import { drawBudget } from './financeBudget.js';
 import { drawCategory } from './financeCategory.js';
 import { drawEditBudgets } from './financeEditBudgets.js';
 import { drawMonths } from './financeMonths.js';
-import { drawSources } from './financeSources.js';
+import { drawSources, fundActions } from './financeSources.js';
 import { drawSource } from './financeSource.js';
 import { downloadOldSheets } from './financeOldSheets.js';
 import { addPurchase } from './financeAdd.js';
@@ -256,7 +256,6 @@ export async function renderFinances(el, ctx) {
         ${mayEdit && !introText('finances') ? '' : `<p class="subtitle">${[mayEdit ? '' : 'View only', introText('finances')].filter(Boolean).join(' · ')}</p>`}
       </div>
       <div class="card-actions">
-        ${over && mayEdit && schema >= 138 ? '<button type="button" class="btn" id="fin-late">+ Late money or refund</button>' : ''}
         ${moreMenu(['<button type="button" id="fin-download">Download the season (.xlsx)</button>',
           canEdit && schema >= 25 ? '<button type="button" id="edit-steps" data-spot-press title="Rename, recolor, hide or add steps">Edit purchase steps…</button>' : '',
           schema >= 172 && (canEdit || trips.length) ? `<a href="${placeAt(trips.length === 1 ? `trips/${trips[0].id}` : 'trips')}" data-go-trip="${esc(trips.length === 1 ? trips[0].id : '')}">Competitions…</a>` : '',
@@ -345,7 +344,9 @@ export async function renderFinances(el, ctx) {
   buttonIsOurs = true;
   const onTrip = view.tab === 'trips' && !over;
   setMainAction(onTrip && trip && isOpen(trip) ? { label: 'I bought something', href: 'orders/#/bought', where: 'Orders' }
-    : onTrip && canEdit ? { label: 'Open a competition', where: 'Finances', act: () => editTrip(null, shared), without: ['finances/#/finances/trips?new=1'] } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
+    : over && mayEdit && schema >= 138 ? { label: 'Late money or refund', where: 'Finances', act: () => lateMoney(shared).catch(showError) }
+    : onTrip && canEdit ? { label: 'New competition', where: 'Finances', act: () => editTrip(null, shared).catch(showError), without: ['finances/#/finances/trips?new=1'] }
+    : canEdit && view.tab === 'funding' && schema >= 104 ? { label: 'Money in', where: 'Finances', act: () => fundActions(shared).moneyIn(source, { pick: true }).catch(showError) } : canEdit ? { label: 'Add a purchase', where: 'Finances', act: async () => {
     if (adding) return;
     adding = true;
     try {
@@ -378,7 +379,6 @@ export async function renderFinances(el, ctx) {
     const b = e.target.closest('[data-take-back]');
     if (b) takeBack(Number(b.dataset.takeBack), shared);
   });
-  el.querySelector('#fin-late')?.addEventListener('click', () => lateMoney(shared).catch(showError));
   if (view.tab === 'trips') (drawTrips(box, shared), openOne && editTrip(null, shared).catch(showError));
   else if (view.tab === 'purchases') drawPurchases(box, shared);
   else if (view.compare) drawCompare(box, shared);

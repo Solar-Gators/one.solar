@@ -12,7 +12,7 @@
 import { esc, fmtDate, fmtMoney, takeFlash, setFlash } from '../../ui.js';
 import { inv } from '../../inventory/api.js';
 import { fmtNum } from '../../inventory/core.js';
-import { loadBase, invalidate, header, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
+import { loadBase, invalidate, ownHeader, needsDatabase, can, qty, itemHref, locationOptions, attributionFields, bindAttribution, formDialog, stockDialog,
   firstExpiringFirst, lotLabel, myStart } from './kit.js';
 import { matches } from './items.js';
 import { companyName } from '../../../../shared/look.js';
@@ -46,7 +46,7 @@ export async function renderInvReceive(el, ctx) {
   }
   const receivable = (l) => ['Ordered', 'Received'].includes(l.status);
 
-  el.innerHTML = `${takeFlash()}${header(request ? `Receive ${esc(request.request_number)}` : 'Receive',
+  el.innerHTML = `${takeFlash()}${ownHeader(request ? `Receive ${esc(request.request_number)}` : 'Receive',
     request ? `${esc(request.title)} · ${esc(request.status)}` : 'Deliveries from Orders that aren\'t all put away yet. Receive what arrived, even part of a line.',
     `<button type="button" class="btn" data-manual>Receive something else</button>${request ? '<a class="btn btn-ghost" href="#/inventory/receive">Everything to receive</a>' : ''}`)}
     <form class="inv-find" data-find role="search"><input type="search" name="n" placeholder="Request number, e.g. RSG-0042" aria-label="Request number" value="${esc(number || '')}"><button class="btn" type="submit">Open</button></form>

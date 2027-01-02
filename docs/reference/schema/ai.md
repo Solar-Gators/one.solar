@@ -29,7 +29,7 @@ id uuid pk, user_id uuid! → profiles, client_id text!, action text!, args json
 
 Read: only through functions
 
-## Functions the website calls (981)
+## Functions the website calls (990)
 
 - `ai_abilities_find(a jsonb)` → jsonb · 173:237, changed later
 - `ai_abilities_open()` → jsonb · 173:206
@@ -44,7 +44,7 @@ Read: only through functions
 - `ai_answers(type uuid, answers jsonb, new bool)` → jsonb · 168:143
 - `ai_around(p text, words text[])` → text · 168:82
 - `ai_arrival(request uuid)` → TABLE(n int, line jsonb, part uuid, per numeric, place… · 176:2779
-- `ai_ask(tool text, a jsonb)` → jsonb · 168:1238 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
+- `ai_ask(tool text, a jsonb)` → jsonb · 200:897 · needs `users.manage` · 130's, and: reject and mark as ordered; the whole order has to be as it was; a newer one takes the place of t…
 - `ai_begin(tool text, args jsonb)` → jsonb · 185:217 · 173's, and: a list is checked as a whole here (is it marked, how long, is there room under the limits) and en…
 - `ai_board_changed(a jsonb)` → jsonb · 192:384
 - `ai_bought(p text)` → jsonb · 176:629
@@ -188,7 +188,7 @@ Read: only through functions
 - `ai_purchase_card(p finance_purchases, a jsonb)` → jsonb · 176:1519
 - `ai_purchase_fields(a jsonb, done bool)` → jsonb · 176:1255
 - `ai_questions(type uuid)` → TABLE(n int, key text, name text, type text, choices js… · 168:117
-- `ai_read(tool text, a jsonb)` → jsonb · 168:445, changed later · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
+- `ai_read(tool text, a jsonb)` → jsonb · 200:997 · Two things: list_orders and get_order round each line (order_line_total), and budget_summary's "funding" is a…
 - `ai_refund_fits(id uuid)` → void · 176:1304
 - `ai_refund_for(a jsonb)` → jsonb · 176:1542
 - `ai_refunds_of(p finance_purchases)` → SETOF finance_purchases · 176:1296
@@ -251,7 +251,7 @@ Read: only through functions
 - `ai_used_by(a jsonb)` → jsonb · 176:2613
 - `ai_vendor_key(p text)` → text · 137:114
 - `ai_version(p jsonb)` → text · 173:326
-- `ai_waiting(off jsonb)` → jsonb · 168:344, changed later
+- `ai_waiting(off jsonb)` → jsonb · 201:608
 - `ai_was(old text, new text)` → text · 176:1892
 - `ai_when(p timestamptz)` → text · 168:13
 - `ai_words(p text)` → text[] · 132:7
@@ -271,7 +271,7 @@ Read: only through functions
 - `ai_work_event_off(e pm_events, off jsonb)` → bool · 175:251
 - `ai_work_field(project uuid, name text)` → uuid · 175:89
 - `ai_work_field_changes(space uuid, a jsonb)` → jsonb · 175:2108
-- `ai_work_in_review(i pm_items)` → bool · 200:106
+- `ai_work_in_review(i pm_items)` → bool · 203:106
 - `ai_work_items(said jsonb)` → uuid[] · 175:37
 - `ai_work_kind_changes(a jsonb)` → jsonb · 175:2094
 - `ai_work_kinds(types uuid[])` → text · 175:2122
@@ -321,8 +321,8 @@ Read: only through functions
 - `aix_admin_message(a jsonb)` → jsonb · 177:4545
 - `aix_admin_message_shows(a jsonb)` → jsonb · 189:774
 - `aix_admin_only(perm text, what text)` → void · 177:4271
-- `aix_admin_position(a jsonb)` → jsonb · 177:4659
-- `aix_admin_position_shows(a jsonb)` → jsonb · 177:4670
+- `aix_admin_position(a jsonb)` → jsonb · 200:1354
+- `aix_admin_position_shows(a jsonb)` → jsonb · 200:1369
 - `aix_admin_problems(a jsonb)` → jsonb · 177:4615, changed later · problems
 - `aix_admin_restore_settings(a jsonb)` → jsonb · 177:4336
 - `aix_admin_restore_settings_shows(a jsonb)` → jsonb · 177:4339, changed later
@@ -386,6 +386,8 @@ Read: only through functions
 - `aix_change(label text, old text, new text)` → jsonb · 177:90
 - `aix_clock(p int)` → text · 177:78
 - `aix_counted_cards(cards jsonb, stages jsonb)` → TABLE(id text, fund text, amount numeric, gift bool, pai… · 199:10
+- `aix_date_id(p text)` → uuid · 201:641
+- `aix_date_mine(p text)` → ev_team_dates · 201:699
 - `aix_day(p text)` → date · 177:109
 - `aix_div(p text)` → uuid · 177:32
 - `aix_ev_asks(p jsonb)` → jsonb · 177:234
@@ -423,7 +425,7 @@ Read: only through functions
 - `aix_eval_arr(p jsonb)` → jsonb · 177:2372
 - `aix_eval_boxes(rubric jsonb)` → TABLE(n bigint, id text, title text, role text, page text) · 177:2379
 - `aix_eval_five(p jsonb, levels int)` → float8 · 177:2788 · averages: evals/summary.js (compared in tests/aiEvals.test.mjs)
-- `aix_eval_form(t eval_types, user uuid, form text)` → eval_templates · 177:2428
+- `aix_eval_form(t eval_types, user uuid, form text)` → eval_templates · 200:866
 - `aix_eval_group(p text)` → eval_groups · 177:3029
 - `aix_eval_kind(p text, for text)` → eval_types · 177:2414
 - `aix_eval_kind_words(t eval_types)` → TABLE(n int, label text, says text) · 177:3059
@@ -495,8 +497,11 @@ Read: only through functions
 - `aix_events_change_shift_shows(a jsonb)` → jsonb · 177:1100
 - `aix_events_check_in(a jsonb)` → jsonb · 177:916
 - `aix_events_copy_schedule(a jsonb)` → jsonb · 177:1118
+- `aix_events_date_done(a jsonb)` → jsonb · 201:687
 - `aix_events_decision(a jsonb)` → jsonb · 196:344
 - `aix_events_delete(a jsonb)` → jsonb · 177:842
+- `aix_events_delete_date(a jsonb)` → jsonb · 201:727
+- `aix_events_delete_date_shows(a jsonb)` → jsonb · 201:730
 - `aix_events_delete_decision(a jsonb)` → jsonb · 196:357
 - `aix_events_delete_decision_shows(a jsonb)` → jsonb · 196:366
 - `aix_events_delete_shows(a jsonb)` → jsonb · 177:852
@@ -525,6 +530,7 @@ Read: only through functions
 - `aix_events_save(a jsonb)` → jsonb · 177:722
 - `aix_events_save_and_tell(a jsonb)` → jsonb · 177:742
 - `aix_events_save_and_tell_shows(a jsonb)` → jsonb · 187:514 · 177's; new: "message", since it may be email, Teams or both.
+- `aix_events_save_date(a jsonb)` → jsonb · 201:669
 - `aix_events_save_poll(a jsonb)` → jsonb · 177:658
 - `aix_events_save_schedule(a jsonb)` → jsonb · 177:996
 - `aix_events_save_setup(a jsonb)` → jsonb · 177:1287, changed later
@@ -532,7 +538,10 @@ Read: only through functions
 - `aix_events_setup(a jsonb)` → jsonb · 177:1274, changed later
 - `aix_events_shift_answer(a jsonb)` → jsonb · 177:473
 - `aix_events_shifts(a jsonb)` → jsonb · 177:441, changed later
+- `aix_events_show_date(a jsonb)` → jsonb · 201:710
+- `aix_events_show_date_shows(a jsonb)` → jsonb · 201:713
 - `aix_events_suggest_shifts(a jsonb)` → jsonb · 177:1200
+- `aix_events_team_dates(a jsonb)` → jsonb · 201:653
 - `aix_finances_add_link(a jsonb)` → jsonb · 176:1465
 - `aix_finances_add_purchase(a jsonb)` → jsonb · 176:1280
 - `aix_finances_budget(a jsonb)` → jsonb · 176:1686
@@ -672,7 +681,7 @@ Read: only through functions
 - `aix_id(p text)` → uuid · 177:28
 - `aix_inbox_mark_read(a jsonb)` → jsonb · 175:1488
 - `aix_inbox_updates(a jsonb)` → jsonb · 175:913
-- `aix_inbox_waiting(a jsonb)` → jsonb · 175:899, changed later
+- `aix_inbox_waiting(a jsonb)` → jsonb · 201:622
 - `aix_inventory_activity(a jsonb)` → jsonb · 176:2547, changed later
 - `aix_inventory_add_link(a jsonb)` → jsonb · 176:3000
 - `aix_inventory_add_stock(a jsonb)` → jsonb · 176:2715
@@ -716,9 +725,9 @@ Read: only through functions
 - `aix_lead_role()` → text · 177:1373
 - `aix_lead_rows(user uuid, places jsonb, role bool, given bool)` → jsonb · 177:1380
 - `aix_lead_warning(rows jsonb)` → text · 177:1397
-- `aix_message_team(key text, channel text, default bool)` → bool · 189:679 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
+- `aix_message_team(key text, channel text, default bool)` → bool · 201:594 · 177's; new: on Teams, event invitations and shifts are off until they're ticked.
 - `aix_message_words()` → text[] · 177:4542
-- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 189:683 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
+- `aix_messages()` → TABLE(key text, app text, what text, channels text[], by_de… · 201:555 · needs `request.review` / `workflow.edit` / `request.order` / `sponsors.view` / `sponsors.edit` · 177's; new: Teams for both.
 - `aix_minutes(p text)` → int · 177:68
 - `aix_my_ai_changes(a jsonb)` → jsonb · 185:398
 - `aix_my_eval(p text)` → evals · 177:2563 · an eval this person writes
@@ -777,9 +786,9 @@ Read: only through functions
 - `aix_orders_uncancel_shows(a jsonb)` → jsonb · 176:829
 - `aix_orders_watcher(a jsonb)` → jsonb · 176:611
 - `aix_orders_withdraw(a jsonb)` → jsonb · 176:509
-- `aix_outbox_ok(m notification_outbox)` → bool · 189:718, changed later
+- `aix_outbox_ok(m notification_outbox)` → bool · 201:601
 - `aix_people_accept(a jsonb)` → jsonb · 177:1539
-- `aix_people_accept_shows(a jsonb)` → jsonb · 177:1551
+- `aix_people_accept_shows(a jsonb)` → jsonb · 200:1308
 - `aix_people_choose_leads(a jsonb)` → jsonb · 177:1582
 - `aix_people_choose_leads_shows(a jsonb)` → jsonb · 177:1585 · needs `site.admin`
 - `aix_people_clear_mark(a jsonb)` → jsonb · 177:1785
@@ -793,7 +802,7 @@ Read: only through functions
 - `aix_people_held_work(a jsonb)` → jsonb · 177:1620
 - `aix_people_ids(a jsonb, VARIADIC keys text[])` → jsonb · 177:98
 - `aix_people_leave(a jsonb)` → jsonb · 177:1741
-- `aix_people_leave_shows(a jsonb)` → jsonb · 177:1752
+- `aix_people_leave_shows(a jsonb)` → jsonb · 200:1328
 - `aix_people_my_subsystems(a jsonb)` → jsonb · 177:1496
 - `aix_people_open(a jsonb)` → jsonb · 177:1401 · needs `events.attendance` / `site.admin`
 - `aix_people_remove(a jsonb)` → jsonb · 177:1816
@@ -811,7 +820,7 @@ Read: only through functions
 - `aix_people_undo_hand_over(a jsonb)` → jsonb · 177:1679
 - `aix_people_undo_hand_over_shows(a jsonb)` → jsonb · 177:1682
 - `aix_people_waiting(a jsonb)` → jsonb · 177:1527
-- `aix_people_who_may(a jsonb)` → jsonb · 177:1421, changed later · needs `users.manage` / `people.accept`
+- `aix_people_who_may(a jsonb)` → jsonb · 200:1280 · needs `users.manage` / `people.accept`
 - `aix_permission(p text)` → text · 177:4653 · positions
 - `aix_place(kind text, p text, in text)` → uuid · 177:1841 · divisions and subsystems
 - `aix_places(p uuid)` → text · 177:1336
@@ -834,7 +843,7 @@ Read: only through functions
 - `aix_report_problem(a jsonb)` → jsonb · 177:4640
 - `aix_role(p text)` → text · 177:52
 - `aix_role_names(p text[])` → text · 177:1332
-- `aix_roles_of(p uuid)` → text[] · 177:1329
+- `aix_roles_of(p uuid)` → text[] · 200:187
 - `aix_row(label text, text text)` → jsonb · 177:82
 - `aix_rows(VARIADIC p text[])` → jsonb · 177:86
 - `aix_says_rows(p jsonb, before jsonb)` → jsonb · 177:263
@@ -920,8 +929,8 @@ Read: only through functions
 - `aix_watching(a jsonb)` → jsonb · 175:968
 - `aix_words_rows(new jsonb, old jsonb)` → jsonb · 177:3820
 - `aix_workbench_about(a jsonb)` → jsonb · 175:1472
-- `aix_workbench_accept(a jsonb)` → jsonb · 200:137
-- `aix_workbench_accept_shows(a jsonb)` → jsonb · 200:115
+- `aix_workbench_accept(a jsonb)` → jsonb · 203:137
+- `aix_workbench_accept_shows(a jsonb)` → jsonb · 203:115
 - `aix_workbench_add_link(a jsonb)` → jsonb · 175:1141
 - `aix_workbench_add_process(a jsonb)` → jsonb · 175:2343
 - `aix_workbench_add_process_shows(a jsonb)` → jsonb · 175:2333
@@ -1035,7 +1044,7 @@ Read: only through functions
 - `ai_rank(level text)` → int · 130:125
 - `ai_request_facts(r ai_requests)` → jsonb · 168:1136
 - `ai_role_names(roles text[])` → text · 130:625
-- `ai_roles_allow(roles text[])` → jsonb · 130:630
+- `ai_roles_allow(roles text[])` → jsonb · 200:216
 - `ai_schema(p jsonb)` → jsonb · 173:61 · 168's, and: "any" is an object this list doesn't describe (it is checked against the ability's own fields)
 - `ai_short_words()` → TABLE(words text) · 186:16
 - `ai_shown(p jsonb)` → text · 130:635

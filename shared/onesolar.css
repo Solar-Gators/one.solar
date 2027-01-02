@@ -746,7 +746,7 @@ dialog { --pop-y: 20px; --pop-x: 20px; --pop-in: 20px; max-height: calc(100dvh -
 .peek-body .back-link, .peek-body .page-tabs { display: none; }
 .peek-loading { padding: 20px 0; }
 .pm-comment-form .os-enter-hint, .pm-desc-form .os-enter-hint { margin-right: auto; align-self: center; }
-.table tr.is-peeked td { background: var(--row-selected, var(--surface-2)); }
+.table tr.is-peeked td, .is-peeked:is(.os-prow, .today-row, .today-line, .os-inbox-row) { background: var(--row-selected, var(--surface-2)); }
 .table tr.is-peeked td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
 @keyframes peek-in { from { transform: translateX(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .peek { animation: none; } }
@@ -824,7 +824,6 @@ dialog { --pop-y: 20px; --pop-x: 20px; --pop-in: 20px; max-height: calc(100dvh -
 .os-groups-more { color: var(--muted); }
 .os-groups-more > svg { width: 20px; padding: 0 3px; rotate: -90deg; }
 .os-groups-pop { position: fixed; z-index: 80; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 190px; max-width: min(320px, calc(100vw - 16px)); padding: 6px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-pop); font-size: 13px; }
-.os-groups-pop[hidden] { display: none; }
 /* One row is lit, the page you're on: the app it belongs to is open, not lit too */
 body:not(.os-side-mini) .os-app.open:has(.os-subnav a.active) > .os-row, .os-side:has(.os-places [aria-current="page"]) .os-app.open > .os-row { background: none; color: var(--side-row); font-weight: 500; }
 .os-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -880,17 +879,17 @@ body.os-framed .topbar a.brand-app:hover { background: var(--surface-2); text-de
 .os-create { position: relative; }
 .os-create-btn { display: inline-flex; align-items: center; gap: 6px; }
 /* "+ New" opens the list of what this app makes; its arrow is part of the button */
-.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create.is-plain .os-create-btn > .os-ico { display: none; }
+.os-create:not(.is-new) .os-create-btn > .os-ico:last-child, .os-create:is(.is-plain, .is-quiet) .os-create-btn > .os-ico { display: none; }
 /* A page's own button (setMainAction): the button, a gap you can see, then the arrow for everything else */
 .os-create.is-split { display: flex; gap: 2px; }
 .os-create.is-split:not(.is-alone) .os-create-btn { border-radius: var(--r) 0 0 var(--r); }
 /* One orange button on the screen (main-action.js). A page's own main button is in the top bar, so it's only on the page on
-   phones; and a page with an orange button of its own (Save, Submit) keeps it, and the top bar's turns white. */
+   phones; and a page with an orange button of its own (Save, Submit) keeps it, and the top bar's turns white. "+ Create" always is. */
 @media (min-width: 760px) { body.os-framed:has(.os-create:is(.is-split, .is-new)) main :is([data-main], [data-main-also]) { display: none; } }
-body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
-body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary:hover { background: var(--btn-hover); }
+body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary, .os-create:is(:not(.is-split, .is-new), .is-quiet) .btn-primary { background: var(--btn-bg); border-color: var(--control-border); color: var(--text); }
+body.os-framed:has(main .btn-primary:not([hidden], [hidden] *, dialog *, details:not([open]) > :not(summary) *, .accent-sample, [data-white] *)) .os-create .btn-primary:hover, .os-create:is(:not(.is-split, .is-new), .is-quiet) .btn-primary:hover { background: var(--btn-hover); }
 .os-create-more { width: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 0 var(--r) var(--r) 0; }
-.os-create-more[hidden], .os-create-pop [hidden] { display: none !important; }
+.os-create-more[hidden], .os-create-pop [hidden], .os-create.is-quiet :is(.os-create-sep, .os-create-report) { display: none !important; }
 .os-create-note { margin: 4px 10px 8px; font-size: 13px; color: var(--muted); }
 .os-create-main { display: none !important; }
 .os-create-head { margin: 4px 10px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -1087,7 +1086,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-way-who > :last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .os-way-who .os-ico { flex: none; color: var(--muted); }
 .os-inbox-rsvp { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
-.os-inbox-rsvp.is-on-line { display: none; margin: 6px 0 0; }
+.os-inbox-rsvp.is-on-line { display: none; flex: none; margin: 0; }
+@media (min-width: 761px) { .os-inbox-row:is(:hover, :focus, :focus-within) > .is-on-line { display: flex; } .os-inbox-row:is(:hover, :focus, :focus-within):has(> .is-on-line) > .os-date, .is-on-line [data-rsvp="maybe"] { display: none; } }   /* in place of the date of the line you point at */
 /* Updates (day-11): the face of who did it, with a small icon for what it is about */
 .os-inbox-list { position: relative; }
 .os-inbox-day { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-bottom: 1px solid var(--border-soft); font-size: 14px; font-weight: 700; color: var(--navy); }
@@ -1114,7 +1114,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-answer { display: flex; gap: 8px; margin: 0 0 14px; }
 .os-inbox-answer input { flex: 1; min-width: 0; min-height: 38px; }
 .os-inbox-many { list-style: none; margin: 0 0 12px; padding: 0; }
-.os-inbox-many li { padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.os-inbox-many li { display: flex; gap: 10px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border-soft); }
 .os-inbox-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 24px 16px; color: var(--green); }
 .os-inbox-preview { position: sticky; top: 68px; }
 .os-inbox-preview h2 { font-size: 20px; line-height: 1.25; color: var(--navy); margin: 0; overflow-wrap: anywhere; }
@@ -1133,12 +1133,12 @@ input:is([type="date"], [type="datetime-local"], [type="time"], [type="month"]):
 .os-inbox-facts li { display: flex; align-items: flex-start; gap: 9px; }
 .os-inbox-facts li > :first-child { flex: none; margin-top: 3px; color: var(--muted); }
 .os-inbox-facts .is-stopped > :first-child { color: var(--red); }
-.os-inbox-tip { margin: 14px 0 0; }
 .os-inbox-preview .form-actions { justify-content: flex-start; }
 @media (max-width: 760px) {
   .os-inbox { grid-template-columns: 1fr; }
   .os-inbox-preview { display: none; }
-  .os-inbox-rsvp.is-on-line { display: flex; }
+  .os-inbox-row:has(> .is-on-line) { flex-wrap: wrap; }
+  .os-inbox-rsvp.is-on-line { display: flex; flex-basis: 100%; padding-left: 46px; }
 }
 
 /* Collapsed (laptops): a strip of icons; hover any icon for its name. The button at the top, or "[", toggles it. */

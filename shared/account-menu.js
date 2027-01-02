@@ -18,6 +18,7 @@
 import { maySignOut } from './forget.js';
 import { appUrl, signInUrl, getTheme, setTheme, applyTheme, getBrand } from './onesolar.js';
 import { bindInstall } from './install.js';
+import { shownRoles } from './positions.js';
 import { canReport, openReportDialog } from './error-reporter.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -31,10 +32,11 @@ export function roleBadge(label) {
   return `<span class="account-role" title="${esc(all.join(', '))}">${esc(all[0] || '')}${all.length > 1 ? ` <span class="account-more">+${all.length - 1}</span>` : ''}</span>`;
 }
 /** "Chief Engineer · Admin": the roles' labels in their set order (Admin → Roles), without Member when there are others. */
-export function roleLabelOf(keys, roles) {
-  const mine = (roles || []).filter((r) => (keys || []).includes(r.key)).sort((a, b) => (a.sort ?? 100) - (b.sort ?? 100));
+export function roleLabelOf(all, roles) {
+  const keys = shownRoles(all, roles);
+  const mine = (roles || []).filter((r) => keys.includes(r.key)).sort((a, b) => (a.sort ?? 100) - (b.sort ?? 100));
   const shown = mine.length > 1 ? mine.filter((r) => r.key !== 'member') : mine;
-  const missing = (keys || []).filter((k) => !(roles || []).some((r) => r.key === k));   // labels not loaded: the key itself
+  const missing = keys.filter((k) => !(roles || []).some((r) => r.key === k));   // labels not loaded: the key itself
   return [...shown.map((r) => r.label), ...(shown.length ? [] : missing)].join(' · ');
 }
 

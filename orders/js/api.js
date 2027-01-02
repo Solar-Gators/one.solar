@@ -105,7 +105,7 @@ function unwrapOr(before, { data, error }) {
   throw toError(error);
 }
 
-function unwrap({ data, error }) {
+export function unwrap({ data, error }) {
   if (error) throw toError(error);
   return data;
 }
@@ -167,11 +167,10 @@ let notificationsOn = false;
 export function setNotificationsOn(on) {
   notificationsOn = !!on;
 }
-function deliver() {
+export function deliver() {
   if (!notificationsOn || !supabase.functions) return;
   supabase.functions.invoke('send-notifications', { body: {} }).catch(() => {}); // failures are retried next time
 }
-
 export const api = {
   /**
    * 112: what's already on the shelf or in another open request, for each item, and the vendor's usual delivery time (js/requestHints.js).
@@ -1022,12 +1021,12 @@ export const api = {
 
   /** Everyone, each with `roles: [roleKey, ...]`. */
   async listProfiles() {
-    const res = await supabase.from('profiles').select('*, profile_roles(role)').order('full_name');
+    const res = await supabase.from('profiles').select('*, profile_roles(*)').order('full_name');
     if (res.error && /profile_roles/.test(res.error.message || '')) {
       // Before migration 008: one role per person.
       return unwrap(await supabase.from('profiles').select('*').order('full_name')).map((p) => ({ ...p, roles: [p.role] }));
     }
-    return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role) }));
+    return unwrap(res).map(({ profile_roles, ...p }) => ({ ...p, roles: (profile_roles || []).map((r) => r.role), board: (profile_roles || []).find((r) => r.role === 'eboard') }));
   },
 
   /** How many people signed up and wait to be accepted (for whoever can accept them). */

@@ -219,10 +219,11 @@ test('day-03: Orders home starts with what to fix, then what is moving and who h
   expect(await page.locator('main .btn-primary').count()).toBe(1);
   await shot(page, 'day-03-member');
 
-  // the whole row opens the request; the button does its own thing
+  // the whole row opens the request beside the list; the button does its own thing
   await line(page, 'Isolation tester leads').click({ position: { x: 400, y: 12 } });
-  await expect(page).toHaveURL(/requests\/SG27-803$/);
-  await open(page, '/orders/#/home', '[data-next]');
+  await expect(page.locator('aside.peek [data-peek-full]')).toHaveAttribute('href', /requests\/SG27-803$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('aside.peek')).toHaveCount(0);
   await card(page).getByRole('link', { name: 'Fix and send again' }).click();
   await expect(page).toHaveURL(/requests\/SG27-802\/edit$/);
   expect(problems).toEqual([]);
@@ -246,7 +247,7 @@ test('day-03: who approves and buys sees that first, with what it leaves in the 
   await expect(line(page, 'Aluminum tube')).toContainText('Sam Beam');   // the Treasurer receives everybody's
   await shot(page, 'day-03-lead');
   await line(page, 'Brake pads').getByRole('link', { name: 'Review SG27-812' }).click();
-  await expect(page).toHaveURL(/requests\/SG27-812$/);
+  await expect(page.locator('aside.peek [data-peek-full]')).toHaveAttribute('href', /requests\/SG27-812$/);
   expect(problems).toEqual([]);
 });
 
@@ -385,13 +386,13 @@ test('day-05: every order is in the list of what it waits for, with one button f
   await expect(line(page, 'Bearings').getByRole('button', { name: 'Note: Quote 8812' })).toHaveClass(/has-note/);
   await expect(line(page, 'Telemetry').locator('.oj-note')).not.toHaveClass(/has-note/);
 
-  const several = page.getByRole('button', { name: 'Bought several in one checkout?' });
+  const several = { click: async () => { await page.click('#to-order .head-more > summary'); await page.getByRole('button', { name: 'Bought several in one checkout…' }).click(); } };
   await expect(page.locator('#batch')).toBeHidden();
   await several.click();
   await expect(page.locator('#batch')).toBeVisible();
-  await expect(several).toHaveAttribute('aria-expanded', 'true');
   await shot(page, 'day-05-several', { dark: false });
   await several.click();
+  await expect(page.locator('#batch')).toBeHidden();
 
   await card(page).getByRole('link', { name: 'Open to order SG27-814' }).click();
   await expect(page.locator('aside.peek #order-form')).toBeVisible();

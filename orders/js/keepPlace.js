@@ -19,7 +19,7 @@ let made = 0;
 let release = 0;
 let stepper = null, drawn = null;
 
-/** `fn(state)`: Back or Forward between two entries of the same page (the panel beside a list open, or not: peek.js). True if it set the
+/** `fn(state)`: Back or Forward between two entries of the same page (the panel beside a list open, or not: peek.js). Null: not its step. True if it set the
  *  address itself. `shown()`: a page was just drawn. */
 export const onStep = (fn, shown) => ([stepper, drawn] = [fn, shown]);
 
@@ -88,7 +88,8 @@ export function startPlaces() {
     }
     home = null;
     away ||= was.key !== key;
-    step = stepper && !away ? { placed: stepper(history.state) } : null;
+    const placed = away ? null : stepper?.(history.state) ?? null;   // null: a step the page made itself (the Scope Map's panel), so the page is drawn
+    step = placed === null ? null : { placed };
     moving = !step;
     clearTimeout(sameAddress);
     if (!step) sameAddress = setTimeout(stayed, 100);

@@ -14,7 +14,7 @@
  *   note      optional small print (e.g. "Not live yet")
  *   section   which heading it's under on the home screen (an id from SECTIONS below)
  *
- * Admins can also change all of this on the home screen itself (✎ Edit home screen): rename a
+ * Admins can also change all of this in Admin → Home screen: rename a
  * card, move it, put it in another section, choose who sees it, or add links to other sites.
  * Those choices are saved in the database and win over what's written here.
  *

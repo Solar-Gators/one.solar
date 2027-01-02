@@ -12,6 +12,7 @@ Usage and how it's built: [docs/events.md](../../../../docs/events.md). Database
 | `poll.js` | "Find a time" |
 | `schedule.js` | Shift schedules |
 | `stats.js` | Who came to what |
+| `dates.js` | Team dates: the list, the first list, the days of a new season, one date (also in the panel); which row goes where: `events/dates.js` |
 | `setup.js` | Categories, saved questions, lists of people |
 | `linkbox.js` | "Anyone on the team with the link" |
 | `lessons.js` | "What should we do differently next time?": the box on a past event, the last answers in the form |

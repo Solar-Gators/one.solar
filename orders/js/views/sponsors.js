@@ -298,7 +298,7 @@ export async function renderSponsors(el, { config, rerender, reloadConfig, param
     if (!all.length) return '';
     const mine = view.now === 'mine' ? all.filter((c) => c.owner_id === me) : all;
     const list = view.nowAll ? mine : mine.slice(0, NOW);
-    let orange = 0;   // one on the page: the first that can be pressed
+    let orange = canEdit() ? 1 : 0;   // one on the page: New sponsor in the top bar; without it, the first here that can be pressed
     const act = (c) => {
       const cls = () => (orange++ ? 'btn btn-sm' : 'btn btn-sm btn-primary');
       if (canEdit() || c.owner_id === me) return `<a class="${cls()}" href="#/sponsors/${esc(c.id)}?log=1" aria-label="Log contact with ${esc(c.name)}">Log contact</a>`;

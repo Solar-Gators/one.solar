@@ -35,8 +35,9 @@ for (const [size, width] of [['a computer', 1280], ['a phone', 375]]) test(`by g
   await undoStays(page);
   await signUp(page, ADMIN, ['admin']);
   await team(page);
-  await open(page, '/people/#/people/00000000-0000-0000-0000-0000000000a1', '#app [data-hand-over]');
-  await page.click('[data-hand-over]');
+  await open(page, '/people/#/people/00000000-0000-0000-0000-0000000000a1', '.os-phead-actions summary');
+  await page.click('.os-phead-actions summary');
+  await page.click('.os-phead-actions [data-hand-over]');
   const box = page.locator('dialog.pm-dialog');
   await expect(box).toContainText('Lee still holds 5 things');
   const items = box.locator('.lv-g', { hasText: 'Workbench items' });
@@ -101,8 +102,9 @@ test('the leaver in My account, and a window that says there is nothing', async 
   await page.click('#roles-card [data-hand-over]');
   await expect(page.locator('dialog.pm-dialog h2').first()).toContainText('Hand over what you hold');
   await page.locator('dialog.pm-dialog [data-cancel]').click();
-  await open(page, '/people/#/people/00000000-0000-0000-0000-0000000000a2', '#app [data-hand-over]');
-  await page.click('[data-hand-over]');
+  await open(page, '/people/#/people/00000000-0000-0000-0000-0000000000a2', '.os-phead-actions summary');
+  await page.click('.os-phead-actions summary');
+  await page.click('.os-phead-actions [data-hand-over]');
   await expect(page.locator('dialog.pm-dialog')).toContainText('Nothing left to hand over.');
   expect(problems).toEqual([]);
 });

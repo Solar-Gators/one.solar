@@ -154,6 +154,11 @@ test.describe('easier events', () => {
     const id = await add('Paper list', -30, { late_after_min: '10' });
     await open(page, `/events/#/events/e/${id}`, '[data-table]');
     await expect(page.locator('[data-filter=silent]')).toHaveCount(0);   // nobody can answer any more
+    await expect(page.locator('.ev-head .card-actions > .btn')).toHaveText('Plan it again');
+    await expect(page.locator('.ev-head .card-actions > .btn')).toHaveAttribute('href', `#/events/new?copy=${id}`);
+    await expect(page.locator('.ev-head .ev-more [data-open-screen]')).toHaveCount(1);
+    await expect(page.locator('[data-add]')).toBeHidden();
+    await page.click('[data-show-add]');
     await expect(page.locator('.ev-were')).toContainText('This event is over. They were:');
     await expect(page.locator('.ev-were [value=ontime]')).toBeChecked();
     await pick('Mia Member');
@@ -197,6 +202,9 @@ test.describe('easier events', () => {
     const line = page.locator('.os-inbox-row').filter({ hasText: 'Town hall' });
     const n = await page.locator('.os-inbox-row').count();
     await line.click();
+    await expect(line.locator('.is-on-line button:visible')).toHaveText(['Going', 'Can\'t']);   // on the line you're on, in place of its date
+    await page.locator('h1').hover();
+    await page.locator('h1').click();
     await expect(line.locator('.is-on-line')).toBeHidden();
     await shots(page, '6-inbox', '.os-inbox');
     await page.locator('.os-inbox-preview [data-rsvp=yes]').click();

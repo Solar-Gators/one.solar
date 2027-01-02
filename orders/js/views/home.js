@@ -73,6 +73,8 @@ export async function renderHome(el, { config, rerender }) {
     })), withBudget ? 'approve has-budget' : 'approve', 'Needs your approval') : ''}
     ${lead && approve.length > APPROVALS ? `<a href="#/approvals">See all ${approve.length}</a>` : ''}</section>` : '';
 
+  // the one orange button of the page, unless something waits on this person above it (then "New request" on top is white either way)
+  const orderNow = !fixCard && !first;
   const queues = [
     ...(reviews && waiting ? [['#/approvals', 'hourglass', `${plural(waiting, 'request')} waiting for someone else's approval`]] : []),
     ...(toOrder && buyWords(toOrder) ? [['#/treasurer', 'cart', buyWords(toOrder)]] : []),
@@ -80,7 +82,7 @@ export async function renderHome(el, { config, rerender }) {
   const also = todo.length || queues.length ? `<section class="home-block home-also"><h2>${fixCard || approve.length ? 'Also waiting' : 'Waiting on you'}</h2>
     ${todo.length ? rows(todo, 'todo', 'Yours to finish') : ''}
     ${queues.length ? `<ul class="task-list">${queues.map(([href, kind, title]) => `<li><a href="${esc(href)}">${kindTile(kind, { size: 'sm', name: '' })}
-      <span class="task-text"><strong>${esc(title)}</strong></span><span class="task-go" aria-hidden="true">→</span></a></li>`).join('')}</ul>` : ''}</section>` : '';
+      <span class="task-text"><strong>${esc(title)}</strong></span>${kind === 'cart' ? `<span class="btn${orderNow ? ' btn-primary' : ''}">Order them</span>` : '<span class="task-go" aria-hidden="true">→</span>'}</a></li>`).join('')}</ul>` : ''}</section>` : '';
 
   // ---- What is moving: yours, and what you can mark as received ----
   const moving = [

@@ -40,6 +40,8 @@ test('add an event and shifts to a calendar', async ({ page }) => {
   const titles = (text) => [...text.matchAll(/^SUMMARY:(.*)\r$/gm)].map((m) => m[1]);
 
   await open(page, '/events/#/events', '.ev-head');
+  await expect(page.locator('.ev-head .card-actions > .btn')).toHaveText('All events');
+  await page.click('.ev-head .head-more > summary');
   await page.click('[data-calendar]');
   await expect(page.locator('dialog [name=item]')).toHaveCount(3);
   await expect(page.locator('dialog')).toContainText('Later changes don\'t follow');

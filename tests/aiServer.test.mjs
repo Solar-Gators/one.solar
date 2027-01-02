@@ -269,7 +269,7 @@ const tool = async (token, name, args = {}) => {
 };
 const website = (person, fn, args = {}) => http(`/site/${fn}`, `practice-${person}-read`, args);
 const sql = async (text, params) => (await site.db.query(text, params)).rows;
-const rolesOf = async (id) => (await sql('select role from profile_roles where user_id = $1 order by role', [id])).map((r) => r.role);
+const rolesOf = async (id) => (await sql('select role from profile_roles where user_id = $1 and not auto order by role', [id])).map((r) => r.role);
 
 await test('each level lists its own tools, and every tool has a proper description', async () => {
   const [read, act, admin] = [await listed('practice-member-read'), await listed('practice-member-act'), await listed('practice-member-admin')];

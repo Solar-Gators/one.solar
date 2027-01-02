@@ -69,15 +69,34 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
       } });
     if (done) await (afterEdit ? afterEdit(done) : rerender());
   };
-  const moneyIn = async (f) => {
-    const done = await pickDialog({ title: `Money in from ${f.name}`, ok: 'Add it',
-      body: `<div class="form-grid fin-add-form"><div class="field"><label for="mi-amount">How much ($) <span class="req">*</span></label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
+  /** From one source, or (the button on top of Funding) from the one picked there; a new one can be typed. */
+  const moneyIn = async (f, { pick = false } = {}) => {
+    const due = (x) => { const a = fundAmounts(x); return a.expected > a.received; };
+    const from = [...funds.filter(due), ...funds.filter((x) => !due(x))];   // who still owes first
+    let made = '';   // the new source, if only its payment failed
+    const done = await pickDialog({ title: pick ? 'Money in' : `Money in from ${f.name}`, ok: 'Add it',
+      onOpen: (form) => {
+        const box = form.elements.from, other = form.querySelector('[data-new-source]');
+        if (!box) return;
+        const draw = () => { other.hidden = !!box.value; form.elements.source.required = !box.value; };
+        box.addEventListener('change', () => { draw(); if (!box.value) form.elements.source.focus(); });
+        draw();
+      },
+      body: `<div class="form-grid fin-add-form">${pick ? `<div class="field span-2"><label for="mi-from">From</label><select id="mi-from" name="from">${from.map((x) => `<option value="${esc(x.id)}"${x.id === f?.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="">A new source…</option></select></div>
+        <div class="field span-2" data-new-source><label for="mi-source">Who it came from <span class="req">*</span></label><input id="mi-source" name="source" maxlength="120" autocomplete="off"></div>` : ''}<div class="field"><label for="mi-amount">How much ($) <span class="req">*</span></label><input id="mi-amount" name="amount" inputmode="decimal" required></div>
         <div class="field"><label for="mi-on">Came in on <span class="req">*</span></label><input id="mi-on" name="on" type="date" required value="${today}"></div>
         <div class="field span-2"><label for="mi-note">Note</label><input id="mi-note" name="note" maxlength="300" placeholder="e.g. Second half of the allocation"></div></div>`,
       read: async (form) => {
         const amount = amountOf(form.elements.amount.value);
-        await api.addFundPayment(f.id, amount, form.elements.on.value, form.elements.note.value.trim());
-        return `${fmtMoney(Number(amount))} from ${f.name} added.`;
+        const el = form.elements;
+        let to = pick ? funds.find((x) => x.id === el.from.value) : f;
+        if (!to) {
+          const name = el.source.value.trim();
+          if (!name) throw new Error('Say who it came from.');
+          to = funds.find((x) => x.name.trim().toLowerCase() === name.toLowerCase()) || { id: (made ||= await api.saveFund(null, { name, season })), name };
+        }
+        await api.addFundPayment(to.id, amount, el.on.value, el.note.value.trim());
+        return `${fmtMoney(Number(amount))} from ${to.name} added.`;
       } });
     if (!done) return;
     setFlash(done);
@@ -109,7 +128,7 @@ export function fundActions(s, { afterEdit = null, afterDelete = null } = {}) {
       showError(err);
     }
   };
-  return { dated, paymentsOf, before, click };
+  return { dated, paymentsOf, before, click, moneyIn };
 }
 
 export function drawSources(box, s) {

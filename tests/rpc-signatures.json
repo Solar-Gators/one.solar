@@ -1574,6 +1574,16 @@
   "returns": "jsonb",
   "anon": false
  },
+ "eboard_given": {
+  "args": "p_user uuid, p_roles text[]",
+  "returns": "text[]",
+  "anon": false
+ },
+ "eboard_would": {
+  "args": "p_role text, p_on boolean",
+  "returns": "uuid[]",
+  "anon": false
+ },
  "edit_request_items": {
   "args": "p_id uuid, p_items jsonb, p_reason text",
   "returns": "jsonb",
@@ -1639,6 +1649,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_dates_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_decide_poll": {
   "args": "p_poll uuid, p_event uuid",
   "returns": "jsonb",
@@ -1676,6 +1691,11 @@
  },
  "ev_delete_shift": {
   "args": "p_event uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_team_date": {
+  "args": "p_id uuid",
   "returns": "void",
   "anon": false
  },
@@ -1834,6 +1854,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_team_date": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
  "ev_save_template": {
   "args": "p_id uuid, p jsonb",
   "returns": "jsonb",
@@ -1894,9 +1919,24 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_start_team_dates": {
+  "args": "p jsonb",
+  "returns": "integer",
+  "anon": false
+ },
  "ev_sync": {
   "args": "",
   "returns": "integer",
+  "anon": false
+ },
+ "ev_team_date_done": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_team_dates": {
+  "args": "p_only uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_withdraw_swap": {
@@ -2106,6 +2146,11 @@
  },
  "eval_visible_to_me": {
   "args": "s jsonb, p_status text, p_subject uuid, p_member uuid, p_inputs uuid[]",
+  "returns": "boolean",
+  "anon": false
+ },
+ "evx_may_date": {
+  "args": "p_role text",
   "returns": "boolean",
   "anon": false
  },
@@ -2559,6 +2604,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "my_inbox_198": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "my_inbox_before_helps": {
   "args": "",
   "returns": "jsonb",
@@ -2622,6 +2672,11 @@
  "my_positions": {
   "args": "",
   "returns": "jsonb",
+  "anon": false
+ },
+ "my_request_undos": {
+  "args": "p_ai uuid",
+  "returns": "TABLE(id uuid, number text)",
   "anon": false
  },
  "my_role_notes": {
@@ -3494,6 +3549,11 @@
   "returns": "text",
   "anon": false
  },
+ "role_gives": {
+  "args": "p_all boolean, p_permission text",
+  "returns": "boolean",
+  "anon": false
+ },
  "role_notes_left": {
   "args": "p_role text, p_sub uuid",
   "returns": "integer",
@@ -3731,6 +3791,11 @@
  },
  "set_request_watch": {
   "args": "p_request uuid, p_user uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "set_role_eboard": {
+  "args": "p_role text, p_on boolean, p_people uuid[]",
   "returns": "void",
   "anon": false
  },
@@ -4112,6 +4177,11 @@
  "undo_received": {
   "args": "p_id uuid",
   "returns": "integer",
+  "anon": false
+ },
+ "undo_request_step": {
+  "args": "p_id uuid",
+  "returns": "text",
   "anon": false
  },
  "update_item_costs": {

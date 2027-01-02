@@ -157,20 +157,21 @@ function createMenuHTML(items, app) {
 
 /**
  * The orange button in the top bar, as this page's own: setMainAction({ label: 'New item', act: () => … }) (or href).
- * One click does it; the arrow beside it opens the list with everything else. setMainAction() is the plain "+ Create".
+ * One click does it; the arrow beside it opens the list with everything else. setMainAction() is the plain "+ Create", in white.
  *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
  * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
  * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.
  *   also: [{ label: 'New topic', act: () => … }]   more this page makes, in the list under the button's own
  *   alone: true                                  the only thing to do here: no plus, and no list beside it (a phone's + still has it)
  *   plain: true                                  it makes nothing new: no plus
+ *   report: true                                 this page's button is "Report a problem", in white: it isn't a next step (Help)
  *   note: "You can't add items here."           a line on top of the menu
  */
 let main = null;
 let showMain = () => {};
 let showHere = () => {};   // the page you're on, in view in the sidebar's list (mountFrame)
 export function setMainAction(action = null) {
-  main = action;
+  main = action?.report ? { ico: 'bug', act: () => document.querySelector('[data-os-report]')?.click(), ...action } : action;
   showMain();
 }
 
@@ -203,7 +204,7 @@ export function updateCrumbs() {
   const heading = main?.querySelector('h1, .tb-t h2')?.textContent.trim() || '';
   const at = isHome(location.hash, appHome()) ? appHome() : location.hash.split('?')[0];
   const linkHash = entry ? (entry.getAttribute('href') || '').replace(/^.*#/, '#') : '';
-  // A page under that entry, also when its address doesn't say so ("#/inventory/items/…" is under More tools). The Queue is its two tabs.
+  // A page under that entry, also when its address doesn't say so ("#/requests/SG-044"). The Queue is its two tabs.
   const deeper = linkHash && at !== linkHash && !(linkHash === '#/queue' && /^#\/(approvals|treasurer)$/.test(at));
   const last = named || (deeper && heading && heading !== nameOf(entry) ? heading : '');
   const sep = '<span class="os-crumb-sep" aria-hidden="true">/</span>';
@@ -374,12 +375,13 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     createBox.classList.toggle('is-split', own);
     createBox.classList.toggle('is-alone', own && !!main.alone);
     createBox.classList.toggle('is-plain', own && !!(main.alone || main.plain));
+    createBox.classList.toggle('is-quiet', own && !!main.report);   // (its last row goes: the button says it already)
     moreBtn.hidden = !own || !!main.alone;
     mainBtn.querySelector('span').textContent = own ? main.label : isNew ? 'New' : 'Create';
     for (const k of ['aria-haspopup', 'aria-expanded']) own ? mainBtn.removeAttribute(k) : mainBtn.setAttribute(k, k === 'aria-expanded' ? 'false' : 'true');
     const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
     first.hidden = !own;
-    first.innerHTML = own ? createRow(main.plain ? 'check' : 'plus', main.label, main.where || '') : '';
+    first.innerHTML = own ? createRow(main.ico || (main.plain ? 'check' : 'plus'), main.label, main.where || '') : '';
     createBox.querySelectorAll('[data-os-also]').forEach((n) => n.remove());
     if (!isNew) for (const [n, x] of (main?.also || []).entries()) {
       const row = Object.assign(document.createElement('button'), { type: 'button', innerHTML: createRow('plus', x.label, main.where || ''), onclick: () => (setCreate(false), main.also[n].act()) });

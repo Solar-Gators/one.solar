@@ -20,6 +20,7 @@ export function loadError(err, what = 'this page') {
 
 let page = () => location.reload();   // until the router is there
 export const pageAgain = (draw) => (page = draw);
+export const drawPage = () => page();   // the page that is open now
 const own = new WeakMap();
 export const againIn = (box, read) => own.set(box, read);
 

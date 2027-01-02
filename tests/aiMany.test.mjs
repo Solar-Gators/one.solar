@@ -158,7 +158,7 @@ await test('the log has a line for each entry with the number only, and only its
 
 await test('every ability that changes something says which record, or is on the list of those that have none', async () => {
   const NONE = ['account_messages', 'account_save', 'admin_solve_problem', 'admin_test_message', 'alumni_offer_arrived', 'alumni_offer_card', 'alumni_rsvp', 'alumni_save_card', 'alumni_save_draft', 'evals_comment', 'evals_input_note', 'evals_save_questions', 'evals_save_self', 'evals_start', 'evals_write',
-    'events_join', 'events_save_setup', 'finances_category_note', 'finances_competition_close', 'finances_save_source', 'finances_season_note', 'gatorwire_add_connector', 'gatorwire_add_wires', 'gatorwire_ask_access', 'gatorwire_name_version', 'gatorwire_pins', 'gatorwire_remove_wires', 'gatorwire_rename',
+    'events_date_done', 'events_join', 'events_save_date', 'events_save_setup', 'finances_category_note', 'finances_competition_close', 'finances_save_source', 'finances_season_note', 'gatorwire_add_connector', 'gatorwire_add_wires', 'gatorwire_ask_access', 'gatorwire_name_version', 'gatorwire_pins', 'gatorwire_remove_wires', 'gatorwire_rename',
     'gatorwire_rename_car', 'gatorwire_restore', 'gatorwire_set', 'inbox_mark_read', 'inventory_count', 'inventory_count_start', 'inventory_save_category', 'inventory_save_place', 'people_my_subsystems', 'people_save_role_notes', 'record_put_back', 'report_problem', 'scope_save', 'scope_undo', 'season_answer',
     'workbench_comment_change', 'workbench_pin', 'workbench_team_date', 'workbench_view'];
   const rows = await all(`select name, about, takes from ai_abilities where kind = 'do' order by name`);

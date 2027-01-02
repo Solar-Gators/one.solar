@@ -8,6 +8,11 @@
  * data: { people: [{ id, full_name, email, roles }], roles: [{ key, label }], permissions: [{ key, label, description }],
  *         grants: [{ role, permission }], rules, waiting: [{ request_number, approval_plan }], org, spaces, seesAllSpaces }
  */
+import { boardByHand, boardGrants, shownRoles } from '../../shared/positions.js';
+
+/** 200: what the E-board gives is said as through the position it came with. people: with `board`, their row of it (api.listProfiles). */
+export const throughPositions = ({ people, grants, roles }) => ({ roles, grants: [...grants, ...boardGrants(grants, roles)],
+  people: people.map((p) => ({ ...p, roles: boardByHand(p) ? p.roles : shownRoles(p.roles, roles), onBoard: p.roles.includes('eboard') })) });
 
 /** The words people would type for each permission, and how an answer reads: "3 people can approve requests". */
 export const PERMISSION_WORDS = {
@@ -42,6 +47,8 @@ export const PERMISSION_WORDS = {
   'projects.kinds': { app: 'Workbench', can: 'change the kinds of work', also: ['projects.manage'], words: ['work item types', 'task types', 'kinds of work', 'custom fields'] },
   'events.create': { app: 'Events', can: 'make events', orRole: 'admin', words: ['create an event', 'add an event', 'new meeting', 'schedule a meeting', 'poll', 'shifts', 'invite people', 'event categories', 'calendar'] },
   'events.attendance': { app: 'Events', can: 'see who came to events', orRole: 'admin', words: ['attendance', 'who came', 'who showed up', 'attendance stats', 'absences'] },
+  'dates.manage': { app: 'Events', can: 'change every team date', words: ['team dates', 'yearly dates', 'deadlines', 'elections', 'team photo', 'reminders'] },
+  'dates.own': { app: 'Events', can: 'keep the dates of their role', also: ['dates.manage'], words: ['team dates', 'dates of my role', 'yearly dates', 'my dates'] },
   'sgaa.edit': { app: 'Alumni', can: 'change the Alumni page', words: ['alumni page', 'alumni news', 'what the team needs', 'post an update'] },
   'sgaa.messages': { app: 'Alumni', can: 'read messages from alumni', words: ['alumni messages', 'messages from alumni', 'alumni contact'], notes: ['Someone alumni can contact always sees the messages sent to them.'] },
   'sgaa.alumni': { app: 'Alumni', can: 'approve alumni', words: ['approve an alum', 'accept alumni', 'alumni sign ups', 'graduates'] },

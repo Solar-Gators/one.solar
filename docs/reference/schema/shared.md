@@ -50,7 +50,7 @@ Read: `(user_id = auth.uid())`
 ### os_notices
 id bigint pk, user_id uuid! → profiles, kind text!, ref_id uuid!, actor_name text!, created_at timestamptz!, read_at timestamptz, title text!, body text!, change_id bigint → season_changes, role text, sub uuid
 
-Read: `(user_id = auth.uid())`
+Read: `((user_id = auth.uid()) AND (created_at <= now()))`
 Triggers: os_pictures_said
 
 ### os_saved_once
@@ -103,16 +103,17 @@ id smallint pk, key_hash text!, set_at timestamptz!
 
 Read: only through functions
 
-## Functions the website calls (76)
+## Functions the website calls (77)
 
 - `log_client_error(p jsonb)` → void · 142:681 · signed-out too · 046, and 142: for signed-out pages, what's known is counted before the limit, the rest is counted as left out…
 - `my_form_subsystem()` → text · 179:359
-- `my_inbox()` → jsonb · 198:173 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox()` → jsonb · 201:275 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_075()` → jsonb · 172:387, changed later · needs `request.review` / `request.order` · my_inbox_075: same as 101 with 114's Florida dates, except the "to approve" lines.
 - `my_inbox_130()` → jsonb · 130:938 · needs `people.accept` · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_134()` → jsonb · 134:571 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_162()` → jsonb · 159:573 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_197()` → jsonb · 195:224 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
+- `my_inbox_198()` → jsonb · 198:173 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_inbox_before_helps()` → jsonb · 163:1034 · The home screen's "Waiting on you" (067) gains polls, shifts to confirm, swaps and sign-ups to approve.
 - `my_notice_updates()` → jsonb · 195:75
 - `my_notice_updates_113()` → jsonb · 152:81
@@ -125,12 +126,12 @@ Read: only through functions
 - `my_notice_updates_171()` → jsonb · 163:998
 - `my_notice_updates_194()` → jsonb · 172:1027
 - `my_notice_updates_before_scope()` → jsonb · 159:578
-- `my_positions()` → jsonb · 115:573
+- `my_positions()` → jsonb · 200:489
 - `my_site_inbox()` → jsonb · 199:94 · needs `site.admin`
 - `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
 - `my_updates()` → jsonb · 167:102, changed later
 - `my_updates_116()` → jsonb · 116:302, changed later
-- `my_updates_read(ids text[])` → void · 113:254, changed later
+- `my_updates_read(ids text[])` → void · 202:275
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20
@@ -178,14 +179,14 @@ Read: only through functions
 - `sharepoint_sync_record(key text, event jsonb)` → text · 089:186 · signed-out too · One change (as in 087/088). Returns 'ok' or 'test ok'.
 - `sharepoint_sync_record_many(key text, events jsonb)` → int · 089:205 · signed-out too · Up to 500 changes at once. A change out of shape is skipped (the rest are kept); returns how many were record…
 - `sharepoint_sync_sweep(key text, library text, channels jsonb, before timestamptz)` → int · 090:103 · signed-out too · After a weekly re-scan: files in these channels that the scan did not find since p_before are "gone". p_befor…
-- `update_my_notification_events(events jsonb)` → void · 189:654 · Same as 113, plus event_reminder: each person's own choice in My account.
+- `update_my_notification_events(events jsonb)` → void · 201:527 · Same as 113, plus event_reminder: each person's own choice in My account.
 - `update_my_notification_prefs(email bool, teams bool)` → void · 010:40
 - `update_my_push(on bool)` → void · 189:877
 
 ## Helpers, only used inside the database (65)
 
 - `assert_unchanged(updated_at timestamptz, updated_by uuid, expected timestamptz, what text)` → void · 045:54
-- `claim_notifications(limit int)` → SETOF notification_outbox · 190:128 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
+- `claim_notifications(limit int)` → SETOF notification_outbox · 201:441 · 153's; new: messages about events go to Teams twenty in 5 minutes, and only while they're true. (The sender t…
 - `claim_push()` → jsonb · 189:995
 - `enqueue_notification(event text, request_id uuid, recipients uuid[])` → void · 189:164 · Message details: same as 024, plus "Items changed": {comment} is why, {approver} who changed them.
 - `finish_notification(id bigint, ok bool, error text)` → void · 124:145 · Same as 113, plus the wait before the next try. A failure only counts while the message is out for sending, s…
@@ -201,7 +202,7 @@ Read: only through functions
 - `name_key(name text)` → text · 012:21 · "Austin J. Stang" → "austin j stang"
 - `notification_doubt(m notification_outbox)` → text · 190:118 · '' if a failed message can simply be sent again, or what an Admin should know first.
 - `notification_outdated(event text, request uuid, payload jsonb)` → text · 187:342 · 158's; new: tomorrow's shift, on Teams.
-- `notification_untrue(o notification_outbox)` → text · 190:9
+- `notification_untrue(o notification_outbox)` → text · 201:372
 - `notify_eval(eval uuid, kind text, recipients uuid[])` → void · 190:239
 - `os_capture(table regclass, ids uuid[], depth int)` → jsonb · 083:47
 - `os_deleted_parts(kind text, snapshot jsonb, children jsonb)` → jsonb · 192:132
@@ -230,7 +231,7 @@ Read: only through functions
 - `os_today()` → date · 114:26
 - `push_address_ok(p text)` → bool · 189:816
 - `push_event(e ev_events, tz text)` → jsonb · 189:118
-- `push_kinds()` → TABLE(event text, title text, body text, words text[]) · 189:77
+- `push_kinds()` → TABLE(event text, title text, body text, words text[]) · 201:498
 - `push_sender_keys(public text, private jsonb)` → jsonb · 189:899
 - `push_to(users uuid[], event text, payload jsonb, request uuid, eval uuid, about uuid)` → void · 189:142
 - `push_wanted(user uuid, event text)` → bool · 189:134

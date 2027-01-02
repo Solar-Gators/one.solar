@@ -6,8 +6,9 @@
 import assert from 'node:assert/strict';
 import { categoryPicture, EVENT_PICTURES } from '../orders/js/events/pictures.js';
 import { ICONS } from '../shared/icons.js';
-import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
+import { phase, checkInFrom, checkInTime, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
+import { byMonth as datesByMonth, firstList, near } from '../orders/js/events/dates.js';
 import { threeWeeks } from '../orders/js/events/weeks.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
@@ -51,6 +52,22 @@ test('threeWeeks: this week from its Monday; empty is no calendar; long ones on 
   assert.equal(threeWeeks([it('x', at(2027, 1, 20), null)], new Date(2027, 0, 20, 9))[2].label, 'Feb 1 to 7');
   assert.equal(threeWeeks([it('x', at(2027, 1, 12), null)], new Date(2027, 0, 12, 9))[2].label, 'Jan 25 to 31');
   assert.equal(new Set(threeWeeks([it('x', at(2027, 3, 10), null)], new Date(2027, 2, 9, 9)).flatMap((w) => w.days.map((d) => d.key))).size, 21);
+});
+
+test('check-in is on an event\'s page from its day, from the evening before when it starts just after midnight, and earlier once somebody is let in', () => {
+  const at = (starts_at, now, more = {}, anyoneIn = false) => checkInTime({ starts_at, ...more }, { now: new Date(now), anyoneIn });
+  const evening = '2026-11-13T00:00:00Z';   // Thu Nov 12, 7 PM in Florida
+  assert.equal(at(evening, '2026-11-12T04:59:00Z'), false);   // 11:59 PM on the 11th
+  assert.equal(at(evening, '2026-11-12T05:00:00Z'), true);    // midnight
+  assert.equal(at(evening, '2026-11-20T12:00:00Z'), true);    // over: still there
+  const late = '2026-11-14T05:30:00Z';      // Sat Nov 14, 12:30 AM
+  assert.equal(at(late, '2026-11-13T23:29:00Z'), false);      // 6:29 PM on Friday
+  assert.equal(at(late, '2026-11-13T23:30:00Z'), true);       // six hours before
+  assert.equal(at(evening, '2026-11-10T12:00:00Z', { checkin_open: true }), true);
+  assert.equal(at(evening, '2026-11-10T12:00:00Z', {}, true), true);
+  // the night the clocks go back (Nov 1, 2026) and forward (Mar 14, 2027)
+  assert.equal(new Date(checkInFrom({ starts_at: '2026-11-01T23:00:00Z' })).toISOString(), '2026-11-01T04:00:00.000Z');
+  assert.equal(new Date(checkInFrom({ starts_at: '2027-03-14T22:00:00Z' })).toISOString(), '2027-03-14T05:00:00.000Z');
 });
 
 test('the picture of a category: the one chosen, else one that fits its name', () => {
@@ -402,6 +419,32 @@ test('who said what: only people on the list, and someone excused is only that',
   assert.deepEqual(answersOf({ id: 'e' }, [inv('a'), inv('b'), inv('c'), inv('d'), inv('x', { excused: true }), { event_id: 'other', user_id: 'z' }],
     [said('a', 'yes'), said('b', 'maybe'), said('c', 'no'), said('x', 'yes'), said('d', 'yes', 'other'), said('gone', 'yes')]),
   { yes: ['a'], maybe: ['b'], no: ['c'], none: ['d'], excused: ['x'] });
+});
+
+test('team dates: by month, no day last, and each quick button shows its own', () => {
+  const d = (name, day, more = {}) => ({ id: name, name, day, people: [{ id: 'a' }], mine: false, done_on: null, remind_days: 14, ...more });
+  const data = { dates: [d('Vote', null), d('Photo', '2027-04-01', { mine: true }), d('Fee', '2026-11-24', { people: [] }), d('Form', '2026-10-01', { done_on: '2026-09-20', mine: true })], workbench: [d('Race', '2027-04-20')] };
+  const names = (show) => datesByMonth(data, show).map(([m, list]) => [m, ...list.map((x) => x.name)]);
+  assert.deepEqual(names(''), [['November 2026', 'Fee'], ['April 2027', 'Photo', 'Race'], ['No day yet', 'Vote']]);
+  assert.deepEqual([names('mine'), names('nobody'), names('no-day'), names('done')], [[['April 2027', 'Photo']], [['November 2026', 'Fee']], [['No day yet', 'Vote']], [['October 2026', 'Form']]]);
+  assert.deepEqual(['2026-11-09', '2026-11-10', '2026-11-24', '2026-11-25', null].map((day) => near(d('x', day), '2026-11-10')), ['late', 'soon', 'soon', null, null]);
+  assert.deepEqual([near(d('x', '2026-11-01', { done_on: '2026-10-30' }), '2026-11-10'), near(d('x', '2026-11-01', { workbench: true }), '2026-11-10')], ['done', null]);
+});
+
+test('a day is counted and named the same across a clock change and a leap year', () => {
+  const at = (day, today) => near({ day, remind_days: 14 }, today);
+  for (const [day, first, before] of [['2027-03-15', '2027-03-01', '2027-02-28'], ['2027-11-08', '2027-10-25', '2027-10-24'], ['2028-03-01', '2028-02-16', '2028-02-15'], ['2028-01-01', '2027-12-18', '2027-12-17']]) {
+    assert.deepEqual([at(day, before), at(day, first), at(day, day)], [null, 'soon', 'soon'], day);
+  }
+  const months = datesByMonth({ dates: ['2028-01-01', '2028-02-29', '2028-03-01', '2028-12-31'].map((day) => ({ name: day, day, people: [] })) }).map(([m]) => m);
+  assert.deepEqual(months, ['January 2028', 'February 2028', 'March 2028', 'December 2028']);
+  assert.deepEqual(firstList([{ key: 'eboard' }], '2028-02-29').map((x) => x.day), ['2028-03-01', '2028-04-01']);
+});
+
+test('the first list is only the team photo in April and the elections in March, the next time they come', () => {
+  const roles = [{ key: 'eboard' }, { key: 'coordinator' }];
+  assert.deepEqual(firstList(roles, '2026-11-10'), [{ name: 'Elections', role: 'eboard', day: '2027-03-01' }, { name: 'Team photo', role: 'coordinator', day: '2027-04-01' }]);
+  assert.deepEqual(firstList([{ key: 'admin' }], '2027-03-20').map((x) => [x.name, x.role, x.day]), [['Team photo', 'admin', '2027-04-01'], ['Elections', 'admin', '2028-03-01']]);
 });
 
 console.log(`\n${passed} passed`);

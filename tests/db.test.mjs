@@ -90,7 +90,7 @@ const setRole = (uid, role) =>
   db.exec(`delete from profile_roles where user_id = '${uid}'; insert into profile_roles (user_id, role) values ('${uid}', '${role}');`);
 /** Someone's roles, comma-separated and sorted, e.g. "admin,treasurer". */
 const roleOf = async (uid) =>
-  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1`, [uid])).rows[0].r;
+  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1 and not auto`, [uid])).rows[0].r;
 const rpc = (fn, args) => db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as result`, args);
 const statusOf = async (number) => (await db.query(`select status from requests where request_number = $1`, [number])).rows[0].status;
 
@@ -536,7 +536,7 @@ await test('everyone signed in can read the permission list', async () => {
   assert.deepEqual(rows.map((r) => r.key), ['people.accept', 'people.subsystems', 'request.review', 'request.order', 'settings.edit', 'site.customize', 'seasons.manage', 'workflow.edit', 'finances.view', 'finances.edit', 'sponsors.view', 'sponsors.edit', 'evals.templates', 'evals.write', 'evals.view', 'evals.all', 'evals.assign', 'evals.types', 'users.manage', 'roles.edit',
     'inventory.view', 'inventory.use', 'inventory.receive', 'inventory.count', 'inventory.manage',
     'projects.view', 'projects.create', 'projects.manage', 'projects.kinds',
-    'events.create', 'events.attendance',
+    'events.create', 'events.attendance', 'dates.manage', 'dates.own',
     'sgaa.edit', 'sgaa.messages', 'sgaa.alumni', 'site.admin']);
 });
 
@@ -717,7 +717,7 @@ await test('no roles means Member; unknown roles are refused', async () => {
 
 await test('Admin has every permission, including the new ones', async () => {
   const perms = (await db.query(`select string_agg(permission, ',' order by permission) as p from role_permissions where role = 'admin'`)).rows[0].p;
-  assert.equal(perms, 'evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
+  assert.equal(perms, 'dates.manage,dates.own,evals.assign,evals.templates,evals.types,evals.view,evals.write,events.attendance,events.create,finances.edit,finances.view,inventory.count,inventory.manage,inventory.receive,inventory.use,inventory.view,people.accept,people.subsystems,projects.create,projects.kinds,projects.manage,projects.view,request.order,request.review,roles.edit,seasons.manage,settings.edit,sgaa.alumni,sgaa.edit,sgaa.messages,site.admin,site.customize,sponsors.edit,sponsors.view,users.manage,workflow.edit');
 });
 
 await test('custom roles: create, rename, grant, and delete', async () => {
@@ -1020,7 +1020,7 @@ await test('each step queues email / Teams messages for the right people', async
   await setWorkflow({ rules: [] });
   await db.exec(`delete from profile_roles where role = 'ce' and user_id <> '${ce}'`); // one CE, to keep this readable
   await as(admin, () => rpc('update_settings', ['notifications', {
-    enabled: true, siteUrl: 'https://solar-gators.github.io/Orders-Form/',
+    enabled: true, undoSeconds: 0, siteUrl: 'https://solar-gators.github.io/Orders-Form/',   // (the wait for an Undo: undoSteps.test.mjs)
     events: { submitted: { email: true, teams: true }, approved: { email: true }, ready_to_order: { teams: true }, ordered: { email: true }, received: { email: true, teams: true } },
   }]));
   await as(member, () => rpc('update_my_notification_prefs', [true, false])); // Mia: email only
@@ -1103,7 +1103,7 @@ await test('each person can mute single events per channel (011)', async () => {
   const { rows: [p] } = await db.query(`select notify_events from profiles where id = $1`, [member]);
   assert.deepEqual(p.notify_events, { approved: { email: false }, received: { email: false, teams: false }, ordered: {} });
   await as(admin, () => rpc('update_settings', ['notifications', {
-    enabled: true, events: Object.fromEntries(['approved', 'ordered', 'received'].map((e) => [e, { email: true, teams: true }])),
+    enabled: true, undoSeconds: 0, events: Object.fromEntries(['approved', 'ordered', 'received'].map((e) => [e, { email: true, teams: true }])),
   }]));
   const number = numberOf(await submit(vendorRequest, [{ ...oneItem[0], unit_price: 20 }]));
   await review(ce, number, 'approve');
@@ -1233,7 +1233,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
 });
 
 await test('"needs your approval" messages wait, and are cancelled if the request is decided first', async () => {
-  await as(admin, () => rpc('update_settings', ['notifications', { enabled: true, approvalDelayMinutes: 30, events: { submitted: { email: true } } }]));
+  await as(admin, () => rpc('update_settings', ['notifications', { enabled: true, undoSeconds: 0, approvalDelayMinutes: 30, events: { submitted: { email: true } } }]));
   await db.exec(`delete from notification_outbox`);
   const own = numberOf(await submit(vendorRequest)); // e.g. a CE's own order…
   const other = numberOf(await submit(vendorRequest));
@@ -1966,7 +1966,7 @@ console.log('Solar Evals (028)');
   await setRole(evalCe, 'ce'); await setRole(evalCe2, 'ce'); await setRole(eboard, 'eboard');
   // Earlier tests reset the CE role's permissions; put back what 028 gives it.
   await db.exec(`insert into role_permissions (role, permission) values ('ce', 'evals.templates'), ('ce', 'evals.write'), ('ce', 'evals.view') on conflict do nothing`);
-  assert.deepEqual((await db.query(`select permission from role_permissions where role = 'eboard' order by 1`)).rows.map((r) => r.permission), ['evals.templates', 'evals.types', 'evals.view', 'events.attendance', 'events.create', 'inventory.use', 'inventory.view', 'people.accept', 'projects.create', 'projects.kinds', 'projects.view', 'sgaa.alumni', 'sgaa.edit', 'sgaa.messages']);
+  assert.deepEqual((await db.query(`select permission from role_permissions where role = 'eboard' order by 1`)).rows.map((r) => r.permission), ['dates.manage', 'dates.own', 'evals.templates', 'evals.types', 'evals.view', 'events.attendance', 'events.create', 'inventory.use', 'inventory.view', 'people.accept', 'projects.create', 'projects.kinds', 'projects.view', 'sgaa.alumni', 'sgaa.edit', 'sgaa.messages']);
   const MASTER = '00000000-0000-4000-8000-0000000000a1';
   const sel = (uid, sql, args = []) => as(uid, async () => (await db.query(sql, args)).rows);
   const visible = (uid) => sel(uid, `select id from evals`).then((r) => r.map((x) => x.id));
@@ -2612,7 +2612,7 @@ console.log('Accepting people: who, and only confirmed accounts (043)');
   const ceA = await signUp('acc.ce@ufl.edu', 'Ari Accept');
   await setRole(ceA, 'ce');
   const tres = await signUp('acc.tres@ufl.edu', 'Tara Tres');
-  await setRole(tres, 'treasurer');
+  await setRole(tres, 'inventory_manager');   // the Treasurer is on the E-board since 200, and may accept
   const fresh = await signUpGuest('acc.unconfirmed@ufl.edu', 'Una Unconfirmed');
   await db.query(`update auth.users set email_confirmed_at = null where id = $1`, [fresh]);
   const ok = await signUpGuest('acc.confirmed@ufl.edu', 'Cole Confirmed');
