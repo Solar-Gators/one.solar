@@ -349,7 +349,7 @@ async function main() {
   let beside = null;
   try {
     let lastUser = null;
-    beside = APP !== 'signin' && import('./peek.js').catch(() => null);   // with the questions about the person, so nobody waits for it
+    beside = APP === 'signin' ? null : import('./peek.js').catch(() => null);   // with the questions about the person, so nobody waits for it
     const settings = await auth.init(async (event) => {
       if (event === 'SIGNED_IN' && goNext()) return;
       const expired = event === 'SIGNED_OUT' && !signedOutOnPurpose();
