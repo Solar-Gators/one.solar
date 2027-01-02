@@ -79,6 +79,8 @@ test('the account menu stays open when its page is drawn again, and closes on go
 
 test('somebody who is not accepted yet gets no "Your AI"', async ({ page }) => {
   await signUp(page, { name: 'Gus Guest', email: 'gus-links@ufl.edu', password: 'fake-only-links-pass-2' });
+  await open(page, '/orders/#/home', '#account-btn');
+  await expect(page.locator('#app .first-load, #app .sk-page, body.is-loading')).toHaveCount(0);   // drawing the page closes the menu
   await page.locator('#account-btn').click();
   await expect(page.locator('#account-pop')).toBeVisible();
   await expect(page.locator('#menu-ai')).toBeHidden();

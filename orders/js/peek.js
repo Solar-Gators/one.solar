@@ -21,7 +21,6 @@
 import { esc } from './ui.js';
 import { carryTyping, restoreTyping } from './keepTyping.js';
 import { keepSections, onStep } from './keepPlace.js';
-import { closePicker } from './views/projects/pick.js';
 import { toast } from '../../shared/toast.js';
 import { draftOwner } from '../../shared/drafts.js';
 import { isLocked } from '../../shared/person-lock.js';
@@ -99,6 +98,7 @@ function openMarked() {
 
 onStep((state) => {
   if (isLocked()) return true;
+  if (!closing && !panel && !state?.panel) return null;   // not about the panel
   const { share } = closing?.p || panel || {};
   if (closing) share && history.replaceState(state, '', share(null));
   else if (panel && !state?.panel) {
@@ -107,7 +107,7 @@ onStep((state) => {
       history.forward();
       closeAsking(dialog);
     } else {
-      closePicker();
+      if (document.querySelector('.pm-pick')) import('./views/projects/pick.js').then((p) => p.closePicker());   // it's there already when one is open
       close({ stepped: true });
     }
   } else if (state?.panel) return state.panel === panel?.href || openMarked();   // (the same one: a dialog was closed instead)

@@ -111,7 +111,7 @@ test('Orders home: approvals first with the budget after, deliveries five at a t
   await first.waitFor({ state: 'detached' });
   await open(page, '/orders/#/home', '.home-approve');
   await first.getByRole('link', { name: 'Review SG27-811' }).click();
-  await expect(page).toHaveURL(/requests\/SG27-811/);
+  await expect(page.locator('.peek')).toContainText('SG27-811');   // beside the list, as from every list
   expect(problems).toEqual([]);
 });
 
