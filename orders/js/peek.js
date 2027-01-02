@@ -112,9 +112,10 @@ onStep((state) => {
   } else if (state?.panel) return state.panel === panel?.href || openMarked();   // (the same one: a dialog was closed instead)
   return !!share;
 }, reopen);
-/** After a page is drawn: back from a record's full page, or loaded again, the panel is as it was. */
+/** After a page is drawn: back from a record's full page, or loaded again, the panel is as it was. And one that was opened
+ *  while the page was being drawn belongs to the list that's gone: it goes on with the new one. */
 export function reopen() {
-  if (history.state?.panel && !panel && !closing && !isLocked()) openMarked();
+  if (history.state?.panel && !panel?.list.isConnected && !closing && !isLocked()) openMarked();
 }
 
 function rowsOf(list) {
@@ -127,6 +128,19 @@ function rowsOf(list) {
   });
 }
 
+/** Tell the list which record is open beside it (null: none): the Timeline keeps its bar in view. */
+const tell = (list, href) => list.dispatchEvent(new CustomEvent('peek', { detail: href }));
+/** The list was drawn (again), maybe after the panel was there: its row is marked, and ↑ ↓ know where they are. */
+export function relisted(list) {
+  if (panel?.list !== list) return;
+  const row = rowsOf(list).find((r) => hrefOf(r) === panel.href);
+  if (row) ((panel.lastRow = row), markOf(row).classList.add('is-peeked'));
+  steps();
+  tell(list, panel.href);
+}
+/** Close it from the page (the Timeline's Present). */
+export const closePeek = () => close({ refresh: false });
+
 async function close({ refresh = true, leaving = false, stepped = false, gone = false } = {}) {
   if (!panel) return;
   const p = panel;
@@ -135,6 +149,7 @@ async function close({ refresh = true, leaving = false, stepped = false, gone = 
   p.el.remove();
   document.body.classList.remove('has-peek');
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
+  tell(p.list, null);
   removeEventListener('hashchange', onHash);
   // on the way to another page the address is that page's already: putting the board's there would send the next save back to the board
   if (stepped && p.share) history.replaceState(history.state, '', p.share(null));
@@ -209,7 +224,8 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
   panel.ctx = ctx;
   panel.href = href;
   panel.lastRow = row;
-  panel.el.classList.toggle('peek-wide', !!found.kind.wide);
+  panel.el.classList.toggle('peek-wide', !!found.kind.wide && !ctx.slim);
+  panel.el.classList.toggle('peek-slim', !!ctx.slim);
   document.querySelectorAll('.is-peeked').forEach((r) => r.classList.remove('is-peeked'));
   if (row.isConnected) (markOf(row).classList.add('is-peeked'), row.scrollIntoView({ block: 'nearest' }));
   mark(href, panel.share, opened);
@@ -217,6 +233,7 @@ async function show(list, row, ctx, share = null, takeKeyboard = false, linked =
   panel.el.querySelector('[data-peek-full]').setAttribute('href', fullOf(found.kind, href));
   panel.at = -1;
   steps();
+  tell(list, href);
 
   const seq = ++panel.seq;
   const p = panel;
@@ -317,7 +334,7 @@ export function bindPeekLinks(list, { ctx, share = null, only = null }) {
     if (!a || a.closest('tr[data-href]') || !kindOf(hrefOf(a)) || (only && !only(a, hrefOf(a)))) return;
     e.preventDefault();
     e.stopPropagation();
-    show(list, a, ctx, share, byKeyboard(e));
+    show(list, (markOf(a) === a && rowsOf(list).find((r) => hrefOf(r) === hrefOf(a))) || a, ctx, share, byKeyboard(e));   // (from a menu: its row)
   });
 }
 
