@@ -8,6 +8,11 @@
  * data: { people: [{ id, full_name, email, roles }], roles: [{ key, label }], permissions: [{ key, label, description }],
  *         grants: [{ role, permission }], rules, waiting: [{ request_number, approval_plan }], org, spaces, seesAllSpaces }
  */
+import { boardByHand, boardGrants, shownRoles } from '../../shared/positions.js';
+
+/** 200: what the E-board gives is said as through the position it came with. people: with `board`, their row of it (api.listProfiles). */
+export const throughPositions = ({ people, grants, roles }) => ({ roles, grants: [...grants, ...boardGrants(grants, roles)],
+  people: people.map((p) => ({ ...p, roles: boardByHand(p) ? p.roles : shownRoles(p.roles, roles), onBoard: p.roles.includes('eboard') })) });
 
 /** The words people would type for each permission, and how an answer reads: "3 people can approve requests". */
 export const PERMISSION_WORDS = {

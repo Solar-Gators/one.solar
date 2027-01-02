@@ -19,7 +19,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | `itemTop.js` | The top of an item's page: who, when, steps, then the workflow as a path with one orange next move, and what's in the way; also "What it depends on" as a picture |
 | `emptySpace.js` | What a Space's Board and List show before it has its first item |
 | `quickFilters.js` | Mine, Due this week, Late, Blocked, No owner, In review: the buttons above Board, Calendar and List (what each counts: `orders/js/projects/quickWork.js`) |
-| `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present) |
+| `timeline.js` | The Gantt chart. 120 KB in one function: search its `// ----` headings (spans, rows, bars, labels, toolbar, Present). `beside.js`: its bar stays in view beside an open item; `whatIf.js`: dates only tried out; `whichSpace.js`: the Space a new item there is for |
 | `dashboards.js`, `needsHelp.js`, `squares.js` | Widgets, Workload, Weekly review; the numbers on top and "Who needs help" (which Space); one square for each thing a person has |
 | `docs.js`, `spFiles.js` | Linked documents; SharePoint files |
 | `settings.js`, `workflowEditor.js`, `templates.js`, `kinds.js` | A Space's settings; its workflows; reusable set-ups; the team's kinds of work |
@@ -33,6 +33,7 @@ Usage: [docs/projects.md](../../../../docs/projects.md) (long: read only the sec
 | --- | --- |
 | `kit.js` | `loadBase`, `loadConfig`, `can(b, projectId, ability)`, `header`, `formDialog`, `itemTable`, `workBar` (the row above a board or list), `filterBar` (the Timeline's), `peopleField`, `openMenu`, `attempt`. Search its `// ----` headings |
 | `pick.js` | `openPicker` and the pickers for people, status and dates |
+| `newItem.js` | New item, wherever it opens: the form with the Space on top, which can be changed |
 | `kindTiles.js` | New item: the kinds as tiles, "Friday" and "In a week" (a request Space keeps its list of processes) |
 | `inline.js` (through `kit.js` → `ie()`) | Change a field where it shows, save, Undo |
 | `pictureAsk.js` | The "Paste a picture of the part here" line under a Build request's description (164) |

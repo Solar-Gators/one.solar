@@ -165,7 +165,7 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 ### Working fast (the same everywhere)
 
 - **Change things where they show.** Click a status, owner, due or start date, priority, estimate or progress (in
-  List, on a Board card, in the Backlog, in My work, on an item's page, in the Timeline's panel), pick, and it's
+  List, on a Board card, in the Backlog, in My work, on an item's page, in the panel beside a list), pick, and it's
   saved. The page shows the new value at once; the save happens behind it. A notice offers **Undo**. If the change
   is refused, the old value comes back and the notice says why in plain words. Status is a workflow move, so a move
   that needs fields, a comment or an approval still asks first. On an item's page the **title** renames in place
@@ -173,7 +173,8 @@ that tab only, 12 hours at most, gone when you save, throw it away or sign out).
 - **The same pickers everywhere.** Type to filter; you come first in the people list, then the people you picked
   lately; dates have one-click choices (today, tomorrow, Friday, next Monday, in a week, in two weeks) or any day.
 - **+ New item**, the orange button in the top bar (and **C**), adds to the Space you're in and leaves you on the same
-  page; anywhere else it asks which Space. On Spaces it's **+ New space**, for people who may start one. The arrow beside
+  page; on the Timeline over every Space it starts in the one you've zoomed into, and anywhere else it asks which Space.
+  The form names the Space on top and can change it; where you can't add items it offers to ask for it. On Spaces it's **+ New space**, for people who may start one. The arrow beside
   it makes everything else (a purchase request, an event…). On a phone, the + at the bottom has New item first. Someone
   who can't add to a Space gets the plain **+ Create** menu, with a line saying who to ask.
 - **Add with just a title.** "+ Add…" at the bottom of a list, a board column, a sprint, the backlog, the timeline,
@@ -444,18 +445,19 @@ choices are remembered per Space on their own device.
 - **Move things by dragging.** Drag a bar to move it, or its ends to change the start or due date (whole days when
   days are wide enough, whole weeks when zoomed out; a tag shows the new dates as you go). It **saves straight away**, with an
   **Undo** at the bottom of the screen. The arrow keys move a selected bar too (Shift for a week).
-- **Click a bar** (or press Enter on it) for a **side panel**: title, status, kind, dates, owner, priority, progress
-  and notes. Each one saves as soon as it's changed (notes when you click away), plus a link to the full item.
+- **Click a bar or a name** (or press Enter on it): the item opens beside the chart, as on a board (`peek.js`). Its bar stays
+  in view left of the panel and the chart goes back where it was after (`beside.js`). In **What-if** the panel shows the tried
+  dates and changes only those (`whatIf.js`); nothing is saved until "Apply".
 - **Draw dependencies:** hover a bar and drag the dot at its end onto the bar that has to wait for it (finish →
   start). Click an arrow to remove it. The other kinds, and gaps, are on the item's page.
-- **⋯ on a row:** Details, Open, Add under it, Set dates, Put under the row above, Take out a level.
+- **⋯ on a row:** Open, Add under it, Set dates, Put under the row above, Take out a level.
 - **Draw dates:** an item without dates gets a shaded row; drag across it (or click for a week) to give it dates.
   **Filter → Only undated** lists just those (and what they're under).
 - **Rename in place:** double-click a title. **Reorder and nest:** drag a row by its ⋮⋮ handle onto another row (the
   middle puts it under; the top or bottom edge puts it before or after; greyed out where the work types don't allow
   it). **Collapse all / Expand all** in the column header. Drag the column's edge to make it wider.
-- **"+ Add"** makes a new item with its kind, title and dates; across Spaces, "+" on a Space's row adds to it and
-  "+ New Space" starts one. These are ordinary items: List, Board, Backlog and Calendar show them too.
+- **"+ Add"** makes a new item with its kind, title and dates; across Spaces, "+" on a Space's row adds to it, and
+  **+ New item** in the top bar starts in the Space you've zoomed into (the form can change it). These are ordinary items: List, Board, Backlog and Calendar show them too.
 
 **The toolbar, for when you want more:**
 

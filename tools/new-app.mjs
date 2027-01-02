@@ -161,4 +161,4 @@ writeFileSync(appsFile, apps.slice(0, end) + card + apps.slice(end));
 
 console.log(`Made ${slug}/index.html and added its card to hub/apps.js.
   Try it:   npm run dev, then http://localhost:5173/${slug}/
-  Card:     change its icon, blurb, section or who sees it in hub/apps.js (or on the home screen: ✎ Edit home screen).`);
+  Card:     change its icon, blurb, section or who sees it in hub/apps.js (or in Admin → Home screen).`);

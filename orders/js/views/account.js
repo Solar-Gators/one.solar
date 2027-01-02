@@ -186,12 +186,10 @@ export async function renderAccount(el, { config, params, rerender }) {
             <div><dt>Email</dt><dd>${esc(user.email)}</dd></div>
             <div><dt>Role</dt><dd>${esc(auth.roleLabel)}</dd></div>
           </dl>
-          <p class="muted small">Roles are given by your team leads.</p>
           <div id="profile-errors"></div>
-          <button type="submit" class="btn btn-primary">Save profile</button>
+          <button type="submit" class="btn btn-primary" hidden>Save profile</button>
         </form>
       </section>
-      <section class="card" id="roles-card" hidden></section>
       <section class="card" id="org-card"><h2>Division &amp; subsystems</h2><p class="muted small" role="status">Loading…</p></section>
       <section class="card" id="email">
         <h2>Email address</h2>
@@ -235,9 +233,12 @@ export async function renderAccount(el, { config, params, rerender }) {
         <h2>Change password</h2>
         ${passwordForm('Update password')}
       </section>
+      <section class="card" id="roles-card" hidden></section>
     </div>`;
 
   if (Number(config.schemaVersion) >= 109) rolesCard(el, config, rerender);   // fills in after loading
+  const name = el.querySelector('#a-name');   // Save is there once the name is another one
+  name.addEventListener('input', () => (name.form.querySelector('[type="submit"]').hidden = !name.value.trim() || name.value.trim() === (user.full_name || '').trim()));
   accountOrgSection(el, config);   // 056: your division & subsystems (fills in after loading)
   el.querySelector('#email-form').addEventListener('submit', async (e) => {
     e.preventDefault();

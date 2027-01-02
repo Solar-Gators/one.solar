@@ -9,6 +9,8 @@ import { schedule, makeCalendar, toDay, toISO, durationOf, proposeDates, occurre
 import { recognise, resourceIcon, guessCategory, readPasted } from '../orders/js/projects/links.js';
 import { evalFormula, checkFormula, formulaRefs } from '../orders/js/projects/formula.js';
 import { onSchedule } from '../orders/js/projects/onSchedule.js';
+import { likelySpaces, inZoom } from '../orders/js/views/projects/whichSpace.js';
+import { setPlan, trying, withTried, tryOn } from '../orders/js/views/projects/whatIf.js';
 import { linkFromUrl, exactFirst } from '../orders/js/linkParse.js';
 import { layoutFor, movesFor, moveTo, moveNeeds, boardColumns, rankBetween, progressOf, workload, findMentions, filterText, fieldLabel, unreachableStatuses, linksToWiring, asksFor, treeOrder, spaceWords, standupText, firstNames } from '../orders/js/projects/core.js';
 
@@ -460,6 +462,44 @@ await test('on schedule: late milestones first, then work in the way of the next
   const all = onSchedule([row('Fine', [m('2027-03-10')]), row('None', []), row('Late', [m('2026-01-01')])], day);
   assert.equal(all.answer, 'behind');
   assert.deepEqual(all.rows.map((r) => r.space.name), ['Late', 'None', 'Fine']);
+});
+
+await test('New item on the Timeline: the Space zoomed into, when that is only one; else the likely ones first', () => {
+  const sub = { bat: { division_id: 'pt' }, mot: { division_id: 'pt' }, aero: { division_id: 'sh' } };
+  const b = { subsystemById: new Map(Object.entries(sub)), myOrg: { subsystem_id: 'aero' } };
+  const [bat, mot, aero, old] = [{ id: 'B', subsystem_id: 'bat' }, { id: 'M', subsystem_id: 'mot' }, { id: 'A', subsystem_id: 'aero' }, { id: 'O', division_id: 'pt' }];
+  const ids = (focus, shown, mine = [bat, mot, aero, old]) => likelySpaces(b, mine, focus, shown).map((p) => p.id);
+  const [div, one] = [{ kind: 'division', id: 'pt' }, { kind: 'subsystem', id: 'mot' }];
+  assert.deepEqual(ids(div, ['B']), ['B'], 'the only one with work on the chart');
+  assert.deepEqual(ids(div, ['M', 'O']), ['M', 'O', 'B']);
+  assert.deepEqual(ids(one, []), ['M'], 'nothing in it yet');
+  assert.deepEqual(ids(one, ['M'], [bat, aero]), [], 'not one they may add to: it asks');
+  assert.deepEqual(ids(null, ['B', 'M']), ['A'], 'everything: their own subsystem');
+  assert.ok(inZoom(b, aero, null) && inZoom(b, bat, div) && !inZoom(b, aero, div));
+});
+
+await test('What-if: a date for several ticked items is tried on each, over dates tried before; not where they may not, or start would pass due', () => {
+  globalThis.location = { hash: '#/projects/timeline' };
+  setPlan({ dates: (id) => (id === 'a' ? { start: '2027-02-01', due: '2027-02-10' } : null) });
+  const items = [{ id: 'a', key: 'X-1', start_date: null, due_date: '2027-01-05' }, { id: 'b', key: 'X-2', start_date: '2027-03-01', due_date: '2027-03-05' }, { id: 'c', key: 'X-3' }, { id: 'd', key: 'X-4' }];
+  const r = tryOn(items, { due_date: '2027-02-20' }, (i) => i.id !== 'd');
+  assert.deepEqual(r.tried, [{ id: 'a', start: '2027-02-01', due: '2027-02-20' }, { id: 'c', start: null, due: '2027-02-20' }]);
+  assert.deepEqual(r.failed.map((f) => f.key), ['X-2', 'X-4']);
+  setPlan(null);
+});
+await test('What-if: an item shows its tried dates on that timeline only', () => {
+  globalThis.location = { hash: '#/projects/timeline' };
+  const i = { id: 'x', start_date: '2027-01-04', due_date: '2027-01-08' };
+  setPlan({ dates: (id) => (id === 'x' ? { start: '2027-01-11', due: null } : null) });
+  assert.deepEqual(withTried(i), { ...i, start_date: '2027-01-11', due_date: null, tried: true });
+  assert.equal(withTried({ id: 'y' }).tried, undefined);
+  location.hash = '#/projects/timeline?item=BAT-1';
+  assert.ok(trying(), 'with an item open beside it');
+  location.hash = '#/projects/item/BAT-1';
+  assert.equal(trying(), null);
+  assert.equal(withTried(i), i, 'its own page has the real dates');
+  setPlan(null);
+  delete globalThis.location;
 });
 
 console.log(`\n${passed} projects module tests passed${process.exitCode ? ', some failed' : ''}`);

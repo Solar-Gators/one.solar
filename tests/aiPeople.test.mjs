@@ -28,7 +28,7 @@ const guest = async (name) => {
   return id;
 };
 const org = async (id) => (await all('select coalesce(s.name, d.name) as name, o.main from person_org o join org_divisions d on d.id = o.division_id left join org_subsystems s on s.id = o.subsystem_id where o.user_id = $1 order by 1', [id])).map((o) => o.name + (o.main ? '*' : ''));
-const roles = async (id) => (await all('select role from profile_roles where user_id = $1 order by 1', [id])).map((r) => r.role);
+const roles = async (id) => (await all('select role from profile_roles where user_id = $1 and not auto order by 1', [id])).map((r) => r.role);
 
 const text = (x) => JSON.stringify(x);
 await test('a person\'s page: attendance only for themselves and people who may see it', async () => {

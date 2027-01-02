@@ -11,6 +11,7 @@ import { draftsFor } from '../../shared/drafts.js';
 import { signOut } from '../../shared/sign-out.js';
 import { pageFor, stillFor, signingInHere } from '../../shared/person-lock.js';
 import { personIs, askWith } from './whoAsked.js';
+import { permissionsOf, shownRoles } from '../../shared/positions.js';
 
 const state = {
   session: null,
@@ -38,7 +39,7 @@ async function loadProfile() {
   const [{ data: profile, error }, { data: roles }, { data: mine, error: rolesError }, everyRole] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
     supabase.from('roles').select('*').order('sort'),
-    supabase.from('profile_roles').select('role').eq('user_id', uid),
+    supabase.from('profile_roles').select('*').eq('user_id', uid),
     supabase.from('role_permissions').select('role, permission', { count: 'exact' }), // which roles are theirs isn't known yet
   ]);
   if (error) throw error;
@@ -63,13 +64,12 @@ async function loadProfile() {
 
   // 096: everyone on the team can do what Member can, whatever else they are (the database says the same).
   const onTeam = profile.roles.some((r) => r !== 'guest' && r !== 'alumni');
-  const theirs = onTeam ? [...profile.roles, 'member'] : profile.roles;
-  let perms = (everyRole.data || []).filter((p) => theirs.includes(p.role));
+  let perms = everyRole.data || [];
   // It didn't load, or the database sent only part of the list (its row limit): ask for just their roles.
   if (everyRole.error || !(everyRole.count <= everyRole.data?.length)) {
-    perms = (await supabase.from('role_permissions').select('permission').in('role', theirs)).data || [];
+    perms = (await supabase.from('role_permissions').select('role, permission').in('role', onTeam ? [...profile.roles, 'member'] : profile.roles)).data || [];
   }
-  state.permissions = new Set(perms.map((p) => p.permission));
+  state.permissions = permissionsOf(rolesError || !mine.length ? profile.roles.map((role) => ({ role })) : mine, perms);
   state.grants = everyRole.data || [];
 }
 
@@ -86,7 +86,7 @@ export const auth = {
   },
   /** e.g. "Treasurer · Admin" (Member is only shown when it's the only role). */
   get roleLabel() {
-    const mine = state.profile?.roles || [];
+    const mine = shownRoles(state.profile?.roles || [], state.roles);
     const labels = state.roles.filter((r) => mine.includes(r.key)).map((r) => r.label);
     const shown = labels.length > 1 ? state.roles.filter((r) => mine.includes(r.key) && r.key !== 'member').map((r) => r.label) : labels;
     return shown.join(' · ') || 'Member';

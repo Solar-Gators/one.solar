@@ -361,10 +361,10 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 #roles > h3 { margin: 0 0 8px; font-size: 15px; color: var(--navy); }
 #roles > h3 .muted { font-weight: 400; font-size: 13px; }
 .role-list { margin: 0 0 18px; padding: 0; list-style: none; border: solid var(--border); border-width: 1px 0; }
-.role-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }
+.role-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }
 .role-list li:last-child { border-bottom: 0; }
 .role-list strong { font-weight: 600; overflow-wrap: anywhere; }
-.role-list .muted { font-size: 13px; }
+.role-list .muted { font-size: 13px; } .role-board { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; } @media (max-width: 640px) { .role-list li { grid-template-columns: minmax(0, 1fr) 90px 34px; } .role-list li > span:empty { display: none; } .role-list .role-board { grid-area: 2 / 1 / auto / -1; } }
 .role-list .head-more > summary { min-height: 0; padding: 2px 9px; border-color: transparent; background: none; }
 .role-list .role-add { grid-column: 1 / -1; padding: 0; min-height: 34px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
 .role-list .role-add:hover { color: var(--blue); }

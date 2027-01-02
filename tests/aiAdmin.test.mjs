@@ -148,6 +148,19 @@ await test('roles: one permission at a time, the others stay', async () => {
   assert.match(text(await t.waiting(admin)), /Mel Member/);
   await t.confirm(admin);
   assert.equal(await one(`select 1 as x from roles where label = 'Media'`), undefined);
+  // 200: part of the E-board or not: who joins is on the page, and nothing happens before the yes
+  await t.person('Ivy Inventory', ['inventory_manager', 'member']);
+  const ivy = async () => (await one("select count(*)::int n from profile_roles r join profiles p on p.id = r.user_id where p.full_name = 'Ivy Inventory' and r.role = 'eboard'")).n;
+  await t.refused(/can't do that/, mel, 'admin_position', { action: 'eboard', position: 'Inventory manager' });
+  await t.refused(/isn't a position/, admin, 'admin_position', { action: 'eboard', position: 'Member' });
+  await t.does(admin, 'admin_position', { action: 'eboard', position: 'Inventory manager' });
+  assert.match(text(await t.waiting(admin)), /Ivy Inventory/);
+  assert.equal(await ivy(), 0);
+  await t.confirm(admin);
+  assert.equal(await ivy(), 1);
+  await t.does(admin, 'admin_position', { action: 'not_eboard', position: 'Inventory manager' });
+  await t.confirm(admin);
+  assert.equal(await ivy(), 0);
   await t.refused(/isn't used with rename/, admin, 'admin_position', { action: 'rename', position: 'Treasurer', new_name: 'x', permission: 'y' });
 });
 

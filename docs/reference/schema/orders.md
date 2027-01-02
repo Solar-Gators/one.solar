@@ -232,21 +232,21 @@ Triggers: season_plan_money
 - `season_closed_refuse(season text)` → void · 138:205
 - `season_due()` → bool · 107:64
 - `season_fixable(season text)` → void · 138:266 · needs `finances.edit`
-- `season_hand_over(season text, role text, sub uuid, to uuid)` → void · 115:552
-- `season_leads(season text)` → jsonb · 108:35
+- `season_hand_over(season text, role text, sub uuid, to uuid)` → void · 200:467
+- `season_leads(season text)` → jsonb · 200:521
 - `season_leaver_problem(answer season_answers)` → text · 117:410
 - `season_note(change bigint, key text, rows jsonb)` → void · 107:74
 - `season_picker_problem(pick jsonb)` → text · 115:289
-- `season_plan_107()` → jsonb · 107:234 · needs `seasons.manage` / `users.manage`
+- `season_plan_107()` → jsonb · 200:535 · needs `seasons.manage` / `users.manage`
 - `season_plan_115()` → jsonb · 115:367 · needs `seasons.manage`
 - `season_planned()` → text · 107:53
 - `season_put_back_request(id bigint)` → void · 107:449
-- `season_undo_after()` → jsonb · 115:766
+- `season_undo_after()` → jsonb · 200:603
 - `season_undo_leads()` → jsonb · 128:374
 - `season_undo_problem_107()` → text · 107:424 · needs `seasons.manage`
 - `start_planned_season_107(season text)` → jsonb · 107:354
 - `step_label(key text)` → text · 049:29
-- `undo_new_season_107()` → text · 107:463 · needs `seasons.manage`
+- `undo_new_season_107()` → text · 200:624 · needs `seasons.manage`
 - `undo_new_season_128()` → text · 128:501 · needs `seasons.manage`
 - `validate_form_fields(fields jsonb, kind text)` → void · 079:26 · validate_form_fields as in 009, with "budget" added to the request field types (a Budget line answer is a cat…
 - `wording_field_keys()` → text[] · 019:26 · Request fields whose wording can be fixed after submitting: shown text answers that nothing else depends on.
@@ -262,7 +262,7 @@ Triggers: season_plan_money
 - `request_item_link` · 142:663
 - `requests_fill_subsystem` · 146:459
 - `season_closed_guard` · 138:218
-- `season_keep` · 138:121
+- `season_keep` · 200:577
 - `season_keep_money` · 138:145
 - `season_plan_money` · 138:455
 - `season_unkeep` · 138:160

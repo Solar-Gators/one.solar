@@ -29,6 +29,7 @@ import { placeHtml, bindJoin } from './join.js';
 import { addToCalendar, calendarItem } from './calendar.js';
 import { peoplePicker, bindPeoplePicker } from './people.js';
 import { relatedPanel } from '../../related.js';
+import { shownRoles } from '../../../../shared/positions.js';
 import '../../textPictures.js';   // pictures in its texts
 
 const RSVP_WORDS = { yes: 'Going', maybe: 'Maybe', no: 'Can\'t' };
@@ -357,7 +358,7 @@ function attendanceSection(box, { b, e, invitees, rsvps, attendance, host, early
     const st = standing(e, { invited: !!inv, excused: inv?.excused, rsvp, att });
     const value = {
       name: person.full_name || person.email || 'Someone', place: placeOf(b, uid), email: person.email || '',
-      position: (person.roles || []).map((r) => positions.get(r)).filter(Boolean).join(', '),
+      position: shownRoles(person.roles || [], auth.roles).map((r) => positions.get(r)).filter(Boolean).join(', '),
       status: STANDING_LABELS[st] || '', rsvp: rsvp ? RSVP_WORDS[rsvp.answer] : '', rsvp_note: rsvp?.note || '',
       time: att ? new Date(att.checked_in_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '',
       how: att ? (att.how === 'host' ? `By ${att.by_name || 'a host'}` : 'Scanned') : '', walk_in: att?.walk_in ? 'Yes' : '',

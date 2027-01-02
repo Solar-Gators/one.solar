@@ -206,8 +206,8 @@ checked in; the others count once it's over.
 | **Create events** (`events.create`) | Create events, host them, edit the categories and question sets | Subsystem Lead, Chief Engineer, E-board, Admin |
 | **See attendance** (`events.attendance`) | See every event, every attendance list and the stats; excuse people | Subsystem Lead, Chief Engineer, E-board, Admin |
 
-Admin → Roles & permissions changes who has them. Titles like President carry no permissions; their E-board role
-does. Running an event (editing it, check-in, hand check-in, undo) is for its host, its co-hosts and Admins. Guests
+Admin → Roles & permissions changes who has them. Titles like President carry no permissions; the E-board
+they are part of does. Running an event (editing it, check-in, hand check-in, undo) is for its host, its co-hosts and Admins. Guests
 and former members can't use Events.
 
 ## Finding a time and shift schedules (075)

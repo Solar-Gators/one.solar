@@ -202,6 +202,9 @@ test.describe('easier events', () => {
     const line = page.locator('.os-inbox-row').filter({ hasText: 'Town hall' });
     const n = await page.locator('.os-inbox-row').count();
     await line.click();
+    await expect(line.locator('.is-on-line button:visible')).toHaveText(['Going', 'Can\'t']);   // on the line you're on, in place of its date
+    await page.locator('h1').hover();
+    await page.locator('h1').click();
     await expect(line.locator('.is-on-line')).toBeHidden();
     await shots(page, '6-inbox', '.os-inbox');
     await page.locator('.os-inbox-preview [data-rsvp=yes]').click();

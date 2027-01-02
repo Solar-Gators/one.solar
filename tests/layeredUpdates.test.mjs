@@ -109,7 +109,7 @@ await test('a season: someone who hands over by leaving may finish their notes (
   await by(admin, 'answer_season', 'graduating', theo);
   await by(admin, 'save_season_step', SECOND, 3, JSON.stringify([{ role: 'treasurer', sub: null, from: theo, to: mel }]), true);
   await by(admin, 'start_planned_season', SECOND);
-  assert.deepEqual((await all(`select role from profile_roles where user_id = $1`, [mel])).map((x) => x.role).sort(), ['member', 'treasurer']);
+  assert.deepEqual((await all(`select role from profile_roles where user_id = $1 and not auto`, [mel])).map((x) => x.role).sort(), ['member', 'treasurer']);
   assert.equal((await one(`select season from role_notes where author_id = $1 and handed_at is not null`, [theo])).season, FIRST);
 });
 
