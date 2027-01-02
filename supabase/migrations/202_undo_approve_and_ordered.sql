@@ -4,7 +4,7 @@
 -- undoes it, nothing has to happen for them to go: the time passes, also with every page closed.
 --
 -- Records that are there already don't change. Nothing that was approved or ordered before this can be undone with it.
-select public.migration_begin(200);
+select public.migration_begin(202);
 
 -- ---- 1. What an Undo needs, for the few seconds it can be used ----------------------------------------------------------------
 
@@ -310,4 +310,4 @@ begin
 end;
 $function$;
 
-select public.migration_done(200, '200_undo_approve_and_ordered.sql');
+select public.migration_done(202, '202_undo_approve_and_ordered.sql');

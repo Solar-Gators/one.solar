@@ -57,6 +57,36 @@ test('Approve: Undo puts it back to waiting', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('Undo of Approve after going on: the message stays, and the page that is open then is the one drawn again', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Cam Chief', email: 'cam-on@ufl.edu', password }, ['member', 'ce']);
+  await add(page, 712, 'Bearings', 'Submitted');
+  await add(page, 713, 'Spacers', 'Submitted');
+  await add(page, 714, 'Washers', 'Submitted');
+  // another request
+  await open(page, '/orders/#/requests/SG27-712', '#review-form');
+  await page.click('[data-decision="approve"]');
+  await expect(toast(page)).toContainText('SG27-712 approved.');
+  await page.evaluate(() => { location.hash = '#/requests/SG27-713'; });
+  await expect(page.locator('.oj-name')).toContainText('Spacers');
+  await toast(page).locator('.os-toast-undo').click();
+  await expect(toast(page)).toContainText('Undone: SG27-712 waits for approval again.');
+  await expect(page.locator('.oj-name')).toContainText('Spacers');
+  expect([await status(page, 712), await status(page, 713)]).toEqual(['Submitted', 'Submitted']);
+  // approved beside the list, and the panel closed before Undo: it's in the list again
+  await open(page, '/orders/#/approvals', '#app a[href*="SG27-714"], #app [data-href*="SG27-714"]');
+  await page.locator('#app').getByText('Washers', { exact: true }).first().click();
+  await page.locator('.peek-page [data-decision="approve"]').click();
+  await expect(toast(page)).toContainText('SG27-714 approved.');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.peek-page')).toHaveCount(0);
+  await expect(page.locator('#app').getByText('Washers', { exact: true })).toHaveCount(0);
+  await toast(page).locator('.os-toast-undo').click();
+  await expect(page.locator('#app').getByText('Washers', { exact: true }).first()).toBeVisible();
+  expect(await status(page, 714)).toBe('Submitted');
+  expect(problems).toEqual([]);
+});
+
 test('the Queue: several ticked with the keyboard, sent together, ordered together, received together', async ({ page }) => {
   test.setTimeout(150_000);
   const problems = await watch(page);

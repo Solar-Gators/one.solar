@@ -5,10 +5,12 @@
 import { supabase } from './supabase.js';
 import { deliver, unwrap } from './api.js';
 import { toast } from '../../shared/toast.js';
+import { drawPage } from './tryAgain.js';
+import { unsaved } from './leaveGuard.js';
 
 /** How long Undo is offered, in seconds. 0: not at all. */
 export function undoSeconds(config) {
-  if (Number(config.schemaVersion) < 200) return 0;
+  if (Number(config.schemaVersion) < 202) return 0;
   const n = config.notifications?.undoSeconds;
   return n === undefined || !/^\d{1,4}$/.test(String(n)) ? 10 : Math.min(60, Number(n));
 }
@@ -21,18 +23,18 @@ export const undoable = async () => unwrap(await supabase.rpc('my_request_undos'
  * done: [{ id, number }], may be filled in later. draw(): the page again.
  */
 export function undoOf(done, config, draw) {
-  const seconds = undoSeconds(config);
+  const seconds = undoSeconds(config), from = location.hash;
   const end = Date.now() + (seconds + 3) * 1000;   // the database waits a little longer, so a click in the last moment still counts
   return () => {
     // their messages wait until then: ask the sender again (with the page closed its own clock does it)
     if (seconds && done.length) setTimeout(deliver, Math.max(0, end - Date.now()) + 3000);
     const left = Math.min(seconds * 1000, end - Date.now());
-    return seconds && done.length && left > 1000 ? { undo: () => undoSteps(done, draw), undoFor: left } : {};
+    return seconds && done.length && left > 1000 ? { undo: () => undoSteps(done, draw, from), undoFor: left } : {};
   };
 }
 
 const AGAIN = { Submitted: 'waits for approval again', Approved: 'is still to be ordered' };
-async function undoSteps(done, draw) {
+async function undoSteps(done, draw, from) {
   const back = new Map(), failed = [];
   for (const r of done) {
     try {
@@ -42,7 +44,9 @@ async function undoSteps(done, draw) {
       failed.push(done.length > 1 ? `${r.number}: ${err.message}` : err.message);
     }
   }
-  await draw();
+  // The message stays when they go on to another page: that one is drawn again, unless something typed there would be lost.
+  if (document.querySelector('.peek-page')) await draw();   // beside a list: the panel, and the list behind it
+  else if (location.hash === from || !unsaved()) await drawPage();
   const words = [...back].map(([to, numbers]) => `${numbers.sort().join(', ')} ${numbers.length > 1 ? AGAIN[to]?.replace('waits', 'wait').replace('is ', 'are ') : AGAIN[to]}.`);
   toast([words.length && `Undone: ${words.join(' ')}`, ...failed].filter(Boolean).join(' '), failed.length ? 'bad' : 'ok');
 }

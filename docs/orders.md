@@ -162,6 +162,7 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 - **What goes back:** the status, the order's number, day and note, the lines in the history and the amounts in the budget, as if it never happened. Nobody is told.
 - **The messages wait** for that time: email, Teams and push (`send_after` in `notification_outbox`, as "needs your approval" has always waited) and the line in the Inbox (`os_notices.created_at` is when it counts from, and nobody can read it before). Undone, they are cancelled. Otherwise they go by themselves, also when the page was closed: at the next run of the sender, within a few minutes.
 - **Approved or ordered through their own AI** and confirmed on the website: the same wait and the same Undo.
+- The message with **Undo** stays when you go on to another page, for the rest of its time. It says which request it is about.
 - Request changes, Reject and Cancel have no Undo, and their messages go at once.
 
 ### Finances (Treasurer)

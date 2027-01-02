@@ -305,7 +305,7 @@ export async function renderNotifications(el, { config, rerender, reloadConfig }
     enabled: !!saved.enabled,
     siteUrl: saved.siteUrl || appUrl('orders/'),
     approvalDelayMinutes: saved.approvalDelayMinutes ?? 30,
-    ...(saved.undoSeconds === undefined && Number(config.schemaVersion) < 200 ? {} : { undoSeconds: undoSeconds(config) }),
+    ...(saved.undoSeconds === undefined && Number(config.schemaVersion) < 202 ? {} : { undoSeconds: undoSeconds(config) }),
     events: structuredClone(saved.events || {}),
     templates: structuredClone(saved.templates || {}),
     // Push notifications (189). Only once the database has them: saving must not bring the setting to an older one.
