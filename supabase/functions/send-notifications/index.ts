@@ -96,6 +96,7 @@ export const FALLBACK: Record<string, Template> = {
   event_invite: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_schedule: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_poll: { subject: '{what}', body: 'Hi {first_name}, {details}' },
+  event_date_late: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   event_reminder: { subject: '{what}', body: 'Hi {first_name}, {details}' },
   sgaa_message: {
     subject: 'Alumni page: {what}',

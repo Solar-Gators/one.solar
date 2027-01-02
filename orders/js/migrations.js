@@ -200,4 +200,5 @@ export const MIGRATIONS = [
   '198_thank_and_let_in.sql',
   '199_rules_and_stopped.sql',
   '200_eboard_by_position.sql',
+  '201_team_dates.sql',
 ];

@@ -79,8 +79,8 @@ await test('President, Vice President and Secretary are positions; only Admin an
   assert.deepEqual(roles.map((r) => r.label), ['President', 'Secretary', 'Vice President']);
   const holders = (await db.query(`select role from role_permissions where permission = 'evals.assign' order by role`)).rows.map((r) => r.role);
   assert.deepEqual(holders, ['admin', 'president']);
-  // The titles carry nothing else: E-board members keep the E-board position for what they can do.
-  assert.equal((await one(`select count(*)::int c from role_permissions where role in ('vp', 'secretary')`)).c, 0);
+  // The titles carry nothing else but the dates of their own role (201): E-board members keep the E-board position for what they can do.
+  assert.deepEqual((await db.query(`select role, permission from role_permissions where role in ('vp', 'secretary') order by role`)).rows.map((r) => `${r.role} ${r.permission}`), ['secretary dates.own', 'vp dates.own']);
   await rejects(assign(vp, 'eboard', 'role', 'vp', 'role', 'president'), /does not allow/);
   await rejects(assign(admin, 'eboard', 'role', 'vp', 'role', 'vp'), /Nobody evaluates themselves/);
   await rejects(assign(admin, 'eboard', 'role', 'nope', 'role', 'president'), /doesn't exist/);

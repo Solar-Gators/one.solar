@@ -33,6 +33,7 @@ import { inList, ownRecord } from './ownRecord.js';
 const KINDS = [
   { re: /^#\/requests\/([^/?]+)$/, label: 'Request', app: 'orders', view: async () => (await import('./views/requestDetail.js')).renderRequestDetail },
   { re: /^#\/inventory\/items\/([^/?]+)$/, label: 'Item', app: 'inventory', css: 'inventory.css', view: async () => (await import('./views/inventory/item.js')).renderInvItem, skip: (id) => id === 'new' },
+  { re: /^#\/events\/dates\/([^/?]+)$/, label: 'Team date', app: 'events', view: async () => (await import('./views/events/dates.js')).renderTeamDate },
   { re: /^#\/projects\/item\/([^/?]+)$/, label: 'Work item', app: 'projects', wide: true, view: async () => (await import('./views/projects/item.js')).renderItem },
 ];
 const LINKS = 'a[href*="#/"]';
