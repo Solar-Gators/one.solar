@@ -161,6 +161,7 @@ function createMenuHTML(items, app) {
  *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
  * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
  * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.
+ *   also: [{ label: 'New topic', act: () => … }]   more this page makes, in the list under the button's own
  *   note: "You can't add items here."           a line on top of the menu
  */
 let main = null;
@@ -363,7 +364,7 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     isNew = mine.length > 1 && (!main?.label || mine.some((a) => main.without?.some((h) => appUrl(h) === a.href)));
     const own = !!main?.label && !isNew;
     // The page drew itself again (saved something, came back online): a list that says the same stays open.
-    const says = isNew ? 'new' : JSON.stringify([main?.label, main?.where, main?.note, main?.without]);
+    const says = isNew ? 'new' : JSON.stringify([main?.label, main?.where, main?.note, main?.without, main?.also?.map((x) => x.label)]);
     if (says === said) return;
     said = says;
     setCreate(false);
@@ -375,6 +376,13 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
     first.hidden = !own;
     first.innerHTML = own ? createRow('plus', main.label, main.where || '') : '';
+    createBox.querySelectorAll('[data-os-also]').forEach((n) => n.remove());
+    if (!isNew) for (const [n, x] of (main?.also || []).entries()) {
+      const row = Object.assign(document.createElement('button'), { type: 'button', innerHTML: createRow('plus', x.label, '', main.where || ''), onclick: () => (setCreate(false), main.also[n].act()) });
+      row.setAttribute('role', 'menuitem');
+      row.dataset.osAlso = '';
+      (createBox.querySelector('[data-os-also]:last-of-type') || first).after(row);
+    }
     const note = createBox.querySelector('[data-os-create-note]');
     note.hidden = !main?.note;
     note.textContent = main?.note || '';

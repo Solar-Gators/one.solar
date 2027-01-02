@@ -35,7 +35,7 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
   await at('backlog');
   await reach(['[data-f=q]', '[data-sprints-on]', '.pm-tabs-row .pm-subtabs a:has-text("Table")'], [...FILTERS, '[data-group]']);
   await at('calendar');
-  await reach([...QUICK, '[data-f=q]', '[data-mode=month]', '[data-new-event]'], [...FILTERS, '[data-work]']);
+  await reach([...QUICK, '[data-f=q]', '[data-mode=month]'], [...FILTERS, '[data-work]']);
 
   // "/" goes to the page's own search box; a page without one opens the site's search
   await at('board');

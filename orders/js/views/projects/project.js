@@ -63,10 +63,11 @@ export async function renderProject(el, ctx) {
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
   const work = !['settings', 'docs', 'files'].includes(tab);
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Files)
-  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, work ? cycleSwitch(b) : '', cfg)}${work ? otherCarNote(b) : `<div class="pm-under">${pairSwitch(project, tab, cfg)}</div>`}<div data-body></div>`;
+  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, `${tab === 'calendar' ? '<span data-head></span>' : ''}${work ? cycleSwitch(b) : ''}`, cfg)}${work ? otherCarNote(b) : `<div class="pm-under">${pairSwitch(project, tab, cfg)}</div>`}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   stayAfterNew(project.id, ctx.rerender);   // the top bar's + New item adds to this Space and stays on this page
   const body = el.querySelector('[data-body]');
+  scope.head = el.querySelector('[data-head]');
   if (PEEK_TABS.includes(tab)) peekItems(body, ctx, scope.base);
   if (tab === 'list') return renderList(body, scope);
   if (tab === 'board') return renderBoard(body, scope);
@@ -87,11 +88,11 @@ export async function renderAcross(el, ctx) {
   const shapes = await shapesFor(b, projectIds);
   const scope = { b, project: null, cfg: null, cfgOf: shapes.cfgOf, statuses: shapes.all.statuses, types: shapes.all.types, transitions: shapes.all.transitions, roles: shapes.all.roles, fields: [], projectIds,
     rerender: ctx.rerender, params: ctx.params, base: `#/projects/${which}`, only: carFilter(b) };
-  const titles = { boards: ['Boards', ''], timeline: ['Timeline', ''],
-    calendar: ['Calendar', ''], list: ['All work', ''] };
-  el.innerHTML = `${takeFlash()}${header(appTitle('projects', titles[which][0]), titles[which][1], cycleSwitch(b))}${otherCarNote(b)}<div data-body></div>`;
+  const titles = { boards: 'Boards', timeline: 'Timeline', calendar: 'Calendar', list: 'All work' };
+  el.innerHTML = `${takeFlash()}${header(appTitle('projects', titles[which]), '', `${which === 'calendar' ? '<span data-head></span>' : ''}${cycleSwitch(b)}`)}${otherCarNote(b)}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   const body = el.querySelector('[data-body]');
+  scope.head = el.querySelector('[data-head]');
   if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No Spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);
   if (PEEK_TABS.includes(which)) peekItems(body, ctx, `#/projects/${which}`);
   if (which === 'list') return renderList(body, scope);

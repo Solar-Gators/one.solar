@@ -14,6 +14,7 @@ import { likelySpaces, inZoom } from './whichSpace.js';
 import { createItemDialog } from './newItem.js';
 import { inWorkbench } from '../../appMode.js';
 import { setMainAction } from '../../../../shared/frame.js';
+import { pageAction, alsoHere } from '../../../../shared/main-action.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { openPalette, putFirst } from '../../../../shared/command-palette.js';
 
@@ -112,6 +113,10 @@ export async function mainButton() {
   const at = location.hash;
   const b = await loadBase().catch(() => null);
   if (!b || at !== location.hash) return;
+  const page = document.getElementById('app');
+  const own = pageAction(page);   // a page with something of its own to do first (data-main); New item is in the list under it
+  if (own) return setMainAction(own);
+  const also = alsoHere(page);
   const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
   if (/^#\/projects\/all\b/.test(at) && canCreateProjects()) return setMainAction({ label: 'New Space', where: 'Workbench', act: newSpace, without: mine.length ? [] : [WORK_ITEM] });
   const here = currentProjectKey() ? b.projectByKey.get(currentProjectKey().toUpperCase()) : null;
@@ -119,10 +124,10 @@ export async function mainButton() {
     return setMainAction({ note: here.archived_at ? `${here.name} is archived, so nothing can be added to it.` : `You can't add items to ${here.name}. Use "Ask to work here" at the top. You can still create:`, without: mine.length ? [] : [WORK_ITEM] });
   }
   if (!mine.length) return setMainAction({ note: "You can't add items to any Space yet. Open one and press Ask to work here. You can still create:", without: [WORK_ITEM] });
-  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM] });
+  setMainAction({ label: 'New item', where: here ? `In ${here.name}` : 'Pick its Space next', act: newItem, without: [WORK_ITEM], also });
   // 148: in a making Space people send requests
   const cfg = here && await loadConfig(b, here.id).catch(() => null);
-  if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM] });
+  if (cfg && builderRole(cfg) && at === location.hash) setMainAction({ label: 'New request', where: `In ${here.name}`, act: newItem, without: [WORK_ITEM], also });
 }
 
 /** "+ New space": from a template, then opens it. */

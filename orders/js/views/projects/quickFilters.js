@@ -77,8 +77,9 @@ export const viewWork = (v, scope) => {
 export const quickCounts = (scope) => pm.counts({ project: scope.project?.id || null, cars: scope.only,
   filters: Object.fromEntries(here(scope).map(([k]) => [k, k === 'sub' ? { all: [OPEN, workOf(k, scope)] } : quickCounted(k, scope)])) }).catch(() => ({}));
 
-export const quickBar = (scope, on, counts) => `<div class="pm-quick" role="group" aria-label="Quick filters">${here(scope).map(([k, label, about, , , ico]) => quickButton(label, { n: counts[k], on: on.includes(k),
-  attrs: `data-quick="${k}"`, cls: k === 'late' || k === 'blocked' ? 'is-red' : '', mark: counts[k] ? '' : 'is-zero', icon: ico && icon(ico, 15), title: about })).join('')}${on.length ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
+/** extraHtml: a page's own button at the end of the row. */
+export const quickBar = (scope, on, counts, extraHtml = '') => `<div class="pm-quick" role="group" aria-label="Quick filters">${here(scope).map(([k, label, about, , , ico]) => quickButton(label, { n: counts[k], on: on.includes(k),
+  attrs: `data-quick="${k}"`, cls: k === 'late' || k === 'blocked' ? 'is-red' : '', mark: counts[k] ? '' : 'is-zero', icon: ico && icon(ico, 15), title: about })).join('')}${extraHtml}${on.length ? '<button type="button" class="pm-quick-clear" data-quick-clear>✕ Show everything</button>' : ''}</div>`;
 /** New numbers on the buttons after something changed in place, without redrawing the rows under the reader. */
 export async function recount(el, scope) {
   const counts = await quickCounts(scope);
