@@ -148,6 +148,26 @@ test('the Queue: several ticked with the keyboard, sent together, ordered togeth
   expect(problems).toEqual([]);
 });
 
+test('several ordered in one checkout and one could not be: the others are ordered, and Undo is for those', async ({ page }) => {
+  const problems = await watch(page);
+  await signUp(page, { name: 'Tia Treasurer', email: 'tia-part@ufl.edu', password }, ['member', 'treasurer']);
+  for (const [n, title] of [[751, 'Bolts'], [752, 'Nuts'], [753, 'Washers']]) await add(page, n, title, 'Approved', 5);
+  await open(page, '/orders/#/treasurer', '#to-order .oj-row');
+  for (const title of ['Bolts', 'Nuts', 'Washers']) await row(page, title).locator('[data-tick]').check();
+  await page.locator('[data-with="order"]').click();
+  await page.fill('#b-number', '6050');
+  await sql(page, `update requests set status = 'Cancelled' where request_number = 'SG27-752'`);   // by somebody else, meanwhile
+  await page.click('#batch-go');
+  await expect(page.locator('#batch-errors')).toContainText("2 marked as ordered; 1 couldn't be:");
+  await expect(toast(page)).toContainText('marked as ordered.');
+  await expect(toast(page)).not.toContainText('SG27-752');
+  await toast(page).locator('.os-toast-undo').click();
+  await expect(toast(page)).toContainText('Undone: SG27-751, SG27-753 are still to be ordered.');
+  expect([await status(page, 751), await status(page, 752), await status(page, 753)]).toEqual(['Approved', 'Cancelled', 'Approved']);
+  await expect(row(page, 'Bolts').locator('[data-tick]')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('a request sent back: answer or edit side by side, the rest in the ⋯; "Order again" asks nothing when nothing was typed', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Mel Member', email: 'mel-undo@ufl.edu', password }, ['member']);

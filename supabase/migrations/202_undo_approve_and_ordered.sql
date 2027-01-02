@@ -29,7 +29,7 @@ create or replace function public.request_undo_seconds()
 returns int language sql stable security definer set search_path = public, pg_temp
 as $$ select coalesce((select case when value ->> 'undoSeconds' ~ '^\d{1,4}$' then least((value ->> 'undoSeconds')::int, 60) end from app_settings where key = 'notifications'), 10) $$;
 
-/** The request and all that counts as a change to it. Comments, files and who watches it don't. */
+/** The request and all that counts as a change to it, also money that came back for it and its competition or season closing. Comments, files and who watches it don't. */
 create or replace function public.request_undo_print(p_id uuid)
 returns text language sql stable security definer set search_path = public, pg_temp
 as $$
@@ -39,7 +39,9 @@ as $$
     (select jsonb_agg(to_jsonb(a) order by a.id) from approvals a where a.request_id = r.id),
     (select max(e.id) from request_events e where e.request_id = r.id and e.kind <> 'by_ai'),   -- "Prepared by their AI" is written right after it
     (select count(*) from cost_changes c where c.request_id = r.id),
-    (select jsonb_agg(to_jsonb(p) order by p.id) from finance_purchases p where p.request_id = r.id))::text)
+    (select jsonb_agg(to_jsonb(p) order by p.id) from finance_purchases p where p.request_id = r.id or p.refund_of = r.id
+      or p.refund_of_purchase in (select l.id from finance_purchases l where l.request_id = r.id) or p.id in (select f.id from refund_orders() f where f.request_id = r.id)),
+    (select t.closed_at from finance_trips t where t.id = r.trip_id), season_closed(r.season))::text)
   from requests r where r.id = p_id
 $$;
 
@@ -51,7 +53,7 @@ as $$
     'order', (select to_jsonb(o) from order_information o where o.request_id = r.id),
     'notices', (select coalesce(jsonb_agg(to_jsonb(n)), '[]') from os_notices n
       where n.kind = 'order' and n.ref_id = r.id or n.kind = 'part_here' and n.ref_id in (select id from pm_refs where kind = 'order' and ref_id = r.id)),
-    'asked', (select coalesce(jsonb_agg(m.id), '[]') from notification_outbox m where m.request_id = r.id and m.event = 'submitted' and m.status = 'pending'))
+    'unsent', (select coalesce(jsonb_agg(m.id), '[]') from notification_outbox m where m.request_id = r.id and m.status in ('pending', 'sending')))
   from requests r where r.id = p_id
 $$;
 
@@ -76,6 +78,25 @@ begin
 end;
 $$;
 
+/** May this person decide on this request? Says why not. One rule for the decision and for its Undo (it was inside review_request). */
+create or replace function public.request_may_decide(r requests)
+returns void language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_plan jsonb := coalesce(r.approval_plan, jsonb_build_object('type', 'any', 'submitted_at', r.updated_at));
+  v_now  jsonb := approval_standing(r.id, v_plan);   -- 117: only people still on the team count
+begin
+  if not (v_now ->> 'anyone')::boolean then
+    if not (v_now -> 'people' ? auth.uid()::text or has_permission('workflow.edit')) then
+      raise exception 'Only % can review %.',
+        (select string_agg(coalesce(nullif(full_name, ''), email), ', ') from profiles where v_now -> 'people' ? id::text), r.request_number;
+    end if;
+  elsif not (auth.uid() = any(case when r.trip_id is null then approval_fallback() else trip_approvers() end) or (v_plan ->> 'type' = 'people' and has_permission('workflow.edit'))) then
+    perform require_permission('request.review');
+  end if;
+end;
+$$;
+
 /**
  * Takes back the Approve or the Mark as Ordered this person just did, as if it never happened: the status, the order's number, day and note, the
  * line in the history, and the messages nobody has seen yet. Returns the status it went back to. Refused once the time is over, for anybody else, and
@@ -95,7 +116,7 @@ begin
   select * into u from request_undos where request_id = p_id for update;
   if u.request_id is null or u.undone_at is not null then raise exception 'There is nothing to undo on %.', r.request_number; end if;
   if u.by_user <> auth.uid() then raise exception 'Only the person who did this can undo it.'; end if;
-  if u.what = 'ordered' then perform require_permission('request.order'); end if;
+  if u.what = 'ordered' then perform require_permission('request.order'); else perform request_may_decide(r); end if;
   if clock_timestamp() >= u.until then raise exception 'It''s too late to undo this: the messages about % are on their way.', r.request_number; end if;
   if request_undo_print(p_id) is distinct from u.print then
     raise exception using errcode = 'OS409', message = format('%s was changed since, so this can''t be undone any more.', r.request_number);
@@ -106,8 +127,10 @@ begin
   if exists (select 1 from notification_outbox where id = any(u.messages) and status in ('sending', 'sent')) then
     raise exception 'It''s too late to undo this: the messages about % are on their way.', r.request_number;
   end if;
-  -- "Needs your approval" for the others: it may have been dropped while this was approved
-  update notification_outbox set status = 'pending', error = '' where u.before -> 'asked' @> to_jsonb(id) and request_id = p_id and event = 'submitted' and status = 'cancelled';
+  -- What was still to go out before this step, and the sender dropped because of it ("needs your approval", a push that it can be ordered): true
+  -- again. Never one that went out, or that somebody called off; the sender looks at each once more before it goes.
+  update notification_outbox set status = 'pending', error = '' where u.before -> 'unsent' @> to_jsonb(id) and request_id = p_id and status = 'cancelled'
+    and (error like 'Not sent: %' or error like 'Not sent again: %' or error = 'No longer waiting for approval when it was due.');
 
   delete from approvals where id = u.approval and request_id = p_id;
   delete from request_events where request_id = p_id and created_at = u.done_at and kind in ('ordered', 'by_ai');
@@ -126,19 +149,19 @@ begin
 end;
 $$;
 
-/** What this person's last click did that can still be undone: several at once when their AI prepared them and they said yes to all. */
-create or replace function public.my_request_undos()
+/** What their yes to this request of their AI approved or ordered, while it can be undone: several at once, or nothing if it was about something else. */
+create or replace function public.my_request_undos(p_ai uuid)
 returns table (id uuid, number text) language sql stable security definer set search_path = public, pg_temp
 as $$
   select r.id, r.request_number from request_undos u join requests r on r.id = u.request_id
   where u.by_user = auth.uid() and is_member() and u.undone_at is null and u.until > now()
-    and u.done_at = (select max(x.done_at) from request_undos x where x.by_user = auth.uid())
+    and u.done_at = (select a.decided_at from ai_requests a where a.id = p_ai and a.user_id = auth.uid() and a.state = 'done')   -- the same moment: one transaction
   order by 2
 $$;
 
-revoke execute on function public.request_undo_seconds(), public.request_undo_print(uuid), public.request_undo_before(uuid), public.request_undo_keep(uuid, text, jsonb, uuid) from public, anon, authenticated;
-revoke execute on function public.undo_request_step(uuid), public.my_request_undos() from public, anon;
-grant execute on function public.undo_request_step(uuid), public.my_request_undos() to authenticated;
+revoke execute on function public.request_undo_seconds(), public.request_undo_print(uuid), public.request_undo_before(uuid), public.request_undo_keep(uuid, text, jsonb, uuid), public.request_may_decide(requests) from public, anon, authenticated;
+revoke execute on function public.undo_request_step(uuid), public.my_request_undos(uuid) from public, anon;
+grant execute on function public.undo_request_step(uuid), public.my_request_undos(uuid) to authenticated;
 
 -- ---- 2. Approve and Mark as Ordered keep it -------------------------------------------------------------------------------------
 
@@ -174,15 +197,7 @@ begin
   end if;
 
   v_plan := coalesce(v_req.approval_plan, jsonb_build_object('type', 'any', 'submitted_at', v_req.updated_at));
-  v_now := approval_standing(p_id, v_plan);   -- 117: only people still on the team count
-  if not (v_now ->> 'anyone')::boolean then
-    if not (v_now -> 'people' ? auth.uid()::text or has_permission('workflow.edit')) then
-      raise exception 'Only % can review %.',
-        (select string_agg(coalesce(nullif(full_name, ''), email), ', ') from profiles where v_now -> 'people' ? id::text), v_req.request_number;
-    end if;
-  elsif not (auth.uid() = any(case when v_req.trip_id is null then approval_fallback() else trip_approvers() end) or (v_plan ->> 'type' = 'people' and has_permission('workflow.edit'))) then
-    perform require_permission('request.review');
-  end if;
+  perform request_may_decide(v_req);
 
   v_before := case when p_decision = 'approve' then request_undo_before(p_id) end;
   insert into approvals (request_id, approver_id, approver, decision, comment)

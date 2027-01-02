@@ -140,6 +140,24 @@ await test('not once anything happened to the request', async () => {
     await assert.rejects(undo(cam, a.id), /changed since|Only the person who did this/, what);
     assert.equal(await picture(a.id), now, what);
   }
+  // money that came back for it, and a competition that was closed: the same
+  const SEASON = (await one('select current_season() as s')).s;
+  for (const [what, line] of Object.entries({ 'a refund': { refund_of: true }, 'a refund that only names it': {} })) {
+    const a = await order();
+    await approve(cam, a.id);
+    await ordered(tia, a.id);
+    await by(tia, 'save_purchase', null, J({ season: SEASON, description: `Refund: ${a.n}`, amount: '-4', purchased_on: await day(0), dept_status: 'received', ...(line.refund_of ? { refund_of: a.id } : {}) }));
+    await assert.rejects(undo(tia, a.id), /changed since/, what);
+    assert.equal(await status(a.id), 'Ordered', what);
+  }
+  const trip = (await one(`insert into finance_trips (season, name, starts_on, ends_on, category) values ($1, 'Track week', os_today(), os_today() + 3, 'Aero') returning id`, [SEASON])).id;
+  const d = await order();
+  await db.query('update requests set trip_id = $2 where id = $1', [d.id, trip]);
+  await approve(cam, d.id);
+  await by(tia, 'close_trip', trip, true);
+  await assert.rejects(undo(cam, d.id), /changed since/, 'the competition was closed');
+  assert.equal(await status(d.id), 'Approved');
+
   const c = await order();   // a comment changes nothing about it
   await approve(cam, c.id);
   await db.query(`insert into os_comments (kind, ref_id, author_id, author_name, body) values ('request', $1, $2, 'Mel', 'Thanks')`, [c.id, mel]);
@@ -164,6 +182,54 @@ await test('"needs your approval" still reaches the others if it was dropped mea
   assert.deepEqual(about(await out(), 'submitted'), [], 'it was approved, so they needn\'t');
   await undo(cam, a.id);
   assert.equal(about(await out(), 'submitted').length, had);
+});
+
+await test('ordered and undone: what was dropped while it was ordered still goes out, and nothing goes twice', async () => {
+  await empty();
+  await db.query('delete from push_devices where user_id = $1', [tom]);
+  await by(tom, 'push_add_device', 'https://fcm.googleapis.com/fcm/send/tom', 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg', 'Edge');
+  const a = await order();
+  await out();
+  await approve(cam, a.id);
+  await later(12);
+  await ordered(tia, a.id);   // the approval's messages are due while this one can still be undone
+  await later(4);
+  const first = await out();
+  assert.ok(!first.includes('ready_to_order push'), 'it is ordered, so there is nothing to order');
+  await undo(tia, a.id);
+  const then = await out();
+  assert.ok(then.includes('ready_to_order push'), 'it is to be ordered again');
+  assert.deepEqual(about(then, 'ordered'), []);
+  await later(600);
+  assert.deepEqual(await out(), []);
+  const twice = await all(`select event, channel, recipient_id, device_id from notification_outbox where request_id = $1 and status = 'sent' group by 1, 2, 3, 4 having count(*) > 1`, [a.id]);
+  assert.deepEqual(twice, []);
+  // only what the sender dropped comes back, not what somebody called off
+  const b = await order();
+  await out();
+  await approve(cam, b.id);
+  await later(12);
+  await ordered(tia, b.id);
+  await db.query(`update notification_outbox set status = 'cancelled', error = 'Called off.' where request_id = $1 and event = 'ready_to_order'`, [b.id]);
+  await undo(tia, b.id);
+  await later(600);
+  assert.deepEqual(about(await out(), 'ready_to_order'), []);
+  await db.query('delete from push_devices where user_id = $1', [tom]);
+});
+
+await test('who may no longer approve it can\'t undo an approval either', async () => {
+  const a = await order();
+  await approve(cora, a.id);
+  await t.setRoles(cora, ['member']);
+  await assert.rejects(undo(cora, a.id), /does not allow/);
+  assert.equal(await status(a.id), 'Approved');
+  await t.setRoles(cora, ['ce']);
+  assert.equal(await undo(cora, a.id), 'Submitted');
+  // the rule names who approves, and no longer her
+  await approve(cora, a.id);
+  await db.query(`update requests set approval_plan = jsonb_build_object('type', 'people', 'people', jsonb_build_array($2::text), 'submitted_at', now()) where id = $1`, [a.id, cam]);
+  await db.query('update request_undos set print = request_undo_print(request_id) where request_id = $1', [a.id]);
+  await assert.rejects(undo(cora, a.id), /Only Cam Chief can review/);
 });
 
 await test('when everybody has to approve, the first yes can be undone too', async () => {
@@ -249,8 +315,10 @@ await test('prepared by their AI and confirmed on the website: the same wait, an
   assert.equal(await picture(a.id), before, 'preparing it changes nothing');
   assert.equal((await one('select count(*)::int as n from request_undos where request_id = $1', [a.id])).n, 0);
   await confirm(cam);
-  const mine = (who) => t.as(who, async () => (await db.query('select number from my_request_undos()')).rows.map((x) => x.number));
-  assert.deepEqual([await mine(cam), await mine(cora), await mine(gus)], [[a.n], [], []]);
+  const said = async (who) => (await one(`select id from ai_requests where user_id = $1 and state = 'done' order by decided_at desc limit 1`, [who])).id;
+  const mine = async (who, yes) => t.as(who, async () => (await db.query('select number from my_request_undos($1)', [yes])).rows.map((x) => x.number));
+  const yes = await said(cam);
+  assert.deepEqual([await mine(cam, yes), await mine(cora, yes), await mine(gus, yes)], [[a.n], [], []]);
   assert.equal(await status(a.id), 'Approved');
   assert.deepEqual(about(await out(), 'approved'), []);
   assert.deepEqual(await inbox(mel), []);
@@ -264,11 +332,20 @@ await test('prepared by their AI and confirmed on the website: the same wait, an
   await out();
   await good(tia, 'do', { name: 'orders_mark_ordered', fields: { orders: [a.n, b.n], number: 'T-9', on: await day(0), note: 'By phone' } }, { other: { orders: [b.n] } });
   await confirm(tia);
-  assert.deepEqual(await mine(tia), [a.n, b.n].sort(), 'both can be undone from one message');
+  assert.deepEqual(await mine(tia, await said(tia)), [a.n, b.n].sort(), 'both can be undone from one message');
   assert.deepEqual(about(await out(), 'ordered'), []);
   assert.equal(await undo(tia, a.id), 'Approved');
   await later();
   assert.equal(about(await out(), 'ordered').length, 3, 'only about the other one');
+
+  // a yes to something else offers no Undo of what was approved by hand just before
+  const c = await order(), d = await order();
+  await approve(cam, c.id);
+  await good(cam, 'request_order_decision', { order: d.n, decision: 'send_back', note: 'Which size?' });
+  await confirm(cam);
+  assert.equal(await status(d.id), 'Changes Requested');
+  assert.deepEqual(await mine(cam, await said(cam)), []);
+  await empty();
 });
 
 await test('how long is a setting; 0: no Undo, and the messages go at once', async () => {

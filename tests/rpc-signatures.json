@@ -2670,7 +2670,7 @@
   "anon": false
  },
  "my_request_undos": {
-  "args": "",
+  "args": "p_ai uuid",
   "returns": "TABLE(id uuid, number text)",
   "anon": false
  },

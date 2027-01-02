@@ -15,8 +15,8 @@ export function undoSeconds(config) {
   return n === undefined || !/^\d{1,4}$/.test(String(n)) ? 10 : Math.min(60, Number(n));
 }
 
-/** What this person's last click did that can still be undone: [{ id, number }]. */
-export const undoable = async () => unwrap(await supabase.rpc('my_request_undos'));
+/** What a yes to this request of their AI approved or ordered, while it can be undone: [{ id, number }]. */
+export const undoable = async (id) => unwrap(await supabase.rpc('my_request_undos', { p_ai: id }));
 
 /**
  * Call it right before the change; then give what it returns to setFlash() or toast(). It works out how much time is left when the message shows.
@@ -27,7 +27,7 @@ export function undoOf(done, config, draw) {
   const end = Date.now() + (seconds + 3) * 1000;   // the database waits a little longer, so a click in the last moment still counts
   return () => {
     // their messages wait until then: ask the sender again (with the page closed its own clock does it)
-    if (seconds && done.length) setTimeout(deliver, Math.max(0, end - Date.now()) + 3000);
+    if (seconds && done.length) setTimeout(deliver, (seconds + 6) * 1000);   // from now: several take a while, and the last one waits longest
     const left = Math.min(seconds * 1000, end - Date.now());
     return seconds && done.length && left > 1000 ? { undo: () => undoSteps(done, draw, from), undoFor: left } : {};
   };

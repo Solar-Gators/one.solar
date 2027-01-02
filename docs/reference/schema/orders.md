@@ -151,9 +151,9 @@ Triggers: season_plan_money
 - `import_archive_once(season text, source_file text, sheet text, columns jsonb, rows jsonb, allow_repeat bool)` → uuid · 048:75 · needs `seasons.manage`
 - `import_requests(requests jsonb)` → int · 142:480 · needs `seasons.manage` · Same as 008, except: only an Admin brings orders in as already approved (or ordered, or received). Anyone els…
 - `import_requests_once(requests jsonb, source_file text, allow_repeat bool)` → int · 142:565 · needs `seasons.manage` · Same as 048, plus: the file's name for the history.
-- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 202:218 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
+- `mark_ordered(id uuid, order_date date, order_number text, notes text)` → void · 202:233 · needs `request.order` · Treasurer: Approved -> Ordered. Same as 001, plus the required ticket number (setting) and a History entry wi…
 - `mark_received(id uuid, received_date date, notes text)` → void · 033:84, changed later · needs `request.order` · Received: same as 025, and items that arrive with it are marked as such.
-- `my_request_undos()` → TABLE(id uuid, number text) · 202:130
+- `my_request_undos(ai uuid)` → TABLE(id uuid, number text) · 202:153
 - `order_line_total(quantity numeric, price numeric)` → numeric · 143:19 · One line's cost, exactly as the pages work it out (itemTotal in orders/js/ui.js): double precision, half a ce…
 - `order_waits_for(step text, ledger jsonb)` → text · 194:8
 - `orders_link_subsystem(choice text, subsystem uuid)` → bigint · 146:502 · needs `settings.edit`
@@ -167,7 +167,7 @@ Triggers: season_plan_money
 - `request_steps(season text)` → jsonb · 049:42 · needs `finances.view` / `finances.edit` / `request.order`
 - `requests_waiting()` → jsonb · 172:82
 - `restore_request(id uuid)` → text · 172:1039 · needs `request.order` · Without a message to anyone, as docs/orders.md says: the switch undo_received() uses.
-- `review_request(id uuid, decision text, comment text)` → void · 202:146 · needs `workflow.edit` / `request.review` · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
+- `review_request(id uuid, decision text, comment text)` → void · 202:169 · review_request: same as 013, except who may decide and who is still missing come from approval_standing.
 - `review_request_checked(id uuid, decision text, comment text, expected_updated_at timestamptz)` → void · 172:1325
 - `save_request(id uuid, request jsonb, items jsonb, action text)` → text · 172:365 · save_request: same as 010, plus History entries for submitting / resubmitting.
 - `save_request_once(client_token uuid, request jsonb, items jsonb, action text)` → text · 145:73
@@ -186,12 +186,12 @@ Triggers: season_plan_money
 - `start_planned_season(season text)` → jsonb · 138:479
 - `undo_new_season()` → text · 138:510 · needs `seasons.manage`
 - `undo_received(id uuid)` → int · 149:513 · needs `request.order`
-- `undo_request_step(id uuid)` → text · 202:84 · needs `request.order`
+- `undo_request_step(id uuid)` → text · 202:105 · needs `request.order`
 - `update_item_costs(request_id uuid, items jsonb, reason text)` → int · 149:551 · needs `request.order` · Treasurer: change unit price / shipping after approval (logged). p_items: [{ id, unit_price?, shipping_cost?…
 - `validate_season_accounts(p jsonb)` → void · 191:28
 - `withdraw_request(id uuid)` → void · 172:1256 · The requester: pull a Submitted request back to Draft (e.g. no longer needed, or to change it before anyone r…
 
-## Helpers, only used inside the database (68)
+## Helpers, only used inside the database (69)
 
 - `approval_fallback()` → uuid[] · 117:27
 - `approval_standing(request uuid, plan jsonb)` → jsonb · 117:41
@@ -221,14 +221,15 @@ Triggers: season_plan_money
 - `request_changes_since(id uuid, seen_at timestamptz)` → text[] · 143:38 · The total before a change is worked out the same way, or a change that never happened would show up.
 - `request_is_theirs(r requests)` → bool · 179:7
 - `request_link_key(link text)` → text · 112:46
+- `request_may_decide(r requests)` → void · 202:82 · needs `workflow.edit` / `request.review`
 - `request_name_key(name text)` → text · 112:34
 - `request_owed(id uuid)` → numeric · 172:110
 - `request_part_key(part text, vendor text)` → text · 112:20
 - `request_snapshot(id uuid)` → jsonb · 149:375 · The request and its items as one value, for comparing versions.
 - `request_subsystem(name text, person uuid)` → uuid · 146:444
 - `request_total(request_id uuid)` → numeric · 143:29 · Was: the lines added up, then never rounded.
-- `request_undo_before(id uuid)` → jsonb · 202:47
-- `request_undo_keep(id uuid, what text, before jsonb, approval uuid)` → void · 202:59
+- `request_undo_before(id uuid)` → jsonb · 202:49
+- `request_undo_keep(id uuid, what text, before jsonb, approval uuid)` → void · 202:61
 - `request_undo_print(id uuid)` → text · 202:33
 - `request_undo_seconds()` → int · 202:28
 - `request_visible(id uuid)` → bool · 172:54 · needs `request.review` / `request.order`

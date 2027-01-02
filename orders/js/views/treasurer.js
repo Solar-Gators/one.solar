@@ -485,6 +485,7 @@ function bindBatch(el, box, toOrder, { config, rerender }) {
     if (failed.length) {
       errs.innerHTML = errorBox(Object.assign(new Error(`${done.length} marked as ordered; ${failed.length} couldn't be:`), { details: failed }));
       form.dispatchEvent(new Event('change'));   // the button counts what's left
+      if (done.length) toast(`${done.join(', ')} marked as ordered.`, 'ok', undo());   // those that worked can be undone all the same
       return;
     }
     setFlash(`${done.join(', ')} marked as ordered.`, 'success', null, undo);

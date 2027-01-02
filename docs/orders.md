@@ -156,12 +156,13 @@ Changed your mind? Open a submitted request and click **Withdraw request** to tu
 
 ### Undo after Approve and Mark as Ordered
 
-- **Who:** only the person who just did it. Nobody else, not an Admin either. Somebody whose right to order was taken away in between can't.
+- **Who:** only the person who just did it. Nobody else, not an Admin either. They must still be allowed to: whoever lost the right to approve it, or to order, in between can't.
 - **How long:** 10 seconds. **Admin → Notifications → Undo after Approve and Mark as Ordered** changes it (0 to 60; 0: no Undo, and the messages go at once). The database counts 5 seconds more, so a click at the last moment still arrives.
-- **Not any more** once anything else happened to the request: ordered, received, paid back, cancelled, its items, costs, wording or purchasing step changed, or a second approver said yes. Comments and files don't matter.
+- **Not any more** once anything else happened to the request: ordered, received, paid back, cancelled, its items, costs, wording or purchasing step changed, money came back for it, its competition or season was closed, or a second approver said yes. Comments and files don't matter.
 - **What goes back:** the status, the order's number, day and note, the lines in the history and the amounts in the budget, as if it never happened. Nobody is told.
-- **The messages wait** for that time: email, Teams and push (`send_after` in `notification_outbox`, as "needs your approval" has always waited) and the line in the Inbox (`os_notices.created_at` is when it counts from, and nobody can read it before). Undone, they are cancelled. Otherwise they go by themselves, also when the page was closed: at the next run of the sender, within a few minutes.
-- **Approved or ordered through their own AI** and confirmed on the website: the same wait and the same Undo.
+- **The messages wait** for that time: email, Teams and push (`send_after` in `notification_outbox`, as "needs your approval" has always waited) and the line in the Inbox (`os_notices.created_at` is when it counts from, and nobody can read it before). Undone, they are cancelled. Otherwise they go by themselves, also when the page was closed: at the next run of the sender, within a few minutes (the schedule in `supabase/ops/cron_send_notifications.sql`, every 5 minutes; set up by hand once). What was dropped only because it was ordered for a moment goes out after the Undo.
+- **Approved or ordered through their own AI** and confirmed on the website: the same wait and the same Undo, only for what that yes approved or ordered.
+- **Several ordered at once, and one couldn't be:** the message names those that worked, with Undo for them.
 - The message with **Undo** stays when you go on to another page, for the rest of its time. It says which request it is about.
 - Request changes, Reject and Cancel have no Undo, and their messages go at once.
 

@@ -208,7 +208,7 @@ export async function renderYourAi(el, { config }) {
           const did = await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
           recount();
           // approved or ordered: the same few seconds to undo it as on the request's own page
-          if (yes && undoSeconds(config)) done.push(...await undoable().catch(() => []));
+          if (yes && undoSeconds(config)) done.push(...await undoable(r.id).catch(() => []));
           toast(!yes ? 'Nothing changed.' : r.action === 'ability' ? `${did?.said || 'Done.'} It stays listed under Earlier requests.` : 'Done. The history says your AI prepared it and you confirmed it.', 'ok', undo());
           await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
         } catch (err) {

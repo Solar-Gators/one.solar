@@ -131,7 +131,7 @@ Read: only through functions
 - `my_today()` → jsonb · 167:8 · 103's my_today; new, for each event: asks (whether it wants an answer) and others: the names ev_going (166) g…
 - `my_updates()` → jsonb · 167:102, changed later
 - `my_updates_116()` → jsonb · 116:302, changed later
-- `my_updates_read(ids text[])` → void · 202:260
+- `my_updates_read(ids text[])` → void · 202:275
 - `os_add_comment(kind text, id uuid, body text)` → uuid · 082:64
 - `os_add_picture(picture uuid, path text, file_name text, size bigint, mime text)` → void · 164:197
 - `os_day(at timestamptz)` → date · 114:20

@@ -373,7 +373,7 @@ Read: `(project_id = ANY (( SELECT pm_visible() AS pm_visible)::uuid[]))`
 - `pmx_notify(users uuid[], kind text, item uuid, title text, body text)` → void · 190:184
 - `pmx_num(p text)` → numeric · 051:710
 - `pmx_open()` → void · 051:596
-- `pmx_order_alerts()` → int · 202:281
+- `pmx_order_alerts()` → int · 202:296
 - `pmx_part_used(item uuid, part uuid)` → numeric · 122:33
 - `pmx_patch(p jsonb)` → jsonb · 074:43 · the car is one of the parts of an item a person can set
 - `pmx_person(user uuid)` → text · 159:396
