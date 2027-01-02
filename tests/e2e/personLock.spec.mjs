@@ -1,5 +1,6 @@
 /**
- * Someone else signs in in another tab: pages still open for the first person are cleared and locked, in every app.
+ * Someone else signs in in another tab: pages still open for the first person are cleared and locked, in every app. And when
+ * that person signs out, every page says "You signed out", with a button that comes back to it.
  */
 import { test, expect } from '@playwright/test';
 import { watch, open, signUp, signOut, sql } from './helpers.mjs';
@@ -59,16 +60,46 @@ test('the first person\'s page is cleared and saves nothing; reloading opens it 
   await expect(page.locator('#account')).toContainText('Ana');
   await elsewhere(tab, null);
   await expect(page.locator('#account')).not.toContainText('Ana');
-  // Home, signed out on the page itself: nobody's, so the next person's sign-in in another tab doesn't lock it
+  // Home, signed out on the page itself: it says so. Opened again it's nobody's, so the next person's sign-in doesn't lock it
   await elsewhere(tab, ana);
   await page.goto('about:blank');
   await open(page, '/', '#account .account-link');
   await page.click('#account .account-link');
   await page.locator('#account').getByText('Sign out').click();
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
   await expect(page.locator('body')).not.toContainText('Ana First');
+  await page.reload();
+  await expect(page.locator('#account')).toContainText('Sign in');
   await elsewhere(tab, ben);
   await page.waitForTimeout(500);
   await expect(page.locator('.os-lock')).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test('signed out in another tab: every page is cleared, says so, and Sign in comes back to it', async ({ page, context }) => {
+  test.setTimeout(300000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Ana First', email: 'ana@ufl.edu', password }, ['member', 'admin']);
+  const ana = await kept(page);
+  const tab = await context.newPage();
+  await tab.goto('/shared/assets/apple-touch-icon.png');
+  const left = () => page.evaluate(() => Object.keys(sessionStorage).filter((k) => !/^sg-(fake|orders-fake)/.test(k)));
+  for (const path of ['/', '/inbox/', '/account/#/account', '/people/', '/admin/', '/help/', '/scope-map/', '/vault/', '/orders/#/new', '/finances/', '/sponsors/', '/inventory/', '/projects/',
+    '/events/', '/evals/', '/gatorwire/']) {
+    await elsewhere(tab, ana);
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.locator('body'), path).toContainText(path === '/gatorwire/' ? 'GatorWire' : 'Ana');
+    if (path === '/gatorwire/') await expect(page.locator('.gwt-state'), path).toBeVisible();
+    const here = await page.evaluate(() => location.pathname + location.hash);
+    await tab.evaluate((k) => { localStorage.setItem('onesolar:signed-out-at', String(Date.now())); localStorage.removeItem(k); }, KEY);
+    await expect(page.locator('.os-lock h1'), path).toHaveText('You signed out');
+    expect(await page.evaluate(() => document.body.textContent), path).not.toMatch(/Ana|ana@/);
+    expect(await left(), path).toEqual([]);
+    expect(new URLSearchParams((await page.locator('.os-lock a').getAttribute('href')).split('?')[1]).get('next'), path).toBe(here);
+  }
+  await page.locator('.os-lock a').click();
+  await expect(page.locator('#auth-form')).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -88,7 +119,7 @@ test('signing out, or someone else signing in, clears what this browser lists ab
   await fill();
   await page.click('#account .account-link');
   await page.locator('#account').getByText('Sign out').click();
-  await expect(page.locator('#account')).not.toContainText('Ana First');
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
   expect((await lists()).filter((n) => n !== 'onesolar:apps')).toEqual([]);   // (signed out, Today lists the public apps)
   // Orders' own menu
   await signUp(page, { name: 'Ben Second', email: 'ben@ufl.edu', password }, ['member']);

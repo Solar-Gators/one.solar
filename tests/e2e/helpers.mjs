@@ -185,6 +185,8 @@ export async function signOut(page) {
     if (!(await page.locator('#menu-sign-out').isVisible())) await page.click('#account-btn');
     await page.click('#menu-sign-out', { timeout: 2000 });
   }).toPass({ timeout: 30000 });
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
+  await page.locator('.os-lock a').click();
   await expect(page.locator('#auth-form')).toBeVisible();
 }
 
