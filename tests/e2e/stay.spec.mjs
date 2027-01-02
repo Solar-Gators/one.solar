@@ -210,7 +210,8 @@ test('Ordering several at once: the ones that worked are unticked when one could
   await signUp(page, { name: 'Tia Treasurer', email: 'stay-batch@ufl.edu', password }, ['treasurer']);
   await request(page, 'SG27-711', 'Bolts', 'Approved');
   await request(page, 'SG27-712', 'Nuts', 'Approved');
-  await open(page, '/orders/#/treasurer', '#batch-open');
+  await open(page, '/orders/#/treasurer', '#to-order .head-more > summary');
+  await page.click('#to-order .head-more > summary');
   await page.click('#batch-open');
   const pick = (no) => page.locator(`[name="pick"][data-number="${no}"]`);
   await pick('SG27-711').check();
@@ -232,7 +233,8 @@ test('Ordering several at once: the vendor\'s box ticks only theirs, the total a
     await sql(page, `delete from request_items where request_id = (select id from requests where request_number = '${no}')`);
     await sql(page, `insert into request_items (request_id, item_name, vendor, quantity, unit_price) select id, '${title}', '${vendor}', 1, ${price} from requests where request_number = '${no}'`);
   }
-  await open(page, '/orders/#/treasurer', '#batch-open');
+  await open(page, '/orders/#/treasurer', '#to-order .head-more > summary');
+  await page.click('#to-order .head-more > summary');
   await page.click('#batch-open');
   const group = (name) => page.locator('#batch fieldset', { hasText: name });
   const total = page.locator('#batch-total');

@@ -260,7 +260,8 @@ test('Several purchases at once: the next step, the category and who for, left o
   const before = await steps();
 
   // all of them to the next step: in the Queue
-  await open(page, '/orders/#/treasurer', '[data-all-next]');
+  await open(page, '/orders/#/treasurer', '#to-order .head-more > summary');
+  await page.click('#to-order .head-more > summary');
   await page.getByRole('button', { name: 'Mark both sent' }).click();
   await expect.poll(async () => (await steps()).map((x) => x.s)).toEqual(['sent', 'dept_approved', 'sent']);
   await page.locator('.os-toast', { hasText: '2 purchases: Request sent.' }).locator('.os-toast-undo').click();

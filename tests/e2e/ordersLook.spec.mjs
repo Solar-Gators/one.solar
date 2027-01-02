@@ -385,13 +385,13 @@ test('day-05: every order is in the list of what it waits for, with one button f
   await expect(line(page, 'Bearings').getByRole('button', { name: 'Note: Quote 8812' })).toHaveClass(/has-note/);
   await expect(line(page, 'Telemetry').locator('.oj-note')).not.toHaveClass(/has-note/);
 
-  const several = page.getByRole('button', { name: 'Bought several in one checkout?' });
+  const several = { click: async () => { await page.click('#to-order .head-more > summary'); await page.getByRole('button', { name: 'Bought several in one checkout…' }).click(); } };
   await expect(page.locator('#batch')).toBeHidden();
   await several.click();
   await expect(page.locator('#batch')).toBeVisible();
-  await expect(several).toHaveAttribute('aria-expanded', 'true');
   await shot(page, 'day-05-several', { dark: false });
   await several.click();
+  await expect(page.locator('#batch')).toBeHidden();
 
   await card(page).getByRole('link', { name: 'Open to order SG27-814' }).click();
   await expect(page.locator('aside.peek #order-form')).toBeVisible();

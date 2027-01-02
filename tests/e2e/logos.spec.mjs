@@ -101,7 +101,8 @@ test('the Admin list, the window with Undo, many at once, and the tiles on every
   await expect(win.locator('.logo-by')).toContainText('From the first set by Ada Logos');
   await page.keyboard.press('Escape');
   await expect(win).toHaveCount(0);
-  await open(page, '/orders/#/treasurer', '#batch-open');
+  await open(page, '/orders/#/treasurer', '#to-order .head-more > summary');
+  await page.locator('#to-order .head-more > summary').click();
   await page.locator('#batch-open').click();
   await expect(page.locator('#batch legend .is-logo')).not.toHaveCount(0);
 
