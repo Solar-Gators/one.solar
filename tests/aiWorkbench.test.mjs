@@ -447,6 +447,17 @@ await test('accepting, moving to another Space, deleting and putting back', asyn
   assert.equal((await row(inReview.key)).category, 'doing');
   await t.confirm(lea);
   assert.deepEqual([(await row(inReview.key)).category, (await row(inReview.key)).accepted_by], ['done', lea]);
+  // Undo would take the acceptance back, and that needs a yes
+  await t.refused(/also accepted .*nothing was undone/, lea, 'workbench_undo_move', { item: inReview.key });
+  assert.deepEqual([(await row(inReview.key)).category, (await row(inReview.key)).accepted_by], ['done', lea]);
+  // a rule moves it on after Done: that is the reason given
+  const ruled = await make(pack.id, 'Goes on', { owner_id: mel });
+  await db.query(`update pm_items i set status_id = s.id, category = s.category from pm_statuses s join pm_types y on y.workflow_id = s.workflow_id where i.id = $1 and y.id = i.type_id and s.name = 'In Review'`, [ruled.id]);
+  const step = async (name) => (await one(`select s.id from pm_statuses s join pm_types y on y.workflow_id = s.workflow_id join pm_items i on i.type_id = y.id where i.id = $1 and s.name = $2`, [ruled.id, name])).id;
+  const rule = await by(admin, 'pm_save_automation', pack.id, null, { name: 'After done', trigger: 'status', trigger_config: { to: await step('Done') }, actions: [{ type: 'set_status', status: await step('In Progress') }] });
+  await t.refused(/A rule of this Space moves .* on to "In Progress"/, lea, 'workbench_accept', { item: ruled.key });
+  assert.equal((await row(ruled.key)).category, 'doing');
+  await by(admin, 'pm_delete_automation', rule.id);
   await by(admin, 'pm_quick_move', i.id, 'done', { comment: '' });
   await t.refused(plain, mel, 'workbench_accept', { item: i.key });
   await t.does(lea, 'workbench_accept', { item: i.key });

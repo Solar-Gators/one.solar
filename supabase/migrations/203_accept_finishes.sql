@@ -6,6 +6,7 @@ select public.migration_begin(203);
 /**
  * Finish and accept, as one. p_transition: the move to take (empty: the one "Done" takes). p: as for pm_transition.
  * A move that waits for somebody else's approval only asks for it. The history has both; the owner gets one message, the acceptance.
+ * can_undo in the answer: this press moved it, so pm_undo_move takes it back (not when somebody else was first).
  */
 create or replace function public.pm_accept_done(p_item uuid, p_transition uuid, p jsonb)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
@@ -44,11 +45,15 @@ begin
     r := to_jsonb(n);
   end if;
   perform pmx_keep_move(o, v_last, false);
-  return r;
+  return r || jsonb_build_object('can_undo', exists (select 1 from pm_last_moves where item_id = p_item and user_id = auth.uid()
+    and event_id = (select max(id) from pm_events where item_id = p_item and kind = 'status')));
 end;
 $$;
 
-/** Undo (151). An acceptance made in the same press goes too: it has the very moment of the move. Any other acceptance stays. */
+/**
+ * Undo (151). An acceptance made in the same press goes too: it has the very moment of the move. Any other acceptance stays. A request
+ * for approval that the move had settled waits again.
+ */
 create or replace function public.pm_undo_move(p_item uuid)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -57,8 +62,9 @@ declare
   e     pm_events;
   w     pm_last_moves;
   s     pm_statuses;
+  a     pm_approvals;
   v_acc boolean;
-  v_got boolean;
+  v_got uuid[];
 begin
   select * into o from pm_items where id = p_item for update;
   if o.id is null then raise exception 'That item doesn''t exist.'; end if;
@@ -85,13 +91,27 @@ begin
   -- what that move told people, if they haven't read it (it was written at the same moment)
   delete from pm_notifications where created_at = e.created_at and read_at is null
     and ((item_id = p_item and (kind = 'status' or v_acc and kind = 'review')) or (kind = 'dependency' and item_id in (select to_item from pm_deps where from_item = p_item)));
+  update notification_outbox set status = 'cancelled', error = 'Not sent: it was undone.'
+  where created_at = e.created_at and status = 'pending' and payload ->> 'kind' = 'dependency' and payload ->> 'item_id' in (select to_item::text from pm_deps where from_item = p_item);
   if v_acc then   -- messages that wait don't go out; whoever read it or got it already hears that it was taken back
     update notification_outbox set status = 'cancelled', error = 'Not sent: it was undone.'
     where created_at = e.created_at and status = 'pending' and payload ->> 'item_id' = p_item::text and payload ->> 'kind' in ('review', 'status');
-    v_got := exists (select 1 from pm_notifications where created_at = e.created_at and item_id = p_item and kind = 'review')
-      or exists (select 1 from notification_outbox where created_at = e.created_at and status <> 'cancelled' and payload ->> 'item_id' = p_item::text and payload ->> 'kind' = 'review');
-    if v_got then
-      perform pmx_notify(array[o.owner_id], 'review', p_item, 'Acceptance withdrawn: ' || o.title, coalesce(my_display_name(), 'Someone') || ' withdrew the acceptance of ' || o.key || '.');
+    select array_agg(x.u) into v_got from (   -- it may be somebody else's item by now
+      select user_id as u from pm_notifications where created_at = e.created_at and item_id = p_item and kind = 'review'
+      union select recipient_id from notification_outbox where created_at = e.created_at and status <> 'cancelled' and payload ->> 'item_id' = p_item::text and payload ->> 'kind' = 'review') x;
+    if v_got is not null then
+      perform pmx_notify(v_got, 'review', p_item, 'Acceptance withdrawn: ' || o.title, coalesce(my_display_name(), 'Someone') || ' withdrew the acceptance of ' || o.key || '.');
+    end if;
+  end if;
+  select * into a from pm_approvals where item_id = p_item and status = 'cancelled' and decided_at = e.created_at order by requested_at desc limit 1;
+  if a.id is not null and not exists (select 1 from pm_approvals where item_id = p_item and status = 'pending') then
+    if exists (select 1 from pm_transitions t where t.id = a.transition_id and (t.from_status is null or t.from_status = o.status_id))
+       and coalesce('transition' = any(pmx_caps_for(o.project_id, a.requested_by)), false) then
+      update pm_approvals set status = 'pending', note = '', decided_by = null, decided_at = null where id = a.id;
+      perform pmx_log(o.project_id, p_item, 'approval', 'The request for approval waits again: "' || (select name from pm_transitions where id = a.transition_id) || '"', jsonb_build_object('approval', a.id));
+    else   -- the workflow or what they may do there changed since
+      delete from pm_notifications where item_id = p_item and kind = 'review' and read_at is null and title like 'Needs your approval: %';
+      perform pmx_notify(array[a.requested_by], 'review', p_item, 'Your request no longer waits: ' || o.title, o.key || ' is back in "' || s.name || '". If it still needs an approval, ask again.');
     end if;
   end if;
   return to_jsonb(o);
@@ -143,11 +163,29 @@ begin
   select * into i from pm_items where id = ai_item(a ->> 'item');
   if coalesce((a ->> 'accepted')::boolean, true) and i.category <> 'done' then
     r := pm_accept_done(i.id, null, '{}');
-    if r ->> 'accepted_at' is null then raise exception '% needs somebody else''s approval first, so nothing was changed.', i.key; end if;
+    if (r -> 'pending') is not distinct from 'true'::jsonb then raise exception '% needs somebody else''s approval first, so nothing was changed.', i.key; end if;
+    if r ->> 'accepted_at' is null then
+      raise exception 'A rule of this Space moves % on to "%" once it is done, so it can''t be accepted in one step, and nothing was changed.', i.key, ai_work_status((r ->> 'status_id')::uuid);
+    end if;
   else
     perform pm_accept(i.id, coalesce((a ->> 'accepted')::boolean, true));
   end if;
   return '{}';
+end;
+$$;
+
+/** Taking an acceptance back needs the person's yes (workbench_accept), so Undo by an AI stops there. */
+create or replace function public.aix_workbench_undo_move(a jsonb)
+returns jsonb language plpgsql set search_path = public, pg_temp
+as $$
+declare v_id uuid := ai_item(a ->> 'item'); v_acc timestamptz := (select accepted_at from pm_items where id = v_id); v jsonb;
+begin
+  perform ai_team_only();
+  v := pm_undo_move(v_id);
+  if v_acc is not null and v ->> 'accepted_at' is null then   -- raised after it, so the whole Undo is off
+    raise exception 'That move also accepted %, so nothing was undone. The person can undo it on the website, or workbench_accept with "accepted": false prepares taking the acceptance back, which they confirm.', v ->> 'key';
+  end if;
+  return jsonb_build_object('done', (v ->> 'key') || ' is back in "' || ai_work_status((v ->> 'status_id')::uuid) || '".');
 end;
 $$;
 revoke execute on function public.ai_work_in_review(pm_items), public.aix_workbench_accept_shows(jsonb), public.aix_workbench_accept(jsonb) from public, anon;

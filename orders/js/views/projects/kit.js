@@ -624,7 +624,7 @@ export async function runMove(b, cfg, item, tr, accept = null) {
   const send = (extra = {}) => pm[accept ? 'acceptDone' : 'transition'](item.id, tr.id, { version: item.version, ...extra });
   const finish = (res) => {
     if (res?.pending) toast(`Asked for approval to move ${item.key} to "${to.name}". It moves when someone approves.`);
-    else toast(`${item.key} is ${accept && res?.accepted_at ? 'done and accepted' : `now "${cfg.statusById.get(res?.status_id)?.name || to.name}"`}.`, 'ok', { undo: accept && res?.accepted_at ? accept.undo : null });
+    else toast(`${item.key} is ${accept && res?.accepted_at ? 'done and accepted' : `now "${cfg.statusById.get(res?.status_id)?.name || to.name}"`}.`, 'ok', { undo: accept && res?.accepted_at && res.can_undo ? accept.undo : null });   // not when somebody else was first
     return res;
   };
   // Nothing to ask: no form for this move, no comment needed, and what it requires is already filled in.

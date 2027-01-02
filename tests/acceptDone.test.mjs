@@ -320,4 +320,71 @@ await test('archived, or not there: as ever', async () => {
   await refused(/doesn't exist/, accept(lea, randomUUID()));
 });
 
+await test('read by whoever had it then: they hear that it was taken back, not its new owner', async () => {
+  const id = await inReview();
+  await accept(lea, id);
+  await db.query('update pm_notifications set read_at = now() where user_id = $1 and item_id = $2', [mel, id]);
+  await by(lou, 'pm_update_item', id, (await row(id)).version, { owner_id: sam });
+  await by(lea, 'pm_undo_move', id);
+  const back = async (who) => (await told(who, id)).filter((m) => /withdrawn/.test(m.title)).length;
+  assert.deepEqual([await back(mel), await back(sam)], [1, 0]);
+});
+
+await test('"Ready to start" by email, Teams or push does not go out after an Undo, also of a move that accepted nothing', async () => {
+  const on = { email: true, teams: true, push: false };
+  await db.query(`insert into app_settings (key, value) values ('notifications', $1) on conflict (key) do update set value = excluded.value`, [{ enabled: true, approvalDelayMinutes: 0, events: { project_update: on } }]);
+  await db.query(`update profiles set notify_email = true, notify_teams = true where id = $1`, [sam]);
+  for (const press of [(id) => accept(lea, id), (id) => by(lea, 'pm_quick_move', id, 'done', {})]) {
+    const top = await inReview(), next = (await by(lea, 'pm_create_item', randomUUID(), { project_id: S, type_id: type.id, title: 'After it', owner_id: sam })).id;
+    await by(lea, 'pm_link', { from: top, to: next });
+    await clear();
+    await press(top);
+    const out = async () => (await all(`select status from notification_outbox where recipient_id = $1 and payload ->> 'kind' = 'dependency' and payload ->> 'item_id' = $2`, [sam, next])).map((m) => m.status);
+    assert.deepEqual(await out(), ['pending', 'pending']);
+    await by(lea, 'pm_undo_move', top);
+    assert.deepEqual(await out(), ['cancelled', 'cancelled']);
+  }
+  await db.exec(`delete from app_settings where key = 'notifications'; delete from notification_outbox`);
+});
+
+await test('a request for approval that the press settled waits again after an Undo, and can be approved', async () => {
+  const set = (what) => db.exec(`update pm_transitions set ${what} where workflow_id = '${type.workflow_id}' and to_status = '${done}'`);
+  await set('require_approval = true');
+  const asked = (id) => all('select status, decided_at, note from pm_approvals where item_id = $1', [id]);
+  const needs = async (id) => (await told(lou, id)).concat(await told(lea, id)).filter((m) => /^Needs your approval/.test(m.title)).length;
+  const id = await inReview();
+  assert.equal((await by(mel, 'pm_transition', id, finish, {})).pending, true);
+  assert.ok(await needs(id) > 0);
+  await accept(lea, id);
+  assert.equal((await asked(id))[0].status, 'cancelled');
+  await by(lea, 'pm_undo_move', id);
+  assert.deepEqual(await asked(id), [{ status: 'pending', decided_at: null, note: '' }]);
+  assert.ok(await needs(id) > 0);
+  await by(lou, 'pm_decide_approval', (await one('select id from pm_approvals where item_id = $1', [id])).id, true, '');
+  assert.equal((await row(id)).step, 'Done');
+  // who asked may not move work there any more: the request stays off, nobody is asked to approve it, and they are told
+  const lost = await inReview({ owner_id: lea });
+  await by(sam, 'pm_transition', lost, finish, {});
+  await accept(lou, lost);
+  const viewer = (await one(`select id from pm_roles where project_id = $1 and key = 'viewer'`, [S])).id;
+  await db.query('update pm_members set role_id = $1 where user_id = $2', [viewer, sam]);
+  await by(lou, 'pm_undo_move', lost);
+  assert.equal((await asked(lost))[0].status, 'cancelled');
+  assert.equal(await needs(lost), 0);
+  assert.deepEqual((await told(sam, lost)).map((m) => m.title), ['Your request no longer waits: Vent path drawing']);
+  await db.query('update pm_members set role_id = $1 where user_id = $2', [worker, sam]);
+  await set('require_approval = false');
+});
+
+await test('Undo is offered exactly when it works: not to whoever was second', async () => {
+  const id = await inReview();
+  assert.equal((await accept(lea, id)).can_undo, true);
+  assert.ok(!(await accept(lou, id)).can_undo);
+  await refused(/can't be undone/, by(lou, 'pm_undo_move', id));
+  const plain = await inReview();
+  await by(mel, 'pm_transition', plain, finish, {});
+  assert.ok(!(await accept(lea, plain)).can_undo, 'finished by somebody else, only accepted');
+  await refused(/can't be undone/, by(lea, 'pm_undo_move', plain));
+});
+
 console.log(`\n${passed} passed`);

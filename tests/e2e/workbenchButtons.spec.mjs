@@ -177,6 +177,14 @@ test('in review: Accept finishes and accepts in one press, Undo takes both back,
     await expect(page.locator(`${root} .pm-accept`)).toHaveCount(0);
     expect(await now('Seat bracket')).toEqual({ step: 'In Review', accepted: false });
   }
+  // somebody else accepts it while this page is open: pressing Accept says so, without an Undo that would be refused
+  await open(page, `/projects/#/projects/item/${keys['Seat bracket']}`, '.pm-top');
+  await expect(page.locator('#app .pm-top').getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
+  await at(page, 'Seat bracket', 'Done');
+  await sql(page, `update pm_items set accepted_at = now() where title = $1`, ['Seat bracket']);
+  await page.locator('#app .pm-top').getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(page.locator('.os-toast').last()).toContainText('is done and accepted.');
+  await expect(page.locator('.os-toast').last().locator('.os-toast-undo')).toHaveCount(0);
   await open(page, `/projects/#/projects/item/${keys['Nose mount']}`, '.pm-top');
   await page.locator('.pm-send-back').click();
   await expect(page.locator('.pm-top [data-move-to]')).toHaveCount(1);
