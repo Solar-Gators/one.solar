@@ -1,14 +1,11 @@
 /** App bootstrap: connect to Supabase, load settings + the signed-in user, start the router. */
 import { isConfigured, supabase } from './supabase.js';
-import { api, setNotificationsOn } from './api.js';
+import { api } from './api.js';
 import { auth } from './auth.js';
 import { clearLinkErrorFromHash } from './emailLink.js';
 import { startRouter, fetchAhead } from './router.js';
 import { APP, APPS, homePath } from './appMode.js';
-import { setLedgerSettings } from './ledger.js';
-import { setGiftTypes } from './sponsorMeans.js';
-import { setSeasonStart } from './financeMath.js';
-import { useLimits } from '../../shared/limits.js';
+import { takeSettings } from './config.js';
 import { mountAppSwitcher } from '../../shared/app-switcher.js';
 import { mountFrame, updateCrumbs } from '../../shared/frame.js';
 import { followMainAction } from '../../shared/main-action.js';
@@ -35,7 +32,7 @@ import { signedOutOnPurpose } from '../../shared/drafts.js';
 import { maySignOut } from '../../shared/forget.js';
 import { unsaved, unsavedKept, askLeave, releaseGuard } from './leaveGuard.js';
 import { rejoinedFlag } from './access.js';
-import { STATUS, STATUSES, EDITABLE_STATUSES, esc, setCurrentSeason, setAppearance, fitTables, adminSideNav } from './ui.js';
+import { STATUS, esc, fitTables, adminSideNav } from './ui.js';
 import { showBanner } from '../../shared/banner.js';
 import { loadError } from './tryAgain.js';
 
@@ -54,40 +51,8 @@ async function reloadConfig() {
 }
 
 function useSettings(settings) {
-  Object.assign(config, {
-    teamName: 'Solar Gators',
-    season: '',
-    requestIdPrefix: 'SG',
-    allowedEmailDomains: [],
-    subsystems: [],
-    priorities: [],
-    defaultPriority: '',
-    ...settings.general,
-    ...settings.form,
-    statuses: STATUSES,
-    editableStatuses: EDITABLE_STATUSES,
-    lists: settings.lists || {}, // Admin → Orders → Lists, layout & Excel
-    appearance: settings.appearance || {}, // Admin → one.solar → Logo & accent, Banner & messages; Orders → Statuses & colors
-    layout: settings.layout || {}, // Admin → Request page
-    exports: settings.exports || {}, // Admin → Orders → Lists, layout & Excel
-    workflow: settings.workflow || {}, // Admin → Workflow (rules, budgets)
-    notifications: settings.notifications || {}, // Admin → Notifications
-    sponsors: settings.sponsors || {}, // Sponsors board: stages, kinds, income sheet
-    limits: settings.limits || {}, // when a warning shows, changed in each app's settings (192)
-    ledger: settings.ledger || {}, // Finances: purchasing steps, category notes (migration 025)
-    homeScreen: settings.onesolar || {}, // Edit home screen: the cards' own names
-    firstWeek: settings.first_week || {}, // Admin → Roles & permissions: each role's first week (firstWeek.js)
-    accounts: settings.accounts || {}, // New season, last step: what is handed over outside one.solar
-    aiSteps: settings.ai_steps || {}, // Admin → AI access: how to connect each AI (ai/guides.js)
-  });
-  setLedgerSettings(config.ledger);
-  setGiftTypes(config.sponsors.gifts);
-  if (settings.limits) useLimits(settings.limits);
-  setCurrentSeason(config.season);
-  setSeasonStart(config.season, config.seasonStarted);
-  setNotificationsOn(config.notifications.enabled);
+  takeSettings(config, settings);
   startPush(supabase, auth.user?.id);
-  setAppearance(config.appearance, { defaultPriority: config.defaultPriority });
   if (auth.signedIn && !auth.isGuest && Number(config.schemaVersion) >= 170) startPageLogos(auth.user.id);
   applyBranding();
 }
@@ -381,8 +346,10 @@ async function main() {
 
   // Signed in already: the page's own code can come while that is being checked.
   supabase.auth.getSession().then(({ data }) => data.session && fetchAhead(location.hash)).catch(() => {});
+  let beside = null;
   try {
     let lastUser = null;
+    beside = APP !== 'signin' && import('./peek.js').catch(() => null);   // with the questions about the person, so nobody waits for it
     const settings = await auth.init(async (event) => {
       if (event === 'SIGNED_IN' && goNext()) return;
       const expired = event === 'SIGNED_OUT' && !signedOutOnPurpose();
@@ -422,7 +389,9 @@ async function main() {
   // Going to another page closes the menus. The same page drawn again, or for the first time, leaves one that was just opened.
   let drawn = '';
   const leaving = () => { const was = drawn; drawn = location.hash; if (was && was !== drawn) closeMenus(); };
+  const peek = await beside;
   const render = startRouter({ config, reloadConfig }, { onRender: () => (nameTab(), showWayBack(), auth.signedIn && arriveAtSpot(app), leaving(), updateChrome(), dropAhead(), frame(), updateCrumbs(), mainButton(), createFromLink(), refreshNavCounts(), refreshDiagnosticsBadge()) });
+  peek?.bindPeekLists(app, { config, rerender: render });   // a request or a part in a list opens beside it (without this code: its own page)
 }
 
 main();

@@ -175,9 +175,9 @@ changes go through a PR. Keep that file up to date when you learn something the 
   one off), on the right search and one **View ▾** button with the rest ([`orders/js/listBar.js`](orders/js/listBar.js)). It is on Orders → Requests and Archive,
   Finances → Purchases, Sponsors and Events → All events (Projects keeps its own filter bar with saved views). Most
   lists remember their filters in this browser; Inventory → Items keeps them in the address, so a filtered list can be shared.
-- **Peek.** On Orders → Requests, the Queue (To approve, To order) and Inventory → Items, a click on a row opens it in a panel beside the list
+- **Peek.** Wherever a request or a part stands in a list, in every app, Today and the Inbox too, a click on it opens it in a panel beside the list
   ([`orders/js/peek.js`](orders/js/peek.js)): ↑ / ↓ go to the previous / next row, Esc closes, "Open full page" goes to
-  it. Ctrl / ⌘ / Shift-click, Enter on a picked row, and phones still open the full page.
+  it. Ctrl / ⌘ / Shift-click and phones still open the full page. People, events, sponsors and evaluations open their own page.
 - **"How this works".** Pages lead with one short line; longer explanations sit behind a **ⓘ How this works** line
   that opens on click and remembers, in this browser, whether it was left open ([`shared/help.js`](shared/help.js),
   `howItWorks(html, { id })`; in the Orders family `about(html)` from `ui.js`). Nothing is removed, just folded.
@@ -223,7 +223,7 @@ block to `my_inbox` in a new migration (tests: `tests/inbox.test.mjs`, `tests/e2
 **For everyone.** ☆ on a card makes it a favourite: favourites go to the top (kept in that browser). With seven or
 more cards there's a search box (**/** jumps to it, **Enter** opens the first match; **Ctrl + K** searches everything).
 
-**✎ Edit home screen** (admins with **Customize lists & appearance**), with no code:
+**Admin → Home screen** (admins with **Customize lists & appearance**) opens it ready to change, with no code:
 - **+ Add a link**: a card for any other site (`https://…`), a shared drive folder, or a new app's folder (`parts/`),
   with its own name, icon, description and section.
 - **Move cards**: drag them, within or between sections, or use ↑ ↓ on each card.

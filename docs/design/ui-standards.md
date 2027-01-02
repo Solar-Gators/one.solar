@@ -57,7 +57,7 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   ("View: only mine, 2 filters"), so nothing changes the page unseen. `listBar()` in [`listBar.js`](../../orders/js/listBar.js), or
   `workBar()` in Workbench; both draw it with [`viewBar.js`](../../orders/js/viewBar.js).
   A button that filters in one press is `quickButton()` from there, in every app: framed, with a dark frame when it is on.
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
+- A click on a request or a part in any list opens it in the side panel, without a line of code (`bindPeekLists`); other rows: `bindPeek`, both in [`peek.js`](../../orders/js/peek.js); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in
