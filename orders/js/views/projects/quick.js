@@ -7,7 +7,8 @@
 import { esc } from '../../ui.js';
 import { pm } from '../../projects/api.js';
 import { newId } from '../../projects/core.js';
-import { loadConfig, smartDefaults, unclaimed, createItemDialog, toast, refused, can } from './kit.js';
+import { createItemDialog } from './newItem.js';
+import { loadConfig, smartDefaults, unclaimed, toast, refused, can } from './kit.js';
 
 /**
  * The one-line form. ctx: what the new item gets from where it's added ({ project_id, status_id, parent_id,
