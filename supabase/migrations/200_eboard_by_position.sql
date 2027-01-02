@@ -10,18 +10,34 @@ select public.migration_begin(200);
 --     profile_roles.auto: this row came along with a position. It is never shown, compared or written down beside it.
 --   * Whoever had the E-board without a ticked position keeps it, until somebody takes it away (People → Edit).
 --   * Chief Engineers are on the E-board now, but have their own evaluation: an E-board that only comes from Chief Engineer
---     doesn't count in evaluations (profile_roles.in_evals), in running ones neither.
+--     doesn't count in evaluations (profile_roles.in_evals), in running ones neither, and gives nothing about them: no evals.*
+--     permission (role_gives). Which position that is, is kept in roles.eboard_evals.
 --   * Who may edit roles and permissions may tick. Nobody is told anything by this update.
 
 -- ---- What is kept ------------------------------------------------------------
 alter table public.roles add column if not exists in_eboard boolean not null default false;
+alter table public.roles add column if not exists eboard_evals boolean not null default true;
 alter table public.profile_roles add column if not exists auto boolean not null default false;
 alter table public.profile_roles add column if not exists in_evals boolean not null default true;
 comment on column public.roles.in_eboard is 'Whoever has this position is on the E-board';
+comment on column public.roles.eboard_evals is 'False: being on the E-board through this position counts for nothing in evaluations (Chief Engineer). After a change: eboard_settle for who has it';
 comment on column public.profile_roles.auto is 'The E-board that came along with a position (200)';
 comment on column public.profile_roles.in_evals is 'False: this role doesn''t count in evaluations (the E-board of somebody who is only Chief Engineer)';
+update public.roles set eboard_evals = false where key = eval_seed_key('ce');
 
-/** Make one person's E-board row right. The lock lets two changes to the same person go one after the other. */
+/**
+ * Does this permission count? Not one about evaluations that only comes from the E-board of a Chief Engineer: they could change
+ * who reads and writes the evaluations of the E-board. p_all: profile_roles.in_evals or not auto (by hand it gives everything),
+ * or roles.eboard_evals for a position.
+ * Everything that asks what somebody may do asks this; the pages have the same line in shared/positions.js. (No "set", so that
+ * it costs nothing.)
+ */
+create or replace function public.role_gives(p_all boolean, p_permission text)
+returns boolean
+language sql immutable parallel safe
+as $$ select p_all or p_permission not like 'evals.%' $$;
+
+/** Make one person's E-board row right. One given by hand stays that as long as no position brings all of it. The lock lets two changes to the same person go one after the other. */
 create or replace function public.eboard_settle(p_user uuid)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -29,14 +45,15 @@ as $$
 declare v_on boolean; v_evals boolean;
 begin
   perform 1 from profiles where id = p_user for no key update;
-  select count(*) > 0, coalesce(bool_or(r.key is distinct from eval_seed_key('ce')), false) into v_on, v_evals
+  select count(*) > 0, coalesce(bool_or(r.eboard_evals), false) into v_on, v_evals
   from profile_roles q join roles r on r.key = q.role and r.in_eboard where q.user_id = p_user;
   if v_on then
     insert into profile_roles (user_id, role, auto, in_evals) select p_user, key, true, v_evals from roles where key = 'eboard'
-    on conflict (user_id, role) do update set auto = true, in_evals = excluded.in_evals
-    where not profile_roles.auto or profile_roles.in_evals <> excluded.in_evals;
+    on conflict (user_id, role) do update set auto = profile_roles.auto or excluded.in_evals, in_evals = excluded.in_evals
+    where profile_roles.in_evals <> excluded.in_evals or (excluded.in_evals and not profile_roles.auto);
   else
     delete from profile_roles where user_id = p_user and role = 'eboard' and auto;
+    update profile_roles set in_evals = true where user_id = p_user and role = 'eboard' and not in_evals;
   end if;
 end;
 $$;
@@ -71,9 +88,11 @@ as $$
 begin
   if auth.uid() is not null then perform ai_team_only(); end if;
   if not 'eboard' = any(coalesce(p_roles, '{}')) or not exists (select 1 from roles where key = 'eboard') then return p_roles; end if;
-  if exists (select 1 from roles where in_eboard and key = any(p_roles)) then return array_remove(p_roles, 'eboard'); end if;
+  if exists (select 1 from roles where in_eboard and eboard_evals and key = any(p_roles)) then return array_remove(p_roles, 'eboard'); end if;
   if exists (select 1 from profile_roles where user_id = p_user and role = 'eboard' and not auto) then return p_roles; end if;
-  if exists (select 1 from profile_roles where user_id = p_user and role = 'eboard') then return array_remove(p_roles, 'eboard'); end if;   -- it goes with the position
+  if exists (select 1 from profile_roles where user_id = p_user and role = 'eboard') or exists (select 1 from roles where in_eboard and key = any(p_roles)) then
+    return array_remove(p_roles, 'eboard');   -- it goes with the position
+  end if;
   raise exception 'The E-board goes with a position. Give them one that is part of it.';
 end;
 $$;
@@ -83,21 +102,23 @@ create or replace function public.eboard_hidden(p_roles jsonb)
 returns jsonb
 language sql stable set search_path = public, pg_temp
 as $$
-  select case when exists (select 1 from roles where in_eboard and p_roles ? key) then p_roles - 'eboard' else p_roles end;
+  select case when exists (select 1 from roles where in_eboard and eboard_evals and p_roles ? key) then p_roles - 'eboard' else p_roles end;
 $$;
 
 -- ---- The tick ----------------------------------------------------------------
-/** Who would join (or leave) the E-board if this position's tick is set (or taken off). */
+/** Who would join (or leave) the E-board if this position's tick is set (or taken off): also a Chief Engineer who gets, or loses, the part about evaluations. */
 create or replace function public.eboard_would(p_role text, p_on boolean)
 returns uuid[]
 language plpgsql stable set search_path = public, pg_temp
 as $$
+declare v_evals boolean := (select eboard_evals from roles where key = p_role);
 begin
   if p_role in ('member', 'guest', 'alumni', 'eboard') then raise exception 'That isn''t a position on the E-board.'; end if;
   if not exists (select 1 from roles where key = p_role) then raise exception 'Unknown role "%".', p_role; end if;
   return array(select h.user_id from profile_roles h where h.role = p_role and case when p_on
-      then not exists (select 1 from profile_roles e where e.user_id = h.user_id and e.role = 'eboard')
-      else not exists (select 1 from profile_roles q join roles r on r.key = q.role and r.in_eboard where q.user_id = h.user_id and q.role <> p_role) end
+      then not exists (select 1 from profile_roles e where e.user_id = h.user_id and e.role = 'eboard' and (e.in_evals or not e.auto or not v_evals))
+      else exists (select 1 from profile_roles e where e.user_id = h.user_id and e.role = 'eboard' and e.auto)
+        and not exists (select 1 from profile_roles q join roles r on r.key = q.role and r.in_eboard where q.user_id = h.user_id and q.role <> p_role and (r.eboard_evals or not v_evals)) end
     order by h.user_id);
 end;
 $$;
@@ -144,6 +165,8 @@ end;
 $$;
 
 revoke execute on function public.eboard_settle(uuid), public.eboard_follows(), public.eboard_record(), public.eboard_hidden(jsonb) from public, anon, authenticated;
+revoke execute on function public.role_gives(boolean, text) from public, anon;
+grant execute on function public.role_gives(boolean, text) to authenticated;
 revoke execute on function public.eboard_given(uuid, text[]), public.eboard_would(text, boolean), public.set_role_eboard(text, boolean, uuid[]) from public, anon;
 grant execute on function public.eboard_given(uuid, text[]), public.eboard_would(text, boolean), public.set_role_eboard(text, boolean, uuid[]) to authenticated;
 
@@ -177,7 +200,7 @@ create or replace function public.role_permission_list(p_role text)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   select coalesce(array_agg(distinct permission order by permission), '{}') from role_permissions
-  where role = p_role or (role = 'eboard' and exists (select 1 from roles where key = p_role and in_eboard));
+  where role = p_role or (role = 'eboard' and exists (select 1 from roles r where r.key = p_role and r.in_eboard and role_gives(r.eboard_evals, permission)));
 $function$;
 
 create or replace function public.role_is_privileged(p_role text)
@@ -196,7 +219,7 @@ create or replace function public.ai_roles_allow(p_roles text[])
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$ select coalesce(jsonb_agg(p order by p), '[]') from (select distinct permission as p from role_permissions where role = any(p_roles) or role = 'member'
-  or (role = 'eboard' and exists (select 1 from roles where key = any(p_roles) and in_eboard))) x $function$;
+  or (role = 'eboard' and exists (select 1 from roles r where r.key = any(p_roles) and r.in_eboard and role_gives(r.eboard_evals, permission)))) x $function$;
 
 create or replace function public.log_unlogged_role_change()
  RETURNS trigger
@@ -221,6 +244,47 @@ begin
           case when tg_op = 'INSERT' then 'added ' else 'removed ' end || v_role);
   return null;
 end;
+$function$;
+
+
+-- ---- What somebody may do --------------------------------------------------
+
+create or replace function public.has_permission(p_permission text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select 1
+    from profile_roles pr
+    join role_permissions rp on rp.role = pr.role or (rp.role = 'member' and pr.role not in ('guest', 'alumni'))
+    where pr.user_id = auth.uid() and rp.permission = p_permission and role_gives(pr.in_evals or not pr.auto, rp.permission)
+  );
+$function$;
+
+create or replace function public.user_has_permission(p_user uuid, p_permission text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (
+    select 1 from profile_roles pr
+    join role_permissions rp on rp.role = pr.role or (rp.role = 'member' and pr.role not in ('guest', 'alumni'))
+    where pr.user_id = p_user and rp.permission = p_permission and role_gives(pr.in_evals or not pr.auto, rp.permission)
+  );
+$function$;
+
+create or replace function public.users_with_permission(p_permission text)
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(array_agg(distinct pr.user_id), '{}')
+  from profile_roles pr join role_permissions rp on rp.role = pr.role or (rp.role = 'member' and pr.role not in ('guest', 'alumni'))
+  where rp.permission = p_permission and role_gives(pr.in_evals or not pr.auto, rp.permission);
 $function$;
 
 
@@ -1227,7 +1291,7 @@ begin
       'people', case when has_permission('users.manage') or k = 'guest' and has_permission('people.accept') then (select coalesce(jsonb_agg(aix_name(u.user_id) order by aix_name(u.user_id)), '[]') from profile_roles u where u.role = k) else to_jsonb('Only people who manage people see who they are.'::text) end) from roles r where r.key = k);
   end if;
   if a ? 'position' then
-    return (select jsonb_build_object('position', r.label, 'may', (select coalesce(jsonb_agg(coalesce(p.label, x.permission) order by p.sort, x.permission), '[]') from (select distinct permission from role_permissions where role in (r.key, 'member') or (role = 'eboard' and r.in_eboard)) x left join permissions p on p.key = x.permission),
+    return (select jsonb_build_object('position', r.label, 'may', (select coalesce(jsonb_agg(coalesce(p.label, x.permission) order by p.sort, x.permission), '[]') from (select distinct permission from role_permissions where role in (r.key, 'member') or (role = 'eboard' and r.in_eboard and role_gives(r.eboard_evals, permission))) x left join permissions p on p.key = x.permission),
       'people', (select coalesce(jsonb_agg(aix_name(u.user_id) order by aix_name(u.user_id)), '[]') from profile_roles u where u.role = r.key and is_member(u.user_id))) || case when r.in_eboard then '{"part_of_the_eboard": true}'::jsonb else '{}' end from roles r where r.key = k);
   end if;
   if v_words = '{}' then
@@ -1235,7 +1299,7 @@ begin
       'permissions', (select string_agg(label, ', ' order by sort, key) from permissions), 'note', 'Ask with q (like "approve") or position for who may do what.');
   end if;
   select coalesce(jsonb_agg(jsonb_build_object('permission', p.label, 'means', p.description, 'positions', (select string_agg(r.label, ', ' order by r.sort, r.key) from role_permissions x join roles r on r.key = x.role where x.permission = p.key),
-    'people', case when exists (select 1 from role_permissions where role = 'member' and permission = p.key) then '"Everyone on the team"'::jsonb else (select coalesce(jsonb_agg(distinct aix_name(u.user_id)), '[]') from profile_roles u join role_permissions x on x.role = u.role and x.permission = p.key where is_member(u.user_id)) end, 'of', p.of) order by p.sort, p.key), '[]') into v
+    'people', case when exists (select 1 from role_permissions where role = 'member' and permission = p.key) then '"Everyone on the team"'::jsonb else (select coalesce(jsonb_agg(distinct aix_name(u.user_id)), '[]') from profile_roles u join role_permissions x on x.role = u.role and x.permission = p.key and role_gives(u.in_evals or not u.auto, x.permission) where is_member(u.user_id)) end, 'of', p.of) order by p.sort, p.key), '[]') into v
   from (select *, count(*) over () as of from permissions where ai_has(key || ' ' || label || ' ' || coalesce(description, ''), v_words) order by sort, key limit 50 + ai_skip(a)) p;
   return ai_list('permissions', v, a);
 end;

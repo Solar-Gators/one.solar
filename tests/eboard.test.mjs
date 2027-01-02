@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MIGRATIONS_DIR } from './support/supabase-stub.mjs';
 import { aiTeam, tests } from './support/ai-team.mjs';
-import { boardByHand, canBeGiven, canBeOnBoard, shownRoles } from '../shared/positions.js';
+import { boardByHand, boardGrants, canBeGiven, canBeOnBoard, permissionsOf, pickedRoles, shownRoles } from '../shared/positions.js';
 
 const t = await aiTeam({ upTo: 199 });
 const { db, one, all, admin } = t;
@@ -62,8 +62,8 @@ await test('the update ticks the seven positions, by key or by name, and no othe
   assert.deepEqual(on, ['ce', 'coordinator', 'integration_pm', 'president', 'treasurer', 'vp_2']);   // no Secretary here: nothing goes wrong
 });
 await test('the update: nobody loses the E-board, whoever has a ticked position gets it, and nobody is told', async () => {
-  for (const u of [pat, val, tia, cas, cod, cot]) assert.equal(await eb(u), 'with a position');
-  assert.equal(await eb(eve), 'by hand');
+  for (const u of [pat, val, tia, cas, cot]) assert.equal(await eb(u), 'with a position');
+  for (const u of [eve, cod]) assert.equal(await eb(u), 'by hand');   // a Chief Engineer's leaves evaluations out, so what they were given stays
   for (const u of [ivy, mel, gus, fay, admin]) assert.equal(await eb(u), 'no');
   const now = await counts();
   assert.deepEqual([now.notices, now.messages, now.changes], [before.notices, before.messages, before.changes]);
@@ -170,10 +170,10 @@ await test('the tick: who joins or leaves is known before, and it is kept in the
     assert.deepEqual([await eb(ivy), await can(ivy, 'sgaa.messages'), await roles(ivy)], ['with a position', true, 'inventory_manager']);
     const h = await one(`select value, changed_by from settings_history where key = 'eboard' order by id desc limit 1`);
     assert.deepEqual([h.value.inventory_manager, h.changed_by], [true, admin]);
-    // off: only who has no other ticked position leaves
-    assert.deepEqual([...await by(admin, 'eboard_would', 'ce', false)].sort(), [cas, cod].sort());
+    // off: only who has no other ticked position leaves, and who has it by hand doesn't
+    assert.deepEqual(await by(admin, 'eboard_would', 'ce', false), [cas]);
     await by(admin, 'set_role_eboard', 'ce', false, null);
-    assert.deepEqual([await eb(cas), await eb(cod), await eb(cot)], ['no', 'no', 'with a position']);
+    assert.deepEqual([await eb(cas), await eb(cod), await eb(cot)], ['no', 'by hand', 'with a position']);
     assert.deepEqual(await by(admin, 'eboard_would', 'inventory_manager', false), [ivy]);
     for (const r of ['member', 'guest', 'alumni', 'eboard']) await refused(() => by(admin, 'set_role_eboard', r, true, null), /isn't a position/);
     assert.deepEqual([await eb(mel), await eb(eve)], ['no', 'by hand']);
@@ -262,6 +262,73 @@ await test('evaluations follow when a Chief Engineer gets or loses another ticke
   });
 });
 
+// What somebody may do about evaluations: a Chief Engineer's place on the E-board gives nothing there.
+const EV = (await all(`select permission p from role_permissions where role = 'eboard' and permission like 'evals.%'`)).map((r) => r.p);
+const perms = async (u) => (await all(`select key from permissions where user_has_permission($1, key) order by 1`, [u])).map((r) => r.key);
+const given = async (...rs) => (await all('select distinct permission p from role_permissions where role = any($1) order by 1', [['member', ...rs]])).map((r) => r.p);
+
+await test('a Chief Engineer has every permission of the E-board but those about evaluations; nobody else misses one', async () => {
+  const own = await given('ce');
+  assert.ok(EV.includes('evals.types') && !own.includes('evals.types'));
+  assert.deepEqual(await perms(cas), (await given('ce', 'eboard')).filter((p) => !p.startsWith('evals.') || own.includes(p)));
+  assert.ok((await perms(cas)).includes('sgaa.messages'));
+  for (const [u, ...rs] of [[pat, 'president'], [val, 'vp_2'], [tia, 'treasurer'], [cot, 'ce', 'treasurer'], [cod, 'ce'], [eve]]) assert.deepEqual(await perms(u), await given('eboard', ...rs), rs.join());
+  await trial(async () => {
+    for (const r of ['coordinator', 'integration_pm']) { await by(admin, 'set_user_roles', kim, ['member', r]); assert.deepEqual(await perms(kim), await given('eboard', r), r); }
+    await db.query(`insert into role_permissions values ('eboard', 'evals.all'), ('eboard', 'finances.view') on conflict do nothing`);   // ticked later
+    assert.deepEqual([await can(cas, 'evals.all'), await can(pat, 'evals.all'), await can(cas, 'finances.view')], [false, true, true]);
+    await db.query(`insert into role_permissions values ('ce', 'evals.all')`);                       // their own role's always counts
+    assert.equal(await can(cas, 'evals.all'), true);
+    const who = (await one(`select users_with_permission('evals.types') r`)).r;
+    assert.ok(!who.includes(cas) && [pat, tia, cot, cod, eve].every((u) => who.includes(u)));
+    await by(admin, 'set_user_roles', cas, ['member', 'ce', 'treasurer']);
+    assert.equal(await can(cas, 'evals.types'), true);
+    await by(admin, 'set_user_roles', cas, ['member', 'ce']);
+    assert.equal(await can(cas, 'evals.types'), false);
+    await by(admin, 'set_role_eboard', 'inventory_manager', true, null);                             // a position ticked later: all of it
+    assert.equal(await can(ivy, 'evals.types'), true);
+  });
+});
+await test('a Chief Engineer cannot open the evaluations of the E-board to themselves, one step after the other', async () => {
+  const s = (await one(`select settings from eval_types where id = 'eboard'`)).settings;
+  const form = (await one(`select t.id from eval_templates t join eval_types y on y.settings -> 'form' ->> 'track' = t.track_id where y.id = 'eboard' limit 1`)).id;
+  const save = (change) => (who) => by(who, 'eval_type_save', 'eboard', 'E-board eval', '', true, JSON.stringify({ ...s, ...change }), '');
+  const sees = async (u) => { await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [u]); await db.exec('set role authenticated'); const r = await all(`select id from evals where type_id = 'eboard'`); await db.exec('reset role'); return r.length; };
+  await trial(async () => {
+    const draft = await by(pat, 'eval_save', null, JSON.stringify({ type_id: 'eboard', template_id: form, subject_id: val, semester: 'Spring 2027' }));
+    const steps = {
+      read: save({ visibility: { ...s.visibility, eval: { ...s.visibility.eval, extra: 'draft' }, extraWho: { rule: 'role', value: 'ce' } } }),
+      write: save({ evaluators: { rule: 'role', value: 'ce' } }),
+      running: (who) => by(who, 'eval_type_apply', 'eboard'),
+      chart: (who) => by(who, 'eval_chart_use', 'eboard', true),
+      group: (who) => by(who, 'eval_group_save', null, 'Chiefs', [who]),
+    };
+    for (const [name, step] of Object.entries(steps)) await refused(() => step(cas), /does not allow/, name);
+    assert.equal(await sees(cas), 0);
+    await refused(() => by(cas, 'eval_save', null, JSON.stringify({ type_id: 'eboard', template_id: form, subject_id: pat })), /don't write/);
+    await refused(() => by(cas, 'eval_save', draft, JSON.stringify({ semester: 'Fall 2027' })), /./);
+    for (const r of ['treasurer', 'eboard', 'vp_2']) await refused(() => by(cas, 'set_user_roles', cas, ['member', 'ce', r]), /./);   // nor take a position that may
+    await refused(() => by(cas, 'set_role_eboard', 'inventory_manager', true, null), /does not allow/);
+    for (const u of [tia, cot]) { await db.exec('savepoint ok'); await steps.read(u); await steps.running(u); await db.exec('rollback to savepoint ok'); }   // who may, still does
+  });
+});
+await test('their AI cannot either, and says nothing of it among what it can do', async () => {
+  const asks = (u) => t.tool(u, 'do', { name: 'evals_save_kind', fields: { action: 'change', kind: 'E-board eval', who_else_reads: { who: 'position', which: 'Chief Engineer' }, reads_evaluation: { others: 'draft' } } });
+  const waits = async (u) => (await one('select count(*)::int n from ai_requests where user_id = $1', [u])).n;
+  const was = [await waits(cas), await waits(tia)];
+  await asks(cas).catch(() => {});
+  await asks(tia).catch(() => {});
+  assert.deepEqual([await waits(cas) - was[0], await waits(tia) - was[1]], [0, 1]);
+});
+await test('the pages say the same about what somebody may do as the database', async () => {
+  const [grants, list] = [await all('select role, permission from role_permissions'), await all('select * from roles')];
+  for (const u of [pat, val, tia, cas, cod, cot, eve, ivy, mel, gus, fay, admin]) assert.deepEqual([...permissionsOf(await all('select * from profile_roles where user_id = $1', [u]), grants)].sort(), (await perms(u)).sort());
+  const ce = boardGrants(grants, list).filter((g) => g.role === 'ce').map((g) => g.permission);
+  assert.ok(ce.includes('sgaa.messages') && !ce.some((p) => p.startsWith('evals.')) && boardGrants(grants, list).some((g) => g.role === 'treasurer' && g.permission === 'evals.types'));
+  const older = [{ role: 'eboard' }, { role: 'member' }];   // the pages before the update ran
+  assert.ok(permissionsOf(older, grants).has('evals.types'));
+});
+
 await test('groups still have everybody on the E-board, Chief Engineers too', async () => {
   const rows = (await all(`select user_id from profile_roles where role = 'eboard'`)).map((r) => r.user_id).sort();
   assert.deepEqual(rows, [pat, val, tia, cas, cod, cot, eve].sort());
@@ -274,6 +341,7 @@ await test('an AI sees the position, and cannot prepare the E-board by itself', 
   assert.ok(!JSON.stringify(await t.look(admin, 'people_open', { person: 'Cas Chief' })).includes('E-board'));
   const may = await t.look(admin, 'people_who_may', { position: 'Chief Engineer' });
   assert.ok(may.part_of_the_eboard && may.may.includes((await one(`select label from permissions where key = 'sgaa.messages'`)).label));
+  assert.ok(!may.may.includes((await one(`select label from permissions where key = 'evals.types'`)).label));
   const ask = await t.tool(admin, 'request_role_change', { person: 'Mel Member', roles: ['E-board'] });
   assert.match(JSON.stringify(ask), /goes with a position/);
 });
@@ -282,10 +350,11 @@ await test('the pages: the position only; E-board by itself is shown, and can be
   const list = await all('select * from roles order by sort');
   const people = await all(`select id, roles_of(id) as shown, array(select role from profile_roles where user_id = p.id) as keys from profiles p`);
   const real = (ks) => ks.filter((k) => k !== 'member').sort();
-  for (const p of people) assert.deepEqual(real(shownRoles(p.keys, list)), real(p.shown));   // as the database says it
+  for (const p of people.filter((x) => x.id !== cod)) assert.deepEqual(real(shownRoles(p.keys, list)), real(p.shown));   // as the database says it
   assert.ok(people.some((p) => p.keys.includes('eboard') && !shownRoles(p.keys, list).includes('eboard')));
   assert.deepEqual([shownRoles(['president', 'eboard'], list), shownRoles(['eboard'], list), shownRoles(['ce'], list)], [['president'], ['eboard'], ['ce']]);
-  assert.deepEqual([boardByHand(['president', 'eboard'], list), boardByHand(['member', 'eboard'], list), boardByHand([], list)], [false, true, false]);
+  assert.deepEqual([boardByHand({ roles: ['president', 'eboard'], board: { auto: true } }), boardByHand({ roles: ['member', 'eboard'], board: { auto: false } }), boardByHand({ roles: [] })], [false, true, false]);
+  assert.deepEqual([pickedRoles(['ce', 'eboard'], list), pickedRoles(['ce', 'eboard', 'treasurer'], list)], [['ce', 'eboard'], ['ce', 'treasurer']]);
   assert.ok(!list.filter(canBeGiven).some((r) => r.key === 'eboard') && list.filter(canBeGiven).some((r) => r.key === 'president'));
   assert.ok(list.filter(canBeOnBoard).length && list.filter(canBeOnBoard).every((r) => !['member', 'guest', 'alumni', 'eboard'].includes(r.key)));
   const older = list.map(({ in_eboard, ...r }) => r);   // the pages before the update ran

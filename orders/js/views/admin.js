@@ -106,7 +106,7 @@ export async function renderRoles(el, { config, rerender, reloadConfig }) {
   const count = (key) => people.filter((p) => (key === 'member' ? !p.roles.some((r) => r !== 'member') : p.roles.includes(key))).length;
   const ownRoles = roles.filter((r) => !BUILT_IN.has(r.key));
   const builtIn = roles.filter((r) => BUILT_IN.has(r.key));
-  const byHand = people.filter((p) => boardByHand(p.roles, roles));   // on the E-board without a position that is part of it
+  const byHand = people.filter((p) => boardByHand(p));   // on the E-board without a position that is part of it
   const roleRow = (r) => `<li data-role-row="${esc(r.key)}"><span><strong>${esc(r.label)}</strong>${r.key === 'eboard' && canBeOnBoard({ ...r, key: '' }) && byHand.length
       ? ` <span class="muted">Given by hand: ${byHand.map((p) => `<a href="${esc(personHref(p.id))}">${esc(p.full_name || p.email)}</a>`).join(', ')}</span>` : ''}</span>
     ${canBeOnBoard(r) ? `<label class="muted role-board"><input type="checkbox" data-eboard="${esc(r.key)}" ${r.in_eboard ? 'checked' : ''} ${canEditRoles ? '' : 'disabled'} aria-label="${esc(r.label)}: part of the E-board"> Part of the E-board</label>` : '<span></span>'}

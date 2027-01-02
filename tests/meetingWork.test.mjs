@@ -230,7 +230,7 @@ await test('what was deleted before these updates can be put back after them', a
   assert.deepEqual(await old.all('select kind, what from pm_refs where item_id = $1', [i.id]), [{ kind: 'event', what: '' }]);
   // a column that must have a value and is new in a table that was there: old copies don't have it. Categories and roles are never in the copies.
   const added = (await columns()).map((c) => c.name).filter((c) => !before.has(c) && tables.has(c.split('.')[0]));
-  assert.deepEqual(added.filter((c) => !/^(ev_categories\.(agreed|jobs)|roles\.in_eboard|profile_roles\.(auto|in_evals))$/.test(c)), ['pm_refs.what']);
+  assert.deepEqual(added.filter((c) => !/^(ev_categories\.(agreed|jobs)|roles\.(in_eboard|eboard_evals)|profile_roles\.(auto|in_evals))$/.test(c)), ['pm_refs.what']);
 });
 
 done();

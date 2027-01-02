@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { freshDb } from './support/supabase-stub.mjs';
-import { abilities, whoCan, whatCan, PERMISSION_WORDS } from '../orders/js/whoCan.js';
+import { abilities, throughPositions, whoCan, whatCan, PERMISSION_WORDS } from '../orders/js/whoCan.js';
 import { findIn } from '../shared/find-words.js';
 
 const db = await freshDb();
@@ -60,9 +60,9 @@ async function load() {
   const byUser = new Map();
   for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) || []), r]);
   return {
-    people: await all(`select p.id, p.full_name, p.email, coalesce(array_agg(r.role) filter (where r.role is not null), '{}') as roles from profiles p left join profile_roles r on r.user_id = p.id group by p.id order by p.full_name`),
-    roles: await all('select key, label from roles'), permissions: await all('select key, label, description from permissions order by sort'),
-    grants: await all('select role, permission from role_permissions'),
+    ...throughPositions({ people: await all(`select p.id, p.full_name, p.email, (select to_jsonb(b) from profile_roles b where b.user_id = p.id and b.role = 'eboard') as board, coalesce(array_agg(r.role) filter (where r.role is not null), '{}') as roles from profiles p left join profile_roles r on r.user_id = p.id group by p.id order by p.full_name`),
+    roles: await all('select * from roles'), grants: await all('select role, permission from role_permissions') }),
+    permissions: await all('select key, label, description from permissions order by sort'),
     rules: (await one(`select value -> 'rules' as r from app_settings where key = 'workflow'`))?.r || [],
     waiting: await all(`select request_number, approval_plan from requests where status = 'Submitted'`),
     org: { divs: await all('select id, name from org_divisions'), subs: await all('select id, name, division_id from org_subsystems'), byUser },

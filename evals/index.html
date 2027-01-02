@@ -907,6 +907,7 @@ main > .os-next{max-width:1056px}
 import { SUPABASE_URL, appUrl, signInUrl, registerServiceWorker } from "../shared/onesolar.js";
 registerServiceWorker();
 import { renderAccount, roleLabelOf } from "../shared/account-menu.js";
+import { permissionsOf } from "../shared/positions.js";
 import { startVersionCheck } from "../shared/version-check.js";
 import { loadLimits } from "../shared/limits.js";
 import { startRichText, formatText } from "../shared/rich-text.js";
@@ -1031,7 +1032,7 @@ const listText = a => a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join(", ") +
 async function loadMe(session){
   const id = session.user.id;
   // Asked at once: which roles are theirs isn't known yet, so every role's permissions (the same list as in orders/js/auth.js).
-  const [profs, mine, all, labels] = await Promise.all([rows(sb.from("profiles").select("*").eq("id", id)), rows(sb.from("profile_roles").select("role").eq("user_id", id)),
+  const [profs, mine, all, labels] = await Promise.all([rows(sb.from("profiles").select("*").eq("id", id)), rows(sb.from("profile_roles").select("*").eq("user_id", id)),
     sb.from("role_permissions").select("role, permission", {count:"exact"}), rows(sb.from("roles").select("*")).catch(() => [])]);
   const prof = profs[0];
   if (!prof) throw new Error("This account has no one.solar profile yet. Sign in on the one.solar sign-in page once first.");
@@ -1041,10 +1042,10 @@ async function loadMe(session){
   const former = roles.includes("alumni");
   const theirs = guest ? roles : [...roles, "member"];
   const whole = !all.error && all.count <= all.data.length;   // it loaded, and the database didn't send only part of the list
-  const perms = (whole ? all.data.filter(p => theirs.includes(p.role)) : await rows(sb.from("role_permissions").select("role, permission").in("role", theirs))).map(p => p.permission);
+  const perms = permissionsOf(mine.length ? mine : [{role:"guest"}], whole ? all.data : await rows(sb.from("role_permissions").select("role, permission").in("role", theirs)));
   // Shown under your name in the top bar, in the same order as the other one.solar apps: "Chief Engineer +2".
   const roleLabel = roleLabelOf(roles, labels);
-  me = {id, name:prof.full_name || prof.email, email:(prof.email || "").toLowerCase(), perms:new Set(perms), roleLabel, guest, former};
+  me = {id, name:prof.full_name || prof.email, email:(prof.email || "").toLowerCase(), perms, roleLabel, guest, former};
   roleList = labels;
   permRows = whole ? all.data : [];
 }
@@ -1208,7 +1209,7 @@ const low = s => String(s || "").toLowerCase();
 const lc = s => String(s || "").replace(/[^\s]+/g, w => /^[A-Z]{2,}('s)?$/.test(w) ? w : w.toLowerCase());
 const typeName = e => typeById(e?.type_id)?.name || "Member eval";
 const stageOk = (status, need) => need === "draft" ? true : need === "final" ? status === "final" || status === "shared" : need === "shared" ? status === "shared" : false;
-function userPerms(uid){ const rs = allRoleRows.filter(r => r.user_id === uid).map(r => r.role); if (rs.some(r => r !== "guest" && r !== "alumni")) rs.push("member"); return new Set(permRows.filter(p => rs.includes(p.role)).map(p => p.permission)); }
+function userPerms(uid){ return permissionsOf(allRoleRows.filter(r => r.user_id === uid), permRows); }
 /** Does this person fit a "who" rule? The database checks the same rule (eval_rule_match). */
 /** 065: the positions this person holds that the evaluation chart puts under another eval type (one that's on). */
 function otherPositions(typeId, uid){

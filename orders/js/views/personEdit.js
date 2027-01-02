@@ -16,7 +16,7 @@ import { SCHOOL_EMAIL } from './account.js';
 import { appUrl } from '../../../shared/onesolar.js';
 import { editableFor, formerWord, leadRole, placeLabel } from './peopleOrg.js';
 import { againIn, loadError } from '../tryAgain.js';
-import { boardByHand, canBeGiven, shownRoles } from '../../../shared/positions.js';
+import { boardByHand, boardGrants, canBeGiven, pickedRoles, shownRoles } from '../../../shared/positions.js';
 
 export const nameOf = (p) => p.full_name || p.email;
 export const isFormer = (p) => p.roles.includes('alumni');
@@ -24,7 +24,7 @@ export const isGuest = (p) => p.roles.length > 0 && p.roles.every((r) => r === '
 /** Member is what you are with no other role, Guest until you're accepted, Alumni when you've left, and the E-board goes with a position: none is given by hand. */
 export const givenRoles = () => auth.roles.filter((r) => !['member', 'guest', 'alumni'].includes(r.key) && canBeGiven(r));
 /** For one person: also the E-board, if they have it by hand. It can only be taken off. */
-const rolesFor = (p) => auth.roles.filter((r) => givenRoles().includes(r) || (r.key === 'eboard' && boardByHand(p.roles, auth.roles)));
+const rolesFor = (p) => auth.roles.filter((r) => givenRoles().includes(r) || (r.key === 'eboard' && boardByHand(p)));
 /** What somebody's roles are, as shown. */
 export const rolesShown = (p) => shownRoles(p.roles, auth.roles);
 export const roleLabel = (key) => auth.roles.find((r) => r.key === key)?.label || key;
@@ -279,7 +279,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     const next = await openPicker(button, { label: `Roles for ${nameOf(p)}`, placeholder: 'Find a role', search: true, width: 300, multi: now.roles,
       options: rolesFor(p).map((r) => ({ value: r.key, label: r.label, off: offRole(r.key) })) });
     if (!next) return;
-    now.roles = shownRoles(rolesFor(p).map((r) => r.key).filter((k) => next.includes(k)), auth.roles);
+    now.roles = pickedRoles(rolesFor(p).map((r) => r.key).filter((k) => next.includes(k)), auth.roles);
     settle();
     draw('[data-roles]');
   };
@@ -308,7 +308,7 @@ export function openPersonEdit(p, data, { onDone, onClose = () => {} }) {
     list.innerHTML = '<p class="muted small">Loading…</p>';
     try {
       const [all, given] = await Promise.all([api.listPermissions(), api.listRolePermissions()]);
-      const keys = new Set(given.filter((g) => g.role === 'member' || now.roles.includes(g.role) || (g.role === 'eboard' && auth.roles.some((r) => r.in_eboard && now.roles.includes(r.key)))).map((g) => g.permission));
+      const keys = new Set([...given, ...boardGrants(given, auth.roles)].filter((g) => g.role === 'member' || now.roles.includes(g.role)).map((g) => g.permission));
       const can = all.filter((x) => keys.has(x.key));
       list.innerHTML = `<ul class="ppl-can">${can.map((x) => `<li title="${esc(x.description)}">${esc(x.label)}</li>`).join('') || '<li>What every member can: make requests, see all requests, and use the apps open to everyone.</li>'}</ul>`;
     } catch (err) {

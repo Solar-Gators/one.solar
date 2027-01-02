@@ -3494,6 +3494,11 @@
   "returns": "text",
   "anon": false
  },
+ "role_gives": {
+  "args": "p_all boolean, p_permission text",
+  "returns": "boolean",
+  "anon": false
+ },
  "role_notes_left": {
   "args": "p_role text, p_sub uuid",
   "returns": "integer",
