@@ -12,6 +12,8 @@ export function moreMenu(items, label = 'More actions') {
   return list.length ? `<details class="head-more"><summary class="btn" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="head-more-pop">${list.join('')}</div></details>` : '';
 }
 if (typeof document !== 'undefined') {
+  let openedAt = 0;   // how far down the page was at the click: a browser tells about a scroll a moment late, also one from before it
+  document.addEventListener('click', (e) => { if (e.target.closest?.('details.head-more > summary')) openedAt = scrollY; }, true);
   // picking something, a click elsewhere, or Esc closes it
   document.addEventListener('click', (e) => document.querySelectorAll('details.head-more[open]').forEach((d) => {
     if (!d.contains(e.target) || e.target.closest('.head-more-pop')) d.open = false;
@@ -26,7 +28,7 @@ if (typeof document !== 'undefined') {
     pop.style.left = `${Math.max(8, Math.min(r.right - pop.offsetWidth, innerWidth - pop.offsetWidth - 8))}px`;
     pop.style.top = `${r.bottom + 4 + pop.offsetHeight > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 4) : r.bottom + 4}px`;
   }, true);
-  addEventListener('scroll', () => document.querySelectorAll('details.head-more[open]').forEach((d) => { d.open = false; }), { passive: true });
+  addEventListener('scroll', () => Math.abs(scrollY - openedAt) > 1 && document.querySelectorAll('details.head-more[open]').forEach((d) => { d.open = false; }), { passive: true });
   document.addEventListener('keydown', (e) => {
     const d = e.key === 'Escape' && document.querySelector('details.head-more[open]');
     if (d) (d.open = false, d.querySelector('summary').focus());
