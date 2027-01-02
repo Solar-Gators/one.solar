@@ -2,7 +2,7 @@
  * A made-up Supabase client for trying the home screen on localhost (?fake).
  *   ?fake              a Member
  *   ?fake=ce           Chief Engineer (accepts new people, 043)
- *   ?fake=admin        Admin (✎ Edit home screen; saved in this browser)
+ *   ?fake=admin        Admin (Admin → Home screen; saved in this browser)
  *   ?fake=treasurer    Treasurer (Finances, Queue)
  *   ?fake=coordinator  Business Coordinator (Sponsors, Finances)
  *   ?fake=guest        a Guest: signed up, not accepted into the team yet (040)

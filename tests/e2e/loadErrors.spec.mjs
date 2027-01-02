@@ -130,12 +130,14 @@ test('Today says what did not load, with Try again', async ({ page }) => {
   await expect(page.locator('#lede')).not.toContainText('needs to accept you');
   await fail('app_settings');
   await visit('/', '#my-requests');
-  await expect(page.locator('#edit-open')).toBeHidden();
+  await visit('/?edit', '#my-requests');
+  await expect(page.locator('.os-toast, .toast').filter({ hasText: "Couldn't load the home screen" })).toBeVisible();
+  await expect(page.locator('#edit-save')).toHaveCount(0);
   await fail('auth_session');
   await visit('/', '#inbox [data-missed]');
   await fail('');
   await page.click('#inbox [data-again]');
   await expect(page.locator('#hello')).toContainText('Lena');
-  await expect(page.locator('#edit-open')).toBeVisible();
+  await visit('/?edit', '#edit-save');
   expect(problems.filter((p) => !/couldn't load|Couldn't load|Failed to fetch/.test(p))).toEqual([]);
 });

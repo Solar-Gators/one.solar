@@ -197,9 +197,8 @@ function tabRows(tab, p) {
   const cant = `<div class="empty" role="alert">This couldn't be loaded. ${TRY_AGAIN}</div>`;
   if (tab === 'work') {
     if (!p.work) return cant;
-    const handOff = p.mayHandOver ? `<p><button type="button" class="btn btn-sm" data-hand-over>${p.me ? 'Hand over what you hold…' : 'Hand over their work…'}</button></p>` : '';
-    if (!p.work.length) return `${handOff}${none('No open Workbench items.')}`;
-    return `${handOff}<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
+    if (!p.work.length) return none('No open Workbench items.');
+    return `<div class="os-plist">${p.work.map((w) => `<a class="os-prow" href="${esc(appUrl(`projects/#/projects/item/${encodeURIComponent(w.key)}`))}">
         ${statusShape(w.category === 'todo' ? 0 : 0.5)}
         <span class="os-prow-code">${esc(w.key)}</span>
         <span class="os-prow-title">${esc(w.title)}</span>
@@ -302,7 +301,8 @@ export async function renderPerson(el, { params, config, rerender }) {
         <div class="os-phead-actions">
           ${p.me ? `<a class="btn btn-secondary" href="${esc(appUrl('account/'))}">My account</a>` : !writable ? '<span class="muted small">Their account was deleted</span>' : `<a class="btn btn-secondary" href="${esc(teams)}" target="_blank" rel="noopener">Message on Teams</a>
           <a class="btn btn-secondary" href="mailto:${esc(p.profile.email)}">Email</a>`}
-          ${mayDeactivate ? moreMenu(['<button type="button" class="danger-link" data-deactivate>Deactivate…</button>'], `More for ${name}`) : ''}
+          ${moreMenu([p.mayHandOver && `<button type="button" data-hand-over>${p.me ? 'Hand over what you hold…' : 'Hand over their work…'}</button>`,
+            mayDeactivate && '<button type="button" class="danger-link" data-deactivate>Deactivate…</button>'], `More for ${name}`)}
         </div>
       </header>
       <div data-errors></div>

@@ -5,7 +5,7 @@
 import { auth } from '../auth.js';
 import { esc, errorBox, renderRichText } from '../ui.js';
 import { emailLink, emailLinkProblem } from '../emailLink.js';
-import { appUrl } from '../../../shared/onesolar.js';
+import { afterSignIn, appUrl } from '../../../shared/onesolar.js';
 import { landingHtml, signInLook, standIn } from '../../../shared/sign-in-page.js';
 import { signInPictureUrl } from '../signInPicture.js';
 
@@ -26,9 +26,9 @@ let lastEmail = '';
 let unconfirmed = '';   // the address a sign-in was refused for because it isn't confirmed yet
 const WAIT = 60;        // Supabase sends one confirmation email a minute per address
 let ticker = null;
-/** Sent here by the one.solar home screen (main.js keeps ?next until signed in). */
+/** Sent here by a page that needs a sign-in (main.js keeps ?next until then): which one you go to afterwards. */
 const returning = () => {
-  try { return !!sessionStorage.getItem('sg-next'); } catch { return false; }
+  try { return afterSignIn(sessionStorage.getItem('sg-next'), new URL(appUrl(''), location.href).pathname); } catch { return ''; }
 };
 
 /** Signing in because an AI wants to connect: that page comes back afterwards, not the home screen. */
@@ -129,7 +129,7 @@ export async function renderLogin(el, { config }) {
   const urlError = emailLinkProblem(auth.signedIn);
 
   el.innerHTML = cardHtml(config, mode, {
-    email: lastEmail, after: connecting() ? '. You\'ll go back to where you were' : returning() ? '. You\'ll go to Today after signing in' : '',
+    email: lastEmail, after: connecting() ? '. You\'ll go back to where you were' : returning() && `. ${returning()}`,
     alertsHtml: `${urlError ? `<div class="alert alert-error">${esc(urlError)}</div>` : ''}
         ${auth.removed && mode === 'signin' ? '<div class="alert alert-warning">Your one.solar account was removed, so you were signed out. If that\'s a mistake, ask a Chief Engineer or an Admin.</div>' : ''}
         ${notice ? `<div class="alert alert-success">${esc(notice)}</div>` : ''}`,

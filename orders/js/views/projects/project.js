@@ -21,7 +21,7 @@ import { appTitle } from '../../../../shared/icons.js';
 const PEEK_TABS = ['list', 'board', 'backlog', 'timeline', 'calendar', 'boards'];
 function peekItems(body, ctx, base) {
   const share = (href) => {
-    const key = href ? decodeURIComponent(href.split('/').pop()) : '';
+    const key = href?.startsWith('#/projects/item/') ? decodeURIComponent(href.split('/').pop()) : '';
     const q = new URLSearchParams(ctx.params.query || '');
     if (key) q.set('item', key);
     else q.delete('item');
