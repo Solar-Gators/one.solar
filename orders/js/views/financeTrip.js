@@ -78,12 +78,10 @@ function owedHTML(list, s) {
     ${back.length ? `<p class="muted small">${fmtMoney(sumOf(back, (p) => p.paid_back_amount))} paid back so far, for ${plural(back.length, 'purchase')}.</p>` : ''}</section>`;
 }
 
-/** Every trip of the season, when more than one or none is there. */
+/** Every trip of the season, when more than one or none is there. "New competition" is the button on top (finances.js). */
 function listHTML(s) {
-  const mayOpen = s.canEdit;
-  if (!s.trips.length) return emptyPage({ icon: 'cart', title: 'No competitions yet', text: 'Open one before the team leaves. People can then add what they buy themselves, with a photo of the receipt, and you see who is owed what.',
-    actionHtml: mayOpen ? '<button type="button" class="btn" data-new-trip>Open a competition…</button>' : '' });
-  return `<div class="ft-title"><h2>Competitions</h2>${mayOpen ? '<button type="button" class="btn" data-new-trip>Open a competition…</button>' : ''}</div>
+  if (!s.trips.length) return emptyPage({ icon: 'cart', title: 'No competitions yet', text: 'Open one before the team leaves. People can then add what they buy themselves, with a photo of the receipt, and you see who is owed what.' });
+  return `<div class="ft-title"><h2>Competitions</h2></div>
     <ul class="card ft-rows">${s.trips.map((t) => {
     const [says, tone] = standing(t, s.over);
     return `<li class="ft-row"><a href="${at(`trips/${t.id}`)}" data-go-trip="${esc(t.id)}"><span class="ft-what"><strong>${esc(t.name)}</strong><span class="muted small">${esc(tripDays(t.starts_on, t.ends_on))}</span></span>
@@ -105,7 +103,7 @@ export function drawTrips(box, s) {
     box.innerHTML = `<div class="ft-page"><div class="ft-title"><div><h2>${esc(trip.name)} <span class="chip-tone tone-${tone}">${esc(says)}</span></h2><p class="muted">${esc(tripDays(trip.starts_on, trip.ends_on))}</p></div>
         <div class="card-actions">${receipts ? `<button type="button" class="btn" data-receipts>${icon('file', 16)} All receipts</button>` : ''}
           ${s.canEdit ? moreMenu([`<button type="button" data-edit-trip>Change this competition…</button>`, `<button type="button" data-close-trip>${isOpen(trip) ? 'Close it' : 'Open it again'}</button>`,
-    s.tripRequests.length ? '' : '<button type="button" data-delete-trip>Delete it…</button>', '<button type="button" data-new-trip>Open another competition…</button>', s.trips.length > 1 ? `<a href="${at('trips')}" data-go-trip="">All competitions</a>` : ''], 'More about this competition') : ''}</div></div>
+    s.tripRequests.length ? '' : '<button type="button" data-delete-trip>Delete it…</button>', '<button type="button" data-new-trip>New competition…</button>', s.trips.length > 1 ? `<a href="${at('trips')}" data-go-trip="">All competitions</a>` : ''], 'More about this competition') : ''}</div></div>
       ${isOpen(trip) && !s.over && trip.ends_on < today() && s.canEdit ? `<p class="ft-over muted">The trip is over. Once everyone has added their receipts, close it so nothing new comes in.</p>` : ''}
       ${headline(trip, s, list)}
       ${owedHTML(list, s)}
@@ -188,7 +186,7 @@ export async function editTrip(t, s) {
   const kindRow = (k, cat) => `<li class="ft-kind"><input name="kind" value="${esc(k.name)}" maxlength="40" aria-label="Kind" autocomplete="off" placeholder="e.g. Tools"><span class="muted small">counts toward</span>
     <select name="line" aria-label="Counts toward">${k.line ? '' : '<option value="" selected>The trip\'s budget</option>'}${[...new Set([k.line, ...names(cat)].filter(Boolean))].map((c) => `<option${same(c, k.line) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><button type="button" class="icon-btn" data-less aria-label="Remove ${esc(k.name || 'this kind')}">&times;</button></li>`;
   const kinds = t ? t.kinds : KINDS.map((name) => ({ name, line: lineFor(name, start) }));
-  return pickDialog({ title: t ? `Change ${t.name}` : 'Open a competition', ok: t ? 'Save' : 'Open it',
+  return pickDialog({ title: t ? `Change ${t.name}` : 'New competition', ok: t ? 'Save' : 'Open it',
     body: `<p class="muted small">${t ? 'What was bought already keeps the category it counts toward.' : 'Until you close it, everyone on the team can add what they buy themselves.'}</p>
       <div class="form-grid"><div class="field span-2"><label for="ft-name">Name <span class="req">*</span></label><input id="ft-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Competition 2027" value="${esc(t?.name || '')}"></div>
       <div class="field"><label for="ft-from">First day <span class="req">*</span></label><input id="ft-from" name="from" type="date" required value="${esc(t?.starts_on || '')}"></div>
