@@ -53,6 +53,7 @@ const LEFT_OUT = [
   ['financeMonths.js', 'const toSource', 'a sentence, in the month that was pressed'],
   ['financeSeason.js', "'in donated parts ' : ''}from", 'a sentence'],
   ['financeSeason.js', '<strong>Still owed</strong>', 'a sentence'],
+  ['financeSources.js', '<select id="mi-from"', 'the choices of a plain list have no pictures'],
   ['restock.js', 'esc(m.supplier)', 'a sentence'],
   ['itemImportDialog.js', 'const who = differs', 'a sentence; the table above it has the tiles'],
   ['itemImportDialog.js', 'items are saved as a separate draft', 'the same'],
