@@ -11,7 +11,7 @@ import { loadViews } from './saved.js';
 import { renderBoard } from './board.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, carsAt, otherCarNote } from './cycles.js';
 import { stayAfterNew } from './command.js';
-import { bindPeekLinks, openPeek, relisted } from '../../peek.js';
+import { bindPeekLinks, openPeek } from '../../peek.js';
 import { appTitle } from '../../../../shared/icons.js';
 
 /**
@@ -68,10 +68,10 @@ export async function renderProject(el, ctx) {
   stayAfterNew(project.id, ctx.rerender);   // the top bar's + New item adds to this Space and stays on this page
   const body = el.querySelector('[data-body]');
   if (PEEK_TABS.includes(tab)) peekItems(body, ctx, scope.base);
-  const view = { list: renderList, board: renderBoard }[tab] || (await lazy[tab]?.());
-  if (!view) return void (location.hash = projectHref(project.key));
-  await view(body, scope);
-  relisted(body);   // an item open beside it: the rows are here now, so ↑ ↓ know where they are
+  if (tab === 'list') return renderList(body, scope);
+  if (tab === 'board') return renderBoard(body, scope);
+  if (lazy[tab]) return (await lazy[tab]())(body, scope);
+  location.hash = projectHref(project.key);
 }
 
 /** List, Boards, Timeline and Calendar over every project I can see. */
@@ -94,6 +94,7 @@ export async function renderAcross(el, ctx) {
   const body = el.querySelector('[data-body]');
   if (!projectIds.length) return void (body.innerHTML = `<div class="empty"><p><strong>No Spaces yet.</strong></p><p><a class="btn btn-primary" href="#/projects/all">Spaces</a></p></div>`);
   if (PEEK_TABS.includes(which)) peekItems(body, ctx, `#/projects/${which}`);
-  await ({ list: renderList, boards: renderBoard }[which] || (await lazy[which]()))(body, scope);
-  relisted(body);
+  if (which === 'list') return renderList(body, scope);
+  if (which === 'boards') return renderBoard(body, scope);
+  return (await lazy[which]())(body, scope);
 }

@@ -101,6 +101,7 @@ onStep((state) => {
   return !!share;
 }, () => {   // after a page is drawn: back from a record's full page, or loaded again, the panel is as it was
   if (history.state?.panel && !panel && !closing && !isLocked()) openMarked();
+  else if (panel?.list.isConnected) relisted(panel.list);   // the list behind it is new, and only now on screen: ↑ ↓ find their place in it
 });
 
 function rowsOf(list) {
