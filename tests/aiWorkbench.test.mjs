@@ -438,6 +438,15 @@ await test('an approval: asked for by the AI, decided by a person, and not when 
 await test('accepting, moving to another Space, deleting and putting back', async () => {
   const i = await make(pack.id, 'Finish me', { owner_id: mel });
   await t.refused(/isn't finished/, lea, 'workbench_accept', { item: i.key });
+  // in review: one yes finishes it and accepts it
+  const inReview = await make(pack.id, 'Look at me', { owner_id: mel });
+  await db.query(`update pm_items i set status_id = s.id, category = s.category from pm_statuses s join pm_types y on y.workflow_id = s.workflow_id where i.id = $1 and y.id = i.type_id and s.name = 'In Review'`, [inReview.id]);
+  await t.refused(plain, mel, 'workbench_accept', { item: inReview.key });
+  await t.does(lea, 'workbench_accept', { item: inReview.key });
+  assert.deepEqual([(await t.waiting(lea))[0].facts.before, (await t.waiting(lea))[0].facts.after], ['In Review', 'Done, reviewed and accepted']);
+  assert.equal((await row(inReview.key)).category, 'doing');
+  await t.confirm(lea);
+  assert.deepEqual([(await row(inReview.key)).category, (await row(inReview.key)).accepted_by], ['done', lea]);
   await by(admin, 'pm_quick_move', i.id, 'done', { comment: '' });
   await t.refused(plain, mel, 'workbench_accept', { item: i.key });
   await t.does(lea, 'workbench_accept', { item: i.key });

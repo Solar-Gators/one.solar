@@ -159,7 +159,8 @@ test('order a part from its work item (2027): what is short is filled in, no par
   expect(await linked(keys.item)).toEqual([{ title: 'Nickel strip', status: 'Draft', subsystem: keys.subsystem }]);
 
   // no part linked: as easy, with a blank line
-  await open(page, `/projects/#/projects/item/${keys.bare}`, '[data-order-part]');
+  await open(page, `/projects/#/projects/item/${keys.bare}`, '[data-add-row]');
+  await page.locator('[data-add-row] > summary').click();
   await page.locator('[data-order-part]').click();
   await expect(page.locator('[data-for-item]')).toContainText('Clean the bench');
   await expect(box('justification')).toHaveValue('For Clean the bench.');

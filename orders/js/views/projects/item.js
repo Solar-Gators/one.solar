@@ -14,7 +14,7 @@ import { isProcess, PRIORITIES, DEP_KINDS, layoutFor, moveTo, fieldLabel, findMe
 import { evalFormula } from '../../projects/formula.js';
 import { checklistOf, checklistSaver, checklistsUnsaved } from '../../projects/checklist.js';
 import { appUrl } from '../../../../shared/onesolar.js';
-import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, toast, friendly,
+import { needsDatabase, loadBase, loadConfig, can, header, itemHref, projectHref, personName, avatar, typeBadge, statusChip, dueChip, rich, formDialog, attempt, bindPops, toast, friendly,
   fieldInput, readFields, loadParents, ie, choiceChips, infoTip, waitWords, spaceField } from './kit.js';
 import { bindInline, saveField, redrawItem, makeMove } from './inline.js';
 import { itemTop, dependsPicture, whereItStands, around, holdLines, stepsFact } from './itemTop.js';
@@ -69,7 +69,6 @@ export async function renderItem(el, { config, params, rerender }) {
   const type = cfg.typeById.get(item.type_id);
   const may = (cap) => can(b, project.id, cap);
   const collab = x.people.filter((p) => p.kind === 'collab').map((p) => p.user_id);
-  const watchers = x.people.filter((p) => p.kind === 'watch').map((p) => p.user_id);
   const texts = `item:${item.id}`;   // whose pictures its texts show (161)
   const mayEdit = !item.archived_at && (may('edit') || (may('create') && (item.owner_id === b.me || item.reporter_id === b.me || collab.includes(b.me))));
   const pending = x.approvals.find((a) => a.status === 'pending');
@@ -252,12 +251,10 @@ export async function renderItem(el, { config, params, rerender }) {
   const checkHead = (list) => (process && list.length ? `${ring(list.filter((c) => c.done).length, list.length, { size: 24, what: 'steps done' })}Checklist <span class="muted" aria-hidden="true">${list.filter((c) => c.done).length} of ${list.length}</span>` : 'Checklist');
   // 163: for the Space's leads, Chief Engineers, Admins and the Alumni page's editors: "Share with alumni…" in the ⋯ menu, and a small card once it is
   const alumni = await askAlumni;
-  const iWatch = watchers.includes(b.me);
-  const watchTitle = `${iWatch ? 'You\'re watching' : 'Watch'} (${watchers.length ? watchers.map((id) => personName(b, id)).join(', ') : 'nobody yet'})`;
   const [mayWait, mayAccept] = [mayEdit && !item.blocked && item.category !== 'done', item.category === 'done' && !item.accepted_at && may('approve')];
   const menu = [
     process ? '<button type="button" data-view-steps>How it works</button>' : '',
-    process && mayWait ? '<button type="button" data-block="1">Waiting on…</button>' : '',
+    process && mayWait ? '<button type="button" data-block="1">Stuck?</button>' : '',
     process && mayAccept ? '<button type="button" data-accept="1">Review and accept</button>' : '',
     '<button type="button" data-copy-link>Copy link</button>',
     may('create') && !project.archived_at ? '<button type="button" data-copy-item>Copy this item</button>' : '',
@@ -291,8 +288,7 @@ export async function renderItem(el, { config, params, rerender }) {
     ${header(`${process ? requestTile(type) : type ? kindTile(workKind(type), { name: type.name }) : ''} ${mayEdit ? `<span class="pm-title-edit" data-rename-title tabindex="0" role="button" title="Click to rename (E)">${esc(item.title)}</span>` : esc(item.title)}`,
       `<button type="button" class="pm-key pm-key-copy" data-copy-link title="Copy a link to ${esc(item.key)}">${esc(item.key)}</button> · ${esc(type?.name || '')}${item.program_id && b.programs.find((g) => g.id === item.program_id) ? ` · <span class="pm-item-car" title="The car cycle this is for">${esc(b.programs.find((g) => g.id === item.program_id).name)}</span>` : ''}
         ${item.archived_at ? '<span class="chip-tone tone-gray">Archived</span>' : ''}`,
-      `${mayWait && !process ? '<button type="button" class="btn btn-ghost pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Waiting on…</button>' : ''}
-       <button type="button" class="btn btn-ghost pm-watch${iWatch ? ' is-on' : ''}" data-watch aria-pressed="${iWatch}" title="${esc(watchTitle)}" aria-label="${esc(watchTitle)}"><span aria-hidden="true">👁</span> ${watchers.length}</button>
+      `${mayWait && !process ? '<button type="button" class="btn pm-wait-btn" data-block="1" title="Say who or what this is waiting on">Stuck?</button>' : ''}
        <details class="pm-more"><summary class="btn btn-ghost" aria-label="More">⋯</summary><div class="pm-more-pop">${menu}</div></details>`,
       { name: item.key, up: project.name, href: projectHref(project.key) })}
     ${process ? requestCard(b, cfg, item, { events: x.events, mayEdit, pending: !!pending, holdHtml: holdLines(b, item, around(x, otherById)) }) : itemTop(b, cfg, item, { rows: facts.map(([k]) => k), ownerWord: labelOf('owner'), steps: checks.steps(), x, otherById, pending: !!pending })}
@@ -348,7 +344,7 @@ export async function renderItem(el, { config, params, rerender }) {
           <div class="sp-files" data-sp-body></div>
           ${mayEdit || may('create') ? addBox({ mayEdit, records: linkKinds.length, order: mayOrder ? orderHref() : '' }) : ''}</section>
 
-        ${adds.length ? `<div class="pm-add-row" data-add-row><span class="muted small">Add</span> ${adds.map(([k, label]) => (k === 'order' ? `<a class="btn btn-sm" data-order-part href="${esc(orderHref())}">${label}</a>` : `<button type="button" class="btn btn-sm" data-open-card="${k}">+ ${label}</button>`)).join('')}</div>` : ''}
+        ${adds.length ? `<details class="pm-pop pm-add-row" data-add-row><summary class="btn btn-sm">+ Add <span class="pm-caret" aria-hidden="true">▾</span></summary><div class="pm-more-pop">${adds.map(([k, label]) => (k === 'order' ? `<a data-order-part href="${esc(orderHref())}">${label}</a>` : `<button type="button" data-open-card="${k}">${label}</button>`)).join('')}</div></details>` : ''}
 
         <section class="card pm-activity-card" data-activity data-record-activity><div class="pm-activity-head"><h2>Activity</h2>
           <div class="pm-seg" role="tablist" aria-label="Show">${[['comments', `Comments${liveComments.length ? ` <span class="muted">${liveComments.length}</span>` : ''}`], ['history', `History <span class="muted">${x.events.length}</span>`], ['all', 'All']]
@@ -364,7 +360,8 @@ export async function renderItem(el, { config, params, rerender }) {
         <div class="card pm-side-card" data-watch-panel></div>${alumni.card}</aside>
     </div>`;
   orderRecord(el);
-  // 081: the Watching panel every record page has; the 👁 count in the header follows it
+  bindPops();
+  // 081: the Watching panel every record page has
   watchPanel(el.querySelector('[data-watch-panel]'), { kind: 'item', id: item.id, hint: 'Get told in your Inbox when this item changes', onChange: () => again() });
   // 139: files, links and folder paths, filled in after the page shows; SharePoint's (named with the key, or linked) under them
   const filesCard = el.querySelector('[data-card="files"]');
@@ -373,7 +370,7 @@ export async function renderItem(el, { config, params, rerender }) {
     card.hidden = false;
     el.querySelectorAll(k === 'related' ? '[data-open-card="related"], [data-open-card="dependency"]' : `[data-open-card="${k}"]`).forEach((q) => (q.hidden = true));
     const row = el.querySelector('[data-add-row]');
-    if (row && !row.querySelector('button:not([hidden])')) row.hidden = true;
+    if (row && !row.querySelector(':is(button, a):not([hidden])')) row.hidden = true;
     return card;
   };
   const someFiles = (n) => n && filesCard.hidden && showCard('files');
@@ -481,8 +478,8 @@ export async function renderItem(el, { config, params, rerender }) {
   let shownAt = item.status_id;
   el.addEventListener('item-shown', () => !process && item.status_id !== shownAt && ((shownAt = item.status_id), drawPath()));
   el.addEventListener('click', (e) => {
-    const to = e.target.closest('[data-top-path] [data-step], [data-move-to]');
-    if (to) makeMove(to, { b, item, cfg, root: el, after: () => again() }, moveTo(cfg, item, to.dataset.step || to.dataset.moveTo, cfg.who));
+    const to = e.target.closest('[data-top-path] [data-step], [data-move-to], [data-accept-to]'), { step, moveTo: there, acceptTo } = to?.dataset || {};
+    if (to) makeMove(to, { b, item, cfg, root: el, after: () => again() }, moveTo(cfg, item, step || there || acceptTo, cfg.who), { accept: !!acceptTo });
   });
   bindQuickAdd(el, { b, done: again });
   // The boxes' names for keepTyping.js: what's in them moves over when the page is drawn again.
@@ -719,7 +716,6 @@ export async function renderItem(el, { config, params, rerender }) {
     if (d.addPicture !== undefined) return void (editDescription(), choosePictures(el.querySelector('[data-desc] textarea')));
     if (d.makeMove) return void makeMove(t, { b, item, cfg, root: el, after: () => again() }, cfg.transitions.find((q) => q.id === d.makeMove));
     if (d.editDesc !== undefined) editDescription();
-    else if (d.watch !== undefined) fresh(() => pm.watch(item.id, !watchers.includes(b.me)));
     else if (d.deleteItem !== undefined) {
       const count = await attempt(() => pm.deleteItem(item.id, true));
       if (!count) return;

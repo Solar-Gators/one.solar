@@ -144,3 +144,40 @@ test('quick buttons add up, stay in the address and in a saved view, and one sho
   await expect(page.locator('.pm-quick button').first()).toHaveText(/Test Bench/);
   expect(problems).toEqual([]);
 });
+
+/** Move these to a status, as somebody else would have. */
+const at = (page, title, status) => sql(page, `update pm_items i set status_id = s.id, category = s.category from pm_statuses s, pm_types t where t.id = i.type_id and s.workflow_id = t.workflow_id and s.name = $2 and i.title = $1`, [title, status]);
+
+test('in review: Accept finishes and accepts in one press, Undo takes both back, Send back is one step back; the page and the panel', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const me = { name: 'Ari Accept', email: 'ari-accept@ufl.edu', password: PASS };
+  await signUp(page, me, ['admin']);
+  const keys = await space(page, [['Seat bracket', { owner: true }], ['Nose mount', {}]], me.email);
+  for (const t of ['Seat bracket', 'Nose mount']) await at(page, t, 'In Review');
+  const now = (t) => sql(page, `select s.name as step, i.accepted_at is not null as accepted from pm_items i join pm_statuses s on s.id = i.status_id where i.title = $1`, [t]).then((r) => (Array.isArray(r) ? r[0] : r.rows[0]));
+  for (const root of ['#app', 'aside.peek']) {
+    if (root === '#app') await open(page, `/projects/#/projects/item/${keys['Seat bracket']}`, '.pm-top');
+    else {
+      await open(page, '/projects/#/projects/p/VDR/list', '.pm-table');
+      await page.locator('.pm-table tbody tr', { hasText: 'Seat bracket' }).locator('a[href*="/item/"]').first().click();
+    }
+    const top = page.locator(`${root} .pm-top`);
+    await expect(top.locator('.btn')).toHaveText(['Send back', 'Accept']);
+    await expect(page.locator(`${root} .btn-primary:visible`).filter({ hasText: 'Accept' })).toHaveCount(1);
+    await expect(page.locator(`${root} .pm-wait-btn`)).toHaveText('Stuck?');
+    await top.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.locator('.os-toast')).toContainText('is done and accepted.');
+    await expect(page.locator(`${root} .pm-accept`)).toContainText('Finished and accepted.');
+    expect(await now('Seat bracket')).toEqual({ step: 'Done', accepted: true });
+    await page.locator('.os-toast-undo').last().click();
+    await expect(top.locator('.btn')).toHaveText(['Send back', 'Accept']);
+    await expect(page.locator(`${root} .pm-accept`)).toHaveCount(0);
+    expect(await now('Seat bracket')).toEqual({ step: 'In Review', accepted: false });
+  }
+  await open(page, `/projects/#/projects/item/${keys['Nose mount']}`, '.pm-top');
+  await page.locator('.pm-send-back').click();
+  await expect(page.locator('.pm-top [data-move-to]')).toHaveCount(1);
+  expect(await now('Nose mount')).toEqual({ step: 'In Progress', accepted: false });
+  expect(problems).toEqual([]);
+});

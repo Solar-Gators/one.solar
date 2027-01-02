@@ -254,6 +254,7 @@ export const pm = {
   transition: (id, transitionId, p = {}) => call('pm_transition', { p_id: id, p_transition: transitionId, p }),
   decideApproval: (id, approve, note) => call('pm_decide_approval', { p_id: id, p_approve: approve, p_note: note }),
   accept: (id, accepted) => call('pm_accept', { p_id: id, p_accepted: accepted }),
+  acceptDone: (id, transitionId, p) => call('pm_accept_done', { p_item: id, p_transition: transitionId, p }),
   /** Sent again after a lost connection it's still posted once (once.js). */
   comment: (itemId, body, mentions) => postOnce(`item:${itemId}:comment`, 'item_comment', { item: itemId, body, mentions },
     () => call('pm_comment', { p_item: itemId, p_body: body, p_mentions: mentions }))

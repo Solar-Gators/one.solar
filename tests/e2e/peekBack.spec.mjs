@@ -3,7 +3,7 @@
  * it again, and going through several records is still one step.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, signOut, sql } from './helpers.mjs';
+import { watch, open, signUp, signOut, sql, addTo } from './helpers.mjs';
 
 const password = 'fake-only-back-pass-1';
 const KEY = 'sg-orders-fake-session';
@@ -193,7 +193,7 @@ test('With a dialog open, Back closes only that, and never what was typed in it 
   const back = () => page.evaluate(() => history.back());
   const dialog = page.locator('dialog.pm-dialog'), question = page.locator('.ask-dialog');
   const add = async () => {
-    await peek(page).locator('[data-open-card="dependency"]:visible, [data-add-dep]:visible').first().click();
+    await addTo(peek(page), 'dependency');
     await expect(dialog.locator('#dep-q')).toBeVisible();
   };
   const still = async () => {

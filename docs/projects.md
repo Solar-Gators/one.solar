@@ -565,8 +565,10 @@ original in Microsoft 365.
   - Nothing is deleted by itself. A day after a picture is in no text of its item any more, *Files & links* offers it to whoever may change
     the item, to remove for good (`pm_remove_picture`).
   - The other apps' texts take pictures too, kept another way: [docs/orders.md](orders.md#pictures-in-texts).
-- **Waiting on…** at the top right is "blocked" with its reason; the reason shows on the card and in lists.
-- **Empty cards** (checklist, related work, files) are one row of buttons until there's something in them.
+- **Stuck?** at the top right (in a request's ⋯ menu) is "blocked" with its reason; the reason shows on the card and in lists.
+- **Empty cards** (checklist, related work, files) are in one "+ Add" list until there's something in them. *Watching* is at the side.
+- **In review** (`reviewSteps`), whoever may approve there sees **Send back** and **Accept**: it finishes the item and accepts it as one
+  (`pm_accept_done`), and Undo takes both back. Everybody else has the ordinary next move. "Finished" without an acceptance can still be accepted below it.
 - Owner and due date are in the top card, on a phone too, not in *Details*.
 
 ## SharePoint files (index 087–090)

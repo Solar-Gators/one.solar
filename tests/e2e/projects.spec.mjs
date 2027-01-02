@@ -11,7 +11,7 @@
  * only in this browser's fake database.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp, sql, signOut, answer, still, undoStays, quiet } from './helpers.mjs';
+import { watch, open, signUp, sql, signOut, answer, still, undoStays, quiet, addTo } from './helpers.mjs';
 
 const TEST_PASS = ['pm', 'fake', 'mode', 'only', '4826'].join('-');
 const ADMIN = { name: 'Ada Admin', email: 'pm-admin@ufl.edu', password: TEST_PASS };
@@ -348,7 +348,7 @@ test.describe('projects', () => {
     await expect(page.locator('[data-feed]')).toContainText('changed');
     await page.locator('[data-activity-tab="comments"]').click();
     // checklist and a comment that mentions the manager
-    await page.locator('[data-open-card="checklist"]').click();   // empty cards are buttons in one row
+    await addTo(page, 'checklist');
     await page.locator('[data-check-add] input').fill('Check clearances');
     await page.locator('[data-check-add] input').press('Enter');
     await expect(page.locator('.pm-checklist')).toContainText('Check clearances');
@@ -448,7 +448,7 @@ test.describe('projects', () => {
     for (const [item, other] of [['Module design', 'Cell selection'], ['Pack assembly', 'Module design']]) {
       await open(page, `/projects/#/projects/item/${await key(item)}`, '[data-feed]');
       await expect(page.locator('h1')).toContainText(item); // the page for this item, not the one before it
-      await page.locator('[data-open-card="dependency"]:visible, [data-add-dep]:visible').first().click();   // a button in the "Add" row while there's no related work
+      await addTo(page, 'dependency');
       await dialog(page).locator('#dep-q').fill(other);
       await expect(dialog(page).locator('[name=other] option')).toHaveCount(1);
       await dialog(page).locator('[name=other]').selectOption({ index: 0 });
@@ -751,7 +751,7 @@ test.describe('projects', () => {
   test('a document is linked by pasting its Teams address; an Orders request is linked and shows its status', async () => {
     await open(page, `/projects/#/projects/item/${itemKey}`, '.pm-key');
     await expect(page.locator('.pm-key')).toHaveText(itemKey);   // the last test ended on another item's page (same document, so its button shows at once)
-    await page.locator('[data-open-card="files"]').click();
+    await addTo(page, 'files');
     const paste = page.locator('[data-file-add] input[name="what"]');
     const url = 'https://uflorida.sharepoint.com/:x:/r/sites/SolarGators/Shared%20Documents/Battery/Pack_sizing-v3.xlsx?d=wabc&csf=1&web=1';
     await paste.fill('javascript:alert(1)');

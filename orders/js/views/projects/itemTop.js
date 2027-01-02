@@ -6,9 +6,10 @@
  */
 import { esc } from '../../ui.js';
 import { movesFor } from '../../projects/core.js';
+import { reviewSteps } from '../../projects/quickWork.js';
 import { icon } from '../../../../shared/icons.js';
 import { stepPath, ring, dateWords, daysTo, face, statusShape, dateChip, stepFills } from '../../../../shared/look.js';
-import { ie, itemHref, mayMoveItem, personName, spaceName } from './kit.js';
+import { can, ie, itemHref, mayMoveItem, personName, spaceName } from './kit.js';
 
 /** The statuses of an item's workflow, in order. Only one ending shows: the one it is at, else the first. */
 export function pathOf(cfg, item) {
@@ -24,6 +25,18 @@ export function nextMove(cfg, item) {
   const here = at.get(item.status_id) ?? -1;
   return movesFor(cfg, item, cfg.who).filter((t) => at.get(t.to_status) > here).sort((a, z) => at.get(a.to_status) - at.get(z.to_status))[0] || null;
 }
+/**
+ * In review, for who may accept it there: { done: the move that finishes it, back: the move one step back, or null }. Accept makes that
+ * move and accepts the work with it (pm_accept_done). Null for everybody else, and where somebody else has to approve the move first.
+ */
+export function acceptsWith(b, cfg, item) {
+  const done = nextMove(cfg, item);
+  if (!done || cfg.statusById.get(done.to_status)?.category !== 'done' || !reviewSteps(cfg).ids.includes(item.status_id) || !can(b, item.project_id, 'approve')
+    || (done.require_approval && done.no_self_approval && item.owner_id === b.me)) return null;
+  const path = pathOf(cfg, item).map((s) => s.id), at = path.indexOf(item.status_id);
+  const before = (t) => path.slice(0, at).lastIndexOf(t.to_status);
+  return { done, back: movesFor(cfg, item, cfg.who).filter((t) => before(t) >= 0).sort((a, z) => before(z) - before(a) || !a.from_status - !z.from_status)[0] || null };
+}
 const moveName = (cfg, tr) => (cfg.statuses.some((s) => s.name === tr.name) ? `Move to ${tr.name}` : tr.name);
 
 /** The path and the buttons beside it: drawn again by themselves when the status changes. ready: nothing else has to happen first. */
@@ -32,10 +45,11 @@ export function whereItStands(b, cfg, item, { ready = true, pending = false } = 
   const moves = may && !pending ? movesFor(cfg, item, cfg.who) : [];
   const steps = pathOf(cfg, item).map((s) => ({ id: s.id, name: s.name, category: s.category, press: moves.some((t) => t.to_status === s.id) }));
   const next = pending ? null : may ? nextMove(cfg, item) : null;
+  const accept = next && acceptsWith(b, cfg, item);
   // the list of every move, with "See the workflow": the same one as on a board or in a list, and the S key
   const list = (look) => (may ? ie(b, cfg, item, 'status', look) : '');
-  return `${stepPath(steps, item.status_id, { look: 'line', label: 'Status' })}${may ? `<span class="pm-top-do${next ? ' is-split' : ''}">${
-    next ? `<button type="button" class="btn${ready ? ' btn-primary' : ''}" data-move-to="${esc(next.to_status)}">${esc(moveName(cfg, next))}</button>${list('arrow')}` : list('moves')}</span>` : ''}`;
+  return `${stepPath(steps, item.status_id, { look: 'line', label: 'Status' })}${accept?.back ? `<button type="button" class="btn pm-send-back" data-move-to="${esc(accept.back.to_status)}">Send back</button>` : ''}${may ? `<span class="pm-top-do${next ? ' is-split' : ''}">${
+    next ? `<button type="button" class="btn${ready ? ' btn-primary' : ''}" data-${accept ? 'accept' : 'move'}-to="${esc(next.to_status)}">${accept ? 'Accept' : esc(moveName(cfg, next))}</button>${list('arrow')}` : list('moves')}</span>` : ''}`;
 }
 
 const day = (iso) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });

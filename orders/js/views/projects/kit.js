@@ -622,15 +622,15 @@ const CREATE_PICKS = ['owner', 'priority', 'start_date', 'due_date', 'parent'];
 /**
  * Make a workflow move. If the move needs fields or a comment (the project's configuration says so), a dialog
  * asks for them first; the database checks again either way. Returns the item, { pending: true } when it now
- * waits for approval, or null if cancelled or refused.
+ * waits for approval, or null if cancelled or refused. accept: { undo } to accept the work with it (pm_accept_done).
  */
-export async function runMove(b, cfg, item, tr) {
+export async function runMove(b, cfg, item, tr, accept = null) {
   const needs = moveNeeds(cfg, item, tr);
   const to = cfg.statusById.get(tr.to_status);
-  const send = (extra = {}) => pm.transition(item.id, tr.id, { version: item.version, ...extra });
+  const send = (extra = {}) => pm[accept ? 'acceptDone' : 'transition'](item.id, tr.id, { version: item.version, ...extra });
   const finish = (res) => {
     if (res?.pending) toast(`Asked for approval to move ${item.key} to "${to.name}". It moves when someone approves.`);
-    else toast(`${item.key} is now "${to.name}".`);
+    else toast(`${item.key} is ${accept && res?.accepted_at ? 'done and accepted' : `now "${cfg.statusById.get(res?.status_id)?.name || to.name}"`}.`, 'ok', { undo: accept && res?.accepted_at ? accept.undo : null });
     return res;
   };
   // Nothing to ask: no form for this move, no comment needed, and what it requires is already filled in.
@@ -652,7 +652,7 @@ export async function runMove(b, cfg, item, tr) {
   }
   const parents = needs.keys.includes('parent') ? await loadParents(cfg.project.id).catch(() => []) : [];
   const res = await formDialog({
-    title: `${esc(tr.name)}: ${esc(item.key)} → ${esc(to.name)}`, submit: needs.approval && !can(b, cfg.project.id, 'approve') ? 'Ask for approval' : tr.name,
+    title: `${esc(tr.name)}: ${esc(item.key)} → ${esc(to.name)}`, submit: needs.approval && !can(b, cfg.project.id, 'approve') ? 'Ask for approval' : accept ? 'Accept' : tr.name,
     body: `${tr.description ? `<p class="muted">${esc(tr.description)}</p>` : ''}
       <div class="form-grid">${needs.keys.map((k) => fieldInput(k, { b, cfg, item, parents, collaborators: [] }, { required: needs.required.has(k) })).join('')}</div>
       <div class="field"><label for="pm-move-comment">Comment${needs.comment ? ' <span class="pm-req">*</span>' : ' (optional)'}</label>
@@ -727,7 +727,7 @@ export function popInView(d) {
   if (over > 0) body.style.translate = `${-Math.min(over, left - 8)}px 0`;
 }
 let popsBound = false;
-function bindPops() {
+export function bindPops() {
   if (popsBound) return;
   popsBound = true;
   document.addEventListener('toggle', (e) => e.target.matches?.('details.pm-pop') && popInView(e.target), true);   // toggle doesn't bubble

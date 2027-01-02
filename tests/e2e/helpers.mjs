@@ -218,3 +218,11 @@ export async function sql(page, query, params = []) {
   await page.waitForFunction(() => !location.pathname.startsWith('/sign-in/') && typeof window.fakeSql === 'function');
   return page.evaluate(([q, p]) => window.fakeSql(q, p), [query, params]);
 }
+
+/** An item's "+ Add" list: 'checklist', 'related', 'dependency' or 'files'. A dependency has a button of its own once there is related work. */
+export async function addTo(root, what) {
+  await root.locator('[data-add-row] > summary:visible, [data-add-dep]:visible').first().waitFor();
+  if (what === 'dependency' && await root.locator('[data-add-dep]:visible').count()) return root.locator('[data-add-dep]').click();
+  await root.locator('[data-add-row] > summary').click();
+  return root.locator(`[data-add-row] [data-open-card="${what}"]`).click();
+}

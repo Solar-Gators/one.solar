@@ -1229,6 +1229,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ai_work_in_review": {
+  "args": "i pm_items",
+  "returns": "boolean",
+  "anon": false
+ },
  "ai_work_items": {
   "args": "p_said jsonb",
   "returns": "uuid[]",
@@ -2886,6 +2891,11 @@
  },
  "pm_accept": {
   "args": "p_id uuid, p_accepted boolean",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "pm_accept_done": {
+  "args": "p_item uuid, p_transition uuid, p jsonb",
   "returns": "jsonb",
   "anon": false
  },

@@ -5,11 +5,11 @@ What the database looks like now, one page per app. Generated from every file in
 
 | Page | Tables | Functions |
 | --- | --- | --- |
-| [People's own AI](ai.md) | 5 | 1014 |
+| [People's own AI](ai.md) | 5 | 1015 |
 | [PLM Vault](vault.md) | 4 | 26 |
 | [GatorWire](gatorwire.md) | 4 | 38 |
 | [CE Scope Map](scope.md) | 2 | 31 |
-| [Workbench](workbench.md) | 41 | 195 |
+| [Workbench](workbench.md) | 41 | 196 |
 | [Events](events.md) | 23 | 123 |
 | [Solar Evals](evals.md) | 14 | 84 |
 | [Inventory](inventory.md) | 17 | 61 |
