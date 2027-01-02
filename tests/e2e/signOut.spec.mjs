@@ -13,6 +13,7 @@ const part = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const TABLES = {
   profiles: [{ id: ID, full_name: 'Sam Sample', email: user.email, accepted_at: '2026-01-02T00:00:00Z' }],
   profile_roles: [{ user_id: ID, role: 'member' }], roles: [{ key: 'member', label: 'Member', sort: 1 }],
+  gw_home: { member: true, me: { id: ID, name: 'Sam Sample' }, cars: [], divisions: [] },
   role_permissions: [{ role: 'member', permission: 'projects.view' }],
 };
 
@@ -26,6 +27,7 @@ for (const [how, trouble] of [['is down', (route) => route.fulfill({ status: 503
     await context.route(`${SERVER}/**`, (route) => {
       if (broken) return trouble(route);
       const url = new URL(route.request().url()), rows = TABLES[url.pathname.split('/').pop()] || [];
+      if (!Array.isArray(rows)) return route.fulfill({ json: rows, headers: { 'access-control-allow-origin': '*' } });
       const one = /pgrst\.object/.test(route.request().headers().accept || '');
       return route.fulfill({ json: one ? rows[0] ?? null : rows, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range', 'content-range': `0-${rows.length}/${rows.length}` } });
     });
@@ -39,13 +41,21 @@ for (const [how, trouble] of [['is down', (route) => route.fulfill({ status: 503
 
     const orders = await context.newPage();
     await orders.goto('/orders/');
+    const wiring = await context.newPage();
+    await wiring.goto('/gatorwire/');
+    await expect(wiring.locator('.studio-shell')).toBeVisible();
+    await expect.poll(() => wiring.evaluate(() => localStorage.getItem('gatorwire:team'))).toContain('Sam Sample');
     await page.goto('/');
     for (const p of [page, orders]) await expect(p.locator('body')).toContainText('Sam Sample');
 
     broken = true;
     await page.evaluate(() => document.querySelector('[data-sign-out]').click());
     await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((k) => /auth-token|^onesolar:person$|^onesolar-push$/.test(k))), { timeout: 4000 }).toEqual([]);
-    for (const p of [page, orders]) await expect(p.locator('body')).not.toContainText('Sam Sample', { timeout: 4000 });
+    for (const p of [page, orders, wiring]) {
+      await expect(p.locator('.os-lock h1')).toHaveText('You signed out', { timeout: 4000 });
+      await expect(p.locator('body')).not.toContainText('Sam Sample');
+    }
+    expect(await page.evaluate(() => localStorage.getItem('gatorwire:team'))).toBeNull();
     expect(await page.evaluate(async () => !!(await (await caches.open('onesolar-push')).match('/who')))).toBe(false);   // what sw.js shows a message's words by
   });
 }

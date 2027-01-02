@@ -1389,7 +1389,7 @@ window.addEventListener('hashchange', async (e) => {
   }
   route();
 });
-// Signed out in another tab: this page was still showing that person's things. (Somebody else instead: person-lock.js.)
+// A public page: signed out in another tab, it starts again as anyone sees it. (Somebody else instead: person-lock.js.)
 signedOutElsewhere(() => location.reload());
 
 // ---- start ---------------------------------------------------------------------------------------------

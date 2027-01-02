@@ -102,9 +102,12 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   `softReads()` (`orders/js/ui.js`) and put `note()` near the top, which says what's missing. If it's money, a check for
   duplicates, or text that gets saved back, let it fail. To test it: `localStorage['sg-fake-fail'] = 'table_or_function'`.
 - **Deleted things** can be put back for 90 days (Recently deleted). Say so.
-- **Someone else signed in in another tab:** the page is cleared and locked (`shared/person-lock.js`). A page that makes its
-  own start-up uses the one connection (`orders/js/supabase.js`) and calls `pageFor(user?.id)`; `tools/new-app.mjs` does both.
-- **Sign out** is `signOut(sb)` from `shared/sign-out.js`, in every app: it also works while the server is down.
+- **Signed out, here or in another tab:** every open page is cleared and says "You signed out", with a Sign in button that
+  comes back to that page. Someone else signed in in another tab: cleared and locked too. Both are `shared/person-lock.js`. A
+  page that makes its own start-up uses the one connection (`orders/js/supabase.js`) and calls `pageFor(user?.id)`;
+  `tools/new-app.mjs` does both, and `tests/signedOutPages.test.mjs` fails for a page that doesn't.
+- **Sign out** is `signOut(sb)` from `shared/sign-out.js`, in every app: it also works while the server is down. Something in
+  localStorage that says anything about the team or its work has its name in `shared/forget.js`, which takes it away.
 
 ## Staying where you are
 An action doesn't mean the person is finished. After a save, a comment, an approval or a tick, the page stays: same scroll,

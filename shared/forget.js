@@ -6,7 +6,10 @@
  *   forgetPerson()   "Sign out" was pressed (sign-out.js calls it). Await it: what's in the browser's database goes too
  *   browserOf(uid)   this person is signed in now (person-lock.js calls it for every app)
  *
- * A new list of records someone opened, kept in localStorage? Add its name here.
+ *   dropWiring()     GatorWire's copies of the team's wiring
+ *
+ * Something new in localStorage that says anything about the team or its work? Add its name here. What stays: how the site
+ * looks (theme, side menu, columns), and what a person hasn't saved or made themselves, put away under their own id.
  */
 import { forgetDrafts } from './drafts.js';
 import { clearBought } from './bought-store.js';
@@ -21,16 +24,51 @@ const LISTS = [
   UNSENT,               // trip-open.js: how many purchases aren't sent yet; they are in bought-store.js
   'onesolar-push-shown',    // push.js: "Get a reminder on this phone?" was shown here
   'onesolar-push-wanted',   // push.js: they pressed Turn on before it could be
+  'onesolar:settings-access', 'onesolar:settings-lately',   // command-palette.js, spot.js: what they may change, and did lately
+  'onesolar:inv-place', 'onesolar.finances.budgetClosed',
+  'pm.recentProjects', 'pm.recentPeople', 'pm.qa.project', 'pm.listClosed',   // the Workbench's own lists of ids
+  'sg-evals-last-type', 'sg-evals-last-track', 'sg-evals-self-track', 'sg-evals-self-type', 'sg-evals-asg-type', 'sg-evals-sum-type', 'sg-evals-setup-copy',
+  'gatorwire:team', 'gatorwire:open',   // tools/gatorwire/team.js
   'onesolar:logos',     // logos.js: the names and logos they may see; the pictures are LOGO below
 ];
-const LOGO = 'onesolar:logo:';
+const BEGIN = ['onesolar:logo:', 'onesolar:list:', 'pm.gantt.', 'ev.'];   // logos.js; filters (listBar.js, Events), the timeline per Space
+const THEIRS = /^onesolar:views:|^sg-evals-draft$/;   // views they saved, and a template they haven't: back when they are
+const AWAY = 'onesolar:away:';
 const PERSON = 'onesolar:person';   // whose lists these are
 
 const clear = (...names) => {
   try {
-    for (const n of [...names, ...Object.keys(localStorage).filter((k) => k.startsWith(LOGO))]) localStorage.removeItem(n);
+    for (const n of [...names, ...Object.keys(localStorage).filter((k) => BEGIN.some((b) => k.startsWith(b)))]) localStorage.removeItem(n);
   } catch { /* storage blocked: nothing was kept */ }
 };
+
+function putAway() {
+  try {
+    const who = localStorage.getItem(PERSON), theirs = Object.keys(localStorage).filter((k) => THEIRS.test(k));
+    if (who && theirs.length) localStorage.setItem(AWAY + who, JSON.stringify(Object.fromEntries(theirs.map((k) => [k, localStorage.getItem(k)]))));
+    if (who) for (const k of theirs) localStorage.removeItem(k);
+  } catch { /* no room: it stays where it was */ }
+}
+function bringBack(uid) {
+  try {
+    for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(AWAY + uid)) || {})) localStorage.setItem(k, v);
+    localStorage.removeItem(AWAY + uid);
+  } catch { /* nothing was put away */ }
+}
+
+const CARS = 'gatorwire:car:', KEEP_UNSENT_DAYS = 60;
+/** Only changes that were never saved stay, under the id of who made them. `but`: the car that's open. */
+export function dropWiring(but = '') {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(CARS) || key.endsWith(':draft') || key === but) continue;
+      const unsent = localStorage.getItem(`${key}:draft`);
+      if (unsent && Date.now() - (JSON.parse(localStorage.getItem(key))?.at || 0) <= KEEP_UNSENT_DAYS * 864e5) continue;
+      localStorage.removeItem(key);
+      localStorage.removeItem(`${key}:draft`);
+    }
+  } catch { /* storage blocked: nothing was kept */ }
+}
 
 export async function maySignOut() {
   const n = allNotSent();
@@ -42,6 +80,8 @@ export async function maySignOut() {
 export function forgetPerson() {
   forgetDrafts();
   const push = notMineAnyMore();
+  putAway();
+  dropWiring();
   clear(...LISTS, PERSON);
   return Promise.all([clearBought(), push]);
 }
@@ -54,8 +94,11 @@ export function browserOf(uid) {
   if (!uid) return;
   try {
     if (localStorage.getItem(PERSON) === uid) return;
+    putAway();
     clear(...LISTS);   // somebody else's, or nobody knows whose
+    dropWiring();
     clearBought();
     localStorage.setItem(PERSON, uid);
+    bringBack(uid);
   } catch { /* storage blocked */ }
 }

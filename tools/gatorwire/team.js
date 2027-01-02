@@ -15,7 +15,8 @@
  */
 import { askAccess, bringIn, carPanel, closeWindows, notReady, oldSharing, pickCar, say, whoCanEdit } from './team-windows.js';
 import { ask } from '../../shared/ask.js';
-import { pageFor } from '../../shared/person-lock.js';
+import { beforeCleared, isLocked, pageFor } from '../../shared/person-lock.js';
+import { dropWiring } from '../../shared/forget.js';
 import { halfTyped } from './ui.js';
 import { answered, onlyClashes } from './facts.js';
 
@@ -23,7 +24,6 @@ const OWN_DRAFT = 'gatorwire:workspace:draft';   // GatorWire's own; "On my own"
 const CARS = 'gatorwire:car:';
 const LOOK_EVERY = 30_000;
 const SAVE_AFTER = 5_000;
-const KEEP_UNSENT_DAYS = 60;
 
 let React;
 let kit;   // the build's own { merge, same, parse, serialise, empty }
@@ -50,29 +50,26 @@ const drop = (key) => { try { localStorage.removeItem(key); } catch { /* private
 const keyOf = (car) => `${CARS}${S.home.me.id}:${car}`;
 const draftOf = (car) => `${keyOf(car)}:draft`;
 
-/** Copies of the team's wiring don't stay on a computer someone else uses: only changes that were never saved do. */
-function sweep(me) {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(CARS) || key.endsWith(':draft')) continue;
-      const mine = me && key.startsWith(`${CARS}${me}:`);
-      const unsent = read(`${key}:draft`);
-      const old = Date.now() - (readJson(key)?.at || 0) > KEEP_UNSENT_DAYS * 864e5;
-      if (unsent && !old) continue;
-      if (mine && key === keyOf(S.car?.id)) continue;
-      drop(key);
-      drop(`${key}:draft`);
-    }
-  } catch { /* storage blocked: nothing was kept */ }
-}
 const writeBase = () => (S.roomLeft = put(keyOf(S.car.id), JSON.stringify({ version: S.base.version, text: S.base.text, name: S.car.name, at: Date.now() })));
 
 /** GatorWire keeps a copy after every change. In a car, beside the version it was made from (another tab may have moved that on). */
 function keep(key, text) {
+  if (isLocked()) return undefined;   // it was put away
   if (S.mode !== 'car') return localStorage.setItem(key, text);
   if (readJson(keyOf(S.car.id))?.version !== S.base.version) writeBase();
   localStorage.setItem(draftOf(S.car.id), text);
 }
+
+/** They signed out (in another tab: GatorWire has no Sign out). What isn't saved yet stays under their own id, and is saved when they're back. */
+beforeCleared(() => {
+  if (S.mode !== 'car' || !S.sync?.unsaved() || !may()) return '';
+  try {
+    const mine = kit.serialise(S.sync.here());
+    localStorage.setItem(keyOf(S.car.id), JSON.stringify({ version: S.base.version, text: S.base.text, name: S.car.name, at: Date.now() }));
+    localStorage.setItem(draftOf(S.car.id), mine);
+    return 'Your last changes are kept for you.';
+  } catch { return 'Your last changes could not be kept.'; }
+});
 
 // ---- The database -----------------------------------------------------------------------------------------------------
 
@@ -112,6 +109,7 @@ async function opening(mine) {
     S.home = await within(navigator.onLine === false ? 1 : 30_000, home());
     if (!S.home) return mine();
     if (!S.home.member) return mine();
+    if (!signedIn()) { S.home = null; return mine(); }   // signed out meanwhile
     put('gatorwire:team', JSON.stringify(S.home));
   } catch (e) {
     if (missing(e)) { S.notReady = true; S.home = null; return mine(); }
@@ -119,16 +117,16 @@ async function opening(mine) {
     S.offline = true;
     if (!S.home?.member) { S.home = null; return mine(); }
   } finally {
-    if (!S.home?.member && !S.notReady) sweep(null);
+    if (!S.home?.member && !S.notReady) dropWiring();
   }
   pageFor(S.home.me.id);   // someone else signs in in another tab: this page locks, and saves nothing as them
   const open = remembered();
   const car = (thing ? null : S.home.cars.find((c) => c.id === open)) ?? (open === 'own' && asked !== '#access' && !thing ? null : firstCar(S.home.cars));
-  if (!car) { sweep(S.home.me.id); return mine(); }
+  if (!car) { dropWiring(); return mine(); }
   try {
     const project = await openCar(car);
     S.mode = 'car';
-    sweep(S.home.me.id);
+    dropWiring(keyOf(car.id));
     return project;
   } catch (e) {
     S.car = null;

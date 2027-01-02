@@ -603,3 +603,47 @@ test.describe('on a phone', () => {
     await expect(box(page).getByRole('button', { name: 'Ask for access' })).toBeInViewport();
   });
 });
+
+test('signed out in another tab: the car goes from the screen and from this browser; what wasn\'t saved yet is there, and saved, when they are back', async ({ page, context }) => {
+  const problems = await team(page);
+  await become(page, LEAD.email);
+  await expect(state(page)).toHaveText('Saved');
+  const keys = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('gatorwire:') && k !== 'gatorwire:details').map((k) => k.replace(/[\da-f-]{36}/g, 'id')).sort());
+  expect(await keys()).toContain('gatorwire:team');
+  const session = await page.evaluate(() => localStorage.getItem('sg-orders-fake-session'));
+  const tab = await context.newPage();
+  await tab.goto('/shared/assets/apple-touch-icon.png');
+  const signOutThere = () => tab.evaluate(async () => {
+    await (await import('/shared/forget.js')).forgetPerson();
+    localStorage.removeItem('sg-orders-fake-session');
+  });
+  const back = async () => {
+    await expect(page.locator('.os-lock a')).toHaveAttribute('href', '/sign-in/?next=%2Fgatorwire%2F');
+    await tab.evaluate((s) => localStorage.setItem('sg-orders-fake-session', s), session);
+    await page.goto('about:blank');
+    await open(page, '/gatorwire/', '.studio-shell');
+  };
+
+  // Everything saved: nothing of the car stays
+  await signOutThere();
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
+  await page.waitForTimeout(1000);   // whatever the page still had planned
+  expect(await page.evaluate(() => document.documentElement.innerText)).not.toMatch(/Demo Car|J-001/);
+  await expect(page.locator('.studio-shell')).toHaveCount(0);
+  expect(await keys()).toEqual([]);
+  await back();
+
+  // A change that isn't saved yet
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('PN-LAST-MINUTE');
+  await side(page, 'Maker').press('Enter');
+  await expect(state(page)).not.toHaveText('Saved');
+  await signOutThere();
+  await expect(page.locator('.os-lock')).toContainText('Your last changes are kept for you.');
+  expect(await keys()).toEqual(['gatorwire:car:id:id', 'gatorwire:car:id:id:draft']);
+  expect(JSON.stringify(await stored(page))).not.toContain('PN-LAST-MINUTE');
+  await back();
+  await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
+  expect(JSON.stringify(await stored(page))).toContain('PN-LAST-MINUTE');
+  expect(problems).toEqual([]);
+});
