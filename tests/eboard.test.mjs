@@ -312,13 +312,11 @@ await test('a Chief Engineer cannot open the evaluations of the E-board to thems
     for (const u of [tia, cot]) { await db.exec('savepoint ok'); await steps.read(u); await steps.running(u); await db.exec('rollback to savepoint ok'); }   // who may, still does
   });
 });
-await test('their AI cannot either, and says nothing of it among what it can do', async () => {
-  const asks = (u) => t.tool(u, 'do', { name: 'evals_save_kind', fields: { action: 'change', kind: 'E-board eval', who_else_reads: { who: 'position', which: 'Chief Engineer' }, reads_evaluation: { others: 'draft' } } });
-  const waits = async (u) => (await one('select count(*)::int n from ai_requests where user_id = $1', [u])).n;
-  const was = [await waits(cas), await waits(tia)];
-  await asks(cas).catch(() => {});
-  await asks(tia).catch(() => {});
-  assert.deepEqual([await waits(cas) - was[0], await waits(tia) - was[1]], [0, 1]);
+await test('their AI cannot either (that it can for who may: aiEvals.test.mjs)', async () => {
+  const waiting = async () => (await one('select count(*)::int n from ai_requests where user_id = $1', [cas])).n, was = await waiting();
+  await t.refused(/can't do that on one.solar, so their AI can't either/, cas, 'evals_save_kind', { action: 'change', kind: 'E-board eval', who_else_reads: { who: 'position', which: 'Chief Engineer' }, reads_evaluation: { others: 'draft' } });
+  await t.refused(/can't do that on one.solar, so their AI can't either/, cas, 'evals_save_kind', { action: 'apply_to_started', kind: 'E-board eval' });
+  assert.equal(await waiting(), was);
 });
 await test('the pages say the same about what somebody may do as the database', async () => {
   const [grants, list] = [await all('select role, permission from role_permissions'), await all('select * from roles')];
