@@ -79,7 +79,7 @@ test.describe.serial('push notifications', () => {
     await expect(page.locator('#n-push')).not.toBeChecked();
     await expect(page.locator('[data-test="push"]')).toBeVisible();
     const kinds = await page.locator('#events tr[data-ev]').count();
-    await expect(page.locator('#events [data-ch="push"]')).toHaveCount(kinds);
+    await expect(page.locator('#events [data-ch="push"]')).toHaveCount(kinds - 1);   // all but the alum's own email
     expect(await page.locator('#events [data-ch="push"]:checked').evaluateAll((l) => l.map((x) => x.closest('tr').dataset.ev))).toEqual(['submitted', 'event_reminder', 'event_schedule']);
     await page.locator('tr[data-ev="approved"] [data-edit]').click();
     await expect(page.locator('#push-preview')).toContainText('Approved: Seat foam');

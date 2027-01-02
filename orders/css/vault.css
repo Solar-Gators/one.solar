@@ -1,5 +1,5 @@
 /* PLM Vault (vault/): a folder window that fills the page. Colours come from shared/onesolar.css, so dark works by itself. */
-.container:has(.vault) { max-width: none; padding: 0; }
+.container:has(.vault) { --page-max: none; max-width: none; padding: 0; }
 .vault { display: flex; flex-direction: column; height: calc(100dvh - var(--top, 60px)); min-height: 360px; background: var(--surface); }
 .vault-bar { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); flex: none; }
 .vault-square { padding-inline: 10px; }
