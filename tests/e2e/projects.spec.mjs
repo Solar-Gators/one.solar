@@ -515,16 +515,30 @@ test.describe('projects', () => {
     await expect(page.locator('.pm-g-baseline')).toHaveCount(4);
     await openPop(page, 'plan');
     await page.locator('[data-plan="whatIf"]').uncheck();
-    // 062: click a bar for its details panel; save a change there, then Undo puts it back
+    // one click on a bar opens the item beside the chart, as on a board; each field saves when it's changed
     const pack = (await one(page, `select id from pm_items where title = 'Pack assembly'`)).id;
     await page.locator(`.pm-g-bar[data-bar="${pack}"]`).click();
-    await expect(page.locator('.pm-g-panel [data-panel-title]')).toHaveValue('Pack assembly');
-    // each field saves when it's changed: progress through its picker
-    await page.locator('.pm-g-panel [data-ie="progress"]').click();
-    await page.locator('.pm-pick-num input').fill('40');
-    await page.locator('.pm-pick-num button').click();
-    await expect(toast(page)).toContainText('progress changed');
-    await expect.poll(async () => (await one(page, `select progress from pm_items where title = 'Pack assembly'`)).progress).toBe(40);
+    const beside = page.locator('.peek');
+    await expect(beside.locator('h1')).toContainText('Pack assembly');
+    await expect(page.locator('.pm-g-label.is-peeked')).toContainText('Pack assembly');
+    await beside.locator('[data-ie="priority"]').first().click();
+    await page.locator('.pm-pick button', { hasText: 'High' }).click();
+    await expect.poll(async () => (await one(page, `select priority from pm_items where title = 'Pack assembly'`)).priority).toBe('high');
+    await page.keyboard.press('Escape');
+    await expect(beside).toHaveCount(0);
+    // in What-if the same panel only tries a date out
+    await openPop(page, 'plan');
+    await page.locator('[data-plan="whatIf"]').check();
+    const real = await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`);
+    await page.locator(`.pm-g-bar[data-bar="${pack}"]`).click();
+    await beside.locator('[data-ie="due"]').first().click();
+    await page.locator('.pm-pick button', { hasText: 'In two weeks' }).click();
+    await expect(page.locator('.pm-whatif')).toContainText('Nothing is saved yet');
+    expect(await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`)).toEqual(real);
+    await page.locator('[data-peek-close]').click();
+    await tap(page, '[data-discard]');
+    await openPop(page, 'plan');
+    await page.locator('[data-plan="whatIf"]').uncheck();
     // present: the chart as a slide
     await tap(page, '[data-present]');
     await expect(page.locator('.pm-present-chart svg')).toBeVisible();

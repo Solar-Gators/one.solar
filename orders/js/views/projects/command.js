@@ -9,8 +9,9 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
-import { likelySpaces, inZoom, spaceChoice } from './whichSpace.js';
+import { loadBase, loadConfig, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
+import { likelySpaces, inZoom } from './whichSpace.js';
+import { createItemDialog } from './newItem.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { openPalette, putFirst } from '../../../../shared/command-palette.js';
@@ -162,20 +163,14 @@ export async function newItem() {
     }
   }
   if (!project) return;
-  let made = null;
-  for (let given = {}; project; ) {
-    const choice = timeline && mine.length > 1 ? spaceChoice(b, mine, project.id) : null;   // the form can still change the Space
-    made = await createItemDialog(b, await loadConfig(b, project.id), given, choice);
-    project = b.projectById.get(choice?.to);
-    given = choice?.typed || {};
-  }
+  const made = await createItemDialog(b, await loadConfig(b, project.id));
   if (!made || location.hash !== at) return;   // gone somewhere else meanwhile: leave them there
-  if (timeline) {
+  if (stay?.at === at) {   // still on the page it was made from
+    if (!timeline) return made.project_id === stay.projectId && stay.redraw();
     const p = b.projectById.get(made.project_id);
-    toast(`Added ${made.key} to ${p.name}.`, 'ok', { go: { label: 'Open', href: itemHref(made.key) } });
+    if (p.id === project.id) toast(`Added ${made.key} to ${p.name}.`, 'ok', { go: { label: 'Open', href: itemHref(made.key) } });
     return stay.redraw(p.id, !inZoom(b, p, timeline.focus));
   }
-  if (stay?.projectId === made.project_id && stay.at === at) return stay.redraw();
   location.hash = itemHref(made.key);
 }
 

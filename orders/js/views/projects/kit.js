@@ -27,6 +27,7 @@ import { filesIn } from '../../attachments.js';
 import { forText, givePictures, isPicture } from '../../textPictures.js';   // 161: also switches pictures in texts on
 import { answerHtml, answerBox, giveFiles, isAnswer, takes } from '../../answers.js';
 import { pictureAsk, bindPictureAsk } from './pictureAsk.js';
+import { withTried } from './whatIf.js';
 import { kindTiles, bindKindTiles, soonButtons } from './kindTiles.js';
 
 export const canCreateProjects = () => auth.can('projects.create') || auth.can('projects.manage');
@@ -233,7 +234,7 @@ export const mayMoveItem = (b, i) => !!i && !i.archived_at && can(b, i.project_i
 const IE_KEYS = { status: 'S', owner: 'A', due: 'D', priority: 'P', estimate: 'E' };
 const IE_LABELS = { status: 'status', owner: 'owner', due: 'due date', start: 'start date', priority: 'priority', type: 'kind', estimate: 'estimate', progress: 'progress' };
 /** How a field looks (the inside of its button). look: 'name' (owner with name), 'avatar', 'short', 'badge' (kind icon only). */
-export function ieInner(b, cfg, i, field, look = '', more = {}) {
+export function ieInner(b, cfg, item, field, look = '', more = {}, i = withTried(item)) {   // (withTried: the dates the Timeline's What-if tries)
   if (look === 'fact') return factInner(b, i, field, more);   // the card at the top of an item's page (itemTop.js)
   switch (field) {
     case 'status': if (look === 'shape') return statusMark(cfg?.statusById.get(i.status_id));
@@ -484,8 +485,7 @@ export function readFields(form, cfg) {
 export const loadParents = async (projectId) => (await pm.search({ project: projectId, filter: { f: 'category', op: 'ne', v: 'done' }, sort: 'updated', dir: 'desc', limit: 300 })).items;
 
 /**
- * "New item" dialog: pick the type, and the form follows that type's "create" layout. defaults: fields already
- * decided by where it was opened (a board column's status, a parent, a sprint…); `choice` = a line on top with something more to choose, { html, bind }: the Space (whichSpace.js). Resolves with the new item or null.
+ * New item's form (opened through newItem.js): it follows the kind's "create" layout. given: what is decided by where it was opened; choice: the line with the Space, { html, bind }. Resolves with the new item or null.
  */
 /** What a new item starts with: me as its owner, and the project's subsystem (or mine). `given` wins. */
 export const smartDefaults = (b, project, given = {}) => {
@@ -496,7 +496,7 @@ export const smartDefaults = (b, project, given = {}) => {
 };
 /** 148: nobody has a new request for a process yet: a builder takes it. */
 export const unclaimed = (cfg, typeId, given = {}) => (isProcess(cfg, cfg.typeById.get(typeId)) ? { owner_id: given.owner_id ?? null } : {});
-export async function createItemDialog(b, cfg, { kind = '', ...given } = {}, choice = null) {
+export async function itemForm(b, cfg, { kind = '', ...given } = {}, choice = null) {
   const defaults = smartDefaults(b, cfg.project, given);
   const types = cfg.types.filter((t) => !t.archived_at);
   if (!types.length) return toast('This Space has no kinds of work yet. Add one in Settings → Kinds of work.', 'bad');
@@ -535,7 +535,7 @@ export async function createItemDialog(b, cfg, { kind = '', ...given } = {}, cho
   const listening = new AbortController();
   let op = newId();   // sent again after a lost connection, it's still one item
   const res = await formDialog({
-    title: `New ${request ? 'request' : 'item'}${choice ? '' : ` in ${esc(cfg.project.name)}`}`, submit: request ? 'Send request' : 'Create', wide: true,
+    title: `New ${request ? 'request' : 'item'}${choice?.html ? '' : ` in ${esc(cfg.project.name)}`}`, submit: request ? 'Send request' : 'Create', wide: true,
     body: `${choice?.html || ''}${request ? '' : kindTiles(types, typeId)}<div class="pm-create-head">${request ? `<label class="sr-only" for="pm-new-type">Kind</label><select id="pm-new-type" class="pm-create-kind">${types.map((t) => opt(t.id, `${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`, t.id === typeId)).join('')}</select>` : ''}
         <label class="sr-only" for="pm-new-title">Title</label><input id="pm-new-title" class="pm-create-title" name="title" type="text" maxlength="200" required placeholder="${request ? 'What do you need made?' : 'Title'}" value="${esc(defaults.title || '')}"></div>
       <div data-fields>${fields()}</div>
