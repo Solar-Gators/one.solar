@@ -212,6 +212,8 @@ test('A shared computer: signing out yourself, in this tab or another, or someon
   await page.click('#account-btn');
   await page.click('#menu-sign-out');
   await answer(page, true);
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
+  await page.locator('.os-lock a').click();
   await expect(page).toHaveURL(/\/sign-in\//);
   expect(await kept(page)).toEqual([]);
 

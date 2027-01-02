@@ -44,8 +44,9 @@ test('the panel keeps its arrows after a change, G and ? work on the front page,
     await expect(arrows).not.toHaveCount(0);
     await peek.locator('[data-ie="priority"]').first().click();
     await page.locator('.pm-pick button', { hasText: path === 'list' ? 'High' : 'Low' }).click();
-    await expect(page.locator(row, { hasText: 'Pack drawing' }).locator(`[data-ie="priority"]`).first()).toBeVisible();
-    await page.waitForTimeout(600);   // the page behind has redrawn
+    await page.evaluate((r) => document.querySelector(r).setAttribute('data-before', ''), row);
+    await expect(page.locator('[data-before]')).toHaveCount(0);   // the page behind is drawn again
+    await expect(page.locator(row, { hasText: 'Pack drawing' })).toBeVisible();
     await expect(arrows).not.toHaveCount(0);
     await arrows.first().click();
     await expect(peek.locator('h1, .pm-item-title').first()).not.toContainText('Pack drawing');

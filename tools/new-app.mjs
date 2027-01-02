@@ -75,7 +75,7 @@ const script = accounts
   }
   renderAccount(document.getElementById('account'), {
     user, name, role,
-    onSignOut: async () => { await signOut(sb); location.reload(); },
+    onSignOut: () => signOut(sb),
   });
 
   const main = document.getElementById('main');

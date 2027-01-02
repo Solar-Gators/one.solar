@@ -514,10 +514,19 @@ test.describe('projects', () => {
     await page.locator('[data-baseline]').selectOption({ index: 1 });
     await expect(page.locator('.pm-g-baseline')).toHaveCount(4);
     await openPop(page, 'view');
-    await page.locator('[data-plan="whatIf"]').uncheck();
     // one click on a bar opens the item beside the chart, as on a board; each field saves when it's changed
     const pack = (await one(page, `select id from pm_items where title = 'Pack assembly'`)).id;
-    await page.locator(`.pm-g-bar[data-bar="${pack}"]`).click();
+    // (the click comes while the chart is being drawn again: the panel must end up at the new one, its row marked)
+    await page.evaluate((id) => {
+      const set = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name, value) {
+        set.call(this, name, value);
+        if (name !== 'data-peeks') return;
+        Element.prototype.setAttribute = set;
+        queueMicrotask(() => document.querySelector(`.pm-g-label[data-row="${id}"] a`).click());
+      };
+    }, pack);
+    await page.locator('[data-plan="whatIf"]').uncheck();
     const beside = page.locator('.peek');
     await expect(beside.locator('h1')).toContainText('Pack assembly');
     await expect(page.locator('.pm-g-label.is-peeked')).toContainText('Pack assembly');
@@ -535,10 +544,12 @@ test.describe('projects', () => {
     await page.locator('.pm-pick button', { hasText: 'In two weeks' }).click();
     await expect(page.locator('.pm-whatif')).toContainText('Nothing is saved yet');
     expect(await one(page, `select due_date::text d from pm_items where title = 'Pack assembly'`)).toEqual(real);
-    await page.locator('[data-peek-close]').click();
-    // and so does the bar for ticked rows
+    // and so does the bar for ticked rows (ticked while the item is open: closing it draws the chart again, the tick stays)
     await page.locator('.pm-g-label', { hasText: 'Pack assembly' }).hover();
     await page.locator(`[data-select="${pack}"]`).check();
+    await page.evaluate(() => document.querySelector('.pm-gantt').setAttribute('data-before', ''));
+    await page.locator('[data-peek-close]').click();
+    await expect(page.locator('.pm-gantt:not([data-before])')).toBeVisible();
     await page.locator('.pm-bulkbar [data-b="due"]').click();
     await page.locator('.pm-pick button', { hasText: 'In a week' }).click();
     await expect(page.locator('.os-toast')).toContainText('Tried out on 1 item. Nothing is saved yet.');

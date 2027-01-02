@@ -252,7 +252,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--o
 .icon-btn:hover:not(:disabled) { background: #fde4e2; color: var(--red); }
 .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
 
-/* ---- Someone else signed in in another tab: the page is cleared (shared/person-lock.js) ---- */
+/* ---- Signed out, or someone else signed in in another tab: the page is cleared (shared/person-lock.js) ---- */
 
 .os-locked body { display: block; padding: 0; }
 .os-locked body > :not(.os-lock) { display: none !important; }
