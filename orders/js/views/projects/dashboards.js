@@ -16,7 +16,7 @@ import { loadViews, viewsFor, pickView, viewPicker, bindViewPicker } from './sav
 import { judgeSpaces, scheduleHtml } from './onSchedule.js';
 import { factsHtml, needsHelpHtml } from './needsHelp.js';
 import { squaresHtml } from './squares.js';
-import { loadDivisionColors } from '../../../../shared/look.js';
+import { loadDivisionColors, dateChip } from '../../../../shared/look.js';
 import { pointAt } from '../../../../shared/point-card.js';
 import { supabase } from '../../supabase.js';
 import { cycleSwitch, bindCycleSwitch, carFilter, cyclesOf, carsAt, otherCarNote } from './cycles.js';
@@ -53,7 +53,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
   const items = open.items;
   const today = todayISO();
   const isMs = (i) => !!shapes.cfgOf(i)?.typeById.get(i.type_id)?.is_milestone;
-  const li = (i, extra = '') => `<li>${typeBadge(shapes.cfgOf(i)?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> ${dueChip(i)} ${avatar(b, i.owner_id)} ${extra}</li>`;
+  const li = (i, extra = '', date = dueChip(i)) => `<li>${typeBadge(shapes.cfgOf(i)?.typeById.get(i.type_id))} <a href="${itemHref(i.key)}">${esc(i.key)} · ${esc(i.title)}</a> ${date} ${avatar(b, i.owner_id)} ${extra}</li>`;
   // a number opens the list it counts: the same scope (and car, when this dashboard has its own) in the address
   const listHref = (q) => `#/projects/list?${new URLSearchParams({ ...q, ...(sc.project ? { space: b.projectById.get(sc.project)?.key || '' } : {}), ...(sc.division && !q.division ? { division: sc.division } : {}), ...(sc.program && !q.car ? { car: sc.program } : {}) })}`;
   const to = (q, label, cls = '', how = '') => `<a class="${cls}" href="${esc(listHref(q))}"${from('Dashboards')}${how ? ` title="${esc(how)}"` : ''}>${label}</a>`;
@@ -111,7 +111,7 @@ export async function renderDashboards(el, { config, params, rerender }) {
     const sub = (i) => b.subsystemById.get(i.subsystem_id)?.name || b.projectById.get(i.project_id)?.name || '';
     const parts = [
       ['Milestones reached', doneMs.items.filter(isMs).map((i) => li(i, `<span class="muted small">finished ${esc(fmtDate(i.completed_at))}</span>`)), 'No milestone was reached.'],
-      ['Finished', doneMs.items.filter((i) => !isMs(i)).slice(0, 30).map((i) => li(i)), 'Nothing was finished.'],
+      ['Finished', doneMs.items.filter((i) => !isMs(i)).slice(0, 30).map((i) => li(i, '', dateChip(i.completed_at, { done: true, what: 'Finished' }))), 'Nothing was finished.'],
       ['Coming up in the next two weeks', items.filter((i) => i.due_date && i.due_date >= today && i.due_date <= soon).map((i) => li(i, isMs(i) ? '<span class="chip">Milestone</span>' : '')), 'No deadlines in the next two weeks.'],
       ['Overdue', items.filter((i) => i.due_date && i.due_date < today).map((i) => li(i)), 'Nothing is overdue.'],
       ['Newly blocked', newlyBlocked.map((i) => li(i, `<span class="is-late">${esc(i.blocked_reason || 'no reason given')}</span>`)), 'Nothing became blocked.'],

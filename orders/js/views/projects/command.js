@@ -12,6 +12,7 @@ import { builderRole } from '../../projects/core.js';
 import { loadBase, loadConfig, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
 import { likelySpaces, inZoom } from './whichSpace.js';
 import { createItemDialog } from './newItem.js';
+import { inWorkbench } from '../../appMode.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { openPalette, putFirst } from '../../../../shared/command-palette.js';
@@ -40,7 +41,6 @@ export const recentItems = () => {
     return [];
   }
 };
-const inProjects = () => /^#\/projects(\/|$)/.test(location.hash);
 const currentProjectKey = () => (location.hash.match(/^#\/projects\/p\/([^/?]+)/) || [])[1] || null;
 const typing = (t) => !!t?.closest?.('input, textarea, select, [contenteditable="true"]');
 
@@ -61,7 +61,7 @@ export function installCommands() {
   const underMouse = () => (!hovered || hovered.isConnected ? hovered : mouse && document.elementFromPoint(...mouse)?.closest(ROW)) || null;
   let g = 0;
   document.addEventListener('keydown', (e) => {
-    if (!inProjects()) return;
+    if (!inWorkbench()) return;
     if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('dialog[open], .pm-pick, .pm-cmd, .os-pal:not([hidden])')) return;
     const k = e.key;
     if (Date.now() - g < 1200) {
@@ -229,7 +229,7 @@ function workbenchFirst() {
   let b = null;   // the Spaces, once they are here
   const space = (p) => ({ title: p.name, keywords: p.key, tile: spaceTile(b, p, 'md'), hint: p.key, href: projectHref(p.key) });
   return {
-    when: inProjects, app: 'projects', failed: "Items couldn't be searched. Type again to retry.",
+    when: () => inWorkbench(), app: 'projects', failed: "Items couldn't be searched. Type again to retry.",
     ready: async () => (b = await loadBase()),
     groups(typed) {
       const here = currentProjectKey() ? b?.projectByKey.get(currentProjectKey().toUpperCase()) : null;
