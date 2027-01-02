@@ -75,7 +75,8 @@ test('quick buttons add up, stay in the address and in a saved view, and one sho
   const me = { name: 'Quin Quick', email: 'quin-quick@ufl.edu', password: PASS };
   await signUp(page, me, ['admin']);
   await space(page, [['My late one', { owner: true, due: day(-3) }], ['My next one', { owner: true, due: day(3) }], ['Late and free', { due: day(-2) }], ['Later on', {}]], me.email);
-  await sql(page, `with s as (insert into org_subsystems (division_id, name) select id, 'Test Bench' from org_divisions order by sort limit 1 returning id, division_id),
+  await sql(page, `with d as (insert into org_divisions (name) values ('Test Division') returning id),
+    s as (insert into org_subsystems (division_id, name) select id, 'Test Bench' from d returning id, division_id),
     o as (delete from person_org where user_id = (select id from profiles where email = $1))
     insert into person_org (user_id, division_id, subsystem_id, main) select (select id from profiles where email = $1), division_id, id, true from s`, [me.email]);
   await sql(page, `update pm_items set subsystem_id = (select id from org_subsystems where name = 'Test Bench') where title in ('My late one', 'Later on')`);
