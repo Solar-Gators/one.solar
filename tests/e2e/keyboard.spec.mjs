@@ -105,7 +105,7 @@ test.describe('on a phone', () => {
     await signUp(page, { name: 'Tess Margin', email: 'tess-margin@ufl.edu', password: 'fake-only-keyboard-pass-4' }, ['admin', 'treasurer']);
     await addRequests(page, [['SG27-975', 'Margin cells']]);
     await open(page, '/orders/#/requests/SG27-975', '.treasurer-notes');
-    const lefts = await page.evaluate(() => ['.os-record-head h1', '.treasurer-notes h2', '.owner-card summary', '.delete-card summary'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
+    const lefts = await page.evaluate(() => ['.os-record-head h1', '.treasurer-notes h2', '.owner-card summary'].map((s) => Math.round(document.querySelector(s).getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(1);
   });
 });

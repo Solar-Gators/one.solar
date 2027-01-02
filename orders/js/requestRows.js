@@ -34,14 +34,14 @@ export const act = (html) => `<span class="oj-act">${html}</span>`;
 export const openButton = (r, text, { href = hrefOf(r), primary = false } = {}) =>
   `<a class="btn ${primary ? 'btn-primary' : 'btn-sm'}" href="${esc(href)}" aria-label="${esc(`${text} ${r.request_number}`)}">${esc(text)}</a>`;
 
-/** One row. line: HTML under the title; cells: HTML, in the order of the list's columns; tile: another than the vendor's; href: another page than the request's. */
-export const row = (r, { line = whatFrom(r), cells = [], tile = vendorTile(r.vendors[0]), hidden = false, more = '', href = hrefOf(r) }) => `<li class="oj-row" data-request="${esc(r.request_number)}"${hidden ? ' hidden data-later' : ''}>
-    <span class="oj-tile">${tile}</span>
+/** One row. line: HTML under the title; cells: HTML, in the order of the list's columns; tile: another than the vendor's; tick: a tick box before it ('' keeps its place); href: another page than the request's. */
+export const row = (r, { line = whatFrom(r), cells = [], tile = vendorTile(r.vendors[0]), hidden = false, more = '', tick = null, href = hrefOf(r) }) => `<li class="oj-row" data-request="${esc(r.request_number)}"${hidden ? ' hidden data-later' : ''}>
+    ${tick === null ? '' : `<span class="oj-tick">${tick}</span>`}<span class="oj-tile">${tile}</span>
     <div class="oj-main"><div class="oj-title"><a class="oj-link" href="${esc(href)}">${esc(r.title || 'Untitled request')}</a> ${tags(r)}${more}</div>${line ? `<div class="oj-line">${line}</div>` : ''}</div>
     <div class="oj-cells">${cells.join('')}</div>
   </li>`;
 /** look: which columns: moving, approve, buy, way, plain. */
-export const rows = (list, look, label) => `<ul class="oj-rows is-${look}" aria-label="${esc(label)}">${list.join('')}</ul>`;
+export const rows = (list, look, label) => `<ul class="oj-rows is-${look}${list.some((x) => x.includes('class="oj-tick"')) ? ' has-ticks' : ''}" aria-label="${esc(label)}">${list.join('')}</ul>`;
 
 /** The one that comes first, highlighted, with the page's orange button. facts: lines of HTML. */
 export const requestCard = (r, { why, chip = '', facts = [], tile = vendorTile(r.vendors[0], { size: 'lg' }), actions, amount = true }) => nextCard({

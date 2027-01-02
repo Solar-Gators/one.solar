@@ -96,6 +96,7 @@ export const SETTINGS = [
       { line: 'Turn push notifications on or off for the team', spot: 'n-push', words: ['push', 'push for everyone'] },
       { line: 'Turn all emails and Teams messages on or off', spot: 'n-enabled', words: ['stop emails', 'stop all emails', 'turn off emails for everyone', 'pause messages', 'silence'] },
       { line: 'How long to wait before "needs your approval"', spot: 'n-delay', words: ['delay', 'wait before sending', 'approval email late'] },
+      { line: 'How long Approve and Mark as Ordered can be undone', spot: 'n-undo', words: ['undo', 'seconds', 'take back approval'] },
       { line: 'Which message goes out when, and how it is worded', spot: 'events', words: ['email wording', 'change the text of an email', 'message text', 'approved email', 'template'] },
       { line: 'Messages that were sent, and ones that failed', spot: 'log', words: ['email not sent', 'failed emails', 'did not get an email', 'sent messages', 'resend', 'retry'] },
       { line: 'Send yourself a test message', spot: 'n-test', words: ['test email', 'try a message'] },

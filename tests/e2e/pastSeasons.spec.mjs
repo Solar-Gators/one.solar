@@ -5,6 +5,8 @@ import { watch, open, signUp, signOut } from './helpers.mjs';
 const password = 'correct-horse-9';
 const q = (page, text, params) => page.evaluate(([t, p]) => window.fakeSql(t, p).then((r) => r.rows || r), [text, params]);
 
+/** The button at the top right. */
+const top = (page) => page.locator('.os-create-btn');
 /** An Admin who is Treasurer too, a season with some money in it, and the next one started. */
 async function yearOn(page) {
   await signUp(page, { name: 'Ada Admin', email: 'ada-past@ufl.edu', password }, ['member', 'admin', 'treasurer']);
@@ -50,7 +52,8 @@ test('A season that ended says so on every page, stays there on reload and Back,
     await expect(band(page), place).toContainText(text);
     await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
     await expect(page.locator('#fin-tab :is(input:not([type="search"], #ledger-q, [data-subs]), textarea, [data-money-in], [data-edit-fund], [data-delete-fund], [data-edit-budget], [data-budget], [data-next], [data-tick])'), place).toHaveCount(0);
-    await expect(page.locator('#fin-late'), place).toBeVisible();
+    await expect(top(page), place).toHaveText('Late money or refund');
+    await expect(page.locator('main').getByText('Late money or refund'), place).toHaveCount(0);   // once
   }
   await page.goto(`/finances/#/finances/${last}/budget`);
   await expect(page.locator('.fin-ended')).toContainText('Left over');
@@ -75,7 +78,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
   await page.setViewportSize({ width: 1366, height: 768 });
 
   // late money: the season it belongs to, shown apart, and in this season too
-  await page.click('#fin-late');
+  await top(page).click();
   await expect(page.locator('#lm-from option:checked')).toHaveText('ECE ($800 still to come)');
   await expect(page.locator('#lm-amount')).toHaveValue('800.00');
   await page.fill('#lm-amount', '500');
@@ -89,7 +92,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
   await q(page, `insert into requests (request_number, title, status, season, requester) values ('SG20-777', 'Bolts', 'Received', $1, 'Someone')`, [last]);
   await q(page, `insert into request_items (request_id, position, item_name, quantity, unit_price) select id, 0, 'Bolt', 1, 30 from requests where request_number = 'SG20-777'`);
   await page.reload();
-  await page.click('#fin-late');
+  await top(page).click();
   await page.getByRole('radio', { name: 'Refund' }).check();
   await page.fill('#lm-what', 'SG20-777, sent back');
   await page.fill('#lm-amount', '40');
@@ -98,7 +101,7 @@ test('A season that ended says so on every page, stays there on reload and Back,
   await page.locator('dialog [data-pick-cancel]').click();
   await q(page, `delete from requests where request_number = 'SG20-777'`);
   await page.reload();
-  await page.click('#fin-late');
+  await top(page).click();
   await page.getByRole('radio', { name: 'Refund' }).check();
   await page.fill('#lm-what', 'Foam sent back');
   await page.fill('#lm-amount', '40');
@@ -181,7 +184,8 @@ test('Compare: nothing yet, then the same day last season, all of it, renamed, n
     await openPlace(page, `${last}/${place}`);
     await expect(band(page), place).toContainText(last);
     await expect(page.locator('#fin-tab > *').first(), place).toBeVisible();
-    await expect(page.locator('#fin-late, #fin-tab [data-next], [data-edit-budgets], [data-edit-fund]'), place).toHaveCount(0);
+    await expect(top(page), place).not.toContainText('Late money');
+    await expect(page.locator('#fin-tab [data-next], [data-edit-budgets], [data-edit-fund]'), place).toHaveCount(0);
   }
   expect(problems).toEqual([]);
 });
@@ -200,7 +204,7 @@ test('Who sees an ended season: whoever sees Finances, without the late money bu
       else await page.goto(`/finances/#/finances/${last}/${place}`), await page.waitForTimeout(700);
       if (sees) await expect(band(page), `${who} ${place}`).toContainText(last);
       else await expect(page.locator('#fin-tab'), `${who} ${place}`).toHaveCount(0);
-      await expect(page.locator('#fin-late, [data-take-back]'), who).toHaveCount(0);
+      await expect(page.locator('.os-create-btn:has-text("Late money"), [data-take-back]'), who).toHaveCount(0);
       if (!sees) await expect(page.locator('body'), who).not.toContainText('$1,170');
     }
     const said = await page.evaluate(async (s) => {

@@ -181,6 +181,7 @@ test('day-12: whoever asked for it says what is here, line by line, then all of 
   await expect(line(page, 'socket head')).toContainText('Not here yet');
   await open(page, '/orders/#/requests/SG27-905', '.detail-items');
   await expect(page.locator('#here-card, .here-lines')).toHaveCount(0);
+  await page.locator('.oj-name .head-more > summary').click();
   await expect(page.getByRole('link', { name: 'Order again' })).toBeVisible();
   expect(problems).toEqual([]);
 });

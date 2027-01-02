@@ -184,7 +184,7 @@ test('Looking at last season: it says so, nothing there is asked for, and nothin
   await page.click('[data-this-season]');
   await expect(page.locator('.season-band')).toHaveCount(0);
   await expect(page.locator('[data-tab="funding"]')).toHaveAttribute('aria-current', 'page');   // the same tab
-  await expect(page.locator('.os-create-btn', { hasText: 'Add a purchase' })).toBeVisible();
+  await expect(page.locator('.os-create-btn', { hasText: 'Money in' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -260,7 +260,8 @@ test('Several purchases at once: the next step, the category and who for, left o
   const before = await steps();
 
   // all of them to the next step: in the Queue
-  await open(page, '/orders/#/treasurer', '[data-all-next]');
+  await open(page, '/orders/#/treasurer', '#to-order .head-more > summary');
+  await page.click('#to-order .head-more > summary');
   await page.getByRole('button', { name: 'Mark both sent' }).click();
   await expect.poll(async () => (await steps()).map((x) => x.s)).toEqual(['sent', 'dept_approved', 'sent']);
   await page.locator('.os-toast', { hasText: '2 purchases: Request sent.' }).locator('.os-toast-undo').click();

@@ -1020,7 +1020,7 @@ await test('each step queues email / Teams messages for the right people', async
   await setWorkflow({ rules: [] });
   await db.exec(`delete from profile_roles where role = 'ce' and user_id <> '${ce}'`); // one CE, to keep this readable
   await as(admin, () => rpc('update_settings', ['notifications', {
-    enabled: true, siteUrl: 'https://solar-gators.github.io/Orders-Form/',
+    enabled: true, undoSeconds: 0, siteUrl: 'https://solar-gators.github.io/Orders-Form/',   // (the wait for an Undo: undoSteps.test.mjs)
     events: { submitted: { email: true, teams: true }, approved: { email: true }, ready_to_order: { teams: true }, ordered: { email: true }, received: { email: true, teams: true } },
   }]));
   await as(member, () => rpc('update_my_notification_prefs', [true, false])); // Mia: email only
@@ -1103,7 +1103,7 @@ await test('each person can mute single events per channel (011)', async () => {
   const { rows: [p] } = await db.query(`select notify_events from profiles where id = $1`, [member]);
   assert.deepEqual(p.notify_events, { approved: { email: false }, received: { email: false, teams: false }, ordered: {} });
   await as(admin, () => rpc('update_settings', ['notifications', {
-    enabled: true, events: Object.fromEntries(['approved', 'ordered', 'received'].map((e) => [e, { email: true, teams: true }])),
+    enabled: true, undoSeconds: 0, events: Object.fromEntries(['approved', 'ordered', 'received'].map((e) => [e, { email: true, teams: true }])),
   }]));
   const number = numberOf(await submit(vendorRequest, [{ ...oneItem[0], unit_price: 20 }]));
   await review(ce, number, 'approve');
@@ -1233,7 +1233,7 @@ await test('the Treasurer sets budgets; approving over budget needs a note', asy
 });
 
 await test('"needs your approval" messages wait, and are cancelled if the request is decided first', async () => {
-  await as(admin, () => rpc('update_settings', ['notifications', { enabled: true, approvalDelayMinutes: 30, events: { submitted: { email: true } } }]));
+  await as(admin, () => rpc('update_settings', ['notifications', { enabled: true, undoSeconds: 0, approvalDelayMinutes: 30, events: { submitted: { email: true } } }]));
   await db.exec(`delete from notification_outbox`);
   const own = numberOf(await submit(vendorRequest)); // e.g. a CE's own order…
   const other = numberOf(await submit(vendorRequest));

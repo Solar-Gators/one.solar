@@ -340,7 +340,7 @@ test('What opens from a button or a menu, in Finances and in Sponsors', async ({
     ['season-menu', '/finances/#/finances/purchases', '.fp-steps', '.season-btn'],
     ['finances-menu', '/finances/#/finances/purchases', '.fp-steps', menu],
     ['steps', '/finances/#/finances/purchases', '.fp-steps', menu, '#edit-steps'],
-    ['late-money', `/finances/#/finances/${last}/purchases`, '#fin-late', '#fin-late'],
+    ['late-money', `/finances/#/finances/${last}/purchases`, '.os-create-btn:has-text("Late money or refund")', '.os-create-btn'],
     ['filter', '/finances/#/finances/purchases', '.fp-steps', '.fin-tools summary, .list-bar summary'],
     ['panel', '/finances/#/finances/purchases', '.fp-steps', '#ledger-body [data-open]'],
     ['other-step', '/finances/#/finances/purchases', '.fp-steps', '#ledger-body [data-open]', '[data-other-step]'],

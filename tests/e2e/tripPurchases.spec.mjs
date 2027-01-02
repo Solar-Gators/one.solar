@@ -77,8 +77,9 @@ test('a competition: opened, bought at, approved, paid back, and the receipts in
   await expect(page.locator('[data-os-trip]')).toHaveCount(0);
 
   // ---- the Treasurer opens one ----
-  await open(page, '/finances/#/finances/trips', '.os-empty, [data-new-trip]');
-  await expect(page.locator('main [data-new-trip]').first()).toBeVisible();
+  await open(page, '/finances/#/finances/trips', '.os-empty');
+  await expect(page.locator('.os-create-btn')).toHaveText('New competition');
+  await expect(page.locator('main [data-new-trip]')).toHaveCount(0);   // once
   await open(page, '/finances/#/finances/purchases', '.fin-tabs');
   await page.locator('.os-create-more').click();   // the list beside Add a purchase
   await page.locator('.os-create-pop a', { hasText: 'Open a competition' }).click();

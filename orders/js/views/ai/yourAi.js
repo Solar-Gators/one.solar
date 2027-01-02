@@ -9,6 +9,7 @@ import { toast } from '../../../../shared/toast.js';
 import { setInboxCount } from '../../../../shared/frame.js';
 import { api } from '../../api.js';
 import { settingName } from '../adminSetup.js';
+import { undoOf, undoSeconds, undoable } from '../../undoStep.js';
 import { connectSteps, bindGuides, guidesOf } from './guides.js';
 import { ai, appSignIn, framed, mayUseAi, TEAM_ONLY_TEXT, AI_ADDRESS, LEVELS, level, levelShown, within, aiName } from './core.js';
 import { againIn, loadError } from '../../tryAgain.js';
@@ -202,10 +203,13 @@ export async function renderYourAi(el, { config }) {
         const f = r.facts || {};
         if (yes && (f.twice || ASK_TWICE.test(r.action)) && !(await ask({ title: words(f).title, text: [f.what === 'setting' ? settingName(f.name) : f.name, ...(f.before || f.after ? [`Now: ${f.before || 'Nothing'}`, `After: ${f.after || 'Nothing'}`] : []), f.warning, 'It happens right away.'].filter(Boolean).join('\n\n'), ok: words(f).yes }))) return;
         buttons.forEach((b) => (b.disabled = true));
+        const done = [], undo = undoOf(done, config, () => redraw('#ai-past'));
         try {
           const did = await (yes ? ai.confirm(r.id, f.seen) : ai.refuse(r.id));
           recount();
-          toast(!yes ? 'Nothing changed.' : r.action === 'ability' ? `${did?.said || 'Done.'} It stays listed under Earlier requests.` : 'Done. The history says your AI prepared it and you confirmed it.');
+          // approved or ordered: the same few seconds to undo it as on the request's own page
+          if (yes && undoSeconds(config)) done.push(...await undoable(r.id).catch(() => []));
+          toast(!yes ? 'Nothing changed.' : r.action === 'ability' ? `${did?.said || 'Done.'} It stays listed under Earlier requests.` : 'Done. The history says your AI prepared it and you confirmed it.', 'ok', undo());
           await redraw(waiting.length > 1 ? '#ai-waiting' : '#ai-past');
         } catch (err) {
           // the records moved while the page was open: show them as they are now
