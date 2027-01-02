@@ -8,6 +8,7 @@ import { categoryPicture, EVENT_PICTURES } from '../orders/js/events/pictures.js
 import { ICONS } from '../shared/icons.js';
 import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
+import { byMonth as datesByMonth, firstList, near } from '../orders/js/events/dates.js';
 import { threeWeeks } from '../orders/js/events/weeks.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
 import { slotCount, minuteLabel, zonedToUtc, utcToZoned, daysLater, shiftTimes, normalizeMarks, setSlot, heat, windowAnswer, bestTimes, datesBetween, weekdaysFor } from '../orders/js/events/slots.js';
@@ -402,6 +403,22 @@ test('who said what: only people on the list, and someone excused is only that',
   assert.deepEqual(answersOf({ id: 'e' }, [inv('a'), inv('b'), inv('c'), inv('d'), inv('x', { excused: true }), { event_id: 'other', user_id: 'z' }],
     [said('a', 'yes'), said('b', 'maybe'), said('c', 'no'), said('x', 'yes'), said('d', 'yes', 'other'), said('gone', 'yes')]),
   { yes: ['a'], maybe: ['b'], no: ['c'], none: ['d'], excused: ['x'] });
+});
+
+test('team dates: by month, no day last, and each quick button shows its own', () => {
+  const d = (name, day, more = {}) => ({ id: name, name, day, people: [{ id: 'a' }], mine: false, done_on: null, remind_days: 14, ...more });
+  const data = { dates: [d('Vote', null), d('Photo', '2027-04-01', { mine: true }), d('Fee', '2026-11-24', { people: [] }), d('Form', '2026-10-01', { done_on: '2026-09-20', mine: true })], workbench: [d('Race', '2027-04-20')] };
+  const names = (show) => datesByMonth(data, show).map(([m, list]) => [m, ...list.map((x) => x.name)]);
+  assert.deepEqual(names(''), [['November 2026', 'Fee'], ['April 2027', 'Photo', 'Race'], ['No day yet', 'Vote']]);
+  assert.deepEqual([names('mine'), names('nobody'), names('no-day'), names('done')], [[['April 2027', 'Photo']], [['November 2026', 'Fee']], [['No day yet', 'Vote']], [['October 2026', 'Form']]]);
+  assert.deepEqual(['2026-11-09', '2026-11-10', '2026-11-24', '2026-11-25', null].map((day) => near(d('x', day), '2026-11-10')), ['late', 'soon', 'soon', null, null]);
+  assert.deepEqual([near(d('x', '2026-11-01', { done_on: '2026-10-30' }), '2026-11-10'), near(d('x', '2026-11-01', { workbench: true }), '2026-11-10')], ['done', null]);
+});
+
+test('the first list is only the team photo in April and the elections in March, the next time they come', () => {
+  const roles = [{ key: 'eboard' }, { key: 'coordinator' }];
+  assert.deepEqual(firstList(roles, '2026-11-10'), [{ name: 'Elections', role: 'eboard', day: '2027-03-01' }, { name: 'Team photo', role: 'coordinator', day: '2027-04-01' }]);
+  assert.deepEqual(firstList([{ key: 'admin' }], '2027-03-20').map((x) => [x.name, x.role, x.day]), [['Team photo', 'admin', '2027-04-01'], ['Elections', 'admin', '2028-03-01']]);
 });
 
 console.log(`\n${passed} passed`);

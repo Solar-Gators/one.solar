@@ -24,6 +24,7 @@ const KINDS = {
   join: ['person', true, '', true], alum_join: ['alumni', true, '', true], space_access: ['space', true, '', true], wiring_access: ['gatorwire', true, '', true], ai_request: ['shield', true, ''],
   season_question: ['person', true, ''], season_work: ['space', true, ''], season_orders: ['request', true, ''],
   stuck: ['task', true, '', true], unstuck: ['task', true, ''], self_evals: ['eval', false, ''],
+  team_date: ['milestone', false, 'Due'], team_date_nobody: ['milestone', true, 'Due'], team_date_check: ['milestone', true, ''],
   offer: ['alumni', true, '', true], offer_end: ['alumni', true, ''], offer_card: ['alumni', false, ''],
 };
 const APPS = { orders: 'request', projects: 'task', events: 'event', evals: 'eval', sponsors: 'sponsor', people: 'person', sgaa: 'alumni', inventory: 'part', ai: 'shield' };
@@ -158,7 +159,7 @@ export function lineOf(r) {
   }
   if (r.help) return r.help.title;   // who asks is the title; what they ask is beside it
   const note = lineWords(r.note);
-  if (['queue', 'follow_up', 'join', 'alum_join'].includes(r.kind)) return '';   // the title says it
+  if (['queue', 'follow_up', 'join', 'alum_join', 'team_date', 'team_date_check'].includes(r.kind)) return '';   // the title says it
   if (r.kind === 'promise') return /nobody is on it/.test(note) ? 'Nobody is on it' : '';
   return capital(note.replace(/^(Workbench|Projects|Events|Sponsors|Solar Evals)( · |$)/, ''));
 }

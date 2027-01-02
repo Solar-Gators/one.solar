@@ -42,6 +42,8 @@ export const PERMISSION_WORDS = {
   'projects.kinds': { app: 'Workbench', can: 'change the kinds of work', also: ['projects.manage'], words: ['work item types', 'task types', 'kinds of work', 'custom fields'] },
   'events.create': { app: 'Events', can: 'make events', orRole: 'admin', words: ['create an event', 'add an event', 'new meeting', 'schedule a meeting', 'poll', 'shifts', 'invite people', 'event categories', 'calendar'] },
   'events.attendance': { app: 'Events', can: 'see who came to events', orRole: 'admin', words: ['attendance', 'who came', 'who showed up', 'attendance stats', 'absences'] },
+  'dates.manage': { app: 'Events', can: 'change every team date', words: ['team dates', 'yearly dates', 'deadlines', 'elections', 'team photo', 'reminders'] },
+  'dates.own': { app: 'Events', can: 'keep the dates of their role', also: ['dates.manage'], words: ['team dates', 'dates of my role', 'yearly dates', 'my dates'] },
   'sgaa.edit': { app: 'Alumni', can: 'change the Alumni page', words: ['alumni page', 'alumni news', 'what the team needs', 'post an update'] },
   'sgaa.messages': { app: 'Alumni', can: 'read messages from alumni', words: ['alumni messages', 'messages from alumni', 'alumni contact'], notes: ['Someone alumni can contact always sees the messages sent to them.'] },
   'sgaa.alumni': { app: 'Alumni', can: 'approve alumni', words: ['approve an alum', 'accept alumni', 'alumni sign ups', 'graduates'] },

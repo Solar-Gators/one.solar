@@ -22,6 +22,7 @@ const LIST = [
   ['pm-mine', 'My work', 'projects/#/projects', 'projects tasks assigned', '→', WORKBENCH],
   ['pm-all', 'All Spaces', 'projects/#/projects/all', 'projects spaces', '→', WORKBENCH],
   ['ev-mine', 'My schedule', 'events/#/events', 'events meetings rsvp shifts schedule', '→'],
+  ['ev-dates', 'Team dates', 'events/#/events/dates', 'yearly dates deadlines every year elections team photo', '→', ['dates.manage', 'dates.own']],
   ['ev-new', 'New event', 'events/#/events/new', 'events meeting create', '＋', ['events.create']],
   ['ev-poll-new', 'Find a time (availability poll)', 'events/#/events/poll/new', 'when2meet availability poll meeting time', '＋', ['events.create']],
   ['ev-schedule-new', 'New shift schedule', 'events/#/events/schedule/new', 'shifts sign up schedule shop days volunteers', '＋', ['events.create']],

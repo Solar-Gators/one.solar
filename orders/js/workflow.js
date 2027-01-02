@@ -37,6 +37,8 @@ export const EVENTS = [
     who: 'People asked on a shift schedule when it opens, people put on, moved off or offered a shift, reminded a day before or next on a waitlist, and the organizers when someone signs up for approval or cannot make it' },
   { key: 'event_poll', app: 'Events', label: 'Availability polls', emailOn: true, withPush: true,
     who: 'People asked when they are free (when the poll opens, and a day before it closes), and everyone who was asked once a time is picked' },
+  { key: 'event_date_late', app: 'Events', label: 'Late team dates', emailOn: true, schema: 200,
+    who: 'Whoever has the role of a team date, once, the day after it was due and nobody marked it done. When nobody has the role: the E-board and the Admins' },
   { key: 'sgaa_message', app: 'Alumni', label: 'Message from an alum', emailOnly: true, emailOnlyWhy: 'Email only: replies go to the alum', schema: 52,
     who: 'The contact an alum (or teammate) writes to on the Alumni page. Replying answers the alum directly. Every message is also kept on the Alumni page (Messages)' },
   { key: 'sgaa_joined', app: 'Alumni', label: 'Alum let in', emailOnly: true, emailOnlyWhy: 'Email only: alumni aren\'t in the team\'s Teams', noPush: true, schema: 198,
@@ -66,6 +68,7 @@ export const PUSH_TEXTS = {
   event_reminder: { title: '{event} at {time}', body: '{where}', words: ['event', 'when', 'time', 'where'] },
   event_schedule: { title: '{what}', body: '{when}', words: ['what', 'when', 'where'] },
   event_poll: { title: '{what}', body: '{when}', words: ['what', 'when', 'where'] },
+  event_date_late: { title: '{what}', body: '{when}', words: ['what', 'when'] },
   sgaa_message: { title: 'New message on the Alumni page', body: 'From {from_kind}', words: ['from_kind'] },
 };
 export const PLACEHOLDERS = [

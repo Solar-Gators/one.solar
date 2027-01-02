@@ -75,7 +75,14 @@ export const ev = {
   listMembers: () => rows(() => supabase.from('ev_list_members').select('list_id, user_id').order('list_id').order('user_id')),
   logFor: (kind, id) => rows(() => supabase.from('ev_log').select('*').eq(kind === 'poll' ? 'poll_id' : 'schedule_id', id).order('id', { ascending: false })),
 
+  /** Team dates (200): only those I may see. id: one, with how earlier years went. */
+  teamDates: (id = null) => call('ev_team_dates', { p_only: id }),
+
   // ---- changing ----
+  saveTeamDate: (id, p) => call('ev_save_team_date', { p_id: id, p }),
+  startTeamDates: (list) => call('ev_start_team_dates', { p: list }),
+  teamDateDone: (id, on = true) => call('ev_team_date_done', { p_id: id, p_on: on }),
+  deleteTeamDate: (id) => call('ev_delete_team_date', { p_id: id }),
   sync: () => call('ev_sync'),
   save: (id, p) => call('ev_save_event', { p_id: id, p }),
   /** 158: the same event at several times ([{ starts_at, ends_at }]): all saved or none; returns [{ id, starts_at }]. */
