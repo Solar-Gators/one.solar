@@ -184,7 +184,7 @@ test('Looking at last season: it says so, nothing there is asked for, and nothin
   await page.click('[data-this-season]');
   await expect(page.locator('.season-band')).toHaveCount(0);
   await expect(page.locator('[data-tab="funding"]')).toHaveAttribute('aria-current', 'page');   // the same tab
-  await expect(page.locator('.os-create-btn', { hasText: 'Add a purchase' })).toBeVisible();
+  await expect(page.locator('.os-create-btn', { hasText: 'Money in' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

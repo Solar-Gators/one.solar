@@ -136,6 +136,14 @@ test('a request sent back: answer or edit side by side, the rest in the ⋯; "Or
   await page.goBack();
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   await expect(page.locator('#answer-form')).toBeVisible();
+  // Once something is typed in the copy, leaving does ask
+  await more.locator('summary').click();
+  await more.getByRole('link', { name: 'Order again' }).click();
+  await page.locator('#items-body input').first().fill('7');
+  await page.goBack();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await page.locator('dialog[open] .btn-danger, dialog[open] .btn-primary').first().click();
+  await expect(page.locator('#answer-form')).toBeVisible();
   await more.locator('summary').click();
   await more.getByRole('button', { name: 'Delete this request' }).click();
   await page.locator('dialog[open]').getByRole('button', { name: 'Delete request' }).click();
