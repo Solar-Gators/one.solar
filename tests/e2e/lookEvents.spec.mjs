@@ -178,6 +178,7 @@ test.describe('the look of Events', () => {
     await mine.locator('[data-rsvp=yes]').click();
     await expect(mine.locator('[data-said]')).toHaveText('✓ You\'re going');
     await expect(mine.locator('[data-rsvp]')).toHaveCount(0);
+    await sql(page, `update ev_rsvps set answer = 'maybe' where user_id = $1 and event_id = $2`, [id[KOFI.name], workday]);
     await expect(page.locator('.ev-row-says')).toHaveCount(0);
     await signIn(LEAD);
     await open(page, '/events/#/events/all', '.ev-row');

@@ -9,7 +9,7 @@ import { appUrl } from '../../../../shared/onesolar.js';
 import { pct } from '../../events/stats.js';
 import { ev } from '../../events/api.js';
 import { phase, inviteText, dayKey, STANDING_LABELS, STANDING_TONES } from '../../events/core.js';
-import { friendly } from '../projects/kit.js';
+import { friendly, toast } from '../projects/kit.js';
 export { formDialog, toast, attempt, friendly } from '../projects/kit.js';
 
 /** Who can do what (the database checks again). */
