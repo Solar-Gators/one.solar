@@ -176,3 +176,25 @@ test('a sponsor: read it first, change what you need', async ({ page }) => {
   await expect(page.locator('#comment')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
+
+test('Log contact is there once: in the card when a follow-up is due, otherwise at the top; Same sponsor as… is in the menu', async ({ page }) => {
+  test.setTimeout(180_000);
+  const problems = await watch(page);
+  await signUp(page, { name: 'Bea Once', email: 'bea-once@ufl.edu', password }, ['member', 'coordinator']);
+  const [{ id }] = await sql(page, `insert into sponsor_cards (name, stage, season, owner_id, follow_up, position) values ('Osprey Energy', 'talks', current_season(), (select id from profiles where email = 'bea-once@ufl.edu'), current_date - 3, 0) returning id`);
+  await sql(page, `insert into sponsor_cards (name, stage, season, position) values ('Osprey Holdings', 'talks', current_season(), 1)`);
+  await open(page, `/sponsors/#/sponsors/${id}`, '.sp-page');
+  const log = page.getByRole('button', { name: 'Log contact' });
+  await expect(log).toHaveCount(1);
+  await expect(page.locator('.sp-next [data-log]')).toBeVisible();
+  await sql(page, `update sponsor_cards set follow_up = current_date + 9 where id = $1`, [id]);
+  await page.reload();
+  await expect(page.locator('#log-contact')).toBeVisible();
+  await expect(log).toHaveCount(1);
+  await page.click('.sp-head .head-more > summary');
+  await page.click('#same-sponsor');
+  await page.locator('.pm-pick-opt', { hasText: 'Osprey Holdings' }).click();
+  await expect(page.locator('.chip-return')).toBeVisible();
+  await expect(page.locator('.history-list')).toContainText('as "Osprey Holdings"');
+  expect(problems).toEqual([]);
+});
