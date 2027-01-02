@@ -9,7 +9,7 @@ import { watch, open, signUp, signOut, sql, pause } from './helpers.mjs';
 const PASS = ['new', 'menu', 'only', '2208'].join('-');
 /** What an Admin's top bar says, page by page. New: the list of this app's own. */
 const PAGES = {
-  '/': 'Create', '/inbox/': 'Create', '/account/': 'Create', '/help/': 'Create', '/admin/': 'Create', '/people/': 'Create', '/vault/': 'Create',
+  '/': 'Create', '/inbox/': 'Create', '/account/': 'Create', '/help/': 'Report a problem', '/admin/': 'Create', '/people/': 'Create', '/vault/': 'Create',
   '/orders/#/requests': 'New request', '/orders/#/export': 'Create', '/orders/#/new': 'Create',
   '/projects/': 'New item', '/projects/#/projects/all': 'New Space', '/finances/': 'Add a purchase', '/sponsors/': 'New sponsor', '/evals/': 'New evaluation', '/scope-map/': 'New topic',
   '/events/': 'New', '/events/#/events/all': 'New', '/events/#/events/stats': 'New', '/events/#/events/setup': 'New',
@@ -134,7 +134,7 @@ test('every app has the same kind of list, and says what it should', async ({ pa
     await expect(page.locator('.os-create-head')).toBeVisible({ visible: says === 'New' });
     const bare = await rows.evaluateAll((all) => all.filter((r) => !r.querySelector('.os-create-ico svg path') || !(r.querySelector('.os-create-what')?.textContent || r.matches('[data-os-report]'))).map((r) => r.textContent));
     expect(bare, `${url}: an icon and a line on each`).toEqual([]);
-    await expect(rows.last()).toHaveText('Report a problem');
+    await expect(rows.filter({ hasText: 'Report a problem' })).toHaveCount(says === 'Report a problem' ? 0 : 1);   // on Help the button itself
     await page.keyboard.press('Escape');
   });
   for (const url of WITHOUT) {

@@ -161,13 +161,14 @@ function createMenuHTML(items, app) {
  *   without: ['projects/#/projects?create=1']   entries of the list the button already covers, or that can't be used here
  * An app with several things to make (Events, Inventory) has "+ New" instead, which opens the list; what this page does itself
  * (`without` names one of the app's own) is then pressed from there. A page with something else to do keeps its button.
+ *   report: true                                 this page's button is "Report a problem", in white: it isn't a next step (Help)
  *   note: "You can't add items here."           a line on top of the menu
  */
 let main = null;
 let showMain = () => {};
 let showHere = () => {};   // the page you're on, in view in the sidebar's list (mountFrame)
 export function setMainAction(action = null) {
-  main = action;
+  main = action?.report ? { ico: 'bug', act: () => document.querySelector('[data-os-report]')?.click(), ...action } : action;
   showMain();
 }
 
@@ -369,12 +370,13 @@ export async function mountFrame({ app = '', nav = null, account = null, can = (
     setCreate(false);
     createBox.classList.toggle('is-new', isNew);
     createBox.classList.toggle('is-split', own);
+    createBox.classList.toggle('is-quiet', own && !!main.report);   // (its last row goes: the button says it already)
     moreBtn.hidden = !own;
     mainBtn.querySelector('span').textContent = own ? main.label : isNew ? 'New' : 'Create';
     for (const k of ['aria-haspopup', 'aria-expanded']) own ? mainBtn.removeAttribute(k) : mainBtn.setAttribute(k, k === 'aria-expanded' ? 'false' : 'true');
     const first = createBox.querySelector('[data-os-create-main]');   // phones: the + opens the menu, and this comes first
     first.hidden = !own;
-    first.innerHTML = own ? createRow('plus', main.label, main.where || '') : '';
+    first.innerHTML = own ? createRow(main.ico || 'plus', main.label, main.where || '') : '';
     const note = createBox.querySelector('[data-os-create-note]');
     note.hidden = !main?.note;
     note.textContent = main?.note || '';
