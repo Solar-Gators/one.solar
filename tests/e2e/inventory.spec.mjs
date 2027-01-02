@@ -323,7 +323,7 @@ test.describe('inventory', () => {
     // the page of tools is gone: its address leads to Inventory, and what it listed is in the side menu and behind "⋯"
     await open(page, '/inventory/#/inventory/tools', '.shelf-row');
     await expect(page).toHaveURL(/#\/inventory$/);
-    await expect(page.locator('#main-nav a')).toHaveText(['What we have', 'Counts', 'History', 'Reports', 'Settings']);
+    await expect(page.locator('#main-nav a')).toHaveText(['What we have', 'Counts', 'History', 'Reports', 'Settings', /All one\.solar apps/]);
     await page.click('.inv-head .head-more > summary');
     await expect(page.locator('.inv-head .head-more-pop > *')).toHaveText(['Scan a label', 'Receive part of an order', 'As a table, with codes', 'Download spreadsheet']);
     await page.click('.inv-head .head-more-pop a[href="#/inventory/items"]');

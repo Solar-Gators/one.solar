@@ -96,7 +96,8 @@ test('the shelves: a bar with the amount to keep, Order all for what is low; a m
       insert into inventory_stock (item_id, location_id, qty) select i.id, l.id, $2::numeric from i, inventory_locations l where l.code = 'LH-A'`, [name, qty, low]);
   }
   // the first time it opens on Everything; after that on the list picked last
-  await open(page, '/inventory/#/inventory', '.shelf-row');
+  await page.reload();
+  await expect(page.locator('.shelf-row').first()).toBeVisible();
   await expect(page.locator('.shelf-tabs [aria-pressed="true"]')).toContainText('Everything');
   await page.click('[data-view="low"]');
   await page.reload();
