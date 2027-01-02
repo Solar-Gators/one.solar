@@ -919,6 +919,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .kanban-cards.is-over { background: #dfe8f6; outline: 2px dashed #9fb4d6; }
 .kanban-empty { margin: 6px 4px; }
 .kanban-add input { background: transparent; border: 1px dashed var(--control-border); padding: 7px 9px; font-size: 13.5px; }
+@media (hover: hover) { .sp-kanban .kanban-col:not(:first-child, :hover, :focus-within) .kanban-add { opacity: 0; } }   /* new ones start in the first stage */
 .kanban-add input:focus { background: var(--control-bg); border-style: solid; }
 .kcard { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; display: grid; gap: 6px; box-shadow: 0 1px 2px rgba(11, 37, 69, .06); }
 .kcard[draggable="true"] { cursor: grab; }
