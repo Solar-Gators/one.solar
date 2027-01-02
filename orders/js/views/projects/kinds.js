@@ -56,13 +56,11 @@ export async function renderKinds(el, { config, rerender }) {
       <td data-label="Shown in">${u ? `${u.projects} Space${u.projects === 1 ? '' : 's'}` : '—'}</td><td data-label="Used by">${u ? `${u.items} item${u.items === 1 ? '' : 's'}` : '—'}</td>
       <td>${mayEdit ? `<button type="button" class="btn btn-sm" data-edit-kind="${esc(k.id)}" aria-label="Change ${esc(k.name)}">Change</button>` : ''}</td></tr>`;
   };
-  el.innerHTML = `${header(appTitle('projects', 'Kinds of work'), 'One list for the whole team: the same name, icon and color in every Space, so the timelines read the same everywhere.',
-    mayEdit ? '<button type="button" class="btn" data-new-kind>+ New kind of work</button>' : '')}
+  el.innerHTML = `${header(appTitle('projects', 'Kinds of work'), '',
+    mayEdit ? '<button type="button" class="btn" data-new-kind data-main="New kind of work">+ New kind of work</button>' : '')}
     <section class="card">
       ${kinds.length ? `<div class="table-wrap"><table class="table pm-table pm-kinds stack-mobile" data-fit><thead><tr><th>Kind</th><th>Where it sits</th><th>Shown in</th><th>Used by</th><th></th></tr></thead>
         <tbody>${kinds.map(row).join('')}</tbody></table></div>` : '<p class="muted">No kinds of work yet.</p>'}
-      <p class="hint">${mayEdit ? 'A new kind goes into every Space at once. A Space that doesn\'t use one can hide it (Space Settings → Kinds of work); each Space also picks the kind\'s workflow there.'
-        : 'Subsystem Leads, Chief Engineers, the E-board and Admins change this list. Ask one if your subsystem needs a new kind of work.'}</p>
     </section>`;
   el.querySelector('[data-new-kind]')?.addEventListener('click', async () => {
     const k = await kindDialog(b);
