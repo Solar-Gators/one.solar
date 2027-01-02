@@ -48,7 +48,7 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await sql(page, "delete from role_permissions where role = 'member' and permission = 'settings.edit'");
   await open(page, '/scope-map/', '.sm-chip');
   await expect(page.locator('.sm-chip')).toHaveCount(53);
-  await expect(page.locator('.sm-prelim')).toContainText('Preliminary, not yet checked by the Chief Engineers. 0 of 53 topics checked.');
+  await expect(page.locator('.sm-prelim')).toContainText('Not checked yet. 0 of 53 topics.');
   await expect(page.getByRole('button', { name: 'New topic' })).toHaveCount(0);
   await chip(page, 'solar-array').click();
   await expect(panel(page)).toContainText('Cleo Chief');       // the Chief Engineer, from People
@@ -170,7 +170,7 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await page.locator('.sm-note [data-do="move"]').click();
 
   // a new topic, and away again (also when the label's move is still being saved: Save waits for its turn)
-  await page.locator('[data-main="New topic"]').first().evaluate((b) => b.click());
+  await page.locator('[data-do="new"]').first().evaluate((b) => b.click());
   await panel(page).locator('[name="name"]').fill('Horn');
   await panel(page).locator('[name="links"]').fill('javascript:alert(1)');
   await panel(page).getByRole('button', { name: 'Add to the map' }).click();
