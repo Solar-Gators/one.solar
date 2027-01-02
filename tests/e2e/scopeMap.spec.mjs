@@ -88,6 +88,19 @@ test('the CE Scope Map: look, change, take back', async ({ page }) => {
   await panel(page).getByRole('button', { name: 'Mark as checked' }).click();
   await expect(panel(page)).toContainText('Checked by Cleo Chief');
   await expect(page.locator('.sm-prelim')).toContainText('1 of 53');
+  // the top bar's button shows the topics nobody checked yet, also from another tab of the page; New topic is under its arrow
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = '#/scope/rules'; });
+  await expect(page.locator('.sm-chip')).toHaveCount(0);
+  await page.locator('.os-create-btn', { hasText: 'Check topics' }).click();
+  await expect(page.locator('.sm-chip:not(.is-dim)')).toHaveCount(52);
+  await expect(chip(page, 'motor')).toHaveClass(/is-dim/);
+  await page.locator('.os-create-more').click();
+  await expect(page.getByRole('menuitem', { name: 'New topic' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-quick="unchecked"]').click();
+  await expect(page.locator('.sm-chip:not(.is-dim)')).toHaveCount(53);
+  await chip(page, 'motor').click();
   await panel(page).getByRole('button', { name: 'Take the mark off' }).click();
   await expect(panel(page)).toContainText('no Chief Engineer has checked this yet');
   await panel(page).getByRole('button', { name: 'Edit', exact: true }).click();

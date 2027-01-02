@@ -213,6 +213,9 @@ test('a Space: an update that is due is the top button, somebody who doesn\'t wo
   await page.evaluate(() => { location.hash = '#/projects/p/VDR/overview'; });
   await expect(page.locator('.pm-how')).toBeVisible();
   await expect(line).toHaveCount(0);
+  await sql(page, `update pm_space_updates set created_at = now() - interval '40 days'`);
+  await open(page, '/projects/#/projects/all', '[data-project="VDR"]');
+  await expect(page.locator('[data-project="VDR"]')).toContainText('Update missing');
   await sql(page, `update pm_projects set description = 'Notes: [Cell data](https://example.com/cells)' where key = 'VDR'`);
   await page.reload();
   await open(page, '/projects/#/projects/p/VDR/overview', '.pm-how');
@@ -225,5 +228,55 @@ test('a Space: an update that is due is the top button, somebody who doesn\'t wo
   await expect(page.locator('.os-create-more')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Ask to work here' })).toHaveCount(1);
   await expect(line.locator('a')).toHaveText('Cell data');
+  await open(page, '/projects/#/projects/all', '[data-project="VDR"]');
+  await expect(page.locator('#app')).not.toContainText('Update missing');   // only for the people who can post one
+  expect(problems).toEqual([]);
+});
+
+test('Files is one page, the Backlog moves a row by its arrows, and the weekly review opens an item beside it', async ({ page }) => {
+  test.setTimeout(240_000);
+  const problems = await watch(page);
+  const me = { name: 'Fay Files', email: 'fay-files@ufl.edu', password: PASS };
+  await signUp(page, me, ['admin']);
+  await space(page, [['First job', { owner: true, due: day(2) }], ['Second job', { due: day(3) }]], me.email);
+  const top = page.locator('.os-create-btn');
+
+  await open(page, '/projects/#/projects/p/VDR/docs', '#app h2:has-text("Links")');   // the address of the page Links had
+  await expect(page.locator('.pm-nochannel')).toBeVisible();
+  await expect(page.locator('.pm-tabs [aria-current="page"]')).toHaveText('Files');
+  await expect(top).toHaveText('Add a link');
+  await top.click();
+  await page.locator('dialog[open] #doc-url').fill('https://github.com/Solar-Gators/one.solar/blob/main/docs/inventory.md');
+  await page.locator('dialog[open] #doc-title').fill('Inventory guide');
+  await page.locator('dialog[open] button[type="submit"]').click();
+  await expect(page.locator('#app tbody tr')).toContainText('Inventory guide');
+  await page.locator('[data-q]').fill('nothing like it');
+  await expect(page.locator('#app')).toContainText('No link matches');
+  await expect(page.locator('[data-q]')).toBeFocused();
+  await page.locator('[data-q]').fill('');
+
+  await open(page, '/projects/#/projects/p/VDR/backlog', '.pm-bl-row');
+  const rows = page.locator('.pm-bl-row'), jobs = () => rows.locator('.pm-bl-main > a:not(.pm-keylink)').allTextContents();
+  const [first, second] = await jobs();
+  const seen = (n) => rows.nth(n).locator('.pm-bl-move').evaluate((x) => getComputedStyle(x).opacity);
+  await rows.nth(1).hover();
+  expect([await seen(0), await seen(1)]).toEqual(['0', '1']);
+  await page.mouse.move(2, 2);
+  await rows.nth(1).locator('[data-up]').focus();   // or with Tab
+  expect(await seen(1)).toBe('1');
+  await page.keyboard.press('Enter');
+  await expect.poll(jobs).toEqual([second, first]);
+
+  await page.locator('[data-nav="pm-dash"]').first().click();
+  await expect(page.locator('.pm-tabs [aria-current="page"]')).toHaveText('Weekly review');
+  await expect(top).toHaveText('Copy as text');
+  await page.locator('.pm-review a', { hasText: 'First job' }).first().click();
+  await expect(page.locator('aside.peek h1')).toContainText('First job');
+  await expect(page.locator('.pm-review')).toBeVisible();
+  await expect(page).toHaveURL(/review\?item=VDR-\d+$/);
+  await page.locator('[data-peek-next]').click();
+  await expect(page.locator('aside.peek h1')).toContainText('Second job');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/review$/);
   expect(problems).toEqual([]);
 });
