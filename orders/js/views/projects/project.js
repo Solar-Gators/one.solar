@@ -5,7 +5,7 @@
  * so one view works for one project or for all of them.
  */
 import { esc, takeFlash } from '../../ui.js';
-import { needsDatabase, loadBase, loadConfig, shapesFor, header, projectTop, pairSwitch, spaceTab, projectHref, itemHref } from './kit.js';
+import { needsDatabase, loadBase, loadConfig, shapesFor, header, projectTop, spaceTab, projectHref, itemHref } from './kit.js';
 import { renderList } from './list.js';
 import { loadViews } from './saved.js';
 import { renderBoard } from './board.js';
@@ -19,7 +19,7 @@ import { appTitle } from '../../../../shared/icons.js';
  * The address gets ?item=KEY while it's open, so the link can be sent; opening that link opens the panel again.
  */
 const PEEK_TABS = ['list', 'board', 'backlog', 'timeline', 'calendar', 'boards'];
-function peekItems(body, ctx, base) {
+export function peekItems(body, ctx, base) {
   const share = (href) => {
     const key = href ? decodeURIComponent(href.split('/').pop()) : '';
     const q = new URLSearchParams(ctx.params.query || '');
@@ -39,7 +39,7 @@ const lazy = {
   timeline: () => import('./timeline.js').then((m) => m.renderTimeline),
   calendar: () => import('./calendar.js').then((m) => m.renderCalendar),
   overview: () => import('./overview.js').then((m) => m.renderOverview),
-  docs: () => import('./docs.js').then((m) => m.renderDocs),
+  docs: () => import('./spFiles.js').then((m) => (el, scope) => m.renderSpaceFiles(el, { ...scope, toLinks: true })),
   files: () => import('./spFiles.js').then((m) => m.renderSpaceFiles),
   settings: () => import('./settings.js').then((m) => m.renderSettings),
 };
@@ -63,7 +63,7 @@ export async function renderProject(el, ctx) {
     rerender: ctx.rerender, params: { ...ctx.params, sub, sub2 }, base: projectHref(project.key, tab), only: carFilter(b) };
   const work = !['settings', 'docs', 'files'].includes(tab);
   // 074: a space lasts across cars; the switcher picks which car's work shows (not on Settings or Files)
-  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, `${tab === 'calendar' ? '<span data-head></span>' : ''}${work ? cycleSwitch(b) : ''}`, cfg)}${work ? otherCarNote(b) : `<div class="pm-under">${pairSwitch(project, tab, cfg)}</div>`}<div data-body></div>`;
+  el.innerHTML = `${takeFlash()}${projectTop(b, project, tab, `${tab === 'calendar' ? '<span data-head></span>' : ''}${work ? cycleSwitch(b) : ''}`, cfg)}${work ? otherCarNote(b) : ''}<div data-body></div>`;
   bindCycleSwitch(el, b, ctx.rerender);
   stayAfterNew(project.id, ctx.rerender);   // the top bar's + New item adds to this Space and stays on this page
   const body = el.querySelector('[data-body]');

@@ -33,7 +33,7 @@ test('View: every control of Board, List, Backlog, Calendar and Requests; what i
   await at('list');
   await reach([...QUICK, '[data-f=q]', '.pm-tabs-row .pm-subtabs a:has-text("Backlog")'], [...FILTERS, ...VIEWS, '[data-sort]', '[data-tree]', '[data-columns]', '[data-csv]', '[data-show-archived]']);
   await at('backlog');
-  await reach(['[data-f=q]', '[data-sprints-on]', '.pm-tabs-row .pm-subtabs a:has-text("Table")'], [...FILTERS, '[data-group]']);
+  await reach(['[data-f=q]', '.pm-tabs-row .pm-subtabs a:has-text("Table")'], [...FILTERS, '[data-group]']);
   await at('calendar');
   await reach([...QUICK, '[data-f=q]', '[data-mode=month]'], [...FILTERS, '[data-work]']);
 

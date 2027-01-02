@@ -161,8 +161,8 @@ export const OPTIONAL_TABS = [['timeline', 'Timeline'], ['calendar', 'Calendar']
 /** Which page an address after the Space's key means: none is the Board, and addresses from before keep working. */
 export const spaceTab = (tab) => ({ '': 'board', summary: 'overview', documents: 'docs' })[tab] ?? tab;
 export const sprintsOn = (project, cfg) => !!project.settings?.sprints || !!cfg?.sprints.some((s) => s.status !== 'closed');
-/** The page a tab's neighbours share a switch with: List (the table, or the plan's order) and Files (SharePoint, or links). */
-const PAIRS = { list: [['list', 'Table'], ['backlog', 'Backlog']], files: [['files', 'SharePoint files'], ['docs', 'Links']] };
+/** List's two ways to look: the table, or the plan's order. */
+const PAIR = [['list', 'Table'], ['backlog', 'Backlog']];
 /**
  * A Space's top: name, key, and its tabs, all of them in view (on a phone too). Settings is the gear, for people who can change
  * something there. A tab the Space leaves out still opens from a link, and shows while it's open.
@@ -181,24 +181,17 @@ export function projectTop(b, project, page, actions = '', cfg = null) {
   const others = b.projects.filter((p) => p.id !== project.id && !p.archived_at).length;
   const name = others ? `<button type="button" class="pm-switch" data-switch-project="${esc(project.key)}" data-switch-tab="${esc(page)}" aria-haspopup="menu" title="Switch to another Space">${esc(project.name)} <span class="pm-switch-caret" aria-hidden="true">▾</span></button>` : esc(project.name);
   const tabs = PROJECT_TABS.filter(([k]) => k === active || (k === 'settings' ? settings : k === 'backlog' ? sprints && !hidden.includes(k) : !hidden.includes(k) || k === 'board'));
-  const both = active === 'list' ? pairSwitch(project, page, cfg, 'span role="group"') : '';
+  const both = active === 'list' && !sprints ? `<span role="group" class="pm-subtabs" aria-label="List as">${PAIR.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</span>` : '';   // (with sprints on, the Backlog is a tab of its own)
   const link = ([k, label]) => `<a href="${projectHref(project.key, k)}" ${k === active ? 'aria-current="page"' : ''}${k === 'settings' ? ' class="pm-tab-gear" aria-label="Settings" title="Settings"><span aria-hidden="true">⚙</span>' : `>${label}`}</a>`;
   return `${header(`${tile} ${name} <span class="pm-key">${esc(project.key)}</span>`,
     `${project.archived_at ? '<span class="chip-tone tone-gray">Archived</span> ' : ''}${project.visibility === 'private' ? '<span class="chip-tone tone-purple" title="Only the people added to this Space can see it">Private</span> ' : ''}${rich(spaceLine(b.me, project), `space:${project.id}`).replace(/^<p>|<\/p>$/g, '')}`, `${mayAsk(b, project) ? `<button type="button" class="btn btn-sm" data-main="Ask to work here" data-main-alone data-ask-access="works:${esc(project.id)}">Ask to work here</button> ` : ''}${linksToWiring(project, b.subsystemById.get(project.subsystem_id)?.name) ? `<a class="btn btn-sm" href="${esc(appUrl('gatorwire/'))}">${appIcon('gatorwire')} Wiring (GatorWire)</a> ` : ''}${actions}`, { name: project.name })}
   <nav class="pm-tabs" aria-label="${esc(project.name)}"><div class="pm-tabs-row">${tabs.map((t) => (t[0] === 'settings' ? both + link(t) : link(t))).join('')}${settings ? '' : both}</div></nav>`;
 }
-/** On List and Files: the two ways to look at each ('' elsewhere, and on List where sprints have a tab of their own). List's stands at the right end of the tabs, Files' under them. */
-export function pairSwitch(project, page, cfg = null, tag = 'nav') {
-  const pair = Object.values(PAIRS).find((list) => list.some(([k]) => k === page));
-  if (!pair || (pair === PAIRS.list && sprintsOn(project, cfg))) return '';
-  return `<${tag} class="pm-subtabs" aria-label="${pair === PAIRS.list ? 'List as' : 'Files'}">${pair.map(([k, l]) => `<a href="${projectHref(project.key, k)}" ${k === page ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</${tag.split(' ')[0]}>`;
-}
 
 /** Safe formatting for descriptions and comments (everything escaped first), with @mentions marked. of: whose text it is ('item:<id>'), for its pictures. */
 export const rich = (text, of = '') => renderRichText(text, { pictures: of }).replace(/(^|[\s>(])@([A-Z][\w'.-]*(?: [A-Z][\w'.-]*)?)/g, '$1<span class="pm-mention">@$2</span>');
 
-/** A short notice at the bottom of the screen, with optional Undo: the one every app uses (shared/toast.js). */
-export { toast };
+/** A short notice at the bottom of the screen, with optional Undo: the one every app uses (shared/toast.js). */ export { toast };
 /** An error in plain words: what happened and what to do, without database codes. */
 export function friendly(err, item = null) {
   const m = String(err?.message || err || '');

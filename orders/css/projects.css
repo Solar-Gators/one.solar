@@ -30,7 +30,6 @@
   .pm-tabs-row a { flex: 1 0 auto; padding: 11px 4px; font-size: 13px; text-align: center; }
   .pm-tabs-row .pm-tab-gear { font-size: 16px; }
 }
-.pm-under { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 
 /* Small pieces */
 .pm-type { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 12px; font-weight: 700; border: 1px solid transparent; vertical-align: middle; flex: none; }
@@ -512,6 +511,7 @@ a.pm-project:hover { border-color: var(--orange); }
 }
 .pm-bl-move { display: inline-flex; gap: 2px; flex: none; align-items: center; }
 .pm-bl-move select { width: 104px; padding: 4px 6px; font-size: 12.5px; }
+@media (hover: hover) and (min-width: 761px) { .pm-bl-row:not(:hover, :focus, :focus-within) .pm-bl-move { opacity: 0; } }   /* on the row you point at, or reach with Tab */
 .pm-bl-group { font-weight: 700; padding: 8px 6px 2px; color: var(--muted); font-size: 13px; }
 .pm-bl-empty { padding: 8px 6px; }
 .pm-sprint-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; justify-content: space-between; }
@@ -1349,7 +1349,6 @@ td > .pm-list-space { min-width: 124px; font-weight: inherit; text-align: left; 
 .pm-t-under .is-amber { color: var(--st-warning-fg); }
 .pm-t-under .is-dead { text-decoration: line-through; }
 .pm-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-.pm-bl-hint { margin: 0 0 8px; }
 .pm-nochannel p { margin: 0; }
 .pm-quick-clear { height: 32px; min-height: 0; padding: 0 12px; border: 0; background: none; color: var(--blue); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; }
 .pm-nums a.is-late { color: var(--st-danger-fg); }
