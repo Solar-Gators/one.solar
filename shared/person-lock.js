@@ -26,6 +26,7 @@ let since = Date.now();   // since when this page is theirs
 let locked = false;
 let leaving = false;      // Sign out was pressed here: the server is still being told, in their name
 let instead = null;
+let write = null;         // the browser's own setItem, once the page is locked
 let last = null;
 
 /** The person in a sign-in token, or null for anything else (the site's public key). */
@@ -72,6 +73,12 @@ export function leaveNow() {
   if (!instead && !locked) lock(true);
   return !instead;
 }
+/** The sign-out itself still has something to write on the locked page. */
+export function stillWriting(fn) {
+  const proto = write && globalThis.Storage.prototype, off = proto?.setItem;
+  if (proto) proto.setItem = write;
+  try { return fn(); } finally { if (proto) proto.setItem = off; }
+}
 const kept = () => KEYS.map((key) => personKept(localStorage.getItem(key))).filter(Boolean);
 const onPurpose = () => signedOutAt() >= since;   // otherwise the sign-in just ran out, and what they typed stays on the screen
 /** Nobody is signed in any more, because this page's person signed out: clear it. */
@@ -109,7 +116,10 @@ function lock(out = false) {
   let also = '';
   try { also = (out && last?.()) || ''; } catch { /* then there is nothing to say */ }
   if (out) try { sessionStorage.clear(); } catch { /* storage blocked */ }
-  if (globalThis.Storage) globalThis.Storage.prototype.setItem = () => {};   // what the old page still had planned isn't kept either
+  if (globalThis.Storage) {   // what the old page still had planned isn't kept either
+    write ??= globalThis.Storage.prototype.setItem;
+    globalThis.Storage.prototype.setItem = () => {};
+  }
   // No "Leave without saving?" from the page underneath: it isn't this person's to save.
   addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), { capture: true });
   // Scripts of the old page that look for something that's gone now aren't faults to report.

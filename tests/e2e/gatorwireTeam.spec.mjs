@@ -645,5 +645,23 @@ test('signed out in another tab: the car goes from the screen and from this brow
   await back();
   await expect(state(page)).toHaveText('Saved', { timeout: 20_000 });
   expect(JSON.stringify(await stored(page))).toContain('PN-LAST-MINUTE');
+
+  // In the middle of saving: once that save is through there is nothing left to keep
+  await page.evaluate(async () => {
+    const { supabase } = await import('/orders/js/supabase.js');
+    const rpc = supabase.rpc.bind(supabase);
+    supabase.rpc = (fn, args) => (fn === 'gw_save' ? rpc(fn, args).then((r) => new Promise((ok) => setTimeout(() => { window.saveDone = true; ok(r); }, 3000))) : rpc(fn, args));
+  });
+  await shape(page, 'J-001').click();
+  await side(page, 'Maker').fill('PN-MEANWHILE');
+  await side(page, 'Maker').press('Enter');
+  await expect(state(page)).toContainText('Saving', { timeout: 20_000 });
+  await signOutThere();
+  await expect(page.locator('.os-lock h1')).toHaveText('You signed out');
+  await page.waitForFunction(() => window.saveDone);
+  await expect.poll(keys).toEqual([]);
+  await page.waitForTimeout(500);
+  expect(await keys()).toEqual([]);
+  expect(JSON.stringify(await stored(page))).toContain('PN-MEANWHILE');
   expect(problems).toEqual([]);
 });

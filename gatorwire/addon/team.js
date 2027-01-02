@@ -50,6 +50,8 @@ const drop = (key) => { try { localStorage.removeItem(key); } catch { /* private
 const keyOf = (car) => `${CARS}${S.home.me.id}:${car}`;
 const draftOf = (car) => `${keyOf(car)}:draft`;
 
+/** It's all saved. Signed out while that save was on its way: then the copy beside it has no reason to stay either. */
+const noDraft = () => { drop(draftOf(S.car.id)); if (isLocked()) dropWiring(); };
 const writeBase = () => (S.roomLeft = put(keyOf(S.car.id), JSON.stringify({ version: S.base.version, text: S.base.text, name: S.car.name, at: Date.now() })));
 
 /** GatorWire keeps a copy after every change. In a car, beside the version it was made from (another tab may have moved that on). */
@@ -62,6 +64,7 @@ function keep(key, text) {
 
 /** They signed out (in another tab: GatorWire has no Sign out). What isn't saved yet stays under their own id, and is saved when they're back. */
 beforeCleared(() => {
+  dropWiring();   // opened while the sign-out was under way: this page put its copies back
   if (S.mode !== 'car' || !S.sync?.unsaved() || !may()) return '';
   try {
     const mine = kit.serialise(S.sync.here());
@@ -254,7 +257,7 @@ function engine(live, setState) {
 
   const here = () => live.current.current();
   const unsaved = () => !known || live.current.dataset !== known.dataset || live.current.drawio !== known.drawio;
-  const mark = (p) => { known = { dataset: p.dataset, drawio: p.drawio }; if (!unsaved()) drop(draftOf(S.car.id)); };
+  const mark = (p) => { known = { dataset: p.dataset, drawio: p.drawio }; if (!unsaved()) noDraft(); };
   const show = (status, message = '') => { Object.assign(S, { status, message }); setState((was) => ({ ...was, status, message })); changed(); };
   const clash = (conflicts) => setState((was) => ({ ...was, conflicts }));
   const settle = () => show(pending ? 'conflict' : drawing ? 'drawing' : unsaved() ? (may() ? 'unsaved' : 'stuck') : S.offline ? 'offline' : 'synced');
@@ -323,7 +326,7 @@ function engine(live, setState) {
     const next = kit.same(result.merged, mine) ? mine : result.merged;
     if (next !== mine) live.current.reloadData(next.dataset);
     const done = kit.same(next, theirs);
-    if (done) { known = { dataset: next.dataset, drawio: next.drawio }; drop(draftOf(S.car.id)); } else known = null;
+    if (done) { known = { dataset: next.dataset, drawio: next.drawio }; noDraft(); } else known = null;
     if (result.pulled) live.current.notify(`${newest.by || 'Someone'} changed ${result.pulled} ${result.pulled === 1 ? 'thing' : 'things'}. It's on your screen now.`);
     if (!done && attempt) await push(next, attempt);
   }
