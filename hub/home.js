@@ -698,7 +698,7 @@ function cardHTML(a, { edit = false, s = settings } = {}) {
 
 function draw() {
   showBanner(appearance.announcement, !!me.user);
-  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: signOutHere });
+  renderAccount($('#account'), { user: me.user, name: me.name, role: me.roleLabel, ai: !me.guest, onSignOut: () => signOut(sb) });
   // Signed in: the one.solar sidebar (shared/frame.js), with this page as "Today".
   if (!me.user) setAccess(null);
   if (!me.user) window.osBootDone?.(me.failed ? undefined : false);
@@ -1250,16 +1250,6 @@ document.addEventListener('drop', (e) => {
 addEventListener('beforeunload', (e) => {
   if (unsaved()) e.preventDefault();
 });
-
-// ---- Sign out -----------------------------------------------------------------------------------
-
-async function signOutHere() {
-  editing = false;
-  await signOut(sb);
-  await loadMe();
-  pageFor(me.user?.id);   // nobody's now: whoever signs in next, in any tab, may have it
-  draw();
-}
 
 const places = startPlaces();   // Back to Today returns to the same spot
 try {

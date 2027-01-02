@@ -914,7 +914,7 @@ import { filterSheet } from "../shared/filter-sheet.js";
 import { bindViewBar, filtersOn, quickButton, viewBar, viewField } from "../orders/js/viewBar.js";
 startRichText();   // long answers and notes get a formatting toolbar (textarea data-rich)
 import { startErrorReporter } from "../shared/error-reporter.js";
-import { pageFor, stillFor, signedOutElsewhere } from "../shared/person-lock.js";
+import { pageFor, stillFor } from "../shared/person-lock.js";
 import { signOut } from "../shared/sign-out.js";
 import { mountAppSwitcher, mountPalette } from "../shared/app-switcher.js";
 import { mountFrame, updateCrumbs } from "../shared/frame.js";
@@ -930,7 +930,7 @@ import { ask } from "../shared/ask.js";
 import { touched } from "../shared/half-filled.js";
 import { shownPermission } from "../shared/shown-words.js";
 import { startPlaces } from "../orders/js/keepPlace.js";
-import { draftsFor, keepDraft, readDraft, dropDraft, signedOutOnPurpose } from "../shared/drafts.js";
+import { draftsFor, keepDraft, readDraft, dropDraft } from "../shared/drafts.js";
 
 import { summarize, behind, teamMakeup, bySemester, change } from "./summary.js";
 import { loadDivisionColors, nextCard, kindTile } from "../shared/look.js";
@@ -1434,14 +1434,11 @@ function drawAccount(who = me){
 // The division list sticks under the top bar, whose height changes on phones.
 new ResizeObserver(([e]) => document.documentElement.style.setProperty("--topbar-h", e.target.offsetHeight + "px")).observe($(".topbar"));
 sb.auth.onAuthStateChange((event, session) => {
-  if (session && !stillFor(session.user.id)) return;   // someone else signed in in another tab: the page is locked now
+  if (!stillFor(session?.user.id)) return;   // they signed out, or someone else signed in in another tab: the page is locked now
   if (event === "INITIAL_SESSION") return;   // start() sees to the first one, and can tell "signed out" from "couldn't check"
   // supabase-js asks that we don't call it from inside this callback.
   setTimeout(() => { if (session) boot(session); else showSignIn(); }, 0);
 });
-
-// The other tab's client couldn't pass it on (its server didn't answer): the sign-in is gone all the same.
-signedOutElsewhere(() => me && signedOutOnPurpose() && showSignIn());
 
 /* =========================================================
    RUBRICS (templates)

@@ -22,6 +22,7 @@ async function test(name, fn) {
 
 const token = (sub) => `x.${Buffer.from(JSON.stringify({ sub, name: 'Zoë ÿ??>' })).toString('base64url')}.y`;
 let sent;
+globalThis.location = { pathname: '/orders/', hash: '#/requests' };
 globalThis.fetch = async (url) => { sent.push(url); return new Response('{}'); };
 const element = () => ({ innerHTML: '', classList: { add() {} }, querySelector: () => ({ focus() {} }), replaceChildren() { this.cleared = true; } });
 let n = 0;
@@ -79,7 +80,7 @@ await test('a save with someone else\'s sign-in is refused, also before the brow
   await assert.rejects(p.save('ana'), /Someone else signed in/, 'and it stays locked until it is reloaded');
 });
 
-await test('another tab: someone else locks the page; signing out, or the same person\'s fresh sign-in, does not', async () => {
+await test('another tab: someone else locks the page; a sign-in that ran out, or the same person\'s fresh one, does not', async () => {
   const p = await page();
   p.pageFor('ana');
   p.otherTab({ access_token: token('ana'), user: { id: 'ana' } });
@@ -136,6 +137,71 @@ await test('back to a sleeping tab: another person locks it; a second, unused si
   delete kept['sg-orders-fake-session'];
   p.wake();
   assert.ok(p.isLocked());
+});
+
+await test('signed out on purpose: another tab is cleared at once; a page opened afterwards, and the public one, are not', async () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem() {}, removeItem: (k) => delete kept[k] };
+  globalThis.sessionStorage = { clear() {} };
+  const AT = 'onesolar:signed-out-at';
+  const says = () => document.body.says?.innerHTML;
+  const p = await page(), body = document.body;
+  body.replaceChildren = (box) => { body.says = box; };
+  p.pageFor('ana');
+  p.beforeCleared(() => 'Kept.');
+  kept[p.key] = JSON.stringify({ user: { id: 'ana' } });   // the server is slow: the sign-in is still there
+  kept[AT] = String(Date.now());
+  p.otherTab(1, AT);
+  assert.ok(p.isLocked());
+  assert.match(says(), /You signed out/);
+  await assert.rejects(p.save('ana'));
+  delete kept[p.key];
+
+  kept[AT] = String(Date.now() - 1000);   // before this page was opened
+  const q = await page();
+  q.pageFor('ana');
+  q.otherTab(null);
+  assert.ok(!q.isLocked(), 'her sign-in ran out');
+
+  const r = await page();   // the public page: it is told, and goes on by itself
+  let told = 0;
+  r.signedOutElsewhere(() => told++);
+  r.pageFor('ana');
+  kept[AT] = String(Date.now());
+  r.otherTab(1, AT);
+  r.otherTab(null);
+  assert.deepEqual([told, r.isLocked()], [1, false]);
+
+  const s = await page();   // pressed here: the server is still told in her name
+  s.pageFor('ana');
+  assert.ok(s.leaveNow() && s.isLocked());
+  await s.save('ana');
+  await assert.rejects(s.save('ben'));
+  delete globalThis.localStorage;
+  delete globalThis.sessionStorage;
+});
+
+await test('what the browser knows about the team goes at sign-out; what somebody hasn\'t saved or made themselves is there again for them only', async () => {
+  const kept = new Map();
+  globalThis.localStorage = new Proxy({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) },
+    { ownKeys: () => [...kept.keys()], getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
+  globalThis.sessionStorage = {};
+  const { browserOf, forgetPerson } = await import('../shared/forget.js');
+  browserOf('ana');
+  const at = JSON.stringify({ version: 1, text: '{}', at: Date.now() });
+  for (const [k, v] of Object.entries({ 'gatorwire:team': '{}', 'gatorwire:open': 'c1', 'gatorwire:car:ana:c1': at, 'gatorwire:car:ana:c2': at, 'gatorwire:car:ana:c2:draft': '{}',
+    'gatorwire:workspace:draft': 'own', 'onesolar:list:requests': '{}', 'pm.gantt.1': '{}', 'onesolar:views:requests': '[1]', 'sg-evals-draft': '{}', theme: 'dark' })) kept.set(k, v);
+  await forgetPerson();
+  const left = () => [...kept.keys()].filter((k) => !/^onesolar:(signed-out-at|person)$/.test(k)).sort();
+  const quiet = ['gatorwire:car:ana:c2', 'gatorwire:car:ana:c2:draft', 'gatorwire:workspace:draft', 'onesolar:away:ana', 'theme'];
+  assert.deepEqual(left(), quiet);
+  browserOf('ben');
+  assert.deepEqual(left(), quiet, 'nothing of hers for him');
+  browserOf('ana');
+  assert.equal(kept.get('onesolar:views:requests'), '[1]');
+  assert.ok(kept.has('sg-evals-draft') && !kept.has('onesolar:away:ana'));
+  delete globalThis.localStorage;
+  delete globalThis.sessionStorage;
 });
 
 await test('requests without a person (the public key, files, other sites) go out as before', async () => {

@@ -410,9 +410,7 @@ async function main() {
       const back = stayingFor && auth.user?.id === stayingFor;
       if (auth.signedIn || !expired) stayOnPage(null);
       if (back && unsaved()) return;   // the page is as they left it
-      const settings = reloadConfig().catch(() => {});
-      // Signed out: this person's page doesn't stay on the screen because the server is slow.
-      await (event === 'SIGNED_OUT' && !expired ? Promise.race([settings, new Promise((ok) => setTimeout(ok, 500))]) : settings);
+      await reloadConfig().catch(() => {});
       updateChrome();
       if (event === 'SIGNED_OUT' && !expired) location.hash = `#${homePath()}`;   // (expired: signing in comes back to this page)
       render();

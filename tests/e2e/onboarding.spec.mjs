@@ -32,6 +32,7 @@ test.describe('onboarding', () => {
     await sql(page, `update auth.users set email_confirmed_at = null where email = $1`, [NEW.email]);
     await page.locator('#account-btn').click();
     await page.getByRole('button', { name: /Sign out/ }).click();
+    await page.locator('.os-lock').getByRole('link', { name: 'Sign in' }).click();
     await expect(page.locator('#auth-form')).toBeVisible();
     await page.fill('#l-email', NEW.email);
     await page.fill('#l-pass', NEW.password);

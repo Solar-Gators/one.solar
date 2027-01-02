@@ -12,14 +12,14 @@
 import { dropCarFile, carFileOf } from './car-file.js';
 
 const PREFIX = 'onesolar:draft:';
-const SIGNED_OUT = 'onesolar:signed-out-at';   // when someone last pressed "Sign out" in this browser (for its other tabs)
+export const SIGNED_OUT = 'onesolar:signed-out-at';   // when someone last pressed "Sign out" in this browser (for its other tabs)
 const HOURS = 12;
 
 let owner = null;   // whose words these are; stays after their sign-in expires, while the page is still open
 let since = 0;
 let shownTo = null;   // who the page on screen was drawn for
 
-const signedOutAt = () => Number(localStorage.getItem(SIGNED_OUT)) || 0;
+export const signedOutAt = () => Number(localStorage.getItem(SIGNED_OUT)) || 0;
 const names = () => Object.keys(sessionStorage).filter((k) => k.startsWith(PREFIX));
 const parse = (name) => {
   try { return JSON.parse(sessionStorage.getItem(name)); } catch { return null; }
