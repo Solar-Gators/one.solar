@@ -48,6 +48,14 @@ test('the E-board sets up the list and does one; a member sees only what is show
   await expect(page.locator('.os-inbox-row', { hasText: 'Track fee' })).toHaveCount(0);
   expect((await sql(page, `select done_at is not null as done from ev_team_dates where name = 'Track fee'`))[0].done).toBe(true);
 
+  // a role handed over brings its dates along
+  await sql(page, `insert into os_notices (user_id, kind, ref_id, title, body) select id, 'role', gen_random_uuid(), 'You''re now E-board', 'Somebody handed this over to you' from profiles where email = 'td-ada@ufl.edu'`);
+  await open(page, '/inbox/#/inbox/updates', '.os-inbox-row');
+  await page.locator('.os-inbox-row', { hasText: 'now E-board' }).click();
+  await expect(page.locator('.os-inbox-preview')).toContainText('Your dates');
+  await expect(page.locator('.os-inbox-preview .os-inbox-many')).toContainText('Elections');
+  await expect(page.locator('.os-inbox-preview').getByRole('link', { name: 'Open team dates' })).toBeVisible();
+
   await signOut(page);
   await signUp(page, MIA);
   await sql(page, `insert into profile_roles (user_id, role) select id, 'member' from profiles where email = 'td-mia@ufl.edu' on conflict do nothing`);
