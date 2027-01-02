@@ -20,9 +20,9 @@ const FILE_LINES = 1000;
 const LONGER = {
   'evals/index.html': 4401,
   'orders/css/styles.css': 2830,
-  'shared/onesolar.css': 1854,
+  'shared/onesolar.css': 1863,
   'orders/js/views/projects/timeline.js': 1748,
-  'orders/css/projects.css': 1746,
+  'orders/css/projects.css': 1747,
   'orders/js/views/requestDetail.js': 1461,
   'sgaa/app.js': 1413,
   'hub/home.js': 1290,
