@@ -48,7 +48,6 @@ const LEFT_OUT = [
   // the browser's own menus can't show pictures
   ['financeSeason.js', 'id="lm-from"', 'a <select>'],
   ['sponsorMoney.js', 'id="sm-fund"', 'a <select>'],
-  ['sponsorCard.js', '<option value="${esc(c.id)}">', 'a <select>'],
   // a name in the middle of a sentence
   ['financeFlow.js', 'Never came in:', 'a sentence'],
   ['financeMonths.js', 'const toSource', 'a sentence, in the month that was pressed'],

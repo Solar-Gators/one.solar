@@ -71,7 +71,7 @@ const gone = await person('a-gone@ufl.edu', 'Gia Gone', ['member']);
 const everyone = { mem, other, lead, treas, admin };
 const team = (p = {}) => by(admin, 'ai_save_team', JSON.stringify({ on: true, ceiling: 'admin', apps_off: [], ...p }));
 const connect = (uid, level = 'admin', client = CLAUDE) => by(uid, 'ai_connect', client, 'Claude', level);
-const roles = async (uid) => (await all(`select role from profile_roles where user_id = $1 order by 1`, [uid])).map((r) => r.role);
+const roles = async (uid) => (await all(`select role from profile_roles where user_id = $1 and not auto order by 1`, [uid])).map((r) => r.role);
 const clearLog = () => db.query('delete from ai_log');
 
 // ---- Records some of them may see and others may not

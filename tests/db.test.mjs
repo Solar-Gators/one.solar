@@ -90,7 +90,7 @@ const setRole = (uid, role) =>
   db.exec(`delete from profile_roles where user_id = '${uid}'; insert into profile_roles (user_id, role) values ('${uid}', '${role}');`);
 /** Someone's roles, comma-separated and sorted, e.g. "admin,treasurer". */
 const roleOf = async (uid) =>
-  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1`, [uid])).rows[0].r;
+  (await db.query(`select string_agg(role, ',' order by role) as r from profile_roles where user_id = $1 and not auto`, [uid])).rows[0].r;
 const rpc = (fn, args) => db.query(`select public.${fn}(${args.map((_, i) => `$${i + 1}`).join(', ')}) as result`, args);
 const statusOf = async (number) => (await db.query(`select status from requests where request_number = $1`, [number])).rows[0].status;
 
@@ -2612,7 +2612,7 @@ console.log('Accepting people: who, and only confirmed accounts (043)');
   const ceA = await signUp('acc.ce@ufl.edu', 'Ari Accept');
   await setRole(ceA, 'ce');
   const tres = await signUp('acc.tres@ufl.edu', 'Tara Tres');
-  await setRole(tres, 'treasurer');
+  await setRole(tres, 'inventory_manager');   // the Treasurer is on the E-board since 200, and may accept
   const fresh = await signUpGuest('acc.unconfirmed@ufl.edu', 'Una Unconfirmed');
   await db.query(`update auth.users set email_confirmed_at = null where id = $1`, [fresh]);
   const ok = await signUpGuest('acc.confirmed@ufl.edu', 'Cole Confirmed');

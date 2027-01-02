@@ -7,7 +7,7 @@ import { esc, setFlash } from '../../ui.js';
 import { guardLeaving, changedSince, releaseGuard } from '../../leaveGuard.js';
 import { inv } from '../../inventory/api.js';
 import { HAZARDS, newOpId } from '../../inventory/core.js';
-import { loadBase, invalidate, header, needsDatabase, can, itemHref, locationOptions, starRequired } from './kit.js';
+import { loadBase, invalidate, ownHeader, needsDatabase, can, itemHref, locationOptions, starRequired } from './kit.js';
 import { placeNamed } from './place.js';
 import { datedLot, typedBefore } from '../../inventory/simple.js';
 import { suggestNames } from '../../suggestNames.js';
@@ -38,7 +38,7 @@ export async function renderInvItemForm(el, ctx) {
   const units = b.units;
   const specs = Object.entries(it.specs || {});
 
-  el.innerHTML = `${header(id ? `Edit ${esc(it.name)}` : 'Add an item', id ? `<span class="mono">${esc(it.sku)}</span>` : 'One entry per kind of thing the shop keeps.')}
+  el.innerHTML = `${ownHeader(id ? `Edit ${esc(it.name)}` : 'Add an item', id ? `<span class="mono">${esc(it.sku)}</span>` : 'One entry per kind of thing the shop keeps.')}
     <form class="card" data-form novalidate>
       <div class="inv-dialog-error" data-error aria-live="polite"></div>
       <div class="form-grid">

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { categoryPicture, EVENT_PICTURES } from '../orders/js/events/pictures.js';
 import { ICONS } from '../shared/icons.js';
-import { phase, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
+import { phase, checkInFrom, checkInTime, semesterOf, semestersIn, inviteText, standing, endAfter, toCsv, answerText, toLocalInput, fromLocalInput, checkinLink, invitedPeople, ledSubsystems } from '../orders/js/events/core.js';
 import { peopleStats, eventStats, groupStats, byMonth, countedEvents, personHistory, eventsTable, bigEvents, pct } from '../orders/js/events/stats.js';
 import { threeWeeks } from '../orders/js/events/weeks.js';
 import { kindCounts, answersOf } from '../orders/js/events/stats.js';
@@ -51,6 +51,22 @@ test('threeWeeks: this week from its Monday; empty is no calendar; long ones on 
   assert.equal(threeWeeks([it('x', at(2027, 1, 20), null)], new Date(2027, 0, 20, 9))[2].label, 'Feb 1 to 7');
   assert.equal(threeWeeks([it('x', at(2027, 1, 12), null)], new Date(2027, 0, 12, 9))[2].label, 'Jan 25 to 31');
   assert.equal(new Set(threeWeeks([it('x', at(2027, 3, 10), null)], new Date(2027, 2, 9, 9)).flatMap((w) => w.days.map((d) => d.key))).size, 21);
+});
+
+test('check-in is on an event\'s page from its day, from the evening before when it starts just after midnight, and earlier once somebody is let in', () => {
+  const at = (starts_at, now, more = {}, anyoneIn = false) => checkInTime({ starts_at, ...more }, { now: new Date(now), anyoneIn });
+  const evening = '2026-11-13T00:00:00Z';   // Thu Nov 12, 7 PM in Florida
+  assert.equal(at(evening, '2026-11-12T04:59:00Z'), false);   // 11:59 PM on the 11th
+  assert.equal(at(evening, '2026-11-12T05:00:00Z'), true);    // midnight
+  assert.equal(at(evening, '2026-11-20T12:00:00Z'), true);    // over: still there
+  const late = '2026-11-14T05:30:00Z';      // Sat Nov 14, 12:30 AM
+  assert.equal(at(late, '2026-11-13T23:29:00Z'), false);      // 6:29 PM on Friday
+  assert.equal(at(late, '2026-11-13T23:30:00Z'), true);       // six hours before
+  assert.equal(at(evening, '2026-11-10T12:00:00Z', { checkin_open: true }), true);
+  assert.equal(at(evening, '2026-11-10T12:00:00Z', {}, true), true);
+  // the night the clocks go back (Nov 1, 2026) and forward (Mar 14, 2027)
+  assert.equal(new Date(checkInFrom({ starts_at: '2026-11-01T23:00:00Z' })).toISOString(), '2026-11-01T04:00:00.000Z');
+  assert.equal(new Date(checkInFrom({ starts_at: '2027-03-14T22:00:00Z' })).toISOString(), '2027-03-14T05:00:00.000Z');
 });
 
 test('the picture of a category: the one chosen, else one that fits its name', () => {

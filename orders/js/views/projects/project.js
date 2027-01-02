@@ -21,13 +21,13 @@ import { appTitle } from '../../../../shared/icons.js';
 const PEEK_TABS = ['list', 'board', 'backlog', 'timeline', 'calendar', 'boards'];
 function peekItems(body, ctx, base) {
   const share = (href) => {
-    const key = href ? decodeURIComponent(href.split('/').pop()) : '';
+    const key = href?.startsWith('#/projects/item/') ? decodeURIComponent(href.split('/').pop()) : '';
     const q = new URLSearchParams(ctx.params.query || '');
     if (key) q.set('item', key);
     else q.delete('item');
     return `${base}${q.toString() ? `?${q}` : ''}`;
   };
-  const opts = { ctx: { config: ctx.config, rerender: ctx.rerender }, share };
+  const opts = { ctx: { config: ctx.config, rerender: ctx.rerender, slim: /\/timeline$/.test(base) }, share };   // slim: room for the chart
   bindPeekLinks(body, opts);
   // the address as it is now: an item may have been opened or closed while this was being drawn
   const key = new URLSearchParams(location.hash.split('?')[1]).get('item');

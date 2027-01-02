@@ -300,8 +300,6 @@ tr:hover .copy-btn, dd:hover .copy-btn, .copy-wrap:hover .copy-btn, .copy-btn:fo
 .readonly-value { padding: 8px 10px; border: 1px dashed var(--border); border-radius: 6px; background: var(--surface-2); font-weight: 600; }
 #awaiting { scroll-margin-top: 80px; }
 .season-card { margin-top: 16px; scroll-margin-top: 80px; }
-.season-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.season-row input { width: 160px; }
 .export-season { margin: 0; min-width: 190px; }
 
 /* ---- One vendor per request ------------------------------------------------ */
@@ -363,10 +361,10 @@ th.sorted .sort-ind { opacity: 1; color: var(--orange-dark); }
 #roles > h3 { margin: 0 0 8px; font-size: 15px; color: var(--navy); }
 #roles > h3 .muted { font-weight: 400; font-size: 13px; }
 .role-list { margin: 0 0 18px; padding: 0; list-style: none; border: solid var(--border); border-width: 1px 0; }
-.role-list li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }
+.role-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto 90px 34px; align-items: center; gap: 12px; min-height: 44px; padding: 4px 14px; border-bottom: 1px solid var(--border-soft); }
 .role-list li:last-child { border-bottom: 0; }
 .role-list strong { font-weight: 600; overflow-wrap: anywhere; }
-.role-list .muted { font-size: 13px; }
+.role-list .muted { font-size: 13px; } .role-board { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; } @media (max-width: 640px) { .role-list li { grid-template-columns: minmax(0, 1fr) 90px 34px; } .role-list li > span:empty { display: none; } .role-list .role-board { grid-area: 2 / 1 / auto / -1; } }
 .role-list .head-more > summary { min-height: 0; padding: 2px 9px; border-color: transparent; background: none; }
 .role-list .role-add { grid-column: 1 / -1; padding: 0; min-height: 34px; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
 .role-list .role-add:hover { color: var(--blue); }
@@ -919,6 +917,7 @@ input.set-switch.set-switch.set-switch:disabled:checked { background: var(--gree
 .kanban-cards.is-over { background: #dfe8f6; outline: 2px dashed #9fb4d6; }
 .kanban-empty { margin: 6px 4px; }
 .kanban-add input { background: transparent; border: 1px dashed var(--control-border); padding: 7px 9px; font-size: 13.5px; }
+@media (hover: hover) { .sp-kanban .kanban-col:not(:first-child, :hover, :focus-within) .kanban-add { opacity: 0; } }   /* new ones start in the first stage */
 .kanban-add input:focus { background: var(--control-bg); border-style: solid; }
 .kcard { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; display: grid; gap: 6px; box-shadow: 0 1px 2px rgba(11, 37, 69, .06); }
 .kcard[draggable="true"] { cursor: grab; }

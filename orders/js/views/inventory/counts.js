@@ -22,7 +22,7 @@ export async function renderInvCounts(el, ctx) {
   const due = b.items.filter((i) => i.count_due && Number(i.on_hand) > 0 && i.status !== 'archived');
 
   el.innerHTML = `${takeFlash()}${header('Counts', 'Count one shelf at a time; stock is corrected to match what you find.',
-    can.count() ? '<button type="button" class="btn" data-start data-main="Start a count">Start a count</button>' : '')}
+    `${can.receive() ? '<a class="btn" href="#/inventory/first-count">Count a shelf</a>' : ''}${can.count() ? '<button type="button" class="btn" data-start data-main="Start a count">Start a count</button>' : ''}`)}
     ${due.length ? `<section class="card"><div class="card-head"><h2>Due for a count <span class="muted">${due.length}</span></h2>${can.count() ? '<button type="button" class="btn btn-sm" data-start-due>Count these</button>' : ''}</div>
       <p class="muted small">By count class: A every ${esc(b.settings.countDays?.A ?? 30)} days, B every ${esc(b.settings.countDays?.B ?? 90)}, C every ${esc(b.settings.countDays?.C ?? 180)}.</p>
       ${shortList(due.map((i) => `<li><a href="${itemHref(i.id)}">${esc(i.name)}</a> <span class="muted small">every ${esc(b.settings.countDays?.[i.count_class] ?? { A: 30, B: 90, C: 180 }[i.count_class])} days · ${i.last_counted ? `counted ${esc(fmtDate(String(i.last_counted).slice(0, 10)))}` : 'never counted'}</span></li>`), 'plain-list inv-due')}</section>` : ''}

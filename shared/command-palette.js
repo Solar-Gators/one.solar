@@ -21,6 +21,7 @@ import { rememberResults } from './way-back.js';
 import { ICONS, appIcon, icon } from './icons.js';
 import { dateChip, daysTo, face, kindTile, loadDivisionColors, statusShape, subsystemTile, track, vendorTile } from './look.js';
 import { requestWay } from './open-requests.js';
+import { namedFirst } from './named-first.js';
 import { notOpen } from './remembered-apps.js';
 import { recentVisits } from './recent.js';
 
@@ -273,7 +274,7 @@ export function mountCommandPalette({ supabase = null, apps = null } = {}) {
       if (!mine.every(yours)) groups.push(['Settings you can change', mine.filter((r) => !yours(r)).slice(0, 5)]);
     }
     add('Apps', appList.map((a) => ({ title: a.name, keywords: OLD_NAMES[a.id], app: a, href: a.url, hint: a.url.split('#')[0] === here ? 'This app' : '', external: a.external })), q ? 5 : 0);
-    for (const [name, kinds] of FOUND) put(name, found.filter((r) => kinds.includes(r.kind)).map(foundRow));
+    for (const [name, list] of namedFirst(FOUND.map(([name, kinds]) => [name, found.filter((r) => kinds.includes(r.kind)).map(foundRow)]), q)) put(name, list);
     rows = groups.flatMap(([g, list]) => list.map((r) => ({ ...r, group: g })));
     sel = Math.min(sel, Math.max(rows.length - 1, 0));
     let i = -1;

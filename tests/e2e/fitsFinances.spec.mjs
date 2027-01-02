@@ -356,7 +356,7 @@ test('What opens from a button or a menu, in Finances and in Sponsors', async ({
     ['board-settings', '/sponsors/#/sponsors', '.sp-kanban', menu, '#board-settings'],
     ['import', '/sponsors/#/sponsors', '.sp-kanban', menu, '#sp-import'],
     ['tags', '/sponsors/#/sponsors', '.sp-kanban', menu, '#sp-tags'],
-    ['log-contact', `/sponsors/#/sponsors/${id}`, '.sp-page', '#log-contact'],
+    ['log-contact', `/sponsors/#/sponsors/${id}`, '.sp-page', '#log-contact, .sp-next [data-log]'],
     ['sponsor-menu', `/sponsors/#/sponsors/${id}`, '.sp-page', menu],
     ['add-promise', `/sponsors/#/sponsors/${id}`, '.sp-page', '[data-promise-add], .sp-page [name="what"]'],
   ]) {

@@ -3,7 +3,7 @@
  * of settings (shared/settings-list.js) really opens at its spot. Runs on the fake backend.
  */
 import { test, expect } from '@playwright/test';
-import { watch, open, signUp } from './helpers.mjs';
+import { watch, open, signUp, sql } from './helpers.mjs';
 import { SETTINGS, settingHref } from '../../shared/settings-list.js';
 
 const box = (page) => page.locator('[data-find-box="settings"] input');
@@ -145,7 +145,7 @@ test('settings pages as rows: "?" opens the longer explanation, switches and Sav
   expect(problems).toEqual([]);
 });
 
-test('roles read first: rename and delete from "⋯", add as the last row, built-in ones can\'t be deleted', async ({ page }) => {
+test('roles read first: rename and delete from "⋯", add as the last row, built-in ones can\'t be deleted, and a tick makes one part of the E-board', async ({ page }) => {
   const problems = await watch(page);
   await signUp(page, { name: 'Ada Admin', email: 'ada@ufl.edu', password: 'practice-1' }, ['admin']);
   await open(page, '/admin/#/admin/roles', '.role-list');
@@ -161,6 +161,27 @@ test('roles read first: rename and delete from "⋯", add as the last row, built
   await page.keyboard.press('Enter');
   const driver = page.locator('[data-role-row]', { hasText: 'Driver' });
   await expect(driver).toBeVisible();
+  // the tick: says who joins the E-board and waits for the yes; the person is shown with the position only
+  const dana = '00000000-0000-4000-8000-0000000000d1';
+  const key = await driver.getAttribute('data-role-row');
+  await sql(page, `insert into auth.users (id, email, password, raw_user_meta_data) values ($1, 'dana-board@ufl.edu', 'fake', '{"full_name":"Dana Driver"}')`, [dana]);
+  await sql(page, `insert into profile_roles (user_id, role) values ($1, 'member'), ($1, $2)`, [dana, key]);
+  const onBoard = async () => (await sql(page, `select 1 from profile_roles where user_id = $1 and role = 'eboard'`, [dana])).length;
+  await page.reload();
+  const tick = driver.getByRole('checkbox', { name: 'Driver: part of the E-board' });
+  await tick.click();
+  await expect(page.locator('.ask-dialog')).toContainText('1 person joins the E-board');
+  await expect(page.locator('.ask-dialog li')).toHaveText(['Dana Driver']);
+  await page.locator('[data-ask-cancel]').click();
+  await expect(tick).not.toBeChecked();
+  await tick.click();
+  await page.locator('[data-ask-ok]').click();
+  await expect(page.getByText('Driver is part of the E-board.')).toBeVisible();
+  await expect(tick).toBeChecked();
+  expect(await onBoard()).toBe(1);
+  await open(page, `/people/#/people/${dana}`, 'h1');
+  await expect(page.locator('.os-tag-blue')).toHaveText(['Driver']);
+  await open(page, '/admin/#/admin/roles', '.role-list');
   await driver.locator('summary').click();
   await driver.getByRole('button', { name: 'Delete…' }).click();
   await page.getByRole('button', { name: 'Delete role' }).click();

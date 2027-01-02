@@ -304,7 +304,7 @@ test('approving a role is asked twice and then happens; one that ran out or chan
   const card = waitingFor(page);
   await aiCalls(page, ADMIN, 'request_role_change', { person: MEM.email, roles: ['treasurer'] });
   await open(page, '/account/#/account/ai', '[data-request]');
-  const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
+  const roles = async () => (await first(page, `select string_agg(role, ',' order by role) r from profile_roles where not auto and user_id = (select id from profiles where email = $1)`, [MEM.email])).r;
   await card('Milo Member').getByRole('button', { name: 'Change the roles' }).click();
   await expect(page.locator('.ask-dialog')).toBeVisible();
   await shot(page, '11-approve-twice');

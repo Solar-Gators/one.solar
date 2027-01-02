@@ -34,7 +34,7 @@ test('Handing over: a person picked is kept until you say so, also under the Edi
   await sql(page, `insert into sponsor_cards (name, stage, season, owner_id) values ('Lakeside Metals', 'contacted', current_season(), '${LEE}'), ('Hill Tools', 'contacted', current_season(), '${LEE}')`);
   await open(page, '/people/#/people', '#app [data-edit]');
   await page.evaluate((id) => (location.hash = `#/people/${id}`), LEE);
-  const start = page.locator('#app [data-hand-over]'), box = page.locator('dialog.pm-dialog'), question = page.locator('.ask-dialog');
+  const start = { click: async () => { await page.locator('.os-phead-actions summary').click(); await page.locator('.os-phead-actions [data-hand-over]').click(); } }, box = page.locator('dialog.pm-dialog'), question = page.locator('.ask-dialog');
   const group = box.locator('[data-group="0"]');
 
   // untouched: closed at once, each way

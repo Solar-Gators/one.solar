@@ -330,8 +330,9 @@ test('Inventory: what is on order, what "Used 1" counts for, my own division, a 
   await page.keyboard.press('Escape');
 
   // Today, being arranged: the way to the message for everyone
-  await open(page, '/', '#edit-open');
-  await page.locator('#edit-open').click();
+  await open(page, '/admin/', 'h1');
+  await page.evaluate(() => (location.hash = '#/admin/home'));   // the setting opens it there, ready to change
+  await page.locator('#edit-save').waitFor();
   await expect(page.getByRole('link', { name: 'Banner & messages' })).toHaveAttribute('href', /admin\/#\/admin\/text$/);
   expect(problems).toEqual([]);
 });

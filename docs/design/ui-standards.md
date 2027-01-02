@@ -30,7 +30,7 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   the rest.
 - **One orange button on the screen.** Mark the page's main button `data-main="New request"` and leave it a plain `.btn`: the
   top bar shows it ([`main-action.js`](../../shared/main-action.js)), and on a phone it stays on the page in white. Draw it only
-  for people who may use it; everyone else gets "+ Create". A form's Save or Submit is `.btn-primary`, and then the top bar's
+  for people who may use it; everyone else gets "+ Create", which is always white. A form's Save or Submit is `.btn-primary`, and then the top bar's
   button turns white by itself. Buttons in rows and cards are plain.
 - **Explanations** go behind one "How this works" line: `howItWorks()` in [`shared/help.js`](../../shared/help.js).
 - **Tabs:** `.page-tabs`. Keep the ones people use in view; a page's settings are a gear at the end, as in a Workbench Space. Only a
@@ -39,8 +39,8 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
 - **The top bar, side menu, + Create and breadcrumbs** come from [`shared/frame.js`](../../shared/frame.js). The app's name at the top
   left is a link to that app's first page, in every app (`linkAppName()` in [`account-menu.js`](../../shared/account-menu.js)); the
   parts of the breadcrumb before the last are links one level up. In the side menu one row is lit: the page you are on.
-- **One orange button on a page, in the top bar.** It is the "+ Create" menu, or what this page makes most
-  (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. An app with two
+- **One orange button on a page, in the top bar.** It is what this page makes most
+  (`setMainAction({ label: 'New item', act })`, as in Workbench), with an arrow beside it for everything else. Where there is nothing like that, "+ Create" is there in white. An app with two
   or more entries in `CREATE` (Events, Inventory) says "+ New ▾" there, and lists them. Buttons that
   add something inside the page are plain. A form's Save stays orange.
 
@@ -57,7 +57,7 @@ app's stylesheet: dark mode only follows the variables. `tests/tokens.test.mjs` 
   ("View: only mine, 2 filters"), so nothing changes the page unseen. `listBar()` in [`listBar.js`](../../orders/js/listBar.js), or
   `workBar()` in Workbench; both draw it with [`viewBar.js`](../../orders/js/viewBar.js).
   A button that filters in one press is `quickButton()` from there, in every app: framed, with a dark frame when it is on.
-- A click on a row opens it in the side panel (`bindPeek` in [`peek.js`](../../orders/js/peek.js)); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
+- A click on a request or a part in any list opens it in the side panel, without a line of code (`bindPeekLists`); other rows: `bindPeek`, both in [`peek.js`](../../orders/js/peek.js); Ctrl+click opens the page. Back closes the panel (or only the pop-up on it), Forward opens it again. Opened with Enter, the panel takes the
   keyboard; closing it goes back to the row.
 - **The main lists on a phone** (Workbench List and All work, Requests, Evaluations): two lines a row, name first, then the few
   things people scan for; the rest is on the item itself. Their toolbar opens from one Filter button: `filterSheet()` in

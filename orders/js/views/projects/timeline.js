@@ -35,12 +35,14 @@ import { pm } from '../../projects/api.js';
 import { schedule, proposeDates, toDay, toISO, todayISO, makeCalendar } from '../../projects/schedule.js';
 import { kindIcon, DEP_KINDS, PRIORITIES, CATEGORIES, newId, rankBetween } from '../../projects/core.js';
 import { auth } from '../../auth.js';
-import { picturesReady } from '../../textPictures.js';
-import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, canCreateProjects, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
-import { bindInline, saveField } from './inline.js';
+import { filterBar, bindFilterBar, filterOf, can, canEditKinds, formDialog, attempt, toast, itemHref, avatar, personName, invalidate, projectHref, ie, mayEditItem, mayDateItem, popInView, spaceTile } from './kit.js';
+import { setPlan } from './whatIf.js';
+import { keepBeside } from './beside.js';
+import { closePeek } from '../../peek.js';
 import { pointAt } from '../../../../shared/point-card.js';
 import { bindSelection, pickBox } from './select.js';
 import { quickAdd, bindQuickAdd } from './quick.js';
+import { newOnTimeline } from './command.js';
 import { cyclesInView, cyclesOf } from './cycles.js';
 
 /** Kinds of item that can go under `parent` (an item) or at the top (null), highest level first. */
@@ -111,7 +113,7 @@ function stateOf(key) {
   if (!states.has(key)) {
     const p = loadPrefs(key);   // what's folded and the level are remembered too
     states.set(key, { ...p, f: { q: '', owner: '', category: '', priority: '', type: '', more: null }, closed: new Set(Array.isArray(p.closed) ? p.closed : []), overrides: {}, scenario: '',
-      scroll: null, undated: false, filters: false, pop: '', only: '', selected: '', present: false, title: null, subtitle: null,
+      scroll: null, undated: false, filters: false, pop: '', only: '', beside: null, present: false, title: null, subtitle: null,
       focus: null, focusSet: false, level: p.level || '', room: null, anchor: null });
   }
   return states.get(key);
@@ -759,7 +761,7 @@ export async function renderTimeline(el, scope) {
   const label = (r, n) => {
     if (r.lane) {
       return `<div class="pm-g-label is-lane" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))"><span class="pm-g-grip is-empty"></span><span class="pm-g-toggle"></span>
-        <span class="pm-g-name pm-g-lane">${r.lane.map((i) => `<button type="button" class="pm-g-lane-item${dim(i)}" data-details="${esc(i.id)}" title="${esc(`${i.key} ${i.title}`)}"><span class="pm-g-dot${i.is_milestone ? ' is-ms' : ''}" style="--c:${col.get(i.id).hex}"></span>${esc(i.title)}</button>`).join('')}</span>
+        <span class="pm-g-name pm-g-lane">${r.lane.map((i) => `<a class="pm-g-lane-item${dim(i)}" href="${itemHref(i.key)}" draggable="false" title="${esc(`${i.key} ${i.title}`)}"><span class="pm-g-dot${i.is_milestone ? ' is-ms' : ''}" style="--c:${col.get(i.id).hex}"></span>${esc(i.title)}</a>`).join('')}</span>
         <span class="pm-g-label-end"><span class="muted small" title="These don't overlap in time, so they share a row (Rows → Pack rows)">${r.lane.length} in a row</span></span></div>`;
     }
     if (r.header) {
@@ -786,10 +788,10 @@ export async function renderTimeline(el, scope) {
     const i = r.item;
     const c = col.get(i.id);
     const mayEdit = can(b, i.project_id, 'edit');
-    return `<div class="pm-g-label${r.children ? ' is-group' : ''}${plan.byId.get(i.id)?.critical && st.plan.critical ? ' is-critical' : ''}${dim(i)}${st.selected === i.id ? ' is-selected' : ''}" data-row="${esc(i.id)}" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
+    return `<div class="pm-g-label${r.children ? ' is-group' : ''}${plan.byId.get(i.id)?.critical && st.plan.critical ? ' is-critical' : ''}${dim(i)}" data-row="${esc(i.id)}" data-ri="${n}" style="height:${ROW}px;padding-left:calc(6px + ${r.depth} * var(--indent, 18px))">
       ${mayEdit && i.category !== 'done' ? `<span class="pm-g-grip" data-grip="${esc(i.id)}" title="Drag onto another row: the middle puts it under that row, the top or bottom edge before or after it" aria-hidden="true">⋮⋮</span>` : '<span class="pm-g-grip is-empty"></span>'}
       ${pickBox(i)}${r.children ? `<button type="button" class="pm-g-toggle" data-toggle="${esc(i.id)}" aria-expanded="${!st.closed.has(i.id)}" aria-label="${st.closed.has(i.id) ? 'Show' : 'Hide'} what's under ${esc(i.key)}">${st.closed.has(i.id) ? '▸' : '▾'}</button>` : '<span class="pm-g-toggle"></span>'}
-      <span class="pm-g-name">${r.prefix ? `<a class="pm-g-prefix" href="${projectHref(r.prefix.key, 'timeline')}" title="${esc(r.prefix.name)}: its only item is ${esc(i.title)}">${esc(r.prefix.name)}</a><span class="pm-g-crumb-sep" aria-hidden="true">›</span>` : ''}${st.show.keys ? `<a class="pm-g-key" href="${itemHref(i.key)}">${esc(i.key)}</a>` : ''}<span class="pm-g-title${i.category === 'done' ? ' is-done' : ''}" ${mayEdit ? `data-rename="${esc(i.id)}" title="${esc(i.key)} ${esc(i.title)}${undated(i) ? ' (no dates yet: drag across its row)' : ''} (double-click to rename)"` : `title="${esc(i.key)} ${esc(i.title)}"`}>${esc(i.title)}</span></span>
+      <span class="pm-g-name">${r.prefix ? `<a class="pm-g-prefix" href="${projectHref(r.prefix.key, 'timeline')}" title="${esc(r.prefix.name)}: its only item is ${esc(i.title)}">${esc(r.prefix.name)}</a><span class="pm-g-crumb-sep" aria-hidden="true">›</span>` : ''}${st.show.keys ? `<a class="pm-g-key" href="${itemHref(i.key)}">${esc(i.key)}</a>` : ''}<a class="pm-g-title${i.category === 'done' ? ' is-done' : ''}" href="${itemHref(i.key)}" draggable="false" ${mayEdit ? `data-rename="${esc(i.id)}" title="${esc(i.key)} ${esc(i.title)}${undated(i) ? ' (no dates yet: drag across its row)' : ''} (double-click to rename)"` : `title="${esc(i.key)} ${esc(i.title)}"`}>${esc(i.title)}</a></span>
       ${slipChip(i)}${(ordersFor.get(i.id) || []).length ? `<span class="pm-g-chip is-warn" title="${esc(ordersFor.get(i.id).map((w) => `${w.number} is ${w.status}, not ordered yet`).join('\n'))}">order ⚠</span>` : ''}
       <span class="pm-g-label-end">${st.show.status ? statusCell(i, r) : ''}${st.show.owners ? avatar(b, i.owner_id) : ''}<button type="button" class="pm-g-more" data-menu="${esc(i.id)}" aria-label="More for ${esc(i.key)}" title="More">⋯</button></span></div>`;
   };
@@ -841,8 +843,7 @@ export async function renderTimeline(el, scope) {
       ${planMenu}
       <span class="pm-g-spacer"></span>
       ${rows.length ? pop('more', '⋯', '<button type="button" class="pm-pop-item" data-present>Present (full screen, PNG, print)</button>') : ''}
-      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}
-      ${!project && canCreateProjects() ? '<button type="button" class="btn btn-sm" data-new-project>+ New Space</button>' : ''}</div>
+      ${project && can(b, project.id, 'create') ? `<button type="button" class="btn btn-sm" data-add-root="${esc(project.id)}">+ Add</button>` : ''}</div>
     ${st.filters ? `<div class="pm-g-filters">${filterBar(b, st.f, { types: scope.types })}
       <label class="pm-check" title="Only items without a start or due date (and what they're under)"><input type="checkbox" data-opt="undated" ${st.undated ? 'checked' : ''}> Only undated${undatedCount ? ` (${undatedCount})` : ''}</label></div>` : ''}`;
 
@@ -854,6 +855,12 @@ export async function renderTimeline(el, scope) {
   const seasonNote = season !== null ? `Weeks count from ${esc(seasonRow.name)} (${esc(fmtDate(seasonRow.day))})` : auth.can('projects.manage') ? 'Add a "Season start" team date (Plan → Team dates) to number the weeks' : '';
 
   const again = () => (persist(), scope.rerender());
+  // the top bar's New item: in the Space you've zoomed into, and it stays on the Timeline
+  if (!project) newOnTimeline(focus, inFocus.map((n) => n.pid), (pid, outside) => {
+    if (outside) st.focus = null;
+    st.closed.delete(pid);
+    again();
+  });
   if (st.present) return renderPresent();
 
   const headHtml = rows.length ? head() : '';
@@ -885,7 +892,7 @@ export async function renderTimeline(el, scope) {
           </div></div></div>
       <div class="pm-g-legend">${legendHtml}${hiddenOutside ? `<button type="button" class="pm-g-leg pm-g-leg-add" data-show-outside title="Rows → Hide rows outside the fitted dates">${hiddenOutside} outside these dates · show them</button>` : ''}${st.colorBy === 'type' && canEditKinds() ? '<button type="button" class="pm-g-leg pm-g-leg-add" data-new-kind title="Add a kind of work to every Space (Calc, Test plan…)">+ New kind</button>' : ''}<span class="pm-g-spacer"></span><span class="muted small">${seasonNote}${st.plan.forecast ? `${seasonNote ? ' · ' : ''}Forecast finish: <strong>${esc(fmtDate(plan.finish))}</strong>` : ''}</span></div>
       ${project && can(b, project.id, 'create') && !project.archived_at ? quickAdd(b, { project_id: project.id }, { placeholder: '+ Add an item (Enter; then drag across its row to give it dates)', cls: 'pm-qa-gantt' }) : ''}
-      <div data-panel-slot></div></div>`
+      </div>`
       : st.undated ? '<div class="empty"><p><strong>Every open item has dates.</strong></p></div>'
       : `<div class="empty"><p><strong>${shown ? 'Nothing matches the filters.' : 'Nothing on the timeline yet.'}</strong></p>${project && can(b, project.id, 'create') && !shown ? `<p><button type="button" class="btn" data-add-root="${esc(project.id)}">+ Add the first item</button></p>` : ''}</div>`}
     ${orderWarnings.length || warnings.length || st.plan.critical || baseline ? `<div class="pm-summary">
@@ -965,6 +972,7 @@ export async function renderTimeline(el, scope) {
       }, 140);
     }, { passive: false });
     // The real width, once it's on the page: draw again if the guess was off (or the window changed size).
+    const beside = keepBeside(el, scroller, st, (href) => { const i = rowItems.find((n) => itemHref(n.key) === href); return i && el.querySelector(`.pm-g-body [data-bar="${CSS.escape(i.id)}"]`); });
     const check = () => {
       const real = scroller.clientWidth;
       if (real && Math.abs(real - room) > 3) {
@@ -974,6 +982,7 @@ export async function renderTimeline(el, scope) {
       } else {
         st.room = real || st.room;
         scroller.scrollLeft = want;
+        beside();
         markToday();
       }
     };
@@ -1026,7 +1035,6 @@ export async function renderTimeline(el, scope) {
   if (st.filters) bindFilterBar(el, b, st.f, again, { fields: scope.fields, statuses: scope.statuses, layouts: scope.layouts });
   bindSelection(el, { b, items: () => rowItems, cfgOf: scope.cfgOf, done: again, sprints: scope.cfg?.sprints || [] });
   bindQuickAdd(el, { b, done: again });
-  if (st.selected && byId.has(st.selected)) openPanel(byId.get(st.selected));
 
   /** Save new dates straight away (with Undo), or, in what-if mode, only try them out. */
   async function saveDates(i, s, z) {
@@ -1038,61 +1046,22 @@ export async function renderTimeline(el, scope) {
       undoBar(`${i.key}: ${rangeText(s || z, z || s)}`, async () => (await attempt(() => pm.updateItem(i.id, null, old), 'Put back.')) && scope.rerender());
     } else again();
   }
+  // an item open beside the chart shows and changes the tried dates too, never the real ones
+  setPlan(!st.plan.whatIf ? null : { dates: (id) => st.overrides[id], change: (id, s, z) => byId.has(id) && (tryDates(id, s, z), true),
+    changeAll: (rows) => (rows.forEach((r) => setTried(r.id, r.start, r.due)), again()) });
   /** Try out new target dates for an item (kept in the page only, until "Apply"). */
-  function tryDates(id, start, due) {
+  const tryDates = (id, start, due) => (setTried(id, start, due), again());
+  function setTried(id, start, due) {
     const i = byId.get(id);
     if ((start || null) === (i.start_date || null) && (due || null) === (i.due_date || null)) delete st.overrides[id];
     else st.overrides[id] = { start: start || null, due: due || null };
-    again();
   }
 
-  /** The side panel: edit an item without leaving the timeline. */
-  function openPanel(i) {
-    const slot = el.querySelector('[data-panel-slot]');
-    if (!slot) return;
-    st.selected = i.id;
-    el.querySelectorAll('.pm-g-label.is-selected').forEach((n) => n.classList.remove('is-selected'));
-    el.querySelector(`.pm-g-label[data-row="${CSS.escape(i.id)}"]`)?.classList.add('is-selected');
-    const cfg = scope.cfgOf(i);
-    const mayEdit = mayEditItem(b, i);
-    const c = col.get(i.id) || colorOf(i);
-    // each field saves as soon as it's changed (with Undo), like everywhere else; in what-if mode dates are only tried out
-    const row = (label, html) => `<div class="pm-g-panel-row"><span class="pm-g-panel-label">${label}</span><span>${html}</span></div>`;
-    const dates = st.plan.whatIf && mayDateItem(b, i)
-      ? `<button type="button" class="pm-ie" data-dates="${esc(i.id)}">${esc(i.start_date || i.due_date ? rangeText(i.start_date || i.due_date, i.due_date || i.start_date) : 'No dates')} · try other dates…</button>`
-      : `${ie(b, cfg, i, 'start')} → ${ie(b, cfg, i, 'due')}`;
-    slot.innerHTML = `<aside class="pm-g-panel" aria-label="${esc(i.key)} ${esc(i.title)}">
-      <div class="pm-g-panel-head"><span class="pm-g-dot" style="--c:${c.hex}"></span><a href="${itemHref(i.key)}">${esc(i.key)}</a>
-        <button type="button" class="pm-g-more" data-close-panel aria-label="Close" title="Close (Esc)">×</button></div>
-      ${mayEdit ? `<input class="pm-g-panel-title" data-panel-title type="text" maxlength="200" value="${esc(i.title)}" aria-label="Title" title="Click to rename; Enter saves">` : `<h3 class="pm-g-panel-title">${esc(i.title)}</h3>`}
-      ${row('Status', ie(b, cfg, i, 'status'))}${row('Kind', ie(b, cfg, i, 'type'))}${row('Dates', dates)}
-      ${row('Owner', ie(b, cfg, i, 'owner', 'name'))}${row('Priority', ie(b, cfg, i, 'priority'))}${row('Progress', ie(b, cfg, i, 'progress'))}
-      <label class="field">Notes<textarea data-panel-notes data-rich data-pictures="item:${esc(i.id)}" rows="5" placeholder="Loading…" ${mayEdit ? '' : 'disabled'}></textarea><span class="hint">Saved when you click away.</span></label>
-      <div class="form-actions"><a class="btn btn-sm btn-ghost" href="${itemHref(i.key)}">Open full item</a></div></aside>`;
-    const panel = slot.querySelector('.pm-g-panel');
-    bindInline(slot, { b, itemOf: (id) => byId.get(id), cfgOf: scope.cfgOf, after: () => again() });
-    const notes = panel.querySelector('[data-panel-notes]');
-    let desc = null;
-    pm.itemDescription(i.id).then((d) => {
-      desc = d;
-      notes.value = d;
-      notes.placeholder = 'Anything people should know';
-    }).catch(() => (notes.placeholder = ''));
-    notes.addEventListener('blur', async () => desc !== null && notes.value !== desc && (await picturesReady(notes)) && notes.value !== desc && saveField({ b, item: i, cfg, root: slot }, { description: notes.value }).then((ok) => ok && (desc = notes.value)));
-    const title = panel.querySelector('[data-panel-title]');
-    title?.addEventListener('keydown', (e) => (e.key === 'Enter' ? (e.preventDefault(), title.blur()) : e.key === 'Escape' ? ((title.value = i.title), title.blur()) : null));
-    title?.addEventListener('blur', async () => {
-      const v = title.value.trim();
-      if (!v) title.value = i.title;
-      else if (v !== i.title && (await saveField({ b, item: i, cfg, root: slot }, { title: v }))) again();
-    });
-    slot.querySelector('[data-close-panel]').onclick = () => closePanel();
-  }
-  function closePanel() {
-    st.selected = '';
-    const slot = el.querySelector('[data-panel-slot]');
-    if (slot) slot.innerHTML = '';
-    el.querySelectorAll('.pm-g-label.is-selected').forEach((n) => n.classList.remove('is-selected'));
+  /** An item beside the chart, as on a board: its row's link does it (peek.js; Ctrl opens a new tab, a phone its page). */
+  function openItem(i, { ctrlKey = false, metaKey = false, shiftKey = false, type = '' } = {}) {
+    const a = el.querySelector(`.pm-g-left a[href="${itemHref(i.key)}"]`);
+    if (!a) return void (location.hash = itemHref(i.key));
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: type === 'keydown' ? 0 : 1, ctrlKey, metaKey, shiftKey }));
   }
 
   /** A row's ⋯ menu. */
@@ -1104,7 +1073,6 @@ export async function renderTimeline(el, scope) {
     menu.className = 'pm-g-menu';
     menu.setAttribute('role', 'menu');
     menu.innerHTML = [
-      `<button type="button" role="menuitem" data-details="${esc(i.id)}">Details…</button>`,
       `<a role="menuitem" href="${itemHref(i.key)}">Open ${esc(i.key)}</a>`,
       can(b, i.project_id, 'create') && kindsUnder(cfg, i).length && i.category !== 'done' ? `<button type="button" role="menuitem" data-add-child="${esc(i.id)}">Add under it…</button>` : '',
       can(b, i.project_id, 'plan') && i.category !== 'done' ? `<button type="button" role="menuitem" data-dates="${esc(i.id)}">Set dates…</button>` : '',
@@ -1128,11 +1096,12 @@ export async function renderTimeline(el, scope) {
     const start = (parent && (target(parent).start || plan.byId.get(parent.id)?.start)) || today;
     const pt = parent && target(parent);
     const due = pt?.due && pt.due >= start ? (toDay(pt.due) - toDay(start) < 7 ? pt.due : toISO(toDay(start) + 6)) : toISO(toDay(start) + 6);
+    const first = parent ? kinds[0] : kinds.find((t) => t.level === 1 && !t.is_milestone) || kinds[0];   // at the top: a task, as everywhere
     const opId = newId();
     return formDialog({
       title: parent ? `Add under ${esc(parent.key)}` : `Add to ${esc(b.projectById.get(pid)?.name || 'the Space')}`, submit: 'Add',
       body: `${parent ? `<p class="muted">${esc(parent.title)}</p>` : ''}<div class="form-grid">
-          <div class="field"><label for="ga-kind">Kind</label><select id="ga-kind" name="kind">${kinds.map((t) => `<option value="${esc(t.id)}">${esc(`${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`)}</option>`).join('')}</select></div>
+          <div class="field"><label for="ga-kind">Kind</label><select id="ga-kind" name="kind">${kinds.map((t) => `<option value="${esc(t.id)}"${t === first ? ' selected' : ''}>${esc(`${t.icon ? `${kindIcon(t)} ` : ''}${t.name}`)}</option>`).join('')}</select></div>
           <div class="field span-3"><label for="ga-title">Title</label><input id="ga-title" name="title" type="text" maxlength="200" required></div>
           <div class="field span-2"><label for="ga-start">Start</label><input id="ga-start" name="start" type="date" value="${esc(start)}"></div>
           <div class="field span-2"><label for="ga-due">Due</label><input id="ga-due" name="due" type="date" value="${esc(due)}"></div></div>
@@ -1184,7 +1153,7 @@ export async function renderTimeline(el, scope) {
     const node = e.target.closest?.('[data-bar]');
     if (node && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      openPanel(byId.get(node.dataset.bar));
+      openItem(byId.get(node.dataset.bar), e);
     } else if (node && node.dataset.drag !== undefined && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       const i = byId.get(node.dataset.bar);
@@ -1209,7 +1178,7 @@ export async function renderTimeline(el, scope) {
       return;
     }
     if (!e.target.closest('.pm-pop')) closePops();
-    if (!e.target.closest('.pm-g-menu') && !e.target.closest('[data-menu]')) el.querySelector('.pm-g-menu')?.remove();
+    if (!e.target.closest('.pm-g-menu button, [data-menu]')) el.querySelector('.pm-g-menu')?.remove();
     const t = e.target.closest('button');
     if (!t) return;
     const d = t.dataset;
@@ -1255,8 +1224,7 @@ export async function renderTimeline(el, scope) {
       st.level = '';
       again();
     } else if (d.expandAll !== undefined) (st.closed.clear(), (st.level = ''), again());
-    else if (d.details) openPanel(byId.get(d.details));
-    else if (d.present !== undefined) ((st.present = true), again());
+    else if (d.present !== undefined) (await closePeek(), (st.present = true), again());
     else if (d.newKind !== undefined) {
       const { kindDialog } = await import('./kinds.js');
       const k = await kindDialog(b);
@@ -1275,13 +1243,6 @@ export async function renderTimeline(el, scope) {
       if (await attempt(() => pm.updateItem(i.id, i.version, { parent_id: parentId }), d.indent ? `${i.key} is under ${to.key} now.` : `${i.key} moved out a level.`)) {
         if (d.indent) st.closed.delete(to.id);
         again();
-      }
-    } else if (d.newProject !== undefined) {
-      const { createProjectDialog } = await import('./projects.js');
-      const p = await createProjectDialog(b);
-      if (p) {
-        invalidate();
-        location.hash = projectHref(p.key, 'timeline');
       }
     } else if (d.dates) {
       const i = byId.get(d.dates);
@@ -1326,13 +1287,13 @@ export async function renderTimeline(el, scope) {
     }
   });
 
-  // dragging a bar: move it, or pull an end; snaps to days (Weeks) or weeks (Months, Season). A click opens the panel.
+  // dragging a bar: move it, or pull an end; snaps to days (Weeks) or weeks (Months, Season). A click opens the item beside the chart.
   el.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('[data-link-from]')) return;
     const node = e.target.closest('[data-bar]');
     if (!node) return;
     const i = byId.get(node.dataset.bar);
-    if (node.dataset.drag === undefined) return void node.addEventListener('pointerup', () => openPanel(i), { once: true });
+    if (node.dataset.drag === undefined) return void node.addEventListener('pointerup', (ev) => openItem(i, ev), { once: true });
     e.preventDefault();
     const t0 = target(i);
     const p = plan.byId.get(i.id);
@@ -1369,11 +1330,11 @@ export async function renderTimeline(el, scope) {
       tip.style.top = `${node.offsetTop - 28}px`;
     };
     node.addEventListener('pointermove', onMove);
-    node.addEventListener('pointerup', () => {
+    node.addEventListener('pointerup', (ev) => {
       node.removeEventListener('pointermove', onMove);
       node.classList.remove('is-dragging');
       tip.remove();
-      if (!moved) return openPanel(i);
+      if (!moved) return openItem(i, ev);
       if (!delta) return again();
       const [a, z] = range();
       if (i.is_milestone) return saveDates(i, t0.start ? a : t0.start, t0.due || !t0.start ? z : t0.due);
@@ -1527,10 +1488,19 @@ export async function renderTimeline(el, scope) {
     handle.addEventListener('pointerup', () => (handle.removeEventListener('pointermove', onMove), persist()), { once: true });
   });
 
-  // double-click a title to rename it there
+  // double-click a title to rename it there; one click opens it, once it's clear that no second one is coming
+  let opening = 0;
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-rename]');
+    if (!a || !e.detail || !e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || matchMedia('(pointer: coarse), (max-width: 760px)').matches) return;
+    e.preventDefault();
+    e.stopPropagation();
+    clearTimeout(opening);
+    if (e.detail === 1) opening = setTimeout(() => a.isConnected && openItem(byId.get(a.dataset.rename)), 220);
+  }, true);
   el.addEventListener('dblclick', (e) => {
     const nameEl = e.target.closest('[data-rename]');
-    if (!nameEl || nameEl.querySelector('input')) return;
+    if (!nameEl || nameEl.hidden) return;
     const i = byId.get(nameEl.dataset.rename);
     const input = document.createElement('input');
     input.type = 'text';
@@ -1538,14 +1508,17 @@ export async function renderTimeline(el, scope) {
     input.maxLength = 200;
     input.value = i.title;
     input.setAttribute('aria-label', `New title for ${i.key}`);
-    nameEl.textContent = '';
-    nameEl.append(input);
+    clearTimeout(opening);
+    nameEl.hidden = true;
+    nameEl.after(input);
     input.focus();
     input.select();
     let done = false;
     const finish = async (save) => {
       if (done) return;
       done = true;
+      input.remove();
+      nameEl.hidden = false;
       const title = input.value.trim();
       if (!save || !title || title === i.title) return void (nameEl.textContent = i.title);
       nameEl.textContent = title;

@@ -20,7 +20,9 @@ import { GROUPS, heldWords, isStopped, lineOf, readNear, sentBack, tileKind, til
 import { dateChip, daysTo, face, kindTile, ring, vendorTile } from '../../../shared/look.js';
 import { setInboxCount, icon } from '../../../shared/frame.js';
 import { toast } from '../../../shared/toast.js';
+import { moreMenu } from '../../../shared/more-menu.js';
 import { freeKey } from '../shortcuts.js';
+import { inList, ownRecord } from '../ownRecord.js';
 import { loadError } from '../tryAgain.js';
 
 const APP_NAMES = { sgaa: 'Alumni', orders: 'Orders', projects: 'Workbench', events: 'Events', scope: 'CE Scope Map', evals: 'Solar Evals', sponsors: 'Sponsors', inventory: 'Inventory', finances: 'Finances', people: 'People', admin: 'Admin', ai: 'Your AI', gatorwire: 'GatorWire' };
@@ -38,15 +40,6 @@ const rpc = async (fn, args) => {
   if (error) throw error;
   return data;
 };
-const VISITS = 'onesolar:inbox-visits';
-/** The tip about the keys: only on the first three visits. */
-function tipDue() {
-  try {
-    const n = Number(localStorage.getItem(VISITS)) || 0;
-    if (n < 3) localStorage.setItem(VISITS, n + 1);
-    return n < 3;
-  } catch { return true; }
-}
 const daysAgo = (date) => { const n = -daysTo(date); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
 const link = (href, words, cls = 'btn', open = false) => `<a class="${cls}"${open ? ' data-open-sel' : ''} href="${esc(appUrl(href))}">${esc(words)}</a>`;
 const head = (tile, over, title, end = '') => `<div class="os-inbox-top">${tile}<div>${over ? `<div class="os-inbox-over">${over}</div>` : ''}<h2>${esc(title)}</h2></div>${end}</div>`;
@@ -138,7 +131,6 @@ export async function renderOsInbox(el, { params }) {
   const [waiting, news] = await Promise.all([api.myInbox().catch((err) => ((failedWait = err), [])), api.myUpdates().catch((err) => ((failed = err), { unread: 0, items: [] }))]);
   const lines = waiting.filter((r) => safeHref(r.href));
   const todo = updates ? lines : (await waitingRows(supabase, auth.user.id, lines, near, { moves: (keys) => easyMoves(rpc, { keys }), steps: true, addsPurchases: auth.can('finances.edit') })).rows;
-  const tip = !updates && tipDue();
   if (!failedWait) setInboxCount(todo.length);
   // an update: the dot marks one you haven't read; everything about one thing is one row, and counts as one
   const told = updateRows(news.items.filter((r) => safeHref(r.href)).map((r) => ({ ...r, notes: safeHref(r.notes), note: plainText(r.note) }))).map((r) => ({ ...r, urgent: r.unread }));
@@ -148,16 +140,15 @@ export async function renderOsInbox(el, { params }) {
   const tabs = () => [['waiting', 'Waiting on you', todo.length || '', '#/inbox'], ['updates', 'Updates', told.some((r) => r.urgent) ? `${told.filter((r) => r.urgent).length} new` : '', '#/inbox/updates']]
     .map(([k, label, n, href]) => `<a href="${href}" ${k === tab ? 'class="active" aria-current="page"' : ''}>${label}${n ? ` <span class="os-tab-n">${n}</span>` : ''}</a>`).join('');
   const apps = [...new Set(rows.map((r) => r.app))];
-  const option = (r, i, inner) => `<li role="option" aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${updates ? ` is-update${r.urgent ? ' is-urgent' : ''}` : ''}">${inner}</li>`;
+  const option = (r, i, inner) => `<li role="option"${inList({ closest: () => true }, ownRecord(r.href)) ? ` data-href="${esc(r.href)}"` : ''} aria-selected="${i === picked}" data-i="${i}" tabindex="${i === picked ? 0 : -1}" class="os-inbox-row${updates ? ` is-update${r.urgent ? ' is-urgent' : ''}` : ''}">${inner}</li>`;
   const line = (r, i) => option(r, i, updates ? `${byHtml(r, 'md')}<span class="os-inbox-main"><span class="os-inbox-title">${esc(r.title)}</span>${r.strong || r.soft ? `<span class="os-inbox-note">${happened(r)}</span>` : ''}</span>
               ${nearDue(r) || `<span class="os-inbox-when">${esc(timeOf(r.at))}</span>`}<span class="os-inbox-dot">${r.urgent ? '<span class="sr-only">, new</span>' : ''}</span>`
     : `${tileFor(r)}
               <span class="os-inbox-main">
                 <span class="os-inbox-title">${esc(r.title)}</span>
                 ${r.line ? `<span class="os-inbox-note">${esc(r.back ? r.line.split(':')[0] : r.line)}</span>` : ''}
-                ${rsvpHtml(r, ' is-on-line')}
               </span>
-              ${chipOf(r)}`);
+              ${chipOf(r)}${rsvpHtml(r, ' is-on-line')}`);
   /** The right side for the kinds without their own. */
   const plainPanel = (sel) => `${head(tileFor(sel, 'lg'), sel.kind === 'self_evals' ? esc(sel.line) : '', sel.title, chipOf(sel))}
           ${sel.list ? `<ul class="os-inbox-many">${sel.list.map((x) => `<li><a href="${esc(appUrl(safeHref(x.href)))}">${esc(x.title)}</a></li>`).join('')}</ul>` : sel.line && sel.kind !== 'self_evals' ? `<p>${esc(sel.line)}</p>` : ''}
@@ -170,7 +161,7 @@ export async function renderOsInbox(el, { params }) {
     const sel = shown[picked];
     const chip = (key, label, n) => quickButton(label, { n: n || undefined, on: filter === key, attrs: `data-filter="${esc(key)}"`, cls: 'os-chip' });
     el.innerHTML = `
-      <div class="page-header"><div><h1>Inbox</h1></div></div>
+      <div class="page-header"><div><h1>Inbox</h1></div>${moreMenu(['<a href="../account/#/account">Choose what you\'re told about</a>'])}</div>
       <nav class="page-tabs" aria-label="Inbox">${tabs()}</nav>
       <div class="os-inbox">
         <section class="os-inbox-list" aria-label="${updates ? 'Updates' : 'Waiting on you'}">
@@ -185,8 +176,7 @@ export async function renderOsInbox(el, { params }) {
               : updates ? 'No updates yet. They show here when something you own or watch changes, when someone mentions you, when an evaluation is shared with you, when someone hands a role over to you, when someone joins the subsystem you lead, when an event moves or is cancelled, when a host asks again if you\'re coming, when an order is approved, ordered, rejected, cancelled or arrives, and when you\'re made the lead for a sponsor.' : "You're all caught up. Nothing is waiting on you in any app."}</p>`}
         </section>
         <section class="os-inbox-preview card" aria-live="polite"${!sel && (updates ? failed : failedWait) ? ' hidden' : ''}>${sel ? `
-          ${updates ? updatePanel(sel) : sel.help ? helpPanel(sel) : sel.request?.way ? requestPanel(sel) : sel.kind === 'item' ? itemPanel(sel) : plainPanel(sel)}
-          ${tip || updates ? `<p class="muted small os-inbox-tip">${tip ? 'Tip: <kbd>J</kbd> / <kbd>K</kbd> move through the list, <kbd>Enter</kbd> opens. ' : ''}${updates ? '<a href="../account/#/account">Choose what you\'re told about</a>' : ''}</p>` : ''}` : (updates ? failed : failedWait) ? '' : '<p class="muted">Pick something on the left.</p>'}
+          ${updates ? updatePanel(sel) : sel.help ? helpPanel(sel) : sel.request?.way ? requestPanel(sel) : sel.kind === 'item' ? itemPanel(sel) : plainPanel(sel)}` : (updates ? failed : failedWait) ? '' : '<p class="muted">Pick something on the left.</p>'}
         </section>
       </div>`;
   };
@@ -368,7 +358,7 @@ export async function renderOsInbox(el, { params }) {
     }
     const going = e.target.closest('[data-rsvp]');
     if (going) {
-      const line = going.closest('[data-i]');   // on a phone the buttons are on the line itself
+      const line = going.closest('[data-i]');   // on the line you point at, and on a phone on every one
       return void rsvp(line ? visible()[Number(line.dataset.i)] : sel(), going);
     }
     const f = e.target.closest('[data-filter]');

@@ -1,5 +1,5 @@
 /**
- * The home screen's cards with the admins' changes: apps.js, plus what Edit home screen saved (settings "onesolar"). Home draws them, Help lists the
+ * The home screen's cards with the admins' changes: apps.js, plus what Admin → Home screen saved (settings "onesolar"). Home draws them, Help lists the
  * same names and lines. What somebody may open is decided by each app; this only reads `access`.
  */
 import { APPS } from './apps.js';

@@ -12,7 +12,8 @@ import { pm } from '../../projects/api.js';
 import { moveTo, moveNeeds, PRIORITIES } from '../../projects/core.js';
 import { planUndo, planUnarchive } from '../../projects/bulkUndo.js';
 import { stopWatching, watchAgain, saysStopped, saysAgain } from '../../projects/stopWatching.js';
-import { toast, friendly, refused, formDialog, personName } from './kit.js';
+import { toast, friendly, refused, formDialog, personName, mayDateItem } from './kit.js';
+import { trying, tryOn } from './whatIf.js';
 
 const REVIEW_AT = 5;
 /**
@@ -44,12 +45,14 @@ export const pickBox = (i) => `<input type="checkbox" class="pm-pickbox" data-se
 // What's ticked on this page survives the page redrawing itself (after a save, an Undo, a refresh behind it).
 // One set per page, shared by every redraw of it; `kept.sync` redraws the live page's boxes and bar.
 let kept = { page: '', ids: new Set(), sync: null };
+/** This page's address, whichever item is open beside it (?item=): opening or closing one leaves the ticks. */
+const pageNow = () => location.hash.replace(/([?&])item=[^&]*&?/, '$1').replace(/[?&]$/, '');
 
 /** Stop watching these items, for myself only, with one Undo; done() redraws the page they were on. */
 export async function stopWatchingThem(b, items, done) {
-  const here = location.hash;
+  const here = pageNow();
   const by = { me: b.me, part: (ids) => pm.myPart(b.me, ids), set: pm.watch, words: friendly };
-  const redraw = () => location.hash === here && done();
+  const redraw = () => pageNow() === here && done();
   try {
     const r = await stopWatching(items, by);
     toast(saysStopped(r, items), r.failed.length ? 'bad' : 'ok', !r.stopped.length ? {} : { undo: async () => {
@@ -66,7 +69,7 @@ export async function stopWatchingThem(b, items, done) {
 }
 
 export function bindSelection(root, { b, items, cfgOf, done, sprints = [], change = true }) {
-  const here = location.hash;
+  const here = pageNow();
   const onPage = new Set(items().map((i) => i.id));
   if (kept.page !== here) kept = { page: here, ids: new Set(), sync: null };
   const picked = kept.ids;
@@ -94,7 +97,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [], chang
     bar.remove();
     gone.disconnect();
     document.removeEventListener('keydown', keys);
-    if (location.hash !== here && kept.page === here) kept = { page: '', ids: new Set(), sync: null };   // left the page: nothing stays ticked
+    if (pageNow() !== here && kept.page === here) kept = { page: '', ids: new Set(), sync: null };   // left the page: nothing stays ticked
   });
   gone.observe(document.getElementById('app') || document.body, { childList: true });
 
@@ -140,6 +143,7 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [], chang
     } else box.checked ? picked.add(box.dataset.select) : picked.delete(box.dataset.select);
     last = box.dataset.select;
     sync();
+    if (kept.sync !== sync) kept.sync?.();   // ticked while the page was being drawn again
   });
   root.addEventListener('change', (e) => {
     if (!e.target.matches('[data-select-all]')) return;
@@ -191,10 +195,19 @@ export function bindSelection(root, { b, items, cfgOf, done, sprints = [], chang
     } catch (err) {
       toast(friendly(err), 'bad');
     }
-    if (location.hash === here) done();
+    if (pageNow() === here) done();
   };
   const prio = (k) => PRIORITIES.find(([x]) => x === k)?.[1] || k || '';
-  const bulk = async (patch) => {
+  const bulk = async (given) => {
+    let patch = given;
+    const plan = trying(), { start_date, due_date, ...rest } = given;
+    if (plan && (start_date || due_date)) {   // What-if on the Timeline: dates are only tried out; anything else is saved as always
+      const { tried, failed } = tryOn(chosen(), { start_date, due_date }, (i) => mayDateItem(b, i));
+      plan.changeAll(tried);
+      if (failed.length || !Object.keys(rest).length) toast(`${tried.length ? `Tried out on ${tried.length} item${tried.length === 1 ? '' : 's'}. Nothing is saved yet.` : 'Nothing was tried out.'}${failed.length ? ` Left out: ${failed.slice(0, 3).map((f) => `${f.key} (${f.error})`).join('; ')}${failed.length > 3 ? '…' : ''}` : ''}`, failed.length ? 'bad' : 'ok');
+      if (!Object.keys(rest).length) return;
+      patch = rest;
+    }
     const list = chosen();
     const [change, now, after] = patch.owner_id !== undefined ? ['Owner', (i) => personName(b, i.owner_id) || 'No owner', () => personName(b, patch.owner_id) || 'No owner']
       : patch.archived ? ['Archive them (and what\'s under them)', () => 'Open', () => 'Archived']

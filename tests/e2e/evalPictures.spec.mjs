@@ -64,13 +64,13 @@ test("a member's own self-eval: what's left and what comes next, and never how f
   const problems = await watch(page);
   const me = await setUp(page, { name: 'Mo Member', email: 'mo-pictures@ufl.edu' }, ['member']);
 
-  // nothing yet: as before
+  // nothing yet: one button, in the middle, and nothing about what they may not see
   await list(page);
   await expect(card(page)).toHaveCount(0);
   await expect(page.locator('.empty')).toContainText('Start with your self-evaluation');
-  // what they may not see: a line of its own under the list, and no longer in the sentence at the top
-  await expect(page.locator('.empty + .ev-rest')).toHaveText("You don't have permission to view other evaluations. If you think you should, ask an Admin.");
-  await expect(page.locator('#main .tb')).not.toContainText('permission');
+  await expect(page.locator('[data-act="newSelf"]')).toHaveCount(1);
+  await expect(page.locator('.os-create-btn')).toHaveText('Create');
+  await expect(page.locator('.ev-rest, #main .tb .meta')).toHaveCount(0);
 
   // a draft: 3 of 5, Continue, no second "fill out", no filters
   await self(page, 1, me, 'Mo Member', { status: 'draft', answers: { q0: 'A', q1: 'B', q2: 'C' } });
@@ -81,6 +81,7 @@ test("a member's own self-eval: what's left and what comes next, and never how f
   await expect(card(page)).toContainText('Only you can see it until you submit');
   expect(await steps(page)).toEqual(['You write: now', 'Avery writes: next', 'You meet: next', 'Shared with you: next']);
   await expect(page.locator('#fQ, .ev-queue, .ev-rows, [data-act="newSelf"]')).toHaveCount(0);
+  await expect(page.locator('#main .tb')).not.toContainText('permission');   // what they may not see is a line of its own, under the list
   await expect(page.locator('.ev-none')).toContainText('None yet. Once Avery shares one with you');
   await expect(page.locator('.ev-none + .ev-rest')).toHaveText("You don't have permission to view other evaluations. If you think you should, ask an Admin.");
   await shot(page, 'mp-04-draft');

@@ -9,7 +9,9 @@ import { noteVisit } from '../../../../shared/recent.js';
 import { isLocked } from '../../../../shared/person-lock.js';
 import { pm } from '../../projects/api.js';
 import { builderRole } from '../../projects/core.js';
-import { loadBase, loadConfig, createItemDialog, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
+import { loadBase, loadConfig, canCreateProjects, invalidate, itemHref, projectHref, can, formDialog, toast, personName, spaceTile } from './kit.js';
+import { likelySpaces, inZoom } from './whichSpace.js';
+import { createItemDialog } from './newItem.js';
 import { setMainAction } from '../../../../shared/frame.js';
 import { appUrl } from '../../../../shared/onesolar.js';
 import { openPalette, putFirst } from '../../../../shared/command-palette.js';
@@ -138,6 +140,8 @@ async function newSpace() {
 /** The Space page that's open redraws after a new item, so you stay where you were: project.js sets it. */
 let stay = null;
 export const stayAfterNew = (projectId, redraw) => (stay = { projectId, redraw, at: location.hash });
+/** The same for the Timeline over every Space: what it is zoomed into, the ids of the Spaces shown, and redraw(the Space it went to, is that outside the zoom?). */
+export const newOnTimeline = (focus, shown, redraw) => (stay = { timeline: { focus, shown }, redraw, at: location.hash });
 
 /** "C" (and one.solar's "+ Create → Work item"): a new item in the project I'm looking at, or pick the project first. */
 export async function newItem() {
@@ -145,29 +149,39 @@ export async function newItem() {
   const b = await loadBase();
   const key = currentProjectKey();
   let project = key ? b.projectByKey.get(key.toUpperCase()) : null;
+  const timeline = stay?.at === at ? stay.timeline : null;
+  let mine = [];
   if (!project || !can(b, project.id, 'create')) {
-    const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
+    mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
     if (!mine.length) return void toast('You can\'t add items to any Space yet. Open one and use "Ask to work here".', 'bad');
+    const likely = timeline ? likelySpaces(b, mine, timeline.focus, timeline.shown) : [];
     if (mine.length === 1) project = mine[0];
+    else if (likely.length === 1) project = likely[0];
     else {
-      const id = await pickSpace('New item in which Space?');
+      const id = await pickSpace('New item in which Space?', likely);
       project = id && b.projectById.get(id);
     }
   }
   if (!project) return;
   const made = await createItemDialog(b, await loadConfig(b, project.id));
   if (!made || location.hash !== at) return;   // gone somewhere else meanwhile: leave them there
-  if (stay?.projectId === project.id && stay.at === at) return stay.redraw();
+  if (stay?.at === at) {   // still on the page it was made from
+    if (!timeline) return made.project_id === stay.projectId && stay.redraw();
+    const p = b.projectById.get(made.project_id);
+    if (p.id === project.id) toast(`Added ${made.key} to ${p.name}.`, 'ok', { go: { label: 'Open', href: itemHref(made.key) } });
+    return stay.redraw(p.id, !inZoom(b, p, timeline.focus));
+  }
   location.hash = itemHref(made.key);
 }
 
 /** Every word typed is in it. */
 const has = (text, typed) => typed.trim().toLowerCase().split(/\s+/).every((w) => text.toLowerCase().includes(w));
-/** Pick the Space first: resolves with its id, or null. */
-async function pickSpace(title) {
+/** Pick the Space first (the likely ones on top): resolves with its id, or null. */
+async function pickSpace(title, likely = []) {
   if (document.querySelector('.pm-cmd')) return null;
   const b = await loadBase();
-  const mine = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
+  const all = b.projects.filter((p) => !p.archived_at && can(b, p.id, 'create'));
+  const mine = [...likely, ...all.filter((p) => !likely.includes(p))];
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'pm-cmd';

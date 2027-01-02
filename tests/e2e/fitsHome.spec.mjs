@@ -317,7 +317,6 @@ test('Inventory: the shop, a part, counting, receiving and the settings', async 
   await each(page, [
     ['shop', '/inventory/#/inventory?show=all', '.shelf-row'],
     ['count-a-shelf', '/inventory/#/inventory/first-count', '.count-shelves'],
-    ['more-tools', '/inventory/#/inventory/tools', 'a.card', null, EDGES],
     ['items', '/inventory/#/inventory/items', '.inv-items'],
     ['part', `/inventory/#/inventory/items/${id}`, '.part-now'],
     ['part-edit', `/inventory/#/inventory/items/${id}/edit`, 'form', null, EDGES],

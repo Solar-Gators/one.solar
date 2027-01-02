@@ -139,8 +139,9 @@ test('on schedule, and handing over someone\'s work from their page', async ({ p
   await open(page, '/projects/#/projects/dashboards/schedule', '#app .pm-sched');
   await expect(page.locator('.pm-sched-say')).toContainText('1 milestone is past its date');
 
-  await open(page, `/people/#/people/${lee.id}`, '#app [data-hand-over]');
-  await page.locator('[data-hand-over]').click();
+  await open(page, `/people/#/people/${lee.id}`, '.os-phead-actions summary');
+  await page.locator('.os-phead-actions summary').click();
+  await page.locator('.os-phead-actions [data-hand-over]').click();
   await expect(page.locator('dialog, .modal').last()).toContainText('3 things');
   await page.locator('dialog [data-group="0"]').click();
   await page.keyboard.type('Ada');
