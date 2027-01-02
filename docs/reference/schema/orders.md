@@ -98,7 +98,7 @@ Read: only through functions
 id bigint pk, from_season text!, to_season text!, from_prefix text, from_started text, started_at timestamptz!, started_by uuid → profiles, started_by_name text!, undone_at timestamptz, undone_by_name text!
 
 Read: `is_member()`
-Triggers: season_keep, season_keep_money, season_unkeep
+Triggers: evx_dates_new_season, season_keep, season_keep_money, season_unkeep
 
 ### season_handovers
 id bigint pk, season text!, role text! → roles, sub uuid → org_subsystems, from_user uuid! → profiles, to_user uuid! → profiles, at timestamptz!

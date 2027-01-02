@@ -1634,6 +1634,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_dates_inbox": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
  "ev_decide_poll": {
   "args": "p_poll uuid, p_event uuid",
   "returns": "jsonb",
@@ -1671,6 +1676,11 @@
  },
  "ev_delete_shift": {
   "args": "p_event uuid",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_delete_team_date": {
+  "args": "p_id uuid",
   "returns": "void",
   "anon": false
  },
@@ -1829,6 +1839,11 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_save_team_date": {
+  "args": "p_id uuid, p jsonb",
+  "returns": "uuid",
+  "anon": false
+ },
  "ev_save_template": {
   "args": "p_id uuid, p jsonb",
   "returns": "jsonb",
@@ -1889,9 +1904,24 @@
   "returns": "jsonb",
   "anon": false
  },
+ "ev_start_team_dates": {
+  "args": "p jsonb",
+  "returns": "integer",
+  "anon": false
+ },
  "ev_sync": {
   "args": "",
   "returns": "integer",
+  "anon": false
+ },
+ "ev_team_date_done": {
+  "args": "p_id uuid, p_on boolean",
+  "returns": "void",
+  "anon": false
+ },
+ "ev_team_dates": {
+  "args": "p_only uuid",
+  "returns": "jsonb",
   "anon": false
  },
  "ev_withdraw_swap": {
@@ -2101,6 +2131,11 @@
  },
  "eval_visible_to_me": {
   "args": "s jsonb, p_status text, p_subject uuid, p_member uuid, p_inputs uuid[]",
+  "returns": "boolean",
+  "anon": false
+ },
+ "evx_may_date": {
+  "args": "p_role text",
   "returns": "boolean",
   "anon": false
  },
@@ -2550,6 +2585,11 @@
   "anon": false
  },
  "my_inbox_197": {
+  "args": "",
+  "returns": "jsonb",
+  "anon": false
+ },
+ "my_inbox_198": {
   "args": "",
   "returns": "jsonb",
   "anon": false
